@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-5">
+    <h2 class="mb-4 text-center">📊 Admin Dashboard</h2>
+
+    <!-- Charts -->
+    <div class="row">
+        <div class="col-md-6">
+            <canvas id="subjectPerformanceChart"></canvas>
+        </div>
+        <div class="col-md-6">
+            <canvas id="passFailChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Load Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    // Subject Performance chart
+    const subjectData = {{ subject_performance|safe }};
+    new Chart(document.getElementById('subjectPerformanceChart'), {
+        type: 'bar',
+        data: {
+            labels: Object.keys(subjectData),
+            datasets: [{
+                label: 'Scores',
+                data: Object.values(subjectData),
+                backgroundColor: '#2575fc'
+            }]
+        }
+    });
+
+    // Pass vs Fail chart
+    const passFailData = {{ pass_fail|safe }};
+    new Chart(document.getElementById('passFailChart'), {
+        type: 'pie',
+        data: {
+            labels: Object.keys(passFailData),
+            datasets: [{
+                data: Object.values(passFailData),
+                backgroundColor: ['#4CAF50', '#F44336']
+            }]
+        }
+    });
+</script>
+{% endblock %}

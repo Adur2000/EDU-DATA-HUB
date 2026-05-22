@@ -1,0 +1,1089 @@
+{% extends "base.html" %}
+{% load custom_tags %}
+{% load static %}
+
+{% block content %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<div class="dashboard">
+
+    <!-- Sidebar -->
+<div class="sidebar">
+
+    <div class="logo-section">
+        <img src="{% static 'images/EduData Hub logo design.png' %}" class="logo">
+        <h2>EduData Hub</h2>
+    </div>
+
+    <ul>
+        <li><a href="{% url 'teacher_list' %}">👩‍🏫 Teachers</a></li>
+        <li><a href="{% url 'student_list' %}">👨‍🎓 Students</a></li>
+        <li><a href="{% url 'exam_list' %}">📘 Exams</a></li>
+        <li><a href="{% url 'result_list' %}">📊 Results</a></li>
+        <li>
+    <a href="{% url 'school_calendar' %}">
+        📅 School Calendar
+    </a>
+</li>
+<li class="nav-item">
+    <a class="nav-link" href="{% url 'defaulters' %}">
+        <i class="bi bi-exclamation-triangle"></i> Fee Defaulters
+    </a>
+</li>
+        <li><a href="{% url 'upload_marks' %}">📂 Upload Marks</a></li>
+        <li><a href="{% url 'export_results_pdf' %}">📄 Export Results</a></li>
+         <li><a href="{% url 'mark_attendance' %}">📋 Students Attendance</a></li>
+
+        {% if request.user.is_superuser or request.user.userprofile.role == "School Admin" %}
+        <li><a href="{% url 'teacher_attendance' %}">👩‍🏫 Teachers Attendance</a></li>
+       
+
+           
+        {% endif %}
+
+        <!-- 🔥 NEW: Learning Materials Upload -->
+        <li class="mt-3">
+            <a href="{% url 'upload_material' %}" class="btn btn-primary w-100">
+                📤 Upload Documents
+            </a>
+        </li>
+
+    </ul>
+
+
+    <button onclick="toggleTheme()">🌙 Mode</button>
+</div>
+
+<style>
+.sidebar ul li a {
+    display: block;
+    padding: 10px;
+    margin-bottom: 6px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-weight: 500;
+    transition: all 0.2s ease-in-out;
+}
+.sidebar ul li a:hover {
+    background: linear-gradient(45deg, #007bff, #00c6ff);
+    color: #fff;
+}
+.report-link {
+    background: linear-gradient(45deg, #ff7e5f, #feb47b);
+    color: white;
+    font-weight: bold;
+}
+.report-link:hover {
+    background: linear-gradient(45deg, #ff6a3d, #ffb347);
+    transform: scale(1.05);
+}
+/* ================= ONLY FIX: SIDEBAR SCROLL ================= */
+.sidebar {
+    height: 100vh;        /* full screen height */
+    overflow-y: auto;     /* enable scrolling */
+}
+</style>
+
+    <!-- Main -->
+    <div class="main">
+        <!-- Header -->
+        <div class="header text-center" style="position:relative; margin-bottom:40px;">
+            <h1 style="margin:0; font-size:28px; font-weight:bold;">
+                WELCOME, {{ request.user.get_full_name }}
+            </h1>
+            <p style="margin:0; font-size:18px; color:#555;">
+                {{ school.name }} ADMIN DASHBOARD
+            </p>
+            <!-- Unified Dashboard Buttons -->
+            <style>
+                .dashboard-button {
+                    color: white;
+                    padding: 8px 14px;
+                    text-decoration: none;
+                    border-radius: 6px;
+                    margin: 6px;
+                    font-weight: 600;
+                    transition: background-color 0.3s ease;
+                }
+
+                /* Different colors for each button */
+                .btn-blue {
+                    background-color: #0078D4;
+                }
+
+                .btn-orange {
+                    background-color: #f59e0b;
+                }
+
+                .btn-teal {
+                    background-color: #14b8a6;
+                }
+
+                .btn-red {
+                    background-color: #dc2626;
+                }
+
+                .btn-purple {
+                    background-color: #9333ea;
+                }
+
+                .btn-green {
+                    background-color: #22c55e;
+                }
+
+                .btn-dark {
+                    background-color: #374151;
+                }
+
+                .dashboard-button:hover {
+                    opacity: 0.85;
+                }
+
+                .top-right-icons {
+                    position: absolute;
+                    top: 10px;
+                    right: 20px;
+                    display: flex;
+                    gap: 10px;
+                }
+
+                .badge {
+                    position: absolute;
+                    top: -5px;
+                    right: -10px;
+                    background-color: red;
+                    color: white;
+                    border-radius: 50%;
+                    padding: 3px 6px;
+                    font-size: 12px;
+                }
+
+                /* Space between buttons and KPI cards */
+                .button-group {
+                    margin-top: 30px;
+                    margin-bottom: 40px;
+                }
+
+                /* KPI cards smaller than before */
+                .kpi-grid {
+                    display: grid;
+                    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+                    gap: 15px;
+                }
+
+                .kpi-card {
+                    background: white;
+                    padding: 12px;
+                    border-radius: 8px;
+                    text-align: center;
+                    font-size: 14px;
+                }
+
+                .kpi-card h3 {
+                    font-size: 20px;
+                    margin: 0;
+                }
+
+                .kpi-card p {
+                    margin: 0;
+                    font-size: 13px;
+                }
+            </style>
+
+            <!-- Top-right corner: Messages & Notifications -->
+<div class="top-right-icons d-flex justify-content-end mb-3">
+
+    
+
+    <!-- Notifications button with unread badge -->
+    <a href="{% url 'notifications' %}" 
+       class="btn btn-outline-warning position-relative">
+        🔔✉️ Communication
+        {% if unread_count > 0 %}
+            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                {{ unread_count }}
+                <span class="visually-hidden">unread messages</span>
+            </span>
+        {% endif %}
+    </a>
+</div>
+
+            <!-- History and Action Buttons -->
+            <!-- Action Buttons -->
+            <div class="button-group">
+                <a href="{% url 'fee_report' %}" class="dashboard-button btn-orange">Fee Records</a>
+                <a href="{% url 'exam_history' %}" class="dashboard-button btn-teal">Exam Results</a>
+                <a href="{% url 'teacher_history' %}" class="dashboard-button btn-red">Teacher Records</a>
+                <a href="{% url 'attendance_report' %}" class="dashboard-button btn-purple">Attendance Records</a>
+                <a href="{% url 'election_list' %}" class="dashboard-button btn-blue">Elections</a>
+                <a href="{% url 'upload_summary' %}" class="dashboard-button btn-green">Upload Summary</a>
+                <a href="{% url 'add_fee' %}" class="dashboard-button btn-dark">➕ Add Fee Payment</a>
+            </div>
+        </div>
+
+
+
+        <!-- KPI Section -->
+        <!-- KPI Section -->
+        <div class="kpi-grid">
+            <div class="kpi-card blue">
+                <h3>{{ teachers.count }}</h3>
+                <p>Teachers</p>
+            </div>
+            <div class="kpi-card green">
+                <h3>{{ students.count }}</h3>
+                <p>Students</p>
+            </div>
+            <div class="kpi-card orange">
+                <h3>{{ exams.count }}</h3>
+                <p>Exams</p>
+            </div>
+            <div class="kpi-card red">
+                <h3>{{ results.count }}</h3>
+                <p>Results</p>
+            </div>
+            <div class="kpi-card">
+                <h3>{{ overall_avg|floatformat:2 }}</h3>
+                <p>Avg Score</p>
+            </div>
+        </div>
+<!-- Filters -->
+<div class="filters">
+  <form method="get">
+    <!-- Class Filter -->
+    <select name="class_id" onchange="this.form.submit()">
+      <option value="">Class</option>
+      {% for c in classes %}
+        <option value="{{ c.id }}"
+          {% if request.GET.class_id|stringformat:"s" == c.id|stringformat:"s" %}
+            selected
+          {% endif %}>
+          {{ c.name }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <!-- Student Filter -->
+    <select name="student_id" onchange="this.form.submit()">
+      <option value="">Student</option>
+      {% for s in students %}
+        <option value="{{ s.id }}"
+          {% if request.GET.student_id|stringformat:"s" == s.id|stringformat:"s" %}
+            selected
+          {% endif %}>
+          {{ s.name }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <!-- Exam Filter -->
+    <select name="exam_id" onchange="this.form.submit()">
+      <option value="">Exam</option>
+      {% for e in exams %}
+        <option value="{{ e.id }}"
+          {% if request.GET.exam_id|stringformat:"s" == e.id|stringformat:"s" %}
+            selected
+          {% endif %}>
+          {{ e.name }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <!-- Analytics by Class -->
+    <select name="analytics_class_id" onchange="this.form.submit()">
+      <option value="">Analytics by Class</option>
+      {% for c in classes %}
+        <option value="{{ c.id }}"
+          {% if request.GET.analytics_class_id|stringformat:"s" == c.id|stringformat:"s" %}
+            selected
+          {% endif %}>
+          {{ c.name }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <!-- Analytics by Subject -->
+    <select name="analytics_subject_id" onchange="this.form.submit()">
+      <option value="">Analytics by Subject</option>
+      {% for subj in subjects %}
+        <option value="{{ subj.id }}"
+          {% if request.GET.analytics_subject_id|stringformat:"s" == subj.id|stringformat:"s" %}
+            selected
+          {% endif %}>
+          {{ subj.name }}
+        </option>
+      {% endfor %}
+    </select>
+  </form>
+
+  <!-- Export Button -->
+  {% if request.GET.student_id %}
+    <a href="{% url 'student_report' %}?class_id={{ request.GET.class_id }}&student_id={{ request.GET.student_id }}&exam_id={{ request.GET.exam_id }}"
+       class="export-btn">📄 Export Report</a>
+  {% else %}
+    <span style="color:red;">Select filters to export report</span>
+  {% endif %}
+</div>
+
+
+
+        <!-- Charts -->
+        <div class="charts">
+            <div class="chart-card">
+                <h4>📘 Subject Performance</h4><canvas id="subjectChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h4>📈 Performance Trend</h4><canvas id="trendChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h4>📊 Performance Level Distribution</h4>
+                <table class="table table-striped table-bordered">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Performance Level</th>
+                            <th>Count of Students</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for level, count in pl_counts_items %}
+                        <tr>
+                            <td>{{ level }}</td>
+                            <td>{{ count }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="chart-card">
+                <h4>🏆 Top 10 Students</h4><canvas id="topStudentsChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h4>⚠️ Weakest 10 Students</h4><canvas id="weakStudentsChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h4>💰 Fees Collection Overview</h4><canvas id="feesChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h4>📅 Attendance Analytics</h4><canvas id="attendanceChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h4>👩‍🏫 Teacher Workload</h4>
+<table class="table table-bordered table-hover">
+    <thead class="table-light">
+        <tr>
+            <th>Teacher</th>
+            <th>Classes</th>
+            <th>Subjects</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for teacher in teachers %}
+        <tr>
+            <td>{{ teacher.full_name }}</td>
+            <td>
+                {% for c in teacher.classes.all %}
+                    {{ c.name }}{% if not forloop.last %}, {% endif %}
+                {% empty %}
+                    None
+                {% endfor %}
+            </td>
+            <td>
+                {% for s in teacher.subjects.all %}
+                    {{ s.name }}{% if not forloop.last %}, {% endif %}
+                {% empty %}
+                    None
+                {% endfor %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="3">No teacher workload data available</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+            </div>
+
+            <!-- Attendance Summary Card -->
+            <div class="chart-card mt-4">
+                <h4 style="color:#185a9d;">📋 Attendance Summary</h4>
+                <table class="table table-hover table-bordered align-middle text-center">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Metric</th>
+                            <th>Count</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Total Students</td>
+                            <td>{{ total_students }}</td>
+                        </tr>
+                        <tr>
+                            <td>Present Today</td>
+                            <td>{{ present_today }}</td>
+                        </tr>
+                        <tr>
+                            <td>Absent Today</td>
+                            <td>{{ absent_today }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+
+
+        <!-- Student Matrix -->
+        <div class="table-card">
+            <h3>👨‍🎓 Student Matrix</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>ID</th>
+                        <th>Class</th>
+                        <th>Fees</th>
+                        <th>Rank</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in students %}
+                    <tr>
+                        <td>{{ s.name }}</td>
+                        <td>{{ s.student_id }}</td>
+                        <td>{{ s.student_class.name }}</td>
+                        <td>
+                            {% if s.fee_set.exists %}
+                            {{ s.fee_set.last.amount }} ({{ s.fee_set.last.paid|yesno:"Paid,Pending" }})
+                            {% else %}
+                            No record
+                            {% endif %}
+                        </td>
+                        <td>{{ s.rank|default:"-" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+
+        <!-- Weekly Attendance Overview -->
+<div class="table-card mt-4">
+    <h3>📅 Weekly Attendance Overview</h3>
+    <table class="table table-bordered text-center">
+        <thead class="table-dark">
+            <tr>
+                <th>Student</th>
+                {% for day in week_days_display %}
+                    <th>{{ day|date:"D d M" }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for student in students %}
+                <tr>
+                    <td>{{ student.name }}</td>
+                    {% for day in week_days_lookup %}
+                        {% with status=attendance_lookup|get_item:student.id|get_item:day %}
+                            <td>
+                                {% if status == "Present" %}
+                                    ✔
+                                {% elif status == "Absent" %}
+                                    ✘
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                        {% endwith %}
+                    {% endfor %}
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+
+
+        <!-- CSS -->
+        <style>
+            body {
+                margin: 0;
+                font-family: 'Segoe UI';
+                background: #f1f5f9;
+            }
+
+            .dashboard {
+                display: flex;
+            }
+
+            .chart-card {
+                background: white;
+                padding: 20px;
+                border-radius: 12px;
+                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            }
+
+            .charts {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+                gap: 20px;
+            }
+
+            /* Sidebar */
+            .sidebar {
+                width: 200px;
+                height: 100vh;
+                position: fixed;
+                top: 0;
+                left: 0;
+                background: #0f172a;
+                color: white;
+                padding: 15px;
+                box-sizing: border-box;
+            }
+
+            .logo {
+                width: 80px;
+                display: block;
+                margin: auto;
+            }
+
+            .logo-section {
+                text-align: center;
+                margin-bottom: 20px;
+            }
+
+            .sidebar ul {
+                list-style: none;
+                padding: 0;
+            }
+
+            .sidebar ul li {
+                margin: 10px 0;
+            }
+
+            .sidebar a {
+                display: block;
+                padding: 10px;
+                background: #1e293b;
+                border-radius: 6px;
+                color: white;
+                text-decoration: none;
+            }
+
+            .sidebar a:hover {
+                background: #334155;
+            }
+
+            /* Main */
+            .main {
+                margin-left: 200px;
+                padding: 20px;
+                width: calc(100% - 200px);
+            }
+
+            /* KPI */
+            .kpi-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+                gap: 15px;
+            }
+
+            .kpi-card {
+                background: white;
+                padding: 15px;
+                border-radius: 10px;
+                text-align: center;
+            }
+
+            .blue {
+                background: #3b82f6;
+                color: white;
+            }
+
+            .green {
+                background: #22c55e;
+                color: white;
+            }
+
+            .orange {
+                background: #f59e0b;
+                color: white;
+            }
+
+            .red {
+                background: #ef4444;
+                color: white;
+            }
+
+            /* Filters */
+            .filters {
+                margin: 20px 0;
+                display: flex;
+                gap: 10px;
+                align-items: center;
+            }
+
+            .filters select {
+                padding: 8px;
+                border-radius: 6px;
+                border: 1px solid #ccc;
+            }
+
+            .export-btn {
+                background: #3b82f6;
+                color: white;
+                padding: 8px 12px;
+                border-radius: 6px;
+                text-decoration: none;
+            }
+
+            .export-btn:hover {
+                background: #2563eb;
+            }
+
+            /* Charts */
+            .charts {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+                gap: 20px;
+            }
+
+            .chart-card {
+                background: white;
+                padding: 15px;
+                border-radius: 10px;
+            }
+
+            canvas {
+                width: 100% !important;
+                height: 250px !important;
+            }
+
+            /* Table */
+            .table-card {
+                margin-top: 20px;
+                background: white;
+                padding: 15px;
+                border-radius: 10px;
+            }
+
+            table {
+                width: 100%;
+                border-collapse: collapse;
+            }
+
+            th,
+            td {
+                padding: 10px;
+                border-bottom: 1px solid #ddd;
+            }
+
+            /* Highlight class summary rows differently */
+            .class-summary-row {
+                background-color: #e0f2fe !important;
+                /* light blue */
+                font-weight: bold;
+            }
+
+            /* Student rows remain white but hover nicely */
+            .table-hover tbody tr:hover {
+                background-color: #f9fafb;
+            }
+
+            /* Badge styling */
+            .badge {
+                font-size: 13px;
+                padding: 5px 10px;
+                border-radius: 6px;
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+            }
+        </style>
+
+        <!-- JS -->
+        <script>
+            function toggleTheme() { document.body.classList.toggle("dark"); }
+        </script>
+        <script>
+            const subjectData = {{ subject_performance| safe }};
+            const trendData = {{ performance_trend| safe }};
+            const passFailData = {{ pass_fail| safe }};
+            const topWeakData = {{ top_weak| safe }};
+
+            // Subject Performance
+            new Chart(document.getElementById('subjectChart'), {
+                type: 'bar',
+                data: {
+                    labels: subjectData.map(d => d.subject__name),
+                    datasets: [{
+                        label: 'Average Marks',
+                        data: subjectData.map(d => d.avg),
+                        backgroundColor: '#2575fc'
+                    }]
+                }
+            });
+
+            // Performance Trend
+            new Chart(document.getElementById('trendChart'), {
+                type: 'line',
+                data: {
+                    labels: trendData.map(d => d.exam__name),
+                    datasets: [{
+                        label: 'Trend',
+                        data: trendData.map(d => d.avg),
+                        borderColor: '#6a11cb',
+                        fill: false
+                    }]
+                }
+            });
+
+    // Pass vs Fail
+    # -- - Performance Level Points Mapping-- -
+                POINTS_MAP = {
+                "BE2": 1, "BE1": 2,
+                    "AE2": 3, "AE1": 4,
+                        "ME2": 5, "ME1": 6,
+                            "EE2": 7, "EE1": 8,
+}
+
+def performance_level(score):
+            if 90 <= score <= 99: return "EE1"
+    elif 75 <= score <= 89: return "EE2"
+    elif 58 <= score <= 74: return "ME1"
+    elif 41 <= score <= 57: return "ME2"
+    elif 31 <= score <= 40: return "AE1"
+    elif 21 <= score <= 30: return "AE2"
+    elif 11 <= score <= 20: return "BE1"
+    elif 0 <= score <= 10: return "BE2"
+            return ""
+
+# -- - Attach PL and points to each result-- -
+for r in results:
+                r.pl = performance_level(r.marks)
+            r.points = POINTS_MAP.get(r.pl, 0)
+
+# -- - Summation of points per student-- -
+                student_points = { }
+            for r in results:
+                sid = r.student.id
+            student_points.setdefault(sid, 0)
+            student_points[sid] += r.points
+
+# -- - Convert total points back to PL(thresholds can be adjusted)-- -
+                def total_performance_level(total_points):
+            if total_points >= 40: return "EE1"
+    elif total_points >= 35: return "EE2"
+    elif total_points >= 28: return "ME1"
+    elif total_points >= 20: return "ME2"
+    elif total_points >= 15: return "AE1"
+    elif total_points >= 10: return "AE2"
+    elif total_points >= 5: return "BE1"
+    else: return "BE2"
+
+            student_final_pl = {
+                sid: total_performance_level(points)
+    for sid, points in student_points.items()
+            }
+
+from collections import Counter
+pl_counts = Counter(student_final_pl.values())
+
+
+            // Top vs Weak Students
+            new Chart(document.getElementById('studentCompareChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(topWeakData),
+                    datasets: [{
+                        data: Object.values(topWeakData),
+                        backgroundColor: ['#FFD700', '#FF6347']
+                    }]
+                }
+            });
+        </script>
+
+        <script>
+            const feesData = {{ fees_summary| safe }};
+            new Chart(document.getElementById('feesChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(feesData),
+                    datasets: [{
+                        data: Object.values(feesData),
+                        backgroundColor: ['#22c55e', '#ef4444']
+                    }]
+                }
+            });
+        </script>
+
+
+        <!-- Attendance Chart -->
+        <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
+        <script>
+            const attendanceData = {{ attendance_summary| safe }};
+            new Chart(document.getElementById('attendanceChart'), {
+                type: 'bar',
+                data: {
+                    labels: attendanceData.map(d => d.student__student_class__name),
+                    datasets: [
+                        {
+                            label: 'Present',
+                            data: attendanceData.map(d => d.present),
+                            backgroundColor: '#22c55e'
+                        },
+                        {
+                            label: 'Absent',
+                            data: attendanceData.map(d => d.absent),
+                            backgroundColor: '#ef4444'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top' },
+                        datalabels: {
+                            anchor: 'end',
+                            align: 'top',
+                            color: '#000',
+                            font: { weight: 'bold' }
+                        }
+                    }
+                },
+                plugins: [ChartDataLabels]
+            });
+            
+        </script>
+    <h4>🔐 Teacher Permissions</h4>
+<form method="post" action="{% url 'bulk_update_teacher_permissions' %}">
+    {% csrf_token %}
+    <div style="max-width:100%; overflow-x:auto;">
+        <table class="table table-bordered table-hover table-sm permissions-table">
+            <thead class="table-light">
+                <tr>
+                    <th>Teacher</th>
+                    <th>Upload Marks</th>
+                    <th>View Results</th>
+                    <th>Manage Students</th>
+                    <th>Manage Exams</th>
+                    <th>View Analytics</th>
+                    <th>Mark Attendance</th>
+                    <th>Fee Records</th>
+                    <th>Exam Results</th>
+                    <th>Teacher Records</th>
+                    <th>Attendance Records</th>
+                    <th>Elections</th>
+                    <th>Upload Summary</th>
+                    <th>Add Fee Payment</th>
+                    <th>Log Attendance</th>
+                    <th>Apply Off Duty</th>
+                </tr>
+            </thead>
+            <tbody>
+    {% for teacher in teachers %}
+    {% with perm=teacher.teacherpermission %}
+    <tr>
+        <td>{{ teacher.full_name }}</td>
+        <td><input type="checkbox" name="upload_{{ teacher.id }}" {% if perm.can_upload_marks %}checked{% endif %}></td>
+        <td><input type="checkbox" name="results_{{ teacher.id }}" {% if perm.can_view_results %}checked{% endif %}></td>
+        <td><input type="checkbox" name="students_{{ teacher.id }}" {% if perm.can_manage_students %}checked{% endif %}></td>
+        <td><input type="checkbox" name="exams_{{ teacher.id }}" {% if perm.can_manage_exams %}checked{% endif %}></td>
+        <td><input type="checkbox" name="analytics_{{ teacher.id }}" {% if perm.can_view_analytics %}checked{% endif %}></td>
+        <td><input type="checkbox" name="attendance_{{ teacher.id }}" {% if perm.can_mark_attendance %}checked{% endif %}></td>
+        <td><input type="checkbox" name="fee_records_{{ teacher.id }}" {% if perm.can_view_fee_records %}checked{% endif %}></td>
+        <td><input type="checkbox" name="exam_results_{{ teacher.id }}" {% if perm.can_view_exam_results %}checked{% endif %}></td>
+        <td><input type="checkbox" name="teacher_records_{{ teacher.id }}" {% if perm.can_view_teacher_records %}checked{% endif %}></td>
+        <td><input type="checkbox" name="attendance_records_{{ teacher.id }}" {% if perm.can_view_attendance_records %}checked{% endif %}></td>
+        <td><input type="checkbox" name="elections_{{ teacher.id }}" {% if perm.can_manage_elections %}checked{% endif %}></td>
+        <td><input type="checkbox" name="upload_summary_{{ teacher.id }}" {% if perm.can_upload_summary %}checked{% endif %}></td>
+        <td><input type="checkbox" name="add_fee_payment_{{ teacher.id }}" {% if perm.can_add_fee_payment %}checked{% endif %}></td>
+        <td><input type="checkbox" name="log_attendance_{{ teacher.id }}" {% if perm.can_log_attendance %}checked{% endif %}></td>
+        <td><input type="checkbox" name="off_duty_{{ teacher.id }}" {% if perm.can_apply_off_duty %}checked{% endif %}></td>
+    </tr>
+    {% endwith %}
+    {% endfor %}
+</tbody>
+
+        </table>
+    </div>
+    <button type="submit" class="btn btn-primary mt-2">Save Permissions</button>
+</form>
+
+<style>
+.permissions-table th, .permissions-table td {
+    font-size: 0.85rem;
+    padding: 6px 8px;
+    white-space: nowrap;
+}
+</style>
+
+
+
+        <h2>Export Results</h2>
+
+        <form method="post" action="{% url 'export_results_pdf' %}">
+            {% csrf_token %}
+            <button type="submit">Export PDF</button>
+        </form>
+
+        <form method="post" action="{% url 'export_results_excel' %}">
+            {% csrf_token %}
+            <button type="submit">Export Excel</button>
+        </form>
+        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <script>
+            <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <script>
+    // 📘 Subject Performance
+      new Chart(document.getElementById('subjectChart'), {
+          type: 'bar',
+      data: {
+          labels: {{ subject_labels_json| safe}},
+      datasets: [{
+          label: 'Average Marks per Subject',
+      data: {{ subject_scores_json| safe}},
+      backgroundColor: 'rgba(54, 162, 235, 0.6)'
+            }]
+        }
+    });
+
+      // 📈 Performance Trend
+      new Chart(document.getElementById('trendChart'), {
+          type: 'line',
+      data: {
+          labels: {{ exam_labels_json| safe}},
+      datasets: [{
+          label: 'Average Marks Over Time',
+      data: {{ exam_scores_json| safe}},
+      borderColor: 'rgba(255, 99, 132, 1)',
+      fill: false
+            }]
+        }
+    });
+
+
+      // 🏆 Top 10 Students
+      new Chart(document.getElementById('topStudentsChart'), {
+          type: 'bar',
+      data: {
+          labels: {{ top_labels_json| safe}},
+      datasets: [{
+          label: 'Top Students Marks',
+      data: {{ top_scores_json| safe}},
+      backgroundColor: 'rgba(75, 192, 75, 0.7)'
+            }]
+        },
+      options: {indexAxis: 'y', scales: {x: {beginAtZero: true, max: 100 } } }
+    });
+
+      // ⚠️ Weakest 10 Students
+      new Chart(document.getElementById('weakStudentsChart'), {
+          type: 'bar',
+      data: {
+          labels: {{ weak_labels_json| safe}},
+      datasets: [{
+          label: 'Weak Students Marks',
+      data: {{ weak_scores_json| safe}},
+      backgroundColor: 'rgba(255, 99, 132, 0.7)'
+            }]
+        },
+      options: {indexAxis: 'y', scales: {x: {beginAtZero: true, max: 100 } } }
+    });
+
+      // 💰 Fees Collection Overview (monthly)
+      new Chart(document.getElementById('feesChart'), {
+          type: 'doughnut',
+      data: {
+          labels: {{ fee_months_json| safe}},
+      datasets: [{
+          data: {{ fee_collected_per_month_json| safe}},
+      backgroundColor: ['#22c55e', '#ef4444', '#3b82f6', '#f59e0b']
+            }]
+        }
+    });
+
+      // 📅 Attendance Analytics
+      new Chart(document.getElementById('attendanceChart'), {
+          type: 'bar',
+      data: {
+          labels: ['Present', 'Absent'],
+      datasets: [{
+          label: 'Attendance %',
+      data: [{{ present_percentage }}, {{ absent_percentage }}],
+      backgroundColor: ['#22c55e', '#ef4444']
+            }]
+        }
+    });
+        </script>
+
+        <h3>Recent Activity</h3>
+        <table class="table table-striped">
+            <tr>
+                <th>User</th>
+                <th>Action</th>
+                <th>Details</th>
+                <th>Time</th>
+            </tr>
+            {% for log in audit_logs %}
+            <tr>
+                <td>{{ log.user.username }}</td>
+                <td>{{ log.action }}</td>
+                <td>{{ log.details }}</td>
+                <td>{{ log.timestamp|date:"M d, Y H:i" }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="4">No recent activity.</td>
+            </tr>
+            {% endfor %}
+        </table>
+
+
+        
+
+      <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <script>
+    // 🏆 Top 10 Students
+          new Chart(document.getElementById('topStudentsChart'), {
+              type: 'bar',
+          data: {
+              labels: {{ top_labels_json| safe}},
+          datasets: [{
+              label: 'Top Students Marks',
+          data: {{ top_scores_json| safe}},
+          backgroundColor: 'rgba(75, 192, 75, 0.7)' // green bars
+            }]
+        },
+          options: {
+              indexAxis: 'y',
+          scales: {x: {beginAtZero: true, max: 100 } }
+        }
+    });
+
+          // ⚠️ Weakest 10 Students
+          new Chart(document.getElementById('weakStudentsChart'), {
+              type: 'bar',
+          data: {
+              labels: {{ weak_labels_json| safe}},
+          datasets: [{
+              label: 'Weak Students Marks',
+          data: {{ weak_scores_json| safe}},
+          backgroundColor: 'rgba(255, 99, 132, 0.7)' // red bars
+            }]
+        },
+          options: {
+              indexAxis: 'y',
+          scales: {x: {beginAtZero: true, max: 100 } }
+        }
+    });
+        
+                    
+            
+ {% endblock %}

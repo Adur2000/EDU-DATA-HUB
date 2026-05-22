@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+
+.card{
+    background:white;
+    padding:15px;
+    margin-top:15px;
+    border-radius:12px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.08);
+}
+
+.grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:15px;
+}
+
+.box{
+    background:white;
+    padding:15px;
+    border-radius:12px;
+    text-align:center;
+    box-shadow:0 2px 6px rgba(0,0,0,0.05);
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:14px;
+}
+
+th{
+    background:#667eea;
+    color:white;
+    padding:10px;
+}
+
+td{
+    padding:8px;
+    border-bottom:1px solid #eee;
+}
+
+.download-btn{
+    background:#1e3c72;
+    color:white;
+    padding:8px 12px;
+    border-radius:6px;
+    text-decoration:none;
+}
+
+.header{
+    background:linear-gradient(135deg,#667eea,#764ba2);
+    color:white;
+    padding:20px;
+    border-radius:12px;
+}
+
+</style>
+
+<div style="padding:20px;">
+
+<!-- HEADER -->
+<div class="header">
+    <h2>📅 Daily Collections Dashboard</h2>
+    <p>{{ today }}</p>
+</div>
+
+<!-- BUTTON -->
+<div style="margin-top:10px;">
+    <a href="?export=pdf" class="download-btn">⬇ Download PDF</a>
+</div>
+
+<!-- TODAY VS YESTERDAY -->
+<div class="grid">
+
+    <div class="box">
+        <h4>Today</h4>
+        <h2>KES {{ total_today }}</h2>
+    </div>
+
+    <div class="box">
+        <h4>Yesterday</h4>
+        <h2>KES {{ total_yesterday }}</h2>
+    </div>
+
+    <div class="box">
+        <h4>Growth</h4>
+        <h2>
+            {% if total_yesterday > 0 %}
+                {{ total_today|floatformat:0 }} vs {{ total_yesterday|floatformat:0 }}
+            {% else %}
+                N/A
+            {% endif %}
+        </h2>
+    </div>
+
+</div>
+
+<!-- PAYMENT BREAKDOWN -->
+<div class="grid">
+
+    <div class="box">
+        <h4>Cash</h4>
+        <h2>KES {{ cash_total }}</h2>
+    </div>
+
+    <div class="box">
+        <h4>M-Pesa</h4>
+        <h2>KES {{ mpesa_total }}</h2>
+    </div>
+
+    <div class="box">
+        <h4>Bank</h4>
+        <h2>KES {{ bank_total }}</h2>
+    </div>
+
+</div>
+
+<!-- WEEKLY CHART -->
+<div class="card">
+    <h3>📊 Weekly Trend</h3>
+    <canvas id="weeklyChart"></canvas>
+</div>
+
+<!-- TABLE -->
+<div class="card">
+    <h3>📋 Today Transactions</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Student</th>
+                <th>Amount</th>
+                <th>Method</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for c in collections %}
+            <tr>
+                <td>{{ c.student.name }}</td>
+                <td>KES {{ c.amount }}</td>
+                <td>{{ c.payment_method }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+</div>
+
+<!-- CHART JS -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+const data = {{ week_data|safe }};
+
+new Chart(document.getElementById('weeklyChart'), {
+    type: 'line',
+    data: {
+        labels: data.map(x => x.date),
+        datasets: [{
+            label: 'Daily Collections',
+            data: data.map(x => x.total),
+            borderColor: '#667eea',
+            fill: true
+        }]
+    }
+});
+</script>
+
+{% endblock %}

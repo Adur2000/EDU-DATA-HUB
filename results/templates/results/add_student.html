@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+    body {
+        background: linear-gradient(135deg, #4facfe, #00f2fe);
+        min-height: 100vh;
+    }
+    .add-container {
+        padding: 3rem;
+        max-width: 900px;
+        margin: auto;
+        background: rgba(255, 255, 255, 0.95);
+        border-radius: 12px;
+        box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+    }
+    .form-control {
+        border-radius: 8px;
+        padding: 0.75rem;
+    }
+    .btn {
+        font-weight: bold;
+        border-radius: 8px;
+        padding: 0.6rem 1.5rem;
+    }
+    label {
+        font-size: 1.1rem;
+    }
+</style>
+
+<div class="container-fluid py-5">
+    <div class="add-container">
+        <h2 class="text-center text-success mb-4">➕ Add Student</h2>
+        <form method="post">
+            {% csrf_token %}
+            
+            <!-- Student ID -->
+            <div class="mb-4">
+                {{ form.student_id.label_tag }}
+                {{ form.student_id }}
+                {{ form.student_id.errors }}
+            </div>
+
+            <!-- Full Name -->
+            <div class="mb-4">
+                {{ form.name.label_tag }}
+                {{ form.name }}
+                {{ form.name.errors }}
+            </div>
+
+            <!-- Class -->
+            <div class="mb-4">
+                {{ form.class_name.label_tag }}
+                {{ form.class_name }}
+                {{ form.class_name.errors }}
+            </div>
+
+            <!-- Date of Birth -->
+            <div class="mb-4">
+                {{ form.date_of_birth.label_tag }}
+                {{ form.date_of_birth }}
+                {{ form.date_of_birth.errors }}
+            </div>
+
+            <!-- Buttons -->
+            <div class="d-flex justify-content-between mt-4">
+                <button type="submit" class="btn btn-success">
+                    💾 Save Student
+                </button>
+                <a href="{% url 'student_list' %}" class="btn btn-danger">
+                    ❌ Cancel
+                </a>
+            </div>
+        </form>
+
+        <div class="mt-5 fw-light text-center">
+            Managing student records for <strong>{{ request.user.schooladmin.school.name }}</strong>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+<!-- Back Button -->
+<div style="margin-top:20px;">
+    <a href="{% url 'school_admin_dashboard' %}" 
+       style="background:gray; color:white; padding:6px 12px; text-decoration:none; border-radius:4px;">
+       ← Back to Dashboard
+    </a>
+</div>

@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+
+body{
+    background:#f4f7fb;
+}
+
+/* ================= HEADER ================= */
+.statement-header{
+    background:linear-gradient(135deg,#141e30,#243b55);
+    color:white;
+    padding:25px;
+    border-radius:14px;
+}
+
+.statement-header h2{
+    margin:0;
+}
+
+/* ================= GRID ================= */
+.grid{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:15px;
+    margin-top:20px;
+}
+
+.card{
+    background:white;
+    padding:18px;
+    border-radius:12px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.08);
+}
+
+.card h4{
+    margin-bottom:10px;
+    color:#555;
+}
+
+.card h2{
+    margin:0;
+    color:#1e3c72;
+}
+
+/* ================= PROFILE ================= */
+.profile-card{
+    background:white;
+    padding:20px;
+    border-radius:12px;
+    margin-top:20px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.08);
+}
+
+/* ================= STATUS ================= */
+.badge{
+    padding:6px 12px;
+    border-radius:20px;
+    color:white;
+    font-weight:bold;
+    font-size:13px;
+}
+
+.cleared{
+    background:#2ecc71;
+}
+
+.partial{
+    background:#f39c12;
+}
+
+.pending{
+    background:#e74c3c;
+}
+
+/* ================= TABLE ================= */
+.table-card{
+    background:white;
+    padding:20px;
+    border-radius:12px;
+    margin-top:20px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.08);
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:14px;
+}
+
+th{
+    background:#1e3c72;
+    color:white;
+    padding:12px;
+    text-align:left;
+}
+
+td{
+    padding:10px;
+    border-bottom:1px solid #eee;
+}
+
+tr:hover{
+    background:#f9f9f9;
+}
+
+/* ================= BUTTONS ================= */
+.actions{
+    margin-top:20px;
+    display:flex;
+    gap:10px;
+}
+
+.btn{
+    padding:10px 15px;
+    border-radius:8px;
+    text-decoration:none;
+    color:white;
+    font-weight:600;
+}
+
+.pdf-btn{
+    background:#e74c3c;
+}
+
+.print-btn{
+    background:#3498db;
+}
+
+</style>
+
+<div style="padding:20px;">
+
+    <!-- ================= HEADER ================= -->
+    <div class="statement-header">
+
+        <h2>📄 Student Fee Statement</h2>
+
+        <p>
+            Complete financial history for the student
+        </p>
+
+    </div>
+
+    <!-- ================= SUMMARY CARDS ================= -->
+    <div class="grid">
+
+        <div class="card">
+            <h4>💰 Total Billed</h4>
+            <h2>KES {{ total_billed }}</h2>
+        </div>
+
+        <div class="card">
+            <h4>💵 Total Paid</h4>
+            <h2>KES {{ total_paid }}</h2>
+        </div>
+
+        <div class="card">
+            <h4>⚖️ Balance</h4>
+            <h2>KES {{ balance }}</h2>
+        </div>
+
+        <div class="card">
+            <h4>📌 Status</h4>
+
+            {% if status == "Cleared" %}
+                <span class="badge cleared">Cleared</span>
+
+            {% elif status == "Partial" %}
+                <span class="badge partial">Partial</span>
+
+            {% else %}
+                <span class="badge pending">Pending</span>
+            {% endif %}
+        </div>
+
+    </div>
+
+    <!-- ================= STUDENT PROFILE ================= -->
+    <div class="profile-card">
+
+        <h3>👨‍🎓 Student Details</h3>
+
+        <p><strong>Name:</strong> {{ student.name }}</p>
+
+        <p>
+            <strong>Class:</strong>
+
+            {% if student.student_class %}
+                {{ student.student_class.name }}
+            {% else %}
+                -
+            {% endif %}
+        </p>
+
+        <p><strong>Parent:</strong> {{ student.parent_name }}</p>
+
+        <p><strong>Phone:</strong> {{ student.parent_phone }}</p>
+
+    </div>
+
+    <!-- ================= ACTION BUTTONS ================= -->
+    <div class="actions">
+
+        <a href="#" class="btn pdf-btn">
+            📄 Export PDF
+        </a>
+
+        <a href="javascript:window.print()" class="btn print-btn">
+            🖨 Print Statement
+        </a>
+
+    </div>
+
+    <!-- ================= STATEMENT TABLE ================= -->
+    <div class="table-card">
+
+        <h3>📋 Fee Statement</h3>
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Description</th>
+                    <th>Debit</th>
+                    <th>Credit</th>
+                    <th>Running Balance</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for s in statement %}
+                <tr>
+
+                    <td>{{ s.date }}</td>
+
+                    <td>{{ s.type }}</td>
+
+                    <td>{{ s.description }}</td>
+
+                    <td>
+                        {% if s.debit > 0 %}
+                            KES {{ s.debit }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if s.credit > 0 %}
+                            KES {{ s.credit }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <strong>KES {{ s.balance }}</strong>
+                    </td>
+
+                </tr>
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+{% endblock %}

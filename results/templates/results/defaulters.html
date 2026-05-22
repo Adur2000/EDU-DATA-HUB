@@ -1,0 +1,677 @@
+{% extends "base.html" %}
+{% block content %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+/* ================= WRAPPER ================= */
+.defaulter-wrapper{
+    padding:20px;
+    background:#f4f7fb;
+    min-height:100vh;
+}
+
+/* ================= HEADER ================= */
+.defaulter-header{
+    background:linear-gradient(135deg,#1e3c72,#2a5298);
+    color:white;
+    padding:25px;
+    border-radius:14px;
+    margin-bottom:20px;
+    box-shadow:0 6px 15px rgba(0,0,0,0.1);
+}
+
+/* ================= TABS ================= */
+.tabs{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-bottom:20px;
+}
+
+.tab-btn{
+    padding:12px 18px;
+    border:none;
+    border-radius:10px;
+    background:white;
+    cursor:pointer;
+    font-weight:600;
+    box-shadow:0 2px 8px rgba(0,0,0,0.08);
+    text-decoration:none;
+    color:#333;
+}
+
+.tab-btn:hover{
+    background:#eef4ff;
+}
+
+.tab-btn.active{
+    background:#1e3c72;
+    color:white;
+}
+
+/* ================= TABS CONTENT ================= */
+.tab{
+    display:none;
+}
+
+.tab.active{
+    display:block;
+}
+
+/* ================= CARD ================= */
+.card{
+    background:white;
+    padding:25px;
+    border-radius:14px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.08);
+    margin-bottom:20px;
+}
+
+/* ================= TABLE ================= */
+.table-container{
+    overflow-x:auto;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+th{
+    background:#1e3c72;
+    color:white;
+    padding:14px;
+    text-align:left;
+}
+
+td{
+    padding:12px;
+    border-bottom:1px solid #eee;
+}
+
+tr:hover{
+    background:#f5f9ff;
+}
+
+/* ================= BUTTONS ================= */
+.btn{
+    padding:10px 15px;
+    border:none;
+    border-radius:8px;
+    color:white;
+    cursor:pointer;
+    text-decoration:none;
+    display:inline-block;
+}
+
+/* ================= SUMMARY BOXES ================= */
+.summary-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:20px;
+}
+
+.summary-box{
+    padding:20px;
+    border-radius:14px;
+    color:#333;
+}
+
+.summary-box h2{
+    margin-top:10px;
+}
+
+.badge{
+    padding:5px 10px;
+    border-radius:20px;
+    color:white;
+    font-size:12px;
+}
+
+.custom-input{
+    width:100%;
+    padding:12px;
+    border-radius:10px;
+    border:1px solid #ddd;
+    margin-bottom:15px;
+}
+
+/* ================= CHART ================= */
+.chart-box{
+    height:320px;
+}
+
+</style>
+
+<div class="defaulter-wrapper">
+
+    <!-- ================= HEADER ================= -->
+    <div class="defaulter-header">
+        <h2>💰 Finance & Fee Management Center</h2>
+        <p>Manage payments, invoices, statements and school finances</p>
+    </div>
+
+    <!-- ================= TABS ================= -->
+    <div class="tabs">
+
+    {% if can_summary %}
+    <button class="tab-btn active" onclick="openTab(event,'summary')">📊 Summary</button>
+    {% endif %}
+
+    {% if can_students %}
+    <button class="tab-btn" onclick="openTab(event,'students')">👨‍🎓 Students</button>
+    {% endif %}
+
+    {% if can_trends %}
+    <button class="tab-btn" onclick="openTab(event,'trend')">📈 Trends</button>
+    {% endif %}
+
+    {% if can_payments %}
+    <button class="tab-btn" onclick="openTab(event,'payment')">💳 Payments</button>
+    {% endif %}
+
+    {% if can_fee_structure %}
+    <button class="tab-btn" onclick="openTab(event,'fee_structure')">🏷 Fee Structure</button>
+    {% endif %}
+
+    {% if can_fee_statements %}
+    <button class="tab-btn" onclick="openTab(event,'fee_statement')">📄 Fee Statements</button>
+    {% endif %}
+
+    {% if can_invoices %}
+    <a class="tab-btn" href="{% url 'generate_invoice' %}">🧾 Invoices</a>
+    {% endif %}
+
+    {% if can_income %}
+    <a class="tab-btn" href="{% url 'income_analytics' %}">📊 Income</a>
+    {% endif %}
+
+    {% if can_ledger %}
+    <a class="tab-btn" href="{% url 'ledger_view' %}">📒 Ledger</a>
+    {% endif %}
+
+    {% if can_daily %}
+    <a class="tab-btn" href="{% url 'daily_collections' %}">📅 Daily</a>
+    {% endif %}
+
+    {% if can_methods %}
+    <a class="tab-btn" href="{% url 'payment_methods' %}">💳 Methods</a>
+    {% endif %}
+
+    {% if can_exports %}
+    <a class="tab-btn" href="{% url 'export_finance_pdf' %}">📤 PDF</a>
+    <a class="tab-btn" href="{% url 'export_finance_excel' %}">📊 Excel</a>
+    {% endif %}
+
+    <button class="tab-btn" onclick="openTab(event,'permissions')">
+    🔐 Permissions
+</button>
+
+</div>
+
+    <!-- ================= SUMMARY ================= -->
+    <div id="summary" class="tab active">
+
+        <div class="card">
+
+            <h3>📊 Fee Summary Per Class</h3>
+
+            <div class="table-container">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th>Class</th>
+                            <th>Total Due</th>
+                            <th>Total Paid</th>
+                            <th>Pending</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                    {% for c in class_fee_stats %}
+                        <tr>
+
+                            <td>{{ c.student_class__name }}</td>
+                            <td>KES {{ c.total_due }}</td>
+                            <td>KES {{ c.total_paid }}</td>
+                            <td>KES {{ c.pending }}</td>
+
+                            <td>
+
+                                {% if c.pending > 0 %}
+                                    <span class="badge" style="background:red;">
+                                        Outstanding
+                                    </span>
+                                {% else %}
+                                    <span class="badge" style="background:green;">
+                                        Cleared
+                                    </span>
+                                {% endif %}
+
+                            </td>
+
+                        </tr>
+                    {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- ================= STUDENTS ================= -->
+    <div id="students" class="tab">
+
+        <div class="card">
+
+            <h3>👨‍🎓 Student Financial Details</h3>
+
+            <select id="studentDropdown" class="custom-input">
+
+                <option value="">
+                    Choose Student
+                </option>
+
+                {% for s in all_students %}
+                    <option value="{{ s.id }}">
+                        {{ s.name }}
+                    </option>
+                {% endfor %}
+
+            </select>
+
+            <div class="table-container">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th>Class</th>
+                            <th>Student</th>
+                            <th>ID</th>
+                            <th>Due</th>
+                            <th>Paid</th>
+                            <th>Pending</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                    {% for s in defaulters %}
+                        <tr>
+
+                            <td>{{ s.student_class.name }}</td>
+                            <td>{{ s.name }}</td>
+                            <td>{{ s.student_id }}</td>
+                            <td>KES {{ s.fee_due }}</td>
+                            <td>KES {{ s.fee_paid }}</td>
+                            <td>KES {{ s.pending }}</td>
+
+                        </tr>
+                    {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- ================= TREND ================= -->
+    <div id="trend" class="tab">
+
+        <div class="card">
+
+            <h3>📈 Monthly Fee Collection</h3>
+
+            <div class="chart-box">
+                <canvas id="feeTrendChart"></canvas>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- ================= PAYMENT ================= -->
+    <div id="payment" class="tab">
+
+        <div class="card">
+
+            <h3>💳 Record Payment</h3>
+
+            <form method="post" action="{% url 'add_fee' %}">
+
+                {% csrf_token %}
+
+                <label>Student</label>
+
+                <select name="student" class="custom-input">
+
+                    {% for s in all_students %}
+                        <option value="{{ s.id }}">
+                            {{ s.name }}
+                        </option>
+                    {% endfor %}
+
+                </select>
+
+                <label>Amount</label>
+                {{ form.amount }}
+
+                <label>Date</label>
+                {{ form.date_paid }}
+
+                <label>Method</label>
+                {{ form.payment_method }}
+
+                <br><br>
+
+                <button class="btn" style="background:green;">
+                    Save Payment
+                </button>
+
+            </form>
+
+        </div>
+
+    </div>
+
+    <!-- ================= FEE STRUCTURE ================= -->
+    <div id="fee_structure" class="tab">
+
+        <div class="card">
+
+            <div style="
+                display:flex;
+                justify-content:space-between;
+                align-items:center;
+                flex-wrap:wrap;
+                margin-bottom:20px;
+            ">
+
+                <div>
+                    <h3>🏷 Fee Structure Management</h3>
+                    <p>Manage class fee structures dynamically</p>
+                </div>
+
+                <a href="{% url 'fee_structure' %}"
+                   class="btn"
+                   style="background:#1e3c72;">
+
+                    Open Fee Structures
+
+                </a>
+
+            </div>
+
+            <div class="summary-grid">
+
+                <div class="summary-box" style="background:#f0f9ff;">
+                    <h4>Total Structures</h4>
+                    <h2>{{ structures.count }}</h2>
+                </div>
+
+                <div class="summary-box" style="background:#ecfdf5;">
+                    <h4>Active Terms</h4>
+                    <h2>3</h2>
+                </div>
+
+                <div class="summary-box" style="background:#fef3c7;">
+                    <h4>Classes Configured</h4>
+                    <h2>{{ classes.count }}</h2>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- ================= FEE STATEMENTS ================= -->
+    <div id="fee_statement" class="tab">
+
+        <div class="card">
+
+            <h3>📄 Student Fee Statements</h3>
+
+            <div class="summary-grid" style="margin-top:20px;">
+
+                <div class="summary-box" style="background:#f5f9ff;">
+                    <h4>Total Students</h4>
+                    <h2>{{ total_students }}</h2>
+                </div>
+
+                <div class="summary-box" style="background:#ecfdf5;">
+                    <h4>Cleared</h4>
+                    <h2>{{ cleared_students }}</h2>
+                </div>
+
+                <div class="summary-box" style="background:#fff7ed;">
+                    <h4>Partial</h4>
+                    <h2>{{ partial_students }}</h2>
+                </div>
+
+                <div class="summary-box" style="background:#fef2f2;">
+                    <h4>Total Balance</h4>
+                    <h2>KES {{ total_balance }}</h2>
+                </div>
+
+            </div>
+
+            <br>
+
+            <div class="table-container">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Class</th>
+                            <th>Total Due</th>
+                            <th>Total Paid</th>
+                            <th>Balance</th>
+                            <th>Status</th>
+                            <th>Statement</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                    {% for s in all_students %}
+
+                        <tr>
+
+                            <td>{{ s.name }}</td>
+
+                            <td>
+                                {% if s.student_class %}
+                                    {{ s.student_class.name }}
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+
+                            <td>KES {{ s.fee_due }}</td>
+                            <td>KES {{ s.fee_paid }}</td>
+
+                            <td>
+                                <strong>KES {{ s.balance }}</strong>
+                            </td>
+
+                            <td>
+
+                                {% if s.status == "Cleared" %}
+
+                                    <span class="badge" style="background:#2ecc71;">
+                                        Cleared
+                                    </span>
+
+                                {% elif s.status == "Partial" %}
+
+                                    <span class="badge" style="background:#f39c12;">
+                                        Partial
+                                    </span>
+
+                                {% else %}
+
+                                    <span class="badge" style="background:#e74c3c;">
+                                        Pending
+                                    </span>
+
+                                {% endif %}
+
+                            </td>
+
+                            <td>
+
+                                <a href="{% url 'student_statement' s.id %}"
+                                   class="btn"
+                                   style="background:#1e3c72;">
+
+                                    View Statement
+
+                                </a>
+
+                            </td>
+
+                        </tr>
+
+                    {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- ================= PERMISSIONS ================= -->
+<div id="permissions" class="tab">
+
+    <div class="card">
+
+        <h3>🔐 User Permission Manager</h3>
+        <p>Assign access rights to specific users</p>
+
+        <!-- ================= USER SELECT ================= -->
+        <form method="POST" action="{% url 'save_permissions' %}">
+            {% csrf_token %}
+
+            <label><b>Select User</b></label>
+            <select name="user_id" class="custom-input" style="padding:10px;width:300px;">
+                {% for u in all_users %}
+                    <option value="{{ u.id }}">{{ u.username }} ({{ u.role }})</option>
+                {% endfor %}
+            </select>
+
+            <hr>
+
+            <!-- ================= MODULES ================= -->
+            <div style="
+                display:grid;
+                grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+                gap:15px;
+                margin-top:20px;
+            ">
+
+                {% for code,label in module_list %}
+
+                <div class="box">
+                    <h4>{{ label }}</h4>
+
+                    <label>
+                        <input type="checkbox" name="{{ code }}_view">
+                        View
+                    </label><br>
+
+                    <label>
+                        <input type="checkbox" name="{{ code }}_edit">
+                        Edit
+                    </label>
+                </div>
+
+                {% endfor %}
+
+            </div>
+
+            <!-- ================= SAVE ================= -->
+            <div style="margin-top:20px;text-align:right;">
+                <button type="submit" class="btn" style="background:#1e3c72;">
+                    💾 Save Permissions
+                </button>
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+<!-- ================= CHART ================= -->
+<script>
+
+new Chart(document.getElementById('feeTrendChart'), {
+
+    type:'line',
+
+    data:{
+        labels: {{ fee_months_json|safe }},
+
+        datasets:[{
+            label:'Fees Collected',
+            data: {{ fee_collected_per_month_json|safe }},
+            borderColor:'blue',
+            fill:true
+        }]
+    },
+
+    options:{
+        responsive:true,
+        maintainAspectRatio:false
+    }
+
+});
+
+</script>
+
+<!-- ================= TAB SCRIPT ================= -->
+<script>
+
+function openTab(evt, tabId){
+
+    let tabs = document.querySelectorAll(".tab");
+
+    tabs.forEach(t => {
+        t.classList.remove("active");
+    });
+
+    let buttons = document.querySelectorAll(".tab-btn");
+
+    buttons.forEach(b => {
+        b.classList.remove("active");
+    });
+
+    document.getElementById(tabId).classList.add("active");
+
+    evt.currentTarget.classList.add("active");
+}
+
+</script>
+
+{% endblock %}

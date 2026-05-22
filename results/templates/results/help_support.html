@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<h3 class="mb-3 text-primary">🆘 Help & Support</h3>
+
+<p style="margin-bottom:20px;">
+    Welcome to the Help & Support center. Here you’ll find answers to common questions and ways to reach us if you need assistance.
+</p>
+
+<!-- Quick Links -->
+<div style="margin-bottom:30px;">
+    <h5>📖 Quick Guides</h5>
+    <ul style="list-style:none; padding-left:0;">
+        <li>👉 <a href="{% url 'attendance' %}">How to record attendance</a></li>
+        <li>👉 <a href="{% url 'academics' %}">Viewing academic reports</a></li>
+        <li>👉 <a href="{% url 'students' %}">Managing student profiles</a></li>
+    </ul>
+</div>
+
+<!-- Contact Support -->
+<div style="margin-bottom:30px;">
+    <h5>📞 Contact Us</h5>
+    <p>If you’re stuck or something isn’t working, reach out:</p>
+    <ul>
+        <li>Email: <a href="mailto:edudata@gmail.com">edudata@gmail.com</a></li>
+        <li>Phone: +254 745300566</li>
+    </ul>
+</div>
+
+<!-- FAQ -->
+<div>
+    <h5>❓ Frequently Asked Questions</h5>
+    <p><strong>Q:</strong> How do I reset my password?<br>
+       <strong>A:</strong> Go to the login page and click “Forgot Password.”</p>
+
+    <p><strong>Q:</strong> Why can’t I see another teacher’s data?<br>
+       <strong>A:</strong> For privacy, teachers only see their own records.</p>
+</div>
+
+<!-- Back Button -->
+<div style="text-align:center; margin-top:20px;">
+    <button onclick="window.history.back()" 
+            style="background:#0078D4; color:white; padding:8px 16px; border:none; border-radius:4px; cursor:pointer;">
+        ⬅ Back
+    </button>
+</div>
+{% endblock %}

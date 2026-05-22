@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-5">
+    <h2 class="mb-4 text-center">✏️ Edit Result</h2>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn btn-warning">💾 Save Changes</button>
+        <a href="{% url 'result_list' %}" class="btn btn-danger">❌ Cancel</a>
+    </form>
+</div>
+{% endblock %}

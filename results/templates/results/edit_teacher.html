@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+    body {
+        background: linear-gradient(135deg, #ff9966, #ff5e62); /* vibrant gradient */
+        min-height: 100vh;
+    }
+    .edit-container {
+        padding: 3rem;
+        max-width: 1000px;
+        margin: auto;
+        color: #fff;
+    }
+    .form-control {
+        border-radius: 8px;
+        padding: 0.75rem;
+    }
+    .btn {
+        font-weight: bold;
+        border-radius: 8px;
+        padding: 0.6rem 1.5rem;
+    }
+    label {
+        font-size: 1.1rem;
+    }
+</style>
+
+<div class="container-fluid py-5">
+    <div class="edit-container">
+        <h2 class="mb-4 text-center">✏️ Edit Teacher Details</h2>
+        <form method="post">
+            {% csrf_token %}
+            <div class="row mb-4">
+                <!-- Full Name -->
+                <div class="col-md-6">
+                    <label class="form-label fw-bold">👤 Full Name</label>
+                    <input type="text" name="name" class="form-control border-primary"
+                           value="{{ teacher.name }}" required>
+                </div>
+                <!-- Email -->
+                <div class="col-md-6">
+                    <label class="form-label fw-bold">📧 Email (Login Username)</label>
+                    <input type="email" name="email" class="form-control border-success"
+                           value="{{ teacher.user.email }}" required>
+                </div>
+            </div>
+            <div class="d-flex justify-content-between mt-4">
+                <button type="submit" class="btn btn-warning">
+                    💾 Save Changes
+                </button>
+                <a href="{% url 'teacher_list' %}" class="btn btn-danger">
+                    ❌ Cancel
+                </a>
+            </div>
+        </form>
+        <div class="mt-5 fw-light text-center">
+            Managing teacher accounts for <strong>{{ request.user.schooladmin.school.name }}</strong>
+        </div>
+    </div>
+</div>
+{% endblock %}
+<!-- Back Button -->
+<div style="margin-top:20px;">
+    <a href="{% url 'school_admin_dashboard' %}" 
+       style="background:gray; color:white; padding:6px 12px; text-decoration:none; border-radius:4px;">
+       ← Back to Dashboard
+    </a>
+</div>

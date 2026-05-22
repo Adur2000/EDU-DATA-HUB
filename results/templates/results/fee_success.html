@@ -1,0 +1,19 @@
+<div class="card p-4">
+    <h3>✅ Payment Saved Successfully</h3>
+
+    <p><strong>Student:</strong> {{ fee.student.name }}</p>
+    <p><strong>Amount:</strong> {{ fee.amount }}</p>
+    <p><strong>Date:</strong> {{ fee.date_paid }}</p>
+
+    <a href="{% url 'generate_receipt' fee.id %}" class="btn btn-primary">
+        👁 View Receipt
+    </a>
+
+    <a href="{% url 'generate_receipt_pdf' fee.id %}" class="btn btn-success">
+        📥 Download PDF
+    </a>
+
+    <a href="{% url 'add_fee' %}" class="btn btn-secondary">
+        ➕ Add Another Payment
+    </a>
+</div>

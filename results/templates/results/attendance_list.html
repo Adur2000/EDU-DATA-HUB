@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Attendance Records</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        h2 { color: #185a9d; margin-bottom: 15px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+        th { background: #2b6cb0; color: white; }
+        tr:nth-child(even) { background: #f7fafc; }
+        .filter-form { margin-bottom: 15px; }
+        .filter-form input, .filter-form select { padding: 6px; margin-right: 8px; }
+        .filter-form button { padding: 6px 12px; background: #2b6cb0; color: white; border: none; border-radius: 4px; }
+        .back-btn { margin-top: 20px; display: inline-block; background: gray; color: white; padding: 6px 12px; text-decoration: none; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <h2>Daily Attendance Records</h2>
+
+    <!-- Search & Filter Form -->
+    <form method="get" class="filter-form">
+        <input type="text" name="student_id" placeholder="Search by Student ID" value="{{ student_id }}">
+        <input type="text" name="student_name" placeholder="Filter by Name" value="{{ student_name }}">
+
+        {% if request.user.role == "ceo" or request.user.is_superuser %}
+        <select name="school_id">
+            <option value="">Filter by School</option>
+            {% for school in schools %}
+            <option value="{{ school.id }}" {% if school.id|stringformat:"s" == school_id %}selected{% endif %}>
+                {{ school.name }}
+            </option>
+            {% endfor %}
+        </select>
+        {% endif %}
+
+        <button type="submit">Apply</button>
+    </form>
+
+    <!-- Attendance Table -->
+    <table>
+        <thead>
+            <tr>
+                <th>Student</th>
+                {% if request.user.role == "ceo" or request.user.is_superuser %}
+                <th>School</th>
+                {% endif %}
+                <th>Date</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for record in records %}
+            <tr>
+                <td>{{ record.student.name }}</td>
+                {% if request.user.role == "ceo" or request.user.is_superuser %}
+                <td>{{ record.student.school.name }}</td>
+                {% endif %}
+                <td>{{ record.date }}</td>
+                <td>{{ record.status }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="4">No attendance records found.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Back Button -->
+    {% if request.user.role == "ceo" or request.user.is_superuser %}
+        <a href="{% url 'dashboard' %}" class="back-btn">← Back to CEO Dashboard</a>
+    {% else %}
+        <a href="{% url 'school_admin_dashboard' %}" class="back-btn">← Back to School Admin Dashboard</a>
+    {% endif %}
+</body>
+</html>

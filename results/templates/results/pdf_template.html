@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>{{ school.name }} - {{ exam.name }} Results</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            font-size: 24pt;   /* larger base font */
+            margin: 20px; 
+        }
+        h1 { 
+            text-align: center; 
+            color: #2c3e50; 
+            font-size: 24pt;   /* big heading */
+            font-weight: bold;
+        }
+        p { 
+            font-size: 24pt;   /* exam info text */
+        }
+        table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            margin-top: 25px; 
+        }
+        th, td { 
+            border: 1px solid #333; 
+            padding: 12px; 
+            text-align: center; 
+            font-size: 27pt;   /* bigger table text */
+        }
+        th { 
+            background: #f2f2f2; 
+            font-weight: bold;
+        }
+        tr { 
+            height: 30pt;      /* taller rows for readability */
+        }
+    </style>
+</head>
+<body>
+    <h1>{{ school.name }} - Exam Results</h1>
+    <p>Exam: {{ exam.name }} ({{ exam.year }})</p>
+    <p>Date: {{ exam.exam_date }}</p>
+
+    <table>
+        <thead>
+            <tr>
+                <th>S/No</th>
+                <th>Name</th>
+                {% for subj in subjects %}
+                    <th>{{ subj }}</th>
+                    <th>PL_{{ subj }}</th>
+                {% endfor %}
+                <th>Total Marks</th>
+                <th>Total Points</th>
+                <th>Grand PL</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+            <tr>
+                <td>{{ row.sno }}</td>
+                <td>{{ row.student }}</td>
+                {% for subj in row.subjects %}
+                    <td>{{ subj.marks }}</td>
+                    <td>{{ subj.pl }}</td>
+                {% endfor %}
+                <td>{{ row.total_marks }}</td>
+                <td>{{ row.total_points }}</td>
+                <td>{{ row.grand_pl }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>
+

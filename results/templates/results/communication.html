@@ -1,0 +1,453 @@
+{% extends "base.html" %}
+{% block content %}
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+<style>
+
+/* ================= MAIN LAYOUT ================= */
+
+.msg-container{
+    display: flex;
+    height: 92vh;
+    background: #f4f6fb;
+    border-radius: 18px;
+    overflow: hidden;
+    position: relative;
+}
+
+/* ================= LEFT ================= */
+
+.msg-left{
+    width: 40%;
+    background: white;
+    border-right: 1px solid #eee;
+    display: flex;
+    flex-direction: column;
+}
+
+/* 🔥 HOME BUTTON (NEW) */
+.msg-home{
+    padding: 10px;
+    border-bottom: 1px solid #eee;
+}
+
+.msg-home a{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    font-weight: 600;
+    color: #2575fc;
+    padding: 8px;
+    border-radius: 8px;
+    background: #f3f6ff;
+    transition: 0.2s;
+}
+
+.msg-home a:hover{
+    background: #e6eeff;
+}
+
+/* TABS */
+.msg-tabs{
+    display: flex;
+    gap: 6px;
+    padding: 10px;
+    border-bottom: 1px solid #eee;
+}
+
+.msg-tabs button{
+    flex: 1;
+    padding: 8px;
+    border: none;
+    background: #f3f5ff;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.msg-tabs button.active{
+    background: #2575fc;
+    color: white;
+}
+
+/* LIST */
+.msg-list{
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px;
+}
+
+.msg-card{
+    display: flex;
+    gap: 10px;
+    padding: 12px;
+    margin-bottom: 10px;
+    border-radius: 10px;
+    background: #f9faff;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.msg-card:hover{
+    background: #eef3ff;
+}
+
+.msg-avatar{
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: #d9e3ff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    color: #2575fc;
+    flex-shrink: 0;
+}
+
+.msg-info{
+    flex: 1;
+    min-width: 0;
+}
+
+.msg-info h6{
+    margin: 0;
+    font-size: 14px;
+}
+
+.msg-info p{
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: #666;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.star{
+    cursor: pointer;
+    color: #ccc;
+}
+
+.star.active{
+    color: #f7b500;
+}
+
+/* ================= RIGHT ================= */
+
+.msg-right{
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: #f7f8fc;
+}
+
+/* TOP BAR */
+.msg-topbar{
+    height: 60px;
+    background: white;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    border-bottom: 1px solid #eee;
+}
+
+/* compose */
+.compose-btn{
+    background: #2575fc;
+    color: white;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+/* VIEW */
+.msg-view{
+    flex: 1;
+    padding: 20px;
+    overflow-y: auto;
+}
+
+.msg-box{
+    background: white;
+    padding: 18px;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+}
+
+/* ================= NOTIFICATION PANEL ================= */
+
+.notif-panel{
+    position: absolute;
+    top: 65px;
+    right: 20px;
+    width: 340px;
+    max-height: 70vh;
+    overflow-y: auto;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+    padding: 12px;
+
+    transform: translateY(-10px);
+    opacity: 0;
+    visibility: hidden;
+    transition: 0.25s ease;
+    z-index: 999;
+}
+
+.notif-panel.active{
+    transform: translateY(0);
+    opacity: 1;
+    visibility: visible;
+}
+
+/* notification card */
+.notif-card{
+    background: #f9f9f9;
+    padding: 10px;
+    margin-bottom: 10px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.notif-card:hover{
+    background: #eef3ff;
+}
+
+.notif-summary{
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.notif-body{
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: all 0.3s ease;
+    font-size: 13px;
+    color: #555;
+}
+
+.notif-body.active{
+    max-height: 200px;
+    opacity: 1;
+    margin-top: 8px;
+}
+
+/* ================= MODAL ================= */
+
+.modal{
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+}
+
+.modal-content{
+    background: white;
+    width: 500px;
+    margin: 8% auto;
+    padding: 20px;
+    border-radius: 12px;
+}
+
+/* MOBILE */
+@media(max-width: 900px){
+    .msg-container{
+        flex-direction: column;
+    }
+
+    .msg-left{
+        width: 100%;
+        height: 45%;
+    }
+}
+
+</style>
+
+<div class="msg-container">
+
+    <!-- ================= LEFT ================= -->
+    <div class="msg-left">
+
+        <!-- 🔥 HOME BUTTON (NEW) -->
+        <div class="msg-home">
+            <a href="{% url 'school_admin_dashboard' %}">
+                <i class="fa fa-home"></i> Home / Dashboard
+            </a>
+        </div>
+
+        <!-- TABS -->
+        <div class="msg-tabs">
+            <button class="active">Inbox ({{ unread_count }})</button>
+            <button>Sent ({{ sent_count }})</button>
+            <button>Draft ({{ draft_count }})</button>
+            <button>Important ({{ important_count }})</button>
+        </div>
+
+        <!-- MESSAGE LIST -->
+        <div class="msg-list">
+
+            {% for msg in inbox_messages %}
+            <div class="msg-card"
+                 onclick="showMessage('{{ msg.subject }}','{{ msg.body }}','{{ msg.sender.username }}')">
+
+                <div class="msg-avatar">
+                    {{ msg.sender.username|slice:":1"|upper }}
+                </div>
+
+                <div class="msg-info">
+                    <h6>{{ msg.sender.username }}</h6>
+                    <p>{{ msg.subject }} - {{ msg.body|truncatechars:40 }}</p>
+                </div>
+
+                <i class="fa fa-star star {% if msg.is_important %}active{% endif %}"
+                   onclick="event.stopPropagation();"></i>
+
+            </div>
+            {% endfor %}
+
+        </div>
+
+    </div>
+
+    <!-- ================= RIGHT ================= -->
+    <div class="msg-right">
+
+        <div class="msg-topbar">
+
+            <div><strong>{{ request.user.username }}</strong></div>
+
+            <div style="display:flex;gap:10px;align-items:center;">
+
+                <button onclick="toggleNotificationsPanel()"
+                        style="background:none;border:none;font-size:18px;cursor:pointer;position:relative;">
+
+                    <i class="fa fa-bell"></i>
+
+                    <span style="
+                        position:absolute;
+                        top:-5px;
+                        right:-5px;
+                        background:red;
+                        color:white;
+                        font-size:10px;
+                        padding:2px 5px;
+                        border-radius:50%;
+                    ">
+                        {{ unread_count }}
+                    </span>
+
+                </button>
+
+                <button class="compose-btn" onclick="openModal()">
+                    + Compose
+                </button>
+
+            </div>
+
+        </div>
+
+        <!-- VIEW -->
+        <div class="msg-view">
+
+            <div class="msg-box" id="msgBox">
+                <h4>Select a message</h4>
+            </div>
+
+        </div>
+
+        <!-- NOTIFICATIONS PANEL -->
+        <div id="notifPanel" class="notif-panel">
+
+            <h4>🔔 Notifications</h4>
+
+            {% for notif in system_notifications %}
+
+            <div class="notif-card" onclick="toggleNotif('n{{ notif.id }}')">
+
+                <div class="notif-summary">
+                    {{ notif.message|truncatechars:60 }}
+                </div>
+
+                <div class="notif-body" id="n{{ notif.id }}">
+                    <hr>
+                    <p>{{ notif.message }}</p>
+                    <small>{{ notif.created_at|date:"D d M Y H:i" }}</small>
+                </div>
+
+            </div>
+
+            {% empty %}
+                <p>No notifications</p>
+            {% endfor %}
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- ================= MODAL ================= -->
+<div class="modal" id="composeModal">
+
+    <div class="modal-content">
+
+        <h4>✉️ New Message</h4>
+
+        <form method="POST">
+            {% csrf_token %}
+            {{ form.as_p }}
+
+            <div style="display:flex;gap:10px;margin-top:10px;">
+
+                <button name="action" value="send" class="btn btn-success">Send</button>
+                <button name="action" value="draft" class="btn btn-warning">Save Draft</button>
+                <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+<script>
+
+function showMessage(subject, body, sender){
+    document.getElementById("msgBox").innerHTML = `
+        <h4>${subject}</h4>
+        <p><b>From:</b> ${sender}</p>
+        <hr>
+        <p>${body}</p>
+    `;
+}
+
+function openModal(){
+    document.getElementById("composeModal").style.display = "block";
+}
+
+function closeModal(){
+    document.getElementById("composeModal").style.display = "none";
+}
+
+function toggleNotificationsPanel(){
+    document.getElementById("notifPanel").classList.toggle("active");
+}
+
+function toggleNotif(id){
+    document.getElementById(id).classList.toggle("active");
+}
+
+</script>
+
+{% endblock %}

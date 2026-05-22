@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2>{{ event.title }}</h2>
+
+<p>{{ event.description }}</p>
+<p><b>Date:</b> {{ event.date }}</p>
+<p><b>Type:</b> {{ event.event_type }}</p>
+
+{% if request.user.role == "admin" %}
+
+<hr>
+
+<a href="{% url 'edit_event' event.id %}" style="padding:8px 12px; background:blue; color:white; text-decoration:none;">
+    ✏️ Edit
+</a>
+
+<form method="POST" action="{% url 'delete_event' event.id %}" style="display:inline;">
+    {% csrf_token %}
+    <button type="submit" style="padding:8px 12px; background:red; color:white; border:none;">
+        🗑️ Delete
+    </button>
+</form>
+
+{% endif %}
+
+<br><br>
+<a href="{% url 'school_calendar' %}">⬅ Back to Calendar</a>
+
+{% endblock %}

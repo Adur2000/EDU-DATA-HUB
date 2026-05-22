@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="container mt-4">
+    <h4>⚙️ Configure Features for {{ school.name }}</h4>
+    <hr>
+
+    <form method="post">
+        {% csrf_token %}
+
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="features" value="students" id="featureStudents">
+            <label class="form-check-label" for="featureStudents">👨‍🎓 Student Management</label>
+        </div>
+
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="features" value="teachers" id="featureTeachers">
+            <label class="form-check-label" for="featureTeachers">👨‍🏫 Teacher Management</label>
+        </div>
+
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="features" value="attendance" id="featureAttendance">
+            <label class="form-check-label" for="featureAttendance">📅 Attendance Tracking</label>
+        </div>
+
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="features" value="results" id="featureResults">
+            <label class="form-check-label" for="featureResults">📊 Exam Results</label>
+        </div>
+
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="features" value="fees" id="featureFees">
+            <label class="form-check-label" for="featureFees">💰 Fee Management</label>
+        </div>
+
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="features" value="elections" id="featureElections">
+            <label class="form-check-label" for="featureElections">🗳️ Elections</label>
+        </div>
+
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="features" value="materials" id="featureMaterials">
+            <label class="form-check-label" for="featureMaterials">📚 Learning Materials</label>
+        </div>
+
+        <button type="submit" class="btn btn-success mt-3">✅ Save & Go to Dashboard</button>
+        <a href="{% url 'dashboard' %}" class="btn btn-secondary mt-3">Cancel</a>
+    </form>
+</div>
+
+{% endblock %}

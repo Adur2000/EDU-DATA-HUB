@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>{{ election.title }} Results</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        h2 { color: #185a9d; margin-bottom: 15px; text-align: center; }
+        table { border-collapse: collapse; width: 80%; margin: auto; font-size: 13px; }
+        th, td { border: 1px solid #2b6cb0; padding: 6px; text-align: center; }
+        thead tr { background: #2b6cb0; color: white; }
+        tbody tr:nth-child(even) { background: #edf2f7; }
+        .progress-container {
+            background:#edf2f7; 
+            width:100%; 
+            border-radius:4px;
+        }
+        .progress-bar {
+            background:#2b6cb0; 
+            height:14px; 
+            border-radius:4px;
+        }
+        .summary-table {
+            border-collapse: collapse; 
+            width: 60%; 
+            margin: 20px auto; 
+            font-size: 13px;
+        }
+        .summary-table th, .summary-table td {
+            border: 1px solid #2b6cb0; 
+            padding: 6px; 
+            text-align: left;
+        }
+        .summary-table th {
+            background:#2b6cb0; 
+            color:white;
+        }
+        .winner {
+            background: #ffd700; /* gold highlight */
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h2>{{ election.title }} Results</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Candidate</th>
+                <th>Votes</th>
+                <th>Percentage</th>
+                <th>Visual</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for candidate in candidates %}
+            <tr {% if candidate.is_winner %}class="winner"{% endif %}>
+                <td>{{ candidate.name }}</td>
+                <td>{{ candidate.count }}</td>
+                <td>{{ candidate.percentage|floatformat:2 }}%</td>
+                <td>
+                    <div class="progress-container">
+                        <div class="progress-bar" style="width:{{ candidate.percentage }}%;"></div>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Election Summary -->
+    <h3 style="text-align:center; margin-top:20px;">Election Summary</h3>
+    <table class="summary-table">
+        <tr>
+            <th>Total Registered Voters</th>
+            <td>{{ registered_voters }}</td>
+        </tr>
+        <tr>
+            <th>Votes Cast</th>
+            <td>{{ total_votes }}</td>
+        </tr>
+        <tr>
+            <th>Spoiled Votes</th>
+            <td>{{ spoiled_votes }}</td>
+        </tr>
+    </table>
+</body>
+</html>

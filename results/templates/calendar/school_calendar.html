@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2>📅 School Calendar</h2>
+
+{% if request.user.role == "admin" %}
+<div style="margin-bottom:10px;">
+    <a href="{% url 'add_event' %}" style="padding:10px 15px; background:green; color:white; text-decoration:none; border-radius:5px;">
+        ➕ Add Event
+    </a>
+</div>
+{% endif %}
+
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/main.min.css" rel="stylesheet">
+
+<div id="calendar" style="background:#fff; padding:10px; border-radius:10px; min-height:600px;"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    var calendarEl = document.getElementById('calendar');
+
+    var calendar = new FullCalendar.Calendar(calendarEl, {
+
+        initialView: 'dayGridMonth',
+
+        events: {
+            url: '/calendar/events/',
+            method: 'GET'
+        },
+
+        height: 'auto',
+
+        eventClick: function(info) {
+            window.location.href = "/calendar/" + info.event.id + "/";
+        }
+
+    });
+
+    calendar.render();
+});
+</script>
+
+{% endblock %}

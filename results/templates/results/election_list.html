@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Elections</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        h2 { color: #185a9d; margin-bottom: 15px; }
+        table { border-collapse: collapse; width: 100%; font-size: 13px; }
+        th, td { border: 1px solid #2b6cb0; padding: 6px; text-align: center; }
+        thead tr { background: #2b6cb0; color: white; }
+        tbody tr:nth-child(even) { background: #edf2f7; }
+        .btn { color: white; padding: 6px 12px; text-decoration: none; border-radius: 4px; margin-left: 5px; }
+        .btn-vote { background: #2b6cb0; }
+        .btn-results { background: #185a9d; }
+        .btn-create { background: #e53e3e; color: white; padding: 8px 14px; text-decoration: none; border-radius: 4px; font-weight: bold; }
+        .top-bar { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+        .filter-form { margin-bottom: 15px; }
+        .filter-form input, .filter-form select { padding: 6px; margin-right: 8px; }
+        .filter-form button { padding: 6px 12px; background: #2b6cb0; color: white; border: none; border-radius: 4px; }
+        .back-btn { margin-top: 20px; display: inline-block; background: gray; color: white; padding: 6px 12px; text-decoration: none; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <h2>Available Elections</h2>
+
+    <!-- Top-right Create Election button -->
+    <div class="top-bar">
+        <a href="{% url 'create_election' %}" class="btn-create">+ Create Election</a>
+    </div>
+
+    <!-- Search & Filter Form -->
+    <form method="get" class="filter-form">
+        <input type="text" name="election_name" placeholder="Search by Election Name" value="{{ election_name }}">
+
+        {% if request.user.role == "ceo" or request.user.is_superuser %}
+        <select name="school_id">
+            <option value="">Filter by School</option>
+            {% for school in schools %}
+            <option value="{{ school.id }}" {% if school.id|stringformat:"s" == school_id %}selected{% endif %}>
+                {{ school.name }}
+            </option>
+            {% endfor %}
+        </select>
+        {% endif %}
+
+        <button type="submit">Apply</button>
+    </form>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Title</th>
+                {% if request.user.role == "ceo" or request.user.is_superuser %}
+                <th>School</th>
+                {% endif %}
+                <th>Type</th>
+                <th>Start</th>
+                <th>End</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% if elections %}
+                {% for election in elections %}
+                <tr>
+                    <td>{{ election.title }}</td>
+                    {% if request.user.role == "ceo" or request.user.is_superuser %}
+                    <td>{{ election.school.name }}</td>
+                    {% endif %}
+                    <td>{{ election.get_election_type_display }}</td>
+                    <td>{{ election.start_date }}</td>
+                    <td>{{ election.end_date }}</td>
+                    <td>
+                        <a href="{% url 'election_detail' election.id %}" class="btn btn-vote">Vote</a>
+                        <a href="{% url 'election_results' election.id %}" class="btn btn-results">Results</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            {% else %}
+                <tr>
+                    <td colspan="6" style="color:red;">No elections available</td>
+                </tr>
+            {% endif %}
+        </tbody>
+    </table>
+
+    <!-- Back Button -->
+    {% if request.user.role == "ceo" or request.user.is_superuser %}
+        <a href="{% url 'dashboard' %}" class="back-btn">← Back to CEO Dashboard</a>
+    {% else %}
+        <a href="{% url 'school_admin_dashboard' %}" class="back-btn">← Back to School Admin Dashboard</a>
+    {% endif %}
+</body>
+</html>

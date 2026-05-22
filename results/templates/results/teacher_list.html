@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+body {
+    background: linear-gradient(135deg, #43cea2, #185a9d);
+    min-height: 100vh;
+}
+
+/* WRAPPER */
+.teacher-container {
+    max-width: 1100px;
+    margin: auto;
+    padding: 20px;
+    color: white;
+}
+
+/* HEADER */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+/* ADD BUTTON */
+.add-btn {
+    background: #10b981;
+    color: white;
+    padding: 8px 14px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+/* CARD LIST */
+.teacher-card {
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(10px);
+    padding: 10px 15px;
+    margin-bottom: 10px;
+    border-radius: 10px;
+
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* LEFT SIDE */
+.left {
+    display: flex;
+    gap: 15px;
+    align-items: center;
+}
+
+/* NUMBER */
+.number {
+    font-weight: bold;
+    width: 30px;
+}
+
+/* NAME */
+.name {
+    color: #1e90ff;
+    font-weight: bold;
+    min-width: 180px;
+}
+
+/* EMAIL */
+.email {
+    color: #d1fae5;
+    min-width: 200px;
+    font-size: 13px;
+}
+
+/* SUBJECTS */
+.subjects {
+    color: #f1f5f9;
+    font-size: 13px;
+}
+
+/* ACTIONS */
+.actions a {
+    margin-left: 5px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.edit { background: #facc15; color: black; }
+.delete { background: #ef4444; color: white; }
+.manage { background: #3b82f6; color: white; }
+
+</style>
+
+<div class="teacher-container">
+
+    <!-- HEADER -->
+    <div class="header">
+        <h2>👩‍🏫 Teachers in {{ request.user.schooladmin.school.name }}</h2>
+        <a href="{% url 'add_teacher' %}" class="add-btn">➕ Add Teacher</a>
+    </div>
+
+    <!-- LIST -->
+    {% for teacher in teachers %}
+    <div class="teacher-card">
+
+        <div class="left">
+
+            <div class="number">
+                {{ forloop.counter }}.
+            </div>
+
+            <div class="name">
+                👤 {{ teacher.full_name }}
+            </div>
+
+            <div class="email">
+                📧 {{ teacher.email }}
+            </div>
+
+            <div class="subjects">
+                📘
+                {% if teacher.subjects.all %}
+                    {% for subject in teacher.subjects.all %}
+                        {{ subject.name }}{% if not forloop.last %}, {% endif %}
+                    {% endfor %}
+                {% else %}
+                    No subjects
+                {% endif %}
+            </div>
+
+        </div>
+
+        <div class="actions">
+            <a href="{% url 'edit_teacher' teacher.pk %}" class="edit">✏</a>
+            <a href="{% url 'delete_teacher' teacher.pk %}" class="delete"
+               onclick="return confirm('Delete this teacher?');">🗑</a>
+            <a href="{% url 'update_teacher_permissions' teacher.pk %}" class="manage">🔑</a>
+        </div>
+
+    </div>
+
+    {% empty %}
+        <p>No teachers found.</p>
+    {% endfor %}
+
+</div>
+
+{% endblock %}

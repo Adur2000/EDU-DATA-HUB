@@ -1,0 +1,184 @@
+<style>
+.receipt-wrapper{
+    max-width:800px;
+    margin:auto;
+    background:#fff;
+    border-radius:14px;
+    overflow:hidden;
+    box-shadow:0 10px 30px rgba(0,0,0,0.15);
+    font-family:Arial, sans-serif;
+}
+
+/* HEADER */
+.receipt-header{
+    background:linear-gradient(135deg,#4e54c8,#8f94fb);
+    color:white;
+    text-align:center;
+    padding:30px 20px;
+}
+
+.receipt-header h1{
+    margin:0;
+    font-size:28px;
+    letter-spacing:1px;
+}
+
+.receipt-header p{
+    margin:5px 0;
+    font-size:14px;
+    opacity:0.9;
+}
+
+/* TITLE */
+.receipt-title{
+    text-align:center;
+    padding:15px;
+    background:#f5f7ff;
+    font-weight:bold;
+    color:#333;
+    letter-spacing:1px;
+}
+
+/* INFO SECTION */
+.info{
+    padding:20px;
+}
+
+.info-row{
+    display:flex;
+    justify-content:space-between;
+    padding:10px;
+    border-bottom:1px dashed #ddd;
+}
+
+.info-row span:first-child{
+    font-weight:bold;
+    color:#333;
+}
+
+.info-row span:last-child{
+    color:#555;
+}
+
+/* TABLE */
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:10px;
+}
+
+th{
+    background:#4e54c8;
+    color:white;
+    padding:12px;
+    text-align:left;
+}
+
+td{
+    padding:12px;
+    border-bottom:1px solid #eee;
+}
+
+.total{
+    background:#e8ecff;
+    font-weight:bold;
+}
+
+/* PAYMENT DETAILS */
+.footer{
+    padding:20px;
+    background:#fafbff;
+}
+
+.footer p{
+    margin:8px 0;
+}
+
+.stamp{
+    margin-top:25px;
+    font-style:italic;
+}
+
+/* BADGE */
+.badge{
+    display:inline-block;
+    padding:6px 12px;
+    border-radius:20px;
+    background:#4e54c8;
+    color:white;
+    font-size:12px;
+}
+</style>
+
+<div class="receipt-wrapper">
+
+    <!-- HEADER -->
+    <div class="receipt-header">
+        <h1>{{ school.name }}</h1>
+        <p>{{ school.location }}</p>
+    </div>
+
+    <!-- TITLE -->
+    <div class="receipt-title">
+        FEE PAYMENT RECEIPT
+    </div>
+
+    <!-- INFO -->
+    <div class="info">
+
+        <div class="info-row">
+            <span>Student</span>
+            <span>{{ student.name }}</span>
+        </div>
+
+        <div class="info-row">
+            <span>Class</span>
+            <span>{{ student.student_class.name }}</span>
+        </div>
+
+        <div class="info-row">
+            <span>Student ID</span>
+            <span>{{ student.student_id }}</span>
+        </div>
+
+        <div class="info-row">
+            <span>Date</span>
+            <span>{{ fee.date_paid }}</span>
+        </div>
+
+    </div>
+
+    <!-- TABLE -->
+    <table>
+        <tr>
+            <th>Category</th>
+            <th>Amount</th>
+        </tr>
+
+        <tr>
+            <td>{{ fee.category }}</td>
+            <td>{{ fee.amount }}</td>
+        </tr>
+
+        <tr class="total">
+            <td>Total</td>
+            <td>{{ fee.amount }}</td>
+        </tr>
+    </table>
+
+    <!-- FOOTER -->
+    <div class="footer">
+
+        <p><strong>Payment Method:</strong> {{ fee.payment_method }}</p>
+
+        <p><strong>Balance:</strong> {{ balance }}</p>
+
+        <p class="stamp">
+            Official Stamp: ______________________
+        </p>
+
+        <span class="badge">PAID</span>
+
+    </div>
+
+</div>

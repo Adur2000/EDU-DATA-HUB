@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+
+<style>
+    body::before {
+        {% if student.school.logo %}
+        content: "";
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: url('{{ student.school.logo.url }}') no-repeat center center;
+        background-size: contain;
+        opacity: 0.08;
+        z-index: 0;
+        {% endif %}
+    }
+
+    body > * {
+        position: relative;
+        z-index: 1;
+    }
+
+    #report-content {
+        min-height: 100vh;
+        width: 100%;
+        font-family: Arial, sans-serif;
+        font-size: 14px;
+        line-height: 1.6;
+        background-color: #e6f7ff;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+
+    #lineChart,
+    #barChart {
+        width: 100% !important;
+        height: 350px !important;
+    }
+</style>
+
+<div id="report-content">
+
+    {% if student.school.logo %}
+    <div style="text-align:center; margin-bottom:10px;">
+        <img src="{{ student.school.logo.url }}" alt="School Logo" style="height:80px;">
+    </div>
+    {% endif %}
+
+    {% if student %}
+    <h1 style="font-size:22px; font-weight:bold; color:#185a9d;">
+        {{ student.name }}
+    </h1>
+
+    <p><strong>School:</strong> {{ student.school.name }}</p>
+    <p><strong>Student ID:</strong> {{ student.student_id }}</p>
+    <p><strong>Class:</strong> {{ student.student_class.name }}</p>
+    {% endif %}
+
+    {% if exam %}
+    <p><strong>Exam:</strong> {{ exam.name }}</p>
+    {% endif %}
+
+    <h2 style="color:#185a9d;">Exam Results</h2>
+
+    <table border="1" cellspacing="0"
+           style="width:65%; border-collapse:collapse; font-size:11px;">
+        <tr style="background:#e2e8f0; font-weight:bold;">
+            <th>Subject</th>
+            <th>Marks</th>
+            <th>PL</th>
+        </tr>
+
+        {% for r in results %}
+        <tr>
+            <td>{{ r.subject.name }}</td>
+            <td style="text-align:center;">{{ r.marks }}</td>
+            <td style="text-align:center;">{{ r.pl }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="3" style="text-align:center; color:red;">
+                No results found.
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <h2 style="color:#185a9d;">Overall Performance</h2>
+    <p><strong>Total Points:</strong> {{ total_points }}</p>
+    <p><strong>Overall PL:</strong> {{ overall_pl }}</p>
+
+    <h2 style="color:#185a9d;">Subject Averages</h2>
+    <ul>
+        {% for stat in subject_stats %}
+        <li>{{ stat.subject__name }}: {{ stat.avg_marks|floatformat:2 }}</li>
+        {% empty %}
+        <li>No averages available.</li>
+        {% endfor %}
+    </ul>
+
+    <h2 style="color:#185a9d;">Performance Analytics</h2>
+
+    <div class="card">
+        <div class="card-header">📈 Exam Trend</div>
+        <canvas id="lineChart"></canvas>
+    </div>
+
+    <div class="card" style="margin-top:20px;">
+        <div class="card-header">📊 Latest vs Previous Exam</div>
+        <canvas id="barChart"></canvas>
+    </div>
+
+</div>
+
+<!-- Buttons -->
+<div style="margin-top:20px;">
+    <button id="exportBtn"
+            style="padding:8px 16px; background:#ef4444; color:white; border:none; border-radius:6px;">
+        📄 Export Report as PDF
+    </button>
+</div>
+
+<div style="margin-top:20px;">
+    <a href="{% url 'school_admin_dashboard' %}"
+       style="background:gray; color:white; padding:6px 12px; text-decoration:none; border-radius:4px;">
+        ← Back to Dashboard
+    </a>
+</div>
+
+<!-- JS LIBRARIES -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    // ✅ SAFE DATA CONVERSION (IMPORTANT FIX)
+    const examLabels = JSON.parse('{{ exam_labels|escapejs }}');
+    const examPoints = JSON.parse('{{ exam_points|escapejs }}');
+
+    const subjectLabels = JSON.parse('{{ subject_labels|escapejs }}');
+    const currentMarks = JSON.parse('{{ current_marks|escapejs }}');
+    const previousMarks = JSON.parse('{{ previous_marks|escapejs }}');
+
+    // ================= LINE CHART =================
+    const lineCanvas = document.getElementById('lineChart');
+
+    if (lineCanvas && window.Chart) {
+        new Chart(lineCanvas, {
+            type: 'line',
+            data: {
+                labels: examLabels,
+                datasets: [{
+                    label: 'Total Points Trend',
+                    data: examPoints,
+                    borderColor: '#185a9d',
+                    backgroundColor: 'rgba(24,90,157,0.2)',
+                    fill: true,
+                    tension: 0.3,
+                    borderWidth: 3,
+                    pointRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+    }
+
+    // ================= BAR CHART =================
+    const barCanvas = document.getElementById('barChart');
+
+    if (barCanvas && window.Chart) {
+        new Chart(barCanvas, {
+            type: 'bar',
+            data: {
+                labels: subjectLabels,
+                datasets: [
+                    {
+                        label: 'Latest Exam',
+                        data: currentMarks,
+                        backgroundColor: '#43cea2'
+                    },
+                    {
+                        label: 'Previous Exam',
+                        data: previousMarks,
+                        backgroundColor: '#ef4444'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+    }
+
+    // ================= PDF EXPORT =================
+    const btn = document.getElementById("exportBtn");
+
+    if (btn) {
+        btn.addEventListener("click", function () {
+
+            btn.innerHTML = "Generating PDF...";
+            btn.disabled = true;
+
+            html2canvas(document.querySelector("#report-content"), {
+                scale: 2,
+                useCORS: true
+            }).then(canvas => {
+
+                const imgData = canvas.toDataURL("image/png");
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF("p", "mm", "a4");
+
+                pdf.addImage(imgData, 'PNG', 0, 0, 210, 295);
+                pdf.save("student_report.pdf");
+
+                btn.innerHTML = "📄 Export Report as PDF";
+                btn.disabled = false;
+
+            }).catch(err => {
+                console.error(err);
+                alert("PDF export failed");
+                btn.innerHTML = "📄 Export Report as PDF";
+                btn.disabled = false;
+            });
+
+        });
+    }
+
+});
+</script>
+
+{% endblock %}

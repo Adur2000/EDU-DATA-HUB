@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<style>
+    body {
+        background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)),
+                    url("{% static 'images/teacher_typing.jpg' %}") no-repeat center center fixed;
+        background-size: cover;
+        font-family: 'Segoe UI', sans-serif;
+        color: white;
+    }
+
+    .container {
+        max-width: 900px;
+        margin: auto;
+    }
+
+    /* GLASS CARD */
+    .card {
+        margin-top: 40px;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.08);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid rgba(255,255,255,0.2);
+        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        padding: 15px;
+    }
+
+    /* HEADER */
+    .card-header {
+        background: transparent;
+        border-bottom: 1px solid rgba(255,255,255,0.2);
+        text-align: center;
+        font-size: 1.5rem;
+        font-weight: 700;
+        padding: 20px;
+        letter-spacing: 0.5px;
+    }
+
+    /* TEACHER INFO */
+    .teacher-box {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        background: rgba(255,255,255,0.1);
+        padding: 12px 15px;
+        border-radius: 12px;
+        margin-bottom: 25px;
+    }
+
+    .teacher-img {
+        width: 55px;
+        height: 55px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2px solid white;
+    }
+
+    /* FORM */
+    label {
+        font-weight: 500;
+        margin-bottom: 5px;
+    }
+
+    input, select {
+        width: 100%;
+        padding: 10px;
+        border-radius: 8px;
+        border: none;
+        outline: none;
+        background: rgba(255,255,255,0.9);
+        color: #333;
+    }
+
+    input:focus, select:focus {
+        box-shadow: 0 0 0 2px #6366f1;
+    }
+
+    .form-group {
+        margin-bottom: 18px;
+    }
+
+    /* GRID */
+    .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 20px;
+    }
+
+    /* BUTTON */
+    .btn-save {
+        margin-top: 20px;
+        width: 100%;
+        padding: 12px;
+        border-radius: 10px;
+        border: none;
+        font-weight: 600;
+        background: linear-gradient(135deg, #6366f1, #3b82f6);
+        color: white;
+        transition: 0.3s;
+    }
+
+    .btn-save:hover {
+        transform: translateY(-2px);
+        opacity: 0.9;
+    }
+</style>
+
+<div class="container">
+
+    <div class="card">
+
+        <!-- HEADER -->
+        <div class="card-header">
+            ➕ Add Student Result
+        </div>
+
+        <div class="card-body">
+
+            <!-- TEACHER INFO -->
+            <div class="teacher-box">
+                <img src="{% static 'images/teacher.jpg' %}" class="teacher-img">
+                <div>
+                    <strong>👩‍🏫 {{ teacher.user.get_full_name }}</strong><br>
+                    <small class="text-light">student result</small>
+                </div>
+            </div>
+
+            <!-- FORM -->
+            <form method="post">
+                {% csrf_token %}
+
+                <div class="form-grid">
+
+                    <div class="form-group">
+                        <label>👩‍🎓 Student</label>
+                        {{ form.student }}
+                    </div>
+
+                    <div class="form-group">
+                        <label>📘 Subject</label>
+                        {{ form.subject }}
+                    </div>
+
+                    <div class="form-group">
+                        <label>📝 Marks</label>
+                        {{ form.marks }}
+                    </div>
+
+                    <div class="form-group">
+                        <label>📅 Exam Date</label>
+                        {{ form.exam_date }}
+                    </div>
+
+                    <div class="form-group">
+                        <label>📊 Exam Type</label>
+                        {{ form.exam }}
+                    </div>
+
+                </div>
+
+                <!-- BUTTON -->
+                <button type="submit" class="btn-save">
+                    💾 Save Result
+                </button>
+
+            </form>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

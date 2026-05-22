@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+<style>
+    body {
+        background: url("{% static 'images/teacher_smiling.jpg' %}") no-repeat center center fixed;
+        background-size: cover;
+    }
+
+    .card {
+        background-color: rgba(255, 255, 255, 0.95);
+        border-radius: 12px;
+    }
+
+    .card-header {
+        background: linear-gradient(90deg, #007bff, #6610f2);
+    }
+
+    .form-label {
+        font-weight: 600;
+    }
+</style>
+
+<div class="container mt-5">
+    <div class="card shadow-lg border-0">
+        <div class="card-header text-center text-white">
+            <h2 class="fw-bold mb-0">🎓 Export Exam Results</h2>
+        </div>
+        <div class="card-body">
+
+            <!-- Excel Export Form -->
+            <form method="post" action="{% url 'export_results_excel' %}" class="mb-4">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label for="exam_excel" class="form-label text-primary">Choose Exam for Excel Export</label>
+                    <select name="exam" id="exam_excel" class="form-select border-primary shadow-sm" required>
+                        {% for exam in exams %}
+                            <option value="{{ exam.id }}">{{ exam.name }} ({{ exam.year }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-success w-100 fw-bold shadow-sm">
+                    📊 Export Results (Excel)
+                </button>
+            </form>
+
+            <!-- PDF Export Form -->
+            <form method="post" action="{% url 'export_results_pdf' %}">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label for="exam_pdf" class="form-label text-danger">Choose Exam for PDF Export</label>
+                    <select name="exam" id="exam_pdf" class="form-select border-danger shadow-sm" required>
+                        {% for exam in exams %}
+                            <option value="{{ exam.id }}">{{ exam.name }} ({{ exam.year }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-danger w-100 fw-bold shadow-sm">
+                    📄 Export Results (PDF)
+                </button>
+            </form>
+
+        </div>
+    </div>
+</div>
+{% endblock %}

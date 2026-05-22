@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+
+.page-wrapper{
+    padding:20px;
+    background:#f4f7fb;
+    min-height:100vh;
+}
+
+.header{
+    background:linear-gradient(135deg,#1e3c72,#2a5298);
+    color:white;
+    padding:25px;
+    border-radius:16px;
+    margin-bottom:20px;
+}
+
+.card{
+    background:white;
+    padding:20px;
+    border-radius:16px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.08);
+    margin-bottom:20px;
+}
+
+.input{
+    width:100%;
+    padding:12px;
+    border-radius:10px;
+    border:1px solid #ddd;
+    margin-top:6px;
+    margin-bottom:12px;
+}
+
+.btn{
+    background:#1e3c72;
+    color:white;
+    border:none;
+    padding:12px 18px;
+    border-radius:10px;
+    cursor:pointer;
+    width:100%;
+}
+
+.table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+.table th{
+    background:#1e3c72;
+    color:white;
+    padding:10px;
+}
+
+.table td{
+    padding:10px;
+    border-bottom:1px solid #eee;
+}
+
+.badge-paid{color:green;font-weight:bold;}
+.badge-pending{color:red;font-weight:bold;}
+
+</style>
+
+<div class="page-wrapper">
+
+    <!-- ================= HEADER ================= -->
+    <div class="header">
+        <h2>🧾 Invoice Management Center</h2>
+        <p>Create invoices, track payments & manage balances</p>
+    </div>
+
+    <!-- ================= CREATE INVOICE ================= -->
+    <div class="card">
+
+        <h3>➕ Generate Invoice</h3>
+
+        <form method="POST">
+            {% csrf_token %}
+
+            <label>👨‍🎓 Student</label>
+            <select name="student" class="input" required>
+                <option value="">Select Student</option>
+                {% for s in all_students %}
+                    <option value="{{ s.id }}">
+                        {{ s.name }} - {{ s.student_class.name }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <label>📅 Due Date</label>
+            <input type="date" name="due_date" class="input" required>
+
+            <label>📘 Amount</label>
+            <input type="number" name="amount" class="input" value="0" required>
+
+            <label>📝 Description (Optional)</label>
+            <input type="text" name="description" class="input">
+
+            <button class="btn">✅ Generate Invoice</button>
+
+        </form>
+
+    </div>
+
+    <!-- ================= INVOICE LIST ================= -->
+    <div class="card">
+
+        <h3>📄 Recent Invoices</h3>
+
+        <table class="table">
+
+            <thead>
+                <tr>
+                    <th>Invoice #</th>
+                    <th>Student</th>
+                    <th>Class</th>
+                    <th>Amount</th>
+                    <th>Due Date</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for inv in invoices %}
+
+                <tr>
+
+                    <td>{{ inv.invoice_number }}</td>
+
+                    <td>{{ inv.student.name }}</td>
+
+                    <td>{{ inv.student.student_class.name }}</td>
+
+                    <td>KES {{ inv.amount }}</td>
+
+                    <td>{{ inv.due_date }}</td>
+
+                    <td>
+                        {% if inv.status == "Paid" %}
+                            <span class="badge-paid">Paid</span>
+                        {% else %}
+                            <span class="badge-pending">Pending</span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+
+                        <a href="{% url 'generate_receipt' inv.id %}">
+                            🧾 View Receipt
+                        </a>
+                        <br>
+
+                        <a href="{% url 'generate_receipt_pdf' inv.id %}">
+                            📥 Download PDF
+                        </a>
+
+                    </td>
+
+                </tr>
+
+                {% empty %}
+
+                <tr>
+                    <td colspan="7" style="text-align:center;color:gray;">
+                        No invoices created yet
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+{% endblock %}

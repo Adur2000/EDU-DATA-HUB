@@ -1,0 +1,113 @@
+<div class="card p-4" style="border-radius:15px; box-shadow:0 4px 15px rgba(0,0,0,0.08);">
+
+  <div style="display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap;">
+<!-- ================= STUDENT DROPDOWN (UNIFIED) ================= -->
+<div class="form-group mb-3">
+    <label><strong>👨‍🎓 Student</strong></label>
+
+    <select name="student" class="custom-input" required>
+        <option value="">-- Select Student --</option>
+
+        {% for s in all_students %}
+            <option value="{{ s.id }}">
+                {{ s.name }} - {{ s.student_class.name }}
+            </option>
+        {% endfor %}
+    </select>
+</div>
+
+        <!-- CLASS INFO (optional preview) -->
+        {% if fee and fee.student %}
+          <div class="alert alert-info" style="border-radius:10px;">
+            <p><strong>Class:</strong> {{ fee.student.student_class.name }}</p>
+            <p><strong>School:</strong> {{ fee.student.school.name }}</p>
+          </div>
+        {% endif %}
+
+        <!-- AMOUNT -->
+        <div class="form-group mb-3">
+          <label><strong>💰 Amount</strong></label>
+          {{ form.amount }}
+        </div>
+
+        <!-- PAYMENT METHOD -->
+        <div class="form-group mb-3">
+          <label><strong>💳 Payment Method</strong></label>
+          {{ form.payment_method }}
+        </div>
+
+        <!-- DATE -->
+        <div class="form-group mb-3">
+          <label><strong>📅 Date Paid</strong></label>
+          {{ form.date_paid }}
+        </div>
+
+        <!-- BUTTON -->
+        <button type="submit" class="btn btn-success w-100"
+                style="border-radius:10px; font-weight:600;">
+          ✅ Save Payment
+        </button>
+
+        <a href="{% url 'dashboard' %}" class="btn btn-secondary w-100 mt-2"
+           style="border-radius:10px;">
+          ← Back to Dashboard
+        </a>
+
+      </form>
+
+    </div>
+
+    <!-- ================= RIGHT: RECEIPT PANEL ================= -->
+    <div style="flex:1; min-width:320px;">
+
+      <h4 style="color:#185a9d; font-weight:700;">
+        📄 Receipt Panel
+      </h4>
+
+      <div style="background:#f8f9fc; padding:20px; border-radius:12px; min-height:300px;">
+
+        {% if fee %}
+
+          <h5 style="color:green;">✅ Payment Successful</h5>
+          <hr>
+
+          <p><strong>Student:</strong> {{ fee.student.name }}</p>
+          <p><strong>Amount:</strong> {{ fee.amount }}</p>
+          <p><strong>Method:</strong> {{ fee.payment_method }}</p>
+          <p><strong>Date:</strong> {{ fee.date_paid }}</p>
+
+          <hr>
+
+          <p style="font-weight:600;">📊 Actions</p>
+
+          <p style="font-weight:600;">📊 Actions</p>
+
+<!-- VIEW BUTTON -->
+<a href="{% url 'generate_receipt' fee.id %}"
+   class="btn btn-primary w-100 mb-2"
+   style="border-radius:10px;">
+    👁 View Receipt
+</a>
+
+<!-- DOWNLOAD BUTTON -->
+<a href="{% url 'generate_receipt_pdf' fee.id %}"
+   class="btn btn-dark w-100"
+   style="border-radius:10px;">
+    📥 Download PDF
+</a>
+
+        {% else %}
+
+          <div style="text-align:center; color:gray; padding-top:60px;">
+            <h6>No Payment Yet</h6>
+            <p>Fill the form to generate receipt</p>
+          </div>
+
+        {% endif %}
+
+      </div>
+
+    </div>
+
+  </div>
+</div>

@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+
+.card{
+    background:white;
+    padding:15px;
+    margin-top:15px;
+    border-radius:12px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.08);
+}
+
+.grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:15px;
+}
+
+.box{
+    background:white;
+    padding:15px;
+    border-radius:12px;
+    text-align:center;
+}
+
+.header{
+    background:linear-gradient(135deg,#11998e,#38ef7d);
+    color:white;
+    padding:20px;
+    border-radius:12px;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:14px;
+}
+
+th{
+    background:#11998e;
+    color:white;
+    padding:10px;
+}
+
+td{
+    padding:8px;
+    border-bottom:1px solid #eee;
+}
+
+/* CHART LAYOUT */
+.chart-grid{
+    display:grid;
+    grid-template-columns:1fr 2fr;
+    gap:15px;
+    margin-top:15px;
+}
+
+.chart-box{
+    background:white;
+    padding:15px;
+    border-radius:12px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.08);
+}
+
+.chart-small{
+    height:260px;
+}
+
+.chart-large{
+    height:300px;
+}
+
+</style>
+
+<div style="padding:20px;">
+
+<!-- HEADER -->
+<div class="header">
+    <h2>💳 Payment Method Analytics</h2>
+    <p>How money flows into the school</p>
+</div>
+
+<!-- TOP CARDS -->
+<div class="grid">
+
+    <div class="box">
+        <h4>💵 Cash</h4>
+        <h2>KES {{ cash_total|default:0 }}</h2>
+    </div>
+
+    <div class="box">
+        <h4>📱 M-Pesa</h4>
+        <h2>KES {{ mpesa_total|default:0 }}</h2>
+    </div>
+
+    <div class="box">
+        <h4>🏦 Bank</h4>
+        <h2>KES {{ bank_total|default:0 }}</h2>
+    </div>
+
+</div>
+
+<!-- CHARTS -->
+<div class="chart-grid">
+
+    <!-- PIE CHART -->
+    <div class="chart-box">
+        <h3>📊 Distribution</h3>
+        <div class="chart-small">
+            <canvas id="pieChart"></canvas>
+        </div>
+    </div>
+
+    <!-- TREND CHART -->
+    <div class="chart-box">
+        <h3>📈 Weekly Trend</h3>
+        <div class="chart-large">
+            <canvas id="trendChart"></canvas>
+        </div>
+    </div>
+
+</div>
+
+<!-- TABLE -->
+<div class="card">
+    <h3>📋 Payment Method Summary</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Method</th>
+                <th>Total Amount</th>
+                <th>Transactions</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for m in methods %}
+            <tr>
+                <td>{{ m.payment_method }}</td>
+                <td>KES {{ m.total_amount }}</td>
+                <td>{{ m.total_transactions }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+</div>
+
+<!-- CHART JS -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+
+// ================= PIE CHART =================
+new Chart(document.getElementById('pieChart'), {
+    type: 'pie',
+    data: {
+        labels: ['Cash', 'M-Pesa', 'Bank'],
+        datasets: [{
+            data: [
+                {{ cash_total|default:0 }},
+                {{ mpesa_total|default:0 }},
+                {{ bank_total|default:0 }}
+            ],
+            backgroundColor: ['#f39c12', '#2ecc71', '#3498db']
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false
+    }
+});
+
+// ================= WEEKLY TREND =================
+const week = {{ week_data|safe }};
+
+new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+        labels: week.map(x => x.date),
+        datasets: [
+            {
+                label: 'Cash',
+                data: week.map(x => x.cash),
+                borderColor: '#f39c12',
+                fill: false
+            },
+            {
+                label: 'M-Pesa',
+                data: week.map(x => x.mpesa),
+                borderColor: '#2ecc71',
+                fill: false
+            },
+            {
+                label: 'Bank',
+                data: week.map(x => x.bank),
+                borderColor: '#3498db',
+                fill: false
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false
+    }
+});
+
+</script>
+
+{% endblock %}

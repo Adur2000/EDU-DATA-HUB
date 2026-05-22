@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container mt-4">
+
+    <!-- School title -->
+    <h2 class="text-center mb-4">
+        {{ request.user.schooladmin.school.name }} - Exam Results Summary
+    </h2>
+    <p class="text-success text-center">{{ results|length }} students processed.</p>
+
+    <!-- Export buttons -->
+    <div class="text-center mb-3">
+        <button onclick="downloadPDF()" class="btn btn-danger mr-2">📄 Export as PDF</button>
+        <button onclick="downloadExcel()" class="btn btn-success">📊 Export as Excel</button>
+    </div>
+
+    <!-- Results table -->
+    <div class="table-responsive mb-4">
+        <table id="summaryTable" class="table table-bordered table-striped table-hover text-center">
+            <thead class="thead-dark">
+                <tr>
+                    <th>S/No</th>
+                    <th>Student</th>
+                    {% for subj in subject_headers %}
+                        <th>{{ subj }}</th>
+                        <th>PL_{{ subj }}</th>
+                    {% endfor %}
+                    <th>Total Marks</th>
+                    <th>Total Points</th>
+                    <th>Grand PL</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in results %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td><strong>{{ r.student }}</strong></td>
+                    {% for subj in r.subjects %}
+                        <td>{{ subj.mark }}</td>
+                        <td>{{ subj.pl }}</td>
+                    {% endfor %}
+                    <td>{{ r.total_marks }}</td>
+                    <td><strong>{{ r.total_points }}</strong></td>
+                    <td><strong>{{ r.grand_pl }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Upload metadata table -->
+    <h3 class="text-center mb-3">Upload Metadata</h3>
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped text-center">
+            <thead class="thead-dark">
+                <tr>
+                    <th>Uploader</th>
+                    <th>School</th>
+                    <th>Number of Uploads</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for meta in uploads_meta %}
+                <tr>
+                    <td>{{ meta.uploader }}</td>
+                    <td>{% if meta.school %}{{ meta.school }}{% else %}Null{% endif %}</td>
+                    <td>{{ meta.count }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="3">No uploads recorded.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Back button -->
+    <div class="mt-4 text-center">
+        <a href="{% url 'school_admin_dashboard' %}" class="btn btn-secondary">← Back to Dashboard</a>
+    </div>
+</div>
+{% endblock %}

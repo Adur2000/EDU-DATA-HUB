@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+.ledger-header{
+    background:linear-gradient(135deg,#141e30,#243b55);
+    color:white;
+    padding:20px;
+    border-radius:12px;
+}
+
+.card{
+    margin-top:20px;
+    background:white;
+    padding:15px;
+    border-radius:12px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.08);
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:14px;
+}
+
+th{
+    background:#1e3c72;
+    color:white;
+    padding:10px;
+}
+
+td{
+    padding:8px;
+    border-bottom:1px solid #eee;
+}
+
+.badge-invoice{
+    background:#ff9800;
+    color:white;
+    padding:3px 6px;
+    border-radius:5px;
+}
+
+.badge-payment{
+    background:#2ecc71;
+    color:white;
+    padding:3px 6px;
+    border-radius:5px;
+}
+
+/* FILTER BAR */
+.filter-bar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-top:15px;
+    flex-wrap:wrap;
+    gap:10px;
+}
+
+.filter-bar select,
+.filter-bar button{
+    padding:8px;
+}
+
+.download-btn{
+    background:#1e3c72;
+    color:white;
+    padding:8px 12px;
+    border-radius:6px;
+    text-decoration:none;
+}
+</style>
+
+<div style="padding:20px;">
+
+<!-- HEADER -->
+<div class="ledger-header">
+    <h2>📒 Master Finance Ledger</h2>
+    <p>Complete school financial transaction history (Invoices + Payments)</p>
+</div>
+
+<!-- FILTER + DOWNLOAD -->
+<div class="filter-bar">
+
+    <form method="GET">
+        <select name="student">
+            <option value="">All Students</option>
+            {% for s in students %}
+                <option value="{{ s.id }}"
+                    {% if selected_student == s.id|stringformat:"s" %}selected{% endif %}>
+                    {{ s.name }}
+                </option>
+            {% endfor %}
+        </select>
+
+        <button type="submit">🔍 Filter</button>
+    </form>
+
+    <a class="download-btn"
+       href="?student={{ selected_student }}&export=pdf">
+       ⬇ Download PDF
+    </a>
+
+</div>
+
+<!-- TABLE -->
+<div class="card">
+
+<table>
+    <thead>
+        <tr>
+            <th>Date</th>
+            <th>Student</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Method</th>
+            <th>Amount</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for l in ledger %}
+        <tr>
+            <td>{{ l.date }}</td>
+            <td>{{ l.student }}</td>
+
+            <td>
+                {% if l.type == "INVOICE" %}
+                    <span class="badge-invoice">Invoice</span>
+                {% else %}
+                    <span class="badge-payment">Payment</span>
+                {% endif %}
+            </td>
+
+            <td>{{ l.description }}</td>
+            <td>{{ l.method }}</td>
+            <td>KES {{ l.amount }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+</div>
+
+</div>
+
+{% endblock %}

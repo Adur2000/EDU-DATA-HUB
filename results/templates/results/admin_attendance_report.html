@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<div class="container mt-4">
+    <h2 class="text-center text-primary mb-4">📋 Teacher Attendance Report</h2>
+
+        <a href="{% url 'dashboard' %}" class="btn btn-secondary">
+            ← Back to Dashboard
+        </a>
+    </div>
+    <!-- Action Buttons -->
+    <div class="d-flex justify-content-center mb-3">
+        <a href="{% url 'teacher_login' %}" class="btn btn-gradient-green me-2">✅ Login</a>
+        <a href="{% url 'teacher_logout' %}" class="btn btn-gradient-red me-2">❌ Logout</a>
+        <button class="btn btn-gradient-orange" onclick="toggleOffDutyForm()">🕒 Apply Off Duty</button>
+    </div>
+
+    <!-- Off Duty Form (hidden until clicked) -->
+    <div id="offDutyForm" class="card p-3 mb-3" style="display:none;">
+        <form method="post" action="{% url 'apply_off_duty' %}">
+            {% csrf_token %}
+            <textarea name="reason" placeholder="Reason for off duty" class="form-control mb-2"></textarea>
+            <button type="submit" class="btn btn-gradient-orange">Submit Off Duty</button>
+        </form>
+    </div>
+
+    <!-- Filter + Export -->
+    <form method="get" class="row g-2 mb-3">
+        <div class="col-md-4">
+            <input type="date" name="start_date" value="{{ request.GET.start_date }}" class="form-control">
+        </div>
+        <div class="col-md-4">
+            <input type="date" name="end_date" value="{{ request.GET.end_date }}" class="form-control">
+        </div>
+        <div class="col-md-4 d-flex">
+            <button type="submit" class="btn btn-success me-2">Filter</button>
+            <a href="{% url 'export_teacher_attendance_pdf' %}?start_date={{ request.GET.start_date }}&end_date={{ request.GET.end_date }}" 
+               class="btn btn-danger">📄 Export PDF</a>
+        </div>
+    </form>
+
+    <!-- Attendance Table -->
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <table class="table table-bordered table-hover text-center align-middle">
+                <thead class="table-primary">
+                    <tr>
+                        <th>Teacher</th>
+                        <th>Class</th>
+                        <th>Date</th>
+                        <th>Login Time</th>
+                        <th>Logout Time</th>
+                        <th>Status</th>
+                        <th>Reason</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in teacher_records %}
+                    <tr>
+                        <td>{{ record.teacher.get_full_name }}</td>
+                        <td>{{ record.teacher.profile.class_name }}</td>
+                        <td>{{ record.date }}</td>
+                        <td>{{ record.login_time|date:"H:i" }}</td>
+                        <td>{{ record.logout_time|date:"H:i" }}</td>
+                        <td>
+                            {% if record.status == "Present" %}
+                                <span class="badge bg-success">Present</span>
+                            {% elif record.status == "OffDuty" %}
+                                <span class="badge bg-warning text-dark">Off Duty</span>
+                            {% else %}
+                                <span class="badge bg-danger">Absent</span>
+                            {% endif %}
+                        </td>
+                        <td>{% if record.status == "OffDuty" %}{{ record.reason }}{% endif %}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-muted">No records found for this date range.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Styles -->
+<style>
+.btn-gradient-green {
+    background: linear-gradient(45deg, #28a745, #85e085);
+    color: white; font-weight: bold; border-radius: 8px; padding: 8px 16px;
+}
+.btn-gradient-red {
+    background: linear-gradient(45deg, #dc3545, #ff6b6b);
+    color: white; font-weight: bold; border-radius: 8px; padding: 8px 16px;
+}
+.btn-gradient-orange {
+    background: linear-gradient(45deg, #fd7e14, #ffb347);
+    color: white; font-weight: bold; border-radius: 8px; padding: 8px 16px;
+}
+.table th, .table td {
+    vertical-align: middle;
+}
+</style>
+
+<!-- Script to toggle Off Duty form -->
+<script>
+function toggleOffDutyForm() {
+    var form = document.getElementById("offDutyForm");
+    form.style.display = (form.style.display === "none") ? "block" : "none";
+}
+</script>
+{% endblock %}

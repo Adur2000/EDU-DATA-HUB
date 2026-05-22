@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+body {
+    background: linear-gradient(135deg, #43cea2, #185a9d);
+    min-height: 100vh;
+}
+
+/* WRAPPER */
+.dashboard-wrapper {
+    padding: 20px;
+    max-width: 1100px;
+    margin: auto;
+    color: white;
+}
+
+/* HEADER */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+}
+
+.add-btn {
+    background: #10b981;
+    padding: 7px 12px;
+    border-radius: 8px;
+    color: white;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+/* STATS */
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.stat-card {
+    background: rgba(255,255,255,0.15);
+    padding: 10px;
+    border-radius: 10px;
+    text-align: center;
+    backdrop-filter: blur(10px);
+}
+
+/* CARD CONTAINER */
+.card {
+    background: white;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+}
+
+/* TABLE */
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+thead {
+    background: #185a9d;
+    color: white;
+}
+
+th, td {
+    padding: 8px 10px;   /* 🔥 reduced size */
+    font-size: 13px;
+    text-align: left;
+}
+
+/* ROW STYLE */
+tbody tr {
+    border-bottom: 1px solid #eee;
+}
+
+tbody tr:hover {
+    background: #f5f5f5;
+}
+
+/* INDEX COLUMN */
+.index {
+    font-weight: bold;
+    color: #185a9d;
+}
+
+/* BUTTONS */
+.btn {
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.view { background: #10b981; color: white; }
+.edit { background: #facc15; color: black; }
+.delete { background: #ef4444; color: white; }
+
+.actions {
+    display: flex;
+    gap: 5px;
+}
+</style>
+
+<div class="dashboard-wrapper">
+
+    <!-- HEADER -->
+    <div class="header">
+        <h2>👩‍🎓 Students Dashboard</h2>
+        <a href="{% url 'add_student' %}" class="add-btn">➕ Add Student</a>
+    </div>
+
+    <!-- STATS -->
+    <div class="stats">
+        <div class="stat-card">
+            <h3>{{ students|length }}</h3>
+            <p>Total Students</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>{{ request.user.schooladmin.school.name }}</h3>
+            <p>School</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>Active</h3>
+            <p>Status</p>
+        </div>
+    </div>
+
+    <!-- TABLE CARD -->
+    <div class="card">
+
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>👤 Student Name</th>
+                    <th>🎂 Date of Birth</th>
+                    <th>⚙ Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for student in students %}
+                <tr>
+                    <td class="index">{{ forloop.counter }}</td>
+
+                    <td>
+                        <b style="color:#185a9d;">{{ student.name }}</b><br>
+                        <small style="color:gray;">{{ student.class_name }}</small>
+                    </td>
+
+                    <td style="color:#185a9d; font-weight:500;">
+    {{ student.date_of_birth|date:"M d, Y" }}
+</td>
+
+                    <td>
+                        <div class="actions">
+                            <a href="{% url 'student_detail' student.id %}" class="btn view">View</a>
+                            <a href="{% url 'edit_student' student.id %}" class="btn edit">Edit</a>
+                            <a href="{% url 'delete_student' student.id %}"
+                               class="btn delete"
+                               onclick="return confirm('Delete this student?');">
+                               Delete
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+
+                {% empty %}
+                <tr>
+                    <td colspan="4" style="text-align:center; padding:15px; color:gray;">
+                        No students found
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+    </div>
+
+</div>
+
+{% endblock %}

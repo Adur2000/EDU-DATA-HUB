@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Result Management System</title>
+    {% load static %}
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+        }
+
+        nav {
+            background: linear-gradient(135deg, #6a11cb, #2575fc);
+            padding: 4px 10px;
+            min-height: 35px;
+            overflow: hidden;
+        }
+
+        .marquee {
+            width: 100%;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+        .nav-title {
+            display: inline-block;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+            padding-left: 100%;
+            animation: scroll-left 18s linear infinite;
+        }
+
+        @keyframes scroll-left {
+            0% { transform: translateX(0%); }
+            100% { transform: translateX(-100%); }
+        }
+
+        /* USER BAR */
+        .user-bar {
+            background: #f8f9fa;
+            padding: 8px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* LEFT SECTION */
+        .left-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* HOME BUTTON */
+        .home-btn {
+            background: #185a9d;
+            color: white;
+            padding: 7px 14px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .home-btn:hover {
+            background: #0f3f73;
+        }
+
+        /* PROFILE */
+        .profile {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .profile img {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: 2px solid #2575fc;
+            cursor: pointer;
+        }
+
+        .profile-details {
+            display: none;
+            position: absolute;
+            top: 45px;
+            right: 0;
+            background: white;
+            padding: 10px;
+            border-radius: 6px;
+            min-width: 220px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+            z-index: 100;
+        }
+
+        .profile.active .profile-details {
+            display: block;
+        }
+
+        .logout-btn {
+            background: #ff4d4d;
+            color: white;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .logout-btn:hover {
+            background: #cc0000;
+        }
+
+        hr {
+            margin: 0;
+            border: none;
+            height: 2px;
+            background: #2575fc;
+        }
+    </style>
+
+    <script>
+        function toggleProfile() {
+            document.querySelector('.profile').classList.toggle('active');
+        }
+    </script>
+</head>
+
+<body>
+
+<!-- TOP NAV -->
+<nav>
+    <div class="marquee">
+        <span class="nav-title">
+            STUDENT RESULT MANAGEMENT SYSTEM |
+            EMAIL: EDUDATA@GMAIL.COM |
+            CALL: +254745300566 |
+            WHATSAPP: +254745300566
+        </span>
+    </div>
+</nav>
+
+<!-- USER BAR -->
+{% if user.is_authenticated %}
+<div class="user-bar">
+
+    <!-- LEFT SIDE -->
+    <div class="left-bar">
+{% with url_name=request.resolver_match.url_name %}
+
+    {% if url_name != "school_admin_dashboard" and url_name != "ceo_dashboard" and url_name != "teacher_dashboard" %}
+
+        <a href="{% url 'school_admin_dashboard' %}" class="home-btn">
+            🏠 Home
+        </a>
+
+    {% endif %}
+
+{% endwith %}
+
+    </div>
+
+    <!-- RIGHT SIDE -->
+    <div style="display:flex; align-items:center; gap:15px;">
+
+        <!-- PROFILE -->
+        <div class="profile" onclick="toggleProfile()">
+
+            {% if user.image %}
+                <img src="{{ user.image.url }}" alt="Profile">
+            {% else %}
+                <img src="{% static 'images/default-avatar.png' %}" alt="Profile">
+            {% endif %}
+
+            <div class="profile-details">
+                <p><strong>Name:</strong> {{ user.get_full_name|default:user.username }}</p>
+                <p><strong>Role:</strong> {{ user.role|default:"Not set" }}</p>
+                <p><strong>School:</strong>
+                    {% if user.role == "ceo" %}
+                        Head Office
+                    {% else %}
+                        {{ user.school|default:"Not set" }}
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+
+        <!-- LOGOUT -->
+        <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="logout-btn">Logout</button>
+        </form>
+
+    </div>
+</div>
+{% endif %}
+
+<hr>
+
+<!-- PAGE CONTENT -->
+{% block content %}{% endblock %}
+
+</body>
+</html> 

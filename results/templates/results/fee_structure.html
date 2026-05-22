@@ -1,0 +1,632 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+
+<style>
+
+*{
+    box-sizing:border-box;
+}
+
+.page-wrapper{
+    padding:25px;
+    background:#f4f7fb;
+    min-height:100vh;
+}
+
+/* ================= HEADER ================= */
+
+.top-card{
+    background:linear-gradient(135deg,#1e3c72,#2a5298);
+    color:white;
+    padding:30px;
+    border-radius:22px;
+    margin-bottom:25px;
+    position:relative;
+    overflow:hidden;
+}
+
+.top-card::after{
+    content:"";
+    position:absolute;
+    right:-40px;
+    top:-40px;
+    width:180px;
+    height:180px;
+    background:rgba(255,255,255,0.08);
+    border-radius:50%;
+}
+
+.header-flex{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:20px;
+    flex-wrap:wrap;
+}
+
+.school-logo{
+    width:90px;
+    height:90px;
+    border-radius:50%;
+    background:white;
+    object-fit:cover;
+    padding:5px;
+    border:4px solid rgba(255,255,255,0.25);
+}
+
+.top-title h2{
+    margin:0;
+    font-size:30px;
+    font-weight:700;
+}
+
+.top-title p{
+    margin-top:8px;
+    opacity:0.9;
+}
+
+/* ================= CARDS ================= */
+
+.form-card,
+.structure-card{
+    background:white;
+    padding:25px;
+    border-radius:22px;
+    box-shadow:0 5px 20px rgba(0,0,0,0.08);
+    margin-bottom:25px;
+}
+
+.card-title{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:20px;
+    flex-wrap:wrap;
+}
+
+.card-title h3{
+    margin:0;
+    color:#1e293b;
+}
+
+/* ================= INPUTS ================= */
+
+.input{
+    width:100%;
+    padding:14px;
+    border-radius:12px;
+    border:1px solid #dbe2ea;
+    margin-top:8px;
+    margin-bottom:18px;
+    background:#f8fafc;
+    transition:0.3s;
+    font-size:15px;
+}
+
+.input:focus{
+    outline:none;
+    border-color:#2563eb;
+    background:white;
+    box-shadow:0 0 0 3px rgba(37,99,235,0.15);
+}
+
+label{
+    font-weight:600;
+    color:#334155;
+}
+
+/* ================= GRID ================= */
+
+.grid-3{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:18px;
+}
+
+/* ================= BUTTONS ================= */
+
+.btn-save{
+    background:linear-gradient(135deg,#1e3c72,#2563eb);
+    color:white;
+    border:none;
+    padding:14px 24px;
+    border-radius:12px;
+    cursor:pointer;
+    font-weight:600;
+    transition:0.3s;
+}
+
+.btn-save:hover{
+    transform:translateY(-2px);
+}
+
+.btn-add{
+    background:#16a34a;
+    color:white;
+    border:none;
+    padding:12px 20px;
+    border-radius:12px;
+    cursor:pointer;
+    font-weight:600;
+    transition:0.3s;
+}
+
+.btn-add:hover{
+    background:#15803d;
+}
+
+/* ================= ITEMS ================= */
+
+.item-row{
+    display:grid;
+    grid-template-columns:2fr 1fr auto;
+    gap:12px;
+    align-items:center;
+    margin-bottom:12px;
+}
+
+.remove-btn{
+    background:#ef4444;
+    color:white;
+    border:none;
+    padding:12px;
+    border-radius:10px;
+    cursor:pointer;
+}
+
+/* ================= TABLE ================= */
+
+.fee-table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:15px;
+}
+
+.fee-table th{
+    background:#eff6ff;
+    color:#1e3c72;
+    text-align:left;
+    padding:14px;
+}
+
+.fee-table td{
+    padding:14px;
+    border-bottom:1px solid #eef2f7;
+}
+
+.fee-table tr:hover{
+    background:#f8fafc;
+}
+
+/* ================= TOTAL ================= */
+
+.total-box{
+    background:linear-gradient(135deg,#dcfce7,#bbf7d0);
+    padding:18px;
+    border-radius:14px;
+    margin-top:18px;
+    font-weight:bold;
+    color:#166534;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:18px;
+}
+
+/* ================= BADGES ================= */
+
+.badge{
+    display:inline-block;
+    background:#dbeafe;
+    color:#1d4ed8;
+    padding:6px 12px;
+    border-radius:30px;
+    font-size:13px;
+    font-weight:600;
+    margin-top:8px;
+}
+
+/* ================= EMPTY ================= */
+
+.empty-box{
+    text-align:center;
+    padding:40px;
+    color:#64748b;
+}
+
+/* ================= RESPONSIVE ================= */
+
+@media(max-width:768px){
+
+    .item-row{
+        grid-template-columns:1fr;
+    }
+
+    .header-flex{
+        flex-direction:column;
+        text-align:center;
+    }
+
+}
+
+</style>
+
+<div class="page-wrapper">
+
+    <!-- ================= HEADER ================= -->
+
+    <div class="top-card">
+
+        <div class="header-flex">
+
+            <div class="top-title">
+
+                <h2>💰 Fee Structure Management</h2>
+
+                <p>
+                    Create flexible fee structures per class,
+                    term and academic year.
+                </p>
+
+            </div>
+
+            <!-- SCHOOL LOGO -->
+
+            {% if request.user.school.logo %}
+                <img
+                    src="{{ request.user.school.logo.url }}"
+                    class="school-logo"
+                >
+            {% else %}
+                <img
+                    src="{% static 'images/default-school.png' %}"
+                    class="school-logo"
+                >
+            {% endif %}
+
+        </div>
+
+    </div>
+
+    <!-- ================= CREATE FORM ================= -->
+
+    <div class="form-card">
+
+        <div class="card-title">
+            <h3>➕ Create New Fee Structure</h3>
+        </div>
+
+        <form method="POST">
+
+            {% csrf_token %}
+
+            <div class="grid-3">
+
+                <!-- CLASS -->
+
+                <div>
+
+                    <label>Class</label>
+
+                    <select
+                        name="student_class"
+                        class="input"
+                        required
+                    >
+
+                        <option value="">
+                            Select Class
+                        </option>
+
+                        {% for c in classes %}
+                        <option value="{{ c.id }}">
+                            {{ c.name }}
+                        </option>
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+                <!-- TERM -->
+
+                <div>
+
+                    <label>Term</label>
+
+                    <select
+                        name="term"
+                        class="input"
+                        required
+                    >
+
+                        <option value="Term 1">
+                            Term 1
+                        </option>
+
+                        <option value="Term 2">
+                            Term 2
+                        </option>
+
+                        <option value="Term 3">
+                            Term 3
+                        </option>
+
+                    </select>
+
+                </div>
+
+                <!-- YEAR -->
+
+                <div>
+
+                    <label>Academic Year</label>
+
+                    <input
+                        type="number"
+                        name="academic_year"
+                        class="input"
+                        value="2026"
+                        required
+                    >
+
+                </div>
+
+            </div>
+
+            <hr style="margin:25px 0; border:none; border-top:1px solid #eee;">
+
+            <!-- ================= ITEMS ================= -->
+
+            <div class="card-title">
+                <h3>📋 Fee Breakdown</h3>
+
+                <button
+                    type="button"
+                    class="btn-add"
+                    onclick="addItem()"
+                >
+                    ➕ Add Fee Item
+                </button>
+            </div>
+
+            <div id="items-container">
+
+                <div class="item-row">
+
+                    <input
+                        type="text"
+                        name="item_name[]"
+                        placeholder="Fee Item"
+                        class="input"
+                        required
+                    >
+
+                    <input
+                        type="number"
+                        name="item_amount[]"
+                        placeholder="Amount"
+                        class="input amount-input"
+                        required
+                    >
+
+                    <button
+                        type="button"
+                        class="remove-btn"
+                        onclick="removeRow(this)"
+                    >
+                        ✖
+                    </button>
+
+                </div>
+
+            </div>
+
+            <!-- ================= TOTAL ================= -->
+
+            <div class="total-box">
+
+                <span>Total Amount</span>
+
+                <span>
+                    KES <span id="grand-total">0</span>
+                </span>
+
+            </div>
+
+            <br>
+
+            <button class="btn-save">
+                💾 Save Fee Structure
+            </button>
+
+        </form>
+
+    </div>
+
+    <!-- ================= EXISTING STRUCTURES ================= -->
+
+    {% for structure in structures %}
+
+    <div class="structure-card">
+
+        <div class="card-title">
+
+            <div>
+
+                <h3>
+                    {{ structure.student_class.name }}
+                </h3>
+
+                <div class="badge">
+                    {{ structure.term }}
+                    •
+                    {{ structure.academic_year }}
+                </div>
+
+            </div>
+
+        </div>
+
+        <table class="fee-table">
+
+            <thead>
+
+                <tr>
+                    <th>Fee Item</th>
+                    <th>Amount</th>
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                {% for item in structure.items.all %}
+
+                <tr>
+
+                    <td>
+                        {{ item.item_name }}
+                    </td>
+
+                    <td>
+                        KES {{ item.amount }}
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+        <div class="total-box">
+
+            <span>Total Structure Amount</span>
+
+            <span>
+                KES {{ structure.total_amount }}
+            </span>
+
+        </div>
+
+    </div>
+
+    {% empty %}
+
+    <div class="structure-card">
+
+        <div class="empty-box">
+
+            <h3>
+                📭 No Fee Structures Yet
+            </h3>
+
+            <p>
+                Start by creating your first fee structure above.
+            </p>
+
+        </div>
+
+    </div>
+
+    {% endfor %}
+
+</div>
+
+<!-- ================= SCRIPT ================= -->
+
+<script>
+
+function addItem(){
+
+    let container =
+        document.getElementById("items-container");
+
+    let row =
+        document.createElement("div");
+
+    row.classList.add("item-row");
+
+    row.innerHTML = `
+
+        <input
+            type="text"
+            name="item_name[]"
+            placeholder="Fee Item"
+            class="input"
+            required
+        >
+
+        <input
+            type="number"
+            name="item_amount[]"
+            placeholder="Amount"
+            class="input amount-input"
+            required
+        >
+
+        <button
+            type="button"
+            class="remove-btn"
+            onclick="removeRow(this)"
+        >
+            ✖
+        </button>
+
+    `;
+
+    container.appendChild(row);
+
+    attachListeners();
+}
+
+function removeRow(btn){
+
+    btn.parentElement.remove();
+
+    calculateTotal();
+}
+
+function calculateTotal(){
+
+    let total = 0;
+
+    document.querySelectorAll(".amount-input")
+    .forEach(input => {
+
+        total += Number(input.value) || 0;
+
+    });
+
+    document.getElementById("grand-total")
+    .innerText = total.toLocaleString();
+
+}
+
+function attachListeners(){
+
+    document.querySelectorAll(".amount-input")
+    .forEach(input => {
+
+        input.removeEventListener(
+            "input",
+            calculateTotal
+        );
+
+        input.addEventListener(
+            "input",
+            calculateTotal
+        );
+
+    });
+
+}
+
+attachListeners();
+
+</script>
+
+{% endblock %}

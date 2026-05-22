@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)),
+                url("{% static 'images/add_results.jpg' %}") no-repeat center center fixed;
+    background-size: cover;
+    color: white;
+}
+
+.dashboard { display: flex; min-height: 100vh; }
+
+.sidebar {
+    width: 230px;
+    background: rgba(0,0,0,0.8);
+    padding: 20px;
+}
+
+.sidebar h3 { text-align: center; margin-bottom: 20px; }
+
+.sidebar a {
+    display: block;
+    padding: 10px;
+    color: white;
+    text-decoration: none;
+    border-radius: 8px;
+    margin-bottom: 10px;
+}
+
+.sidebar a:hover { background: rgba(255,255,255,0.1); }
+
+.main { flex: 1; padding: 20px; }
+
+.card {
+    border-radius: 16px;
+    background: rgba(255,255,255,0.08);
+    backdrop-filter: blur(12px);
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.top-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 15px;
+}
+
+.action-card {
+    background: rgba(255,255,255,0.08);
+    padding: 20px;
+    border-radius: 14px;
+    backdrop-filter: blur(10px);
+}
+
+.btn {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: none;
+    margin: 3px;
+    color: white;
+}
+
+.btn-primary { background: #3b82f6; }
+.btn-success { background: #22c55e; }
+.btn-warning { background: #f59e0b; }
+.btn-danger { background: #ef4444; }
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+th, td {
+    padding: 10px;
+    text-align: center;
+}
+
+th { background: rgba(255,255,255,0.1); }
+
+.toggle-btn {
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    font-weight: bold;
+}
+
+.hidden { display: none; }
+
+.text-muted { color: rgba(255,255,255,0.7); }
+</style>
+
+<div class="dashboard">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+        <h3>📊 Teacher Panel</h3>
+
+        <a href="{% url 'teacher_dashboard' %}">🏠 Dashboard</a>
+
+        <a href="{% url 'add_result' %}">➕ Add Results</a>
+        <a href="{% url 'manage_exams' %}">📝 Exams</a>
+        <a href="{% url 'mark_attendance' %}">✔ Students Attendance</a>
+        <a href="{% url 'fee_report' %}">💰 Fees</a>
+        <a href="{% url 'exam_history' %}">📘 Results</a>
+        <li>
+    <a href="{% url 'school_calendar' %}">
+        📅 School Calendar
+    </a>
+</li>
+
+        <!-- ✅ NEW SIDEBAR LINK -->
+        <a href="{% url 'teacher_materials' %}">📚 Learning Materials</a>
+
+        <a href="{% url 'school_admin_dashboard' %}">⬅ Back</a>
+
+        {% if request.user.is_superuser or request.user.is_staff %}
+        <hr>
+        <a href="{% url 'teacher_attendance_report' %}" class="btn btn-primary w-100 mb-2">
+            📋 Teachers Attendance
+        </a>
+        {% endif %}
+    </div>
+
+    <!-- MAIN -->
+    <div class="main">
+
+        <!-- WELCOME -->
+        <div class="card">
+            <h2>👋 Welcome, {{ teacher.full_name }}</h2>
+            <p class="text-muted">
+                🏫 {{ teacher.school.name }}
+            </p>
+        </div>
+
+        <!-- TOP ACTIONS -->
+        <div class="top-actions">
+
+            {% if teacher.teacherpermission and teacher.teacherpermission.can_mark_attendance %}
+            <div class="action-card">
+                <h4>✔ Attendance</h4>
+                <a href="{% url 'mark_attendance' %}" class="btn btn-primary">Mark</a>
+            </div>
+            {% endif %}
+
+            {% if teacher.teacherpermission and teacher.teacherpermission.can_view_fee_records %}
+            <div class="action-card">
+                <h4>💰 Fees</h4>
+                <a href="{% url 'fee_report' %}" class="btn btn-warning">View</a>
+            </div>
+            {% endif %}
+
+            {% if teacher.teacherpermission and teacher.teacherpermission.can_manage_elections %}
+            <div class="action-card">
+                <h4>🗳 Elections</h4>
+                <a href="{% url 'election_list' %}" class="btn btn-success">Manage</a>
+            </div>
+            {% endif %}
+
+            {% if teacher.teacherpermission and teacher.teacherpermission.can_manage_exams %}
+            <div class="action-card">
+                <h4>📝 Exams</h4>
+                <a href="{% url 'create_exam' %}" class="btn btn-primary">Create</a>
+                <a href="{% url 'manage_exams' %}" class="btn btn-success">Manage</a>
+            </div>
+            {% endif %}
+
+        </div>
+
+        <!-- RESULT ACTIONS -->
+        {% if teacher.teacherpermission and teacher.teacherpermission.can_upload_marks %}
+        <div class="card">
+            <h4>⚡ Quick Result Actions</h4>
+            <a href="{% url 'add_result' %}" class="btn btn-primary">Add</a>
+            <a href="{% url 'export_results_excel' %}" class="btn btn-success">Excel</a>
+            <a href="{% url 'upload_marks' %}" class="btn btn-warning">Upload</a>
+            <a href="{% url 'export_results_pdf' %}" class="btn btn-danger">PDF</a>
+        </div>
+        {% endif %}
+
+        <!-- 🔥 NEW: LEARNING MATERIALS SECTION -->
+        <div class="card">
+            <h4>📚 Learning Materials</h4>
+            <p class="text-muted">
+                Download schemes of work, lesson plans and memos uploaded by admin.
+            </p>
+
+            <a href="{% url 'teacher_materials' %}" class="btn btn-primary">
+                📥 View & Download Materials
+            </a>
+        </div>
+
+        <!-- RESULTS -->
+        {% if teacher.teacherpermission and teacher.teacherpermission.can_view_results %}
+        <div class="card">
+
+            <div class="toggle-btn" onclick="toggleResults()">
+                <span>📊 Student Results</span>
+                <span id="icon">▼</span>
+            </div>
+
+            <div id="resultsSection" class="hidden">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Subject</th>
+                            <th>Marks</th>
+                            <th>Date</th>
+                            <th>Grade</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for result in results %}
+                        <tr>
+                            <td>{{ result.student.name }}</td>
+                            <td>{{ result.subject.name }}</td>
+                            <td>{{ result.marks }}</td>
+                            <td>{{ result.exam_date }}</td>
+                            <td>
+                                {% if result.marks >= 75 %} A
+                                {% elif result.marks >= 65 %} B
+                                {% elif result.marks >= 50 %} C
+                                {% else %} D
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5">No results</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+        {% endif %}
+
+    </div>
+</div>
+
+<script>
+function toggleResults() {
+    const section = document.getElementById("resultsSection");
+    const icon = document.getElementById("icon");
+    section.classList.toggle("hidden");
+    icon.innerHTML = section.classList.contains("hidden") ? "▼" : "▲";
+}
+</script>
+
+{% endblock %}

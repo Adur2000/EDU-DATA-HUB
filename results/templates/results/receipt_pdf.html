@@ -1,0 +1,117 @@
+<style>
+.receipt-wrapper{
+    max-width:800px;
+    margin:auto;
+    background:#fff;
+    border-radius:14px;
+    overflow:hidden;
+    box-shadow:0 10px 30px rgba(0,0,0,0.15);
+    font-family:Arial, sans-serif;
+}
+
+/* HEADER */
+.receipt-header{
+    background:linear-gradient(135deg,#4e54c8,#8f94fb);
+    color:white;
+    text-align:center;
+    padding:30px 20px;
+}
+
+.receipt-header h1{
+    margin:0;
+    font-size:28px;
+}
+
+.receipt-header p{
+    margin:5px 0;
+    font-size:14px;
+    opacity:0.9;
+}
+
+/* TITLE */
+.receipt-title{
+    text-align:center;
+    padding:15px;
+    background:#f5f7ff;
+    font-weight:bold;
+}
+
+/* INFO */
+.info{ padding:20px; }
+
+.info-row{
+    display:flex;
+    justify-content:space-between;
+    padding:10px;
+    border-bottom:1px dashed #ddd;
+}
+
+/* TABLE */
+table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+th{
+    background:#4e54c8;
+    color:white;
+    padding:12px;
+}
+
+td{
+    padding:12px;
+    border-bottom:1px solid #eee;
+}
+
+.total{
+    background:#e8ecff;
+    font-weight:bold;
+}
+
+/* FOOTER */
+.footer{
+    padding:20px;
+    background:#fafbff;
+}
+
+.badge{
+    display:inline-block;
+    padding:6px 12px;
+    border-radius:20px;
+    background:#4e54c8;
+    color:white;
+}
+</style>
+
+<div class="receipt-wrapper">
+
+    <div class="receipt-header">
+        <h1>{{ school.name }}</h1>
+        <p>{{ school.location }}</p>
+    </div>
+
+    <div class="receipt-title">
+        FEE PAYMENT RECEIPT
+    </div>
+
+    <div class="info">
+        <div class="info-row"><span>Student</span><span>{{ student.name }}</span></div>
+        <div class="info-row"><span>Class</span><span>{{ student.student_class.name }}</span></div>
+        <div class="info-row"><span>ID</span><span>{{ student.student_id }}</span></div>
+        <div class="info-row"><span>Date</span><span>{{ fee.date_paid }}</span></div>
+    </div>
+
+    <table>
+        <tr><th>Category</th><th>Amount</th></tr>
+        <tr><td>{{ fee.category }}</td><td>{{ fee.amount }}</td></tr>
+        <tr class="total"><td>Total</td><td>{{ fee.amount }}</td></tr>
+    </table>
+
+    <div class="footer">
+        <p><strong>Payment Method:</strong> {{ fee.payment_method }}</p>
+        <p><strong>Balance:</strong> {{ balance }}</p>
+        <p>Official Stamp: __________________</p>
+        <span class="badge">PAID</span>
+    </div>
+
+</div>

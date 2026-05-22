@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div style="max-width:600px; margin:20px auto; padding:20px; background:#fff; border-radius:10px;">
+
+    <h2 style="margin-bottom:15px;">Add / Edit School Event</h2>
+
+    <form method="POST">
+        {% csrf_token %}
+
+        <label>Event Title</label>
+        <input type="text" name="title" class="form-control" required>
+
+        <br>
+
+        <label>Description</label>
+        <textarea name="description" class="form-control"></textarea>
+
+        <br>
+
+        <label>Date</label>
+        <input type="date" name="date" class="form-control" required>
+
+        <br>
+
+        <label>Event Type</label>
+        <select name="event_type" class="form-control">
+            <option value="exam">Exam</option>
+            <option value="sports">Sports</option>
+            <option value="festival">Festival</option>
+            <option value="meeting">Meeting</option>
+            <option value="holiday">Holiday</option>
+        </select>
+
+        <br>
+
+        <button type="submit" style="padding:10px 20px; background:#2d89ef; color:#fff; border:none; border-radius:5px;">
+            Save Event
+        </button>
+    </form>
+
+</div>
+
+{% endblock %}

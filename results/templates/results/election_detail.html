@@ -1,0 +1,11 @@
+<h2>{{ election.title }}</h2>
+<form method="post">
+    {% csrf_token %}
+    {% for candidate in candidates %}
+        <div>
+            <input type="radio" name="candidate_id" value="{{ candidate.id }}">
+            {{ candidate.name }}
+        </div>
+    {% endfor %}
+    <button type="submit">Submit Vote</button>
+</form>
