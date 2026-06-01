@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div style="padding:20px; max-width:500px; margin:auto;">
+
+    <h2 style="margin-bottom:20px;">➕ Add New Class</h2>
+
+    <form method="POST"
+          style="background:#fff; padding:20px; border-radius:10px; box-shadow:0 2px 10px rgba(0,0,0,0.1);">
+
+        {% csrf_token %}
+
+        <!-- CLASS NAME -->
+        <label>Class Name</label>
+        <input type="text" name="name" placeholder="e.g Grade 1" required
+               style="width:100%; padding:10px; margin-top:5px; margin-bottom:15px;">
+
+        <!-- STREAM DROPDOWN (NEW) -->
+        <label>Stream</label>
+        <select name="stream"
+                style="width:100%; padding:10px; margin-top:5px; margin-bottom:15px;">
+            <option value="">-- Select Stream --</option>
+
+            {% for s in streams %}
+                <option value="{{ s.id }}">{{ s.name }}</option>
+            {% endfor %}
+        </select>
+
+        <!-- TEACHER -->
+        <label>Assign Teacher</label>
+        <select name="teacher"
+                style="width:100%; padding:10px; margin-top:5px; margin-bottom:15px;">
+            <option value="">-- Select Teacher --</option>
+
+            {% for t in teachers %}
+                <option value="{{ t.id }}">{{ t.full_name }}</option>
+            {% endfor %}
+        </select>
+
+        <button type="submit"
+                style="background:#1e3c72; color:white; padding:10px 15px; border:none; border-radius:5px;">
+            Save Class
+        </button>
+
+    </form>
+
+</div>
+
+{% endblock %}

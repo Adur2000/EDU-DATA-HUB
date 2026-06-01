@@ -2,7 +2,6 @@
 {% block content %}
 
 <style>
-
 .page-wrapper{
     padding:20px;
     background:#f4f7fb;
@@ -17,11 +16,23 @@
     margin-bottom:20px;
 }
 
+.grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:20px;
+}
+
+@media(max-width:900px){
+    .grid{
+        grid-template-columns:1fr;
+    }
+}
+
 .card{
-    background:white;
-    padding:20px;
-    border-radius:16px;
-    box-shadow:0 4px 15px rgba(0,0,0,0.08);
+    background:#fff;
+    padding:22px;
+    border-radius:18px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.08);
     margin-bottom:20px;
 }
 
@@ -30,8 +41,7 @@
     padding:12px;
     border-radius:10px;
     border:1px solid #ddd;
-    margin-top:6px;
-    margin-bottom:12px;
+    margin:6px 0 14px;
 }
 
 .btn{
@@ -42,7 +52,10 @@
     border-radius:10px;
     cursor:pointer;
     width:100%;
+    font-weight:600;
 }
+
+.table-wrapper{overflow-x:auto;}
 
 .table{
     width:100%;
@@ -52,131 +65,225 @@
 .table th{
     background:#1e3c72;
     color:white;
-    padding:10px;
+    padding:12px;
+    text-align:left;
 }
 
 .table td{
-    padding:10px;
+    padding:12px;
     border-bottom:1px solid #eee;
 }
 
-.badge-paid{color:green;font-weight:bold;}
-.badge-pending{color:red;font-weight:bold;}
+.badge{
+    padding:6px 12px;
+    border-radius:30px;
+    color:white;
+    font-size:12px;
+}
 
+.badge-paid{background:#16a34a;}
+.badge-partial{background:#f59e0b;}
+.badge-pending{background:#dc2626;}
+
+.summary-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:20px;
+    margin-bottom:20px;
+}
+
+.summary-box{
+    background:#fff;
+    padding:20px;
+    border-radius:16px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.08);
+}
+
+.summary-box h2{color:#1e3c72;}
+
+.action-btn{
+    display:inline-block;
+    padding:8px 12px;
+    border-radius:8px;
+    color:white;
+    font-size:13px;
+    text-decoration:none;
+}
+
+.view-btn{background:#2563eb;}
+.pdf-btn{background:#16a34a;}
 </style>
 
 <div class="page-wrapper">
 
-    <!-- ================= HEADER ================= -->
+    <!-- HEADER -->
     <div class="header">
         <h2>🧾 Invoice Management Center</h2>
-        <p>Create invoices, track payments & manage balances</p>
+        <p>Create invoices, manage balances and track student billing</p>
     </div>
 
-    <!-- ================= CREATE INVOICE ================= -->
-    <div class="card">
+    <!-- SUMMARY -->
+    <div class="summary-grid">
+        <div class="summary-box">
+            <h4>Total Invoices</h4>
+            <h2>{{ invoices|length }}</h2>
+        </div>
 
-        <h3>➕ Generate Invoice</h3>
+        <div class="summary-box">
+            <h4>Total Billed</h4>
+            <h2>KES {{ total_billed }}</h2>
+        </div>
 
-        <form method="POST">
-            {% csrf_token %}
+        <div class="summary-box">
+            <h4>Total Paid</h4>
+            <h2>KES {{ total_paid }}</h2>
+        </div>
 
-            <label>👨‍🎓 Student</label>
-            <select name="student" class="input" required>
-                <option value="">Select Student</option>
-                {% for s in all_students %}
-                    <option value="{{ s.id }}">
-                        {{ s.name }} - {{ s.student_class.name }}
-                    </option>
-                {% endfor %}
-            </select>
+        <div class="summary-box">
+            <h4>Total Balance</h4>
+            <h2>KES {{ total_balance }}</h2>
+        </div>
+    </div>
 
-            <label>📅 Due Date</label>
-            <input type="date" name="due_date" class="input" required>
+    <div class="grid">
 
-            <label>📘 Amount</label>
-            <input type="number" name="amount" class="input" value="0" required>
+        <!-- CREATE INVOICE -->
+        <div class="card">
+            <h3>➕ Generate Invoice</h3>
 
-            <label>📝 Description (Optional)</label>
-            <input type="text" name="description" class="input">
+            <form method="POST">
+                {% csrf_token %}
 
-            <button class="btn">✅ Generate Invoice</button>
+                <label>Student</label>
+                <select name="student" class="input" required>
+                    <option value="">Select Student</option>
+                    {% for s in all_students %}
+                        <option value="{{ s.id }}">
+                            {{ s.name }} - {{ s.student_class.name }}
+                        </option>
+                    {% endfor %}
+                </select>
 
-        </form>
+                <label>Due Date</label>
+                <input type="date" name="due_date" class="input" required>
+
+                <label>Tuition</label>
+                <input type="number" step="0.01" name="tuition" class="input" value="0">
+
+                <label>Transport</label>
+                <input type="number" step="0.01" name="transport" class="input" value="0">
+
+                <label>Other Fees</label>
+                <input type="number" step="0.01" name="other_fees" class="input" value="0">
+
+                <button class="btn">Generate Invoice</button>
+            </form>
+        </div>
+
+        <!-- QUICK GUIDE -->
+        <div class="card">
+            <h3>📌 Finance Flow</h3>
+            <p>1️⃣ Create invoice</p>
+            <p>2️⃣ Invoice increases balance</p>
+            <p>3️⃣ Record payment (Ledger)</p>
+            <p>4️⃣ Payment reduces balance</p>
+            <p>5️⃣ Statement updates automatically</p>
+        </div>
 
     </div>
 
-    <!-- ================= INVOICE LIST ================= -->
+    <!-- INVOICES -->
     <div class="card">
 
         <h3>📄 Recent Invoices</h3>
 
-        <table class="table">
+        <div class="table-wrapper">
 
-            <thead>
-                <tr>
-                    <th>Invoice #</th>
-                    <th>Student</th>
-                    <th>Class</th>
-                    <th>Amount</th>
-                    <th>Due Date</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
+            <table class="table">
 
-            <tbody>
+                <thead>
+                    <tr>
+                        <th>Invoice #</th>
+                        <th>Student</th>
+                        <th>Class</th>
+                        <th>Total</th>
+                        <th>Paid</th>
+                        <th>Balance</th>
+                        <th>Due Date</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
 
-                {% for inv in invoices %}
+                <tbody>
 
-                <tr>
+                {% for item in invoices %}
 
-                    <td>{{ inv.invoice_number }}</td>
+                    <tr>
 
-                    <td>{{ inv.student.name }}</td>
+                        <td>{{ item.invoice.invoice_number }}</td>
 
-                    <td>{{ inv.student.student_class.name }}</td>
+                        <td>{{ item.invoice.student.name }}</td>
 
-                    <td>KES {{ inv.amount }}</td>
+                        <td>{{ item.invoice.student.student_class.name }}</td>
 
-                    <td>{{ inv.due_date }}</td>
+                        <td>KES {{ item.invoice.grand_total }}</td>
 
-                    <td>
-                        {% if inv.status == "Paid" %}
-                            <span class="badge-paid">Paid</span>
-                        {% else %}
-                            <span class="badge-pending">Pending</span>
-                        {% endif %}
-                    </td>
+                        <!-- PAID -->
+                        <td>KES {{ item.student_paid|default:"0.00" }}</td>
 
-                    <td>
 
-                        <a href="{% url 'generate_receipt' inv.id %}">
-                            🧾 View Receipt
-                        </a>
-                        <br>
+                        <!-- BALANCE -->
+                        <td>
+                        <strong>KES {{ item.balance|default:"0.00" }}</strong>
+                        </td>
 
-                        <a href="{% url 'generate_receipt_pdf' inv.id %}">
-                            📥 Download PDF
-                        </a>
+                        <!-- STATUS (FIXED LOGIC) -->
+                        <td>
 
-                    </td>
+                            {% if item.balance <= 0 %}
+                                <span class="badge badge-paid">Paid</span>
 
-                </tr>
+                            {% elif item.student_paid > 0 %}
+                                <span class="badge badge-partial">Partial</span>
 
-                {% empty %}
+                            {% else %}
+                                <span class="badge badge-pending">Pending</span>
+                            {% endif %}
 
-                <tr>
-                    <td colspan="7" style="text-align:center;color:gray;">
-                        No invoices created yet
-                    </td>
-                </tr>
+                        </td>
+
+                        <td>{{ item.invoice.due_date }}</td>
+
+                        <td>
+
+                            {% if item.invoice.student %}
+                                <a href="{% url 'student_statement' item.invoice.student.id %}"
+                                   class="action-btn view-btn">
+                                    📄 Statement
+                                </a>
+                            {% endif %}
+
+                            <br>
+
+                            {% if item.invoice.id %}
+                                <a href="{% url 'generate_invoice_pdf' item.invoice.id %}"
+                                   class="action-btn pdf-btn">
+                                    ⬇ PDF
+                                </a>
+                            {% endif %}
+
+                        </td>
+
+                    </tr>
 
                 {% endfor %}
 
-            </tbody>
+                </tbody>
 
-        </table>
+            </table>
+
+        </div>
 
     </div>
 

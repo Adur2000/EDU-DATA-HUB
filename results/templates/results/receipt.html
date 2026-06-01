@@ -1,4 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+
 <style>
+
+/* ================= WRAPPER ================= */
 .receipt-wrapper{
     max-width:800px;
     margin:auto;
@@ -7,41 +12,57 @@
     overflow:hidden;
     box-shadow:0 10px 30px rgba(0,0,0,0.15);
     font-family:Arial, sans-serif;
+    position:relative;
 }
 
-/* HEADER */
+/* ================= WATERMARK ================= */
+.watermark{
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%, -50%) rotate(-30deg);
+    font-size:60px;
+    font-weight:700;
+    color:rgba(0,0,0,0.05);
+    white-space:nowrap;
+    z-index:0;
+    pointer-events:none;
+}
+
+/* ================= HEADER ================= */
 .receipt-header{
+    text-align:center;
+    padding:25px 20px;
     background:linear-gradient(135deg,#4e54c8,#8f94fb);
     color:white;
-    text-align:center;
-    padding:30px 20px;
+    position:relative;
+    z-index:2;
 }
 
-.receipt-header h1{
-    margin:0;
-    font-size:28px;
-    letter-spacing:1px;
+.school-logo{
+    width:80px;
+    height:80px;
+    object-fit:cover;
+    border-radius:50%;
+    background:white;
+    padding:5px;
+    margin-bottom:10px;
 }
 
-.receipt-header p{
-    margin:5px 0;
-    font-size:14px;
-    opacity:0.9;
-}
-
-/* TITLE */
 .receipt-title{
     text-align:center;
     padding:15px;
     background:#f5f7ff;
     font-weight:bold;
-    color:#333;
-    letter-spacing:1px;
+    position:relative;
+    z-index:2;
 }
 
-/* INFO SECTION */
+/* ================= INFO ================= */
 .info{
     padding:20px;
+    position:relative;
+    z-index:2;
 }
 
 .info-row{
@@ -51,27 +72,18 @@
     border-bottom:1px dashed #ddd;
 }
 
-.info-row span:first-child{
-    font-weight:bold;
-    color:#333;
-}
-
-.info-row span:last-child{
-    color:#555;
-}
-
-/* TABLE */
+/* ================= TABLE ================= */
 table{
     width:100%;
     border-collapse:collapse;
-    margin-top:10px;
+    position:relative;
+    z-index:2;
 }
 
 th{
     background:#4e54c8;
     color:white;
     padding:12px;
-    text-align:left;
 }
 
 td{
@@ -84,22 +96,24 @@ td{
     font-weight:bold;
 }
 
-/* PAYMENT DETAILS */
+/* ================= FOOTER ================= */
 .footer{
     padding:20px;
     background:#fafbff;
+    text-align:center;
+    position:relative;
+    z-index:2;
+    border-top:1px solid #eee;
 }
 
-.footer p{
-    margin:8px 0;
+.footer-logo{
+    width:45px;
+    height:45px;
+    border-radius:50%;
+    object-fit:cover;
+    margin-top:10px;
 }
 
-.stamp{
-    margin-top:25px;
-    font-style:italic;
-}
-
-/* BADGE */
 .badge{
     display:inline-block;
     padding:6px 12px;
@@ -108,14 +122,26 @@ td{
     color:white;
     font-size:12px;
 }
+
 </style>
 
 <div class="receipt-wrapper">
 
-    <!-- HEADER -->
+    <!-- ================= WATERMARK ================= -->
+    <div class="watermark">
+        {{ school.name }}
+    </div>
+
+    <!-- ================= HEADER ================= -->
     <div class="receipt-header">
-        <h1>{{ school.name }}</h1>
-        <p>{{ school.location }}</p>
+
+        {% if school.logo %}
+            <img src="{{ school.logo.url }}" class="school-logo">
+        {% endif %}
+
+        <h1>{{ school.name|default:"School Name" }}</h1>
+        <p>{{ school.location|default:"" }}</p>
+
     </div>
 
     <!-- TITLE -->
@@ -123,7 +149,7 @@ td{
         FEE PAYMENT RECEIPT
     </div>
 
-    <!-- INFO -->
+    <!-- ================= INFO ================= -->
     <div class="info">
 
         <div class="info-row">
@@ -148,37 +174,67 @@ td{
 
     </div>
 
-    <!-- TABLE -->
+    <!-- ================= TABLE ================= -->
     <table>
+
         <tr>
             <th>Category</th>
             <th>Amount</th>
         </tr>
 
         <tr>
-            <td>{{ fee.category }}</td>
-            <td>{{ fee.amount }}</td>
+            <td>{{ fee.category|default:"General Payment" }}</td>
+            <td>KES {{ fee.amount }}</td>
         </tr>
 
         <tr class="total">
-            <td>Total</td>
-            <td>{{ fee.amount }}</td>
+            <td>Total This Payment</td>
+            <td>KES {{ fee.amount }}</td>
         </tr>
+
     </table>
 
-    <!-- FOOTER -->
+    <!-- ================= FOOTER ================= -->
     <div class="footer">
 
         <p><strong>Payment Method:</strong> {{ fee.payment_method }}</p>
 
-        <p><strong>Balance:</strong> {{ balance }}</p>
+        <!-- 🔥 LEDGER-BASED VALUES -->
+        <p><strong>Total Paid (All Time):</strong> KES {{ student_total_paid }}</p>
 
-        <p class="stamp">
-            Official Stamp: ______________________
+        <p><strong>Invoice Balance:</strong> KES {{ student_balance }}</p>
+
+        <p style="margin-top:10px;">
+            <span class="badge">PAID</span>
         </p>
 
-        <span class="badge">PAID</span>
+        {% if school.logo %}
+            <img src="{{ school.logo.url }}" class="footer-logo">
+        {% endif %}
+
+        <p style="margin-top:8px; font-weight:bold;">
+            {{ school.name }}
+        </p>
 
     </div>
 
 </div>
+
+<!-- ================= ACTIONS ================= -->
+<div style="text-align:center; padding:15px; z-index:2; position:relative;">
+
+    <a href="{% url 'receipt_pdf' fee.id %}" class="badge">
+        ⬇ Download PDF Receipt
+    </a>
+
+    <a href="{% url 'generate_receipt' fee.id %}" class="badge">
+        🔁 Reload
+    </a>
+
+    <a href="{% url 'defaulters' %}" class="badge">
+        ↩ Back
+    </a>
+
+</div>
+
+{% endblock %}

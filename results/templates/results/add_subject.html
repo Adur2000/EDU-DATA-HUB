@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Add Subject</h2>
+
+<form method="post">
+    {% csrf_token %}
+
+    <input type="text" name="name" placeholder="Subject Name" required>
+
+    <button type="submit">
+        Save Subject
+    </button>
+</form>
+
+{% endblock %}

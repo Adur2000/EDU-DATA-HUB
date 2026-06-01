@@ -18,8 +18,24 @@
 
     <ul>
         <li><a href="{% url 'teacher_list' %}">👩‍🏫 Teachers</a></li>
-        <li><a href="{% url 'student_list' %}">👨‍🎓 Students</a></li>
+        <li><a href="{% url 'student_list' %}">👨‍🎓Admissions</a></li>
         <li><a href="{% url 'exam_list' %}">📘 Exams</a></li>
+        <li><a href="{% url 'subject_list' %}">📚 Subjects</a></li>
+        <a href="{% url 'timetable_grid' %}" class="btn btn-primary">
+    📅 Timetable Dashboard
+</a>
+       
+
+<li>
+    <a href="{% url 'stream_list' %}">📘 Manage Streams</a>
+</li>
+        <li class="nav-item">
+    <a class="nav-link" href="{% url 'class_dashboard' %}">
+        📚 Classes
+    </a>
+</li>
+
+
         <li><a href="{% url 'result_list' %}">📊 Results</a></li>
         <li>
     <a href="{% url 'school_calendar' %}">
@@ -28,7 +44,7 @@
 </li>
 <li class="nav-item">
     <a class="nav-link" href="{% url 'defaulters' %}">
-        <i class="bi bi-exclamation-triangle"></i> Fee Defaulters
+        <i class="bi bi-exclamation-triangle"></i> Fees Dashboard
     </a>
 </li>
         <li><a href="{% url 'upload_marks' %}">📂 Upload Marks</a></li>
@@ -209,22 +225,21 @@
     </a>
 </div>
 
-            <!-- History and Action Buttons -->
-            <!-- Action Buttons -->
-            <div class="button-group">
-                <a href="{% url 'fee_report' %}" class="dashboard-button btn-orange">Fee Records</a>
-                <a href="{% url 'exam_history' %}" class="dashboard-button btn-teal">Exam Results</a>
-                <a href="{% url 'teacher_history' %}" class="dashboard-button btn-red">Teacher Records</a>
-                <a href="{% url 'attendance_report' %}" class="dashboard-button btn-purple">Attendance Records</a>
-                <a href="{% url 'election_list' %}" class="dashboard-button btn-blue">Elections</a>
-                <a href="{% url 'upload_summary' %}" class="dashboard-button btn-green">Upload Summary</a>
-                <a href="{% url 'add_fee' %}" class="dashboard-button btn-dark">➕ Add Fee Payment</a>
-            </div>
-        </div>
+           <div class="button-group">
+    <a href="{% url 'fee_report' %}" class="dashboard-button btn-orange">Fee Records</a>
+    <a href="{% url 'exam_history' %}" class="dashboard-button btn-teal">Exam Results</a>
+    <a href="{% url 'teacher_history' %}" class="dashboard-button btn-red">Teacher Records</a>
+    <a href="{% url 'attendance_report' %}" class="dashboard-button btn-purple">Attendance Records</a>
+    <a href="{% url 'election_list' %}" class="dashboard-button btn-blue">Elections</a>
+    <a href="{% url 'upload_summary' %}" class="dashboard-button btn-green">Upload Summary</a>
+
+    <!-- ✅ NEW BUTTON -->
+    <a href="{% url 'approval_dashboard' %}" class="dashboard-button btn-blue">
+        ✔ Exam Approval
+    </a>
+</div>
 
 
-
-        <!-- KPI Section -->
         <!-- KPI Section -->
         <div class="kpi-grid">
             <div class="kpi-card blue">
@@ -706,159 +721,161 @@
             }
         </style>
 
-        <!-- JS -->
-        <script>
-            function toggleTheme() { document.body.classList.toggle("dark"); }
-        </script>
-        <script>
-            const subjectData = {{ subject_performance| safe }};
-            const trendData = {{ performance_trend| safe }};
-            const passFailData = {{ pass_fail| safe }};
-            const topWeakData = {{ top_weak| safe }};
-
-            // Subject Performance
-            new Chart(document.getElementById('subjectChart'), {
-                type: 'bar',
-                data: {
-                    labels: subjectData.map(d => d.subject__name),
-                    datasets: [{
-                        label: 'Average Marks',
-                        data: subjectData.map(d => d.avg),
-                        backgroundColor: '#2575fc'
-                    }]
-                }
-            });
-
-            // Performance Trend
-            new Chart(document.getElementById('trendChart'), {
-                type: 'line',
-                data: {
-                    labels: trendData.map(d => d.exam__name),
-                    datasets: [{
-                        label: 'Trend',
-                        data: trendData.map(d => d.avg),
-                        borderColor: '#6a11cb',
-                        fill: false
-                    }]
-                }
-            });
-
-    // Pass vs Fail
-    # -- - Performance Level Points Mapping-- -
-                POINTS_MAP = {
-                "BE2": 1, "BE1": 2,
-                    "AE2": 3, "AE1": 4,
-                        "ME2": 5, "ME1": 6,
-                            "EE2": 7, "EE1": 8,
+    <script>
+// =========================
+// SAFE PARSE HELPER
+// =========================
+function safeParse(json, fallback) {
+    try {
+        const value = JSON.parse(json);
+        return value ?? fallback;
+    } catch (e) {
+        return fallback;
+    }
 }
 
-def performance_level(score):
-            if 90 <= score <= 99: return "EE1"
-    elif 75 <= score <= 89: return "EE2"
-    elif 58 <= score <= 74: return "ME1"
-    elif 41 <= score <= 57: return "ME2"
-    elif 31 <= score <= 40: return "AE1"
-    elif 21 <= score <= 30: return "AE2"
-    elif 11 <= score <= 20: return "BE1"
-    elif 0 <= score <= 10: return "BE2"
-            return ""
+// =========================
+// SUBJECT PERFORMANCE
+// =========================
+const subjectLabels = safeParse('{{ subject_labels_json|default:"[]"|escapejs }}', []);
+const subjectScores = safeParse('{{ subject_scores_json|default:"[]"|escapejs }}', []);
 
-# -- - Attach PL and points to each result-- -
-for r in results:
-                r.pl = performance_level(r.marks)
-            r.points = POINTS_MAP.get(r.pl, 0)
+if (subjectLabels.length && subjectScores.length) {
+    new Chart(document.getElementById('subjectChart'), {
+        type: 'bar',
+        data: {
+            labels: subjectLabels,
+            datasets: [{
+                label: 'Average Marks',
+                data: subjectScores,
+                backgroundColor: '#2575fc'
+            }]
+        }
+    });
+}
 
-# -- - Summation of points per student-- -
-                student_points = { }
-            for r in results:
-                sid = r.student.id
-            student_points.setdefault(sid, 0)
-            student_points[sid] += r.points
+// =========================
+// EXAM TREND
+// =========================
+const examLabels = safeParse('{{ exam_labels_json|default:"[]"|escapejs }}', []);
+const examScores = safeParse('{{ exam_scores_json|default:"[]"|escapejs }}', []);
 
-# -- - Convert total points back to PL(thresholds can be adjusted)-- -
-                def total_performance_level(total_points):
-            if total_points >= 40: return "EE1"
-    elif total_points >= 35: return "EE2"
-    elif total_points >= 28: return "ME1"
-    elif total_points >= 20: return "ME2"
-    elif total_points >= 15: return "AE1"
-    elif total_points >= 10: return "AE2"
-    elif total_points >= 5: return "BE1"
-    else: return "BE2"
+if (examLabels.length && examScores.length) {
+    new Chart(document.getElementById('trendChart'), {
+        type: 'line',
+        data: {
+            labels: examLabels,
+            datasets: [{
+                label: 'Trend',
+                data: examScores,
+                borderColor: '#6a11cb',
+                fill: false
+            }]
+        }
+    });
+}
 
-            student_final_pl = {
-                sid: total_performance_level(points)
-    for sid, points in student_points.items()
+// =========================
+// TOP STUDENTS
+// =========================
+const topLabels = safeParse('{{ top_labels_json|default:"[]"|escapejs }}', []);
+const topScores = safeParse('{{ top_scores_json|default:"[]"|escapejs }}', []);
+
+if (topLabels.length && topScores.length) {
+    new Chart(document.getElementById('topStudentsChart'), {
+        type: 'bar',
+        data: {
+            labels: topLabels,
+            datasets: [{
+                label: 'Top Students',
+                data: topScores,
+                backgroundColor: '#22c55e'
+            }]
+        }
+    });
+}
+
+// =========================
+// WEAK STUDENTS
+// =========================
+const weakLabels = safeParse('{{ weak_labels_json|default:"[]"|escapejs }}', []);
+const weakScores = safeParse('{{ weak_scores_json|default:"[]"|escapejs }}', []);
+
+if (weakLabels.length && weakScores.length) {
+    new Chart(document.getElementById('weakStudentsChart'), {
+        type: 'bar',
+        data: {
+            labels: weakLabels,
+            datasets: [{
+                label: 'Weak Students',
+                data: weakScores,
+                backgroundColor: '#ef4444'
+            }]
+        }
+    });
+}
+
+// =========================
+// FEES
+// =========================
+const feeLabels = JSON.parse('{{ fee_labels_json|escapejs }}');
+const feeValues = JSON.parse('{{ fee_values_json|escapejs }}');
+
+new Chart(document.getElementById('feesChart'), {
+    type: 'pie',
+    data: {
+        labels: feeLabels,
+        datasets: [{
+            data: feeValues,
+            backgroundColor: [
+                '#22c55e', '#3b82f6', '#f59e0b', '#ef4444',
+                '#a855f7', '#14b8a6', '#f97316', '#6366f1'
+            ]
+        }]
+    },
+    options: {
+        plugins: {
+            legend: {
+                position: 'bottom'
             }
+        }
+    }
+});
 
-from collections import Counter
-pl_counts = Counter(student_final_pl.values())
+// =========================
+// ATTENDANCE
+// =========================
+const attendanceData = JSON.parse('{{ attendance_summary|escapejs }}');
 
-
-            // Top vs Weak Students
-            new Chart(document.getElementById('studentCompareChart'), {
-                type: 'doughnut',
-                data: {
-                    labels: Object.keys(topWeakData),
-                    datasets: [{
-                        data: Object.values(topWeakData),
-                        backgroundColor: ['#FFD700', '#FF6347']
-                    }]
-                }
-            });
-        </script>
-
-        <script>
-            const feesData = {{ fees_summary| safe }};
-            new Chart(document.getElementById('feesChart'), {
-                type: 'doughnut',
-                data: {
-                    labels: Object.keys(feesData),
-                    datasets: [{
-                        data: Object.values(feesData),
-                        backgroundColor: ['#22c55e', '#ef4444']
-                    }]
-                }
-            });
-        </script>
-
-
-        <!-- Attendance Chart -->
-        <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
-        <script>
-            const attendanceData = {{ attendance_summary| safe }};
-            new Chart(document.getElementById('attendanceChart'), {
-                type: 'bar',
-                data: {
-                    labels: attendanceData.map(d => d.student__student_class__name),
-                    datasets: [
-                        {
-                            label: 'Present',
-                            data: attendanceData.map(d => d.present),
-                            backgroundColor: '#22c55e'
-                        },
-                        {
-                            label: 'Absent',
-                            data: attendanceData.map(d => d.absent),
-                            backgroundColor: '#ef4444'
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { position: 'top' },
-                        datalabels: {
-                            anchor: 'end',
-                            align: 'top',
-                            color: '#000',
-                            font: { weight: 'bold' }
-                        }
-                    }
-                },
-                plugins: [ChartDataLabels]
-            });
+new Chart(document.getElementById('attendanceChart'), {
+    type: 'bar',
+    data: {
+        labels: ["Present", "Absent"],
+        datasets: [{
+            label: 'Students Attendance',
+            data: [
+                attendanceData.Present || 0,
+                attendanceData.Absent || 0
+            ],
+            backgroundColor: ['#22c55e', '#ef4444']
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                display: false
+            }
+        }
+    }
+});
+// =========================
+// THEME TOGGLE
+// =========================
+function toggleTheme() {
+    document.body.classList.toggle("dark");
+}
+</script>
             
         </script>
     <h4>🔐 Teacher Permissions</h4>
@@ -937,91 +954,7 @@ pl_counts = Counter(student_final_pl.values())
             {% csrf_token %}
             <button type="submit">Export Excel</button>
         </form>
-        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-        <script>
-            <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-        <script>
-    // 📘 Subject Performance
-      new Chart(document.getElementById('subjectChart'), {
-          type: 'bar',
-      data: {
-          labels: {{ subject_labels_json| safe}},
-      datasets: [{
-          label: 'Average Marks per Subject',
-      data: {{ subject_scores_json| safe}},
-      backgroundColor: 'rgba(54, 162, 235, 0.6)'
-            }]
-        }
-    });
-
-      // 📈 Performance Trend
-      new Chart(document.getElementById('trendChart'), {
-          type: 'line',
-      data: {
-          labels: {{ exam_labels_json| safe}},
-      datasets: [{
-          label: 'Average Marks Over Time',
-      data: {{ exam_scores_json| safe}},
-      borderColor: 'rgba(255, 99, 132, 1)',
-      fill: false
-            }]
-        }
-    });
-
-
-      // 🏆 Top 10 Students
-      new Chart(document.getElementById('topStudentsChart'), {
-          type: 'bar',
-      data: {
-          labels: {{ top_labels_json| safe}},
-      datasets: [{
-          label: 'Top Students Marks',
-      data: {{ top_scores_json| safe}},
-      backgroundColor: 'rgba(75, 192, 75, 0.7)'
-            }]
-        },
-      options: {indexAxis: 'y', scales: {x: {beginAtZero: true, max: 100 } } }
-    });
-
-      // ⚠️ Weakest 10 Students
-      new Chart(document.getElementById('weakStudentsChart'), {
-          type: 'bar',
-      data: {
-          labels: {{ weak_labels_json| safe}},
-      datasets: [{
-          label: 'Weak Students Marks',
-      data: {{ weak_scores_json| safe}},
-      backgroundColor: 'rgba(255, 99, 132, 0.7)'
-            }]
-        },
-      options: {indexAxis: 'y', scales: {x: {beginAtZero: true, max: 100 } } }
-    });
-
-      // 💰 Fees Collection Overview (monthly)
-      new Chart(document.getElementById('feesChart'), {
-          type: 'doughnut',
-      data: {
-          labels: {{ fee_months_json| safe}},
-      datasets: [{
-          data: {{ fee_collected_per_month_json| safe}},
-      backgroundColor: ['#22c55e', '#ef4444', '#3b82f6', '#f59e0b']
-            }]
-        }
-    });
-
-      // 📅 Attendance Analytics
-      new Chart(document.getElementById('attendanceChart'), {
-          type: 'bar',
-      data: {
-          labels: ['Present', 'Absent'],
-      datasets: [{
-          label: 'Attendance %',
-      data: [{{ present_percentage }}, {{ absent_percentage }}],
-      backgroundColor: ['#22c55e', '#ef4444']
-            }]
-        }
-    });
-        </script>
+        
 
         <h3>Recent Activity</h3>
         <table class="table table-striped">
@@ -1044,46 +977,34 @@ pl_counts = Counter(student_final_pl.values())
             </tr>
             {% endfor %}
         </table>
+     
+    <script>
+// 🏆 Top 10 Students
+new Chart(document.getElementById('topStudentsChart'), {
+    type: 'bar',
+    data: {
+        labels: JSON.parse('{{ top_labels_json|escapejs }}'),
+        datasets: [{
+            label: 'Top Students',
+            data: JSON.parse('{{ top_scores_json|escapejs }}'),
+            backgroundColor: 'green'
+        }]
+    }
+});
 
-
-        
-
-      <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-        <script>
-    // 🏆 Top 10 Students
-          new Chart(document.getElementById('topStudentsChart'), {
-              type: 'bar',
-          data: {
-              labels: {{ top_labels_json| safe}},
-          datasets: [{
-              label: 'Top Students Marks',
-          data: {{ top_scores_json| safe}},
-          backgroundColor: 'rgba(75, 192, 75, 0.7)' // green bars
-            }]
-        },
-          options: {
-              indexAxis: 'y',
-          scales: {x: {beginAtZero: true, max: 100 } }
-        }
-    });
-
-          // ⚠️ Weakest 10 Students
-          new Chart(document.getElementById('weakStudentsChart'), {
-              type: 'bar',
-          data: {
-              labels: {{ weak_labels_json| safe}},
-          datasets: [{
-              label: 'Weak Students Marks',
-          data: {{ weak_scores_json| safe}},
-          backgroundColor: 'rgba(255, 99, 132, 0.7)' // red bars
-            }]
-        },
-          options: {
-              indexAxis: 'y',
-          scales: {x: {beginAtZero: true, max: 100 } }
-        }
-    });
-        
+// ⚠️ Weakest 10 Students
+new Chart(document.getElementById('weakStudentsChart'), {
+    type: 'bar',
+    data: {
+        labels: JSON.parse('{{ weak_labels_json|escapejs }}'),
+        datasets: [{
+            label: 'Weak Students',
+            data: JSON.parse('{{ weak_scores_json|escapejs }}'),
+            backgroundColor: 'red'
+        }]
+    }
+});
+</script>
                     
             
- {% endblock %}
+ {% endblock %}    

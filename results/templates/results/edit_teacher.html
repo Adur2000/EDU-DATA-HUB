@@ -1,68 +1,154 @@
 {% extends "base.html" %}
 {% block content %}
+
 <style>
-    body {
-        background: linear-gradient(135deg, #ff9966, #ff5e62); /* vibrant gradient */
-        min-height: 100vh;
-    }
-    .edit-container {
-        padding: 3rem;
-        max-width: 1000px;
-        margin: auto;
-        color: #fff;
-    }
-    .form-control {
-        border-radius: 8px;
-        padding: 0.75rem;
-    }
-    .btn {
-        font-weight: bold;
-        border-radius: 8px;
-        padding: 0.6rem 1.5rem;
-    }
-    label {
-        font-size: 1.1rem;
-    }
+body {
+    background: linear-gradient(135deg, #ff9966, #ff5e62);
+    min-height: 100vh;
+}
+
+/* WRAPPER */
+.wrapper {
+    max-width: 800px;
+    margin: auto;
+    padding: 30px;
+}
+
+/* CARD */
+.card {
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(12px);
+    padding: 25px;
+    border-radius: 15px;
+    color: white;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+}
+
+/* LABEL */
+label {
+    font-weight: bold;
+    margin-top: 10px;
+    display: block;
+}
+
+/* INPUTS */
+input, select {
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    border: none;
+    margin-top: 5px;
+    margin-bottom: 15px;
+}
+
+/* BUTTON */
+.btn-save {
+    background: #10b981;
+    color: white;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+    width: 100%;
+}
+
+/* HEADER */
+.title {
+    text-align: center;
+    font-size: 22px;
+    font-weight: bold;
+    margin-bottom: 20px;
+}
+
+/* BACK BUTTON */
+.back {
+    display: inline-block;
+    margin-top: 15px;
+    background: #6b7280;
+    color: white;
+    padding: 8px 14px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 13px;
+}
 </style>
 
-<div class="container-fluid py-5">
-    <div class="edit-container">
-        <h2 class="mb-4 text-center">✏️ Edit Teacher Details</h2>
+<div class="wrapper">
+
+    <div class="card">
+
+        <div class="title">✏️ Edit Teacher</div>
+
         <form method="post">
             {% csrf_token %}
-            <div class="row mb-4">
-                <!-- Full Name -->
-                <div class="col-md-6">
-                    <label class="form-label fw-bold">👤 Full Name</label>
-                    <input type="text" name="name" class="form-control border-primary"
-                           value="{{ teacher.name }}" required>
-                </div>
-                <!-- Email -->
-                <div class="col-md-6">
-                    <label class="form-label fw-bold">📧 Email (Login Username)</label>
-                    <input type="email" name="email" class="form-control border-success"
-                           value="{{ teacher.user.email }}" required>
-                </div>
-            </div>
-            <div class="d-flex justify-content-between mt-4">
-                <button type="submit" class="btn btn-warning">
-                    💾 Save Changes
-                </button>
-                <a href="{% url 'teacher_list' %}" class="btn btn-danger">
-                    ❌ Cancel
-                </a>
-            </div>
+
+            <!-- NAME -->
+            <label>Teacher Name</label>
+            <input type="text" name="full_name"
+                   value="{{ teacher.full_name }}" required>
+
+            <!-- EMAIL -->
+            <label>Email</label>
+            <input type="email" name="email"
+                   value="{{ teacher.email }}" required>
+
+            <!-- PASSWORD (OPTIONAL UPDATE) -->
+            <label>Password (leave blank to keep current)</label>
+            <input type="password" name="password"
+                   placeholder="New password (optional)">
+
+            <!-- CLASS -->
+            <label>Class</label>
+            <select name="class">
+
+                <option value="">-- Select Class --</option>
+
+                {% for c in classes %}
+                    <option value="{{ c.id }}"
+                        {% if teacher.assigned_class and teacher.assigned_class.id == c.id %}
+                            selected
+                        {% endif %}>
+                        {{ c.name }} {% if c.stream %}- {{ c.stream.name }}{% endif %}
+                    </option>
+                {% endfor %}
+
+            </select>
+
+            <!-- SUBJECTS -->
+            <label>Subjects</label>
+            <select name="subjects" multiple>
+
+                {% for s in teacher.subjects.all %}
+                    <option value="{{ s.id }}" selected>
+                        {{ s.name }}
+                    </option>
+                {% endfor %}
+
+                {% for s in subjects %}
+                    {% if s not in teacher.subjects.all %}
+                        <option value="{{ s.id }}">
+                            {{ s.name }}
+                        </option>
+                    {% endif %}
+                {% endfor %}
+
+            </select>
+
+            <!-- SAVE -->
+            <button type="submit" class="btn-save">
+                💾 Save Changes
+            </button>
+
         </form>
-        <div class="mt-5 fw-light text-center">
-            Managing teacher accounts for <strong>{{ request.user.schooladmin.school.name }}</strong>
-        </div>
+
+        <!-- BACK -->
+        <a href="{% url 'teacher_list' %}" class="back">
+            ← Back to Teachers
+        </a>
+
     </div>
+
 </div>
+
 {% endblock %}
-<!-- Back Button -->
-<div style="margin-top:20px;">
-    <a href="{% url 'school_admin_dashboard' %}" 
-       style="background:gray; color:white; padding:6px 12px; text-decoration:none; border-radius:4px;">
-       ← Back to Dashboard
-    </a>
-</div>

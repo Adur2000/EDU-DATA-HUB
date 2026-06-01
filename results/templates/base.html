@@ -2,14 +2,17 @@
 <html>
 <head>
     <title>Student Result Management System</title>
+
     {% load static %}
 
     <style>
         body {
             margin: 0;
             font-family: Arial, sans-serif;
+            background: #f4f6f9;
         }
 
+        /* ================= TOP NAV ================= */
         nav {
             background: linear-gradient(135deg, #6a11cb, #2575fc);
             padding: 4px 10px;
@@ -33,20 +36,26 @@
         }
 
         @keyframes scroll-left {
-            0% { transform: translateX(0%); }
-            100% { transform: translateX(-100%); }
+            0% {
+                transform: translateX(0%);
+            }
+
+            100% {
+                transform: translateX(-100%);
+            }
         }
 
-        /* USER BAR */
+        /* ================= USER BAR ================= */
         .user-bar {
-            background: #f8f9fa;
-            padding: 8px 15px;
+            background: white;
+            padding: 10px 18px;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
         }
 
-        /* LEFT SECTION */
+        /* LEFT SIDE */
         .left-bar {
             display: flex;
             align-items: center;
@@ -57,56 +66,86 @@
         .home-btn {
             background: #185a9d;
             color: white;
-            padding: 7px 14px;
+            padding: 8px 16px;
             border-radius: 6px;
             text-decoration: none;
             font-weight: bold;
+            transition: 0.3s;
         }
 
         .home-btn:hover {
             background: #0f3f73;
         }
 
-        /* PROFILE */
+        /* ================= PROFILE ================= */
         .profile {
             position: relative;
             display: flex;
             align-items: center;
             gap: 10px;
-        }
-
-        .profile img {
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            border: 2px solid #2575fc;
             cursor: pointer;
         }
 
+        .profile img {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            border: 2px solid #2575fc;
+            object-fit: cover;
+        }
+
+        /* PROFILE DROPDOWN */
         .profile-details {
             display: none;
             position: absolute;
-            top: 45px;
+            top: 55px;
             right: 0;
             background: white;
-            padding: 10px;
-            border-radius: 6px;
-            min-width: 220px;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
-            z-index: 100;
+            padding: 15px;
+            border-radius: 10px;
+            min-width: 260px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            z-index: 999;
         }
 
         .profile.active .profile-details {
             display: block;
         }
 
+        .profile-details p {
+            margin: 8px 0;
+            color: #333;
+            font-size: 14px;
+        }
+
+        /* EDIT PROFILE BUTTON */
+        .edit-profile-btn {
+            display: block;
+            text-decoration: none;
+            background: #2575fc;
+            color: white;
+            padding: 10px;
+            border-radius: 6px;
+            text-align: center;
+            font-weight: bold;
+            margin-top: 12px;
+            transition: 0.3s;
+        }
+
+        .edit-profile-btn:hover {
+            background: #185a9d;
+        }
+
+        /* LOGOUT */
         .logout-btn {
             background: #ff4d4d;
             color: white;
             border: none;
-            padding: 6px 14px;
-            border-radius: 4px;
+            padding: 8px 16px;
+            border-radius: 5px;
             cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
         }
 
         .logout-btn:hover {
@@ -119,18 +158,34 @@
             height: 2px;
             background: #2575fc;
         }
+
+        /* PAGE CONTENT */
+        .page-container {
+            padding: 20px;
+        }
     </style>
 
     <script>
         function toggleProfile() {
             document.querySelector('.profile').classList.toggle('active');
         }
+
+        // Close dropdown when clicking outside
+        document.addEventListener("click", function(event) {
+
+            const profile = document.querySelector(".profile");
+
+            if (!profile.contains(event.target)) {
+                profile.classList.remove("active");
+            }
+        });
     </script>
+
 </head>
 
 <body>
 
-<!-- TOP NAV -->
+<!-- ================= TOP NAV ================= -->
 <nav>
     <div class="marquee">
         <span class="nav-title">
@@ -142,23 +197,25 @@
     </div>
 </nav>
 
-<!-- USER BAR -->
+<!-- ================= USER BAR ================= -->
 {% if user.is_authenticated %}
+
 <div class="user-bar">
 
     <!-- LEFT SIDE -->
     <div class="left-bar">
-{% with url_name=request.resolver_match.url_name %}
 
-    {% if url_name != "school_admin_dashboard" and url_name != "ceo_dashboard" and url_name != "teacher_dashboard" %}
+        {% with url_name=request.resolver_match.url_name %}
 
-        <a href="{% url 'school_admin_dashboard' %}" class="home-btn">
-            🏠 Home
-        </a>
+            {% if url_name != "school_admin_dashboard" and url_name != "ceo_dashboard" and url_name != "teacher_dashboard" %}
 
-    {% endif %}
+                <a href="{% url 'school_admin_dashboard' %}" class="home-btn">
+                    🏠 Home
+                </a>
 
-{% endwith %}
+            {% endif %}
+
+        {% endwith %}
 
     </div>
 
@@ -174,33 +231,60 @@
                 <img src="{% static 'images/default-avatar.png' %}" alt="Profile">
             {% endif %}
 
+            <!-- DROPDOWN -->
             <div class="profile-details">
-                <p><strong>Name:</strong> {{ user.get_full_name|default:user.username }}</p>
-                <p><strong>Role:</strong> {{ user.role|default:"Not set" }}</p>
-                <p><strong>School:</strong>
+
+                <p>
+                    <strong>Name:</strong>
+                    {{ user.get_full_name|default:user.username }}
+                </p>
+
+                <p>
+                    <strong>Role:</strong>
+                    {{ user.role|default:"Not set" }}
+                </p>
+
+                <p>
+                    <strong>School:</strong>
+
                     {% if user.role == "ceo" %}
                         Head Office
                     {% else %}
                         {{ user.school|default:"Not set" }}
                     {% endif %}
                 </p>
+
+                <hr style="margin:10px 0;">
+
+                <!-- EDIT PROFILE -->
+                <a href="{% url 'edit_profile' %}" class="edit-profile-btn">
+                    ✏️ Edit Profile
+                </a>
+
             </div>
+
         </div>
 
         <!-- LOGOUT -->
         <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
-            <button class="logout-btn">Logout</button>
+            <button class="logout-btn">
+                Logout
+            </button>
         </form>
 
     </div>
+
 </div>
+
 {% endif %}
 
 <hr>
 
-<!-- PAGE CONTENT -->
-{% block content %}{% endblock %}
+<!-- ================= PAGE CONTENT ================= -->
+<div class="page-container">
+    {% block content %}{% endblock %}
+</div>
 
 </body>
-</html> 
+</html>

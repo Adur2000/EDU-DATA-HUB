@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2>Results Approval Dashboard</h2>
+
+<!-- ================= FILTERS ================= -->
+<form method="GET" style="margin-bottom:20px; display:flex; gap:10px; flex-wrap:wrap;">
+
+    <!-- CLASS FILTER -->
+    <select name="class_id">
+        <option value="">All Classes</option>
+        {% for c in classes %}
+            <option value="{{ c.id }}"
+                {% if selected_class == c.id|stringformat:"s" %}selected{% endif %}>
+                {{ c.name }}
+            </option>
+        {% endfor %}
+    </select>
+
+    <!-- EXAM FILTER -->
+    <select name="exam_id">
+        <option value="">All Exams</option>
+        {% for e in exams %}
+            <option value="{{ e.id }}"
+                {% if selected_exam == e.id|stringformat:"s" %}selected{% endif %}>
+                {{ e.name }}
+            </option>
+        {% endfor %}
+    </select>
+
+    <!-- STATUS FILTER -->
+    <select name="status">
+        <option value="all" {% if selected_status == "all" %}selected{% endif %}>All</option>
+        <option value="pending" {% if selected_status == "pending" %}selected{% endif %}>Pending</option>
+        <option value="checked" {% if selected_status == "checked" %}selected{% endif %}>Checked</option>
+        <option value="approved" {% if selected_status == "approved" %}selected{% endif %}>Approved</option>
+    </select>
+
+    <button type="submit">Filter</button>
+</form>
+
+<hr>
+
+<!-- ================= MAIN APPROVAL TABLE ================= -->
+<table border="1" width="100%" cellpadding="8">
+
+    <thead>
+        <tr>
+            <th>Student</th>
+            <th>Subject</th>
+            <th>Marks</th>
+            <th>Exam</th>
+            <th>Submitted By</th>
+            <th>Status</th>
+            <th>Approved By</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for a in approvals %}
+        <tr>
+            <td>{{ a.result.student.name }}</td>
+            <td>{{ a.result.subject.name }}</td>
+            <td>{{ a.result.marks }}</td>
+            <td>{{ a.result.exam.name|default:"-" }}</td>
+
+            <!-- ✅ FIX: SAFE ACCESS -->
+            <td>
+                {% if a.submitted_by %}
+                    {{ a.submitted_by.username }}
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+
+            <td>{{ a.status }}</td>
+
+            <!-- SAFE APPROVED BY -->
+            <td>
+                {% if a.approved_by %}
+                    {{ a.approved_by.username }}
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+
+            <td>
+                {% if a.status != "approved" %}
+                    <a href="{% url 'approve_result' a.id %}">✔ Approve</a> |
+                    <a href="{% url 'reject_result' a.id %}">✖ Reject</a>
+                {% else %}
+                    ✅ Approved
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="8">No records found</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+
+</table>
+
+<hr style="margin:30px 0;">
+
+<!-- ================= CLASS SUMMARY TABLE ================= -->
+<h3>📊 Class Submission Summary</h3>
+
+<table border="1" width="100%" cellpadding="8">
+
+    <thead>
+        <tr>
+            <th>Class</th>
+            <th>Number of Students</th>
+            <th>Submitted Results</th>
+            <th>Not Submitted</th>
+            <th>Approved</th>
+            <th>Pending</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for c in class_summary %}
+        <tr>
+
+            <td>{{ c.name }}</td>
+            <td>{{ c.total_students }}</td>
+            <td>{{ c.submitted_results }}</td>
+            <td>{{ c.not_submitted }}</td>
+            <td>{{ c.approved_results }}</td>
+            <td>{{ c.pending_results }}</td>
+
+            <td>
+                <form method="post" action="{% url 'approve_all_class' c.id %}">
+                    {% csrf_token %}
+                    <button type="submit" style="background:green;color:white;padding:5px 10px;">
+                        Approve All
+                    </button>
+                </form>
+            </td>
+
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="7">No class data available</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+
+</table>
+
+{% endblock %}

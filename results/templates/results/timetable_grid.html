@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+
+body{
+    background: linear-gradient(135deg,#1e3c72,#2a5298);
+    min-height:100vh;
+}
+
+/* ================= WRAPPER ================= */
+.wrapper{
+    max-width:1200px;
+    margin:auto;
+    padding:20px;
+    color:white;
+}
+
+/* ================= HEADER ================= */
+.header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:15px;
+}
+
+.add-btn{
+    padding:10px 14px;
+    border-radius:8px;
+    color:white;
+    text-decoration:none;
+    font-weight:bold;
+    display:inline-block;
+}
+
+.btn-green{ background:#10b981; }
+.btn-blue{ background:#6366f1; }
+.btn-orange{ background:#f59e0b; }
+
+/* ================= TABLE ================= */
+.card{
+    background:white;
+    border-radius:12px;
+    overflow:auto;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    min-width:900px;
+}
+
+th, td{
+    border:1px solid #eee;
+    text-align:center;
+    padding:10px;
+    font-size:13px;
+}
+
+th{
+    background:#0f172a;
+    color:white;
+}
+
+.time{
+    background:#f1f5f9;
+    font-weight:bold;
+    color:#0f172a;
+}
+
+/* ================= CELL ================= */
+.cell{
+    height:80px;
+    vertical-align:top;
+    cursor:pointer;
+}
+
+/* ================= LESSON ================= */
+.lesson{
+    background:#1e3c72;
+    color:white;
+    padding:6px;
+    border-radius:6px;
+    font-size:12px;
+    margin:3px 0;
+    cursor:pointer;
+    transition:0.2s;
+}
+
+.lesson:hover{
+    background:#0f2a55;
+    transform:scale(1.03);
+}
+
+</style>
+
+<div class="wrapper">
+
+    <!-- HEADER -->
+    <div class="header">
+    <h2>📅 Weekly Timetable</h2>
+
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+
+        <a href="{% url 'add_timetable' %}" class="add-btn btn-green">
+            ➕ Add Lesson
+        </a>
+
+        <a href="{% url 'auto_schedule' %}" class="add-btn btn-blue">
+            🤖 Auto Generate
+        </a>
+
+        <a href="{% url 'timeslot_list' %}" class="add-btn btn-orange">
+            ⏰ Time Slots
+        </a>
+        <a href="{% url 'download_master_timetable' %}" class="add-btn btn-green">
+    📥 Master PDF
+</a>
+
+        <!-- 👇 PUT FORM HERE -->
+        <form method="GET" action="{% url 'download_teacher_timetable' %}"
+              style="display:flex; gap:5px; align-items:center;">
+
+            <select name="teacher"
+                    style="padding:8px;border-radius:6px;border:none;">
+
+                <option value="">👨‍🏫 Select Teacher</option>
+
+                {% for t in teachers %}
+                    <option value="{{ t.id }}">{{ t.full_name }}</option>
+                {% endfor %}
+
+            </select>
+
+            <button type="submit" class="add-btn btn-blue">
+                Download
+            </button>
+
+        </form>
+
+    </div>
+</div>
+        
+    <!-- TABLE -->
+    <div class="card">
+
+        <table>
+
+            <!-- HEADER ROW (TIME SLOTS) -->
+            <thead>
+                <tr>
+                    <th>Day / Time</th>
+                    {% for slot in timeslots %}
+                        <th>
+                            {{ slot.start_time }} <br> {{ slot.end_time }}
+                        </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+
+            <tbody>
+
+                <!-- DAYS ROWS -->
+                {% for d in days %}
+                <tr>
+
+                    <!-- DAY LABEL -->
+                    <td class="time">
+                        {{ d }}
+                    </td>
+
+                    <!-- TIME SLOT COLUMNS -->
+                    {% for slot in timeslots %}
+                    <td class="cell">
+
+                        {% for t in timetable %}
+
+                            {% if t.timeslot.id == slot.id %}
+
+                                <div class="lesson"
+                                     onclick="window.location.href='{% url 'edit_timetable' t.id %}'">
+
+                                    <strong>{{ t.subject.name }}</strong><br>
+                                    {{ t.class_obj }} - {{ t.stream }}<br>
+                                    <small>{{ t.teacher.full_name }}</small>
+
+                                </div>
+
+                            {% endif %}
+
+                        {% endfor %}
+
+                    </td>
+                    {% endfor %}
+
+                </tr>
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+</div>
+
+{% endblock %}

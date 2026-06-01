@@ -33,53 +33,38 @@ body {
     font-weight: bold;
 }
 
-/* CARD LIST */
-.teacher-card {
+/* TABLE WRAPPER */
+.table-box {
+    margin-top: 10px;
     background: rgba(255,255,255,0.15);
-    backdrop-filter: blur(10px);
-    padding: 10px 15px;
-    margin-bottom: 10px;
+    padding: 15px;
     border-radius: 10px;
-
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+    backdrop-filter: blur(10px);
 }
 
-/* LEFT SIDE */
-.left {
-    display: flex;
-    gap: 15px;
-    align-items: center;
+/* TABLE */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    color: white;
 }
 
-/* NUMBER */
-.number {
-    font-weight: bold;
-    width: 30px;
+thead {
+    background: #1e3c72;
 }
 
-/* NAME */
-.name {
+th, td {
+    padding: 10px;
+    text-align: left;
+}
+
+/* BLUE TEXT FOR DETAILS */
+.blue {
     color: #1e90ff;
     font-weight: bold;
-    min-width: 180px;
 }
 
-/* EMAIL */
-.email {
-    color: #d1fae5;
-    min-width: 200px;
-    font-size: 13px;
-}
-
-/* SUBJECTS */
-.subjects {
-    color: #f1f5f9;
-    font-size: 13px;
-}
-
-/* ACTIONS */
+/* ACTION BUTTONS */
 .actions a {
     margin-left: 5px;
     padding: 5px 10px;
@@ -100,52 +85,95 @@ body {
     <!-- HEADER -->
     <div class="header">
         <h2>👩‍🏫 Teachers in {{ request.user.schooladmin.school.name }}</h2>
+
+        <!-- ✅ ADD BUTTON BACK -->
         <a href="{% url 'add_teacher' %}" class="add-btn">➕ Add Teacher</a>
     </div>
 
-    <!-- LIST -->
-    {% for teacher in teachers %}
-    <div class="teacher-card">
+    <!-- TABLE -->
+    <div class="table-box">
 
-        <div class="left">
+        <table>
 
-            <div class="number">
-                {{ forloop.counter }}.
-            </div>
+            <!-- HEADERS -->
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Teacher</th>
+                    <th>Email</th>
+                    <th>Class</th>
+                    <th>Stream</th>
+                    <th>Subjects</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
 
-            <div class="name">
-                👤 {{ teacher.full_name }}
-            </div>
+            <tbody>
 
-            <div class="email">
-                📧 {{ teacher.email }}
-            </div>
+                {% for teacher in teachers %}
+                <tr>
 
-            <div class="subjects">
-                📘
-                {% if teacher.subjects.all %}
-                    {% for subject in teacher.subjects.all %}
-                        {{ subject.name }}{% if not forloop.last %}, {% endif %}
-                    {% endfor %}
-                {% else %}
-                    No subjects
-                {% endif %}
-            </div>
+                    <td>{{ forloop.counter }}</td>
 
-        </div>
+                    <!-- TEACHER NAME -->
+                    <td class="blue">👤 {{ teacher.full_name }}</td>
 
-        <div class="actions">
-            <a href="{% url 'edit_teacher' teacher.pk %}" class="edit">✏</a>
-            <a href="{% url 'delete_teacher' teacher.pk %}" class="delete"
-               onclick="return confirm('Delete this teacher?');">🗑</a>
-            <a href="{% url 'update_teacher_permissions' teacher.pk %}" class="manage">🔑</a>
-        </div>
+                    <!-- EMAIL -->
+                    <td class="blue">📧 {{ teacher.email }}</td>
+
+                    <!-- CLASS -->
+                    <td class="blue">
+                        {% for c in teacher.schoolclass_set.all %}
+                            {{ c.name }}<br>
+                        {% empty %}
+                            -
+                        {% endfor %}
+                    </td>
+
+                    <!-- STREAM -->
+                    <td class="blue">
+                        {% for c in teacher.schoolclass_set.all %}
+                            {% if c.stream %}
+                                {{ c.stream.name }}<br>
+                            {% else %}
+                                -<br>
+                            {% endif %}
+                        {% empty %}
+                            -
+                        {% endfor %}
+                    </td>
+
+                    <!-- SUBJECTS -->
+                    <td class="blue">
+                        {% for subject in teacher.subjects.all %}
+                            {{ subject.name }}{% if not forloop.last %}, {% endif %}
+                        {% empty %}
+                            No subjects
+                        {% endfor %}
+                    </td>
+
+                    <!-- ACTIONS -->
+                    <td class="actions">
+                        <a href="{% url 'edit_teacher' teacher.pk %}" class="edit">✏</a>
+                        <a href="{% url 'delete_teacher' teacher.pk %}" class="delete"
+                           onclick="return confirm('Delete this teacher?');">🗑</a>
+                        <a href="{% url 'update_teacher_permissions' teacher.pk %}" class="manage">🔑</a>
+                    </td>
+
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" style="text-align:center; padding:20px;">
+                        No teachers found.
+                    </td>
+                </tr>
+                {% endfor %}
+
+            </tbody>
+
+        </table>
 
     </div>
-
-    {% empty %}
-        <p>No teachers found.</p>
-    {% endfor %}
 
 </div>
 

@@ -4,190 +4,87 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils.timezone import now
 from django.conf import settings
-from django.contrib.auth import get_user_model
 from django.utils import timezone
 from datetime import date
 from django.contrib.auth.models import User
 
-# -----------------------
+
+# =========================================================
+# IMPORTS
+# =========================================================
+from decimal import Decimal
+from django.db import models
+from django.conf import settings
+from django.db.models import Sum
+from django.utils import timezone
+
+
+# =========================================================
 # SCHOOL
-# -----------------------
+# =========================================================
 class School(models.Model):
+
     name = models.CharField(max_length=255)
-    logo = models.ImageField(upload_to="school_logos/", null=True, blank=True)
+
+    logo = models.ImageField(
+        upload_to="school_logos/",
+        null=True,
+        blank=True
+    )
+
     address = models.TextField(null=True, blank=True)
-    phone = models.CharField(max_length=20, null=True, blank=True)
-    email = models.EmailField(max_length=255, null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
 
-    # ✅ Add admin relation
-    admin = models.ForeignKey("User", on_delete=models.SET_NULL, null=True, blank=True, related_name="schools")
-
-    def __str__(self):
-        return self.name
-
-
-
-
-
-
-
-
-# -----------------------
-# CUSTOM USER
-# -----------------------
-# results/models.py
-
-class User(AbstractUser):
-    ROLES = [
-        ("ceo", "CEO"),
-        ("admin", "School Admin"),
-        ("teacher", "Teacher"),
-        ("student", "Student"),
-    ]
-
-    role = models.CharField(
+    phone = models.CharField(
         max_length=20,
-        choices=ROLES,
-        default="teacher"
-    )
-    school = models.ForeignKey("School", on_delete=models.SET_NULL, null=True, blank=True)
-    last_activity = models.DateTimeField(null=True, blank=True)
-
-    # ✅ New field for profile picture
-    image = models.ImageField(upload_to="profile_pics/", null=True, blank=True)
-
-    # Override reverse accessors to avoid clash with auth.User
-    groups = models.ManyToManyField(
-        Group,
-        related_name="results_user_set",
-        blank=True
-    )
-    user_permissions = models.ManyToManyField(
-        Permission,
-        related_name="results_user_permissions_set",
+        null=True,
         blank=True
     )
 
-    def __str__(self):
-        return f"{self.username} ({self.role})"
+    email = models.EmailField(
+        null=True,
+        blank=True
+    )
 
-
-
-# -----------------------
-# SCHOOL CLASS
-# -----------------------
-class SchoolClass(models.Model):
-    name = models.CharField(max_length=100)
-    school = models.ForeignKey("School", on_delete=models.CASCADE, null=True, blank=True)
-    teacher = models.ForeignKey("Teacher", on_delete=models.SET_NULL, null=True, blank=True)
-    prefect = models.ForeignKey(
-        "results.Student",
+    admin = models.ForeignKey(
+        "User",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="prefect_in_classes"
+        related_name="schools"
     )
 
-    def __str__(self):
-        return f"{self.name} - {self.school.name if self.school else ''}"
-
-
-# -----------------------
-# SCHOOL ADMIN
-# -----------------------
-class SchoolAdmin(models.Model):
-    user = models.OneToOneField("User", on_delete=models.CASCADE)
-    school = models.ForeignKey("School", on_delete=models.CASCADE)
-
-    def __str__(self):
-        return f"{self.user.username} - {self.school.name}"
-
-class Subject(models.Model):
-    name = models.CharField(max_length=100)
-    school = models.ForeignKey("School", on_delete=models.CASCADE)
+    created_at = models.DateTimeField(
+        auto_now_add=True
+    )
 
     def __str__(self):
         return self.name
 
 
-class Teacher(models.Model):
-    school = models.ForeignKey("School", on_delete=models.CASCADE)
-    full_name = models.CharField(max_length=200, null=True, blank=True)
-    email = models.EmailField(unique=True, null=True, blank=True)
-    password = models.CharField(max_length=128, null=True, blank=True)
-    subjects = models.ManyToManyField("Subject", blank=True)  # ✅ ManyToMany intact
 
-    created_at = models.DateTimeField(auto_now_add=True)
-    date_left = models.DateField(null=True, blank=True)
-
-    def __str__(self):
-        return f"{self.full_name or 'Unnamed'} - {self.school.name}"
-
-
-# -----------------------
-# TEACHER PERMISSIONS
-# -----------------------
-class TeacherPermission(models.Model):
-    teacher = models.OneToOneField("Teacher", on_delete=models.CASCADE)
-
-    # Core permissions
-    can_upload_marks = models.BooleanField(default=False)
-    can_view_results = models.BooleanField(default=False)
-    can_manage_students = models.BooleanField(default=False)
-    can_manage_exams = models.BooleanField(default=False)
-    can_view_analytics = models.BooleanField(default=False)
-    can_mark_attendance = models.BooleanField(default=False)
-
-    # Extended permissions (matching admin dashboard features)
-    can_export_results = models.BooleanField(default=False)
-    can_manage_fees = models.BooleanField(default=False)
-    can_message_staff = models.BooleanField(default=False)
-    can_view_performance = models.BooleanField(default=False)
-    can_manage_classes = models.BooleanField(default=False)
-
-    # Extra modules from admin dashboard
-    can_view_fee_records = models.BooleanField(default=False)
-    can_view_exam_results = models.BooleanField(default=False)
-    can_view_teacher_records = models.BooleanField(default=False)
-    can_view_attendance_records = models.BooleanField(default=False)
-    can_manage_elections = models.BooleanField(default=False)
-    can_upload_summary = models.BooleanField(default=False)
-    can_add_fee_payment = models.BooleanField(default=False)
-    can_log_attendance = models.BooleanField(default=False)
-    can_apply_off_duty = models.BooleanField(default=False)
-
-    def __str__(self):
-        return f"Permissions - {self.teacher.user.username}"
-
-
-@receiver(post_save, sender=Teacher)
-def create_teacher_permission(sender, instance, created, **kwargs):
-    if created:
-        TeacherPermission.objects.get_or_create(teacher=instance)
-
-
-# -----------------------
-# STUDENT (only one definition!)
-
-
+# =========================================================
+# STUDENT
+# =========================================================
 class Student(models.Model):
 
     school = models.ForeignKey(
-        "School",
+        School,
         on_delete=models.CASCADE
     )
 
     student_id = models.CharField(
-        max_length=20,
+        max_length=30,
         unique=True
     )
 
     name = models.CharField(
-        max_length=100
+        max_length=255
     )
 
-    date_of_birth = models.DateField()
+    date_of_birth = models.DateField(
+        null=True,
+        blank=True
+    )
 
     student_class = models.ForeignKey(
         "SchoolClass",
@@ -196,45 +93,6 @@ class Student(models.Model):
         blank=True
     )
 
-    # =========================
-    # FINANCIAL FIELDS
-    # =========================
-    fee_due = models.DecimalField(
-        max_digits=10,
-        decimal_places=2,
-        default=0
-    )
-
-    fee_paid = models.DecimalField(
-        max_digits=10,
-        decimal_places=2,
-        default=0
-    )
-
-    # =========================
-    # STUDENT STATUS
-    # =========================
-    prefect_of_class = models.BooleanField(default=False)
-
-    # =========================
-    # AUDIT FIELDS
-    # =========================
-    modified_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True
-    )
-
-    created_at = models.DateTimeField(
-        auto_now_add=True,
-        null=True,
-        blank=True
-    )
-
-    # =========================
-    # NEW FIELDS (PARENT INFO)
-    # =========================
     parent_name = models.CharField(
         max_length=100,
         null=True,
@@ -247,451 +105,95 @@ class Student(models.Model):
         blank=True
     )
 
-    # =========================
-    # AUTO DATE JOINED (IMPORTANT)
-    # =========================
-    date_joined = models.DateTimeField(
-        auto_now_add=True,
-        null=True,
-        blank=True
+    prefect_of_class = models.BooleanField(
+        default=False
     )
 
-    def __str__(self):
-        return f"{self.name} ({self.student_id})"
-
-# -----------------------
-# EXAM
-# -----------------------
-class Exam(models.Model):
-    name = models.CharField(max_length=100)
-    year = models.PositiveIntegerField()  # better than IntegerField
-    school = models.ForeignKey(
-        School,
-        on_delete=models.CASCADE,
-        null=True,
-        blank=True,
-        related_name="exams"   # IMPORTANT FIX
-    )
-
-    class Meta:
-        ordering = ["-year", "name"]
-        unique_together = ("name", "year", "school")
-
-    def __str__(self):
-        return f"{self.name} ({self.year})"
-# -----------------------
-# RESULT
-# -----------------------
-class Result(models.Model):
-    student = models.ForeignKey("results.Student", on_delete=models.CASCADE)
-    subject = models.ForeignKey("Subject", on_delete=models.CASCADE)
-    marks = models.FloatField()
-    exam_date = models.DateField()
-    exam = models.ForeignKey("Exam", on_delete=models.CASCADE, null=True, blank=True)
-    uploaded_by = models.ForeignKey("User", on_delete=models.SET_NULL, null=True, blank=True)
-    school = models.ForeignKey("School", on_delete=models.CASCADE)
-
-    def __str__(self):
-        return f"{self.student.name} - {self.subject.name}: {self.marks}"
-
-
-# -----------------------
-# FEE
-# -----------------------
-class Fee(models.Model):
-
-    PAYMENT_METHODS = [
-        ("Cash", "Cash"),
-        ("M-Pesa", "M-Pesa"),
-        ("Bank", "Bank"),
-        ("Cheque", "Cheque"),
-    ]
-
-    student = models.ForeignKey(Student, on_delete=models.CASCADE)
-
-    amount = models.DecimalField(max_digits=10, decimal_places=2)
-
-    date_paid = models.DateField()
-
-    payment_method = models.CharField(
-        max_length=20,
-        choices=PAYMENT_METHODS,
-        default="Cash"
-    )
-
-    def save(self, *args, **kwargs):
-        super().save(*args, **kwargs)
-
-        # Update student's fee_paid
-        self.student.fee_paid = (self.student.fee_paid or 0) + self.amount
-        self.student.save()
-
-
-# -----------------------
-# ATTENDANCE
-# -----------------------
-
-
-class Attendance(models.Model):
-    student = models.ForeignKey("results.Student", on_delete=models.CASCADE)
-    date = models.DateField(auto_now_add=True)
-    status = models.CharField(max_length=10, choices=[("Present", "Present"), ("Absent", "Absent")])
-
-    # NEW FIELD
-    updated_by = models.ForeignKey(
+    modified_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True,
-        blank=True,
-        related_name="attendance_updates"
-    )
-
-    def __str__(self):
-        return f"{self.date} - {self.student.name} - {self.status}"
-
-
-class AuditLog(models.Model):
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    action = models.CharField(max_length=255)
-    details = models.TextField(blank=True, null=True)
-    timestamp = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return f"{self.user.username} - {self.action} at {self.timestamp}"
-
-
-
-class Election(models.Model):
-    title = models.CharField(max_length=200)
-    election_type = models.CharField(max_length=20, choices=[("student","Student"),("staff","Staff")])
-    start_date = models.DateTimeField()
-    end_date = models.DateTimeField()
-    school = models.ForeignKey("School", on_delete=models.CASCADE, related_name="elections", default=1)
-
-
-    def __str__(self):
-        return f"{self.title} ({self.get_election_type_display()})"
-
-
-
-
-
-class Candidate(models.Model):
-    election = models.ForeignKey(Election, on_delete=models.CASCADE, related_name="candidates")
-    name = models.CharField(max_length=200)
-    student = models.ForeignKey("Student", on_delete=models.SET_NULL, null=True, blank=True)
-    staff = models.ForeignKey("Teacher", on_delete=models.SET_NULL, null=True, blank=True)
-
-    def __str__(self):
-        return f"{self.name} - {self.election.title}"
-
-
-class Vote(models.Model):
-    election = models.ForeignKey(Election, on_delete=models.CASCADE, related_name="votes")
-    candidate = models.ForeignKey(Candidate, on_delete=models.CASCADE, related_name="votes")
-    voter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    timestamp = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        unique_together = ("election", "voter")  # one vote per election per user
-
-    def __str__(self):
-        return f"{self.voter} voted for {self.candidate}"
-
-
-
-class Message(models.Model):
-    sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name="sent_messages")
-    recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name="received_messages")
-
-    subject = models.CharField(max_length=200)
-    body = models.TextField()
-
-    created_at = models.DateTimeField(auto_now_add=True)
-    is_read = models.BooleanField(default=False)
-
-    # ✅ NEW FIELDS
-    is_draft = models.BooleanField(default=False)
-    is_important = models.BooleanField(default=False)
-
-    def __str__(self):
-        return f"{self.subject} - {self.sender.username}"
-
-
-class Notification(models.Model):
-    actor = models.ForeignKey(
-        User,
-        on_delete=models.CASCADE,
-        null=True,
         blank=True
     )
-    school = models.ForeignKey("School", on_delete=models.CASCADE)
-    message = models.TextField()
-    created_at = models.DateTimeField(auto_now_add=True)
-    is_read = models.BooleanField(default=False)
 
-    def __str__(self):
-        return f"{self.actor} - {self.message}"
-
-
-class Staff(models.Model):
-    user = models.OneToOneField(User, on_delete=models.CASCADE)
-    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="staff")
-    role = models.CharField(max_length=100)
-
-    def __str__(self):
-        return self.user.get_full_name()
-
-# Teacher attendance model to track daily login/logout and attendance status
-
-class TeacherAttendance(models.Model):
-    teacher = models.ForeignKey(User, on_delete=models.CASCADE)
-    date = models.DateField(auto_now_add=True)
-    login_time = models.DateTimeField(null=True, blank=True)
-    logout_time = models.DateTimeField(null=True, blank=True)
-    status = models.CharField(
-        max_length=10,
-        choices=[("Present","Present"),("Absent","Absent"),("OffDuty","OffDuty")]
+    created_at = models.DateTimeField(
+        auto_now_add=True
     )
-    reason = models.TextField(blank=True)
 
-    def __str__(self):
-        return f"{self.teacher.username} - {self.date} - {self.status}"
+    date_joined = models.DateTimeField(
+        auto_now_add=True
+    )
 
-class LearningMaterial(models.Model):
-    MATERIAL_TYPES = [
-        ("scheme", "Scheme of Work"),
-        ("lesson", "Lesson Plan"),
-        ("memo", "Memo"),
-    ]
+    # =====================================================
+    # FINANCIAL TOTALS (AUTO COMPUTED)
+    # =====================================================
 
-    title = models.CharField(max_length=255)
-    material_type = models.CharField(max_length=20, choices=MATERIAL_TYPES)
+    @property
+    def total_invoiced(self):
+        total = self.invoices.aggregate(
+            total=Sum("grand_total")
+        )["total"]
 
-    # Word docs + PDFs
-    file = models.FileField(upload_to="learning_materials/")
+        return Decimal(total or 0)
 
-    school = models.ForeignKey("School", on_delete=models.CASCADE)
-    uploaded_by = models.ForeignKey("User", on_delete=models.SET_NULL, null=True)
+    @property
+    def total_paid(self):
+        total = self.payments.aggregate(
+            total=Sum("amount")
+        )["total"]
 
-    created_at = models.DateTimeField(auto_now_add=True)
+        return Decimal(total or 0)
 
-    def __str__(self):
-        return f"{self.title} ({self.material_type})"
+    @property
+    def balance(self):
+        return self.total_invoiced - self.total_paid
 
-
-
-
-# =========================
-# SCHOOL SUBSCRIPTION MODEL (SAAS V2)
-# =========================
-
-
-class SchoolSubscription(models.Model):
-    PLAN_TYPES = [
-        ("trial", "Free Trial"),
-        ("custom", "Custom Access"),
-        ("paid", "Paid Plan"),
-        ("expired", "Expired"),
-    ]
-
-    school = models.OneToOneField("School", on_delete=models.CASCADE)
-    plan_type = models.CharField(max_length=20, choices=PLAN_TYPES, default="trial")
-    start_date = models.DateField(default=date.today)
-    end_date = models.DateField(null=True, blank=True)
-    is_active = models.BooleanField(default=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return f"{self.school.name} - {self.plan_type}"
-
-
-    # =========================
-    # CORE BUSINESS LOGIC
-    # =========================
-    def is_valid(self):
-        """
-        Valid subscription rules:
-        - must be active
-        - must have end_date
-        - must not be expired
-        """
-
-        if not self.is_active:
-            return False
-
-        if self.end_date is None:
-            return False
-
-        return self.end_date >= date.today()
-
-    def days_left(self):
-        if not self.end_date:
-            return 0
-        return (self.end_date - date.today()).days
-
+    @property
     def status(self):
-        if not self.is_active:
-            return "inactive"
-        if not self.end_date:
-            return "invalid"
-        if self.end_date < date.today():
-            return "expired"
-        return "active"
+        """
+        Improved financial status logic
+        """
 
+        if self.total_invoiced == 0:
+            return "No Invoice"
+
+        if self.balance <= 0:
+            return "Cleared"
+
+        if self.total_paid > 0 and self.balance > 0:
+            return "Partial"
+
+        return "Pending"
+
+    # =====================================================
+    # HELPER METHODS (VERY IMPORTANT FOR YOUR SYSTEM)
+    # =====================================================
+
+    @property
+    def is_defaulter(self):
+        return self.balance > 0 and self.total_invoiced > 0
+
+    def refresh_financials(self):
+        """
+        Optional future hook if you later move to cached fields
+        """
+        return {
+            "invoiced": self.total_invoiced,
+            "paid": self.total_paid,
+            "balance": self.balance,
+            "status": self.status
+        }
+
+    # =====================================================
+    # STRING
+    # =====================================================
     def __str__(self):
-        return f"{self.school.name} - {self.plan_type}"
+        return f"{self.name} ({self.student_id})"
 
 
-# =========================
-# SAFE ACCESS CONTROL (SAAS CORE)
-# =========================
-def check_school_access(user):
-
-    # CEO ALWAYS FULL ACCESS
-    if user.is_superuser:
-        return True
-
-    if not hasattr(user, "school") or user.school is None:
-        return False
-
-    # SAFE FETCH (no crash if missing)
-    sub = SchoolSubscription.objects.filter(school=user.school).first()
-
-    if not sub:
-        return False
-
-    return sub.is_valid()
-
-    from django.db import models
-
-
-
-# =========================
-# AUDIT LOG (LOGIN + ACTION TRACKING)
-# =========================
-class AuditLog(models.Model):
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
-    school = models.ForeignKey(School, on_delete=models.CASCADE, null=True)
-
-    action = models.CharField(max_length=255)
-    model_name = models.CharField(max_length=100)
-    object_id = models.CharField(max_length=50, null=True, blank=True)
-
-    before = models.JSONField(null=True, blank=True)
-    after = models.JSONField(null=True, blank=True)
-
-    ip_address = models.GenericIPAddressField(null=True, blank=True)
-    timestamp = models.DateTimeField(auto_now_add=True)
-
-
-# =========================
-# ACTIVE SESSION TRACKING
-# =========================
-class ActiveSession(models.Model):
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    session_key = models.CharField(max_length=255)
-    last_activity = models.DateTimeField(auto_now=True)
-    is_online = models.BooleanField(default=True)
-
-# =========================
-# REVENUE TRACKING (SAAS CORE)
-# =========================
-class Revenue(models.Model):
-
-    school = models.ForeignKey("School", on_delete=models.CASCADE)
-
-    amount = models.DecimalField(max_digits=12, decimal_places=2)
-
-    source = models.CharField(max_length=100, default="subscription")
-
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return f"{self.school.name} - {self.amount}"
-
-
-
-class UserProfile(models.Model):
-    ROLE_CHOICES = [
-        ("ceo", "CEO"),
-        ("admin", "School Admin"),
-        ("teacher", "Teacher"),
-        ("student", "Student"),
-    ]
-
-    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-
-    # Role of the user (CEO, Admin, Teacher, Student)
-    role = models.CharField(max_length=20, choices=ROLE_CHOICES)
-
-    # School is optional for CEO, required for Admin/Teacher/Student
-    school = models.ForeignKey("School", on_delete=models.CASCADE, null=True, blank=True)
-
-    # Optional profile image
-    image = models.ImageField(upload_to="profile_images/", null=True, blank=True)
-
-    def __str__(self):
-        return f"{self.user.get_full_name()} ({self.role})"
-
-class SystemEvent(models.Model):
-    EVENT_TYPES = (
-        ("login", "Login"),
-        ("logout", "Logout"),
-        ("update", "Update"),
-        ("delete", "Delete"),
-        ("suspend", "Suspend"),
-    )
-
-    school = models.ForeignKey(School, on_delete=models.CASCADE, null=True)
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
-
-    event_type = models.CharField(max_length=20, choices=EVENT_TYPES)
-    message = models.TextField()
-
-    # Optional fields so migrations won’t force defaults
-    model_name = models.CharField(max_length=100, null=True, blank=True)
-    description = models.TextField(null=True, blank=True)
-    ip_address = models.GenericIPAddressField(null=True, blank=True)
-
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return f"{self.model_name or 'Event'} - {self.event_type}"
-
-    
-class SchoolControl(models.Model):
-    school = models.OneToOneField(School, on_delete=models.CASCADE)
-    is_active = models.BooleanField(default=True)
-    is_suspended = models.BooleanField(default=False)
-    suspended_reason = models.TextField(blank=True, null=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-class SchoolFeatureAccess(models.Model):
-    school = models.OneToOneField(School, on_delete=models.CASCADE)
-    students = models.BooleanField(default=True)
-    teachers = models.BooleanField(default=True)
-    attendance = models.BooleanField(default=True)
-    exams = models.BooleanField(default=True)
-    finance = models.BooleanField(default=False)
-
-    def __str__(self):
-        return f"Features for {self.school.name}"
-
-class SchoolEvent(models.Model):
-    school = models.ForeignKey(School, on_delete=models.CASCADE)
-    title = models.CharField(max_length=200)
-    description = models.TextField(blank=True, null=True)
-    date = models.DateField()
-    event_type = models.CharField(max_length=50)  # exam, sports, festival
-    created_by = models.ForeignKey(User, on_delete=models.CASCADE)
-
-    def __str__(self):
-        return self.title   
-    
-# =========================
+# =========================================================
 # FEE STRUCTURE
-# =========================
+# =========================================================
 class FeeStructure(models.Model):
 
     TERM_CHOICES = [
@@ -717,25 +219,51 @@ class FeeStructure(models.Model):
         choices=TERM_CHOICES
     )
 
-    is_active = models.BooleanField(default=True)
+    is_active = models.BooleanField(
+        default=True
+    )
 
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(
+        auto_now_add=True
+    )
 
     def total_amount(self):
-        return sum(
-            item.amount for item in self.items.all()
-        )
+
+        total = self.items.aggregate(
+            total=Sum("amount")
+        )["total"]
+
+        return total or Decimal("0.00")
 
     def __str__(self):
-        return f"{self.student_class.name} - {self.term} {self.academic_year}"
+
+        return f"{self.student_class.name} - {self.term}"
 
 
+
+
+# =========================================================
+# INVOICE
+# =========================================================
+from decimal import Decimal
 from django.db import models
+from django.db.models import Sum
 
 class Invoice(models.Model):
 
-    student = models.ForeignKey("Student", on_delete=models.CASCADE)
-    school = models.ForeignKey("School", on_delete=models.CASCADE, null=True, blank=True)
+    STATUS_CHOICES = [
+        ("Pending", "Pending"),
+        ("Partially Paid", "Partially Paid"),
+        ("Paid", "Paid"),
+    ]
+
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+
+    student = models.ForeignKey(
+        Student,
+        on_delete=models.CASCADE,
+        related_name="invoices"
+    )
 
     invoice_number = models.CharField(max_length=100, unique=True)
 
@@ -743,153 +271,402 @@ class Invoice(models.Model):
     transport = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     other_fees = models.DecimalField(max_digits=10, decimal_places=2, default=0)
 
-    # ✅ NEW REAL FIELD YOU WANTED
-    amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
-
+    grand_total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     paid_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    balance = models.DecimalField(max_digits=10, decimal_places=2, default=0)
 
     due_date = models.DateField(null=True, blank=True)
 
     status = models.CharField(
         max_length=20,
-        choices=[
-            ("Pending", "Pending"),
-            ("Partially Paid", "Partially Paid"),
-            ("Paid", "Paid"),
-        ],
+        choices=STATUS_CHOICES,
         default="Pending"
     )
 
+    notes = models.TextField(null=True, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
 
-    # ================= AUTO CALC =================
+    # =====================================================
+    # SAVE OVERRIDE (FIXED)
+    # =====================================================
     def save(self, *args, **kwargs):
 
-        # total breakdown
-        self.amount = (
-            (self.tuition or 0) +
-            (self.transport or 0) +
-            (self.other_fees or 0)
-        )
+        tuition = Decimal(self.tuition or 0)
+        transport = Decimal(self.transport or 0)
+        other = Decimal(self.other_fees or 0)
 
-        # status logic
-        if self.paid_amount is None:
-            self.paid_amount = 0
+        self.grand_total = tuition + transport + other
 
-        if self.paid_amount <= 0:
+        super().save(*args, **kwargs)  # SAVE FIRST (VERY IMPORTANT)
+
+        # FIX: use invoice_id instead of object reference (avoids recursion issues)
+        payments_total = self.payments.aggregate(
+            total=Sum("amount")
+        )["total"] or Decimal("0.00")
+
+        self.paid_amount = payments_total
+        self.balance = self.grand_total - self.paid_amount
+
+        # ================= STATUS LOGIC =================
+        if self.grand_total <= 0:
             self.status = "Pending"
-        elif self.paid_amount < self.amount:
-            self.status = "Partially Paid"
-        else:
+
+        elif self.balance <= 0:
             self.status = "Paid"
+            self.balance = Decimal("0.00")
 
-        super().save(*args, **kwargs)
+        elif self.paid_amount > 0:
+            self.status = "Partially Paid"
 
-    @property
-    def balance(self):
-        return (self.amount or 0) - (self.paid_amount or 0)
+        else:
+            self.status = "Pending"
+
+        super().save(update_fields=["paid_amount", "balance", "status"])
 
     def __str__(self):
         return f"{self.invoice_number} - {self.student.name}"
     
-class Ledger(models.Model):
-    school = models.ForeignKey(School, on_delete=models.CASCADE)
+from decimal import Decimal
+from django.db import models, transaction
+from django.db.models import Sum
+from django.conf import settings
+from django.utils import timezone
 
-    TRANSACTION_TYPES = [
-        ("INVOICE", "Invoice"),
-        ("PAYMENT", "Payment"),
+
+# =========================================================
+# PAYMENT / FEES MODEL (CLEAN + SAFE)
+# =========================================================
+class Fee(models.Model):
+
+    PAYMENT_METHODS = [
+        ("Cash", "Cash"),
+        ("M-Pesa", "M-Pesa"),
+        ("Bank", "Bank"),
+        ("Cheque", "Cheque"),
     ]
 
-    transaction_type = models.CharField(max_length=20, choices=TRANSACTION_TYPES)
+    CATEGORY_CHOICES = [
+        ("Fee", "Fee"),
+        ("Transport", "Transport"),
+        ("Lunch", "Lunch"),
+        ("Books", "Books"),
+        ("Exam", "Exam"),
+    ]
 
-    student = models.ForeignKey(
-    Student,
-    on_delete=models.CASCADE,
-    null=True,
-    blank=True)
-
-    amount = models.DecimalField(max_digits=10, decimal_places=2)
-
-    description = models.TextField()
-
-    payment_method = models.CharField(
-        max_length=20,
+    school = models.ForeignKey(
+        "School",
+        on_delete=models.CASCADE,
         null=True,
         blank=True
     )
 
-    date = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return f"{self.student.name} - {self.transaction_type} - {self.amount}"
-
-    # =========================
-# FEE ITEMS
-# =========================
-class FeeItem(models.Model):
-
-    fee_structure = models.ForeignKey(
-        FeeStructure,
-        related_name="items",
-        on_delete=models.CASCADE
+    student = models.ForeignKey(
+        "Student",
+        on_delete=models.CASCADE,
+        related_name="payments"
     )
 
-    item_name = models.CharField(max_length=100)
-
-    amount = models.DecimalField(
-        max_digits=10,
-        decimal_places=2
+    invoice = models.ForeignKey(
+        "Invoice",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="payments"
     )
 
-    compulsory = models.BooleanField(default=True)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+
+    category = models.CharField(
+        max_length=50,
+        choices=CATEGORY_CHOICES,
+        default="Fee"
+    )
+
+    payment_method = models.CharField(
+        max_length=20,
+        choices=PAYMENT_METHODS,
+        default="Cash"
+    )
+
+    transaction_code = models.CharField(
+        max_length=100,
+        null=True,
+        blank=True
+    )
+
+    received_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+
+    notes = models.TextField(null=True, blank=True)
+
+    date_paid = models.DateTimeField(default=timezone.now)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    # =========================================================
+    # SAVE METHOD (SAFE + OPTIMIZED)
+    # =========================================================
+    def save(self, *args, **kwargs):
+
+        is_new = self.pk is None
+
+        # Auto-assign school from student
+        if self.student and not self.school:
+            self.school = self.student.school
+
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+
+            # =====================================================
+            # UPDATE INVOICE TOTAL PAID (SAFE AGGREGATION)
+            # =====================================================
+            if self.invoice_id:
+
+                total_paid = Fee.objects.filter(
+                    invoice_id=self.invoice_id
+                ).aggregate(
+                    total=Sum("amount")
+                )["total"] or Decimal("0.00")
+
+                Invoice.objects.filter(id=self.invoice_id).update(
+                    paid_amount=total_paid
+                )
+
+            # =====================================================
+            # LEDGER ENTRY (ONLY ON NEW PAYMENT)
+            # =====================================================
+            if is_new:
+
+                Ledger.objects.create(
+                    school=self.school,
+                    student=self.student,
+                    transaction_type="PAYMENT",
+                    amount=self.amount,
+                    description=f"Payment received from {self.student.name}",
+                    payment_method=self.payment_method
+                )
 
     def __str__(self):
-        return f"{self.item_name} - {self.amount}"
+        return f"{self.student.name} - {self.amount}"
     
-@property
-def total_fee_due(self):
-
-    structure = FeeStructure.objects.filter(
-        school=self.school,
-        student_class=self.student_class,
-        is_active=True
-    ).first()
-
-    if structure:
-        return structure.total_amount()
-
-    return 0
-
-
-@property
-def balance(self):
-    return self.total_fee_due - self.fee_paid
 
 
 
 
-class Role(models.Model):
-    name = models.CharField(max_length=50)
+# =========================================================
+# USER
+# =========================================================
+class User(AbstractUser):
+    ROLES = [
+        ("ceo", "CEO"),
+        ("admin", "School Admin"),
+        ("teacher", "Teacher"),
+        ("student", "Student"),
+    ]
+
+    role = models.CharField(max_length=20, choices=ROLES, default="teacher")
+    school = models.ForeignKey(School, on_delete=models.SET_NULL, null=True, blank=True)
+    last_activity = models.DateTimeField(null=True, blank=True)
+    image = models.ImageField(upload_to="profile_pics/", null=True, blank=True)
+
+    groups = models.ManyToManyField(Group, related_name="results_user_set", blank=True)
+    user_permissions = models.ManyToManyField(Permission, related_name="results_user_permissions_set", blank=True)
+
+    def __str__(self):
+        return f"{self.username} ({self.role})"
+
+
+# =========================================================
+# SCHOOL ADMIN
+# =========================================================
+class SchoolAdmin(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+
+    def __str__(self):
+        return f"{self.user.username}"
+
+
+
+
+
+# =========================================================
+# TEACHER
+# =========================================================
+class Teacher(models.Model):
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+    full_name = models.CharField(max_length=200, null=True, blank=True)
+    email = models.EmailField(unique=True, null=True, blank=True)
+    password = models.CharField(max_length=128, null=True, blank=True)
+    subjects = models.ManyToManyField("Subject", blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    date_left = models.DateField(null=True, blank=True)
+
+    def __str__(self):
+        return self.full_name or "Unnamed"
+
+
+# =========================================================
+# SCHOOL CLASS
+# =========================================================
+class SchoolClass(models.Model):
+    name = models.CharField(max_length=100)
+    stream = models.ForeignKey("Stream", on_delete=models.SET_NULL, null=True, blank=True)
+
+    school = models.ForeignKey(School, on_delete=models.CASCADE, null=True, blank=True)
+    teacher = models.ForeignKey(Teacher, on_delete=models.SET_NULL, null=True, blank=True)
+    prefect = models.ForeignKey(Student, on_delete=models.SET_NULL, null=True, blank=True, related_name="prefect_in_classes")
+
+    def __str__(self):
+        return f"{self.name} {self.stream or ''}".strip()
+
+
+# =========================================================
+# SUBJECT
+# =========================================================
+class Subject(models.Model):
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+    name = models.CharField(max_length=100)
+    code = models.CharField(max_length=20, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return self.name
 
 
-class RolePermission(models.Model):
 
-    role = models.ForeignKey(Role, on_delete=models.CASCADE)
 
-    module = models.CharField(max_length=50)
-    # summary, students, ledger, income, payments, etc
+# =========================================================
+# EXAM
+# =========================================================
+class Exam(models.Model):
+    name = models.CharField(max_length=100)
+    year = models.PositiveIntegerField()
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
 
-    can_view = models.BooleanField(default=True)
-    can_edit = models.BooleanField(default=False)
+    class Meta:
+        unique_together = ("name", "year", "school")
 
     def __str__(self):
-        return f"{self.role.name} - {self.module}"
+        return f"{self.name} ({self.year})"
 
+
+# =========================================================
+# RESULT
+# =========================================================
+class Result(models.Model):
+
+    student = models.ForeignKey(
+        Student,
+        on_delete=models.CASCADE
+    )
+
+    subject = models.ForeignKey(
+        Subject,
+        on_delete=models.CASCADE
+    )
+
+    marks = models.FloatField()
+
+    exam_date = models.DateField()
+
+    exam = models.ForeignKey(
+        Exam,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True
+    )
+
+    # ✅ RENAMED FIELD
+    submitted_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+
+    school = models.ForeignKey(
+        School,
+        on_delete=models.CASCADE
+    )
+
+    is_submitted = models.BooleanField(
+        default=True
+    )
+
+    created_at = models.DateTimeField(
+        default=timezone.now
+    )
+
+    class Meta:
+        unique_together = ("student", "subject", "exam")
+
+    def __str__(self):
+        return f"{self.student.name} - {self.subject.name}"
+
+
+# =========================================================
+# ATTENDANCE
+# =========================================================
+class Attendance(models.Model):
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    date = models.DateField(auto_now_add=True)
+    status = models.CharField(max_length=10, choices=[("Present", "Present"), ("Absent", "Absent")])
+    updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+
+
+class TeacherPermission(models.Model):
+    teacher = models.OneToOneField(Teacher, on_delete=models.CASCADE)
+
+    # Core permissions
+    can_upload_marks = models.BooleanField(default=False)
+    can_view_results = models.BooleanField(default=False)
+
+    # FIX: missing fields causing your error
+    can_manage_students = models.BooleanField(default=False)
+    can_manage_exams = models.BooleanField(default=False)
+
+    can_manage_fees = models.BooleanField(default=False)
+    can_view_analytics = models.BooleanField(default=False)
+    can_mark_attendance = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"{self.teacher.full_name or self.teacher.id}"
+
+@receiver(post_save, sender=Teacher)
+def create_teacher_permission(sender, instance, created, **kwargs):
+    if created:
+        TeacherPermission.objects.get_or_create(teacher=instance)
+
+
+# =========================================================
+# AUDIT LOG (MERGED FIXED VERSION)
+# =========================================================
+class AuditLog(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    school = models.ForeignKey(School, on_delete=models.CASCADE, null=True)
+
+    action = models.CharField(max_length=255)
+    model_name = models.CharField(max_length=100)
+    object_id = models.CharField(max_length=50, null=True, blank=True)
+
+    before = models.JSONField(null=True, blank=True)
+    after = models.JSONField(null=True, blank=True)
+
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    timestamp = models.DateTimeField(auto_now_add=True)
+
+
+# =========================================================
+# MODULE PERMISSION (FIXED META)
+# =========================================================
 class ModulePermission(models.Model):
-
     MODULES = [
         ("summary", "Summary"),
         ("students", "Students"),
@@ -912,3 +689,712 @@ class ModulePermission(models.Model):
 
     class Meta:
         unique_together = ("user", "module")
+
+# =========================================================
+# ELECTION SYSTEM
+# =========================================================
+class Election(models.Model):
+
+    ELECTION_TYPES = [
+        ("student", "Student"),
+        ("staff", "Staff"),
+    ]
+
+    title = models.CharField(max_length=200)
+    election_type = models.CharField(max_length=20, choices=ELECTION_TYPES)
+
+    start_date = models.DateTimeField()
+    end_date = models.DateTimeField()
+
+    school = models.ForeignKey(
+        School,
+        on_delete=models.CASCADE,
+        related_name="elections"
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.title} ({self.election_type})"
+
+
+class Candidate(models.Model):
+
+    election = models.ForeignKey(
+        Election,
+        on_delete=models.CASCADE,
+        related_name="candidates"
+    )
+
+    name = models.CharField(max_length=200)
+
+    student = models.ForeignKey(
+        Student,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+
+    teacher = models.ForeignKey(
+        Teacher,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+
+    # ✅ ADD THIS FIELD (FIX for admin.staff error)
+    staff = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        limit_choices_to={"role": "admin"}  # or "staff" if you add it later
+    )
+
+    position = models.CharField(max_length=100, null=True, blank=True)
+    manifesto = models.TextField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.name} - {self.election.title}"
+
+# =========================================================
+# VOTES
+# =========================================================
+class Vote(models.Model):
+
+    election = models.ForeignKey(
+        Election,
+        on_delete=models.CASCADE,
+        related_name="votes"
+    )
+
+    candidate = models.ForeignKey(
+        Candidate,
+        on_delete=models.CASCADE,
+        related_name="votes"
+    )
+
+    voter = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE
+    )
+
+    timestamp = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("election", "voter")  # one vote per election per user
+
+    def __str__(self):
+        return f"{self.voter} → {self.candidate.name}"
+    
+class Notification(models.Model):
+    actor = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True
+    )
+    school = models.ForeignKey("School", on_delete=models.CASCADE)
+    message = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_read = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"{self.actor} - {self.message}"
+    
+from datetime import date
+
+class SchoolSubscription(models.Model):
+    PLAN_TYPES = [
+        ("trial", "Free Trial"),
+        ("custom", "Custom Access"),
+        ("paid", "Paid Plan"),
+        ("expired", "Expired"),
+    ]
+
+    school = models.OneToOneField("School", on_delete=models.CASCADE)
+    plan_type = models.CharField(max_length=20, choices=PLAN_TYPES, default="trial")
+    start_date = models.DateField(default=date.today)
+    end_date = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def is_valid(self):
+        if not self.is_active:
+            return False
+        if not self.end_date:
+            return False
+        return self.end_date >= date.today()
+
+    # ✅ ADD THIS (fix for your dashboard error)
+    def days_left(self):
+        if not self.end_date:
+            return 0
+
+        remaining = (self.end_date - date.today()).days
+        return max(remaining, 0)
+
+class UserProfile(models.Model):
+    ROLE_CHOICES = [
+        ("ceo", "CEO"),
+        ("admin", "School Admin"),
+        ("teacher", "Teacher"),
+        ("student", "Student"),
+    ]
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES)
+    school = models.ForeignKey("School", on_delete=models.CASCADE, null=True, blank=True)
+    image = models.ImageField(upload_to="profile_images/", null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.user.get_full_name()} ({self.role})"
+    
+class ResultApproval(models.Model):
+
+    STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("checked", "Checked by Class Teacher"),
+        ("approved", "Approved by Admin"),
+        ("rejected", "Rejected"),
+    ]
+
+    result = models.ForeignKey(
+        "Result",
+        on_delete=models.CASCADE,
+        related_name="approvals"
+    )
+
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default="pending"
+    )
+
+    submitted_by = models.ForeignKey(
+        "User",
+        on_delete=models.PROTECT,
+        related_name="result_submissions"
+    )
+
+    checked_by = models.ForeignKey(
+        "User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="checked_result_approvals"
+    )
+
+    approved_by = models.ForeignKey(
+        "User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="approved_result_approvals"
+    )
+
+    remarks = models.TextField(null=True, blank=True)
+
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.result} - {self.status}"
+    
+
+class SchoolFeatureAccess(models.Model):
+    school = models.OneToOneField(School, on_delete=models.CASCADE)
+    students = models.BooleanField(default=True)
+    teachers = models.BooleanField(default=True)
+    attendance = models.BooleanField(default=True)
+    exams = models.BooleanField(default=True)
+    finance = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"Features for {self.school.name}"
+    
+
+    
+
+
+class FeeItem(models.Model):
+    fee_structure = models.ForeignKey(
+        "FeeStructure",
+        related_name="items",   # OK now
+        on_delete=models.CASCADE
+    )
+
+    item_name = models.CharField(max_length=100)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    compulsory = models.BooleanField(default=True)
+
+    def __str__(self):
+        return self.item_name
+    
+    
+# =========================================================
+# STAFF
+# =========================================================
+class Staff(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+    role = models.CharField(max_length=100)
+
+    def __str__(self):
+        return self.user.get_full_name()
+
+
+# =========================================================
+# TEACHER ATTENDANCE
+# =========================================================
+class TeacherAttendance(models.Model):
+    teacher = models.ForeignKey(User, on_delete=models.CASCADE)
+    date = models.DateField(auto_now_add=True)
+    login_time = models.DateTimeField(null=True, blank=True)
+    logout_time = models.DateTimeField(null=True, blank=True)
+
+    status = models.CharField(
+        max_length=10,
+        choices=[("Present","Present"),("Absent","Absent"),("OffDuty","OffDuty")]
+    )
+
+    reason = models.TextField(blank=True)
+
+    def __str__(self):
+        return f"{self.teacher.username} - {self.date}"
+
+
+# =========================================================
+# LEARNING MATERIALS
+# =========================================================
+class LearningMaterial(models.Model):
+    MATERIAL_TYPES = [
+        ("scheme", "Scheme of Work"),
+        ("lesson", "Lesson Plan"),
+        ("memo", "Memo"),
+    ]
+
+    title = models.CharField(max_length=255)
+    material_type = models.CharField(max_length=20, choices=MATERIAL_TYPES)
+    file = models.FileField(upload_to="learning_materials/")
+
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+    uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.title
+
+
+# =========================================================
+# ROLE SYSTEM (MISSING BEFORE)
+# =========================================================
+class Role(models.Model):
+    name = models.CharField(max_length=50)
+
+    def __str__(self):
+        return self.name
+
+
+class RolePermission(models.Model):
+    role = models.ForeignKey(Role, on_delete=models.CASCADE)
+    module = models.CharField(max_length=50)
+
+    can_view = models.BooleanField(default=True)
+    can_edit = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"{self.role.name} - {self.module}"
+
+
+from decimal import Decimal
+from django.db import models
+from django.utils import timezone
+
+
+# =========================================================
+# LEDGER (FINANCE CORE - FINAL CLEAN VERSION)
+# =========================================================
+class Ledger(models.Model):
+
+    TRANSACTION_TYPES = [
+        ("INVOICE", "Invoice"),
+        ("PAYMENT", "Payment"),
+    ]
+
+    school = models.ForeignKey(
+        "School",
+        on_delete=models.CASCADE
+    )
+
+    student = models.ForeignKey(
+        "Student",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="ledger_entries"
+    )
+
+    invoice = models.ForeignKey(
+        "Invoice",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="ledger_entries"
+    )
+
+    transaction_type = models.CharField(
+        max_length=20,
+        choices=TRANSACTION_TYPES
+    )
+
+    amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2
+    )
+
+    description = models.TextField()
+
+    payment_method = models.CharField(
+        max_length=20,
+        null=True,
+        blank=True
+    )
+
+    reference_number = models.CharField(
+        max_length=100,
+        null=True,
+        blank=True,
+        unique=True
+    )
+
+    date = models.DateTimeField(auto_now_add=True)
+
+    created_at = models.DateTimeField(default=timezone.now)
+
+    # =====================================================
+    # SAFE SAVE
+    # =====================================================
+    def save(self, *args, **kwargs):
+
+        self.amount = self.amount or Decimal("0.00")
+
+        if not self.description:
+            self.description = f"{self.transaction_type} entry"
+
+        super().save(*args, **kwargs)
+
+    # =====================================================
+    # STRING
+    # =====================================================
+    def __str__(self):
+
+        student_name = self.student.name if self.student else "Unknown Student"
+
+        return f"{self.transaction_type} | {student_name} | {self.amount}"
+
+
+# =========================================================
+# REVENUE TRACKING (SAAS)
+# =========================================================
+class Revenue(models.Model):
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    source = models.CharField(max_length=100, default="subscription")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.school.name} - {self.amount}"
+
+
+# =========================================================
+# SYSTEM EVENTS (AUDIT EXTENSION)
+# =========================================================
+class SystemEvent(models.Model):
+    EVENT_TYPES = (
+        ("login", "Login"),
+        ("logout", "Logout"),
+        ("update", "Update"),
+        ("delete", "Delete"),
+        ("suspend", "Suspend"),
+    )
+
+    school = models.ForeignKey(School, on_delete=models.CASCADE, null=True)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+
+    event_type = models.CharField(max_length=20, choices=EVENT_TYPES)
+    message = models.TextField()
+
+    model_name = models.CharField(max_length=100, null=True, blank=True)
+    description = models.TextField(null=True, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.event_type}"
+
+
+# =========================================================
+# ACTIVE SESSION TRACKING
+# =========================================================
+class ActiveSession(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    session_key = models.CharField(max_length=255)
+    last_activity = models.DateTimeField(auto_now=True)
+    is_online = models.BooleanField(default=True)
+
+
+# =========================================================
+# SAFE ACCESS CONTROL FUNCTION (IMPORTANT FIX)
+# =========================================================
+def check_school_access(user):
+    if user.is_superuser:
+        return True
+
+    if not hasattr(user, "school") or user.school is None:
+        return False
+
+    sub = SchoolSubscription.objects.filter(school=user.school).first()
+
+    if not sub:
+        return False
+
+    return sub.is_valid()
+
+
+class Message(models.Model):
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="sent_messages"
+    )
+
+    # ✅ renamed receiver → recipient (to match your form)
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="received_messages"
+    )
+
+    subject = models.CharField(max_length=255, null=True, blank=True)
+    body = models.TextField()
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.sender} → {self.recipient}"
+
+# =========================================================
+# SCHOOL CONTROL (FIX: ImportError SchoolControl)
+# =========================================================
+class SchoolControl(models.Model):
+    school = models.OneToOneField(School, on_delete=models.CASCADE)
+
+    can_add_students = models.BooleanField(default=True)
+    can_add_teachers = models.BooleanField(default=True)
+    can_add_results = models.BooleanField(default=True)
+    can_view_finance = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)
+
+    def __str__(self):
+        return f"{self.school.name} Control"
+
+
+# =========================================================
+# SCHOOL EVENT (FIX: ImportError SchoolEvent)
+# =========================================================
+class SchoolEvent(models.Model):
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+
+    title = models.CharField(max_length=255)
+    description = models.TextField(null=True, blank=True)
+    event_date = models.DateTimeField()
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+
+    event_date = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return self.title
+    
+
+
+class Stream(models.Model):
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+    name = models.CharField(max_length=50)
+
+    def __str__(self):
+        return self.name
+
+
+from django.core.exceptions import ValidationError
+
+
+class TimeSlot(models.Model):
+    school = models.ForeignKey("School", on_delete=models.CASCADE)
+
+    # e.g Monday, Tuesday...
+    day = models.CharField(
+        max_length=20,
+        choices=[
+            ("Monday", "Monday"),
+            ("Tuesday", "Tuesday"),
+            ("Wednesday", "Wednesday"),
+            ("Thursday", "Thursday"),
+            ("Friday", "Friday"),
+        ]
+    )
+
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+
+    class Meta:
+        ordering = ["day", "start_time"]
+        unique_together = ("school", "day", "start_time", "end_time")
+
+    def clean(self):
+        # prevent invalid time logic
+        if self.end_time <= self.start_time:
+            raise ValidationError("End time must be after start time.")
+
+    def __str__(self):
+        return f"{self.day} {self.start_time.strftime('%H:%M')} - {self.end_time.strftime('%H:%M')}"
+
+from django.db import models
+from django.core.exceptions import ValidationError
+
+
+class Timetable(models.Model):
+    school = models.ForeignKey("School", on_delete=models.CASCADE)
+
+    class_obj = models.ForeignKey("SchoolClass", on_delete=models.CASCADE)
+    stream = models.ForeignKey("Stream", on_delete=models.CASCADE)
+
+    subject = models.ForeignKey("Subject", on_delete=models.CASCADE)
+    teacher = models.ForeignKey("Teacher", on_delete=models.CASCADE)
+
+    timeslot = models.ForeignKey("TimeSlot", on_delete=models.CASCADE)
+
+    room = models.CharField(max_length=50, blank=True, null=True)
+
+    class Meta:
+        unique_together = ("class_obj", "stream", "timeslot")
+
+    def clean(self):
+
+        # 🔥 SAFE GUARDS (NO RELATION ACCESS)
+        if not getattr(self, "school_id", None):
+            return
+
+        if not getattr(self, "teacher_id", None):
+            return
+
+        if not getattr(self, "timeslot_id", None):
+            return
+
+        # ----------------------------
+        # TEACHER CONFLICT CHECK
+        # ----------------------------
+        teacher_conflict = Timetable.objects.filter(
+            teacher_id=self.teacher_id,
+            timeslot_id=self.timeslot_id,
+            school_id=self.school_id
+        )
+
+        if self.pk:
+            teacher_conflict = teacher_conflict.exclude(pk=self.pk)
+
+        if teacher_conflict.exists():
+            raise ValidationError(
+                "❌ Teacher already has a class at this time."
+            )
+
+        # ----------------------------
+        # CLASS CONFLICT CHECK
+        # ----------------------------
+        class_conflict = Timetable.objects.filter(
+            class_obj_id=self.class_obj_id,
+            stream_id=self.stream_id,
+            timeslot_id=self.timeslot_id,
+            school_id=self.school_id
+        )
+
+        if self.pk:
+            class_conflict = class_conflict.exclude(pk=self.pk)
+
+        if class_conflict.exists():
+            raise ValidationError(
+                "❌ This class already has a lesson at this time."
+            )
+
+    def save(self, *args, **kwargs):
+        # ensure validation runs safely
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.class_obj} - {self.subject} - {self.timeslot}"
+
+
+class StoreItem(models.Model):
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+    name = models.CharField(max_length=255)
+    category = models.CharField(max_length=100)
+
+    quantity = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    unit_value = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+
+    is_consumable = models.BooleanField(default=True)
+
+    condition = models.CharField(
+        max_length=20,
+        choices=[
+            ("GOOD", "Good"),
+            ("DAMAGED", "Damaged"),
+            ("LOST", "Lost"),
+        ],
+        default="GOOD"
+    )
+
+    def total_value(self):
+        return self.quantity * self.unit_value
+
+
+class StorePurchase(models.Model):
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+    item = models.ForeignKey(StoreItem, on_delete=models.CASCADE)
+
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+    unit_cost = models.DecimalField(max_digits=12, decimal_places=2)
+
+    supplier = models.CharField(max_length=255, blank=True, null=True)
+    date = models.DateTimeField(auto_now_add=True)
+
+    def total_cost(self):
+        return self.quantity * self.unit_cost
+
+
+class StoreConsumption(models.Model):
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+    item = models.ForeignKey(StoreItem, on_delete=models.CASCADE)
+
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+
+    used_for = models.CharField(max_length=20, choices=[
+        ("FOOD", "Food"),
+        ("CLASSROOM", "Classroom"),
+        ("STAFF", "Staff"),
+        ("HOSTEL", "Hostel"),
+        ("EVENT", "Event"),
+        ("OTHER", "Other"),
+    ])
+
+    notes = models.TextField(blank=True, null=True)
+    date = models.DateTimeField(auto_now_add=True)

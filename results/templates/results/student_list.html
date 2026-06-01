@@ -7,20 +7,23 @@ body {
     min-height: 100vh;
 }
 
-/* WRAPPER */
 .dashboard-wrapper {
     padding: 20px;
-    max-width: 1100px;
+    max-width: 1200px;
     margin: auto;
     color: white;
 }
 
-/* HEADER */
 .header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 15px;
+}
+
+.header-actions {
+    display: flex;
+    gap: 10px;
 }
 
 .add-btn {
@@ -32,7 +35,15 @@ body {
     font-weight: bold;
 }
 
-/* STATS */
+.pdf-btn {
+    background: #3b82f6;
+    padding: 7px 12px;
+    border-radius: 8px;
+    color: white;
+    text-decoration: none;
+    font-weight: bold;
+}
+
 .stats {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -48,32 +59,36 @@ body {
     backdrop-filter: blur(10px);
 }
 
-/* CARD CONTAINER */
 .card {
     background: white;
     border-radius: 12px;
-    overflow: hidden;
+    overflow-x: auto;
     box-shadow: 0 5px 15px rgba(0,0,0,0.2);
 }
 
-/* TABLE */
 table {
     width: 100%;
     border-collapse: collapse;
+    min-width: 900px;
 }
 
 thead {
     background: #185a9d;
+}
+
+thead th {
     color: white;
+    font-weight: 600;
+    padding: 10px;
 }
 
 th, td {
-    padding: 8px 10px;   /* 🔥 reduced size */
+    padding: 8px 10px;
     font-size: 13px;
     text-align: left;
+    white-space: nowrap;
 }
 
-/* ROW STYLE */
 tbody tr {
     border-bottom: 1px solid #eee;
 }
@@ -82,13 +97,15 @@ tbody tr:hover {
     background: #f5f5f5;
 }
 
-/* INDEX COLUMN */
-.index {
-    font-weight: bold;
+td {
     color: #185a9d;
+    font-weight: 500;
 }
 
-/* BUTTONS */
+.index {
+    font-weight: bold;
+}
+
 .btn {
     padding: 4px 8px;
     border-radius: 6px;
@@ -111,80 +128,155 @@ tbody tr:hover {
 
     <!-- HEADER -->
     <div class="header">
+
         <h2>👩‍🎓 Students Dashboard</h2>
-        <a href="{% url 'add_student' %}" class="add-btn">➕ Add Student</a>
+
+        <div class="header-actions">
+            <a href="{% url 'add_student' %}" class="add-btn">➕ Add Student</a>
+
+            <a href="{% url 'download_students_pdf' %}" class="pdf-btn">
+                ⬇ Download PDF
+            </a>
+        </div>
+
     </div>
 
     <!-- STATS -->
     <div class="stats">
         <div class="stat-card">
-            <h3>{{ students|length }}</h3>
             <p>Total Students</p>
+            <h3>{{ students|length }}</h3>
         </div>
 
         <div class="stat-card">
-            <h3>{{ request.user.schooladmin.school.name }}</h3>
             <p>School</p>
+            <h3>{{ request.user.schooladmin.school.name }}</h3>
         </div>
 
         <div class="stat-card">
-            <h3>Active</h3>
             <p>Status</p>
+            <h3>Active</h3>
         </div>
     </div>
 
-    <!-- TABLE CARD -->
+    <!-- TABLE -->
     <div class="card">
 
         <table>
             <thead>
                 <tr>
                     <th>#</th>
-                    <th>👤 Student Name</th>
-                    <th>🎂 Date of Birth</th>
+                    <th>👤 Name</th>
+                    <th>🏫 Class</th>
+                    <th>📘 Stream</th>
+                    <th>🎂 DOB</th>
+                    <th>👨‍👩‍👧 Parent</th>
+                    <th>📞 Phone</th>
+                    <th>⭐ Prefect</th>
                     <th>⚙ Actions</th>
                 </tr>
             </thead>
 
             <tbody>
                 {% for student in students %}
-                <tr>
+                <tr id="row-{{ student.id }}">
+
                     <td class="index">{{ forloop.counter }}</td>
 
+                    <td>{{ student.name }}</td>
+
+                    <!-- CLASS -->
                     <td>
-                        <b style="color:#185a9d;">{{ student.name }}</b><br>
-                        <small style="color:gray;">{{ student.class_name }}</small>
+                        {% if student.student_class %}
+                            {{ student.student_class.name }}
+                        {% else %}
+                            -
+                        {% endif %}
                     </td>
 
-                    <td style="color:#185a9d; font-weight:500;">
-    {{ student.date_of_birth|date:"M d, Y" }}
-</td>
+                    <!-- STREAM -->
+                    <td>
+                        {% if student.student_class and student.student_class.stream %}
+                            {{ student.student_class.stream.name }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>{{ student.date_of_birth|date:"M d, Y" }}</td>
+
+                    <td>{{ student.parent_name|default:"-" }}</td>
+
+                    <td>{{ student.parent_phone|default:"-" }}</td>
+
+                    <td>{{ student.prefect_of_class|yesno:"Yes,No" }}</td>
 
                     <td>
                         <div class="actions">
                             <a href="{% url 'student_detail' student.id %}" class="btn view">View</a>
                             <a href="{% url 'edit_student' student.id %}" class="btn edit">Edit</a>
-                            <a href="{% url 'delete_student' student.id %}"
-                               class="btn delete"
-                               onclick="return confirm('Delete this student?');">
-                               Delete
-                            </a>
+
+                            <button type="button"
+                                    class="btn delete"
+                                    onclick="deleteStudent({{ student.id }})">
+                                Delete
+                            </button>
                         </div>
                     </td>
-                </tr>
 
+                </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="4" style="text-align:center; padding:15px; color:gray;">
+                    <td colspan="9" style="text-align:center; padding:20px; color:gray;">
                         No students found
                     </td>
                 </tr>
                 {% endfor %}
             </tbody>
+
         </table>
 
     </div>
-
 </div>
+
+<!-- DELETE SCRIPT -->
+<script>
+function deleteStudent(id) {
+
+    if (!confirm("⚠️ Are you sure you want to delete this student?")) {
+        return;
+    }
+
+    fetch(`/school-admin/students/${id}/delete/`, {
+        method: "POST",
+        headers: {
+            "X-CSRFToken": getCookie("csrftoken"),
+        }
+    })
+    .then(response => {
+        if (response.ok) {
+            document.getElementById("row-" + id).remove();
+        } else {
+            alert("Delete failed!");
+        }
+    });
+}
+
+function getCookie(name) {
+    let cookieValue = null;
+    const cookies = document.cookie.split(';');
+
+    for (let i = 0; i < cookies.length; i++) {
+        let c = cookies[i].trim();
+
+        if (c.startsWith(name + '=')) {
+            cookieValue = decodeURIComponent(c.substring(name.length + 1));
+            break;
+        }
+    }
+
+    return cookieValue;
+}
+</script>
 
 {% endblock %}

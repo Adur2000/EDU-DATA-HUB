@@ -8,14 +8,17 @@ from .models import (
     UserProfile, School,
     Fee, Message, LearningMaterial
 )
-from .models import User
+
 from django.contrib.auth import get_user_model
 
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+
+User = get_user_model()
 
 # =====================================================
 # CUSTOM USER CREATION FORM (SAAS SAFE - FIXED)
 # =====================================================
-
 
 class CustomUserCreationForm(UserCreationForm):
     role = forms.ChoiceField(choices=UserProfile.ROLE_CHOICES)
@@ -34,7 +37,6 @@ class CustomUserCreationForm(UserCreationForm):
 
         role = self.cleaned_data.get("role")
 
-        # 🔑 Automatically mark School Admins as staff
         if role == "School Admin":
             user.is_staff = True
 
@@ -47,15 +49,11 @@ class CustomUserCreationForm(UserCreationForm):
                 school=self.cleaned_data.get("school"),
             )
 
-            # 🔑 Add School Admins to the group
             if role == "School Admin":
                 school_admin_group, _ = Group.objects.get_or_create(name="School Admin")
                 user.groups.add(school_admin_group)
 
         return user
-
-
-
 # =====================================================
 # RESULT FORM
 # =====================================================
@@ -99,7 +97,7 @@ class ExamForm(forms.ModelForm):
 # TEACHER FORM
 # =====================================================
 class TeacherForm(forms.ModelForm):
-    password = forms.CharField(widget=forms.PasswordInput)
+    password = forms.CharField(widget=forms.PasswordInput, required=False)
 
     class Meta:
         model = Teacher
@@ -111,7 +109,11 @@ class TeacherForm(forms.ModelForm):
 
     def save(self, commit=True):
         teacher = super().save(commit=False)
-        teacher.password = make_password(self.cleaned_data["password"])
+
+        # only update password if provided
+        password = self.cleaned_data.get("password")
+        if password:
+            teacher.password = make_password(password)
 
         if commit:
             teacher.save()
@@ -140,53 +142,50 @@ class TeacherPermissionForm(forms.ModelForm):
         }
 
 
-# =====================================================
-# STUDENT FORM
-# =====================================================
 
 
 class StudentForm(forms.ModelForm):
 
     class Meta:
         model = Student
+
         fields = [
-            "student_id",
             "name",
-            "student_class",
             "date_of_birth",
-            "fee_due",
-            "fee_paid",
-            "prefect_of_class",
+            "student_class",
             "parent_name",
             "parent_phone",
+            "prefect_of_class",
         ]
 
         widgets = {
-            "student_id": forms.TextInput(attrs={"class": "form-control"}),
-            "name": forms.TextInput(attrs={"class": "form-control"}),
 
-            "student_class": forms.Select(attrs={"class": "form-control"}),
+            "name": forms.TextInput(attrs={
+                "class": "form-control"
+            }),
 
-            "date_of_birth": forms.DateInput(
-                attrs={"class": "form-control", "type": "date"}
-            ),
+            "date_of_birth": forms.DateInput(attrs={
+                "class": "form-control",
+                "type": "date"
+            }),
 
-            "fee_due": forms.NumberInput(attrs={"class": "form-control"}),
-            "fee_paid": forms.NumberInput(attrs={"class": "form-control"}),
+            "student_class": forms.Select(attrs={
+                "class": "form-control"
+            }),
 
-            "parent_name": forms.TextInput(attrs={"class": "form-control"}),
-            "parent_phone": forms.TextInput(attrs={"class": "form-control"}),
+            "parent_name": forms.TextInput(attrs={
+                "class": "form-control"
+            }),
 
-            "prefect_of_class": forms.CheckboxInput(
-                attrs={"class": "form-check-input"}
-            ),
+            "parent_phone": forms.TextInput(attrs={
+                "class": "form-control"
+            }),
+
+            "prefect_of_class": forms.CheckboxInput(attrs={
+                "class": "form-check-input"
+            }),
         }
-
-        labels = {
-            "parent_name": "Parent / Guardian Name",
-            "parent_phone": "Parent / Guardian Phone Number",
-        }
-
+        
 # =====================================================
 # ELECTION FORM
 # =====================================================
@@ -213,11 +212,6 @@ class CandidateForm(forms.ModelForm):
             "name": forms.TextInput(attrs={"class": "form-control"}),
             "election": forms.Select(attrs={"class": "form-control"}),
         }
-
-
-# =====================================================
-# FEE FORM
-# =====================================================
 class FeeForm(forms.ModelForm):
 
     class Meta:
@@ -225,21 +219,38 @@ class FeeForm(forms.ModelForm):
         fields = [
             "student",
             "amount",
+            "category",
             "date_paid",
             "payment_method"
         ]
 
         widgets = {
-            "date_paid": forms.DateInput(attrs={"type": "date", "class": "form-control"}),
-            "payment_method": forms.Select(attrs={"class": "form-control"}),
+            "date_paid": forms.DateInput(attrs={
+                "type": "date",
+                "class": "form-control"
+            }),
+            "payment_method": forms.Select(attrs={
+                "class": "form-control"
+            }),
+            "category": forms.Select(attrs={
+                "class": "form-control"
+            }),
         }
 
     def __init__(self, *args, **kwargs):
-        user = kwargs.pop("user", None)  # ✅ safely remove user
 
+        user = kwargs.pop("user", None)
         super().__init__(*args, **kwargs)
 
-        # Role-based filtering
+        self.fields["category"].choices = [
+            ("Fee", "Fee"),
+            ("Transport", "Transport"),
+            ("Lunch", "Lunch"),
+            ("Books", "Books"),
+            ("Exam", "Exam"),
+            ("Other", "Other"),
+        ]
+
         if user and hasattr(user, "userprofile"):
 
             role = user.userprofile.role
@@ -251,7 +262,7 @@ class FeeForm(forms.ModelForm):
 
             elif role == "CEO":
                 self.fields["student"].queryset = Student.objects.all()
-
+                   
 # =====================================================
 # MESSAGE FORM
 # =====================================================
@@ -272,8 +283,7 @@ class LearningMaterialForm(forms.ModelForm):
     class Meta:
         model = LearningMaterial
         fields = ["title", "material_type", "file"]
-        from django import forms
-from .models import School
+ 
 
 class SchoolForm(forms.ModelForm):
     class Meta:
@@ -316,3 +326,104 @@ class EditProfileForm(forms.ModelForm):
     class Meta:
         model = User
         fields = ["first_name", "last_name", "email", "image"]  # include your image field
+
+
+class SchoolClassForm(forms.ModelForm):
+
+    class Meta:
+        model = SchoolClass
+        fields = ["name", "stream", "teacher"]
+
+    def __init__(self, *args, **kwargs):
+        school = kwargs.pop("school", None)
+        super().__init__(*args, **kwargs)
+
+        # ==============================
+        # FILTER BY SCHOOL (IMPORTANT)
+        # ==============================
+        if school:
+            self.fields["teacher"].queryset = Teacher.objects.filter(school=school)
+            self.fields["stream"].queryset = Stream.objects.filter(school=school)
+        else:
+            self.fields["teacher"].queryset = Teacher.objects.none()
+            self.fields["stream"].queryset = Stream.objects.none()
+
+        # ==============================
+        # OPTIONAL UX IMPROVEMENT
+        # ==============================
+        self.fields["stream"].required = False  # allow empty stream
+        self.fields["teacher"].required = False
+
+from .models import Stream
+
+class StreamForm(forms.ModelForm):
+    class Meta:
+        model = Stream
+        fields = ["name"]
+
+# forms.py
+
+from django import forms
+from .models import Timetable
+
+class TimetableForm(forms.ModelForm):
+
+    class Meta:
+        model = Timetable
+        fields = "__all__"
+
+    def clean(self):
+
+        cleaned_data = super().clean()
+
+        teacher = cleaned_data.get("teacher")
+        timeslot = cleaned_data.get("timeslot")
+        class_obj = cleaned_data.get("class_obj")
+        stream = cleaned_data.get("stream")
+
+        if teacher and timeslot:
+
+            conflict = Timetable.objects.filter(
+                teacher=teacher,
+                timeslot=timeslot
+            )
+
+            if self.instance.pk:
+                conflict = conflict.exclude(pk=self.instance.pk)
+
+            if conflict.exists():
+                raise forms.ValidationError(
+                    "This teacher is already booked at this time."
+                )
+
+        if class_obj and timeslot:
+
+            conflict = Timetable.objects.filter(
+                class_obj=class_obj,
+                stream=stream,
+                timeslot=timeslot
+            )
+
+            if self.instance.pk:
+                conflict = conflict.exclude(pk=self.instance.pk)
+
+            if conflict.exists():
+                raise forms.ValidationError(
+                    "This class already has a lesson at this time."
+                )
+
+        return cleaned_data
+    
+
+
+from .models import TimeSlot
+
+class TimeSlotForm(forms.ModelForm):
+    class Meta:
+        model = TimeSlot
+        fields = ["start_time", "end_time"]
+        widgets = {
+            "start_time": forms.TimeInput(attrs={"type": "time"}),
+            "end_time": forms.TimeInput(attrs={"type": "time"}),
+        }
+    

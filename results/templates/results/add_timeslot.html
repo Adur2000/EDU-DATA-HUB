@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+body{
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    min-height: 100vh;
+}
+
+/* CENTER WRAPPER */
+.slot-wrapper{
+    max-width: 550px;
+    margin: 40px auto;
+    padding: 20px;
+}
+
+/* CARD */
+.slot-card{
+    background: rgba(255,255,255,0.95);
+    border-radius: 16px;
+    padding: 25px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    backdrop-filter: blur(10px);
+}
+
+/* HEADER */
+.slot-card h2{
+    text-align: center;
+    margin-bottom: 20px;
+    font-weight: 700;
+    color: #1e3c72;
+}
+
+/* FORM STYLE */
+.slot-card form p{
+    margin-bottom: 15px;
+}
+
+.slot-card label{
+    font-weight: 600;
+    color: #333;
+    display: block;
+    margin-bottom: 5px;
+}
+
+.slot-card input,
+.slot-card select{
+    width: 100%;
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid #ddd;
+    outline: none;
+    transition: 0.2s;
+}
+
+.slot-card input:focus,
+.slot-card select:focus{
+    border-color: #6366f1;
+    box-shadow: 0 0 5px rgba(99,102,241,0.3);
+}
+
+/* BUTTON */
+.save-btn{
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    color: white;
+    font-weight: bold;
+    font-size: 14px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.save-btn:hover{
+    transform: translateY(-2px);
+    opacity: 0.95;
+}
+
+/* BACK LINK */
+.back-link{
+    display: inline-block;
+    margin-bottom: 10px;
+    text-decoration: none;
+    color: white;
+    font-weight: bold;
+    background: rgba(255,255,255,0.2);
+    padding: 6px 10px;
+    border-radius: 8px;
+}
+</style>
+
+<div class="slot-wrapper">
+
+    <a href="{% url 'timeslot_list' %}" class="back-link">
+        ⬅ Back to Time Slots
+    </a>
+
+    <div class="slot-card">
+
+        <h2>⏰ Add Time Slot</h2>
+
+        <form method="post">
+            {% csrf_token %}
+
+            {{ form.as_p }}
+
+            <button type="submit" class="save-btn">
+                💾 Save Time Slot
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+{% endblock %}

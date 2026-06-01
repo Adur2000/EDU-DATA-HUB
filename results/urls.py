@@ -9,6 +9,8 @@ from .views import ceo_pdf_report
 
 
 
+
+
 urlpatterns = [
 
     # AUTH
@@ -29,6 +31,8 @@ urlpatterns = [
     path("exams/manage/", views.manage_exams, name="manage_exams"),
     path("teacher/materials/", views.teacher_materials, name="teacher_materials"),
     path("teacher/<int:teacher_id>/detail/", views.teacher_detail, name="teacher_detail"),
+    path("receipt/pdf/<int:fee_id>/", views.download_receipt_pdf, name="receipt_pdf"),
+    path("receipts/", views.receipt_history, name="receipt_history"),
     
 
 
@@ -114,10 +118,34 @@ urlpatterns = [
     path("edit-profile/", views.edit_profile, name="edit_profile"),
     path("download-weekly-overview/", views.download_weekly_overview, name="download_weekly_overview"),
     path('defaulters/', views.defaulters_view, name='defaulters'),
-    path('defaulters/pdf/', views.defaulters_pdf, name='defaulters_pdf'),
+    path('defaulters/pdf/', views.defaulters_pdf, name='export_defaulters_pdf'),
     path("fee/success/<int:pk>/", views.fee_success, name="fee_success"),
     path("generate-invoice/", views.generate_invoice, name="generate_invoice"),
     path("save-permissions/", views.save_permissions, name="save_permissions"),
+    path("receipt/<int:fee_id>/pdf/", views.generate_receipt_pdf, name="generate_receipt_pdf"),
+    path('no-school/', views.no_school, name='no_school'),
+    path('subjects/', views.subject_list, name='subject_list'),
+    path('subjects/add/', views.add_subject, name='add_subject'),
+    path("store/", views.store_dashboard, name="store_dashboard"),
+    path("store/export/pdf/", views.export_store_pdf, name="export_store_pdf"),
+    path("store/add/", views.add_store_item, name="add_store_item"),
+    path(
+        "delete/<int:item_id>/",
+        views.delete_store_item,
+        name="delete_store_item"
+    ),
+    path(
+    "store/edit/<int:item_id>/",
+    views.edit_store_item,
+    name="edit_store_item"),
+    path(
+        "invoice/pdf/<int:invoice_id>/",
+        views.generate_invoice_pdf,
+        name="generate_invoice_pdf"),
+    path(
+    "approve-all/<int:class_id>/",
+    views.approve_all_class,
+    name="approve_all_class"),
     path(
     "add-fee/",
     views.add_fee,
@@ -162,6 +190,12 @@ urlpatterns = [
     "fee-structure/",
     views.fee_structure_view,
     name="fee_structure"),
+    path('fee-structure/pdf/', views.fee_structure_pdf, name='fee_structure_pdf'),
+    path("results/approve/<int:pk>/", views.approve_result, name="approve_result"),
+    path("results/reject/<int:pk>/", views.reject_result, name="reject_result"),
+    path("results/approvals/", views.approval_dashboard, name="approval_dashboard"),
+     path("add-purchase/", views.add_purchase, name="add_purchase"),
+    path("add-consumption/", views.add_consumption, name="add_consumption"),
 
    
 
@@ -220,6 +254,25 @@ urlpatterns = [
     path("school-admin/students/<int:student_id>/edit/", views.edit_student, name="edit_student"),
     path("school-admin/students/<int:student_id>/delete/", views.delete_student, name="delete_student"),
     path("students/<int:pk>/", views.student_detail, name="student_detail"),
+    path("school-admin/classes/add/", views.add_class, name="add_class"),
+    path("school-admin/classes/", views.class_list, name="class_list"),
+    path("classes/edit/<int:pk>/", views.edit_class, name="edit_class"),
+    path("classes/", views.class_dashboard, name="class_dashboard"),
+    path('streams/', views.stream_list, name='stream_list'),
+    path('streams/add/', views.add_stream, name='add_stream'),
+    path("students/pdf/", views.download_students_pdf, name="download_students_pdf"),
+    path("subjects/delete/<int:id>/", views.delete_subject, name="delete_subject"),
+    path("streams/delete/<int:id>/", views.delete_stream, name="delete_stream"),
+    path("timetable/grid/", views.timetable_grid, name="timetable_grid"),
+    path("timetable/move/", views.move_timetable, name="move_timetable"),
+    path("timetable/add/", views.add_timetable, name="add_timetable"),
+    path("timetable/auto/", views.auto_schedule, name="auto_schedule"),
+    path("timeslots/", views.timeslot_list, name="timeslot_list"),
+    path("timeslots/add/", views.add_timeslot, name="add_timeslot"),
+    path("timetable/list/", views.timetable_list, name="timetable_list"),
+    path("timetable/edit/<int:id>/", views.edit_timetable, name="edit_timetable"),
+    path("timetable/download/master/", views.download_master_timetable, name="download_master_timetable"),
+    path("timetable/download/teacher/", views.download_teacher_timetable, name="download_teacher_timetable"),
 
 
 

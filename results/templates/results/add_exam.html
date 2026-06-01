@@ -1,8 +1,16 @@
 {% extends "base.html" %}
 
 {% block content %}
+
 <div class="container mt-5">
+
     <h2>Add Exam</h2>
+
+    {% if form.errors %}
+        <div style="background:#f87171;color:white;padding:10px;border-radius:6px;">
+            {{ form.errors }}
+        </div>
+    {% endif %}
 
     <form method="post">
         {% csrf_token %}
@@ -12,5 +20,7 @@
             Save Exam
         </button>
     </form>
+
 </div>
+
 {% endblock %}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+
+.container{
+    max-width:1100px;
+    margin:auto;
+    padding:20px;
+}
+
+h2{
+    color:#1e3c72;
+    margin-bottom:15px;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    background:white;
+    border-radius:10px;
+    overflow:hidden;
+    box-shadow:0 4px 10px rgba(0,0,0,0.1);
+}
+
+th{
+    background:#1e3c72;
+    color:white;
+    padding:10px;
+}
+
+td{
+    padding:10px;
+    color:#1e3c72;
+    border-bottom:1px solid #eee;
+}
+
+</style>
+
+<div class="container">
+
+    <h2>📅 Class Timetable</h2>
+
+    <table>
+
+        <thead>
+            <tr>
+                <th>Day</th>
+                <th>Time</th>
+                <th>Subject</th>
+                <th>Teacher</th>
+                <th>Stream</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% for t in timetable %}
+            <tr>
+                <td>{{ t.timeslot.day }}</td>
+                <td>{{ t.timeslot.start_time }} - {{ t.timeslot.end_time }}</td>
+                <td>{{ t.subject.name }}</td>
+                <td>{{ t.teacher.full_name }}</td>
+                <td>{{ t.stream.name }}</td>
+            </tr>
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+
+</div>
+
+{% endblock %}

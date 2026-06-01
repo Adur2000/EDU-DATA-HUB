@@ -1,88 +1,150 @@
 {% extends "base.html" %}
 {% block content %}
+
 <style>
-    body {
-        background: linear-gradient(135deg, #4facfe, #00f2fe);
-        min-height: 100vh;
+
+body{
+    background: linear-gradient(135deg,#4facfe,#00f2fe);
+    min-height:100vh;
+}
+
+.student-card{
+    max-width:1000px;
+    margin:auto;
+    background:white;
+    border-radius:18px;
+    padding:35px;
+    box-shadow:0 10px 30px rgba(0,0,0,0.15);
+}
+
+.page-title{
+    text-align:center;
+    margin-bottom:25px;
+    font-weight:700;
+    color:#1e3c72;
+}
+
+.form-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:20px;
+}
+
+.form-group{
+    display:flex;
+    flex-direction:column;
+}
+
+.form-group label{
+    font-weight:600;
+    margin-bottom:6px;
+}
+
+.form-group input,
+.form-group select{
+    padding:10px;
+    border-radius:8px;
+    border:1px solid #ccc;
+}
+
+.form-group input:focus,
+.form-group select:focus{
+    border-color:#4facfe;
+    outline:none;
+    box-shadow:0 0 5px rgba(79,172,254,0.3);
+}
+
+.checkbox-group{
+    margin-top:15px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+}
+
+.button-area{
+    display:flex;
+    justify-content:center;
+    gap:15px;
+    margin-top:25px;
+}
+
+.save-btn{
+    background:#1e3c72;
+    color:white;
+    padding:10px 25px;
+    border:none;
+    border-radius:8px;
+}
+
+.cancel-btn{
+    background:#dc3545;
+    color:white;
+    padding:10px 25px;
+    border-radius:8px;
+    text-decoration:none;
+}
+
+@media(max-width:768px){
+    .form-grid{
+        grid-template-columns:1fr;
     }
-    .add-container {
-        padding: 3rem;
-        max-width: 900px;
-        margin: auto;
-        background: rgba(255, 255, 255, 0.95);
-        border-radius: 12px;
-        box-shadow: 0 8px 25px rgba(0,0,0,0.2);
-    }
-    .form-control {
-        border-radius: 8px;
-        padding: 0.75rem;
-    }
-    .btn {
-        font-weight: bold;
-        border-radius: 8px;
-        padding: 0.6rem 1.5rem;
-    }
-    label {
-        font-size: 1.1rem;
-    }
+}
+
 </style>
 
-<div class="container-fluid py-5">
-    <div class="add-container">
-        <h2 class="text-center text-success mb-4">➕ Add Student</h2>
-        <form method="post">
-            {% csrf_token %}
-            
-            <!-- Student ID -->
-            <div class="mb-4">
-                {{ form.student_id.label_tag }}
-                {{ form.student_id }}
-                {{ form.student_id.errors }}
-            </div>
+<div class="student-card">
 
-            <!-- Full Name -->
-            <div class="mb-4">
+    <h2 class="page-title">➕ Add Student</h2>
+
+    <form method="POST">
+        {% csrf_token %}
+
+        <div class="form-grid">
+
+            <div class="form-group">
                 {{ form.name.label_tag }}
                 {{ form.name }}
                 {{ form.name.errors }}
             </div>
 
-            <!-- Class -->
-            <div class="mb-4">
-                {{ form.class_name.label_tag }}
-                {{ form.class_name }}
-                {{ form.class_name.errors }}
+            <div class="form-group">
+                {{ form.student_class.label_tag }}
+                {{ form.student_class }}
+                {{ form.student_class.errors }}
             </div>
 
-            <!-- Date of Birth -->
-            <div class="mb-4">
+            <div class="form-group">
                 {{ form.date_of_birth.label_tag }}
                 {{ form.date_of_birth }}
                 {{ form.date_of_birth.errors }}
             </div>
 
-            <!-- Buttons -->
-            <div class="d-flex justify-content-between mt-4">
-                <button type="submit" class="btn btn-success">
-                    💾 Save Student
-                </button>
-                <a href="{% url 'student_list' %}" class="btn btn-danger">
-                    ❌ Cancel
-                </a>
+            <div class="form-group">
+                {{ form.parent_name.label_tag }}
+                {{ form.parent_name }}
+                {{ form.parent_name.errors }}
             </div>
-        </form>
 
-        <div class="mt-5 fw-light text-center">
-            Managing student records for <strong>{{ request.user.schooladmin.school.name }}</strong>
+            <div class="form-group">
+                {{ form.parent_phone.label_tag }}
+                {{ form.parent_phone }}
+                {{ form.parent_phone.errors }}
+            </div>
+
         </div>
-    </div>
-</div>
-{% endblock %}
 
-<!-- Back Button -->
-<div style="margin-top:20px;">
-    <a href="{% url 'school_admin_dashboard' %}" 
-       style="background:gray; color:white; padding:6px 12px; text-decoration:none; border-radius:4px;">
-       ← Back to Dashboard
-    </a>
+        <div class="checkbox-group">
+            {{ form.prefect_of_class }}
+            {{ form.prefect_of_class.label_tag }}
+        </div>
+
+        <div class="button-area">
+            <button type="submit" class="save-btn">💾 Save Student</button>
+            <a href="{% url 'student_list' %}" class="cancel-btn">Cancel</a>
+        </div>
+
+    </form>
+
 </div>
+
+{% endblock %}

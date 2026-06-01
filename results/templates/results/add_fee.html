@@ -1,113 +1,193 @@
-<div class="card p-4" style="border-radius:15px; box-shadow:0 4px 15px rgba(0,0,0,0.08);">
+{% extends "base.html" %}
+{% block content %}
 
-  <div style="display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap;">
-<!-- ================= STUDENT DROPDOWN (UNIFIED) ================= -->
-<div class="form-group mb-3">
-    <label><strong>👨‍🎓 Student</strong></label>
+<style>
 
-    <select name="student" class="custom-input" required>
-        <option value="">-- Select Student --</option>
+body{
+    background:#f4f7fb;
+}
 
-        {% for s in all_students %}
-            <option value="{{ s.id }}">
-                {{ s.name }} - {{ s.student_class.name }}
-            </option>
-        {% endfor %}
-    </select>
-</div>
+.wrapper{
+    padding:20px;
+}
 
-        <!-- CLASS INFO (optional preview) -->
-        {% if fee and fee.student %}
-          <div class="alert alert-info" style="border-radius:10px;">
-            <p><strong>Class:</strong> {{ fee.student.student_class.name }}</p>
-            <p><strong>School:</strong> {{ fee.student.school.name }}</p>
-          </div>
-        {% endif %}
+.grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:20px;
+}
 
-        <!-- AMOUNT -->
-        <div class="form-group mb-3">
-          <label><strong>💰 Amount</strong></label>
-          {{ form.amount }}
+@media(max-width:900px){
+    .grid{
+        grid-template-columns:1fr;
+    }
+}
+
+.card{
+    background:white;
+    padding:25px;
+    border-radius:16px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.08);
+}
+
+.header{
+    background:linear-gradient(135deg,#1e3c72,#2a5298);
+    color:white;
+    padding:25px;
+    border-radius:16px;
+    margin-bottom:20px;
+}
+
+.custom-input{
+    width:100%;
+    padding:12px;
+    border-radius:10px;
+    border:1px solid #ddd;
+    margin-top:6px;
+    margin-bottom:15px;
+}
+
+.btn{
+    border:none;
+    padding:12px;
+    border-radius:10px;
+    font-weight:600;
+    cursor:pointer;
+    width:100%;
+    color:white;
+}
+
+.btn-success{ background:#16a34a; }
+.btn-primary{ background:#2563eb; }
+
+.summary{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+    gap:15px;
+    margin-bottom:20px;
+}
+
+.summary-box{
+    background:white;
+    padding:20px;
+    border-radius:14px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.08);
+}
+
+.summary-box h2{
+    color:#1e3c72;
+}
+
+.badge{
+    padding:6px 12px;
+    border-radius:20px;
+    color:white;
+    font-size:12px;
+    font-weight:600;
+}
+
+</style>
+
+<div class="wrapper">
+
+    <!-- HEADER -->
+    <div class="header">
+        <h2>💳 Payment Management Center</h2>
+        <p>Record payments and track student balances</p>
+    </div>
+
+    <!-- SUMMARY -->
+    <div class="summary">
+
+        <div class="summary-box">
+            <h4>Total Students</h4>
+            <h2>{{ all_students|length }}</h2>
         </div>
 
-        <!-- PAYMENT METHOD -->
-        <div class="form-group mb-3">
-          <label><strong>💳 Payment Method</strong></label>
-          {{ form.payment_method }}
+        <div class="summary-box">
+            <h4>Today's Collections</h4>
+            <h2>KES {{ today_total }}</h2>
         </div>
-
-        <!-- DATE -->
-        <div class="form-group mb-3">
-          <label><strong>📅 Date Paid</strong></label>
-          {{ form.date_paid }}
-        </div>
-
-        <!-- BUTTON -->
-        <button type="submit" class="btn btn-success w-100"
-                style="border-radius:10px; font-weight:600;">
-          ✅ Save Payment
-        </button>
-
-        <a href="{% url 'dashboard' %}" class="btn btn-secondary w-100 mt-2"
-           style="border-radius:10px;">
-          ← Back to Dashboard
-        </a>
-
-      </form>
 
     </div>
 
-    <!-- ================= RIGHT: RECEIPT PANEL ================= -->
-    <div style="flex:1; min-width:320px;">
+    <div class="grid">
 
-      <h4 style="color:#185a9d; font-weight:700;">
-        📄 Receipt Panel
-      </h4>
+        <!-- PAYMENT FORM -->
+        <div class="card">
 
-      <div style="background:#f8f9fc; padding:20px; border-radius:12px; min-height:300px;">
+            <h3>➕ Record Payment</h3>
 
-        {% if fee %}
+            <form method="POST">
+                {% csrf_token %}
 
-          <h5 style="color:green;">✅ Payment Successful</h5>
-          <hr>
+                <label><strong>👨‍🎓 Student</strong></label>
+                <select name="student" class="custom-input" required>
+                    <option value="">Select Student</option>
 
-          <p><strong>Student:</strong> {{ fee.student.name }}</p>
-          <p><strong>Amount:</strong> {{ fee.amount }}</p>
-          <p><strong>Method:</strong> {{ fee.payment_method }}</p>
-          <p><strong>Date:</strong> {{ fee.date_paid }}</p>
+                    {% for s in all_students %}
+                    <option value="{{ s.id }}">
+                        {{ s.name }} - {{ s.student_class.name }}
+                    </option>
+                    {% endfor %}
+                </select>
 
-          <hr>
+                <label><strong>💰 Amount Paid</strong></label>
+                <input type="number" name="amount" class="custom-input" step="0.01" required>
 
-          <p style="font-weight:600;">📊 Actions</p>
+                <label><strong>💳 Payment Method</strong></label>
+                <select name="payment_method" class="custom-input">
+                    <option value="Cash">Cash</option>
+                    <option value="M-Pesa">M-Pesa</option>
+                    <option value="Bank">Bank</option>
+                    <option value="Cheque">Cheque</option>
+                </select>
 
-          <p style="font-weight:600;">📊 Actions</p>
+                <label><strong>📅 Payment Date</strong></label>
+                <input type="datetime-local" name="date_paid" class="custom-input">
 
-<!-- VIEW BUTTON -->
-<a href="{% url 'generate_receipt' fee.id %}"
-   class="btn btn-primary w-100 mb-2"
-   style="border-radius:10px;">
-    👁 View Receipt
-</a>
+                <label><strong>📂 Category</strong></label>
+                <select name="category" class="custom-input">
+                    <option value="Fee">Fee</option>
+                    <option value="Transport">Transport</option>
+                    <option value="Lunch">Lunch</option>
+                    <option value="Exam">Exam</option>
+                    <option value="Books">Books</option>
+                </select>
 
-<!-- DOWNLOAD BUTTON -->
-<a href="{% url 'generate_receipt_pdf' fee.id %}"
-   class="btn btn-dark w-100"
-   style="border-radius:10px;">
-    📥 Download PDF
-</a>
+                <button type="submit" class="btn btn-success">
+                    ✅ Save Payment
+                </button>
 
-        {% else %}
+            </form>
 
-          <div style="text-align:center; color:gray; padding-top:60px;">
-            <h6>No Payment Yet</h6>
-            <p>Fill the form to generate receipt</p>
-          </div>
+        </div>
 
-        {% endif %}
+        <!-- INFO PANEL -->
+        <div class="card">
 
-      </div>
+            <h3>📄 Payment Status</h3>
+
+            <div style="text-align:center;padding-top:80px;color:gray;">
+
+                <h4>Payment Processing System Active</h4>
+                <p>
+                    After saving a payment, a receipt is automatically generated
+                    and available in Receipt History.
+                </p>
+
+                <p style="margin-top:20px;">
+                    ✔ School-linked payments<br>
+                    ✔ Automatic receipt generation<br>
+                    ✔ History tracking enabled
+                </p>
+
+            </div>
+
+        </div>
 
     </div>
 
-  </div>
 </div>
+
+{% endblock %}

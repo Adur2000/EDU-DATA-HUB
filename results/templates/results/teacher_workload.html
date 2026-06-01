@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div style="padding:20px; max-width:900px; margin:auto;">
+
+    <h2>📊 Teacher Workload Dashboard</h2>
+
+    <table border="1" width="100%" style="margin-top:20px; background:white;">
+        <tr>
+            <th>Teacher</th>
+            <th>Hours Assigned</th>
+            <th>Status</th>
+        </tr>
+
+        {% for d in data %}
+        <tr>
+            <td>{{ d.teacher.full_name }}</td>
+            <td>{{ d.hours }}</td>
+            <td>
+                {% if d.overloaded %}
+                    🔴 Overloaded
+                {% else %}
+                    🟢 OK
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+
+</div>
+
+{% endblock %}

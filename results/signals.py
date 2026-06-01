@@ -1,12 +1,16 @@
 from django.contrib.auth.models import Group, Permission
-from django.db.models.signals import post_save,post_delete
+from django.db.models.signals import post_save, post_delete
 from django.dispatch import receiver
-from .models import User, School,Student, Teacher, Notification,SchoolSubscription
-from datetime import timedelta
 from django.utils import timezone
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
-from .models import UserProfile
-from .models import Attendance, Notification
+
+from .models import (
+    User, School, Student, Teacher, Notification,
+    SchoolSubscription, UserProfile, Attendance,
+    Result, ResultApproval, SchoolAdmin
+)
 
 def setup_school_admin_group():
     school_admin_group, created = Group.objects.get_or_create(name="School Admin")
@@ -94,3 +98,69 @@ def notify_admins_on_change(sender, instance, created, **kwargs):
         actor=instance.updated_by,  # teacher/admin who made the change
         message=f"Attendance updated for {instance.student.name} on {instance.date}"
     )
+
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+from .models import Result, ResultApproval
+
+
+@receiver(post_save, sender=Result)
+def create_result_approval(sender, instance, created, **kwargs):
+
+    if created:
+
+        # prevent duplicates
+        approval_exists = ResultApproval.objects.filter(
+            result=instance
+        ).exists()
+
+        if not approval_exists:
+
+            # get submitted_by safely
+            submitted_by = None
+
+            # if Result model has submitted_by
+            if hasattr(instance, "submitted_by"):
+                submitted_by = instance.submitted_by
+
+            # create only if submitted_by exists
+            if submitted_by:
+
+                ResultApproval.objects.create(
+                    result=instance,
+                    submitted_by=submitted_by,
+                    status="pending"
+                )
+
+
+                
+from .models import SchoolAdmin
+
+@receiver(post_save, sender=User)
+def create_school_admin(sender, instance, created, **kwargs):
+
+    if created and instance.role == "admin":
+
+        # Try to get school from user
+        school = getattr(instance, "school", None)
+
+        # fallback (safe but not ideal)
+        if not school:
+            school = School.objects.first()
+
+        # avoid duplicates
+        if school:
+            SchoolAdmin.objects.get_or_create(
+                user=instance,
+                defaults={"school": school}
+            )
+
+
+def deduct_stock(item, qty):
+    if item.quantity < qty:
+        raise ValueError("Insufficient stock")
+
+    item.quantity -= qty
+    item.save()
+
+

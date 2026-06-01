@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+body{
+    background: linear-gradient(135deg, #4facfe, #00f2fe);
+    min-height: 100vh;
+}
+
+/* WRAPPER */
+.slot-container{
+    max-width: 800px;
+    margin: 40px auto;
+    padding: 20px;
+}
+
+/* HEADER CARD */
+.slot-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:15px;
+    color:white;
+}
+
+/* TITLE */
+.slot-header h2{
+    margin:0;
+    font-weight:700;
+}
+
+/* ADD BUTTON */
+.add-btn{
+    background:#10b981;
+    color:white;
+    padding:8px 14px;
+    border-radius:8px;
+    text-decoration:none;
+    font-weight:bold;
+    transition:0.3s;
+}
+
+.add-btn:hover{
+    transform: translateY(-2px);
+    opacity:0.9;
+}
+
+/* TABLE CARD */
+.table-card{
+    background: rgba(255,255,255,0.95);
+    border-radius:16px;
+    padding:15px;
+    box-shadow:0 10px 25px rgba(0,0,0,0.2);
+    overflow:hidden;
+}
+
+/* TABLE */
+table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+thead{
+    background:#1e3c72;
+    color:white;
+}
+
+th, td{
+    padding:12px;
+    text-align:left;
+    font-size:14px;
+}
+
+tbody tr{
+    border-bottom:1px solid #eee;
+    transition:0.2s;
+}
+
+tbody tr:hover{
+    background:#f5f7ff;
+}
+
+/* BADGES */
+.time-badge{
+    background:#6366f1;
+    color:white;
+    padding:4px 10px;
+    border-radius:20px;
+    font-size:12px;
+    font-weight:600;
+}
+
+/* EMPTY STATE */
+.empty{
+    text-align:center;
+    padding:20px;
+    color:gray;
+    font-weight:600;
+}
+
+/* FOOTER */
+.footer-note{
+    margin-top:15px;
+    text-align:center;
+    color:white;
+    font-size:13px;
+    font-weight:500;
+}
+</style>
+
+<div class="slot-container">
+
+    <!-- HEADER -->
+    <div class="slot-header">
+        <h2>⏰ Time Slots</h2>
+
+        <a href="{% url 'add_timeslot' %}" class="add-btn">
+            ➕ Add Slot
+        </a>
+    </div>
+
+    <!-- TABLE -->
+    <div class="table-card">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Start Time</th>
+                    <th>End Time</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for t in timeslots %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+
+                    <td>
+                        <span class="time-badge">
+                            {{ t.start_time }}
+                        </span>
+                    </td>
+
+                    <td>
+                        <span class="time-badge" style="background:#10b981;">
+                            {{ t.end_time }}
+                        </span>
+                    </td>
+
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="3" class="empty">
+                        No time slots created yet
+                    </td>
+                </tr>
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <div class="footer-note">
+        Manage school timetable periods efficiently
+    </div>
+
+</div>
+
+{% endblock %}

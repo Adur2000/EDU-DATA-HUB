@@ -19,11 +19,6 @@ body {
     color: #fff;
 }
 
-.btn {
-    font-weight: bold;
-}
-
-/* FILTER BAR */
 .filter-bar {
     display: flex;
     gap: 10px;
@@ -40,129 +35,110 @@ body {
     text-decoration: none;
 }
 
-/* Grade colors */
 .grade { font-weight: bold; }
 .grade-ee { color: #16a34a; }
 .grade-me { color: #0ea5e9; }
 .grade-ae { color: #f59e0b; }
 .grade-be { color: #ef4444; }
-
 </style>
 
 <div class="container-fluid py-5">
-    <div class="results-container">
+<div class="results-container">
 
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h2 class="text-primary">📊 Student Results</h2>
-            <a href="{% url 'add_result' %}" class="btn btn-success">➕ Add Result</a>
-        </div>
-
-        <!-- FILTER SECTION -->
-        <form method="GET" class="filter-bar">
-
-            <!-- Student Filter -->
-            <select name="student_id">
-                <option value="">All Students</option>
-                {% for s in students %}
-                    <option value="{{ s.id }}"
-                        {% if request.GET.student_id == s.id|stringformat:"s" %}selected{% endif %}>
-                        {{ s.name }}
-                    </option>
-                {% endfor %}
-            </select>
-
-            <!-- Exam Filter -->
-            <select name="exam_id">
-                <option value="">All Exams</option>
-                {% for e in exams %}
-                    <option value="{{ e.id }}"
-                        {% if request.GET.exam_id == e.id|stringformat:"s" %}selected{% endif %}>
-                        {{ e.name }}
-                    </option>
-                {% endfor %}
-            </select>
-
-            <button type="submit" class="btn btn-primary">🔍 Filter</button>
-
-            <!-- FIXED RESET BUTTON -->
-            <a href="{% url 'result_list' %}" class="btn btn-secondary">Reset</a>
-
-        </form>
-
-        <!-- TABLE -->
-        <table class="table table-hover table-bordered align-middle">
-            <thead>
-                <tr>
-                    <th>#</th>
-                    <th>👤 Student</th>
-                    <th>📘 Subject</th>
-                    <th>📊 Marks</th>
-                    <th>📅 Exam</th>
-                    <th>🎓 Grade</th>
-                    <th class="text-center">⚙️ Actions</th>
-                </tr>
-            </thead>
-
-            <tbody>
-                {% for result in results %}
-                <tr>
-                    <td>{{ forloop.counter }}</td>
-
-                    <td class="fw-bold text-primary">
-                        {{ result.student.name }}
-                    </td>
-
-                    <td class="text-info">
-                        {{ result.subject.name }}
-                    </td>
-
-                    <td class="text-success">
-                        {{ result.marks }}
-                    </td>
-
-                    <td>
-                        {% if result.exam %}
-                            {{ result.exam.name }} ({{ result.exam.year }})
-                        {% else %}
-                            —
-                        {% endif %}
-                    </td>
-
-                    <td>
-                        {% if result.marks >= 90 %}
-                            <span class="grade grade-ee">EE1</span>
-                        {% elif result.marks >= 75 %}
-                            <span class="grade grade-ee">EE2</span>
-                        {% elif result.marks >= 58 %}
-                            <span class="grade grade-me">ME1</span>
-                        {% elif result.marks >= 41 %}
-                            <span class="grade grade-me">ME2</span>
-                        {% elif result.marks >= 31 %}
-                            <span class="grade grade-ae">AE1</span>
-                        {% elif result.marks >= 21 %}
-                            <span class="grade grade-ae">AE2</span>
-                        {% elif result.marks >= 11 %}
-                            <span class="grade grade-be">BE1</span>
-                        {% else %}
-                            <span class="grade grade-be">BE2</span>
-                        {% endif %}
-                    </td>
-
-                    <td class="text-center">
-                        <a href="{% url 'edit_result' result.id %}" class="btn btn-warning btn-sm">✏️</a>
-                        <a href="{% url 'delete_result' result.id %}" class="btn btn-danger btn-sm">🗑</a>
-                    </td>
-
-                </tr>
-                {% empty %}
-                <tr>
-                    <td colspan="7" class="text-center text-muted">No results found.</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>📊 Student Results</h2>
+        <a href="{% url 'add_result' %}" class="btn btn-success">➕ Add Result</a>
     </div>
+
+    <!-- FILTERS -->
+    <form method="GET" class="filter-bar">
+
+        <!-- STUDENTS -->
+        <select name="student_id">
+            <option value="">All Students</option>
+            {% for s in students %}
+                <option value="{{ s.id }}"
+                    {% if request.GET.student_id == s.id|stringformat:"s" %}selected{% endif %}>
+                    {{ s.name }}
+                </option>
+            {% endfor %}
+        </select>
+
+        <!-- EXAMS -->
+        <select name="exam_id">
+            <option value="">All Exams</option>
+            {% for e in exams %}
+                <option value="{{ e.id }}"
+                    {% if request.GET.exam_id == e.id|stringformat:"s" %}selected{% endif %}>
+                    {{ e.name }}
+                </option>
+            {% endfor %}
+        </select>
+
+        <button type="submit" class="btn btn-primary">Filter</button>
+        <a href="{% url 'result_list' %}" class="btn btn-secondary">Reset</a>
+    </form>
+
+    <!-- TABLE -->
+    <table class="table table-bordered table-hover">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Student</th>
+                <th>Subject</th>
+                <th>Marks</th>
+                <th>Exam</th>
+                <th>Grade</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody>
+        {% for result in results %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+
+                <td>{{ result.student.name }}</td>
+                <td>{{ result.subject.name }}</td>
+                <td>{{ result.marks }}</td>
+
+                <td>
+                    {{ result.exam.name }} ({{ result.exam.year }})
+                </td>
+
+                <td>
+                    {% if result.marks >= 90 %}
+                        <span class="grade grade-ee">EE1</span>
+                    {% elif result.marks >= 75 %}
+                        <span class="grade grade-ee">EE2</span>
+                    {% elif result.marks >= 58 %}
+                        <span class="grade grade-me">ME1</span>
+                    {% elif result.marks >= 41 %}
+                        <span class="grade grade-me">ME2</span>
+                    {% elif result.marks >= 31 %}
+                        <span class="grade grade-ae">AE1</span>
+                    {% elif result.marks >= 21 %}
+                        <span class="grade grade-ae">AE2</span>
+                    {% else %}
+                        <span class="grade grade-be">BE2</span>
+                    {% endif %}
+                </td>
+
+                <td>
+                    <a href="{% url 'edit_result' result.id %}" class="btn btn-warning btn-sm">Edit</a>
+                    <a href="{% url 'delete_result' result.id %}" class="btn btn-danger btn-sm">Delete</a>
+                </td>
+            </tr>
+
+        {% empty %}
+            <tr>
+                <td colspan="7" class="text-center">No results found</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+</div>
 </div>
 
 {% endblock %}

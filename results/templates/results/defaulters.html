@@ -5,10 +5,13 @@
 
 <style>
 
+body{
+    background:#f4f7fb;
+}
+
 /* ================= WRAPPER ================= */
 .defaulter-wrapper{
     padding:20px;
-    background:#f4f7fb;
     min-height:100vh;
 }
 
@@ -17,9 +20,13 @@
     background:linear-gradient(135deg,#1e3c72,#2a5298);
     color:white;
     padding:25px;
-    border-radius:14px;
+    border-radius:16px;
     margin-bottom:20px;
-    box-shadow:0 6px 15px rgba(0,0,0,0.1);
+    box-shadow:0 6px 15px rgba(0,0,0,0.08);
+}
+
+.defaulter-header h2{
+    margin-bottom:5px;
 }
 
 /* ================= TABS ================= */
@@ -28,6 +35,13 @@
     gap:10px;
     flex-wrap:wrap;
     margin-bottom:20px;
+
+    /* ADDED: sticky feel */
+    position:sticky;
+    top:0;
+    z-index:10;
+    background:#f4f7fb;
+    padding:10px 0;
 }
 
 .tab-btn{
@@ -37,13 +51,15 @@
     background:white;
     cursor:pointer;
     font-weight:600;
-    box-shadow:0 2px 8px rgba(0,0,0,0.08);
     text-decoration:none;
     color:#333;
+    box-shadow:0 2px 10px rgba(0,0,0,0.08);
+    transition:0.3s;
 }
 
 .tab-btn:hover{
     background:#eef4ff;
+    transform:translateY(-2px);
 }
 
 .tab-btn.active{
@@ -51,7 +67,7 @@
     color:white;
 }
 
-/* ================= TABS CONTENT ================= */
+/* ================= TABS ================= */
 .tab{
     display:none;
 }
@@ -63,10 +79,40 @@
 /* ================= CARD ================= */
 .card{
     background:white;
+    border-radius:16px;
     padding:25px;
-    border-radius:14px;
-    box-shadow:0 4px 15px rgba(0,0,0,0.08);
     margin-bottom:20px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.08);
+    transition:0.2s;
+}
+
+/* ADDED hover polish */
+.card:hover{
+    transform:translateY(-2px);
+}
+
+/* ================= SUMMARY ================= */
+.summary-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:18px;
+}
+
+.summary-box{
+    padding:22px;
+    border-radius:16px;
+    color:#222;
+}
+
+.summary-box h4{
+    margin:0;
+    font-size:15px;
+    color:#666;
+}
+
+.summary-box h2{
+    margin-top:10px;
+    font-size:28px;
 }
 
 /* ================= TABLE ================= */
@@ -74,9 +120,11 @@
     overflow-x:auto;
 }
 
+/* ADDED: smoother table UX */
 table{
     width:100%;
     border-collapse:collapse;
+    min-width:600px;
 }
 
 th{
@@ -87,60 +135,116 @@ th{
 }
 
 td{
-    padding:12px;
+    padding:13px;
     border-bottom:1px solid #eee;
 }
 
 tr:hover{
-    background:#f5f9ff;
+    background:#f8fbff;
+    transition:0.2s;
 }
 
-/* ================= BUTTONS ================= */
+/* ================= BADGES ================= */
+.badge{
+    padding:6px 12px;
+    border-radius:20px;
+    color:white;
+    font-size:12px;
+    font-weight:600;
+}
+
+.badge-success{
+    background:#2ecc71;
+}
+
+.badge-warning{
+    background:#f39c12;
+}
+
+.badge-danger{
+    background:#e74c3c;
+}
+
+/* ================= BUTTON ================= */
 .btn{
-    padding:10px 15px;
+    padding:10px 16px;
     border:none;
-    border-radius:8px;
+    border-radius:10px;
     color:white;
     cursor:pointer;
     text-decoration:none;
     display:inline-block;
+    font-weight:600;
 }
 
-/* ================= SUMMARY BOXES ================= */
-.summary-grid{
-    display:grid;
-    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
-    gap:20px;
+.btn-primary{
+    background:#1e3c72;
 }
 
-.summary-box{
-    padding:20px;
-    border-radius:14px;
-    color:#333;
+.btn-success{
+    background:#27ae60;
 }
 
-.summary-box h2{
-    margin-top:10px;
+.btn-danger{
+    background:#e74c3c;
 }
 
-.badge{
-    padding:5px 10px;
-    border-radius:20px;
-    color:white;
-    font-size:12px;
-}
-
+/* ================= FORM ================= */
 .custom-input{
     width:100%;
     padding:12px;
     border-radius:10px;
     border:1px solid #ddd;
-    margin-bottom:15px;
+    margin-top:6px;
+    margin-bottom:14px;
+}
+
+label{
+    font-weight:600;
+    color:#444;
 }
 
 /* ================= CHART ================= */
 .chart-box{
-    height:320px;
+    height:350px;
+}
+
+/* ADDED: chart safety */
+canvas{
+    max-width:100%;
+}
+
+/* ================= RESPONSIVE ================= */
+@media(max-width:768px){
+
+    .summary-grid{
+        grid-template-columns:1fr;
+    }
+
+    th,td{
+        font-size:13px;
+    }
+
+    .tabs{
+        position:relative;
+    }
+}
+
+/* ================= ADDED PRINT OPTIMIZATION ================= */
+@media print{
+
+    .tabs, .btn{
+        display:none !important;
+    }
+
+    body{
+        background:white;
+    }
+
+    .card{
+        box-shadow:none;
+        border:1px solid #ddd;
+    }
 }
 
 </style>
@@ -150,69 +254,161 @@ tr:hover{
     <!-- ================= HEADER ================= -->
     <div class="defaulter-header">
         <h2>💰 Finance & Fee Management Center</h2>
-        <p>Manage payments, invoices, statements and school finances</p>
+        <p>Manage invoices, payments, balances, statements and financial analytics</p>
     </div>
 
     <!-- ================= TABS ================= -->
     <div class="tabs">
 
-    {% if can_summary %}
-    <button class="tab-btn active" onclick="openTab(event,'summary')">📊 Summary</button>
-    {% endif %}
+        {% if can_summary %}
+        <button class="tab-btn active" onclick="openTab(event,'summary')">
+            📊 Summary
+        </button>
+        {% endif %}
 
-    {% if can_students %}
-    <button class="tab-btn" onclick="openTab(event,'students')">👨‍🎓 Students</button>
-    {% endif %}
+        {% if can_students %}
+        <button class="tab-btn" onclick="openTab(event,'students')">
+            👨‍🎓 Students
+        </button>
+        {% endif %}
 
-    {% if can_trends %}
-    <button class="tab-btn" onclick="openTab(event,'trend')">📈 Trends</button>
-    {% endif %}
+        {% if can_trends %}
+        <button class="tab-btn" onclick="openTab(event,'trend')">
+            📈 Trends
+        </button>
+        {% endif %}
 
-    {% if can_payments %}
-    <button class="tab-btn" onclick="openTab(event,'payment')">💳 Payments</button>
-    {% endif %}
+        {% if can_payments %}
+        <button class="tab-btn" onclick="openTab(event,'payment')">
+            💳 Payments
+        </button>
+        {% endif %}
 
-    {% if can_fee_structure %}
-    <button class="tab-btn" onclick="openTab(event,'fee_structure')">🏷 Fee Structure</button>
-    {% endif %}
+        {% if can_fee_statements %}
+        <button class="tab-btn" onclick="openTab(event,'fee_statement')">
+            📄 Statements
+        </button>
+        {% endif %}
 
-    {% if can_fee_statements %}
-    <button class="tab-btn" onclick="openTab(event,'fee_statement')">📄 Fee Statements</button>
-    {% endif %}
+        <a href="{% url 'fee_structure' %}" class="tab-btn">
+            💰 Fee Structure
+        </a>
 
-    {% if can_invoices %}
-    <a class="tab-btn" href="{% url 'generate_invoice' %}">🧾 Invoices</a>
-    {% endif %}
+        {% if can_invoices %}
+        <a href="{% url 'generate_invoice' %}" class="tab-btn">
+            🧾 Invoices
+        </a>
+        {% endif %}
 
-    {% if can_income %}
-    <a class="tab-btn" href="{% url 'income_analytics' %}">📊 Income</a>
-    {% endif %}
+        {% if can_ledger %}
+        <a href="{% url 'ledger_view' %}" class="tab-btn">
+            📒 Ledger
+        </a>
+        {% endif %}
 
-    {% if can_ledger %}
-    <a class="tab-btn" href="{% url 'ledger_view' %}">📒 Ledger</a>
-    {% endif %}
+        {% if can_income %}
+        <a href="{% url 'income_analytics' %}" class="tab-btn">
+            📊 Income
+        </a>
+        {% endif %}
 
-    {% if can_daily %}
-    <a class="tab-btn" href="{% url 'daily_collections' %}">📅 Daily</a>
-    {% endif %}
+        {% if can_daily %}
+        <a href="{% url 'daily_collections' %}" class="tab-btn">
+            📅 Daily Collections
+        </a>
+        {% endif %}
 
-    {% if can_methods %}
-    <a class="tab-btn" href="{% url 'payment_methods' %}">💳 Methods</a>
-    {% endif %}
+        {% if can_methods %}
+        <a href="{% url 'payment_methods' %}" class="tab-btn">
+            💳 Methods
+        </a>
+        {% endif %}
 
-    {% if can_exports %}
-    <a class="tab-btn" href="{% url 'export_finance_pdf' %}">📤 PDF</a>
-    <a class="tab-btn" href="{% url 'export_finance_excel' %}">📊 Excel</a>
-    {% endif %}
+        {% if can_exports %}
+        <a href="{% url 'export_finance_pdf' %}" class="tab-btn">
+            📤 PDF
+        </a>
 
-    <button class="tab-btn" onclick="openTab(event,'permissions')">
-    🔐 Permissions
+        <a href="{% url 'export_finance_excel' %}" class="tab-btn">
+            📊 Excel
+        </a>
+        {% endif %}
+        {% if can_store %}
+
+<a href="{% url 'store_dashboard' %}" class="btn btn-primary">
+                🏫 Store
+            </a>
+{% endif %}
+
+        <button class="tab-btn" onclick="openTab(event,'permissions')">
+            🔐 Permissions
+        </button>
+        <button class="tab-btn" onclick="openTab(event, 'receipt_history')">
+    📄 Receipt History
 </button>
+
+    </div>
+    <!-- ================= CLASS FILTER (GLOBAL HEADER) ================= -->
+<div style="padding:10px; display:flex; gap:10px; align-items:center;">
+
+    <form method="GET" id="classFilterForm">
+
+        <select name="class"
+                onchange="document.getElementById('classFilterForm').submit()"
+                class="custom-input"
+                style="min-width:220px;">
+
+            <option value="">🔎 All Classes</option>
+
+            {% for c in classes %}
+                <option value="{{ c.student_class__name }}"
+                    {% if request.GET.class == c.student_class__name %}selected{% endif %}>
+                    {{ c.student_class__name }}
+                </option>
+            {% endfor %}
+
+        </select>
+
+        <input type="hidden" name="tab" value="summary">
+
+    </form>
+
+    {% if request.GET.class %}
+        <a href="{% url 'defaulters' %}" style="color:red;">
+            Clear Filter
+        </a>
+    {% endif %}
 
 </div>
 
-    <!-- ================= SUMMARY ================= -->
+    <!-- ================= SUMMARY TAB ================= -->
     <div id="summary" class="tab active">
+
+        <div class="summary-grid">
+
+            <div class="summary-box" style="background:#eef4ff;">
+                <h4>Total Students</h4>
+                <h2>{{ total_students }}</h2>
+            </div>
+
+            <div class="summary-box" style="background:#ecfdf5;">
+                <h4>Total Paid</h4>
+                <h2>KES {{ total_paid_amount }}</h2>
+            </div>
+
+            <div class="summary-box" style="background:#fff7ed;">
+                <h4>Total Pending</h4>
+                <h2>KES {{ total_balance }}</h2>
+            </div>
+
+            <div class="summary-box" style="background:#fef2f2;">
+                <h4>Defaulters</h4>
+                <h2>{{ defaulters|length }}</h2>
+            </div>
+
+        </div>
+
+        <br>
 
         <div class="card">
 
@@ -227,29 +423,33 @@ tr:hover{
                             <th>Class</th>
                             <th>Total Due</th>
                             <th>Total Paid</th>
-                            <th>Pending</th>
+                            <th>Balance</th>
                             <th>Status</th>
                         </tr>
                     </thead>
 
                     <tbody>
 
-                    {% for c in class_fee_stats %}
+                        {% for c in class_fee_stats %}
+
                         <tr>
 
                             <td>{{ c.student_class__name }}</td>
+
                             <td>KES {{ c.total_due }}</td>
+
                             <td>KES {{ c.total_paid }}</td>
+
                             <td>KES {{ c.pending }}</td>
 
                             <td>
 
                                 {% if c.pending > 0 %}
-                                    <span class="badge" style="background:red;">
+                                    <span class="badge badge-danger">
                                         Outstanding
                                     </span>
                                 {% else %}
-                                    <span class="badge" style="background:green;">
+                                    <span class="badge badge-success">
                                         Cleared
                                     </span>
                                 {% endif %}
@@ -257,7 +457,8 @@ tr:hover{
                             </td>
 
                         </tr>
-                    {% endfor %}
+
+                        {% endfor %}
 
                     </tbody>
 
@@ -269,73 +470,211 @@ tr:hover{
 
     </div>
 
-    <!-- ================= STUDENTS ================= -->
-    <div id="students" class="tab">
 
-        <div class="card">
+  <!-- ================= FEE STATEMENT TAB ================= -->
+<div id="fee_statement" class="tab">
 
-            <h3>👨‍🎓 Student Financial Details</h3>
+    <div class="card">
 
-            <select id="studentDropdown" class="custom-input">
+        <div class="action-bar">
+            <h3>📄 Student Statements</h3>
+        </div>
 
-                <option value="">
-                    Choose Student
-                </option>
+        <div class="table-container">
 
-                {% for s in all_students %}
-                    <option value="{{ s.id }}">
-                        {{ s.name }}
-                    </option>
-                {% endfor %}
+            <table>
 
-            </select>
+                <thead>
+                    <tr>
+                        <th>Admission No</th>
+                        <th>Student Name</th>
+                        <th>Class</th>
+                        <th>Total Due</th>
+                        <th>Total Paid</th>
+                        <th>Balance</th>
+                        <th>Status</th>
+                        <th>Statement</th>
+                    </tr>
+                </thead>
 
-            <div class="table-container">
+                <tbody>
 
-                <table>
+                    {% for student in all_students %}
 
-                    <thead>
-                        <tr>
-                            <th>Class</th>
-                            <th>Student</th>
-                            <th>ID</th>
-                            <th>Due</th>
-                            <th>Paid</th>
-                            <th>Pending</th>
-                        </tr>
-                    </thead>
+                    <tr>
 
-                    <tbody>
+                        <td>{{ student.student_id }}</td>
 
-                    {% for s in defaulters %}
-                        <tr>
+                        <td>{{ student.name }}</td>
 
-                            <td>{{ s.student_class.name }}</td>
-                            <td>{{ s.name }}</td>
-                            <td>{{ s.student_id }}</td>
-                            <td>KES {{ s.fee_due }}</td>
-                            <td>KES {{ s.fee_paid }}</td>
-                            <td>KES {{ s.pending }}</td>
+                        <td>
+                            {{ student.student_class.name|default:"-" }}
+                        </td>
 
-                        </tr>
+                        <td>
+                            KES {{ student.fee_due_calc|floatformat:2 }}
+                        </td>
+
+                        <td>
+                            KES {{ student.fee_paid_calc|floatformat:2 }}
+                        </td>
+
+                        <td>
+                            KES {{ student.balance_value|floatformat:2 }}
+                        </td>
+
+                        <td>
+
+                            {% if student.status_calc == "Cleared" %}
+                                <span class="badge badge-success">
+                                    Cleared
+                                </span>
+
+                            {% elif student.status_calc == "Partial" %}
+                                <span class="badge badge-warning">
+                                    Partial
+                                </span>
+
+                            {% else %}
+                                <span class="badge badge-danger">
+                                    Pending
+                                </span>
+
+                            {% endif %}
+
+                        </td>
+
+                        <td>
+
+                            <a href="{% url 'student_statement' student.id %}"
+                               class="btn btn-primary">
+
+                                📄 View Statement
+
+                            </a>
+
+                        </td>
+
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="8">
+                            No students found
+                        </td>
+                    </tr>
+
                     {% endfor %}
 
-                    </tbody>
+                </tbody>
 
-                </table>
-
-            </div>
+            </table>
 
         </div>
 
     </div>
 
-    <!-- ================= TREND ================= -->
+</div>
+   <!-- ================= STUDENTS TAB ================= -->
+<div id="students" class="tab">
+
+    <div class="card">
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+
+            <div>
+                <h3>👨‍🎓 Student Finance Records</h3>
+                <p>Balances, payments and statements</p>
+            </div>
+
+            <a href="{% url 'export_defaulters_pdf' %}"
+               class="btn btn-primary">
+
+                ⬇  Fee Defaulters PDF
+
+            </a>
+
+        </div>
+
+        <br>
+
+        <div class="table-container">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th>Class</th>
+                        <th>Total Due</th>
+                        <th>Total Paid</th>
+                        <th>Balance</th>
+                        <th>Status</th>
+                        <th>Statement</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for s in all_students %}
+
+                    <tr>
+
+                        <td>{{ s.name }}</td>
+
+                        <td>{{ s.student_class.name }}</td>
+
+                        <!-- ✅ FIXED: matches statement calculation -->
+                        <td>KES {{ s.fee_due_calc|floatformat:2 }}</td>
+
+                        <td>KES {{ s.total_paid }}</td>
+
+                        <td><strong>KES {{ s.balance }}</strong></td>
+
+                        <td>
+
+                            {% if s.balance <= 0 %}
+                                <span class="badge badge-success">Cleared</span>
+
+                            {% elif s.total_paid > 0 %}
+                                <span class="badge badge-warning">Partial</span>
+
+                            {% else %}
+                                <span class="badge badge-danger">Pending</span>
+
+                            {% endif %}
+
+                        </td>
+
+                        <td>
+
+                            <a href="{% url 'student_statement' s.id %}"
+                               class="btn btn-primary">
+                                View
+                            </a>
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+    <!-- ================= TREND TAB ================= -->
     <div id="trend" class="tab">
 
         <div class="card">
 
-            <h3>📈 Monthly Fee Collection</h3>
+            <h3>📈 Monthly Fee Collection Trend</h3>
 
             <div class="chart-box">
                 <canvas id="feeTrendChart"></canvas>
@@ -345,42 +684,107 @@ tr:hover{
 
     </div>
 
-    <!-- ================= PAYMENT ================= -->
-    <div id="payment" class="tab">
+    <!-- ================= PAYMENT TAB ================= -->
+<div id="payment" class="tab">
+
+    <div class="card">
+
+        <h3>💳 Record Payment</h3>
+
+        <form method="POST" action="{% url 'defaulters' %}">
+
+            {% csrf_token %}
+
+            <label>Student</label>
+            <select name="student" class="custom-input" required>
+                <option value="">Select Student</option>
+
+                {% for s in all_students %}
+                <option value="{{ s.id }}">{{ s.name }}</option>
+                {% endfor %}
+
+            </select>
+
+            <label>Amount</label>
+            <input type="number" step="0.01" name="amount" class="custom-input" required>
+
+            <!-- ✅ CATEGORY ADDED BACK PROPERLY -->
+            <label>Category</label>
+            <select name="category" class="custom-input" required>
+                <option value="Fee">Fee</option>
+                <option value="Transport">Transport</option>
+                <option value="Lunch">Lunch</option>
+                <option value="Books">Books</option>
+                <option value="Exam">Exam</option>
+                <option value="Other">Other</option>
+            </select>
+
+            <label>Payment Method</label>
+            <select name="payment_method" class="custom-input">
+                <option value="Cash">Cash</option>
+                <option value="M-Pesa">M-Pesa</option>
+                <option value="Bank">Bank</option>
+                <option value="Cheque">Cheque</option>
+            </select>
+
+            <label>Payment Date</label>
+            <input type="datetime-local" name="date_paid" class="custom-input">
+
+            <button class="btn btn-success">
+                ✅ Save Payment
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+    <!-- ================= PERMISSIONS ================= -->
+    <div id="permissions" class="tab">
 
         <div class="card">
 
-            <h3>💳 Record Payment</h3>
+            <h3>🔐 User Permission Manager</h3>
 
-            <form method="post" action="{% url 'add_fee' %}">
+            <form method="POST" action="{% url 'save_permissions' %}">
 
                 {% csrf_token %}
 
-                <label>Student</label>
+                <label>Select User</label>
 
-                <select name="student" class="custom-input">
+                <select name="user_id" class="custom-input">
 
-                    {% for s in all_students %}
-                        <option value="{{ s.id }}">
-                            {{ s.name }}
-                        </option>
+                    {% for u in all_users %}
+                    <option value="{{ u.id }}">
+                        {{ u.username }} ({{ u.role }})
+                    </option>
                     {% endfor %}
 
                 </select>
 
-                <label>Amount</label>
-                {{ form.amount }}
+                <hr>
 
-                <label>Date</label>
-                {{ form.date_paid }}
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;">
 
-                <label>Method</label>
-                {{ form.payment_method }}
+                    {% for code,label in module_list %}
 
-                <br><br>
+                    <div class="card">
 
-                <button class="btn" style="background:green;">
-                    Save Payment
+                        <h4>{{ label }}</h4>
+
+                        <label><input type="checkbox" name="{{ code }}_view"> View</label><br><br>
+                        <label><input type="checkbox" name="{{ code }}_edit"> Edit</label>
+
+                    </div>
+
+                    {% endfor %}
+
+                </div>
+
+                <br>
+
+                <button type="submit" class="btn btn-primary">
+                    💾 Save Permissions
                 </button>
 
             </form>
@@ -389,289 +793,237 @@ tr:hover{
 
     </div>
 
-    <!-- ================= FEE STRUCTURE ================= -->
-    <div id="fee_structure" class="tab">
-
-        <div class="card">
-
-            <div style="
-                display:flex;
-                justify-content:space-between;
-                align-items:center;
-                flex-wrap:wrap;
-                margin-bottom:20px;
-            ">
-
-                <div>
-                    <h3>🏷 Fee Structure Management</h3>
-                    <p>Manage class fee structures dynamically</p>
-                </div>
-
-                <a href="{% url 'fee_structure' %}"
-                   class="btn"
-                   style="background:#1e3c72;">
-
-                    Open Fee Structures
-
-                </a>
-
-            </div>
-
-            <div class="summary-grid">
-
-                <div class="summary-box" style="background:#f0f9ff;">
-                    <h4>Total Structures</h4>
-                    <h2>{{ structures.count }}</h2>
-                </div>
-
-                <div class="summary-box" style="background:#ecfdf5;">
-                    <h4>Active Terms</h4>
-                    <h2>3</h2>
-                </div>
-
-                <div class="summary-box" style="background:#fef3c7;">
-                    <h4>Classes Configured</h4>
-                    <h2>{{ classes.count }}</h2>
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-    <!-- ================= FEE STATEMENTS ================= -->
-    <div id="fee_statement" class="tab">
-
-        <div class="card">
-
-            <h3>📄 Student Fee Statements</h3>
-
-            <div class="summary-grid" style="margin-top:20px;">
-
-                <div class="summary-box" style="background:#f5f9ff;">
-                    <h4>Total Students</h4>
-                    <h2>{{ total_students }}</h2>
-                </div>
-
-                <div class="summary-box" style="background:#ecfdf5;">
-                    <h4>Cleared</h4>
-                    <h2>{{ cleared_students }}</h2>
-                </div>
-
-                <div class="summary-box" style="background:#fff7ed;">
-                    <h4>Partial</h4>
-                    <h2>{{ partial_students }}</h2>
-                </div>
-
-                <div class="summary-box" style="background:#fef2f2;">
-                    <h4>Total Balance</h4>
-                    <h2>KES {{ total_balance }}</h2>
-                </div>
-
-            </div>
-
-            <br>
-
-            <div class="table-container">
-
-                <table>
-
-                    <thead>
-                        <tr>
-                            <th>Student</th>
-                            <th>Class</th>
-                            <th>Total Due</th>
-                            <th>Total Paid</th>
-                            <th>Balance</th>
-                            <th>Status</th>
-                            <th>Statement</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-
-                    {% for s in all_students %}
-
-                        <tr>
-
-                            <td>{{ s.name }}</td>
-
-                            <td>
-                                {% if s.student_class %}
-                                    {{ s.student_class.name }}
-                                {% else %}
-                                    -
-                                {% endif %}
-                            </td>
-
-                            <td>KES {{ s.fee_due }}</td>
-                            <td>KES {{ s.fee_paid }}</td>
-
-                            <td>
-                                <strong>KES {{ s.balance }}</strong>
-                            </td>
-
-                            <td>
-
-                                {% if s.status == "Cleared" %}
-
-                                    <span class="badge" style="background:#2ecc71;">
-                                        Cleared
-                                    </span>
-
-                                {% elif s.status == "Partial" %}
-
-                                    <span class="badge" style="background:#f39c12;">
-                                        Partial
-                                    </span>
-
-                                {% else %}
-
-                                    <span class="badge" style="background:#e74c3c;">
-                                        Pending
-                                    </span>
-
-                                {% endif %}
-
-                            </td>
-
-                            <td>
-
-                                <a href="{% url 'student_statement' s.id %}"
-                                   class="btn"
-                                   style="background:#1e3c72;">
-
-                                    View Statement
-
-                                </a>
-
-                            </td>
-
-                        </tr>
-
-                    {% endfor %}
-
-                    </tbody>
-
-                </table>
-
-            </div>
-
-        </div>
-
-    </div>
-
-    <!-- ================= PERMISSIONS ================= -->
-<div id="permissions" class="tab">
+</div>
+<!-- ================= RECEIPT HISTORY ================= -->
+<div id="receipt_history" class="tab"
+     style="{% if active_tab == 'receipt_history' %}display:block;{% else %}display:none;{% endif %}">
 
     <div class="card">
 
-        <h3>🔐 User Permission Manager</h3>
-        <p>Assign access rights to specific users</p>
+        <h3>📄 Receipt History</h3>
+        <p>View, filter and download previous receipts.</p>
 
-        <!-- ================= USER SELECT ================= -->
-        <form method="POST" action="{% url 'save_permissions' %}">
-            {% csrf_token %}
+        <!-- ================= FILTERS ================= -->
+        <form method="GET"
+              action="#receipt_history"
+              style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;">
 
-            <label><b>Select User</b></label>
-            <select name="user_id" class="custom-input" style="padding:10px;width:300px;">
-                {% for u in all_users %}
-                    <option value="{{ u.id }}">{{ u.username }} ({{ u.role }})</option>
+            <!-- keep tab active -->
+            <input type="hidden" name="tab" value="receipt_history">
+
+            <!-- STUDENT DROPDOWN -->
+            <select name="student"
+                    style="padding:10px;border:1px solid #ddd;border-radius:6px;min-width:220px;">
+
+                <option value="">All Students</option>
+
+                {% for s in students %}
+                <option value="{{ s.id }}"
+                    {% if request.GET.student == s.id|stringformat:"s" %}selected{% endif %}>
+                    {{ s.name }}
+                </option>
                 {% endfor %}
+
             </select>
 
-            <hr>
+            <!-- CLASS DROPDOWN -->
+            <select name="class"
+                    style="padding:10px;border:1px solid #ddd;border-radius:6px;min-width:180px;">
 
-            <!-- ================= MODULES ================= -->
-            <div style="
-                display:grid;
-                grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
-                gap:15px;
-                margin-top:20px;
-            ">
+                <option value="">All Classes</option>
 
-                {% for code,label in module_list %}
-
-                <div class="box">
-                    <h4>{{ label }}</h4>
-
-                    <label>
-                        <input type="checkbox" name="{{ code }}_view">
-                        View
-                    </label><br>
-
-                    <label>
-                        <input type="checkbox" name="{{ code }}_edit">
-                        Edit
-                    </label>
-                </div>
-
+                {% for c in classes %}
+                <option value="{{ c.id }}"
+                    {% if request.GET.class == c.id|stringformat:"s" %}selected{% endif %}>
+                    {{ c.name }}
+                </option>
                 {% endfor %}
 
-            </div>
+            </select>
 
-            <!-- ================= SAVE ================= -->
-            <div style="margin-top:20px;text-align:right;">
-                <button type="submit" class="btn" style="background:#1e3c72;">
-                    💾 Save Permissions
-                </button>
-            </div>
+            <button type="submit" class="badge">🔍 Filter</button>
+
+            <button type="submit" name="download" value="1" class="badge">
+                ⬇ Download PDF
+            </button>
 
         </form>
+
+        <!-- ================= TABLE ================= -->
+        <table style="width:100%;border-collapse:collapse;">
+
+            <thead>
+                <tr style="background:#4e54c8;color:white;">
+                    <th style="padding:10px;">Student</th>
+                    <th style="padding:10px;">Class</th>
+                    <th style="padding:10px;">Amount</th>
+                    <th style="padding:10px;">Date</th>
+                    <th style="padding:10px;">Payment Method</th>
+                    <th style="padding:10px;">Action</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for r in receipts %}
+                <tr style="border-bottom:1px solid #eee;">
+
+                    <td style="padding:10px;">
+                        {{ r.student.name }}
+                    </td>
+
+                    <td style="padding:10px;">
+                        {{ r.student.student_class.name }}
+                    </td>
+
+                    <td style="padding:10px;">
+                        KES {{ r.amount }}
+                    </td>
+
+                    <td style="padding:10px;">
+                        {{ r.date_paid|date:"d M Y" }}
+                    </td>
+
+                    <td style="padding:10px;">
+                        {{ r.payment_method }}
+                    </td>
+
+                    <td style="padding:10px;">
+
+                        <a href="{% url 'generate_receipt' r.id %}" class="badge">
+                            View
+                        </a>
+
+                        <a href="{% url 'download_receipt_pdf' r.id %}" class="badge">
+                            PDF
+                        </a>
+
+                    </td>
+
+                </tr>
+
+                {% empty %}
+                <tr>
+                    <td colspan="6"
+                        style="text-align:center;padding:25px;color:#888;">
+                        No receipts found
+                    </td>
+                </tr>
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+</div>
+<!-- ================= STORE TAB ================= -->
+<div id="store" class="tab">
+            <a href="{% url 'store_dashboard' %}" class="btn btn-primary">
+                ➕ Open Store Dashboard
+            </a>
+
+        </div>
+
+       
+
+            
+        </div>
 
     </div>
 
 </div>
+
 <!-- ================= CHART ================= -->
 <script>
-
 new Chart(document.getElementById('feeTrendChart'), {
-
-    type:'line',
-
-    data:{
+    type: 'line',
+    data: {
         labels: {{ fee_months_json|safe }},
-
-        datasets:[{
-            label:'Fees Collected',
+        datasets: [{
+            label: 'Fees Collected',
             data: {{ fee_collected_per_month_json|safe }},
-            borderColor:'blue',
-            fill:true
+            borderColor: '#1e3c72',
+            backgroundColor: 'rgba(30,60,114,0.1)',
+            tension: 0.4,
+            fill: true
         }]
     },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false
+    }
+});
+</script>
 
-    options:{
-        responsive:true,
-        maintainAspectRatio:false
+
+<!-- ================= TABS + UI CONTROL ================= -->
+<script>
+
+// ===============================
+// TAB SWITCHING FUNCTION
+// ===============================
+function openTab(evt, tabName) {
+
+    let tabs = document.getElementsByClassName("tab");
+    let tabButtons = document.getElementsByClassName("tab-btn");
+
+    // hide all tabs
+    for (let i = 0; i < tabs.length; i++) {
+        tabs[i].classList.remove("active");
+        tabs[i].style.display = "none";
     }
 
+    // remove active from buttons
+    for (let i = 0; i < tabButtons.length; i++) {
+        tabButtons[i].classList.remove("active");
+    }
+
+    // show selected tab
+    let selectedTab = document.getElementById(tabName);
+
+    if (selectedTab) {
+        selectedTab.classList.add("active");
+        selectedTab.style.display = "block";
+    } else {
+        console.warn("Tab not found:", tabName);
+    }
+
+    // activate clicked button
+    if (evt && evt.currentTarget) {
+        evt.currentTarget.classList.add("active");
+    }
+}
+
+
+// ===============================
+// AUTO OPEN FIRST TAB ON LOAD
+// ===============================
+document.addEventListener("DOMContentLoaded", function () {
+
+    let tabs = document.getElementsByClassName("tab");
+    let buttons = document.getElementsByClassName("tab-btn");
+
+    if (tabs.length > 0) {
+        tabs[0].classList.add("active");
+        tabs[0].style.display = "block";
+    }
+
+    if (buttons.length > 0) {
+        buttons[0].classList.add("active");
+    }
 });
 
 </script>
-
-<!-- ================= TAB SCRIPT ================= -->
 <script>
+document.addEventListener("DOMContentLoaded", function () {
+    const urlParams = new URLSearchParams(window.location.search);
+    const tab = urlParams.get("tab");
 
-function openTab(evt, tabId){
-
-    let tabs = document.querySelectorAll(".tab");
-
-    tabs.forEach(t => {
-        t.classList.remove("active");
-    });
-
-    let buttons = document.querySelectorAll(".tab-btn");
-
-    buttons.forEach(b => {
-        b.classList.remove("active");
-    });
-
-    document.getElementById(tabId).classList.add("active");
-
-    evt.currentTarget.classList.add("active");
-}
-
+    if (tab) {
+        document.querySelectorAll(".tab").forEach(t => t.style.display = "none");
+        document.getElementById(tab).style.display = "block";
+    }
+});
 </script>
-
 {% endblock %}
