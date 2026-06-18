@@ -33,7 +33,7 @@ body {
     font-weight: bold;
 }
 
-/* TABLE WRAPPER */
+/* TABLE BOX */
 .table-box {
     margin-top: 10px;
     background: rgba(255,255,255,0.15);
@@ -58,13 +58,12 @@ th, td {
     text-align: left;
 }
 
-/* BLUE TEXT FOR DETAILS */
 .blue {
     color: #1e90ff;
     font-weight: bold;
 }
 
-/* ACTION BUTTONS */
+/* ACTIONS */
 .actions a {
     margin-left: 5px;
     padding: 5px 10px;
@@ -84,9 +83,7 @@ th, td {
 
     <!-- HEADER -->
     <div class="header">
-        <h2>👩‍🏫 Teachers in {{ request.user.schooladmin.school.name }}</h2>
-
-        <!-- ✅ ADD BUTTON BACK -->
+        <h2>👩‍🏫 Teachers in {{ request.user.school.name }}</h2>
         <a href="{% url 'add_teacher' %}" class="add-btn">➕ Add Teacher</a>
     </div>
 
@@ -95,14 +92,12 @@ th, td {
 
         <table>
 
-            <!-- HEADERS -->
             <thead>
                 <tr>
                     <th>#</th>
                     <th>Teacher</th>
                     <th>Email</th>
-                    <th>Class</th>
-                    <th>Stream</th>
+                    <th>Class & Stream</th>
                     <th>Subjects</th>
                     <th>Actions</th>
                 </tr>
@@ -115,29 +110,16 @@ th, td {
 
                     <td>{{ forloop.counter }}</td>
 
-                    <!-- TEACHER NAME -->
+                    <!-- TEACHER -->
                     <td class="blue">👤 {{ teacher.full_name }}</td>
 
                     <!-- EMAIL -->
                     <td class="blue">📧 {{ teacher.email }}</td>
 
-                    <!-- CLASS -->
+                    <!-- CLASS + STREAM (OPTIMIZED) -->
                     <td class="blue">
-                        {% for c in teacher.schoolclass_set.all %}
-                            {{ c.name }}<br>
-                        {% empty %}
-                            -
-                        {% endfor %}
-                    </td>
-
-                    <!-- STREAM -->
-                    <td class="blue">
-                        {% for c in teacher.schoolclass_set.all %}
-                            {% if c.stream %}
-                                {{ c.stream.name }}<br>
-                            {% else %}
-                                -<br>
-                            {% endif %}
+                        {% for c in teacher.classes.all %}
+                            {{ c.name }} - {{ c.stream.name|default:"-" }}<br>
                         {% empty %}
                             -
                         {% endfor %}
@@ -148,7 +130,7 @@ th, td {
                         {% for subject in teacher.subjects.all %}
                             {{ subject.name }}{% if not forloop.last %}, {% endif %}
                         {% empty %}
-                            No subjects
+                            -
                         {% endfor %}
                     </td>
 
@@ -163,7 +145,7 @@ th, td {
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="7" style="text-align:center; padding:20px;">
+                    <td colspan="6" style="text-align:center; padding:20px;">
                         No teachers found.
                     </td>
                 </tr>

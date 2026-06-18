@@ -513,19 +513,45 @@ class Teacher(models.Model):
 
 
 # =========================================================
-# SCHOOL CLASS
+# SCHOOL CLASS (UPDATED FIX)
 # =========================================================
 class SchoolClass(models.Model):
-    name = models.CharField(max_length=100)
-    stream = models.ForeignKey("Stream", on_delete=models.SET_NULL, null=True, blank=True)
 
-    school = models.ForeignKey(School, on_delete=models.CASCADE, null=True, blank=True)
-    teacher = models.ForeignKey(Teacher, on_delete=models.SET_NULL, null=True, blank=True)
-    prefect = models.ForeignKey(Student, on_delete=models.SET_NULL, null=True, blank=True, related_name="prefect_in_classes")
+    name = models.CharField(max_length=100)
+
+    stream = models.ForeignKey(
+        "Stream",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+
+    school = models.ForeignKey(
+        School,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True
+    )
+
+    # ✅ FIX: added related_name for reverse access
+    teacher = models.ForeignKey(
+        Teacher,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="classes"
+    )
+
+    prefect = models.ForeignKey(
+        Student,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="prefect_in_classes"
+    )
 
     def __str__(self):
         return f"{self.name} {self.stream or ''}".strip()
-
 
 # =========================================================
 # SUBJECT
@@ -1163,7 +1189,6 @@ def check_school_access(user):
 
     return sub.is_valid()
 
-
 class Message(models.Model):
     sender = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1171,7 +1196,6 @@ class Message(models.Model):
         related_name="sent_messages"
     )
 
-    # ✅ renamed receiver → recipient (to match your form)
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -1180,12 +1204,20 @@ class Message(models.Model):
 
     subject = models.CharField(max_length=255, null=True, blank=True)
     body = models.TextField()
+
+    # =========================
+    # ADD THESE (IMPORTANT FIX)
+    # =========================
     is_read = models.BooleanField(default=False)
+    is_draft = models.BooleanField(default=False)
+    is_important = models.BooleanField(default=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return f"{self.sender} → {self.recipient}"
 
+        
 # =========================================================
 # SCHOOL CONTROL (FIX: ImportError SchoolControl)
 # =========================================================
@@ -1398,3 +1430,221 @@ class StoreConsumption(models.Model):
 
     notes = models.TextField(blank=True, null=True)
     date = models.DateTimeField(auto_now_add=True)
+
+class UserLoginHistory(models.Model):
+
+    school = models.ForeignKey(
+        School,
+        on_delete=models.CASCADE
+    )
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE
+    )
+
+    username = models.CharField(max_length=150)
+
+    email = models.EmailField()
+
+    updated_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="login_updates"
+    )
+
+    updated_at = models.DateTimeField(
+        auto_now=True
+    )
+
+    def __str__(self):
+        return self.username
+
+
+# =====================================================
+# STUDENT DISCIPLINE
+# =====================================================
+class DisciplineRecord(models.Model):
+
+    STATUS_CHOICES = [
+        ("Open", "Open"),
+        ("Closed", "Closed"),
+    ]
+
+    SEVERITY_CHOICES = [
+        ("Minor", "Minor"),
+        ("Moderate", "Moderate"),
+        ("Major", "Major"),
+    ]
+
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+
+    student = models.ForeignKey(
+        Student,
+        on_delete=models.CASCADE,
+        related_name="discipline_records"
+    )
+
+    incident_date = models.DateField()
+
+    offence = models.CharField(max_length=255)
+
+    description = models.TextField(blank=True, null=True)
+
+    severity = models.CharField(
+        max_length=20,
+        choices=SEVERITY_CHOICES,
+        default="Minor"
+    )
+
+    action_taken = models.TextField(blank=True, null=True)
+
+    reported_by = models.CharField(max_length=255, blank=True, null=True)
+
+    parent_contacted = models.BooleanField(default=False)
+
+    follow_up_required = models.BooleanField(default=False)
+
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default="Open"
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["school", "status"]),
+            models.Index(fields=["school", "severity"]),
+            models.Index(fields=["incident_date"]),
+        ]
+
+    def __str__(self):
+        return f"{self.student.name} - {self.offence}"
+
+# models.py
+
+class SystemSetting(models.Model):
+
+    system_name = models.CharField(max_length=255, default="EduData Hub")
+    currency = models.CharField(max_length=10, default="KES")
+
+    academic_year = models.CharField(max_length=20, blank=True, null=True)
+    term = models.CharField(max_length=20, blank=True, null=True)
+
+    timezone = models.CharField(max_length=50, default="Africa/Nairobi")
+
+    # USER CONTROL
+    registration_enabled = models.BooleanField(default=True)
+    default_role = models.CharField(max_length=50, default="Student")
+    login_attempt_limit = models.IntegerField(default=5)
+
+    # SCHOOL CONTROL
+    max_students_per_school = models.IntegerField(default=1000)
+    attendance_threshold = models.IntegerField(default=75)
+
+    # FINANCE CONTROL
+    subscription_price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    trial_days = models.IntegerField(default=14)
+
+    # REPORTING
+    pdf_enabled = models.BooleanField(default=True)
+    excel_enabled = models.BooleanField(default=True)
+
+    def __str__(self):
+        return self.system_name
+
+
+class SchoolBillingConfig(models.Model):
+
+    school = models.OneToOneField(
+        "School",
+        on_delete=models.CASCADE,
+        related_name="billing"
+    )
+
+    currency = models.CharField(max_length=10, default="KES")
+
+    subscription_fee = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=0
+    )
+
+    trial_days = models.IntegerField(default=14)
+
+    max_students = models.IntegerField(default=0)  # 0 = unlimited
+
+    attendance_threshold = models.IntegerField(default=75)
+
+    is_active = models.BooleanField(default=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.school.name} Billing"
+    
+
+class TuitionProgram(models.Model):
+
+    school = models.ForeignKey(
+        School,
+        on_delete=models.CASCADE
+    )
+
+    name = models.CharField(
+        max_length=100
+    )
+
+    description = models.TextField(
+        blank=True
+    )
+
+    fee = models.DecimalField(
+        max_digits=10,
+        decimal_places=2
+    )
+
+    start_date = models.DateField()
+
+    end_date = models.DateField()
+
+    active = models.BooleanField(
+        default=True
+    )
+
+    def __str__(self):
+        return self.name
+    
+class TuitionEnrollment(models.Model):
+
+    program = models.ForeignKey(
+        TuitionProgram,
+        on_delete=models.CASCADE
+    )
+
+    student = models.ForeignKey(
+        Student,
+        on_delete=models.CASCADE
+    )
+
+    date_joined = models.DateField(
+        auto_now_add=True
+    )
+
+    amount_paid = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=0
+    )
+
+    balance = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=0
+    )
+
+    def __str__(self):
+        return f"{self.student} - {self.program}"

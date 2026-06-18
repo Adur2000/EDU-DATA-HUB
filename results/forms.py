@@ -338,9 +338,6 @@ class SchoolClassForm(forms.ModelForm):
         school = kwargs.pop("school", None)
         super().__init__(*args, **kwargs)
 
-        # ==============================
-        # FILTER BY SCHOOL (IMPORTANT)
-        # ==============================
         if school:
             self.fields["teacher"].queryset = Teacher.objects.filter(school=school)
             self.fields["stream"].queryset = Stream.objects.filter(school=school)
@@ -348,12 +345,9 @@ class SchoolClassForm(forms.ModelForm):
             self.fields["teacher"].queryset = Teacher.objects.none()
             self.fields["stream"].queryset = Stream.objects.none()
 
-        # ==============================
-        # OPTIONAL UX IMPROVEMENT
-        # ==============================
-        self.fields["stream"].required = False  # allow empty stream
-        self.fields["teacher"].required = False
-
+        self.fields["stream"].required = True
+        self.fields["teacher"].required = True
+        
 from .models import Stream
 
 class StreamForm(forms.ModelForm):

@@ -10,6 +10,28 @@
             margin: 0;
             font-family: Arial, sans-serif;
             background: #f4f6f9;
+            transition: 0.3s;
+        }
+
+        /* ================= DARK MODE ================= */
+        body.dark-mode {
+            background: #121212;
+            color: #eaeaea;
+        }
+
+        body.dark-mode .user-bar,
+        body.dark-mode .page-container {
+            background: #1e1e1e !important;
+            color: #eaeaea;
+        }
+
+        body.dark-mode table {
+            background: #1e1e1e;
+            color: #eaeaea;
+        }
+
+        body.dark-mode th {
+            background: #333 !important;
         }
 
         /* ================= TOP NAV ================= */
@@ -36,13 +58,8 @@
         }
 
         @keyframes scroll-left {
-            0% {
-                transform: translateX(0%);
-            }
-
-            100% {
-                transform: translateX(-100%);
-            }
+            0% { transform: translateX(0%); }
+            100% { transform: translateX(-100%); }
         }
 
         /* ================= USER BAR ================= */
@@ -55,14 +72,12 @@
             box-shadow: 0 2px 8px rgba(0,0,0,0.08);
         }
 
-        /* LEFT SIDE */
         .left-bar {
             display: flex;
             align-items: center;
             gap: 10px;
         }
 
-        /* HOME BUTTON */
         .home-btn {
             background: #185a9d;
             color: white;
@@ -70,7 +85,6 @@
             border-radius: 6px;
             text-decoration: none;
             font-weight: bold;
-            transition: 0.3s;
         }
 
         .home-btn:hover {
@@ -94,7 +108,6 @@
             object-fit: cover;
         }
 
-        /* PROFILE DROPDOWN */
         .profile-details {
             display: none;
             position: absolute;
@@ -114,11 +127,9 @@
 
         .profile-details p {
             margin: 8px 0;
-            color: #333;
             font-size: 14px;
         }
 
-        /* EDIT PROFILE BUTTON */
         .edit-profile-btn {
             display: block;
             text-decoration: none;
@@ -127,29 +138,31 @@
             padding: 10px;
             border-radius: 6px;
             text-align: center;
-            font-weight: bold;
             margin-top: 12px;
-            transition: 0.3s;
         }
 
-        .edit-profile-btn:hover {
-            background: #185a9d;
-        }
-
-        /* LOGOUT */
         .logout-btn {
             background: #ff4d4d;
             color: white;
             border: none;
-            padding: 8px 16px;
+            padding: 8px 14px;
             border-radius: 5px;
             cursor: pointer;
-            font-weight: bold;
-            transition: 0.3s;
         }
 
-        .logout-btn:hover {
-            background: #cc0000;
+        /* ================= THEME BUTTON ================= */
+        .theme-mini-btn {
+            background: #374151;
+            color: white;
+            border: none;
+            padding: 5px 8px;
+            font-size: 11px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .theme-mini-btn:hover {
+            background: #1f2937;
         }
 
         hr {
@@ -159,10 +172,32 @@
             background: #2575fc;
         }
 
-        /* PAGE CONTENT */
         .page-container {
             padding: 20px;
         }
+
+        /* ================= TABLE FIX (IMPORTANT) ================= */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            color: #111;
+        }
+
+        table th, table td {
+            padding: 10px;
+            border: 1px solid #ddd;
+        }
+
+        table th {
+            background: #2575fc;
+            color: white;
+        }
+
+        body.dark-mode table td {
+            border: 1px solid #444;
+        }
+
     </style>
 
     <script>
@@ -170,15 +205,28 @@
             document.querySelector('.profile').classList.toggle('active');
         }
 
-        // Close dropdown when clicking outside
         document.addEventListener("click", function(event) {
-
             const profile = document.querySelector(".profile");
-
             if (!profile.contains(event.target)) {
                 profile.classList.remove("active");
             }
         });
+
+        function toggleTheme() {
+            document.body.classList.toggle("dark-mode");
+
+            if (document.body.classList.contains("dark-mode")) {
+                localStorage.setItem("theme", "dark");
+            } else {
+                localStorage.setItem("theme", "light");
+            }
+        }
+
+        window.onload = function () {
+            if (localStorage.getItem("theme") === "dark") {
+                document.body.classList.add("dark-mode");
+            }
+        };
     </script>
 
 </head>
@@ -197,56 +245,39 @@
     </div>
 </nav>
 
-<!-- ================= USER BAR ================= -->
 {% if user.is_authenticated %}
 
 <div class="user-bar">
 
-    <!-- LEFT SIDE -->
     <div class="left-bar">
-
         {% with url_name=request.resolver_match.url_name %}
-
             {% if url_name != "school_admin_dashboard" and url_name != "ceo_dashboard" and url_name != "teacher_dashboard" %}
-
                 <a href="{% url 'school_admin_dashboard' %}" class="home-btn">
                     🏠 Home
                 </a>
-
             {% endif %}
-
         {% endwith %}
-
     </div>
 
-    <!-- RIGHT SIDE -->
-    <div style="display:flex; align-items:center; gap:15px;">
+    <div style="display:flex; align-items:center; gap:10px;">
 
-        <!-- PROFILE -->
+        <button onclick="toggleTheme()" class="theme-mini-btn">🌙</button>
+
         <div class="profile" onclick="toggleProfile()">
 
             {% if user.image %}
-                <img src="{{ user.image.url }}" alt="Profile">
+                <img src="{{ user.image.url }}">
             {% else %}
-                <img src="{% static 'images/default-avatar.png' %}" alt="Profile">
+                <img src="{% static 'images/default-avatar.png' %}">
             {% endif %}
 
-            <!-- DROPDOWN -->
             <div class="profile-details">
 
-                <p>
-                    <strong>Name:</strong>
-                    {{ user.get_full_name|default:user.username }}
-                </p>
-
-                <p>
-                    <strong>Role:</strong>
-                    {{ user.role|default:"Not set" }}
-                </p>
+                <p><strong>Name:</strong> {{ user.get_full_name|default:user.username }}</p>
+                <p><strong>Role:</strong> {{ user.role|default:"Not set" }}</p>
 
                 <p>
                     <strong>School:</strong>
-
                     {% if user.role == "ceo" %}
                         Head Office
                     {% else %}
@@ -254,9 +285,8 @@
                     {% endif %}
                 </p>
 
-                <hr style="margin:10px 0;">
+                <hr>
 
-                <!-- EDIT PROFILE -->
                 <a href="{% url 'edit_profile' %}" class="edit-profile-btn">
                     ✏️ Edit Profile
                 </a>
@@ -265,12 +295,9 @@
 
         </div>
 
-        <!-- LOGOUT -->
         <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
-            <button class="logout-btn">
-                Logout
-            </button>
+            <button class="logout-btn">Logout</button>
         </form>
 
     </div>
@@ -281,7 +308,6 @@
 
 <hr>
 
-<!-- ================= PAGE CONTENT ================= -->
 <div class="page-container">
     {% block content %}{% endblock %}
 </div>

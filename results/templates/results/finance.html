@@ -1,7 +1,206 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="section-card">
-    <h2>💰 Finance</h2>
-    <p>This is a placeholder for the Finance section.</p>
+
+<div class="container-fluid mt-3">
+
+    <!-- HEADER -->
+    <div class="finance-header">
+        <h3>💰 Finance Dashboard</h3>
+        <p>School subscription revenue tracking & billing overview</p>
+    </div>
+
+    <!-- SUMMARY CARDS -->
+    <div class="finance-cards">
+
+        <div class="card-box">
+            <h5>Total Collected</h5>
+            <h3>KES {{ total_collected|default:0 }}</h3>
+        </div>
+
+        <div class="card-box green">
+            <h5>Active Subscriptions</h5>
+            <h3>{{ active_count|default:0 }}</h3>
+        </div>
+
+        <div class="card-box red">
+            <h5>Expired Subscriptions</h5>
+            <h3>{{ expired_count|default:0 }}</h3>
+        </div>
+
+    </div>
+
+    <!-- TABLE -->
+    <div class="section-card">
+
+        <div class="table-responsive excel-wrapper">
+
+            <table class="excel-table">
+
+                <thead>
+                    <tr>
+                        <th>School</th>
+                        <th>Plan</th>
+                        <th>Status</th>
+                        <th>Start Date</th>
+                        <th>End Date</th>
+                        <th>Days Left</th>
+                        <th>Amount Paid</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for sub in subscriptions %}
+
+                    <tr>
+                        <td><b>{{ sub.school.name }}</b></td>
+                        <td>{{ sub.plan_type }}</td>
+
+                        <td>
+                            {% if sub.status == "Active" %}
+                                <span class="status good">Active</span>
+                            {% else %}
+                                <span class="status bad">Expired</span>
+                            {% endif %}
+                        </td>
+
+                        <td>{{ sub.start_date }}</td>
+                        <td>{{ sub.end_date }}</td>
+
+                        <td>{{ sub.days_left }}</td>
+
+                        <td class="money">KES {{ sub.amount_paid|default:0 }}</td>
+
+                        <td>
+                            <button class="btn btn-sm btn-dark">View</button>
+                        </td>
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="8" class="empty">
+                            No subscription records found
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
 </div>
+
+<!-- ================= STYLES ================= -->
+<style>
+
+/* HEADER */
+.finance-header{
+    background:linear-gradient(135deg,#185a9d,#43cea2);
+    color:white;
+    padding:15px;
+    border-radius:12px;
+    margin-bottom:15px;
+}
+
+/* CARDS */
+.finance-cards{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:10px;
+    margin-bottom:15px;
+}
+
+.card-box{
+    background:white;
+    padding:12px;
+    border-radius:10px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.08);
+    text-align:center;
+}
+
+.card-box h3{
+    margin:0;
+    color:#185a9d;
+}
+
+.card-box.green h3{
+    color:#28a745;
+}
+
+.card-box.red h3{
+    color:#dc3545;
+}
+
+/* SECTION */
+.section-card{
+    background:white;
+    padding:15px;
+    border-radius:12px;
+    box-shadow:0 2px 10px rgba(0,0,0,0.08);
+}
+
+/* EXCEL TABLE */
+.excel-wrapper{
+    max-height:500px;
+    overflow:auto;
+}
+
+.excel-table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:13px;
+}
+
+.excel-table th{
+    position:sticky;
+    top:0;
+    background:#1f4e79;
+    color:white;
+    padding:10px;
+}
+
+.excel-table td{
+    border:1px solid #ddd;
+    padding:8px;
+}
+
+.money{
+    text-align:right;
+    font-family:monospace;
+    font-weight:bold;
+}
+
+/* STATUS */
+.status{
+    padding:4px 8px;
+    border-radius:6px;
+    font-size:12px;
+}
+
+.good{
+    background:#d4edda;
+    color:#155724;
+}
+
+.bad{
+    background:#f8d7da;
+    color:#721c24;
+}
+
+/* EMPTY */
+.empty{
+    text-align:center;
+    padding:15px;
+    color:#777;
+}
+
+</style>
+
 {% endblock %}

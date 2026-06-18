@@ -3,13 +3,6 @@ from django.contrib.auth import views as auth_views
 from . import views
 from django.conf import settings
 from django.conf.urls.static import static
-from .views import ceo_pdf_report
-
-
-
-
-
-
 
 urlpatterns = [
 
@@ -33,11 +26,17 @@ urlpatterns = [
     path("teacher/<int:teacher_id>/detail/", views.teacher_detail, name="teacher_detail"),
     path("receipt/pdf/<int:fee_id>/", views.download_receipt_pdf, name="receipt_pdf"),
     path("receipts/", views.receipt_history, name="receipt_history"),
-    
-
-
-
-    
+    path("discipline/", views.discipline_management, name="discipline_management"),
+    path("discipline/pdf/", views.discipline_pdf, name="discipline_pdf"),
+    path(
+        "discipline/update/<int:pk>/",
+        views.update_discipline_status,
+        name="update_discipline_status"
+    ),
+    path(
+    "account-management/",
+    views.account_management,
+    name="account_management"),
 
     # SCHOOL ADMIN - TEACHERS
     path("school-admin/teachers/", views.teacher_list, name="teacher_list"),
@@ -83,7 +82,7 @@ urlpatterns = [
     path("saas/extend/<int:school_id>/<int:days>/", views.extend_access, name="extend_access"),
     path("saas/paid/<int:school_id>/", views.activate_paid_plan, name="activate_paid_plan"),
     path("report/school/<int:school_id>/pdf/", views.download_school_report, name="school_pdf_report"),
-    path("ceo-report/", ceo_pdf_report, name="ceo_pdf_report"),
+    path("ceo-report/", views.ceo_pdf_report, name="ceo_pdf_report"),
     path("ceo/suspend/<int:school_id>/", views.suspend_school, name="suspend_school"),
     path("ceo/activate/<int:school_id>/", views.activate_school, name="activate_school"),
     path("ceo/logout-all/<int:school_id>/", views.force_logout_all, name="force_logout_all"),
@@ -129,6 +128,9 @@ urlpatterns = [
     path("store/", views.store_dashboard, name="store_dashboard"),
     path("store/export/pdf/", views.export_store_pdf, name="export_store_pdf"),
     path("store/add/", views.add_store_item, name="add_store_item"),
+    path(
+    "tuition/",
+    include("results.tuition_urls")),
     path(
         "delete/<int:item_id>/",
         views.delete_store_item,
@@ -194,17 +196,8 @@ urlpatterns = [
     path("results/approve/<int:pk>/", views.approve_result, name="approve_result"),
     path("results/reject/<int:pk>/", views.reject_result, name="reject_result"),
     path("results/approvals/", views.approval_dashboard, name="approval_dashboard"),
-     path("add-purchase/", views.add_purchase, name="add_purchase"),
+    path("add-purchase/", views.add_purchase, name="add_purchase"),
     path("add-consumption/", views.add_consumption, name="add_consumption"),
-
-   
-
-
-
-
-
-
-
 
     
     path(

@@ -1,0 +1,23 @@
+<table>
+    <tr>
+        <th>Username</th>
+        <th>Email</th>
+        <th>Role</th>
+        <th>Last Login</th>
+        <th>Action</th>
+    </tr>
+
+    {% for user in users %}
+    <tr>
+        <td>{{ user.username }}</td>
+        <td>{{ user.email }}</td>
+        <td>{{ user.role }}</td>
+        <td>{{ user.last_login }}</td>
+        <td>
+            <a href="{% url 'admin_reset_password' user.id %}">
+                Reset Password
+            </a>
+        </td>
+    </tr>
+    {% endfor %}
+</table>

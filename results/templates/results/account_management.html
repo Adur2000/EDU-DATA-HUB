@@ -1,0 +1,363 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+
+.wrapper{
+    padding:20px;
+}
+
+.page-title{
+    color:#1e3c72;
+    margin-bottom:20px;
+}
+
+/* SUMMARY CARDS */
+.stats{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:15px;
+    margin-bottom:20px;
+}
+
+.stat-card{
+    background:white;
+    padding:20px;
+    border-radius:12px;
+    box-shadow:0 2px 10px rgba(0,0,0,.1);
+}
+
+.stat-card h3{
+    margin:0;
+    color:#1e3c72;
+}
+
+.stat-card p{
+    font-size:28px;
+    font-weight:bold;
+    margin-top:10px;
+    color:#10b981;
+}
+
+/* TABS */
+.tabs{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    margin-bottom:20px;
+}
+
+.tab-btn{
+    padding:12px 18px;
+    border:none;
+    cursor:pointer;
+    border-radius:8px;
+    background:#1e3c72;
+    color:white;
+    font-weight:bold;
+}
+
+.tab-btn:hover{
+    background:#16305c;
+}
+
+.tab-content{
+    display:none;
+}
+
+.tab-content.active{
+    display:block;
+}
+
+/* CARD */
+.card{
+    background:white;
+    padding:20px;
+    border-radius:12px;
+    box-shadow:0 2px 10px rgba(0,0,0,.1);
+    overflow-x:auto;
+}
+
+/* SEARCH */
+.search-box{
+    width:100%;
+    padding:10px;
+    border:1px solid #ddd;
+    border-radius:8px;
+    margin-bottom:15px;
+}
+
+/* TABLE */
+table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+th{
+    background:#1e3c72;
+    color:white;
+    padding:12px;
+    text-align:left;
+}
+
+td{
+    padding:12px;
+    border-bottom:1px solid #eee;
+}
+
+tbody tr:hover{
+    background:#f8fafc;
+}
+
+/* BADGES */
+.badge{
+    padding:5px 10px;
+    border-radius:20px;
+    color:white;
+    font-size:12px;
+    font-weight:bold;
+}
+
+.admin{ background:#2563eb; }
+.teacher{ background:#10b981; }
+.student{ background:#f59e0b; }
+.user{ background:#6b7280; }
+
+/* STATUS */
+.online{ color:#10b981; font-weight:bold; }
+.offline{ color:#ef4444; font-weight:bold; }
+
+/* BUTTONS */
+.btn{
+    padding:7px 12px;
+    border-radius:6px;
+    text-decoration:none;
+    color:white;
+    font-size:13px;
+    font-weight:bold;
+}
+
+.reset{
+    background:#ef4444;
+}
+
+.reset:hover{
+    background:#dc2626;
+}
+
+</style>
+
+<div class="wrapper">
+
+    <h2 class="page-title">🔐 Account Management</h2>
+
+    <!-- SUMMARY -->
+    <div class="stats">
+
+        <div class="stat-card">
+            <h3>Total Users</h3>
+            <p>{{ users|length }}</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>School</h3>
+            <p style="font-size:18px;">
+                {{ request.user.school.name }}
+            </p>
+        </div>
+
+        <div class="stat-card">
+            <h3>Recent Activities</h3>
+            <p>{{ logs|length }}</p>
+        </div>
+
+    </div>
+
+    <!-- TABS -->
+    <div class="tabs">
+
+        <button class="tab-btn" onclick="showTab('accounts')">
+            👥 User Accounts
+        </button>
+
+        <button class="tab-btn" onclick="showTab('recovery')">
+            🔑 Password Recovery
+        </button>
+
+        <button class="tab-btn" onclick="showTab('logs')">
+            📋 Login Activity
+        </button>
+
+    </div>
+
+    <!-- USERS TAB -->
+    <div id="accounts" class="tab-content active">
+
+        <div class="card">
+
+            <input type="text"
+                   class="search-box"
+                   id="userSearch"
+                   placeholder="Search username or email...">
+
+            <table id="usersTable">
+
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Last Login</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for user in users %}
+                    <tr>
+
+                        <td>{{ user.username }}</td>
+
+                        <td>{{ user.email|default:"-" }}</td>
+
+                        <td>
+                            <span class="badge {{ user.role|default:'user'|lower }}">
+                                {{ user.role|default:"User" }}
+                            </span>
+                        </td>
+
+                        <td>
+                            {{ user.last_login|default:"-" }}
+                        </td>
+
+                        <td>
+                            {% if user.last_login %}
+                                <span class="online">Active</span>
+                            {% else %}
+                                <span class="offline">No Login</span>
+                            {% endif %}
+                        </td>
+
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" style="text-align:center;">
+                            No users found for this school
+                        </td>
+                    </tr>
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+    <!-- PASSWORD RECOVERY -->
+    <div id="recovery" class="tab-content">
+
+        <div class="card">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for user in users %}
+                    <tr>
+
+                        <td>{{ user.username }}</td>
+                        <td>{{ user.email|default:"-" }}</td>
+                        <td>{{ user.role|default:"User" }}</td>
+
+                        <td>
+                            <a href="{% url 'password_reset' %}"
+                               class="btn reset">
+                               Reset Password
+                            </a>
+                        </td>
+
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" style="text-align:center;">
+                            No users available
+                        </td>
+                    </tr>
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+    <!-- LOGIN LOGS -->
+    <div id="logs" class="tab-content">
+
+        <div class="card">
+
+            <table>
+
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Action</th>
+                        <th>IP Address</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for log in logs %}
+                    <tr>
+                        <td>{{ log.user.username }}</td>
+                        <td>{{ log.action }}</td>
+                        <td>{{ log.ip_address|default:"-" }}</td>
+                        <td>{{ log.timestamp }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" style="text-align:center;">
+                            No login activity found
+                        </td>
+                    </tr>
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+
+function showTab(tabId){
+    document.querySelectorAll(".tab-content")
+        .forEach(t => t.classList.remove("active"));
+
+    document.getElementById(tabId)
+        .classList.add("active");
+}
+
+</script>
+
+{% endblock %}

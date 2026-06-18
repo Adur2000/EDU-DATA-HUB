@@ -8,109 +8,160 @@
 
 <div class="dashboard">
 
-    <!-- Sidebar -->
+<!-- ================= SIDEBAR ================= -->
 <div class="sidebar">
 
+    <!-- LOGO (STATIC - NEVER SCROLLS) -->
     <div class="logo-section">
         <img src="{% static 'images/EduData Hub logo design.png' %}" class="logo">
         <h2>EduData Hub</h2>
     </div>
 
-    <ul>
+    <!-- MENU (ONLY THIS SCROLLS) -->
+    <ul class="sidebar-menu">
+
         <li><a href="{% url 'teacher_list' %}">👩‍🏫 Teachers</a></li>
         <li><a href="{% url 'student_list' %}">👨‍🎓Admissions</a></li>
+        <li>
+        <a href="{% url 'discipline_management' %}">
+            📋 Discipline Management
+        </a>
+    </li>
         <li><a href="{% url 'exam_list' %}">📘 Exams</a></li>
         <li><a href="{% url 'subject_list' %}">📚 Subjects</a></li>
-        <a href="{% url 'timetable_grid' %}" class="btn btn-primary">
-    📅 Timetable Dashboard
-</a>
-       
 
-<li>
-    <a href="{% url 'stream_list' %}">📘 Manage Streams</a>
-</li>
-        <li class="nav-item">
-    <a class="nav-link" href="{% url 'class_dashboard' %}">
-        📚 Classes
-    </a>
-</li>
+        <li><a href="{% url 'timetable_grid' %}">📅 Timetable Dashboard</a></li>
 
+        <li><a href="{% url 'stream_list' %}">📘 Manage Streams</a></li>
+        <li><a href="{% url 'class_dashboard' %}">📚 Classes</a></li>
 
         <li><a href="{% url 'result_list' %}">📊 Results</a></li>
-        <li>
-    <a href="{% url 'school_calendar' %}">
-        📅 School Calendar
-    </a>
-</li>
-<li class="nav-item">
-    <a class="nav-link" href="{% url 'defaulters' %}">
-        <i class="bi bi-exclamation-triangle"></i> Fees Dashboard
-    </a>
-</li>
+        <li><a href="{% url 'school_calendar' %}">📅 School Calendar</a></li>
+
+        <li><a href="{% url 'defaulters' %}">💰 Fees Dashboard</a></li>
+
         <li><a href="{% url 'upload_marks' %}">📂 Upload Marks</a></li>
         <li><a href="{% url 'export_results_pdf' %}">📄 Export Results</a></li>
-         <li><a href="{% url 'mark_attendance' %}">📋 Students Attendance</a></li>
+
+        <li><a href="{% url 'mark_attendance' %}">📋 Students Attendance</a></li>
 
         {% if request.user.is_superuser or request.user.userprofile.role == "School Admin" %}
-        <li><a href="{% url 'teacher_attendance' %}">👩‍🏫 Teachers Attendance</a></li>
-       
-
-           
+            <li><a href="{% url 'teacher_attendance' %}">👩‍🏫 Teachers Attendance</a></li>
         {% endif %}
+        <li>
+        <a href="{% url 'account_management' %}">
+            🔐 Account Management
+        </a>
+    </li>
 
-        <!-- 🔥 NEW: Learning Materials Upload -->
-        <li class="mt-3">
-            <a href="{% url 'upload_material' %}" class="btn btn-primary w-100">
-                📤 Upload Documents
-            </a>
-        </li>
+        <li><a href="{% url 'upload_material' %}">📤 Upload Documents</a></li>
+  <!-- ✅ FIXED: Tuition inside menu -->
+    <li>
+        <a href="{% url 'tuition_dashboard' %}">
+            🎓 Tuition Management
+        </a>
+    </li>
 
-    </ul>
+</ul>
 
-
+    <!-- THEME BUTTON -->
     <button onclick="toggleTheme()">🌙 Mode</button>
+
 </div>
 
-<style>
-.sidebar ul li a {
-    display: block;
-    padding: 10px;
-    margin-bottom: 6px;
-    border-radius: 6px;
-    text-decoration: none;
-    font-weight: 500;
-    transition: all 0.2s ease-in-out;
-}
-.sidebar ul li a:hover {
-    background: linear-gradient(45deg, #007bff, #00c6ff);
-    color: #fff;
-}
-.report-link {
-    background: linear-gradient(45deg, #ff7e5f, #feb47b);
-    color: white;
-    font-weight: bold;
-}
-.report-link:hover {
-    background: linear-gradient(45deg, #ff6a3d, #ffb347);
-    transform: scale(1.05);
-}
-/* ================= ONLY FIX: SIDEBAR SCROLL ================= */
-.sidebar {
-    height: 100vh;        /* full screen height */
-    overflow-y: auto;     /* enable scrolling */
-}
-</style>
 
+
+<style>
+
+/* DASHBOARD LAYOUT */
+.dashboard {
+    display: flex;
+}
+
+/* SIDEBAR FIXED */
+.sidebar {
+    width: 220px;
+    height: 100vh;
+    position: fixed;
+    top: 0;
+    left: 0;
+    background: #0f172a;
+    color: white;
+    display: flex;
+    flex-direction: column;
+}
+
+/* LOGO NEVER SCROLLS */
+.logo-section {
+    text-align: center;
+    padding: 15px 10px;
+    flex-shrink: 0;
+}
+
+.logo {
+    width: 65px;
+    height: auto;
+    margin-bottom: 5px;
+}
+
+.logo-section h2 {
+    font-size: 16px;
+    margin: 5px 0;
+}
+
+/* MENU ONLY SCROLLS */
+.sidebar-menu {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    flex: 1;
+    overflow-y: auto;
+}
+
+/* MENU ITEMS */
+.sidebar-menu li a {
+    display: block;
+    padding: 7px 10px;
+    margin: 4px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    text-decoration: none;
+    color: white;
+    background: #1e293b;
+    transition: 0.2s;
+}
+
+.sidebar-menu li a:hover {
+    background: #334155;
+}
+
+/* THEME BUTTON */
+.sidebar button {
+    margin: 10px;
+    padding: 8px;
+    font-size: 13px;
+    border-radius: 6px;
+    background: #374151;
+    color: white;
+    border: none;
+    cursor: pointer;
+}
+
+</style>
     <!-- Main -->
-    <div class="main">
-        <!-- Header -->
-        <div class="header text-center" style="position:relative; margin-bottom:40px;">
-            <h1 style="margin:0; font-size:28px; font-weight:bold;">
-                WELCOME, {{ request.user.get_full_name }}
-            </h1>
-            <p style="margin:0; font-size:18px; color:#555;">
-                {{ school.name }} ADMIN DASHBOARD
-            </p>
+<div class="main">
+
+    <!-- Header -->
+    <div class="header text-center" style="position:relative; margin-bottom:40px;">
+
+        <h1 style="margin:0; font-size:28px; font-weight:bold;">
+            WELCOME,
+            {{ request.user.get_full_name|default:request.user.username|default:"ADMIN" }}
+        </h1>
+
+        <p style="margin:0; font-size:18px; color:#555;">
+            {{ school.name|default:"EDUDATA HUB" }} ADMIN DASHBOARD
+        </p>
             <!-- Unified Dashboard Buttons -->
             <style>
                 .dashboard-button {
@@ -498,30 +549,36 @@
                 {% endfor %}
             </tr>
         </thead>
+
         <tbody>
             {% for student in students %}
                 <tr>
                     <td>{{ student.name }}</td>
-                    {% for day in week_days_lookup %}
-                        {% with status=attendance_lookup|get_item:student.id|get_item:day %}
-                            <td>
-                                {% if status == "Present" %}
-                                    ✔
-                                {% elif status == "Absent" %}
-                                    ✘
-                                {% else %}
-                                    -
-                                {% endif %}
-                            </td>
+
+                    {% for day in week_days_display %}
+
+                        {% with student_data=attendance_lookup|get_item:student.id %}
+                            {% with status=student_data|get_item:day %}
+
+                                <td>
+                                    {% if status == "Present" %}
+                                        ✔
+                                    {% elif status == "Absent" %}
+                                        ✘
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+
+                            {% endwith %}
                         {% endwith %}
+
                     {% endfor %}
                 </tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
-
-
 
         <!-- CSS -->
         <style>
@@ -719,6 +776,25 @@
                 align-items: center;
                 gap: 4px;
             }
+            body.dark-mode .sidebar {
+    background: #0b0f1a;
+}
+
+body.dark-mode .sidebar a {
+    background: #1e293b;
+    color: #fff;
+}
+
+body.dark-mode .main {
+    background: #121212;
+    color: #eaeaea;
+}
+
+body.dark-mode .chart-card,
+body.dark-mode .table-card {
+    background: #1e1e1e;
+    color: white;
+}
         </style>
 
     <script>
@@ -869,12 +945,7 @@ new Chart(document.getElementById('attendanceChart'), {
         }
     }
 });
-// =========================
-// THEME TOGGLE
-// =========================
-function toggleTheme() {
-    document.body.classList.toggle("dark");
-}
+
 </script>
             
         </script>

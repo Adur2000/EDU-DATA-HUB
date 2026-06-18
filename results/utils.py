@@ -3,7 +3,7 @@ from results.models import SchoolSubscription
 from functools import wraps
 from django.db.models import Max
 from datetime import datetime
-from .models import Invoice
+
 
 
 
@@ -125,14 +125,3 @@ def get_event_color(event_type):
     return colors.get(event_type, colors["default"])   
 
 
-
-def generate_invoice_number():
-    year = datetime.now().year
-
-    last_invoice = Invoice.objects.filter(
-        invoice_number__startswith=f"INV-{year}"
-    ).aggregate(Max("id"))["id__max"]
-
-    next_id = (last_invoice or 0) + 1
-
-    return f"INV-{year}-{next_id:05d}"

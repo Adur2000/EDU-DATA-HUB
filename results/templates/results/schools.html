@@ -1,43 +1,201 @@
 {% extends "base.html" %}
 {% block content %}
-<h3 class="mb-3 text-primary">🏫 Schools Overview</h3>
 
-<div class="section-card" style="width:100%; padding:20px; border-radius:12px;">
-    <h5 class="mb-3">📌 Schools Performance</h5>
-    <table class="table text-dark" 
-           style="width:95%; margin:auto; border-collapse:collapse; border:1px solid #ccc;">
-        <thead style="background:#e5e7eb; font-weight:bold;">
-            <tr>
-                <th style="border:1px solid #ccc; padding:8px;">School Name</th>
-                <th style="border:1px solid #ccc; padding:8px;">Status</th>
-                <th style="border:1px solid #ccc; padding:8px;">Teachers</th>
-                <th style="border:1px solid #ccc; padding:8px;">Students</th>
-                <th style="border:1px solid #ccc; padding:8px;">Total Fees</th>
-                <th style="border:1px solid #ccc; padding:8px;">Fees Collected</th>
-                <th style="border:1px solid #ccc; padding:8px;">Due Balance</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for school in schools %}
-            <tr>
-                <td style="border:1px solid #ccc; padding:8px;">{{ school.name }}</td>
-                <td style="border:1px solid #ccc; padding:8px;">{{ school.subscription_status }}</td>
-                <td style="border:1px solid #ccc; padding:8px;">{{ school.teacher_count }}</td>
-                <td style="border:1px solid #ccc; padding:8px;">{{ school.student_count }}</td>
-                <td style="border:1px solid #ccc; padding:8px;">{{ school.total_fees|default:0 }}</td>
-                <td style="border:1px solid #ccc; padding:8px;">{{ school.fees_collected|default:0 }}</td>
-                <td style="border:1px solid #ccc; padding:8px;">{{ school.due_balance|default:0 }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+<div class="container-fluid mt-3">
+
+    <!-- HEADER -->
+    <div class="ceo-header">
+        <h4>👩‍🎓 Students Financial Ledger</h4>
+        <p>Excel-style student fee tracking</p>
+    </div>
+
+    <!-- TABLE CARD -->
+    <div class="section-card mt-3">
+
+        <div class="table-responsive excel-table-wrapper">
+
+            <table class="table excel-table">
+
+                <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th>School</th>
+                        <th>Class</th>
+                        <th>Total Fees</th>
+                        <th>Paid</th>
+                        <th>Balance</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for s in students %}
+
+                    <tr>
+
+                        <td class="bold-cell">{{ s.name }}</td>
+
+                        <td>{{ s.school.name }}</td>
+
+                        <td>{{ s.student_class.name|default:"-" }}</td>
+
+                        <td class="money">
+                            KES {{ s.total_invoiced|default:0 }}
+                        </td>
+
+                        <td class="money paid">
+                            KES {{ s.total_paid|default:0 }}
+                        </td>
+
+                        <td class="money due">
+                            KES {{ s.balance|default:0 }}
+                        </td>
+
+                        <td>
+                            {% if s.status == "Cleared" %}
+                                <span class="status good">Cleared</span>
+                            {% elif s.status == "Partial" %}
+                                <span class="status warning">Partial</span>
+                            {% elif s.status == "Pending" %}
+                                <span class="status bad">Pending</span>
+                            {% else %}
+                                <span class="status">{{ s.status }}</span>
+                            {% endif %}
+                        </td>
+
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="7" class="empty-row">
+                            No students found
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
 </div>
 
-<!-- Back Button -->
-<div style="margin-top:30px; text-align:center;">
-    <a href="{% url 'school_admin_dashboard' %}" 
-       style="background:#374151; color:white; padding:10px 20px; text-decoration:none; border-radius:6px; font-weight:bold;">
-       ← Back to Dashboard
-    </a>
-</div>
+<!-- ================= EXCEL STYLE CSS ================= -->
+<style>
+
+/* HEADER */
+.ceo-header{
+    background:linear-gradient(135deg,#185a9d,#43cea2);
+    color:white;
+    padding:15px;
+    border-radius:12px;
+}
+
+/* CARD */
+.section-card{
+    background:#fff;
+    padding:15px;
+    border-radius:12px;
+    box-shadow:0 2px 10px rgba(0,0,0,0.08);
+}
+
+/* WRAPPER */
+.excel-table-wrapper{
+    max-height:500px;
+    overflow:auto;
+}
+
+/* TABLE */
+.excel-table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:13px;
+    min-width:800px;
+}
+
+/* HEADER */
+.excel-table thead th{
+    position:sticky;
+    top:0;
+    background:#1f4e79;
+    color:white;
+    padding:10px;
+    text-align:left;
+    border:1px solid #ccc;
+    z-index:2;
+}
+
+/* CELLS */
+.excel-table td{
+    border:1px solid #d0d0d0;
+    padding:8px;
+}
+
+/* ROW STYLE */
+.excel-table tbody tr:nth-child(even){
+    background:#f8fbff;
+}
+
+.excel-table tbody tr:hover{
+    background:#e8f1ff;
+}
+
+/* TEXT */
+.bold-cell{
+    font-weight:bold;
+}
+
+.money{
+    text-align:right;
+    font-family:monospace;
+}
+
+.paid{
+    color:green;
+    font-weight:bold;
+}
+
+.due{
+    color:#b30000;
+    font-weight:bold;
+}
+
+/* STATUS */
+.status{
+    padding:4px 8px;
+    border-radius:6px;
+    font-size:12px;
+    font-weight:bold;
+}
+
+.good{
+    background:#d4edda;
+    color:#155724;
+}
+
+.warning{
+    background:#fff3cd;
+    color:#856404;
+}
+
+.bad{
+    background:#f8d7da;
+    color:#721c24;
+}
+
+/* EMPTY */
+.empty-row{
+    text-align:center;
+    padding:15px;
+    color:#888;
+}
+
+</style>
+
 {% endblock %}

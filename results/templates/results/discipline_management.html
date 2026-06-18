@@ -1,0 +1,318 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+
+.wrapper{padding:20px;}
+.page-title{color:#1e3c72;margin-bottom:20px;}
+
+.card{
+    background:white;
+    padding:20px;
+    border-radius:12px;
+    box-shadow:0 2px 10px rgba(0,0,0,.08);
+    margin-bottom:20px;
+}
+
+.stats-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:15px;
+    margin-bottom:20px;
+}
+
+.stat-card{
+    background:white;
+    padding:20px;
+    border-radius:12px;
+    text-align:center;
+    box-shadow:0 2px 10px rgba(0,0,0,.08);
+}
+
+.stat-card h4{margin:0;color:#666;}
+.stat-card h2{color:#1e3c72;margin-top:10px;}
+
+.form-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+    gap:15px;
+}
+
+.form-control{
+    width:100%;
+    padding:10px;
+    border:1px solid #ddd;
+    border-radius:8px;
+}
+
+.btn{
+    background:#1e3c72;
+    color:white;
+    border:none;
+    padding:10px 14px;
+    border-radius:8px;
+    cursor:pointer;
+}
+
+.btn:hover{background:#16305c;}
+
+.download-btn{
+    background:#10b981;
+    margin-bottom:15px;
+    display:inline-block;
+    text-decoration:none;
+    padding:10px 14px;
+    border-radius:8px;
+    color:white;
+}
+
+.badge{
+    padding:5px 10px;
+    border-radius:20px;
+    color:white;
+    font-size:12px;
+}
+
+.minor{background:#10b981;}
+.moderate{background:#f59e0b;}
+.major{background:#ef4444;}
+
+.action-btn{
+    padding:5px 10px;
+    border-radius:6px;
+    font-size:12px;
+    border:none;
+    cursor:pointer;
+    color:white;
+}
+
+.open-btn{background:#f59e0b;}
+.close-btn{background:#10b981;}
+
+table{width:100%;border-collapse:collapse;}
+th{background:#1e3c72;color:white;padding:12px;text-align:left;}
+td{padding:12px;border-bottom:1px solid #eee;}
+tbody tr:hover{background:#f9fafb;}
+
+.search-box{
+    width:100%;
+    padding:10px;
+    border:1px solid #ddd;
+    border-radius:8px;
+    margin-bottom:15px;
+}
+
+.filter-row{
+    display:flex;
+    gap:10px;
+    margin-bottom:15px;
+}
+
+</style>
+
+<div class="wrapper">
+
+<h2 class="page-title">🚨 Student Discipline Management</h2>
+
+<!-- FILTER -->
+<form method="GET" class="filter-row">
+    <select name="class_id" class="form-control">
+        <option value="">Filter by Class</option>
+        {% for c in students %}
+            <option value="{{ c.student_class.id }}">
+                {{ c.student_class.name }}
+            </option>
+        {% endfor %}
+    </select>
+
+    <button class="btn" type="submit">Filter</button>
+</form>
+
+<!-- STATS -->
+<div class="stats-grid">
+
+    <div class="stat-card">
+        <h4>Total Cases</h4><h2>{{ total_cases }}</h2>
+    </div>
+
+    <div class="stat-card">
+        <h4>Open Cases</h4><h2>{{ open_cases }}</h2>
+    </div>
+
+    <div class="stat-card">
+        <h4>Closed Cases</h4><h2>{{ closed_cases }}</h2>
+    </div>
+
+    <div class="stat-card">
+        <h4>Major Cases</h4><h2>{{ major_cases }}</h2>
+    </div>
+
+</div>
+
+<!-- ADD CASE -->
+<div class="card">
+<h3>Add Discipline Case</h3>
+
+<form method="POST">
+{% csrf_token %}
+
+<div class="form-grid">
+
+    <select name="student" class="form-control" required>
+        <option>Select Student</option>
+        {% for student in students %}
+        <option value="{{ student.id }}">
+            {{ student.name }} ({{ student.student_class.name }})
+        </option>
+        {% endfor %}
+    </select>
+
+    <input type="date" name="incident_date" class="form-control" required>
+
+    <input type="text" name="offence" class="form-control" placeholder="Offence" required>
+
+    <select name="severity" class="form-control">
+        <option>Minor</option>
+        <option>Moderate</option>
+        <option>Major</option>
+    </select>
+
+</div>
+
+<br>
+
+<textarea name="description" class="form-control" placeholder="Description"></textarea>
+<br>
+<textarea name="action_taken" class="form-control" placeholder="Action Taken"></textarea>
+
+<br>
+
+<label><input type="checkbox" name="parent_contacted"> Parent Contacted</label>
+<br>
+<label><input type="checkbox" name="follow_up_required"> Follow Up Required</label>
+
+<br><br>
+
+<button class="btn">Save Case</button>
+
+</form>
+</div>
+
+<!-- TREND -->
+<div class="card">
+<h3>📈 Monthly Discipline Trend</h3>
+<canvas id="disciplineTrendChart"></canvas>
+</div>
+
+<!-- RECORDS -->
+<div class="card">
+
+<h3>📋 Discipline Records</h3>
+
+<!-- DOWNLOAD BUTTON -->
+<a href="{% url 'discipline_pdf' %}?class_id={{ request.GET.class_id }}" class="download-btn">
+    📄 Download Discipline Report (PDF)
+</a>
+
+<input type="text" id="searchInput" class="search-box" placeholder="Search...">
+
+<table id="disciplineTable">
+
+<thead>
+<tr>
+<th>Date</th>
+<th>Student</th>
+<th>Class</th>
+<th>Offence</th>
+<th>Severity</th>
+<th>Status</th>
+<th>Action</th>
+</tr>
+</thead>
+
+<tbody>
+
+{% for record in records %}
+<tr>
+
+<td>{{ record.incident_date }}</td>
+
+<td>{{ record.student.name }}</td>
+
+<td>{{ record.student.student_class.name }}</td>
+
+<td>{{ record.offence }}</td>
+
+<td>
+<span class="badge {{ record.severity|lower }}">
+{{ record.severity }}
+</span>
+</td>
+
+<td>
+{% if record.status == "Open" %}
+    <span style="color:orange;font-weight:bold;">Open</span>
+{% else %}
+    <span style="color:green;font-weight:bold;">Closed</span>
+{% endif %}
+</td>
+
+<td>
+
+{% if record.status == "Open" %}
+
+<form method="POST" action="{% url 'update_discipline_status' record.id %}">
+    {% csrf_token %}
+    <input type="hidden" name="status" value="Closed">
+    <button class="action-btn close-btn">Close</button>
+</form>
+
+{% else %}
+
+<form method="POST" action="{% url 'update_discipline_status' record.id %}">
+    {% csrf_token %}
+    <input type="hidden" name="status" value="Open">
+    <button class="action-btn open-btn">Reopen</button>
+</form>
+
+{% endif %}
+
+</td>
+
+</tr>
+{% endfor %}
+
+</tbody>
+
+</table>
+
+</div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+new Chart(document.getElementById('disciplineTrendChart'), {
+    type:'line',
+    data:{
+        labels:[
+            {% for m in trend_months %}"{{ m }}",{% endfor %}
+        ],
+        datasets:[{
+            label:'Cases',
+            data:[{% for t in trend_totals %}{{ t }},{% endfor %}],
+            borderWidth:3
+        }]
+    }
+});
+
+document.getElementById("searchInput").addEventListener("keyup", function(){
+    let value = this.value.toLowerCase();
+    document.querySelectorAll("#disciplineTable tbody tr").forEach(row=>{
+        row.style.display = row.innerText.toLowerCase().includes(value) ? "" : "none";
+    });
+});
+</script>
+
+{% endblock %}

@@ -1,7 +1,238 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="section-card">
-    <h2>⚙️ System Settings</h2>
-    <p>This is a placeholder for the System Settings section.</p>
+
+<div class="container-fluid mt-3">
+
+    <!-- HEADER -->
+    <div class="ceo-header">
+        <h4>⚙️ System Settings Control Panel</h4>
+        <p>Configure global system rules + school billing</p>
+    </div>
+
+    <form method="POST">
+        {% csrf_token %}
+
+        <div class="settings-grid mt-3">
+
+            <!-- ================= GLOBAL SETTINGS ================= -->
+            <div class="section-card">
+                <h5>🏷 General Settings</h5>
+
+                <input name="system_name"
+                       value="{{ config.system_name|default:'' }}"
+                       class="form-control mb-2"
+                       placeholder="System Name">
+
+                <input name="currency"
+                       value="{{ config.currency|default:'' }}"
+                       class="form-control mb-2"
+                       placeholder="Default Currency (KES)">
+
+                <input name="academic_year"
+                       value="{{ config.academic_year|default:'' }}"
+                       class="form-control mb-2"
+                       placeholder="Academic Year">
+
+                <input name="term"
+                       value="{{ config.term|default:'' }}"
+                       class="form-control mb-2"
+                       placeholder="Term">
+
+                <input name="timezone"
+                       value="{{ config.timezone|default:'Africa/Nairobi' }}"
+                       class="form-control"
+                       placeholder="Timezone">
+            </div>
+
+            <!-- ================= ACCESS CONTROL ================= -->
+            <div class="section-card">
+                <h5>👥 Access Control</h5>
+
+                <label class="d-block mb-2">
+                    <input type="checkbox" name="registration_enabled"
+                           {% if config.registration_enabled %}checked{% endif %}>
+                    Enable Registration
+                </label>
+
+                <input name="default_role"
+                       value="{{ config.default_role|default:'' }}"
+                       class="form-control mb-2"
+                       placeholder="Default Role">
+
+                <input name="login_attempt_limit"
+                       value="{{ config.login_attempt_limit|default:5 }}"
+                       class="form-control"
+                       placeholder="Login Attempt Limit">
+            </div>
+
+            <!-- ================= SCHOOL RULES ================= -->
+            <div class="section-card">
+                <h5>🏫 School Rules</h5>
+
+                <input name="max_students_per_school"
+                       value="{{ config.max_students_per_school|default:0 }}"
+                       class="form-control mb-2"
+                       placeholder="Max Students Per School">
+
+                <input name="attendance_threshold"
+                       value="{{ config.attendance_threshold|default:75 }}"
+                       class="form-control"
+                       placeholder="Attendance Threshold %">
+            </div>
+
+            <!-- ================= FINANCE (GLOBAL DEFAULTS) ================= -->
+            <div class="section-card">
+                <h5>💰 Global Finance Defaults</h5>
+
+                <input name="subscription_price"
+                       value="{{ config.subscription_price|default:0 }}"
+                       class="form-control mb-2"
+                       placeholder="Default Subscription Price">
+
+                <input name="trial_days"
+                       value="{{ config.trial_days|default:14 }}"
+                       class="form-control"
+                       placeholder="Default Trial Days">
+            </div>
+
+            <!-- ================= REPORTING ================= -->
+            <div class="section-card">
+                <h5>📊 Reporting</h5>
+
+                <label class="d-block mb-2">
+                    <input type="checkbox" name="pdf_enabled"
+                           {% if config.pdf_enabled %}checked{% endif %}>
+                    Enable PDF Reports
+                </label>
+
+                <label class="d-block mb-2">
+                    <input type="checkbox" name="excel_enabled"
+                           {% if config.excel_enabled %}checked{% endif %}>
+                    Enable Excel Export
+                </label>
+            </div>
+
+        </div>
+
+        <!-- SAVE GLOBAL SETTINGS -->
+        <button type="submit" class="btn btn-success mt-3">
+            💾 Save Global Settings
+        </button>
+    </form>
+
+    <!-- ================= SCHOOL BILLING SECTION ================= -->
+    <hr>
+
+    <div class="ceo-header mt-4">
+        <h4>🏫 School Billing Configuration</h4>
+        <p>Set subscription fees per school</p>
+    </div>
+
+    <!-- SCHOOL SELECTOR -->
+    <div class="section-card mt-3">
+
+        <form method="get">
+            <label>Select School</label>
+            <select name="school" class="form-control" onchange="this.form.submit()">
+                <option value="">-- Choose School --</option>
+                {% for s in schools %}
+                    <option value="{{ s.id }}"
+                        {% if selected_school and selected_school.id == s.id %}selected{% endif %}>
+                        {{ s.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </form>
+
+    </div>
+
+    {% if billing %}
+
+    <form method="post">
+        {% csrf_token %}
+
+        <input type="hidden" name="school_id" value="{{ selected_school.id }}">
+
+        <div class="section-card mt-3">
+            <h5>💰 Billing for {{ selected_school.name }}</h5>
+
+            <input name="currency"
+                   value="{{ billing.currency }}"
+                   class="form-control mb-2"
+                   placeholder="Currency">
+
+            <input name="subscription_fee"
+                   value="{{ billing.subscription_fee }}"
+                   class="form-control mb-2"
+                   placeholder="Subscription Fee">
+
+            <input name="trial_days"
+                   value="{{ billing.trial_days }}"
+                   class="form-control mb-2"
+                   placeholder="Trial Days">
+
+            <input name="max_students"
+                   value="{{ billing.max_students }}"
+                   class="form-control mb-2"
+                   placeholder="Max Students">
+
+            <input name="attendance_threshold"
+                   value="{{ billing.attendance_threshold }}"
+                   class="form-control mb-2"
+                   placeholder="Attendance Threshold">
+
+            <label class="d-block">
+                <input type="checkbox" name="is_active"
+                       {% if billing.is_active %}checked{% endif %}>
+                Active Subscription
+            </label>
+
+            <button type="submit" class="btn btn-primary mt-2">
+                💾 Save School Billing
+            </button>
+        </div>
+
+    </form>
+
+    {% else %}
+
+    <div class="alert alert-info mt-3">
+        Select a school to configure billing settings
+    </div>
+
+    {% endif %}
+
 </div>
+
+<style>
+
+.ceo-header{
+    background:linear-gradient(135deg,#185a9d,#43cea2);
+    color:white;
+    padding:15px;
+    border-radius:12px;
+    margin-bottom:10px;
+}
+
+.settings-grid{
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:15px;
+}
+
+.section-card{
+    background:#fff;
+    padding:15px;
+    border-radius:12px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.08);
+}
+
+@media(max-width:768px){
+    .settings-grid{
+        grid-template-columns:1fr;
+    }
+}
+
+</style>
+
 {% endblock %}
