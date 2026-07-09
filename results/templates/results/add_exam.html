@@ -4,22 +4,78 @@
 
 <div class="container mt-5">
 
-    <h2>Add Exam</h2>
+    <div class="card shadow-lg border-0">
 
-    {% if form.errors %}
-        <div style="background:#f87171;color:white;padding:10px;border-radius:6px;">
-            {{ form.errors }}
+        <div class="card-header bg-primary text-white">
+            <h3 class="mb-0">Add New Exam</h3>
         </div>
-    {% endif %}
 
-    <form method="post">
-        {% csrf_token %}
-        {{ form.as_p }}
+        <div class="card-body">
 
-        <button type="submit" class="btn btn-primary">
-            Save Exam
-        </button>
-    </form>
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger">
+                    {% for error in form.non_field_errors %}
+                        <div>{{ error }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="post">
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">
+                        Exam Name
+                    </label>
+                    {{ form.name }}
+                    {% if form.name.errors %}
+                        <div class="text-danger small">
+                            {{ form.name.errors }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">
+                        Term
+                    </label>
+                    {{ form.term }}
+                    {% if form.term.errors %}
+                        <div class="text-danger small">
+                            {{ form.term.errors }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">
+                        Year
+                    </label>
+                    {{ form.year }}
+                    {% if form.year.errors %}
+                        <div class="text-danger small">
+                            {{ form.year.errors }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="d-flex justify-content-between">
+
+                    <a href="{% url 'exam_list' %}" class="btn btn-secondary">
+                        Cancel
+                    </a>
+
+                    <button type="submit" class="btn btn-primary">
+                        Save Exam
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
 
 </div>
 

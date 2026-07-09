@@ -83,10 +83,6 @@ td{
     border:none;
 }
 
-.filter-bar button:hover{
-    opacity:0.9;
-}
-
 .download-btn{
     background:#1e3c72;
     color:white;
@@ -95,13 +91,6 @@ td{
     text-decoration:none;
     font-weight:600;
 }
-
-.download-btn:hover{
-    background:#162d55;
-    color:white;
-}
-
-/* ================= EMPTY ================= */
 
 .empty-box{
     text-align:center;
@@ -113,80 +102,60 @@ td{
 
 <div style="padding:20px;">
 
-    <!-- ================= HEADER ================= -->
-
+    <!-- HEADER -->
     <div class="ledger-header">
-
         <h2>📒 Master Finance Ledger</h2>
-
-        <p>
-            Complete school financial transaction history
-            (Invoices + Payments)
-        </p>
-
+        <p>Complete school financial transaction history (Invoices + Payments)</p>
     </div>
 
-    <!-- ================= FILTER + DOWNLOAD ================= -->
-
+    <!-- FILTERS -->
     <div class="filter-bar">
 
         <form method="GET">
 
+            <!-- STUDENT FILTER -->
             <select name="student">
 
-                <option value="">
-                    👨‍🎓 All Students
-                </option>
+                <option value="">👨‍🎓 All Students</option>
 
                 {% for s in students %}
-
                     <option value="{{ s.id }}"
-                        {% if selected_student == s.id|stringformat:"s" %}
-                            selected
-                        {% endif %}
-                    >
+                        {% if selected_student == s.id|stringformat:"s" %}selected{% endif %}>
                         {{ s.name }}
                         {% if s.student_class %}
                             - {{ s.student_class.name }}
                         {% endif %}
                     </option>
-
                 {% endfor %}
 
             </select>
 
-            <button type="submit">
-                🔍 Filter
-            </button>
+            <!-- TERM FILTER (NEW) -->
+            <select name="term">
+
+                <option value="">📚 All Terms</option>
+
+                <option value="Term 1" {% if selected_term == "Term 1" %}selected{% endif %}>Term 1</option>
+                <option value="Term 2" {% if selected_term == "Term 2" %}selected{% endif %}>Term 2</option>
+                <option value="Term 3" {% if selected_term == "Term 3" %}selected{% endif %}>Term 3</option>
+
+            </select>
+
+            <button type="submit">🔍 Filter</button>
 
         </form>
 
-        <!-- ================= SAFE PDF LINK ================= -->
+        <!-- PDF DOWNLOAD (RESPECT FILTERS) -->
+        <a class="download-btn"
+           href="?student={{ selected_student }}&term={{ selected_term }}&export=pdf">
 
-        {% if selected_student %}
+           ⬇ Download PDF
 
-            <a class="download-btn"
-               href="?student={{ selected_student }}&export=pdf">
-
-               ⬇ Download PDF
-
-            </a>
-
-        {% else %}
-
-            <a class="download-btn"
-               href="?export=pdf">
-
-               ⬇ Download PDF
-
-            </a>
-
-        {% endif %}
+        </a>
 
     </div>
 
-    <!-- ================= TABLE ================= -->
-
+    <!-- TABLE -->
     <div class="card">
 
         {% if ledger %}
@@ -196,16 +165,16 @@ td{
             <table>
 
                 <thead>
-
                     <tr>
                         <th>Date</th>
                         <th>Student</th>
+                        <th>Gender</th>   <!-- NEW -->
+                        <th>Term</th>     <!-- NEW -->
                         <th>Type</th>
                         <th>Description</th>
                         <th>Method</th>
                         <th>Amount</th>
                     </tr>
-
                 </thead>
 
                 <tbody>
@@ -214,45 +183,27 @@ td{
 
                     <tr>
 
-                        <td>
-                            {{ l.date }}
-                        </td>
+                        <td>{{ l.date }}</td>
+
+                        <td>{{ l.student }}</td>
+
+                        <td>{{ l.gender }}</td>   <!-- NEW -->
+
+                        <td>{{ l.term }}</td>     <!-- NEW -->
 
                         <td>
-                            {{ l.student }}
-                        </td>
-
-                        <td>
-
                             {% if l.type == "INVOICE" %}
-
-                                <span class="badge-invoice">
-                                    Invoice
-                                </span>
-
+                                <span class="badge-invoice">Invoice</span>
                             {% else %}
-
-                                <span class="badge-payment">
-                                    Payment
-                                </span>
-
+                                <span class="badge-payment">Payment</span>
                             {% endif %}
-
                         </td>
 
-                        <td>
-                            {{ l.description }}
-                        </td>
+                        <td>{{ l.description }}</td>
 
-                        <td>
-                            {{ l.method }}
-                        </td>
+                        <td>{{ l.method }}</td>
 
-                        <td>
-                            <strong>
-                                KES {{ l.amount }}
-                            </strong>
-                        </td>
+                        <td><strong>KES {{ l.amount }}</strong></td>
 
                     </tr>
 
@@ -267,13 +218,8 @@ td{
         {% else %}
 
         <div class="empty-box">
-
             <h4>No Ledger Records Found</h4>
-
-            <p>
-                No payments or invoices available.
-            </p>
-
+            <p>No payments or invoices available.</p>
         </div>
 
         {% endif %}

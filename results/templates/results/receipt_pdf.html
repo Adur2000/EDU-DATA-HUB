@@ -29,7 +29,7 @@
     white-space:nowrap;
 }
 
-/* ================= HEADER (UPDATED) ================= */
+/* ================= HEADER ================= */
 .receipt-header{
     background:#4e54c8;
     color:white;
@@ -38,14 +38,12 @@
     width:100%;
 }
 
-/* LEFT LOGO */
 .header-left{
     display:table-cell;
     width:90px;
     vertical-align:middle;
 }
 
-/* CENTER TEXT */
 .header-center{
     display:table-cell;
     vertical-align:middle;
@@ -53,7 +51,6 @@
     padding-left:15px;
 }
 
-/* LOGO STYLE */
 .school-logo{
     width:70px;
     height:70px;
@@ -63,21 +60,18 @@
     padding:4px;
 }
 
-/* SCHOOL NAME */
 .school-name{
     font-size:18px;
     font-weight:bold;
     margin:0;
 }
 
-/* LOCATION */
 .school-location{
     font-size:12px;
     margin:2px 0 0 0;
     opacity:0.9;
 }
 
-/* TITLE */
 .receipt-title{
     text-align:center;
     padding:10px;
@@ -85,7 +79,7 @@
     font-weight:bold;
 }
 
-/* INFO */
+/* ================= INFO ================= */
 .info{
     padding:20px;
 }
@@ -151,7 +145,7 @@ td{
 
     <div class="watermark">{{ school.name }}</div>
 
-    <!-- ================= HEADER (LOGO LEFT) ================= -->
+    <!-- HEADER -->
     <div class="receipt-header">
 
         <div class="header-left">
@@ -172,12 +166,42 @@ td{
         FEE PAYMENT RECEIPT
     </div>
 
-    <!-- INFO -->
+    <!-- ================= INFO (UPDATED) ================= -->
     <div class="info">
-        <div class="info-row">Student: {{ student.name }}</div>
-        <div class="info-row">Class: {{ student.student_class.name }}</div>
-        <div class="info-row">Student ID: {{ student.student_id }}</div>
-        <div class="info-row">Date: {{ fee.date_paid }}</div>
+
+        <div class="info-row">
+            Student: {{ student.name }}
+        </div>
+
+        <!-- GENDER -->
+        <div class="info-row">
+            Gender:
+            {% if student.gender == "Male" %}
+                👦 Male
+            {% elif student.gender == "Female" %}
+                👧 Female
+            {% else %}
+                -
+            {% endif %}
+        </div>
+
+        <div class="info-row">
+            Class: {{ student.student_class.name|default:"-" }}
+        </div>
+
+        <!-- TERM -->
+        <div class="info-row">
+            Term: {{ fee.term|default:"Term 1" }}
+        </div>
+
+        <div class="info-row">
+            Student ID: {{ student.student_id }}
+        </div>
+
+        <div class="info-row">
+            Date: {{ fee.date_paid }}
+        </div>
+
     </div>
 
     <!-- TABLE -->

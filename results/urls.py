@@ -3,6 +3,7 @@ from django.contrib.auth import views as auth_views
 from . import views
 from django.conf import settings
 from django.conf.urls.static import static
+from .analytics import analytics_dashboard
 
 urlpatterns = [
 
@@ -128,6 +129,7 @@ urlpatterns = [
     path("store/", views.store_dashboard, name="store_dashboard"),
     path("store/export/pdf/", views.export_store_pdf, name="export_store_pdf"),
     path("store/add/", views.add_store_item, name="add_store_item"),
+    path("tuition/", include("results.tuition_urls")),
     path(
     "tuition/",
     include("results.tuition_urls")),
@@ -198,6 +200,8 @@ urlpatterns = [
     path("results/approvals/", views.approval_dashboard, name="approval_dashboard"),
     path("add-purchase/", views.add_purchase, name="add_purchase"),
     path("add-consumption/", views.add_consumption, name="add_consumption"),
+    path('analytics/', analytics_dashboard, name='analytics_dashboard'),
+
 
     
     path(
@@ -225,6 +229,7 @@ urlpatterns = [
     "ceo/school/<int:school_id>/results/upload/",
     views.add_result,
     name="upload_results"),
+    
 
   
     

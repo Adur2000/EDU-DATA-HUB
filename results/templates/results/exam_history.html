@@ -1,92 +1,254 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <title>Exam Results</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 20px; }
-        h2 { color: #185a9d; margin-bottom: 15px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-        th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
-        th { background: #2b6cb0; color: white; }
-        tr:nth-child(even) { background: #f7fafc; }
-        .filter-form { margin-bottom: 15px; }
-        .filter-form input, .filter-form select { padding: 6px; margin-right: 8px; }
-        .filter-form button { padding: 6px 12px; background: #2b6cb0; color: white; border: none; border-radius: 4px; }
-    </style>
-</head>
-<body>
-    <h2>Exam Results</h2>
+{% extends "base.html" %}
 
-    <!-- Search & Filter Form -->
-    <form method="get" class="filter-form">
-        <input type="text" name="student_name" placeholder="Search by Student Name" value="{{ student_name }}">
-        <input type="text" name="class_id" placeholder="Filter by Class ID" value="{{ class_id }}">
-        <input type="text" name="exam_name" placeholder="Filter by Exam Name" value="{{ exam_name }}">
+{% block content %}
 
-        {% if request.user.role == "ceo" or request.user.is_superuser %}
-        <select name="school_id">
-            <option value="">Filter by School</option>
-            {% for school in schools %}
-            <option value="{{ school.id }}" {% if school.id|stringformat:"s" == school_id %}selected{% endif %}>
+<style>
+body{
+    background:#f4f6f9;
+}
+
+.container{
+    max-width:1400px;
+    margin:30px auto;
+    background:white;
+    padding:25px;
+    border-radius:12px;
+    box-shadow:0 4px 15px rgba(0,0,0,.08);
+}
+
+h2{
+    color:#185a9d;
+    margin-bottom:20px;
+}
+
+.filter-form{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    margin-bottom:20px;
+}
+
+.filter-form input,
+.filter-form select{
+    padding:10px;
+    border:1px solid #ccc;
+    border-radius:6px;
+    min-width:180px;
+}
+
+.filter-form button{
+    padding:10px 20px;
+    background:#185a9d;
+    color:white;
+    border:none;
+    border-radius:6px;
+    cursor:pointer;
+}
+
+.filter-form button:hover{
+    background:#15487d;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+th{
+    background:#185a9d;
+    color:white;
+    padding:12px;
+}
+
+td{
+    padding:10px;
+    border-bottom:1px solid #ddd;
+    text-align:center;
+}
+
+tr:nth-child(even){
+    background:#f8fafc;
+}
+
+.back-btn{
+    display:inline-block;
+    margin-top:20px;
+    padding:10px 20px;
+    background:gray;
+    color:white;
+    text-decoration:none;
+    border-radius:6px;
+}
+</style>
+
+<div class="container">
+
+<h2>Exam History</h2>
+
+<form method="get" class="filter-form">
+
+    <input
+        type="text"
+        name="student_name"
+        placeholder="Student Name"
+        value="{{ student_name }}"
+    >
+
+    <select name="class_id">
+
+    <option value="">All Classes</option>
+
+    {% for class in classes %}
+        <option
+            value="{{ class.id }}"
+            {% if class.id|stringformat:"s" == class_id %}selected{% endif %}
+        >
+            {{ class.name }}
+        </option>
+    {% endfor %}
+
+</select>
+    
+
+    <input
+        type="text"
+        name="exam_name"
+        placeholder="Exam Name"
+        value="{{ exam_name }}"
+    >
+
+    <!-- NEW TERM FILTER -->
+    <select name="term_id">
+        <option value="">All Terms</option>
+
+        {% for term in terms %}
+            <option
+                value="{{ term.id }}"
+                {% if term.id|stringformat:"s" == term_id %}selected{% endif %}
+            >
+                {{ term.name }}
+            </option>
+        {% endfor %}
+    </select>
+
+    {% if request.user.role == "ceo" or request.user.is_superuser %}
+    <select name="school_id">
+
+        <option value="">All Schools</option>
+
+        {% for school in schools %}
+            <option
+                value="{{ school.id }}"
+                {% if school.id|stringformat:"s" == school_id %}selected{% endif %}
+            >
                 {{ school.name }}
             </option>
-            {% endfor %}
-        </select>
-        {% endif %}
+        {% endfor %}
 
-        <button type="submit">Apply</button>
-    </form>
+    </select>
+    {% endif %}
 
-    <!-- Results Table -->
-    <table>
-        <thead>
-            <tr>
-                <th>Student</th>
-                {% if request.user.role == "ceo" or request.user.is_superuser %}
-                <th>School</th>
-                {% endif %}
-                <th>Class</th>
-                <th>Subject</th>
-                <th>Marks</th>
-                <th>Exam</th>
-                <th>Date</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for r in exam_results %}
-            <tr>
-                <td>{{ r.student.name }}</td>
-                {% if request.user.role == "ceo" or request.user.is_superuser %}
-                <td>{{ r.student.school.name }}</td>
-                {% endif %}
-                <td>{{ r.student.student_class.name }}</td>
-                <td>{{ r.subject.name }}</td>
-                <td>{{ r.marks }}</td>
-                <td>{{ r.exam.name }}</td>
-                <td>{{ r.exam_date }}</td>
-            </tr>
-            {% empty %}
-            <tr>
-                <td colspan="7">No exam results found.</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <button type="submit">
+        Filter
+    </button>
 
-    <!-- Back Button -->
-    <div style="margin-top:20px;">
-        {% if request.user.role == "ceo" or request.user.is_superuser %}
-            <a href="{% url 'dashboard' %}" 
-               style="background:gray; color:white; padding:6px 12px; text-decoration:none; border-radius:4px;">
-               ← Back to CEO Dashboard
-            </a>
-        {% else %}
-            <a href="{% url 'school_admin_dashboard' %}" 
-               style="background:gray; color:white; padding:6px 12px; text-decoration:none; border-radius:4px;">
-               ← Back to School Admin Dashboard
-            </a>
-        {% endif %}
-    </div>
-</body>
-</html>
+</form>
+
+<table>
+
+<thead>
+
+<tr>
+
+    <th>Student</th>
+
+    {% if request.user.role == "ceo" or request.user.is_superuser %}
+        <th>School</th>
+    {% endif %}
+
+    <th>Class</th>
+
+    <th>Subject</th>
+
+    <th>Marks</th>
+
+    <th>Exam</th>
+
+    <!-- NEW -->
+    <th>Term</th>
+
+    <th>Year</th>
+
+    <th>Date</th>
+
+</tr>
+
+</thead>
+
+<tbody>
+
+{% for r in exam_results %}
+
+<tr>
+
+    <td>{{ r.student.name }}</td>
+
+    {% if request.user.role == "ceo" or request.user.is_superuser %}
+        <td>{{ r.student.school.name }}</td>
+    {% endif %}
+
+    <td>{{ r.student.student_class.name }}</td>
+
+    <td>{{ r.subject.name }}</td>
+
+    <td>{{ r.marks }}</td>
+
+    <td>{{ r.exam.name }}</td>
+
+    <td>
+        {{ r.exam.term.name }}
+    </td>
+
+    <td>
+        {{ r.exam.year }}
+    </td>
+
+    <td>{{ r.exam_date }}</td>
+
+</tr>
+
+{% empty %}
+
+<tr>
+
+    {% if request.user.role == "ceo" or request.user.is_superuser %}
+        <td colspan="9">
+            No exam results found.
+        </td>
+    {% else %}
+        <td colspan="8">
+            No exam results found.
+        </td>
+    {% endif %}
+
+</tr>
+
+{% endfor %}
+
+</tbody>
+
+</table>
+
+{% if request.user.role == "ceo" or request.user.is_superuser %}
+    <a href="{% url 'dashboard' %}" class="back-btn">
+        ← Back to CEO Dashboard
+    </a>
+{% else %}
+    <a href="{% url 'school_admin_dashboard' %}" class="back-btn">
+        ← Back to School Admin Dashboard
+    </a>
+{% endif %}
+
+</div>
+
+{% endblock %}

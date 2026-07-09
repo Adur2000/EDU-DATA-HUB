@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2>Assign Teacher to Tuition Class</h2>
+
+<form method="POST">
+    {% csrf_token %}
+
+    <div>
+        <label>Teacher</label>
+        {{ form.teacher }}
+    </div>
+
+    <div>
+        <label>School</label>
+        {{ form.school }}
+    </div>
+
+    <div>
+        <label>Programme</label>
+        {{ form.programme }}
+    </div>
+
+    <div>
+        <label>Session</label>
+        {{ form.session }}
+    </div>
+
+    <div>
+        <label>Department</label>
+        {{ form.department }}
+    </div>
+
+    <div>
+        <label>Option</label>
+        {{ form.option }}
+    </div>
+
+    <div>
+        <label>Semester</label>
+        {{ form.semester }}
+    </div>
+
+    <div>
+        <label>Subject</label>
+        {{ form.subject }}
+    </div>
+
+    <div>
+        <label>Term</label>
+        {{ form.term }}
+    </div>
+
+    <div>
+        <label>Date</label>
+        {{ form.date }}
+    </div>
+
+    <div>
+        <label>Time</label>
+        {{ form.time }}
+    </div>
+
+    <div>
+        <label>Platform</label>
+        {{ form.platform }}
+    </div>
+
+    <div>
+        <label>Meeting Link</label>
+        {{ form.meeting_link }}
+    </div>
+
+    <button type="submit">Assign Teacher</button>
+</form>
+
+{% endblock %}

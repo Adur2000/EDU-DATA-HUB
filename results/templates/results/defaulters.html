@@ -485,17 +485,19 @@ canvas{
             <table>
 
                 <thead>
-                    <tr>
-                        <th>Admission No</th>
-                        <th>Student Name</th>
-                        <th>Class</th>
-                        <th>Total Due</th>
-                        <th>Total Paid</th>
-                        <th>Balance</th>
-                        <th>Status</th>
-                        <th>Statement</th>
-                    </tr>
-                </thead>
+    <tr>
+        <th>Admission No</th>
+        <th>Student Name</th>
+        <th>Gender</th>
+        <th>Class</th>
+        <th>Term</th>
+        <th>Total Due</th>
+        <th>Total Paid</th>
+        <th>Balance</th>
+        <th>Status</th>
+        <th>Statement</th>
+    </tr>
+</thead>
 
                 <tbody>
 
@@ -503,59 +505,35 @@ canvas{
 
                     <tr>
 
-                        <td>{{ student.student_id }}</td>
+    <td>{{ student.student_id }}</td>
+    <td>{{ student.name }}</td>
+    <td>{{ student.gender|default:"-" }}</td>
+    <td>{{ student.student_class.name|default:"-" }}</td>
 
-                        <td>{{ student.name }}</td>
+    <!-- TERM -->
+    <td>{{ student.term|default:"Term 1" }}</td>
 
-                        <td>
-                            {{ student.student_class.name|default:"-" }}
-                        </td>
+    <td>KES {{ student.fee_due_calc|floatformat:2 }}</td>
+    <td>KES {{ student.fee_paid_calc|floatformat:2 }}</td>
+    <td>KES {{ student.balance_value|floatformat:2 }}</td>
 
-                        <td>
-                            KES {{ student.fee_due_calc|floatformat:2 }}
-                        </td>
+    <td>
+        {% if student.status_calc == "Cleared" %}
+            <span class="badge badge-success">Cleared</span>
+        {% elif student.status_calc == "Partial" %}
+            <span class="badge badge-warning">Partial</span>
+        {% else %}
+            <span class="badge badge-danger">Pending</span>
+        {% endif %}
+    </td>
 
-                        <td>
-                            KES {{ student.fee_paid_calc|floatformat:2 }}
-                        </td>
+    <td>
+        <a href="{% url 'student_statement' student.id %}" class="btn btn-primary">
+            View
+        </a>
+    </td>
 
-                        <td>
-                            KES {{ student.balance_value|floatformat:2 }}
-                        </td>
-
-                        <td>
-
-                            {% if student.status_calc == "Cleared" %}
-                                <span class="badge badge-success">
-                                    Cleared
-                                </span>
-
-                            {% elif student.status_calc == "Partial" %}
-                                <span class="badge badge-warning">
-                                    Partial
-                                </span>
-
-                            {% else %}
-                                <span class="badge badge-danger">
-                                    Pending
-                                </span>
-
-                            {% endif %}
-
-                        </td>
-
-                        <td>
-
-                            <a href="{% url 'student_statement' student.id %}"
-                               class="btn btn-primary">
-
-                                📄 View Statement
-
-                            </a>
-
-                        </td>
-
-                    </tr>
+</tr>
 
                     {% empty %}
 
@@ -603,65 +581,66 @@ canvas{
 
             <table>
 
-                <thead>
-                    <tr>
-                        <th>Student</th>
-                        <th>Class</th>
-                        <th>Total Due</th>
-                        <th>Total Paid</th>
-                        <th>Balance</th>
-                        <th>Status</th>
-                        <th>Statement</th>
-                    </tr>
-                </thead>
+               <thead>
+    <tr>
+        <th>Student</th>
+        <th>Gender</th>
+        <th>Class</th>
+        <th>Term</th>
+        <th>Total Due</th>
+        <th>Total Paid</th>
+        <th>Balance</th>
+        <th>Status</th>
+        <th>Statement</th>
+    </tr>
+</thead>
 
-                <tbody>
+<tbody>
 
-                    {% for s in all_students %}
+{% for s in all_students %}
 
-                    <tr>
+<tr>
 
-                        <td>{{ s.name }}</td>
+    <td>{{ s.name }}</td>
 
-                        <td>{{ s.student_class.name }}</td>
+    <td>{{ s.gender|default:"-" }}</td>
 
-                        <!-- ✅ FIXED: matches statement calculation -->
-                        <td>KES {{ s.fee_due_calc|floatformat:2 }}</td>
+    <td>{{ s.student_class.name }}</td>
 
-                        <td>KES {{ s.total_paid }}</td>
+    <!-- TERM ADDED -->
+    <td>{{ s.term|default:"Term 1" }}</td>
 
-                        <td><strong>KES {{ s.balance }}</strong></td>
+    <td>KES {{ s.fee_due_calc|floatformat:2 }}</td>
 
-                        <td>
+    <td>KES {{ s.fee_paid_calc|default:0 }}</td>
 
-                            {% if s.balance <= 0 %}
-                                <span class="badge badge-success">Cleared</span>
+    <td><strong>KES {{ s.balance_value|floatformat:2 }}</strong></td>
 
-                            {% elif s.total_paid > 0 %}
-                                <span class="badge badge-warning">Partial</span>
+    <td>
 
-                            {% else %}
-                                <span class="badge badge-danger">Pending</span>
+        {% if s.balance_value <= 0 %}
+            <span class="badge badge-success">Cleared</span>
 
-                            {% endif %}
+        {% elif s.fee_paid_calc > 0 %}
+            <span class="badge badge-warning">Partial</span>
 
-                        </td>
+        {% else %}
+            <span class="badge badge-danger">Pending</span>
+        {% endif %}
 
-                        <td>
+    </td>
 
-                            <a href="{% url 'student_statement' s.id %}"
-                               class="btn btn-primary">
-                                View
-                            </a>
+    <td>
+        <a href="{% url 'student_statement' s.id %}" class="btn btn-primary">
+            View
+        </a>
+    </td>
 
-                        </td>
+</tr>
 
-                    </tr>
+{% endfor %}
 
-                    {% endfor %}
-
-                </tbody>
-
+</tbody>
             </table>
 
         </div>

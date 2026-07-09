@@ -2,172 +2,271 @@
 {% load static %}
 
 {% block content %}
+
 <style>
-    body {
-        background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)),
-                    url("{% static 'images/teacher_typing.jpg' %}") no-repeat center center fixed;
-        background-size: cover;
-        font-family: 'Segoe UI', sans-serif;
-        color: white;
-    }
+body{
+    background:linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,.6)),
+    url("{% static 'images/teacher_typing.jpg' %}") no-repeat center center fixed;
+    background-size:cover;
+    font-family:'Segoe UI',sans-serif;
+}
 
-    .container {
-        max-width: 900px;
-        margin: auto;
-    }
+.container{
+    max-width:950px;
+    margin:auto;
+}
 
-    /* GLASS CARD */
-    .card {
-        margin-top: 40px;
-        border-radius: 18px;
-        background: rgba(255, 255, 255, 0.08);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
-        border: 1px solid rgba(255,255,255,0.2);
-        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-        padding: 15px;
-    }
+.card{
+    margin-top:40px;
+    border-radius:20px;
+    background:rgba(255,255,255,.08);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.15);
+    box-shadow:0 10px 35px rgba(0,0,0,.35);
+    overflow:hidden;
+}
 
-    /* HEADER */
-    .card-header {
-        background: transparent;
-        border-bottom: 1px solid rgba(255,255,255,0.2);
-        text-align: center;
-        font-size: 1.5rem;
-        font-weight: 700;
-        padding: 20px;
-        letter-spacing: 0.5px;
-    }
+.card-header{
+    text-align:center;
+    padding:20px;
+    font-size:1.6rem;
+    font-weight:700;
+    color:white;
+    border-bottom:1px solid rgba(255,255,255,.15);
+}
 
-    /* TEACHER INFO */
-    .teacher-box {
-        display: flex;
-        align-items: center;
-        gap: 15px;
-        background: rgba(255,255,255,0.1);
-        padding: 12px 15px;
-        border-radius: 12px;
-        margin-bottom: 25px;
-    }
+.card-body{
+    padding:25px;
+}
 
-    .teacher-img {
-        width: 55px;
-        height: 55px;
-        border-radius: 50%;
-        object-fit: cover;
-        border: 2px solid white;
-    }
+.teacher-box{
+    display:flex;
+    align-items:center;
+    gap:15px;
+    padding:15px;
+    border-radius:12px;
+    background:rgba(255,255,255,.08);
+    margin-bottom:25px;
+    color:white;
+}
 
-    /* FORM */
-    label {
-        font-weight: 500;
-        margin-bottom: 5px;
-    }
+.teacher-img{
+    width:60px;
+    height:60px;
+    border-radius:50%;
+    object-fit:cover;
+    border:2px solid white;
+}
 
-    input, select {
-        width: 100%;
-        padding: 10px;
-        border-radius: 8px;
-        border: none;
-        outline: none;
-        background: rgba(255,255,255,0.9);
-        color: #333;
-    }
+.form-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+    gap:20px;
+}
 
-    input:focus, select:focus {
-        box-shadow: 0 0 0 2px #6366f1;
-    }
+.form-group{
+    display:flex;
+    flex-direction:column;
+}
 
-    .form-group {
-        margin-bottom: 18px;
-    }
+.form-group label{
+    color:white;
+    margin-bottom:6px;
+    font-weight:600;
+}
 
-    /* GRID */
-    .form-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 20px;
-    }
+.form-group select,
+.form-group input{
+    width:100%;
+    padding:12px;
+    border:none;
+    border-radius:10px;
+    background:white;
+    color:#111827;
+}
 
-    /* BUTTON */
-    .btn-save {
-        margin-top: 20px;
-        width: 100%;
-        padding: 12px;
-        border-radius: 10px;
-        border: none;
-        font-weight: 600;
-        background: linear-gradient(135deg, #6366f1, #3b82f6);
-        color: white;
-        transition: 0.3s;
-    }
+.form-group select:focus,
+.form-group input:focus{
+    outline:none;
+    box-shadow:0 0 0 3px rgba(99,102,241,.3);
+}
 
-    .btn-save:hover {
-        transform: translateY(-2px);
-        opacity: 0.9;
+.alert{
+    padding:12px;
+    border-radius:8px;
+    margin-bottom:15px;
+}
+
+.alert-danger{
+    background:#fee2e2;
+    color:#991b1b;
+}
+
+.alert-success{
+    background:#dcfce7;
+    color:#166534;
+}
+
+.btn-save{
+    width:100%;
+    margin-top:25px;
+    border:none;
+    padding:14px;
+    border-radius:12px;
+    font-size:16px;
+    font-weight:700;
+    color:white;
+    background:linear-gradient(135deg,#4f46e5,#3b82f6);
+    cursor:pointer;
+    transition:.3s;
+}
+
+.btn-save:hover{
+    transform:translateY(-2px);
+}
+
+.help-text{
+    color:#e5e7eb;
+    font-size:12px;
+    margin-top:5px;
+}
+
+.required{
+    color:#fca5a5;
+}
+
+.errorlist{
+    list-style:none;
+    padding:0;
+    margin-top:5px;
+    color:#fecaca;
+    font-size:13px;
+}
+
+@media(max-width:768px){
+    .form-grid{
+        grid-template-columns:1fr;
     }
+}
 </style>
 
 <div class="container">
 
     <div class="card">
 
-        <!-- HEADER -->
         <div class="card-header">
             ➕ Add Student Result
         </div>
 
         <div class="card-body">
 
-            <!-- TEACHER INFO -->
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-{{ message.tags }}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+
             <div class="teacher-box">
-                <img src="{% static 'images/teacher.jpg' %}" class="teacher-img">
+
+                <img src="{% static 'images/teacher.jpg' %}"
+                     class="teacher-img"
+                     alt="Teacher">
+
                 <div>
-                    <strong>👩‍🏫 {{ teacher.user.get_full_name }}</strong><br>
-                    <small class="text-light">student result</small>
+                    <strong>
+                        👩‍🏫
+                        {% if teacher %}
+                            {{ teacher.user.get_full_name }}
+                        {% else %}
+                            School Administrator
+                        {% endif %}
+                    </strong>
+                    <br>
+                    <small>Student Result Entry</small>
                 </div>
+
             </div>
 
-            <!-- FORM -->
             <form method="post">
+
                 {% csrf_token %}
 
                 <div class="form-grid">
 
                     <div class="form-group">
-                        <label>👩‍🎓 Student</label>
+                        <label>
+                            👩‍🎓 Student
+                            <span class="required">*</span>
+                        </label>
                         {{ form.student }}
+                        {{ form.student.errors }}
                     </div>
 
                     <div class="form-group">
-                        <label>📘 Subject</label>
+                        <label>
+                            📘 Subject
+                            <span class="required">*</span>
+                        </label>
                         {{ form.subject }}
+                        {{ form.subject.errors }}
                     </div>
 
                     <div class="form-group">
-                        <label>📝 Marks</label>
-                        {{ form.marks }}
+                        <label>
+                            📚 Term
+                            <span class="required">*</span>
+                        </label>
+                        {{ form.term }}
+                        {{ form.term.errors }}
+
+                        <small class="help-text">
+                            Select the term for this result.
+                        </small>
                     </div>
 
                     <div class="form-group">
-                        <label>📅 Exam Date</label>
-                        {{ form.exam_date }}
-                    </div>
-
-                    <div class="form-group">
-                        <label>📊 Exam Type</label>
+                        <label>
+                            📊 Exam
+                            <span class="required">*</span>
+                        </label>
                         {{ form.exam }}
+                        {{ form.exam.errors }}
+
+                        <small class="help-text">
+                            Choose an exam that belongs to the selected term.
+                        </small>
+                    </div>
+
+                    <div class="form-group">
+                        <label>
+                            📝 Marks
+                            <span class="required">*</span>
+                        </label>
+                        {{ form.marks }}
+                        {{ form.marks.errors }}
+                    </div>
+
+                    <div class="form-group">
+                        <label>
+                            📅 Exam Date
+                        </label>
+                        {{ form.exam_date }}
+                        {{ form.exam_date.errors }}
                     </div>
 
                 </div>
 
-                <!-- BUTTON -->
                 <button type="submit" class="btn-save">
                     💾 Save Result
                 </button>
 
             </form>
+
         </div>
+
     </div>
 
 </div>

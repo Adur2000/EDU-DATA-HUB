@@ -20,6 +20,7 @@ from .models import (
     Result,
     Subject,
     School,
+    Term,
     Fee,
     AuditLog,
     Election,
@@ -87,7 +88,7 @@ from .models import DisciplineRecord
 from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login, logout
 from django.contrib import messages
-from django.contrib.auth.models import User
+
 
 from .models import SchoolSubscription
 
@@ -227,16 +228,43 @@ def register_view(request):
 # ---------------- STUDENTS CRUD ----------------
 @login_required
 def student_list(request):
-    # Debug prints to trace what’s happening
+
     print("Logged in user:", request.user.username)
     print("User school:", request.user.school)
 
-    students = Student.objects.filter(school=request.user.school)
+    students = Student.objects.filter(
+        school=request.user.school
+    )
+
+    # Gender Filter
+    gender = request.GET.get("gender")
+
+    if gender:
+        students = students.filter(gender=gender)
+
     print("Number of students found:", students.count())
 
-    return render(request, "results/student_list.html", {"students": students})
+    # Gender Statistics
+    male_count = Student.objects.filter(
+        school=request.user.school,
+        gender="Male"
+    ).count()
 
+    female_count = Student.objects.filter(
+        school=request.user.school,
+        gender="Female"
+    ).count()
 
+    return render(
+        request,
+        "results/student_list.html",
+        {
+            "students": students,
+            "male_count": male_count,
+            "female_count": female_count,
+            "selected_gender": gender,
+        }
+    )
 @login_required
 def add_student(request):
 
@@ -245,11 +273,12 @@ def add_student(request):
     if request.method == "POST":
 
         if form.is_valid():
+
             student = form.save(commit=False)
 
-            # =====================================================
-            # SCHOOL ASSIGNMENT (SAFE)
-            # =====================================================
+            # =====================================
+            # ASSIGN SCHOOL
+            # =====================================
             if hasattr(request.user, "school"):
                 student.school = request.user.school
 
@@ -257,52 +286,70 @@ def add_student(request):
                 student.school = request.user.schooladmin.school
 
             else:
-                messages.error(request, "User is not linked to a school.")
+                messages.error(
+                    request,
+                    "User is not linked to a school."
+                )
                 return redirect("student_list")
 
-            # =====================================================
-            # REMOVE INVALID FIELDS (IMPORTANT FIX)
-            # =====================================================
-            # ❌ DO NOT USE fee_due / fee_paid (NOT IN MODEL)
-
-            # =====================================================
+            # =====================================
             # OPTIONAL CLEANING
-            # =====================================================
+            # =====================================
             student.parent_name = student.parent_name or ""
             student.parent_phone = student.parent_phone or ""
 
-            # =====================================================
-            # AUTO GENERATE STUDENT ID
-            # =====================================================
-            import uuid
-            student.student_id = f"STU{uuid.uuid4().hex[:8].upper()}"
+            # =====================================
+            # GENDER DEFAULT (SAFETY)
+            # =====================================
+            if not student.gender:
+                student.gender = "Male"
 
-            # =====================================================
-            # SAVE STUDENT
-            # =====================================================
+            # =====================================
+            # AUTO GENERATE STUDENT ID
+            # =====================================
+            import uuid
+
+            if not student.student_id:
+                student.student_id = (
+                    f"STU{uuid.uuid4().hex[:8].upper()}"
+                )
+
+            # =====================================
+            # SAVE
+            # =====================================
             student.save()
 
-            messages.success(request, "Student added successfully ✔")
+            messages.success(
+                request,
+                f"Student {student.name} added successfully ✔"
+            )
+
             return redirect("student_list")
 
         else:
-            # 🔥 CRITICAL DEBUG LINE (SHOW REAL ERROR)
             print(form.errors)
-            messages.error(request, "Please correct the errors below.")
+            messages.error(
+                request,
+                "Please correct the errors below."
+            )
 
-    return render(request, "results/add_student.html", {
-        "form": form
-    })
-
+    return render(
+        request,
+        "results/add_student.html",
+        {
+            "form": form
+        }
+    )
 
 @login_required
 def edit_student(request, student_id):
     student = get_object_or_404(Student, pk=student_id)
 
-    # 🔵 capture OLD data BEFORE edit
+    # 🔵 Capture OLD data BEFORE edit
     old_data = {
         "student_id": student.student_id,
         "name": student.name,
+        "gender": student.gender,
         "class": str(student.student_class),
         "dob": str(student.date_of_birth),
         "parent_name": student.parent_name,
@@ -311,36 +358,45 @@ def edit_student(request, student_id):
 
     form = StudentForm(request.POST or None, instance=student)
 
-    if form.is_valid():
-        updated_student = form.save()
+    if request.method == "POST":
+        if form.is_valid():
 
-        # 🔵 capture NEW data AFTER edit
-        new_data = {
-            "student_id": updated_student.student_id,
-            "name": updated_student.name,
-            "class": str(updated_student.student_class),
-            "dob": str(updated_student.date_of_birth),
-            "parent_name": updated_student.parent_name,
-            "parent_phone": updated_student.parent_phone,
-        }
+            updated_student = form.save()
 
-        # ✅ PROPER AUDIT LOG
-        AuditLog.objects.create(
-            user=request.user,
-            school=student.school,
-            action="Edited student",
-            model_name="Student",
-            object_id=str(student.id),
-            before=old_data,
-            after=new_data,
-        )
+            # 🔵 Capture NEW data AFTER edit
+            new_data = {
+                "student_id": updated_student.student_id,
+                "name": updated_student.name,
+                "gender": updated_student.gender,
+                "class": str(updated_student.student_class),
+                "dob": str(updated_student.date_of_birth),
+                "parent_name": updated_student.parent_name,
+                "parent_phone": updated_student.parent_phone,
+            }
 
-        return redirect("student_list")
+            # ✅ Audit Log
+            AuditLog.objects.create(
+                user=request.user,
+                school=updated_student.school,
+                action="Edited student",
+                model_name="Student",
+                object_id=str(updated_student.id),
+                before=old_data,
+                after=new_data,
+            )
+
+            messages.success(request, "Student updated successfully ✔")
+            return redirect("student_list")
+
+        else:
+            messages.error(request, "Please correct the errors below.")
 
     return render(request, "results/edit_student.html", {
         "form": form,
         "student": student
     })
+
+
 @login_required
 def delete_student(request, student_id):
     student = get_object_or_404(Student, pk=student_id)
@@ -676,130 +732,6 @@ def register_view(request):
         return redirect("dashboard")
     return render(request, "results/register.html")
 
-# ---------------- STUDENTS CRUD ----------------
-@login_required
-def student_list(request):
-    # Debug prints to trace what’s happening
-    print("Logged in user:", request.user.username)
-    print("User school:", request.user.school)
-
-    students = Student.objects.filter(school=request.user.school)
-    print("Number of students found:", students.count())
-
-    return render(request, "results/student_list.html", {"students": students})
-
-
-@login_required
-def add_student(request):
-
-    form = StudentForm(request.POST or None)
-
-    if request.method == "POST":
-
-        if form.is_valid():
-            student = form.save(commit=False)
-
-            # =====================================================
-            # SCHOOL ASSIGNMENT (SAFE)
-            # =====================================================
-            if hasattr(request.user, "school"):
-                student.school = request.user.school
-
-            elif hasattr(request.user, "schooladmin"):
-                student.school = request.user.schooladmin.school
-
-            else:
-                messages.error(request, "User is not linked to a school.")
-                return redirect("student_list")
-
-            # =====================================================
-            # REMOVE INVALID FIELDS (IMPORTANT FIX)
-            # =====================================================
-            # ❌ DO NOT USE fee_due / fee_paid (NOT IN MODEL)
-
-            # =====================================================
-            # OPTIONAL CLEANING
-            # =====================================================
-            student.parent_name = student.parent_name or ""
-            student.parent_phone = student.parent_phone or ""
-
-            # =====================================================
-            # AUTO GENERATE STUDENT ID
-            # =====================================================
-            import uuid
-            student.student_id = f"STU{uuid.uuid4().hex[:8].upper()}"
-
-            # =====================================================
-            # SAVE STUDENT
-            # =====================================================
-            student.save()
-
-            messages.success(request, "Student added successfully ✔")
-            return redirect("student_list")
-
-        else:
-            # 🔥 CRITICAL DEBUG LINE (SHOW REAL ERROR)
-            print(form.errors)
-            messages.error(request, "Please correct the errors below.")
-
-    return render(request, "results/add_student.html", {
-        "form": form
-    })
-
-
-@login_required
-def edit_student(request, student_id):
-    student = get_object_or_404(Student, pk=student_id)
-
-    # 🔵 capture OLD data BEFORE edit
-    old_data = {
-        "student_id": student.student_id,
-        "name": student.name,
-        "class": str(student.student_class),
-        "dob": str(student.date_of_birth),
-        "parent_name": student.parent_name,
-        "parent_phone": student.parent_phone,
-    }
-
-    form = StudentForm(request.POST or None, instance=student)
-
-    if form.is_valid():
-        updated_student = form.save()
-
-        # 🔵 capture NEW data AFTER edit
-        new_data = {
-            "student_id": updated_student.student_id,
-            "name": updated_student.name,
-            "class": str(updated_student.student_class),
-            "dob": str(updated_student.date_of_birth),
-            "parent_name": updated_student.parent_name,
-            "parent_phone": updated_student.parent_phone,
-        }
-
-        # ✅ PROPER AUDIT LOG
-        AuditLog.objects.create(
-            user=request.user,
-            school=student.school,
-            action="Edited student",
-            model_name="Student",
-            object_id=str(student.id),
-            before=old_data,
-            after=new_data,
-        )
-
-        return redirect("student_list")
-
-    return render(request, "results/edit_student.html", {
-        "form": form,
-        "student": student
-    })
-@login_required
-def delete_student(request, student_id):
-    student = get_object_or_404(Student, pk=student_id)
-    if request.method == "POST":
-        student.delete()
-        return redirect("student_list")
-    return render(request, "results/delete_student.html", {"student": student})
 
 # ---------------- TEACHERS CRUD ----------------
 
@@ -959,6 +891,9 @@ def add_exam(request):
     if request.method == "POST":
         form = ExamForm(request.POST)
 
+        # Show only this school's terms
+        form.fields["term"].queryset = Term.objects.all()
+
         if form.is_valid():
             exam = form.save(commit=False)
             exam.school = school
@@ -976,6 +911,9 @@ def add_exam(request):
     else:
         form = ExamForm()
 
+        # Show only this school's terms
+        form.fields["term"].queryset = Term.objects.all()
+
     return render(request, "results/add_exam.html", {
         "form": form
     })
@@ -985,28 +923,41 @@ def edit_exam(request, exam_id):
 
     school = get_school(request.user)
 
-    exam = get_object_or_404(Exam, pk=exam_id, school=school)
+    exam = get_object_or_404(
+        Exam,
+        pk=exam_id,
+        school=school
+    )
 
     if request.method == "POST":
         form = ExamForm(request.POST, instance=exam)
 
+        # Show only this school's terms
+        form.fields["term"].queryset = Term.objects.filter(
+            school=school
+        )
+
         if form.is_valid():
             updated_exam = form.save(commit=False)
 
-            # ✅ ENSURE SCHOOL NEVER CHANGES OR GETS LOST
             updated_exam.school = school
 
             updated_exam.save()
+
             return redirect("exam_list")
 
     else:
         form = ExamForm(instance=exam)
 
+        # Show only this school's terms
+        form.fields["term"].queryset = Term.objects.filter(
+            school=school
+        )
+
     return render(request, "results/edit_exam.html", {
         "form": form,
         "exam": exam
     })
-
 
 @login_required
 def delete_exam(request, exam_id):
@@ -1026,83 +977,325 @@ def delete_exam(request, exam_id):
 @login_required
 def result_list(request):
 
-    teacher = Teacher.objects.filter(email=request.user.email).first()
+    teacher = Teacher.objects.filter(
+        email=request.user.email
+    ).first()
 
     if teacher:
         school = teacher.school
     else:
-        school = getattr(request.user, "school", None)
+        school = getattr(
+            request.user,
+            "school",
+            None
+        )
 
     if not school:
-        return render(request, "results/result_list.html", {
-            "results": [],
-            "students": [],
-            "exams": [],
-            "error": "No school assigned to this user"
-        })
+        return render(
+            request,
+            "results/result_list.html",
+            {
+                "rows": [],
+                "subjects": [],
+                "terms": [],
+                "students": [],
+                "error": "No school assigned to this user"
+            }
+        )
 
-    results = Result.objects.filter(school=school)
+    # =====================================
+    # FILTERS
+    # =====================================
 
-    students = Student.objects.filter(school=school)
-    exams = Exam.objects.filter(school=school)
+    selected_term = request.GET.get("term")
+    selected_student = request.GET.get("student")
 
-    return render(request, "results/result_list.html", {
-        "results": results,
-        "students": students,
-        "exams": exams,
-    })
+    students = Student.objects.filter(
+        school=school
+    ).select_related(
+        "student_class"
+    ).order_by("name")
+
+    if selected_student:
+        students = students.filter(
+            id=selected_student
+        )
+
+    subjects = Subject.objects.filter(
+        school=school
+    ).order_by("name")
+
+    terms = Term.objects.all().order_by("name")
+
+    rows = []
+
+    for student in students:
+
+        row = {
+            "student": student,
+            "subjects": [],
+            "result_id": None,
+            "term": "-",
+        }
+
+        for subject in subjects:
+
+            result_query = Result.objects.filter(
+                school=school,
+                student=student,
+                subject=subject
+            ).select_related(
+                "exam",
+                "exam__term"
+            )
+
+            # ==========================
+            # TERM FILTER
+            # ==========================
+
+            if selected_term:
+                result_query = result_query.filter(
+                    exam__term_id=selected_term
+                )
+
+            result = result_query.order_by("-id").first()
+
+            if result:
+
+                # ==========================
+                # GET TERM FROM EXAM
+                # ==========================
+
+                if (
+                    row["term"] == "-"
+                    and result.exam
+                    and result.exam.term
+                ):
+                    row["term"] = result.exam.term.name
+
+                row["subjects"].append({
+                    "mark": result.marks,
+                    "grade": performance_level(
+                        result.marks
+                    ),
+                    "status": (
+                        "S"
+                        if result.is_submitted
+                        else "D"
+                    ),
+                    "result_id": result.id,
+                })
+
+                if row["result_id"] is None:
+                    row["result_id"] = result.id
+
+            else:
+
+                row["subjects"].append({
+                    "mark": "-",
+                    "grade": "-",
+                    "status": "-",
+                    "result_id": None,
+                })
+
+        rows.append(row)
+
+    return render(
+        request,
+        "results/result_list.html",
+        {
+            "rows": rows,
+            "subjects": subjects,
+            "terms": terms,
+            "students": Student.objects.filter(
+                school=school
+            ).order_by("name"),
+            "selected_term": selected_term,
+            "selected_student": selected_student,
+        }
+    )
+
+
+
+
 
 @login_required
 def add_result(request):
 
-    form = ResultForm(request.POST or None)
+    # =====================================
+    # GET TEACHER
+    # =====================================
+    teacher = None
 
-    if form.is_valid():
+    if getattr(request.user, "role", None) == "teacher":
+        teacher = Teacher.objects.filter(
+            email=request.user.email
+        ).first()
+
+    # =====================================
+    # FORM
+    # =====================================
+    form = ResultForm(
+        request.POST or None,
+        teacher=teacher
+    )
+
+    # =====================================
+    # SAVE
+    # =====================================
+    if request.method == "POST" and form.is_valid():
+
+        selected_term = form.cleaned_data["term"]
 
         result = form.save(commit=False)
 
-        # ================= SCHOOL =================
-        if request.user.role == "teacher":
+        # =====================================
+        # TERM VALIDATION
+        # =====================================
+        if result.exam:
 
-            teacher = Teacher.objects.filter(
-                email=request.user.email
-            ).first()
+            if result.exam.term != selected_term:
 
-            if teacher:
-                result.school = teacher.school
+                messages.error(
+                    request,
+                    "Selected Exam does not belong to the selected Term."
+                )
 
-        else:
+                return render(
+                    request,
+                    "results/add_result.html",
+                    {
+                        "form": form,
+                        "teacher": teacher,
+                    }
+                )
+
+        # =====================================
+        # SCHOOL
+        # =====================================
+        if teacher and teacher.school:
+
+            result.school = teacher.school
+
+        elif hasattr(request.user, "school"):
+
             result.school = request.user.school
 
-        # ================= SUBMITTED BY =================
+        # =====================================
+        # SUBMITTED BY
+        # =====================================
         result.submitted_by = request.user
 
-        # ================= SAVE RESULT =================
+        # =====================================
+        # SAVE RESULT
+        # =====================================
         result.save()
 
         messages.success(
             request,
-            "Result added successfully and submitted for approval."
+            "✅ Result added successfully."
+        )
+
+        return redirect("result_list")
+
+    # =====================================
+    # RENDER PAGE
+    # =====================================
+    return render(
+        request,
+        "results/add_result.html",
+        {
+            "form": form,
+            "teacher": teacher,
+        }
+    )
+
+@login_required
+def edit_result(request, result_id):
+
+    result = get_object_or_404(
+        Result,
+        pk=result_id
+    )
+
+    school = result.school
+
+    students = Student.objects.filter(
+        school=school
+    )
+
+    classes = SchoolClass.objects.filter(
+        school=school
+    )
+
+    subjects = Subject.objects.filter(
+        school=school
+    )
+
+    exams = Exam.objects.filter(
+        school=school
+    )
+
+    terms = Term.objects.filter(
+        school=school
+    )
+
+    if request.method == "POST":
+
+        # STUDENT
+        result.student_id = request.POST.get("student")
+
+        # SUBJECT
+        result.subject_id = request.POST.get("subject")
+
+        # EXAM
+        result.exam_id = request.POST.get("exam")
+
+        # MARKS
+        result.marks = request.POST.get("marks")
+
+        # STATUS
+        result.is_submitted = (
+            request.POST.get("is_submitted") == "on"
+        )
+
+        # UPDATE STUDENT DETAILS
+
+        student = result.student
+
+        student.gender = request.POST.get(
+            "gender"
+        )
+
+        student.student_class_id = request.POST.get(
+            "student_class"
+        )
+
+        student.save()
+
+        result.submitted_by = request.user
+
+        result.save()
+
+        messages.success(
+            request,
+            "✅ Result updated successfully."
         )
 
         return redirect("result_list")
 
     return render(
         request,
-        "results/add_result.html",
+        "results/edit_result.html",
         {
-            "form": form
+            "result": result,
+            "students": students,
+            "classes": classes,
+            "subjects": subjects,
+            "exams": exams,
+            "terms": terms,
         }
     )
-
-@login_required
-def edit_result(request, result_id):
-    result = get_object_or_404(Result, pk=result_id)
-    form = ResultForm(request.POST or None, instance=result)
-    if form.is_valid():
-        form.save()
-        return redirect("result_list")
-    return render(request, "results/edit_result.html", {"form": form, "result": result})
 
 @login_required
 def delete_result(request, result_id):
@@ -2773,7 +2966,7 @@ def fee_report(request):
         students = students.filter(school_id=school_id)
 
     for s in students:
-        s.pending = s.fee_due - s.fee_paid
+        s.pending = s.balance
 
     context = {
         "students": students,
@@ -2786,43 +2979,93 @@ def fee_report(request):
 
 
 
-
 @login_required
 def exam_history(request):
-    if request.user.role == "ceo" or request.user.is_superuser:
-        exam_results = Result.objects.select_related(
-            "student", "exam", "subject", "student__school"
-        ).all().order_by("-exam_date")
-    else:
-        exam_results = Result.objects.filter(
-            student__school=request.user.school
-        ).select_related("student", "exam", "subject").order_by("-exam_date")
 
-    # Filters
+    if request.user.role == "ceo" or request.user.is_superuser:
+        exam_results = (
+            Result.objects.select_related(
+                "student",
+                "student__student_class",
+                "student__school",
+                "exam",
+                "exam__term",
+                "subject",
+            )
+            .all()
+            .order_by("-exam_date")
+        )
+
+        classes = SchoolClass.objects.all().order_by("name")
+
+    else:
+        exam_results = (
+            Result.objects.filter(
+                student__school=request.user.school
+            )
+            .select_related(
+                "student",
+                "student__student_class",
+                "exam",
+                "exam__term",
+                "subject",
+            )
+            .order_by("-exam_date")
+        )
+
+        classes = SchoolClass.objects.filter(
+            school=request.user.school
+        ).order_by("name")
+
+    # ================= FILTERS =================
     student_name = request.GET.get("student_name", "")
     class_id = request.GET.get("class_id", "")
     exam_name = request.GET.get("exam_name", "")
+    term_id = request.GET.get("term_id", "")
     school_id = request.GET.get("school_id", "")
 
     if student_name:
-        exam_results = exam_results.filter(student__name__icontains=student_name)
+        exam_results = exam_results.filter(
+            student__name__icontains=student_name
+        )
+
     if class_id:
-        exam_results = exam_results.filter(student__student_class_id=class_id)
+        exam_results = exam_results.filter(
+            student__student_class_id=class_id
+        )
+
     if exam_name:
-        exam_results = exam_results.filter(exam__name__icontains=exam_name)
+        exam_results = exam_results.filter(
+            exam__name__icontains=exam_name
+        )
+
+    if term_id:
+        exam_results = exam_results.filter(
+            exam__term_id=term_id
+        )
+
     if school_id:
-        exam_results = exam_results.filter(student__school_id=school_id)
+        exam_results = exam_results.filter(
+            student__school_id=school_id
+        )
 
     context = {
         "exam_results": exam_results,
         "student_name": student_name,
         "class_id": class_id,
         "exam_name": exam_name,
+        "term_id": term_id,
         "school_id": school_id,
-        "schools": School.objects.all(),
+        "terms": Term.objects.all().order_by("name"),
+        "schools": School.objects.all().order_by("name"),
+        "classes": classes,
     }
-    return render(request, "results/exam_history.html", context)
 
+    return render(
+        request,
+        "results/exam_history.html",
+        context,
+    )
 
 
 @login_required
@@ -3137,7 +3380,6 @@ def upload_summary(request):
         "subject_headers": subject_headers
     })
 
-
 from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -3167,6 +3409,9 @@ def add_fee(request):
                 date_paid_raw = request.POST.get("date_paid")
                 category = request.POST.get("category")
 
+                # ================= NEW: TERM =================
+                term = request.POST.get("term") or "Term 1"
+
                 if not student_id or not amount_raw:
                     messages.error(request, "Student and amount are required.")
                     return redirect("add_fee")
@@ -3190,7 +3435,8 @@ def add_fee(request):
                     amount=amount,
                     payment_method=payment_method,
                     category=category,
-                    date_paid=date_paid
+                    date_paid=date_paid,
+                    term=term   # ✅ ADDED
                 )
 
                 # ================= GET INVOICE =================
@@ -3206,7 +3452,7 @@ def add_fee(request):
                     invoice=invoice,
                     transaction_type="PAYMENT",
                     amount=amount,
-                    description=f"{category} payment",
+                    description=f"{category} payment ({term})",  # ✅ TERM ADDED
                     payment_method=payment_method
                 )
 
@@ -3222,7 +3468,6 @@ def add_fee(request):
     return render(request, "results/add_fee.html", {
         "all_students": students
     })
-
 
 
 @login_required
@@ -4818,7 +5063,6 @@ def delete_event(request, event_id):
 
 
 
-
 @login_required
 def defaulters_view(request):
 
@@ -4826,9 +5070,10 @@ def defaulters_view(request):
     school = request.user.school
 
     # =========================================================
-    # CLASS FILTER (NEW)
+    # FILTERS
     # =========================================================
     class_filter = request.GET.get("class")
+    term_filter = request.GET.get("term")   # ✅ NEW
 
     # =========================================================
     # PAYMENT HANDLING
@@ -4847,7 +5092,7 @@ def defaulters_view(request):
                 transaction_type="PAYMENT",
                 amount=fee.amount,
                 payment_method=fee.payment_method,
-                description=f"Fee payment - {fee.category}"
+                description=f"Fee payment - {fee.category} ({fee.term})"  # ✅ TERM ADDED
             )
 
             messages.success(request, "Fee payment recorded successfully!")
@@ -4857,7 +5102,7 @@ def defaulters_view(request):
         form = FeeForm(user=request.user)
 
     # =========================================================
-    # STUDENTS BASE QUERY (FILTERED)
+    # STUDENTS BASE QUERY
     # =========================================================
     students_qs = Student.objects.filter(school=school).select_related("student_class")
 
@@ -4868,19 +5113,27 @@ def defaulters_view(request):
 
     for student in students_qs:
 
-        paid = Ledger.objects.filter(
+        # ================= PAYMENT QUERY =================
+        paid_qs = Ledger.objects.filter(
             school=school,
             student=student,
             transaction_type="PAYMENT"
-        ).aggregate(total=Sum("amount"))["total"] or 0
+        )
 
+        # ================= TERM FILTER (NEW) =================
+        if term_filter:
+            paid_qs = paid_qs.filter(description__icontains=term_filter)
+
+        paid = paid_qs.aggregate(total=Sum("amount"))["total"] or 0
         total_paid = float(paid)
 
-        fee_due = Invoice.objects.filter(
+        # ================= INVOICE =================
+        invoice_qs = Invoice.objects.filter(
             school=school,
             student=student
-        ).aggregate(total=Sum("grand_total"))["total"] or 0
+        )
 
+        fee_due = invoice_qs.aggregate(total=Sum("grand_total"))["total"] or 0
         fee_due = float(fee_due)
 
         balance = fee_due - total_paid
@@ -4901,15 +5154,12 @@ def defaulters_view(request):
         all_students.append(student)
 
     # =========================================================
-    # DEFAULTERS (FIXED + FILTERED)
+    # DEFAULTERS
     # =========================================================
-    defaulters = [
-        s for s in all_students
-        if s.balance_value > 0
-    ]
+    defaulters = [s for s in all_students if s.balance_value > 0]
 
     # =========================================================
-    # CLASS SUMMARY (FILTERED)
+    # CLASS SUMMARY
     # =========================================================
     class_fee_stats = []
 
@@ -4932,11 +5182,16 @@ def defaulters_view(request):
 
         for s in class_students:
 
-            paid = Ledger.objects.filter(
+            paid_qs = Ledger.objects.filter(
                 school=school,
                 student=s,
                 transaction_type="PAYMENT"
-            ).aggregate(total=Sum("amount"))["total"] or 0
+            )
+
+            if term_filter:
+                paid_qs = paid_qs.filter(description__icontains=term_filter)
+
+            paid = paid_qs.aggregate(total=Sum("amount"))["total"] or 0
 
             due = Invoice.objects.filter(
                 school=school,
@@ -4954,14 +5209,14 @@ def defaulters_view(request):
         })
 
     # =========================================================
-    # CLASSES (FOR DROPDOWN)
+    # CLASSES
     # =========================================================
     classes = Student.objects.filter(school=school)\
         .values("student_class__id", "student_class__name")\
         .distinct()
 
     # =========================================================
-    # TOTAL PAID (FILTERED)
+    # TOTAL PAID
     # =========================================================
     paid_qs = Ledger.objects.filter(
         school=school,
@@ -4970,6 +5225,9 @@ def defaulters_view(request):
 
     if class_filter:
         paid_qs = paid_qs.filter(student__student_class__name=class_filter)
+
+    if term_filter:
+        paid_qs = paid_qs.filter(description__icontains=term_filter)
 
     total_paid_amount = paid_qs.aggregate(total=Sum("amount"))["total"] or 0
 
@@ -4995,6 +5253,9 @@ def defaulters_view(request):
     if class_filter:
         payment_qs = payment_qs.filter(student__student_class__name=class_filter)
 
+    if term_filter:
+        payment_qs = payment_qs.filter(description__icontains=term_filter)
+
     monthly_map = {}
 
     for p in payment_qs:
@@ -5008,7 +5269,7 @@ def defaulters_view(request):
     fee_collected_per_month = list(monthly_map.values())
 
     # =========================================================
-    # STATISTICS
+    # STATS
     # =========================================================
     total_students = len(all_students)
 
@@ -5054,6 +5315,7 @@ def defaulters_view(request):
         "module_list": module_list,
 
         "selected_class": class_filter,
+        "selected_term": term_filter,   # ✅ NEW
 
         "can_summary": has_access(request.user, "summary", "view"),
         "can_students": has_access(request.user, "students", "view"),
@@ -5068,7 +5330,6 @@ def defaulters_view(request):
         "can_exports": has_access(request.user, "exports", "view"),
         "can_store": has_access(request.user, "store", "view"),
     })
-
     
 
 @login_required
@@ -5078,6 +5339,7 @@ def defaulters_pdf(request):
 
     class_filter = request.GET.get("class")
     student_id = request.GET.get("student_id")
+    term_filter = request.GET.get("term")   # ✅ NEW
 
     # =========================================================
     # BASE QUERY
@@ -5091,33 +5353,43 @@ def defaulters_pdf(request):
         students = students.filter(student_id__icontains=student_id)
 
     # =========================================================
-    # DEFUALTERS CALCULATION (MATCHES VIEW LOGIC)
+    # DEFUALTERS CALCULATION
     # =========================================================
     student_list = []
 
     for s in students:
 
         # ============================
-        # TOTAL PAID
+        # TOTAL PAID (TERM-AWARE)
         # ============================
-        total_paid = Fee.objects.filter(student=s).aggregate(
+        fee_qs = Fee.objects.filter(
+            student=s,
+            school=school
+        )
+
+        if term_filter:
+            fee_qs = fee_qs.filter(term=term_filter)
+
+        total_paid = fee_qs.aggregate(
             total=Sum("amount")
         )["total"] or 0
 
         total_paid = float(total_paid)
 
         # ============================
-        # TOTAL DUE (MATCH VIEW)
+        # TOTAL DUE
         # ============================
-        fee_due = Invoice.objects.filter(student=s).aggregate(
+        invoice_qs = Invoice.objects.filter(
+            student=s,
+            school=school
+        )
+
+        fee_due = invoice_qs.aggregate(
             total=Sum("grand_total")
         )["total"] or 0
 
         fee_due = float(fee_due or 0)
 
-        # ============================
-        # BALANCE (SOURCE OF TRUTH)
-        # ============================
         pending = fee_due - total_paid
 
         # ============================
@@ -5128,6 +5400,7 @@ def defaulters_pdf(request):
                 "class": s.student_class.name if s.student_class else "",
                 "name": s.name,
                 "student_id": s.student_id,
+                "term": term_filter or "All Terms",   # ✅ NEW
                 "fee_due": fee_due,
                 "fee_paid": total_paid,
                 "pending": pending
@@ -5155,12 +5428,13 @@ def defaulters_pdf(request):
     elements.append(Spacer(1, 12))
 
     # =========================================================
-    # TABLE DATA
+    # TABLE DATA (TERM ADDED)
     # =========================================================
     data = [[
         "Class",
         "Student",
         "Student ID",
+        "Term",          # ✅ NEW COLUMN
         "Fee Due",
         "Fee Paid",
         "Pending"
@@ -5171,15 +5445,16 @@ def defaulters_pdf(request):
             s["class"],
             s["name"],
             s["student_id"],
+            s["term"],     # ✅ NEW VALUE
             f"{s['fee_due']}",
             f"{s['fee_paid']}",
             f"{s['pending']}"
         ])
 
     if not student_list:
-        data.append(["No defaulters found", "", "", "", "", ""])
+        data.append(["No defaulters found", "", "", "", "", "", ""])
 
-    table = Table(data, colWidths=[100, 200, 120, 100, 100, 100])
+    table = Table(data, colWidths=[90, 180, 100, 80, 90, 90, 90])
 
     table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.darkblue),
@@ -5195,6 +5470,7 @@ def defaulters_pdf(request):
     doc.build(elements)
 
     return response
+
 
 @login_required
 def generate_receipt_pdf(request, pk):
@@ -5608,9 +5884,17 @@ def student_statement(request, student_id):
     # ================= STUDENT =================
     student = get_object_or_404(Student, id=student_id, school=school)
 
-    # ================= DATA =================
+    # ================= TERM FILTER (NEW) =================
+    term_filter = request.GET.get("term")
+
+    # ================= BASE QUERY =================
     payments = Fee.objects.filter(student=student).order_by("date_paid")
     invoices = Invoice.objects.filter(student=student).order_by("created_at")
+
+    # ================= APPLY TERM FILTER =================
+    if term_filter:
+        payments = payments.filter(term=term_filter)
+        invoices = invoices.filter(term=term_filter)
 
     # ================= TOTAL CREDIT (PAID) =================
     total_paid = payments.aggregate(total=Sum("amount"))["total"] or 0
@@ -5631,7 +5915,7 @@ def student_statement(request, student_id):
     else:
         status = "Pending"
 
-    # ================= STATEMENT =================
+    # ================= STATEMENT BUILD =================
     statement = []
     running_balance = 0.0
 
@@ -5646,6 +5930,7 @@ def student_statement(request, student_id):
             "date": i.created_at,
             "type": "Invoice",
             "description": f"Invoice #{i.invoice_number}",
+            "term": getattr(i, "term", "-"),
             "debit": debit,
             "credit": 0.0,
             "balance": running_balance,
@@ -5662,13 +5947,17 @@ def student_statement(request, student_id):
             "date": p.date_paid,
             "type": "Payment",
             "description": f"Payment via {p.payment_method}",
+            "term": getattr(p, "term", "-"),
             "debit": 0.0,
             "credit": credit,
             "balance": running_balance,
         })
 
-    # ================= SORT SAFE =================
+    # ================= SORT =================
     statement = sorted(statement, key=lambda x: x["date"])
+
+    # ================= TERM OPTIONS (FOR UI FILTER) =================
+    available_terms = ["Term 1", "Term 2", "Term 3"]
 
     return render(request, "results/student_statement.html", {
         "student": student,
@@ -5677,9 +5966,9 @@ def student_statement(request, student_id):
         "total_billed": total_billed,
         "balance": balance,
         "status": status,
+        "selected_term": term_filter,
+        "available_terms": available_terms,
     })
-
-
 
 
 from django.db.models import Sum
@@ -6038,6 +6327,10 @@ def income_analytics(request):
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
+from django.utils import timezone
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4, landscape
 from reportlab.platypus import (
     SimpleDocTemplate,
     Table,
@@ -6045,6 +6338,10 @@ from reportlab.platypus import (
     Paragraph,
     Spacer
 )
+from reportlab.lib.styles import getSampleStyleSheet
+
+from .models import Fee, Invoice, Student
+from .utils.permissions import has_access
 
 
 @login_required
@@ -6056,32 +6353,44 @@ def ledger_view(request):
     school = request.user.school
 
     student_id = request.GET.get("student")
+    term_filter = request.GET.get("term")
     export = request.GET.get("export")
 
     ledger = []
 
-    # ================= PAYMENTS =================
-    payments = Fee.objects.filter(student__school=school)
+    # =========================================================
+    # PAYMENTS
+    # =========================================================
+    payments = Fee.objects.filter(student__school=school).select_related("student")
 
     if student_id and student_id != "None":
         payments = payments.filter(student_id=student_id)
 
-    for p in payments:
+    if term_filter:
+        payments = payments.filter(term=term_filter)
 
+    for p in payments:
         ledger.append({
             "date": p.date_paid,
             "student": p.student.name,
+            "gender": getattr(p.student, "gender", "-"),
+            "term": getattr(p, "term", "-"),
             "type": "PAYMENT",
             "amount": float(p.amount),
             "method": p.payment_method,
             "description": f"Fee Payment via {p.payment_method}",
         })
 
-    # ================= INVOICES =================
-    invoices = Invoice.objects.filter(student__school=school)
+    # =========================================================
+    # INVOICES
+    # =========================================================
+    invoices = Invoice.objects.filter(student__school=school).select_related("student")
 
     if student_id and student_id != "None":
         invoices = invoices.filter(student_id=student_id)
+
+    if term_filter:
+        invoices = invoices.filter(term=term_filter)
 
     for i in invoices:
 
@@ -6094,59 +6403,84 @@ def ledger_view(request):
         ledger.append({
             "date": i.created_at,
             "student": i.student.name,
+            "gender": getattr(i.student, "gender", "-"),
+            "term": getattr(i, "term", "-"),
             "type": "INVOICE",
             "amount": total_amount,
             "method": "-",
             "description": f"Invoice #{i.invoice_number}",
         })
 
-    # ================= SORT SAFE =================
+    # =========================================================
+    # SORT
+    # =========================================================
     ledger = sorted(
         ledger,
-        key=lambda x: x["date"] if x["date"] else timezone.now(),
+        key=lambda x: x["date"] or timezone.now(),
         reverse=True
     )
 
-    # ================= PDF EXPORT =================
+    # =========================================================
+    # PDF EXPORT (FIXED LAYOUT)
+    # =========================================================
     if export == "pdf":
 
         response = HttpResponse(content_type="application/pdf")
         response["Content-Disposition"] = 'attachment; filename="ledger_report.pdf"'
 
-        doc = SimpleDocTemplate(response, pagesize=A4)
-        styles = getSampleStyleSheet()
+        doc = SimpleDocTemplate(
+            response,
+            pagesize=landscape(A4),  # 🔥 FIX: LANDSCAPE (important)
+            rightMargin=20,
+            leftMargin=20,
+            topMargin=20,
+            bottomMargin=20
+        )
 
+        styles = getSampleStyleSheet()
         elements = []
 
-        elements.append(
-            Paragraph("<b>School Finance Ledger Report</b>", styles["Title"])
-        )
+        elements.append(Paragraph("<b>School Finance Ledger Report</b>", styles["Title"]))
         elements.append(Spacer(1, 12))
 
         data = [[
-            "Date", "Student", "Type", "Description", "Method", "Amount"
+            "Date", "Student", "Gender", "Term",
+            "Type", "Description", "Method", "Amount"
         ]]
 
         for l in ledger:
-
             data.append([
                 l["date"].strftime("%Y-%m-%d") if l["date"] else "",
                 l["student"],
+                l["gender"],
+                l["term"],
                 l["type"],
                 l["description"],
                 l["method"],
                 f"KES {l['amount']}"
             ])
 
-        table = Table(data, colWidths=[80, 120, 80, 150, 80, 80])
+        # 🔥 FIXED COLUMN WIDTHS (fit landscape A4 properly)
+        table = Table(data, colWidths=[
+            60,   # Date
+            90,   # Student
+            50,   # Gender
+            50,   # Term
+            60,   # Type
+            180,  # Description (biggest)
+            60,   # Method
+            70    # Amount
+        ])
 
         table.setStyle(TableStyle([
-            ("BACKGROUND", (0,0), (-1,0), colors.darkblue),
-            ("TEXTCOLOR", (0,0), (-1,0), colors.white),
-            ("FONTNAME", (0,0), (-1,0), "Helvetica-Bold"),
-            ("GRID", (0,0), (-1,-1), 0.5, colors.grey),
-            ("PADDING", (0,0), (-1,-1), 6),
-            ("BACKGROUND", (0,1), (-1,-1), colors.whitesmoke),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.darkblue),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, -1), 8),  # 🔥 smaller font = better fit
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+            ("PADDING", (0, 0), (-1, -1), 4),
+            ("BACKGROUND", (0, 1), (-1, -1), colors.whitesmoke),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ]))
 
         elements.append(table)
@@ -6154,13 +6488,28 @@ def ledger_view(request):
 
         return response
 
-    # ================= STUDENTS =================
+    # =========================================================
+    # RENDER HTML
+    # =========================================================
     students = Student.objects.filter(school=school).order_by("name")
 
     return render(request, "results/ledger.html", {
         "ledger": ledger,
         "students": students,
         "selected_student": student_id if student_id != "None" else "",
+        "selected_term": term_filter,
+    })
+
+    # =========================================================
+    # STUDENTS
+    # =========================================================
+    students = Student.objects.filter(school=school).order_by("name")
+
+    return render(request, "results/ledger.html", {
+        "ledger": ledger,
+        "students": students,
+        "selected_student": student_id if student_id != "None" else "",
+        "selected_term": term_filter,
     })
 
 
@@ -6179,11 +6528,18 @@ def generate_invoice(request):
 
     school = request.user.school
 
+    # ================= TERM FILTER (NEW) =================
+    term_filter = request.GET.get("term")
+
     students = Student.objects.filter(school=school)
 
     invoices = Invoice.objects.filter(school=school)\
         .select_related("student")\
         .prefetch_related("ledger_entries")
+
+    # ================= APPLY TERM FILTER =================
+    if term_filter:
+        invoices = invoices.filter(term=term_filter)
 
     # ================= CREATE INVOICE =================
     if request.method == "POST":
@@ -6196,9 +6552,13 @@ def generate_invoice(request):
 
         total = tuition + transport + other_fees
 
+        # ================= TERM (NEW) =================
+        term = request.POST.get("term", "Term 1")
+
         invoice = Invoice.objects.create(
             student=student,
             school=school,
+            term=term,   # 🔥 ADDED
             invoice_number=generate_invoice_number(),
             tuition=tuition,
             transport=transport,
@@ -6214,7 +6574,7 @@ def generate_invoice(request):
             invoice=invoice,
             transaction_type="INVOICE",
             amount=total,
-            description=f"Invoice {invoice.invoice_number}"
+            description=f"Invoice {invoice.invoice_number} - {term}"
         )
 
         messages.success(request, "Invoice created successfully!")
@@ -6239,8 +6599,7 @@ def generate_invoice(request):
             "balance": balance
         })
 
-    # ================= SUMMARY (FIXED) =================
-
+    # ================= SUMMARY =================
     total_billed = invoices.aggregate(
         total=Coalesce(Sum("grand_total"), Decimal("0.00"))
     )["total"]
@@ -6248,11 +6607,16 @@ def generate_invoice(request):
     total_paid = Ledger.objects.filter(
         school=school,
         transaction_type="PAYMENT"
-    ).aggregate(
+    )
+
+    # apply term filter to payments too (IMPORTANT)
+    if term_filter:
+        total_paid = total_paid.filter(invoice__term=term_filter)
+
+    total_paid = total_paid.aggregate(
         total=Coalesce(Sum("amount"), Decimal("0.00"))
     )["total"]
 
-    # 🔥 FIXED: clean + reliable balance
     total_balance = total_billed - total_paid
 
     # ================= RENDER =================
@@ -6262,6 +6626,8 @@ def generate_invoice(request):
         "total_billed": total_billed,
         "total_paid": total_paid,
         "total_balance": total_balance,
+        "selected_term": term_filter,
+        "available_terms": ["Term 1", "Term 2", "Term 3"],
     })
 
 
@@ -6736,7 +7102,6 @@ from reportlab.lib.pagesizes import letter
 from django.http import HttpResponse
 from django.contrib.auth.decorators import login_required
 
-
 @login_required
 def download_students_pdf(request):
 
@@ -6760,9 +7125,9 @@ def download_students_pdf(request):
     # ======================================
     # STUDENTS
     # ======================================
-    students = Student.objects.filter(school=school).select_related(
-        "student_class", "student_class__stream"
-    )
+    students = Student.objects.filter(
+        school=school
+    ).select_related("student_class", "student_class__stream")
 
     # ======================================
     # PDF RESPONSE
@@ -6781,11 +7146,12 @@ def download_students_pdf(request):
     elements.append(Spacer(1, 12))
 
     # ======================================
-    # TABLE HEADER (INCLUDES DATE COLUMN SPACE READY)
+    # TABLE HEADER (GENDER ADDED)
     # ======================================
     data = [[
         "#",
         "Name",
+        "Gender",   # ✅ ADDED
         "Class",
         "Stream",
         "DOB",
@@ -6803,12 +7169,13 @@ def download_students_pdf(request):
     for index, s in enumerate(students, start=1):
 
         class_name = s.student_class.name if s.student_class else "-"
-        stream_name = s.student_class.stream.name if s.student_class and s.student_class.stream else "-"
+        stream_name = (
+            s.student_class.stream.name
+            if s.student_class and s.student_class.stream
+            else "-"
+        )
 
-        # ======================================
-        # FIXED FINANCIAL CALCULATIONS
-        # ======================================
-
+        # FEES
         fee_due = s.invoices.aggregate(
             total=Coalesce(Sum("grand_total"), Decimal("0.00"))
         )["total"]
@@ -6819,9 +7186,19 @@ def download_students_pdf(request):
 
         balance = fee_due - fee_paid
 
+        # ======================================
+        # GENDER FORMAT (CLEAN OUTPUT)
+        # ======================================
+        gender_display = (
+            "Male" if s.gender == "Male"
+            else "Female" if s.gender == "Female"
+            else "-"
+        )
+
         data.append([
             index,
             s.name,
+            gender_display,   # ✅ ADDED
             class_name,
             stream_name,
             s.date_of_birth.strftime("%Y-%m-%d") if s.date_of_birth else "-",
@@ -7130,9 +7507,9 @@ def edit_timetable(request, id):
             return redirect("timetable_grid")
 
     return render(request, "results/edit_timetable.html", {
-        "form": form
+        "form": form,
+        "timetable": timetable
     })
-
 
 from django.http import HttpResponse
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle
@@ -7144,24 +7521,26 @@ def download_teacher_timetable(request):
 
     teacher_id = request.GET.get("teacher")
 
+    if not teacher_id:
+        return HttpResponse("Teacher ID is required", status=400)
+
     response = HttpResponse(content_type='application/pdf')
     response['Content-Disposition'] = 'attachment; filename="teacher_timetable.pdf"'
 
     doc = SimpleDocTemplate(response)
 
     days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
-    timeslots = TimeSlot.objects.all().order_by("start_time")
+    timeslots = list(TimeSlot.objects.all().order_by("start_time"))
 
     timetable = Timetable.objects.filter(teacher_id=teacher_id)
 
-    # -------------------------
-    # BUILD HEADER ROW
-    # -------------------------
+    # CACHE lessons (FAST FIX 🚀)
+    lesson_map = {}
+    for lesson in timetable:
+        lesson_map[(lesson.timeslot_id, lesson.class_obj_id)] = lesson
+
     data = [["Day / Time"] + [f"{t.start_time}-{t.end_time}" for t in timeslots]]
 
-    # -------------------------
-    # BUILD GRID
-    # -------------------------
     for day in days:
         row = [day]
 
@@ -7177,9 +7556,6 @@ def download_teacher_timetable(request):
 
         data.append(row)
 
-    # -------------------------
-    # TABLE STYLE
-    # -------------------------
     table = Table(data)
 
     table.setStyle(TableStyle([
@@ -7195,14 +7571,6 @@ def download_teacher_timetable(request):
 
     return response
 
-
-
-from django.http import HttpResponse
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle
-from reportlab.lib import colors
-
-from .models import Timetable, TimeSlot
-
 def download_master_timetable(request):
 
     response = HttpResponse(content_type='application/pdf')
@@ -7211,18 +7579,14 @@ def download_master_timetable(request):
     doc = SimpleDocTemplate(response)
 
     days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
-    timeslots = TimeSlot.objects.all().order_by("start_time")
+    timeslots = list(TimeSlot.objects.all().order_by("start_time"))
 
-    timetable = Timetable.objects.all()
+    timetable = Timetable.objects.select_related(
+        "subject", "class_obj", "teacher", "timeslot"
+    )
 
-    # -------------------------
-    # HEADER ROW
-    # -------------------------
     data = [["Day / Time"] + [f"{t.start_time}-{t.end_time}" for t in timeslots]]
 
-    # -------------------------
-    # GRID BUILD
-    # -------------------------
     for day in days:
         row = [day]
 
@@ -7239,9 +7603,6 @@ def download_master_timetable(request):
 
         data.append(row)
 
-    # -------------------------
-    # TABLE STYLE
-    # -------------------------
     table = Table(data)
 
     table.setStyle(TableStyle([

@@ -11,6 +11,8 @@ from .utils import performance_level  # grading helper
 from django import forms
 from .models import School, Subject, Teacher, Exam, Result
 
+from .models import TuitionTeacher, TuitionAssignment
+
 # -----------------------
 # EXPORT FUNCTION
 # -----------------------
@@ -212,3 +214,8 @@ class VoteAdmin(admin.ModelAdmin):
     list_filter = ("election", "candidate")
     search_fields = ("voter__username",)
 
+
+
+
+admin.site.register(TuitionTeacher)
+admin.site.register(TuitionAssignment)

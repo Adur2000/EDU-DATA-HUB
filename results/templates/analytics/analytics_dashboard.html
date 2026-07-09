@@ -1,0 +1,938 @@
+{% extends "base.html" %}
+{% block content %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    background: #f4f6f9;
+}
+
+.analytics-container {
+    max-width: 1300px;
+    margin: 30px auto;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+    overflow: hidden;
+}
+
+/* ================= TABS ================= */
+.tab-header {
+    display: flex;
+    background: #1e293b;
+}
+
+.tab-header button {
+    flex: 1;
+    padding: 15px;
+    border: none;
+    cursor: pointer;
+    color: white;
+    background: transparent;
+    transition: 0.2s;
+}
+
+.tab-header button.active {
+    background: #38bdf8;
+    color: black;
+    font-weight: bold;
+}
+
+/* ================= CONTENT ================= */
+.tab-content {
+    display: none;
+    padding: 25px;
+}
+
+.tab-content.active {
+    display: block;
+}
+
+/* ================= CARDS ================= */
+.card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 15px;
+}
+
+.card {
+    background: #f8fafc;
+    padding: 15px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+}
+
+.section-title {
+    margin: 25px 0 10px;
+    font-weight: 700;
+    font-size: 16px;
+    color: #1e293b;
+    border-left: 4px solid #38bdf8;
+    padding-left: 10px;
+}
+
+.badge-up { color: #16a34a; font-weight: bold; }
+.badge-down { color: #dc2626; font-weight: bold; }
+
+.ranking-box {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+}
+
+.ranking-box div {
+    flex: 1;
+    background: white;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+}
+</style>
+
+<div class="analytics-container">
+
+<!-- ================= TABS ================= -->
+<div class="tab-header">
+    <button class="tab-btn active" onclick="openTab(event,'results')">Results</button>
+    <button class="tab-btn" onclick="openTab(event,'attendance')">Attendance</button>
+    <button class="tab-btn" onclick="openTab(event,'students')">Students</button>
+</div>
+
+<!-- ================= RESULTS TAB ================= -->
+<div id="results" class="tab-content active">
+
+    <div class="card-grid">
+
+        <div class="card">
+            <h3>By Gender</h3>
+            <canvas id="genderChart"></canvas>
+        </div>
+
+        <div class="card">
+            <h3>By Class</h3>
+            <canvas id="classChart"></canvas>
+        </div>
+
+        <div class="card">
+            <h3>By Subject</h3>
+            <canvas id="subjectChart"></canvas>
+        </div>
+
+    </div>
+
+    <!-- ================= SUBJECT RANKINGS ================= -->
+
+<div class="section-title">
+    Top & Bottom Students per Subject
+</div>
+
+{% for subject, data in subject_rankings.items %}
+
+<div class="card" style="margin-bottom:25px;">
+
+    <h3>{{ subject }}</h3>
+
+    <div class="ranking-box">
+
+        <div>
+
+            <h4>Top 3 Students</h4>
+
+            <table class="table table-bordered">
+
+                <thead>
+
+                <tr>
+
+                    <th>Student</th>
+
+                    <th>Class</th>
+
+                    <th>Average</th>
+
+                    <th>Level</th>
+
+                </tr>
+
+                </thead>
+
+                <tbody>
+
+                {% for s in data.top3 %}
+
+                <tr>
+
+                    <td>{{ s.student }}</td>
+
+                    <td>{{ s.class }}</td>
+
+                    <td>{{ s.average }}</td>
+
+                    <td>{{ s.level }}</td>
+
+                </tr>
+
+                {% empty %}
+
+                <tr>
+
+                    <td colspan="4">No data</td>
+
+                </tr>
+
+                {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <div>
+
+            <h4>Bottom 3 Students</h4>
+
+            <table class="table table-bordered">
+
+                <thead>
+
+                <tr>
+
+                    <th>Student</th>
+
+                    <th>Class</th>
+
+                    <th>Average</th>
+
+                    <th>Level</th>
+
+                </tr>
+
+                </thead>
+
+                <tbody>
+
+                {% for s in data.bottom3 %}
+
+                <tr>
+
+                    <td>{{ s.student }}</td>
+
+                    <td>{{ s.class }}</td>
+
+                    <td>{{ s.average }}</td>
+
+                    <td>{{ s.level }}</td>
+
+                </tr>
+
+                {% empty %}
+
+                <tr>
+
+                    <td colspan="4">No data</td>
+
+                </tr>
+
+                {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endfor %}
+
+    </div>
+    <div style="margin-bottom:20px">
+
+<a href="?compare=exam"
+class="btn btn-primary">
+Per Exam
+</a>
+
+<a href="?compare=term"
+class="btn btn-secondary">
+Per Term
+</a>
+
+</div>
+
+    <!-- ================= STUDENT IMPROVEMENT ================= -->
+
+<div class="section-title">
+
+Student Improvement Analysis
+
+</div>
+
+<div class="card-grid">
+
+<div class="card">
+
+<h3>Most Improved Students</h3>
+
+<table class="table table-striped">
+
+<thead>
+
+<tr>
+
+<th>#</th>
+
+<th>Student</th>
+
+<th>Class</th>
+
+<th>Previous</th>
+
+<th>Current</th>
+
+<th>Change</th>
+
+<th>Level</th>
+
+</tr>
+
+</thead>
+
+<tbody>
+
+{% for s in most_improved_students %}
+
+<tr>
+
+<td>{{ s.rank }}</td>
+
+<td>{{ s.student.name }}</td>
+
+<td>{{ s.class }}</td>
+
+<td>{{ s.previous }}</td>
+
+<td>{{ s.current }}</td>
+
+<td class="badge-up">+{{ s.change }}</td>
+
+<td>{{ s.level }}</td>
+
+</tr>
+
+{% empty %}
+
+<tr>
+
+<td colspan="7">
+
+No data
+
+</td>
+
+</tr>
+
+{% endfor %}
+
+</tbody>
+
+</table>
+
+</div>
+
+<div class="card">
+
+<h3>Most Dropped Students</h3>
+
+<table class="table table-striped">
+
+<thead>
+
+<tr>
+
+<th>#</th>
+
+<th>Student</th>
+
+<th>Class</th>
+
+<th>Previous</th>
+
+<th>Current</th>
+
+<th>Change</th>
+
+<th>Level</th>
+
+</tr>
+
+</thead>
+
+<tbody>
+
+{% for s in most_dropped_students %}
+
+<tr>
+
+<td>{{ s.rank }}</td>
+
+<td>{{ s.student.name }}</td>
+
+<td>{{ s.class }}</td>
+
+<td>{{ s.previous }}</td>
+
+<td>{{ s.current }}</td>
+
+<td class="badge-down">{{ s.change }}</td>
+
+<td>{{ s.level }}</td>
+
+</tr>
+
+{% empty %}
+
+<tr>
+
+<td colspan="7">
+
+No data
+
+</td>
+
+</tr>
+
+{% endfor %}
+
+</tbody>
+
+</table>
+
+</div>
+
+</div>
+
+    <!-- ================= SUBJECT PERFORMANCE ================= -->
+
+<div class="section-title">
+
+Subject Performance Change
+
+</div>
+
+<div class="card-grid">
+
+<div class="card">
+
+<h3>Most Improved Subjects</h3>
+
+<table class="table table-bordered">
+
+<thead>
+
+<tr>
+
+<th>#</th>
+
+<th>Subject</th>
+
+<th>Teacher</th>
+
+<th>Previous</th>
+
+<th>Current</th>
+
+<th>Change</th>
+
+<th>Level</th>
+
+</tr>
+
+</thead>
+
+<tbody>
+
+{% for s in most_improved_subjects %}
+
+<tr>
+
+<td>{{ s.rank }}</td>
+
+<td>{{ s.subject }}</td>
+
+<td>{{ s.teacher }}</td>
+
+<td>{{ s.previous }}</td>
+
+<td>{{ s.current }}</td>
+
+<td class="badge-up">+{{ s.change }}</td>
+
+<td>{{ s.level }}</td>
+
+</tr>
+
+{% empty %}
+
+<tr>
+
+<td colspan="7">
+
+No data
+
+</td>
+
+</tr>
+
+{% endfor %}
+
+</tbody>
+
+</table>
+
+</div>
+
+<div class="card">
+
+<h3>Most Dropped Subjects</h3>
+
+<table class="table table-bordered">
+
+<thead>
+
+<tr>
+
+<th>#</th>
+
+<th>Subject</th>
+
+<th>Teacher</th>
+
+<th>Previous</th>
+
+<th>Current</th>
+
+<th>Change</th>
+
+<th>Level</th>
+
+</tr>
+
+</thead>
+
+<tbody>
+
+{% for s in most_dropped_subjects %}
+
+<tr>
+
+<td>{{ s.rank }}</td>
+
+<td>{{ s.subject }}</td>
+
+<td>{{ s.teacher }}</td>
+
+<td>{{ s.previous }}</td>
+
+<td>{{ s.current }}</td>
+
+<td class="badge-down">{{ s.change }}</td>
+
+<td>{{ s.level }}</td>
+
+</tr>
+
+{% empty %}
+
+<tr>
+
+<td colspan="7">
+
+No data
+
+</td>
+
+</tr>
+
+{% endfor %}
+
+</tbody>
+
+</table>
+
+</div>
+
+</div>
+
+<!-- ================= ATTENDANCE TAB ================= -->
+<div id="attendance" class="tab-content">
+    <div class="card">
+        <h3>Attendance vs Performance</h3>
+        <p style="color:gray;">
+            (Add attendance_performance in backend to enable this chart)
+        </p>
+        <canvas id="attendanceChart"></canvas>
+    </div>
+</div>
+<h2 style="color:red;">THIS IS THE NEW TEMPLATE</h2>
+<!-- ================= STUDENTS TAB ================= -->
+
+<div id="students" class="tab-content">
+
+    <div class="section-title">
+        Student Analytics Centre
+    </div>
+
+    <div class="card">
+
+        <form method="GET">
+
+            <!-- Keep current comparison filter -->
+            <input type="hidden" name="compare" value="{{ compare }}">
+
+            <!-- ================= STUDENT ================= -->
+
+            <label><b>Select Student</b></label>
+
+            <select name="student" required>
+
+                <option value="">-- Select Student --</option>
+
+                {% for student in students %}
+
+                <option value="{{ student.id }}"
+                    {% if selected_student|default:'' == student.id|stringformat:"s" %}
+                    selected
+                    {% endif %}>
+
+                    {{ student.name }}
+                    {% if student.student_class %}
+                    ({{ student.student_class.name }})
+                    {% endif %}
+
+                </option>
+
+                {% endfor %}
+
+            </select>
+
+            <!-- ================= EXAM ================= -->
+
+            <label style="margin-left:20px;">
+                <b>Select Exam</b>
+            </label>
+
+            <select name="student_exam">
+
+                <option value="">-- Latest Exam --</option>
+
+                {% for exam in student_exams %}
+
+                <option value="{{ exam.exam_id }}"
+                    {% if selected_exam|default:'' == exam.exam_id|stringformat:"s" %}
+                    selected
+                    {% endif %}>
+
+                    {{ exam.exam__name }}
+                    -
+                    {{ exam.exam__term__name }}
+
+                </option>
+
+                {% empty %}
+
+                <option disabled>No Exams Found</option>
+
+                {% endfor %}
+
+            </select>
+
+            <button type="submit" class="btn btn-primary">
+
+                Load Analytics
+
+            </button>
+
+        </form>
+
+    </div>
+
+    {% if student_summary %}
+
+    <!-- ================= STUDENT DETAILS ================= -->
+    
+    <div class="card">
+
+        <h2>{{ student_summary.name }}</h2>
+
+        <p>
+
+            <b>Admission:</b>
+
+            {{ student_summary.admission_number }}
+
+            |
+
+            <b>Class:</b>
+
+            {% if student_summary.student_class %}
+            {{ student_summary.student_class.name }}
+            {% endif %}
+
+        </p>
+
+    </div>
+
+    <!-- ================= GRAPH ================= -->
+
+    <div class="card">
+
+        <h3>Performance by Subject</h3>
+
+        <canvas id="studentSubjectChart"></canvas>
+
+    </div>
+
+    <!-- ================= RESULTS TABLE ================= -->
+
+    <div class="card">
+
+        <h3>Exam Results</h3>
+
+        <table class="table table-bordered">
+
+            <thead>
+
+                <tr>
+
+                    <th>Subject</th>
+                    <th>Marks</th>
+                    <th>Level</th>
+                    <th>Teacher</th>
+
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                {% for r in student_results %}
+
+                <tr>
+
+                    <td>{{ r.subject.name }}</td>
+
+                    <td>{{ r.marks }}</td>
+
+                    <td>{{ r.level }}</td>
+
+                    <td>
+
+                        {% for teacher in r.subject.teacher_set.all %}
+
+                        {{ teacher.full_name }}
+
+                        {% if not forloop.last %}, {% endif %}
+
+                        {% empty %}
+
+                        -
+
+                        {% endfor %}
+
+                    </td>
+
+                </tr>
+
+                {% empty %}
+
+                <tr>
+
+                    <td colspan="4">
+
+                        No Results Found
+
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <!-- ================= DOWNLOAD ================= -->
+    {% comment %}
+    <div class="card">
+
+        <form method="GET"
+              action="{% url 'download_report_form' %}">
+
+            <input
+                type="hidden"
+                name="student"
+                value="{{ student_summary.id }}">
+
+            <label>
+
+                <b>Download Report Form</b>
+
+            </label>
+
+            <select
+                name="exam"
+                required>
+
+                {% for exam in student_exams %}
+
+                <option value="{{ exam.exam_id }}">
+
+                    {{ exam.exam__name }}
+
+                    -
+
+                    {{ exam.exam__term__name }}
+
+                </option>
+
+                {% endfor %}
+
+            </select>
+
+            <button
+                type="submit"
+                class="btn btn-success">
+
+                Download PDF
+
+            </button>
+
+        </form>
+
+    </div>
+    {% endcomment %}
+    {% endif %}
+
+</div>
+
+<!-- ================= TAB SCRIPT ================= -->
+<script>
+function openTab(event, tab) {
+    document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+
+    document.getElementById(tab).classList.add("active");
+    event.currentTarget.classList.add("active");
+}
+</script>
+
+<!-- ================= CHARTS ================= -->
+<script>
+
+// Gender
+new Chart(document.getElementById("genderChart"), {
+    type: "bar",
+    data: {
+        labels: [{% for g in gender_stats %}"{{ g.student__gender }}",{% endfor %}],
+        datasets: [{
+            data: [{% for g in gender_stats %}{{ g.avg_score|default:0 }},{% endfor %}],
+            backgroundColor: "#3b82f6"
+        }]
+    }
+});
+
+// Class
+new Chart(document.getElementById("classChart"), {
+    type: "bar",
+    data: {
+        labels: [{% for c in class_stats %}"{{ c.student__student_class__name }}",{% endfor %}],
+        datasets: [{
+            data: [{% for c in class_stats %}{{ c.avg_score|default:0 }},{% endfor %}],
+            backgroundColor: "#f59e0b"
+        }]
+    }
+});
+
+// Subject
+new Chart(document.getElementById("subjectChart"), {
+    type: "bar",
+    data: {
+        labels: [{% for s in subject_stats %}"{{ s.subject__name }}",{% endfor %}],
+        datasets: [{
+            data: [{% for s in subject_stats %}{{ s.avg_score|default:0 }},{% endfor %}],
+            backgroundColor: "#22c55e"
+        }]
+    }
+});
+
+// Attendance (SAFE fallback)
+new Chart(document.getElementById("attendanceChart"), {
+    type: "line",
+    data: {
+        labels: [],
+        datasets: [
+            {
+                label: "Avg Score",
+                data: [],
+                borderColor: "#6366f1"
+            },
+            {
+                label: "Attendance %",
+                data: [],
+                borderColor: "#10b981"
+            }
+        ]
+    }
+});
+
+// Students (SAFE fallback)
+{% if selected_student %}
+
+new Chart(document.getElementById("studentSubjectChart"),{
+
+type:"bar",
+
+data:{
+
+labels:[
+
+{% for r in student_results %}
+
+"{{ r.subject.name }}",
+
+{% endfor %}
+
+],
+
+datasets:[{
+
+label:"Marks",
+
+data:[
+
+{% for r in student_results %}
+
+{{ r.marks }},
+
+{% endfor %}
+
+]
+
+}]
+
+}
+
+});
+
+{% endif %}
+
+</script>
+
+{% endblock %}

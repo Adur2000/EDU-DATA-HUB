@@ -6,7 +6,7 @@ from .models import (
     Teacher, TeacherPermission, SchoolClass,
     Election, Candidate,
     UserProfile, School,
-    Fee, Message, LearningMaterial
+    Fee, Message, LearningMaterial,Term
 )
 
 from django.contrib.auth import get_user_model
@@ -54,44 +54,164 @@ class CustomUserCreationForm(UserCreationForm):
                 user.groups.add(school_admin_group)
 
         return user
-# =====================================================
-# RESULT FORM
-# =====================================================
+
 class ResultForm(forms.ModelForm):
+
+    term = forms.ModelChoiceField(
+        queryset=Term.objects.all().order_by("name"),
+        required=True,
+        empty_label="Select Term"
+    )
+
     class Meta:
         model = Result
-        fields = ["student", "subject", "marks", "exam_date", "exam"]
+        fields = [
+            "student",
+            "subject",
+            "marks",
+            "exam_date",
+            "term",
+            "exam",
+        ]
 
     def __init__(self, *args, **kwargs):
+
         teacher = kwargs.pop("teacher", None)
+
         super().__init__(*args, **kwargs)
 
+        # ==========================================
+        # STUDENTS, SUBJECTS & EXAMS BY SCHOOL
+        # ==========================================
         if teacher:
-            self.fields["subject"].queryset = Subject.objects.filter(school=teacher.school)
-            self.fields["student"].queryset = Student.objects.filter(school=teacher.school)
 
-        self.fields["exam"].queryset = Exam.objects.all()
+            self.fields["student"].queryset = (
+                Student.objects.filter(
+                    school=teacher.school
+                ).order_by("name")
+            )
+
+            self.fields["subject"].queryset = (
+                Subject.objects.filter(
+                    school=teacher.school
+                ).order_by("name")
+            )
+
+            # Show all school exams initially
+            self.fields["exam"].queryset = (
+                Exam.objects.filter(
+                    school=teacher.school
+                ).order_by("name")
+            )
+
+        else:
+
+            self.fields["student"].queryset = (
+                Student.objects.all().order_by("name")
+            )
+
+            self.fields["subject"].queryset = (
+                Subject.objects.all().order_by("name")
+            )
+
+            self.fields["exam"].queryset = (
+                Exam.objects.all().order_by("name")
+            )
+
+        # ==========================================
+        # FILTER EXAMS WHEN TERM IS SELECTED
+        # ==========================================
+        if "term" in self.data:
+
+            try:
+
+                term_id = int(
+                    self.data.get("term")
+                )
+
+                if teacher:
+
+                    self.fields["exam"].queryset = (
+                        Exam.objects.filter(
+                            school=teacher.school,
+                            term_id=term_id
+                        ).order_by("name")
+                    )
+
+                else:
+
+                    self.fields["exam"].queryset = (
+                        Exam.objects.filter(
+                            term_id=term_id
+                        ).order_by("name")
+                    )
+
+            except (ValueError, TypeError):
+                pass
+
+        # ==========================================
+        # EDIT MODE
+        # ==========================================
+        elif self.instance.pk and self.instance.exam:
+
+            selected_term = self.instance.exam.term
+
+            self.fields["term"].initial = selected_term
+
+            if teacher:
+
+                self.fields["exam"].queryset = (
+                    Exam.objects.filter(
+                        school=teacher.school,
+                        term=selected_term
+                    ).order_by("name")
+                )
+
+            else:
+
+                self.fields["exam"].queryset = (
+                    Exam.objects.filter(
+                        term=selected_term
+                    ).order_by("name")
+                )
+
         self.fields["exam"].empty_label = "Select Exam"
 
-
+        # ==========================================
+        # STYLING
+        # ==========================================
+        for field in self.fields.values():
+            field.widget.attrs.update({
+                "class": "form-control"
+            })
 # =====================================================
 # EXAM FORM
 # =====================================================
 class ExamForm(forms.ModelForm):
+
     class Meta:
         model = Exam
-        fields = ["name", "year"]
+        fields = [
+            "name",
+            "term",
+            "year",
+        ]
+
         widgets = {
             "name": forms.TextInput(attrs={
                 "class": "form-control",
                 "placeholder": "Enter exam name"
             }),
+
+            "term": forms.Select(attrs={
+                "class": "form-control"
+            }),
+
             "year": forms.NumberInput(attrs={
                 "class": "form-control",
                 "placeholder": "Enter exam year"
             }),
         }
-
 
 # =====================================================
 # TEACHER FORM
@@ -143,7 +263,6 @@ class TeacherPermissionForm(forms.ModelForm):
 
 
 
-
 class StudentForm(forms.ModelForm):
 
     class Meta:
@@ -151,6 +270,7 @@ class StudentForm(forms.ModelForm):
 
         fields = [
             "name",
+            "gender",   # ✅ ADDED
             "date_of_birth",
             "student_class",
             "parent_name",
@@ -161,6 +281,10 @@ class StudentForm(forms.ModelForm):
         widgets = {
 
             "name": forms.TextInput(attrs={
+                "class": "form-control"
+            }),
+
+            "gender": forms.Select(attrs={   # ✅ ADDED
                 "class": "form-control"
             }),
 
@@ -185,7 +309,6 @@ class StudentForm(forms.ModelForm):
                 "class": "form-check-input"
             }),
         }
-        
 # =====================================================
 # ELECTION FORM
 # =====================================================
@@ -212,27 +335,52 @@ class CandidateForm(forms.ModelForm):
             "name": forms.TextInput(attrs={"class": "form-control"}),
             "election": forms.Select(attrs={"class": "form-control"}),
         }
+
+from django import forms
+from .models import Fee, Student
+
+
 class FeeForm(forms.ModelForm):
 
     class Meta:
         model = Fee
+
         fields = [
             "student",
             "amount",
             "category",
+            "payment_method",
             "date_paid",
-            "payment_method"
+            "term",   # ✅ ADDED TERM
         ]
 
         widgets = {
+
+            "student": forms.Select(attrs={
+                "class": "form-control"
+            }),
+
+            "amount": forms.NumberInput(attrs={
+                "class": "form-control"
+            }),
+
             "date_paid": forms.DateInput(attrs={
                 "type": "date",
                 "class": "form-control"
             }),
+
             "payment_method": forms.Select(attrs={
                 "class": "form-control"
             }),
+
             "category": forms.Select(attrs={
+                "class": "form-control"
+            }),
+
+            # =========================
+            # NEW: TERM WIDGET
+            # =========================
+            "term": forms.Select(attrs={
                 "class": "form-control"
             }),
         }
@@ -242,6 +390,9 @@ class FeeForm(forms.ModelForm):
         user = kwargs.pop("user", None)
         super().__init__(*args, **kwargs)
 
+        # =========================
+        # CATEGORY FIXED CHOICES
+        # =========================
         self.fields["category"].choices = [
             ("Fee", "Fee"),
             ("Transport", "Transport"),
@@ -251,6 +402,18 @@ class FeeForm(forms.ModelForm):
             ("Other", "Other"),
         ]
 
+        # =========================
+        # TERM CHOICES (NEW)
+        # =========================
+        self.fields["term"].choices = [
+            ("Term 1", "Term 1"),
+            ("Term 2", "Term 2"),
+            ("Term 3", "Term 3"),
+        ]
+
+        # =========================
+        # ROLE-BASED STUDENT FILTER
+        # =========================
         if user and hasattr(user, "userprofile"):
 
             role = user.userprofile.role
@@ -262,7 +425,7 @@ class FeeForm(forms.ModelForm):
 
             elif role == "CEO":
                 self.fields["student"].queryset = Student.objects.all()
-                   
+                
 # =====================================================
 # MESSAGE FORM
 # =====================================================
@@ -421,3 +584,11 @@ class TimeSlotForm(forms.ModelForm):
             "end_time": forms.TimeInput(attrs={"type": "time"}),
         }
     
+
+from django import forms
+from .models import TuitionAssignment
+
+class TuitionAssignmentForm(forms.ModelForm):
+    class Meta:
+        model = TuitionAssignment
+        fields = "__all__"

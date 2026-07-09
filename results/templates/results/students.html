@@ -37,6 +37,7 @@
                     <th>Student</th>
                     <th>School</th>
                     <th>Class</th>
+                    <th>Term</th>   <!-- ✅ NEW COLUMN -->
                     <th>Fees Paid</th>
                     <th>Balance</th>
                 </tr>
@@ -54,16 +55,29 @@
 
                     <td>{{ student.student_class.name }}</td>
 
-                    <td class="money">KES {{ student.fee_paid|default:0 }}</td>
+                    <!-- ================= TERM ================= -->
+                    <td>
+                        {% if student.term %}
+                            {{ student.term }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
 
-                    <td class="money due">KES {{ student.balance|default:0 }}</td>
+                    <td class="money">
+                        KES {{ student.fee_paid|default:0 }}
+                    </td>
+
+                    <td class="money due">
+                        KES {{ student.balance|default:0 }}
+                    </td>
 
                 </tr>
 
                 {% empty %}
 
                 <tr>
-                    <td colspan="5" class="empty">
+                    <td colspan="6" class="empty">
                         No students found
                     </td>
                 </tr>

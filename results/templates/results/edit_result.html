@@ -1,12 +1,292 @@
 {% extends "base.html" %}
 {% block content %}
+
+<style>
+body{
+    background: linear-gradient(135deg,#4facfe,#00f2fe);
+    min-height:100vh;
+}
+
+.edit-card{
+    max-width:900px;
+    margin:auto;
+    background:white;
+    border-radius:15px;
+    padding:30px;
+    box-shadow:0 10px 25px rgba(0,0,0,.15);
+}
+
+.page-title{
+    text-align:center;
+    font-weight:700;
+    color:#343a40;
+    margin-bottom:25px;
+}
+
+.card-header-custom{
+    background:#ffc107;
+    color:#212529;
+    padding:15px;
+    border-radius:10px;
+    text-align:center;
+    font-weight:bold;
+    font-size:1.2rem;
+    margin-bottom:20px;
+}
+
+.form-label{
+    font-weight:600;
+    color:#495057;
+}
+
+.form-control,
+.form-select{
+    border-radius:8px;
+}
+
+.info-box{
+    background:#f8f9fa;
+    border-left:5px solid #0d6efd;
+    padding:15px;
+    border-radius:8px;
+    margin-bottom:20px;
+}
+
+.btn-group-custom{
+    display:flex;
+    gap:10px;
+    justify-content:center;
+    margin-top:25px;
+    flex-wrap:wrap;
+}
+</style>
+
 <div class="container py-5">
-    <h2 class="mb-4 text-center">✏️ Edit Result</h2>
-    <form method="post">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit" class="btn btn-warning">💾 Save Changes</button>
-        <a href="{% url 'result_list' %}" class="btn btn-danger">❌ Cancel</a>
-    </form>
+
+    <div class="edit-card">
+
+        <div class="card-header-custom">
+            ✏️ Edit Student Result
+        </div>
+
+        <div class="info-box">
+            <strong>Current Record</strong><br>
+
+            Student: {{ result.student.name }}
+            |
+            Subject: {{ result.subject.name }}
+            |
+            Marks: {{ result.marks }}
+        </div>
+
+        <form method="POST">
+
+            {% csrf_token %}
+
+            <div class="row">
+
+                <!-- STUDENT -->
+
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Student</label>
+
+                    <select name="student" class="form-select">
+
+                        {% for student in students %}
+
+                        <option value="{{ student.id }}"
+                            {% if student.id == result.student.id %}
+                                selected
+                            {% endif %}
+                        >
+                            {{ student.student_id }} - {{ student.name }}
+                        </option>
+
+                        {% endfor %}
+
+                    </select>
+                </div>
+
+                <!-- CLASS -->
+
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Class</label>
+
+                    <select name="student_class" class="form-select">
+
+                        {% for class in classes %}
+
+                        <option value="{{ class.id }}"
+                            {% if result.student.student_class and class.id == result.student.student_class.id %}
+                                selected
+                            {% endif %}
+                        >
+                            {{ class }}
+                        </option>
+
+                        {% endfor %}
+
+                    </select>
+                </div>
+
+                <!-- GENDER -->
+
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Gender</label>
+
+                    <select name="gender" class="form-select">
+
+                        <option value="Male"
+                            {% if result.student.gender == "Male" %}
+                                selected
+                            {% endif %}
+                        >
+                            Male
+                        </option>
+
+                        <option value="Female"
+                            {% if result.student.gender == "Female" %}
+                                selected
+                            {% endif %}
+                        >
+                            Female
+                        </option>
+
+                    </select>
+                </div>
+
+                <!-- SUBJECT -->
+
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Subject</label>
+
+                    <select name="subject" class="form-select">
+
+                        {% for subject in subjects %}
+
+                        <option value="{{ subject.id }}"
+                            {% if subject.id == result.subject.id %}
+                                selected
+                            {% endif %}
+                        >
+                            {{ subject.name }}
+                        </option>
+
+                        {% endfor %}
+
+                    </select>
+                </div>
+
+                <!-- TERM -->
+
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Term</label>
+
+                    <select class="form-select" disabled>
+
+                        {% for term in terms %}
+
+                        <option
+                            {% if result.exam.term and result.exam.term.id == term.id %}
+                                selected
+                            {% endif %}
+                        >
+                            {{ term.name }}
+                        </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                    <small class="text-muted">
+                        Term is controlled by the selected Exam.
+                    </small>
+
+                </div>
+
+                <!-- EXAM -->
+
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Exam</label>
+
+                    <select name="exam" class="form-select">
+
+                        {% for exam in exams %}
+
+                        <option value="{{ exam.id }}"
+                            {% if exam.id == result.exam.id %}
+                                selected
+                            {% endif %}
+                        >
+                            {{ exam.name }}
+                            {% if exam.term %}
+                                ({{ exam.term.name }})
+                            {% endif %}
+                        </option>
+
+                        {% endfor %}
+
+                    </select>
+                </div>
+
+                <!-- MARKS -->
+
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Marks</label>
+
+                    <input type="number"
+                           step="0.01"
+                           name="marks"
+                           value="{{ result.marks }}"
+                           class="form-control">
+                </div>
+
+                <!-- STATUS -->
+
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Status</label>
+
+                    <div class="form-check mt-2">
+
+                        <input class="form-check-input"
+                               type="checkbox"
+                               name="is_submitted"
+                               {% if result.is_submitted %}
+                                   checked
+                               {% endif %}>
+
+                        <label class="form-check-label">
+                            Submitted
+                        </label>
+
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="btn-group-custom">
+
+                <button type="submit"
+                        class="btn btn-warning">
+                    💾 Save Changes
+                </button>
+
+                <a href="{% url 'result_list' %}"
+                   class="btn btn-secondary">
+                    ↩ Back
+                </a>
+
+                <a href="{% url 'delete_result' result.id %}"
+                   class="btn btn-danger">
+                    🗑 Delete
+                </a>
+
+            </div>
+
+        </form>
+
+    </div>
+
 </div>
+
 {% endblock %}

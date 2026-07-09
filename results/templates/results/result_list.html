@@ -8,137 +8,350 @@ body {
 }
 
 .results-container {
-    background: rgba(255, 255, 255, 0.95);
+    background: rgba(255,255,255,0.97);
     padding: 2rem;
-    border-radius: 12px;
-    box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+    border-radius: 15px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.15);
 }
 
 .table thead {
     background-color: #343a40;
-    color: #fff;
+    color: white;
 }
 
 .filter-bar {
     display: flex;
     gap: 10px;
-    margin-bottom: 15px;
+    margin-bottom: 20px;
     flex-wrap: wrap;
+    align-items: center;
 }
 
-.filter-bar select,
-.filter-bar button,
-.filter-bar a {
-    padding: 8px 10px;
+.grade {
+    font-weight: bold;
+}
+
+.grade-ee {
+    color: #16a34a;
+}
+
+.grade-me {
+    color: #0ea5e9;
+}
+
+.grade-ae {
+    color: #f59e0b;
+}
+
+.grade-be {
+    color: #ef4444;
+}
+
+.status-s {
+    background: #16a34a;
+    color: white;
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-weight: bold;
+}
+
+.status-d {
+    background: #f59e0b;
+    color: white;
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-weight: bold;
+}
+
+.table td,
+.table th {
+    text-align: center;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.table-responsive {
+    overflow-x: auto;
+}
+
+.subject-header {
+    background: #495057 !important;
+    color: white;
+}
+
+.student-name {
+    text-align: left !important;
+}
+
+.term-badge {
+    background: #0d6efd;
+    color: white;
+    padding: 5px 10px;
     border-radius: 6px;
-    border: 1px solid #ccc;
-    text-decoration: none;
+    font-size: 0.85rem;
 }
 
-.grade { font-weight: bold; }
-.grade-ee { color: #16a34a; }
-.grade-me { color: #0ea5e9; }
-.grade-ae { color: #f59e0b; }
-.grade-be { color: #ef4444; }
+.action-buttons {
+    display: flex;
+    gap: 5px;
+    justify-content: center;
+}
+
+h2 {
+    font-weight: 700;
+}
 </style>
 
-<div class="container-fluid py-5">
-<div class="results-container">
+<div class="container-fluid py-4">
 
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>📊 Student Results</h2>
-        <a href="{% url 'add_result' %}" class="btn btn-success">➕ Add Result</a>
+    <div class="results-container">
+
+        <div class="d-flex justify-content-between align-items-center mb-4">
+
+            <h2>📊 Student Results Matrix</h2>
+
+            <a href="{% url 'add_result' %}"
+               class="btn btn-success">
+                ➕ Add Result
+            </a>
+
+        </div>
+
+        {% if error %}
+        <div class="alert alert-danger">
+            {{ error }}
+        </div>
+        {% endif %}
+
+        <!-- FILTERS -->
+
+        <form method="GET" class="filter-bar">
+
+           <label><strong>Term:</strong></label>
+
+<select name="term"
+        class="form-select"
+        style="width:200px;">
+
+    <option value="">All Terms</option>
+
+    {% for term in terms %}
+    <option value="{{ term.id }}"
+        {% if selected_term == term.id|stringformat:"s" %}
+            selected
+        {% endif %}
+    >
+        {{ term.name }}
+    </option>
+    {% endfor %}
+
+</select>
+
+            <label><strong>Student:</strong></label>
+
+            <select name="student"
+                    class="form-select"
+                    style="width:280px;">
+
+                <option value="">
+                    All Students
+                </option>
+
+                {% for student in students %}
+
+                <option value="{{ student.id }}"
+                    {% if selected_student == student.id|stringformat:"s" %}
+                        selected
+                    {% endif %}
+                >
+                    {{ student.student_id }} - {{ student.name }}
+                </option>
+
+                {% endfor %}
+
+            </select>
+
+            <button type="submit"
+                    class="btn btn-primary">
+                🔍 Filter
+            </button>
+
+            <a href="{% url 'result_list' %}"
+               class="btn btn-secondary">
+                🔄 Reset
+            </a>
+
+        </form>
+
+        <!-- RESULTS TABLE -->
+
+        <div class="table-responsive">
+
+            <table class="table table-bordered table-hover">
+
+                <thead>
+
+                    <tr>
+
+                        <th rowspan="2">Adm No</th>
+                        <th rowspan="2">Name</th>
+                        <th rowspan="2">Class</th>
+                        <th rowspan="2">Gender</th>
+                        <th rowspan="2">Term</th>
+
+                        {% for subject in subjects %}
+                            <th colspan="3" class="subject-header">
+                                {{ subject.name }}
+                            </th>
+                        {% endfor %}
+
+                        <th rowspan="2">Action</th>
+
+                    </tr>
+
+                    <tr>
+
+                        {% for subject in subjects %}
+                            <th>Mark</th>
+                            <th>Grade</th>
+                            <th>Status</th>
+                        {% endfor %}
+
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    {% for row in rows %}
+
+                    <tr>
+
+                        <td>
+                            {{ row.student.student_id }}
+                        </td>
+
+                        <td class="student-name">
+                            {{ row.student.name }}
+                        </td>
+
+                        <td>
+                            {{ row.student.student_class }}
+                        </td>
+
+                        <td>
+                            {{ row.student.gender }}
+                        </td>
+
+                       <td>
+    <span class="term-badge">
+        {{ row.term }}
+    </span>
+</td>
+
+                        {% for item in row.subjects %}
+
+                        <td>
+                            {{ item.mark }}
+                        </td>
+
+                        <td>
+
+                            {% if item.grade == "EE1" or item.grade == "EE2" %}
+                                <span class="grade grade-ee">
+                                    {{ item.grade }}
+                                </span>
+
+                            {% elif item.grade == "ME1" or item.grade == "ME2" %}
+                                <span class="grade grade-me">
+                                    {{ item.grade }}
+                                </span>
+
+                            {% elif item.grade == "AE1" or item.grade == "AE2" %}
+                                <span class="grade grade-ae">
+                                    {{ item.grade }}
+                                </span>
+
+                            {% elif item.grade == "-" %}
+                                -
+                            {% else %}
+                                <span class="grade grade-be">
+                                    {{ item.grade }}
+                                </span>
+                            {% endif %}
+
+                        </td>
+
+                        <td>
+
+                            {% if item.status == "S" %}
+                                <span class="status-s">
+                                    S
+                                </span>
+                            {% else %}
+                                <span class="status-d">
+                                    D
+                                </span>
+                            {% endif %}
+
+                        </td>
+
+                        {% endfor %}
+
+                        <td>
+
+                            <div class="action-buttons">
+
+                                {% if row.result_id %}
+
+                                <a href="{% url 'edit_result' row.result_id %}"
+                                   class="btn btn-warning btn-sm">
+                                    Edit
+                                </a>
+
+                                <a href="{% url 'delete_result' row.result_id %}"
+                                   class="btn btn-danger btn-sm">
+                                    Delete
+                                </a>
+
+                                {% else %}
+
+                                <a href="{% url 'add_result' %}?student={{ row.student.id }}"
+                                   class="btn btn-success btn-sm">
+                                    Add
+                                </a>
+
+                                {% endif %}
+
+                            </div>
+
+                        </td>
+
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+
+                        <td colspan="100%"
+                            class="text-center">
+
+                            No student records found.
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
     </div>
 
-    <!-- FILTERS -->
-    <form method="GET" class="filter-bar">
-
-        <!-- STUDENTS -->
-        <select name="student_id">
-            <option value="">All Students</option>
-            {% for s in students %}
-                <option value="{{ s.id }}"
-                    {% if request.GET.student_id == s.id|stringformat:"s" %}selected{% endif %}>
-                    {{ s.name }}
-                </option>
-            {% endfor %}
-        </select>
-
-        <!-- EXAMS -->
-        <select name="exam_id">
-            <option value="">All Exams</option>
-            {% for e in exams %}
-                <option value="{{ e.id }}"
-                    {% if request.GET.exam_id == e.id|stringformat:"s" %}selected{% endif %}>
-                    {{ e.name }}
-                </option>
-            {% endfor %}
-        </select>
-
-        <button type="submit" class="btn btn-primary">Filter</button>
-        <a href="{% url 'result_list' %}" class="btn btn-secondary">Reset</a>
-    </form>
-
-    <!-- TABLE -->
-    <table class="table table-bordered table-hover">
-        <thead>
-            <tr>
-                <th>#</th>
-                <th>Student</th>
-                <th>Subject</th>
-                <th>Marks</th>
-                <th>Exam</th>
-                <th>Grade</th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-
-        <tbody>
-        {% for result in results %}
-            <tr>
-                <td>{{ forloop.counter }}</td>
-
-                <td>{{ result.student.name }}</td>
-                <td>{{ result.subject.name }}</td>
-                <td>{{ result.marks }}</td>
-
-                <td>
-                    {{ result.exam.name }} ({{ result.exam.year }})
-                </td>
-
-                <td>
-                    {% if result.marks >= 90 %}
-                        <span class="grade grade-ee">EE1</span>
-                    {% elif result.marks >= 75 %}
-                        <span class="grade grade-ee">EE2</span>
-                    {% elif result.marks >= 58 %}
-                        <span class="grade grade-me">ME1</span>
-                    {% elif result.marks >= 41 %}
-                        <span class="grade grade-me">ME2</span>
-                    {% elif result.marks >= 31 %}
-                        <span class="grade grade-ae">AE1</span>
-                    {% elif result.marks >= 21 %}
-                        <span class="grade grade-ae">AE2</span>
-                    {% else %}
-                        <span class="grade grade-be">BE2</span>
-                    {% endif %}
-                </td>
-
-                <td>
-                    <a href="{% url 'edit_result' result.id %}" class="btn btn-warning btn-sm">Edit</a>
-                    <a href="{% url 'delete_result' result.id %}" class="btn btn-danger btn-sm">Delete</a>
-                </td>
-            </tr>
-
-        {% empty %}
-            <tr>
-                <td colspan="7" class="text-center">No results found</td>
-            </tr>
-        {% endfor %}
-        </tbody>
-    </table>
-
-</div>
 </div>
 
 {% endblock %}

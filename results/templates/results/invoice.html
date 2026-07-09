@@ -164,6 +164,14 @@
                     {% endfor %}
                 </select>
 
+                <!-- ✅ NEW: TERM FIELD -->
+                <label>Term</label>
+                <select name="term" class="input" required>
+                    <option value="Term 1">Term 1</option>
+                    <option value="Term 2">Term 2</option>
+                    <option value="Term 3">Term 3</option>
+                </select>
+
                 <label>Due Date</label>
                 <input type="date" name="due_date" class="input" required>
 
@@ -206,11 +214,12 @@
                         <th>Invoice #</th>
                         <th>Student</th>
                         <th>Class</th>
+                        <th>Term</th>  <!-- ✅ NEW COLUMN -->
                         <th>Total</th>
                         <th>Paid</th>
                         <th>Balance</th>
-                        <th>Due Date</th>
                         <th>Status</th>
+                        <th>Due Date</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
@@ -227,20 +236,18 @@
 
                         <td>{{ item.invoice.student.student_class.name }}</td>
 
+                        <!-- ✅ NEW TERM COLUMN -->
+                        <td>{{ item.invoice.term }}</td>
+
                         <td>KES {{ item.invoice.grand_total }}</td>
 
-                        <!-- PAID -->
                         <td>KES {{ item.student_paid|default:"0.00" }}</td>
 
-
-                        <!-- BALANCE -->
                         <td>
-                        <strong>KES {{ item.balance|default:"0.00" }}</strong>
+                            <strong>KES {{ item.balance|default:"0.00" }}</strong>
                         </td>
 
-                        <!-- STATUS (FIXED LOGIC) -->
                         <td>
-
                             {% if item.balance <= 0 %}
                                 <span class="badge badge-paid">Paid</span>
 
@@ -250,7 +257,6 @@
                             {% else %}
                                 <span class="badge badge-pending">Pending</span>
                             {% endif %}
-
                         </td>
 
                         <td>{{ item.invoice.due_date }}</td>

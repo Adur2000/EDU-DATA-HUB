@@ -6,7 +6,7 @@ from django.utils.timezone import now
 from django.conf import settings
 from django.utils import timezone
 from datetime import date
-from django.contrib.auth.models import User
+from django.conf import settings
 
 
 # =========================================================
@@ -61,11 +61,15 @@ class School(models.Model):
         return self.name
 
 
-
 # =========================================================
 # STUDENT
 # =========================================================
 class Student(models.Model):
+
+    GENDER_CHOICES = [
+        ("Male", "Male"),
+        ("Female", "Female"),
+    ]
 
     school = models.ForeignKey(
         School,
@@ -79,6 +83,14 @@ class Student(models.Model):
 
     name = models.CharField(
         max_length=255
+    )
+
+    gender = models.CharField(
+        max_length=10,
+        choices=GENDER_CHOICES,
+        default="Male",
+        null=True,
+        blank=True
     )
 
     date_of_birth = models.DateField(
@@ -123,6 +135,10 @@ class Student(models.Model):
     date_joined = models.DateTimeField(
         auto_now_add=True
     )
+
+    def __str__(self):
+        return f"{self.name} ({self.student_id})"
+    
 
     # =====================================================
     # FINANCIAL TOTALS (AUTO COMPUTED)
@@ -242,14 +258,17 @@ class FeeStructure(models.Model):
 
 
 
-# =========================================================
-# INVOICE
-# =========================================================
 from decimal import Decimal
 from django.db import models
 from django.db.models import Sum
 
 class Invoice(models.Model):
+
+    TERM_CHOICES = [
+        ("Term 1", "Term 1"),
+        ("Term 2", "Term 2"),
+        ("Term 3", "Term 3"),
+    ]
 
     STATUS_CHOICES = [
         ("Pending", "Pending"),
@@ -263,6 +282,13 @@ class Invoice(models.Model):
         Student,
         on_delete=models.CASCADE,
         related_name="invoices"
+    )
+
+    # ================= TERM (NEW) =================
+    term = models.CharField(
+        max_length=10,
+        choices=TERM_CHOICES,
+        default="Term 1"
     )
 
     invoice_number = models.CharField(max_length=100, unique=True)
@@ -288,7 +314,7 @@ class Invoice(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     # =====================================================
-    # SAVE OVERRIDE (FIXED)
+    # SAVE OVERRIDE (IMPROVED - TERM SAFE)
     # =====================================================
     def save(self, *args, **kwargs):
 
@@ -296,11 +322,12 @@ class Invoice(models.Model):
         transport = Decimal(self.transport or 0)
         other = Decimal(self.other_fees or 0)
 
+        # ================= CALCULATE TOTAL =================
         self.grand_total = tuition + transport + other
 
-        super().save(*args, **kwargs)  # SAVE FIRST (VERY IMPORTANT)
+        super().save(*args, **kwargs)
 
-        # FIX: use invoice_id instead of object reference (avoids recursion issues)
+        # ================= GET PAYMENTS =================
         payments_total = self.payments.aggregate(
             total=Sum("amount")
         )["total"] or Decimal("0.00")
@@ -325,7 +352,7 @@ class Invoice(models.Model):
         super().save(update_fields=["paid_amount", "balance", "status"])
 
     def __str__(self):
-        return f"{self.invoice_number} - {self.student.name}"
+        return f"{self.invoice_number} - {self.student.name} - {self.term}"
     
 from decimal import Decimal
 from django.db import models, transaction
@@ -335,7 +362,7 @@ from django.utils import timezone
 
 
 # =========================================================
-# PAYMENT / FEES MODEL (CLEAN + SAFE)
+# PAYMENT / FEES MODEL (UPDATED WITH TERM)
 # =========================================================
 class Fee(models.Model):
 
@@ -352,6 +379,12 @@ class Fee(models.Model):
         ("Lunch", "Lunch"),
         ("Books", "Books"),
         ("Exam", "Exam"),
+    ]
+
+    TERM_CHOICES = [
+        ("Term 1", "Term 1"),
+        ("Term 2", "Term 2"),
+        ("Term 3", "Term 3"),
     ]
 
     school = models.ForeignKey(
@@ -376,6 +409,15 @@ class Fee(models.Model):
     )
 
     amount = models.DecimalField(max_digits=10, decimal_places=2)
+
+    # =========================
+    # NEW FIELD: TERM
+    # =========================
+    term = models.CharField(
+        max_length=10,
+        choices=TERM_CHOICES,
+        default="Term 1"
+    )
 
     category = models.CharField(
         max_length=50,
@@ -409,7 +451,7 @@ class Fee(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     # =========================================================
-    # SAVE METHOD (SAFE + OPTIMIZED)
+    # SAVE METHOD (SAFE + LEDGER + TERM READY)
     # =========================================================
     def save(self, *args, **kwargs):
 
@@ -423,7 +465,7 @@ class Fee(models.Model):
             super().save(*args, **kwargs)
 
             # =====================================================
-            # UPDATE INVOICE TOTAL PAID (SAFE AGGREGATION)
+            # UPDATE INVOICE TOTAL PAID
             # =====================================================
             if self.invoice_id:
 
@@ -447,13 +489,12 @@ class Fee(models.Model):
                     student=self.student,
                     transaction_type="PAYMENT",
                     amount=self.amount,
-                    description=f"Payment received from {self.student.name}",
+                    description=f"{self.term} payment received from {self.student.name}",
                     payment_method=self.payment_method
                 )
 
     def __str__(self):
-        return f"{self.student.name} - {self.amount}"
-    
+        return f"{self.student.name} - {self.amount} ({self.term})"
 
 
 
@@ -495,14 +536,37 @@ class SchoolAdmin(models.Model):
 
 
 
-# =========================================================
-# TEACHER
-# =========================================================
 class Teacher(models.Model):
-    school = models.ForeignKey(School, on_delete=models.CASCADE)
+
+    TEACHER_TYPE = [
+        ("school", "School Teacher"),
+        ("contract", "Contract Teacher"),
+    ]
+
+    school = models.ForeignKey(
+        School,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True
+    )
+
     full_name = models.CharField(max_length=200, null=True, blank=True)
     email = models.EmailField(unique=True, null=True, blank=True)
-    password = models.CharField(max_length=128, null=True, blank=True)
+
+    # OPTIONAL: link to login user (recommended but not required)
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+
+    teacher_type = models.CharField(
+        max_length=20,
+        choices=TEACHER_TYPE,
+        default="school"
+    )
+
     subjects = models.ManyToManyField("Subject", blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -568,73 +632,118 @@ class Subject(models.Model):
 
 
 
-# =========================================================
-# EXAM
-# =========================================================
 class Exam(models.Model):
+
     name = models.CharField(max_length=100)
+
     year = models.PositiveIntegerField()
-    school = models.ForeignKey(School, on_delete=models.CASCADE)
 
-    class Meta:
-        unique_together = ("name", "year", "school")
-
-    def __str__(self):
-        return f"{self.name} ({self.year})"
-
-
-# =========================================================
-# RESULT
-# =========================================================
-class Result(models.Model):
-
-    student = models.ForeignKey(
-        Student,
-        on_delete=models.CASCADE
-    )
-
-    subject = models.ForeignKey(
-        Subject,
-        on_delete=models.CASCADE
-    )
-
-    marks = models.FloatField()
-
-    exam_date = models.DateField()
-
-    exam = models.ForeignKey(
-        Exam,
+    # ✅ ADD TERM (NEW)
+    term = models.ForeignKey(
+        "Term",
         on_delete=models.CASCADE,
         null=True,
         blank=True
     )
 
-    # ✅ RENAMED FIELD
+    school = models.ForeignKey(
+        "School",
+        on_delete=models.CASCADE
+    )
+
+    class Meta:
+        unique_together = ("name", "year", "school", "term")
+
+    def __str__(self):
+        return f"{self.name} - {self.term} ({self.year})"
+    
+from django.db import models
+from django.utils import timezone
+
+# =========================================================
+# RESULT MODEL
+# =========================================================
+class Result(models.Model):
+
+    student = models.ForeignKey(
+        "Student",
+        on_delete=models.CASCADE
+    )
+
+    subject = models.ForeignKey(
+        "Subject",
+        on_delete=models.CASCADE
+    )
+
+    exam = models.ForeignKey(
+        "Exam",
+        on_delete=models.CASCADE
+    )
+
+    # ✅ KEPT as requested
+    exam_date = models.DateField(
+        null=True,
+        blank=True
+    )
+
+    marks = models.FloatField()
+
     submitted_by = models.ForeignKey(
-        User,
+        "User",
         on_delete=models.SET_NULL,
         null=True,
         blank=True
     )
 
     school = models.ForeignKey(
-        School,
+        "School",
         on_delete=models.CASCADE
     )
 
-    is_submitted = models.BooleanField(
-        default=True
-    )
+    is_submitted = models.BooleanField(default=True)
 
-    created_at = models.DateTimeField(
-        default=timezone.now
-    )
+    created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         unique_together = ("student", "subject", "exam")
 
     def __str__(self):
-        return f"{self.student.name} - {self.subject.name}"
+        return f"{self.student.name} - {self.subject.name} - {self.exam.name}"
+
+    # =========================================================
+    # HELPER PROPERTIES (FOR ANALYTICS)
+    # =========================================================
+
+    @property
+    def term(self):
+        """Access term through exam"""
+        return self.exam.term if self.exam else None
+
+    @property
+    def year(self):
+        """Access year through exam"""
+        return self.exam.year if self.exam else None
+    
+
+class Term(models.Model):
+
+    name = models.CharField(
+        max_length=20,
+        unique=True
+    )  # e.g. Term 1, Term 2, Term 3
+
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+
+    school = models.ForeignKey(
+        "School",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True
+    )
+
+    def __str__(self):
+        return self.name
 
 
 # =========================================================
@@ -1648,3 +1757,63 @@ class TuitionEnrollment(models.Model):
 
     def __str__(self):
         return f"{self.student} - {self.program}"
+from django.db import models
+from django.conf import settings
+
+
+class TuitionTeacher(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    phone = models.CharField(max_length=20, blank=True)
+
+    def __str__(self):
+        return self.user.get_full_name()
+
+
+class TuitionAssignment(models.Model):
+
+    teacher = models.ForeignKey(TuitionTeacher, on_delete=models.CASCADE)
+
+    school = models.CharField(max_length=100)
+    programme = models.CharField(max_length=100)
+    session = models.CharField(max_length=100)
+    department = models.CharField(max_length=100)
+    option = models.CharField(max_length=100)
+    semester = models.CharField(max_length=100)
+
+    subject = models.CharField(max_length=100)
+
+    term = models.CharField(max_length=50)
+    date = models.DateField()
+    time = models.TimeField()
+
+    PLATFORM_CHOICES = [
+        ("zoom", "Zoom"),
+        ("teams", "Microsoft Teams"),
+        ("meet", "Google Meet"),
+        ("other", "Other"),
+    ]
+
+    platform = models.CharField(max_length=20, choices=PLATFORM_CHOICES)
+    meeting_link = models.URLField(blank=True, null=True)
+
+    def __str__(self):
+        return f"{self.teacher} - {self.subject}"
+
+
+class TuitionStudentAssignment(models.Model):
+
+    assignment = models.ForeignKey(
+        "TuitionAssignment",
+        on_delete=models.CASCADE,
+        related_name="student_assignments"
+    )
+
+    student = models.ForeignKey(
+        "Student",
+        on_delete=models.CASCADE
+    )
+
+    enrolled_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.student} → {self.assignment.subject}"

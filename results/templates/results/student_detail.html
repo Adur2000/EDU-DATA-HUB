@@ -2,87 +2,242 @@
 {% block content %}
 
 <style>
-body {
-    background: linear-gradient(135deg, #43cea2, #185a9d);
-    min-height: 100vh;
+body{
+    background: linear-gradient(135deg,#43cea2,#185a9d);
+    min-height:100vh;
 }
 
-.profile-card {
-    max-width: 600px;
-    margin: auto;
-    margin-top: 40px;
-    background: white;
-    border-radius: 15px;
-    padding: 25px;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+.profile-card{
+    max-width:700px;
+    margin:auto;
+    margin-top:40px;
+    background:white;
+    border-radius:20px;
+    padding:30px;
+    box-shadow:0 10px 25px rgba(0,0,0,0.2);
 }
 
-.profile-header {
-    text-align: center;
-    margin-bottom: 20px;
+.profile-header{
+    text-align:center;
+    margin-bottom:25px;
 }
 
-.profile-header h2 {
-    color: #185a9d;
+.profile-avatar{
+    width:90px;
+    height:90px;
+    border-radius:50%;
+    background:#185a9d;
+    color:white;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:35px;
+    margin:auto;
+    margin-bottom:10px;
 }
 
-.info {
-    padding: 10px 0;
-    border-bottom: 1px solid #eee;
-    font-size: 15px;
+.profile-header h2{
+    color:#185a9d;
+    margin-bottom:5px;
 }
 
-.label {
-    font-weight: bold;
-    color: #333;
+.profile-header p{
+    color:gray;
 }
 
-.value {
-    color: #185a9d;
+.info{
+    display:flex;
+    justify-content:space-between;
+    padding:12px 0;
+    border-bottom:1px solid #eee;
+}
+
+.label{
+    font-weight:bold;
+    color:#333;
+}
+
+.value{
+    color:#185a9d;
+    font-weight:500;
+}
+
+.gender-badge{
+    padding:4px 10px;
+    border-radius:20px;
+    color:white;
+    font-size:12px;
+    font-weight:bold;
+}
+
+.male{
+    background:#2563eb;
+}
+
+.female{
+    background:#ec4899;
+}
+
+.prefect{
+    background:#10b981;
+    color:white;
+    padding:4px 10px;
+    border-radius:20px;
+    font-size:12px;
+}
+
+.normal{
+    background:#6b7280;
+    color:white;
+    padding:4px 10px;
+    border-radius:20px;
+    font-size:12px;
+}
+
+.action-buttons{
+    text-align:center;
+    margin-top:25px;
+}
+
+.back-btn{
+    background:#185a9d;
+    color:white;
+    padding:10px 15px;
+    border-radius:8px;
+    text-decoration:none;
+    margin-right:10px;
+}
+
+.edit-btn{
+    background:#f59e0b;
+    color:white;
+    padding:10px 15px;
+    border-radius:8px;
+    text-decoration:none;
 }
 </style>
 
 <div class="profile-card">
 
     <div class="profile-header">
-        <h2>👨‍🎓 Student Profile</h2>
+
+        <div class="profile-avatar">
+            👨‍🎓
+        </div>
+
+        <h2>{{ student.name }}</h2>
+
+        <p>Student Profile Information</p>
+
     </div>
 
     <div class="info">
-        <span class="label">Name:</span>
+        <span class="label">🆔 Student ID</span>
+        <span class="value">{{ student.student_id }}</span>
+    </div>
+
+    <div class="info">
+        <span class="label">👤 Full Name</span>
         <span class="value">{{ student.name }}</span>
     </div>
 
     <div class="info">
-        <span class="label">Parent Name:</span>
-        <span class="value">{{ student.parent_name }}</span>
+        <span class="label">⚧ Gender</span>
+
+        <span class="value">
+            {% if student.gender == "Male" %}
+                <span class="gender-badge male">Male</span>
+            {% elif student.gender == "Female" %}
+                <span class="gender-badge female">Female</span>
+            {% else %}
+                -
+            {% endif %}
+        </span>
     </div>
 
     <div class="info">
-        <span class="label">Phone Number:</span>
-        <span class="value">{{ student.parent_phone }}</span>
+        <span class="label">🏫 Class</span>
+
+        <span class="value">
+            {% if student.student_class %}
+                {{ student.student_class.name }}
+            {% else %}
+                -
+            {% endif %}
+        </span>
     </div>
 
     <div class="info">
-        <span class="label">Date of Birth:</span>
-        <span class="value">{{ student.date_of_birth|date:"M d, Y" }}</span>
+        <span class="label">📘 Stream</span>
+
+        <span class="value">
+            {% if student.student_class.stream %}
+                {{ student.student_class.stream.name }}
+            {% else %}
+                -
+            {% endif %}
+        </span>
     </div>
 
     <div class="info">
-        <span class="label">Date Joined:</span>
-        <span class="value">{{ student.date_joined|date:"M d, Y" }}</span>
+        <span class="label">🎂 Date of Birth</span>
+        <span class="value">
+            {{ student.date_of_birth|date:"M d, Y" }}
+        </span>
     </div>
 
     <div class="info">
-        <span class="label">School:</span>
-        <span class="value">{{ student.school.name }}</span>
+        <span class="label">👨 Parent / Guardian</span>
+        <span class="value">
+            {{ student.parent_name|default:"-" }}
+        </span>
     </div>
 
-    <div style="text-align:center; margin-top:20px;">
-        <a href="{% url 'student_list' %}" 
-           style="background:#185a9d; color:white; padding:8px 12px; border-radius:8px; text-decoration:none;">
-           ← Back
+    <div class="info">
+        <span class="label">📞 Parent Phone</span>
+        <span class="value">
+            {{ student.parent_phone|default:"-" }}
+        </span>
+    </div>
+
+    <div class="info">
+        <span class="label">⭐ Class Status</span>
+
+        <span class="value">
+
+            {% if student.prefect_of_class %}
+                <span class="prefect">Prefect</span>
+            {% else %}
+                <span class="normal">Student</span>
+            {% endif %}
+
+        </span>
+    </div>
+
+    <div class="info">
+        <span class="label">📅 Date Joined</span>
+        <span class="value">
+            {{ student.date_joined|date:"M d, Y" }}
+        </span>
+    </div>
+
+    <div class="info">
+        <span class="label">🏫 School</span>
+        <span class="value">
+            {{ student.school.name }}
+        </span>
+    </div>
+
+    <div class="action-buttons">
+
+        <a href="{% url 'student_list' %}" class="back-btn">
+            ← Back to Students
         </a>
+
+        <a href="{% url 'edit_student' student.id %}" class="edit-btn">
+            ✏ Edit Student
+        </a>
+
     </div>
 
 </div>

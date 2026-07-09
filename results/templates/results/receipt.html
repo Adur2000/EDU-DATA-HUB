@@ -127,12 +127,12 @@ td{
 
 <div class="receipt-wrapper">
 
-    <!-- ================= WATERMARK ================= -->
+    <!-- WATERMARK -->
     <div class="watermark">
         {{ school.name }}
     </div>
 
-    <!-- ================= HEADER ================= -->
+    <!-- HEADER -->
     <div class="receipt-header">
 
         {% if school.logo %}
@@ -157,14 +157,34 @@ td{
             <span>{{ student.name }}</span>
         </div>
 
+        <!-- ================= NEW: GENDER ================= -->
+        <div class="info-row">
+            <span>Gender</span>
+            <span>
+                {% if student.gender == "Male" %}
+                    👦 Male
+                {% elif student.gender == "Female" %}
+                    👧 Female
+                {% else %}
+                    -
+                {% endif %}
+            </span>
+        </div>
+
         <div class="info-row">
             <span>Class</span>
-            <span>{{ student.student_class.name }}</span>
+            <span>{{ student.student_class.name|default:"-" }}</span>
+        </div>
+
+        <!-- ================= NEW: TERM ================= -->
+        <div class="info-row">
+            <span>Term</span>
+            <span>{{ fee.term|default:"Term 1" }}</span>
         </div>
 
         <div class="info-row">
             <span>Student ID</span>
-            <span>{{ student.student_id }}</span>
+            <span>{{ student.student_id|default:"-" }}</span>
         </div>
 
         <div class="info-row">
@@ -199,7 +219,6 @@ td{
 
         <p><strong>Payment Method:</strong> {{ fee.payment_method }}</p>
 
-        <!-- 🔥 LEDGER-BASED VALUES -->
         <p><strong>Total Paid (All Time):</strong> KES {{ student_total_paid }}</p>
 
         <p><strong>Invoice Balance:</strong> KES {{ student_balance }}</p>
@@ -220,7 +239,7 @@ td{
 
 </div>
 
-<!-- ================= ACTIONS ================= -->
+<!-- ACTIONS -->
 <div style="text-align:center; padding:15px; z-index:2; position:relative;">
 
     <a href="{% url 'receipt_pdf' fee.id %}" class="badge">

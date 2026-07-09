@@ -256,6 +256,15 @@
                     margin: 0;
                     font-size: 13px;
                 }
+                .btn-indigo {
+    background-color: #6366f1;
+    color: white;
+}
+
+.btn-indigo:hover {
+    background-color: #4f46e5;
+}
+                
             </style>
 
             <!-- Top-right corner: Messages & Notifications -->
@@ -277,7 +286,10 @@
 </div>
 
            <div class="button-group">
-    <a href="{% url 'fee_report' %}" class="dashboard-button btn-orange">Fee Records</a>
+    <!-- 🔁 Analytics takes Fee Records position -->
+    <a href="{% url 'analytics_dashboard' %}" class="dashboard-button btn-indigo">
+        📊 Analytics
+    </a>
     <a href="{% url 'exam_history' %}" class="dashboard-button btn-teal">Exam Results</a>
     <a href="{% url 'teacher_history' %}" class="dashboard-button btn-red">Teacher Records</a>
     <a href="{% url 'attendance_report' %}" class="dashboard-button btn-purple">Attendance Records</a>
