@@ -906,8 +906,8 @@ if (weakLabels.length && weakScores.length) {
 // =========================
 // FEES
 // =========================
-const feeLabels = JSON.parse('{{ fee_labels_json|escapejs }}');
-const feeValues = JSON.parse('{{ fee_values_json|escapejs }}');
+const feeLabels = safeParse('{{ fee_labels_json|default:"[]"|escapejs }}', []);
+const feeValues = safeParse('{{ fee_values_json|default:"[]"|escapejs }}', []);
 
 new Chart(document.getElementById('feesChart'), {
     type: 'pie',
@@ -933,7 +933,7 @@ new Chart(document.getElementById('feesChart'), {
 // =========================
 // ATTENDANCE
 // =========================
-const attendanceData = JSON.parse('{{ attendance_summary|escapejs }}');
+const attendanceData = safeParse('{{ attendance_summary|default:"{}"|escapejs }}', {});
 
 new Chart(document.getElementById('attendanceChart'), {
     type: 'bar',
@@ -959,8 +959,6 @@ new Chart(document.getElementById('attendanceChart'), {
 });
 
 </script>
-            
-        </script>
     <h4>🔐 Teacher Permissions</h4>
 <form method="post" action="{% url 'bulk_update_teacher_permissions' %}">
     {% csrf_token %}
@@ -1061,33 +1059,6 @@ new Chart(document.getElementById('attendanceChart'), {
             {% endfor %}
         </table>
      
-    <script>
-// 🏆 Top 10 Students
-new Chart(document.getElementById('topStudentsChart'), {
-    type: 'bar',
-    data: {
-        labels: JSON.parse('{{ top_labels_json|escapejs }}'),
-        datasets: [{
-            label: 'Top Students',
-            data: JSON.parse('{{ top_scores_json|escapejs }}'),
-            backgroundColor: 'green'
-        }]
-    }
-});
-
-// ⚠️ Weakest 10 Students
-new Chart(document.getElementById('weakStudentsChart'), {
-    type: 'bar',
-    data: {
-        labels: JSON.parse('{{ weak_labels_json|escapejs }}'),
-        datasets: [{
-            label: 'Weak Students',
-            data: JSON.parse('{{ weak_scores_json|escapejs }}'),
-            backgroundColor: 'red'
-        }]
-    }
-});
-</script>
                     
             
  {% endblock %}    
