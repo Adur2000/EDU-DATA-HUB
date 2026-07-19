@@ -207,7 +207,7 @@
 
         document.addEventListener("click", function(event) {
             const profile = document.querySelector(".profile");
-            if (!profile.contains(event.target)) {
+            if (profile && !profile.contains(event.target)) {
                 profile.classList.remove("active");
             }
         });
