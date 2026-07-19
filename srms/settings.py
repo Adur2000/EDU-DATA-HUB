@@ -12,6 +12,13 @@ DEBUG = True
 
 ALLOWED_HOSTS = ['*']  # allow all hosts for Replit preview
 
+# Trust Replit preview and deployed domains for CSRF
+CSRF_TRUSTED_ORIGINS = [
+    'https://*.replit.dev',
+    'https://*.repl.co',
+    'https://*.replit.app',
+]
+
 # Application definition
 INSTALLED_APPS = [
     'django.contrib.admin',
