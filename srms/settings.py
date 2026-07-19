@@ -5,12 +5,12 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'replace-this-with-your-own-secret-key'
+SECRET_KEY = os.environ.get('SESSION_SECRET', 'replace-this-with-your-own-secret-key')
 
-# SECURITY WARNING: don’t run with debug turned on in production!
+# SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []  # leave empty for local dev
+ALLOWED_HOSTS = ['*']  # allow all hosts for Replit preview
 
 # Application definition
 INSTALLED_APPS = [
@@ -88,6 +88,10 @@ USE_TZ = True
 
 # Static files
 STATIC_URL = 'static/'
+
+# Media files
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

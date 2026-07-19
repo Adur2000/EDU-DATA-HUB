@@ -1,0 +1,11 @@
+[project]
+name = "repl-nix-workspace"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.12"
+dependencies = [
+    "django>=6.0.7",
+    "openpyxl>=3.1.5",
+    "pillow>=12.3.0",
+    "xhtml2pdf>=0.2.17",
+]
