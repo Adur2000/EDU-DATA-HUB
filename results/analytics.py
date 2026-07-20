@@ -1,6 +1,9 @@
+import json
+
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
-from django.db.models import Avg, Sum
+from django.db.models import Avg, Sum, Count, Q
+from django.db.models.functions import TruncWeek
 
 from .models import (
     Student,
@@ -8,6 +11,7 @@ from .models import (
     Attendance,
     Subject,
     Teacher,
+    SchoolClass,
 )
 
 
@@ -75,41 +79,8 @@ def analytics_dashboard(request):
         )
     )
 
-    attendance = Attendance.objects.filter(student__school=school)
     students = Student.objects.filter(school=school).select_related("student_class")
-
-    # ==========================================
-    # STUDENT TAB DATA
-    # ==========================================
-
-    selected_student = request.GET.get("student")
-    selected_exam = request.GET.get("student_exam")
-
-    student_summary = None
-    student_results = Result.objects.none()
-    student_subjects = []
-    student_exams = []
-
-    if selected_student:
-        student_summary = Student.objects.filter(
-            id=selected_student, school=school
-        ).first()
-
-        if student_summary:
-            student_results = Result.objects.filter(student=student_summary).select_related(
-                "exam", "exam__term", "subject"
-            )
-
-        student_exams = (
-            Result.objects.filter(student__school=school)
-            .values("exam_id", "exam__name", "exam__term__name", "exam__year")
-            .distinct()
-            .order_by("-exam__year", "-exam_id")
-        )
-
-        if selected_exam:
-            student_results = student_results.filter(exam_id=selected_exam)
-        student_subjects = list(student_results.values("subject__name", "marks"))
+    classes_qs = SchoolClass.objects.filter(school=school).order_by("name")
 
     # ==========================================
     # FILTERS
@@ -120,10 +91,9 @@ def analytics_dashboard(request):
 
     if term_filter:
         results = results.filter(exam__term__name=term_filter)
-        attendance = attendance.filter(term=term_filter)
 
     # ==========================================
-    # COMPARISON ITEMS
+    # COMPARISON ITEMS (exam vs term)
     # ==========================================
 
     if compare == "term":
@@ -480,6 +450,264 @@ def analytics_dashboard(request):
     most_dropped_subjects = most_dropped_subjects[:10]
 
     # =====================================================
+    # 11. ATTENDANCE TAB — DAILY SUMMARY PER CLASS
+    # =====================================================
+
+    att_class_filter = request.GET.get("att_class", "")
+    att_student_id = request.GET.get("att_student", "")
+
+    base_att = Attendance.objects.filter(student__school=school).select_related(
+        "student", "student__student_class"
+    )
+
+    if att_class_filter:
+        base_att = base_att.filter(student__student_class__name=att_class_filter)
+
+    # Daily summary — last 45 days
+    daily_att_qs = (
+        base_att
+        .values("date", "student__student_class__name")
+        .annotate(
+            present=Count("id", filter=Q(status="Present")),
+            absent=Count("id", filter=Q(status="Absent")),
+            total=Count("id"),
+        )
+        .order_by("-date", "student__student_class__name")
+    )[:90]
+
+    daily_att = []
+    for row in daily_att_qs:
+        total = row["total"] or 1
+        daily_att.append({
+            "date": row["date"],
+            "class_name": row["student__student_class__name"] or "Unknown",
+            "present": row["present"],
+            "absent": row["absent"],
+            "total": row["total"],
+            "pct": round(row["present"] / total * 100, 1),
+        })
+
+    # Weekly summary — last 12 weeks
+    weekly_att_qs = (
+        base_att
+        .annotate(week=TruncWeek("date"))
+        .values("week", "student__student_class__name")
+        .annotate(
+            present=Count("id", filter=Q(status="Present")),
+            absent=Count("id", filter=Q(status="Absent")),
+            total=Count("id"),
+        )
+        .order_by("-week", "student__student_class__name")
+    )[:60]
+
+    weekly_att = []
+    for row in weekly_att_qs:
+        total = row["total"] or 1
+        weekly_att.append({
+            "week_start": row["week"],
+            "class_name": row["student__student_class__name"] or "Unknown",
+            "present": row["present"],
+            "absent": row["absent"],
+            "total": row["total"],
+            "pct": round(row["present"] / total * 100, 1),
+        })
+
+    # =====================================================
+    # 12. ATTENDANCE ↔ RESULTS CORRELATION (all students)
+    # =====================================================
+
+    correlation_data = []
+    for stu in students:
+        att_qs = Attendance.objects.filter(student=stu)
+        total_att = att_qs.count()
+        if total_att == 0:
+            continue
+        present_att = att_qs.filter(status="Present").count()
+        att_pct = round(present_att / total_att * 100, 1)
+        avg_score_val = Result.objects.filter(student=stu).aggregate(avg=Avg("marks"))["avg"]
+        if avg_score_val is not None:
+            correlation_data.append({
+                "student": stu.name,
+                "att_pct": att_pct,
+                "avg_score": round(avg_score_val, 1),
+                "class": stu.student_class.name if stu.student_class else "-",
+            })
+
+    # JSON for scatter chart
+    correlation_json = json.dumps([
+        {"x": d["att_pct"], "y": d["avg_score"], "label": d["student"]}
+        for d in correlation_data
+    ])
+
+    # =====================================================
+    # 13. PER-STUDENT ATTENDANCE DETAIL
+    # =====================================================
+
+    att_student_obj = None
+    att_student_summary = None
+    att_student_monthly = []   # monthly present/absent counts for bar chart
+    att_student_exam_corr = [] # per-exam: att_pct in period + avg score
+
+    if att_student_id:
+        att_student_obj = Student.objects.filter(id=att_student_id, school=school).first()
+
+    if att_student_obj:
+        stu_att_all = Attendance.objects.filter(student=att_student_obj).order_by("date")
+        total_att = stu_att_all.count()
+        present_att = stu_att_all.filter(status="Present").count()
+        absent_att = total_att - present_att
+
+        att_student_summary = {
+            "name": att_student_obj.name,
+            "class": att_student_obj.student_class.name if att_student_obj.student_class else "-",
+            "joined": att_student_obj.date_joined,
+            "total": total_att,
+            "present": present_att,
+            "absent": absent_att,
+            "pct": round(present_att / total_att * 100, 1) if total_att else 0,
+        }
+
+        # Monthly aggregation for timeline bar chart
+        from django.db.models.functions import TruncMonth
+        monthly_qs = (
+            stu_att_all
+            .annotate(month=TruncMonth("date"))
+            .values("month")
+            .annotate(
+                present=Count("id", filter=Q(status="Present")),
+                absent=Count("id", filter=Q(status="Absent")),
+                total=Count("id"),
+            )
+            .order_by("month")
+        )
+        for row in monthly_qs:
+            total = row["total"] or 1
+            att_student_monthly.append({
+                "month": row["month"].strftime("%b %Y") if row["month"] else "",
+                "present": row["present"],
+                "absent": row["absent"],
+                "pct": round(row["present"] / total * 100, 1),
+            })
+
+        # Per-exam correlation for this student
+        exams_for_student = (
+            Result.objects.filter(student=att_student_obj)
+            .values("exam__id", "exam__name", "exam__term__name", "exam__year")
+            .distinct()
+            .order_by("exam__year", "exam__id")
+        )
+        for ex in exams_for_student:
+            ex_results = Result.objects.filter(student=att_student_obj, exam_id=ex["exam__id"])
+            avg_sc = ex_results.aggregate(avg=Avg("marks"))["avg"] or 0
+            total_pts = sum(
+                POINTS_MAP.get(performance_level(r.marks), 0) for r in ex_results
+            )
+            att_student_exam_corr.append({
+                "exam": f"{ex['exam__name']} ({ex['exam__term__name'] or ''})",
+                "avg_score": round(avg_sc, 1),
+                "total_points": total_pts,
+                "att_pct": att_student_summary["pct"],  # overall — we use monthly above for detail
+            })
+
+    # JSON for student monthly chart
+    att_monthly_json = json.dumps([
+        {"month": r["month"], "present": r["present"], "absent": r["absent"], "pct": r["pct"]}
+        for r in att_student_monthly
+    ])
+    att_exam_corr_json = json.dumps(att_student_exam_corr)
+
+    # =====================================================
+    # 14. STUDENT TAB — FULL PROGRESS
+    # =====================================================
+
+    selected_student = request.GET.get("student")
+    selected_exam = request.GET.get("student_exam")
+    selected_subject_filter = request.GET.get("student_subject", "")
+
+    student_summary = None
+    student_results = Result.objects.none()
+    student_subjects = []
+    student_exams = []
+    student_subject_progress_json = "{}"
+    student_exam_trend_json = "[]"
+    student_subjects_list = []   # unique subjects this student has results in
+
+    if selected_student:
+        student_summary = Student.objects.filter(id=selected_student, school=school).first()
+
+    if student_summary:
+        all_student_results = (
+            Result.objects.filter(student=student_summary)
+            .select_related("exam", "exam__term", "subject")
+            .order_by("exam__year", "exam__id", "subject__name")
+        )
+
+        # List of exams for filter dropdown
+        student_exams = (
+            all_student_results
+            .values("exam_id", "exam__name", "exam__term__name", "exam__year")
+            .distinct()
+            .order_by("-exam__year", "-exam_id")
+        )
+
+        # Unique subjects this student has results in
+        student_subjects_list = sorted(set(
+            r.subject.name for r in all_student_results
+        ))
+
+        # --- Subject progress across all exams ---
+        # {subject_name: [{exam, marks, level}, ...]}
+        subject_progress_raw = {}
+        for r in all_student_results:
+            subj = r.subject.name
+            exam_label = (
+                f"{r.exam.name}"
+                f"{' (' + r.exam.term.name + ')' if r.exam.term else ''}"
+            )
+            if subj not in subject_progress_raw:
+                subject_progress_raw[subj] = []
+            subject_progress_raw[subj].append({
+                "exam": exam_label,
+                "marks": r.marks,
+                "level": performance_level(r.marks),
+            })
+
+        student_subject_progress_json = json.dumps(subject_progress_raw)
+
+        # --- Exam trend: total points per exam ---
+        exam_ids_ordered = list(
+            all_student_results
+            .values("exam_id", "exam__name", "exam__term__name", "exam__year")
+            .distinct()
+            .order_by("exam__year", "exam__id")
+        )
+        exam_trend = []
+        for ex in exam_ids_ordered:
+            ex_results = all_student_results.filter(exam_id=ex["exam_id"])
+            total_pts = sum(
+                POINTS_MAP.get(performance_level(r.marks), 0) for r in ex_results
+            )
+            avg_sc = ex_results.aggregate(avg=Avg("marks"))["avg"] or 0
+            exam_trend.append({
+                "exam": (
+                    f"{ex['exam__name']}"
+                    f"{' (' + ex['exam__term__name'] + ')' if ex['exam__term__name'] else ''}"
+                ),
+                "total_points": total_pts,
+                "avg_score": round(avg_sc, 1),
+            })
+        student_exam_trend_json = json.dumps(exam_trend)
+
+        # Current filtered results for the table (filtered by selected exam)
+        student_results = all_student_results
+        if selected_exam:
+            student_results = student_results.filter(exam_id=selected_exam)
+        if selected_subject_filter:
+            student_results = student_results.filter(subject__name=selected_subject_filter)
+
+        student_subjects = list(student_results.values("subject__name", "marks"))
+
+    # =====================================================
     # CONTEXT
     # =====================================================
 
@@ -487,30 +715,41 @@ def analytics_dashboard(request):
         request,
         "analytics/analytics_dashboard.html",
         {
+            # Results tab
             "gender_stats": gender_stats,
             "class_stats": class_stats,
             "subject_stats": subject_stats,
             "trend": trend,
-
             "top_students": top_students,
             "bottom_students": bottom_students,
-
             "most_improved_students": most_improved_students,
             "most_dropped_students": most_dropped_students,
-
             "most_improved_subjects": most_improved_subjects,
             "most_dropped_subjects": most_dropped_subjects,
             "subject_changes": subject_changes,
-
             "subject_rankings": subject_rankings,
             "subject_gender_rankings": subject_gender_rankings,
             "subject_class_rankings": subject_class_rankings,
             "latest_exam_name": latest_exam_name,
-
             "compare": compare,
             "term_filter": term_filter,
 
-            # STUDENT TAB
+            # Attendance tab
+            "classes_qs": classes_qs,
+            "att_class_filter": att_class_filter,
+            "att_student_id": att_student_id,
+            "daily_att": daily_att,
+            "weekly_att": weekly_att,
+            "correlation_json": correlation_json,
+            "correlation_data": correlation_data,
+            "att_student_obj": att_student_obj,
+            "att_student_summary": att_student_summary,
+            "att_monthly_json": att_monthly_json,
+            "att_exam_corr_json": att_exam_corr_json,
+            "att_student_monthly": att_student_monthly,
+            "att_student_exam_corr": att_student_exam_corr,
+
+            # Students tab
             "students": students,
             "student_summary": student_summary,
             "student_results": student_results,
@@ -518,5 +757,9 @@ def analytics_dashboard(request):
             "student_exams": student_exams,
             "selected_student": selected_student,
             "selected_exam": selected_exam,
+            "selected_subject_filter": selected_subject_filter,
+            "student_subjects_list": student_subjects_list,
+            "student_subject_progress_json": student_subject_progress_json,
+            "student_exam_trend_json": student_exam_trend_json,
         }
     )
