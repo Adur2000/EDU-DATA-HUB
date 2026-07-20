@@ -30,7 +30,6 @@ POINTS_MAP = {
 def performance_level(score):
     if score is None:
         return "-"
-
     if score >= 90:
         return "EE1"
     elif score >= 75:
@@ -45,8 +44,16 @@ def performance_level(score):
         return "AE2"
     elif score >= 11:
         return "BE1"
-
     return "BE2"
+
+
+def level_badge_color(level):
+    return {
+        "EE1": "#15803d", "EE2": "#16a34a",
+        "ME1": "#2563eb", "ME2": "#3b82f6",
+        "AE1": "#d97706", "AE2": "#f59e0b",
+        "BE1": "#dc2626", "BE2": "#991b1b",
+    }.get(level, "#6b7280")
 
 
 @login_required
@@ -90,20 +97,19 @@ def analytics_dashboard(request):
 
         if student_summary:
             student_results = Result.objects.filter(student=student_summary).select_related(
-                "subject", "exam", "exam__term"
+                "exam", "exam__term", "subject"
             )
-            print("Student:", student_summary.name) 
-            student_results = Result.objects.filter(student=student_summary).select_related( "exam", "exam__term", "subject")
 
-            print("Results:", student_results.count())
+        student_exams = (
+            Result.objects.filter(student__school=school)
+            .values("exam_id", "exam__name", "exam__term__name", "exam__year")
+            .distinct()
+            .order_by("-exam__year", "-exam_id")
+        )
 
-            for r in student_results:
-                print(r.exam.id, r.exam.name)
-
-        student_exams = (Result.objects.filter(student__school=school).values("exam_id","exam__name","exam__term__name", "exam__year").distinct().order_by("-exam__year","-exam_id"))
-
-        if selected_exam:student_results = student_results.filter(exam_id=selected_exam) 
-        student_subjects = list(student_results.values( "subject__name","marks"))
+        if selected_exam:
+            student_results = student_results.filter(exam_id=selected_exam)
+        student_subjects = list(student_results.values("subject__name", "marks"))
 
     # ==========================================
     # FILTERS
@@ -173,7 +179,6 @@ def analytics_dashboard(request):
     for term in term_names:
         term_results = results.filter(exam__term__name=term)
         avg_marks = term_results.aggregate(avg=Avg("marks"))["avg"] or 0
-
         trend.append({
             "term": term,
             "avg_score": round(avg_marks, 2),
@@ -187,10 +192,9 @@ def analytics_dashboard(request):
     student_totals = []
 
     for student in students:
-        student_results = results.filter(student=student)
-
-        total_marks = student_results.aggregate(total=Sum("marks"))["total"] or 0
-        average_marks = student_results.aggregate(avg=Avg("marks"))["avg"] or 0
+        s_results = results.filter(student=student)
+        total_marks = s_results.aggregate(total=Sum("marks"))["total"] or 0
+        average_marks = s_results.aggregate(avg=Avg("marks"))["avg"] or 0
 
         student_totals.append({
             "student": student,
@@ -271,26 +275,170 @@ def analytics_dashboard(request):
     most_dropped_students = most_dropped_students[:10]
 
     # =====================================================
-    # 7. SUBJECT IMPROVEMENT ANALYSIS
+    # 7. SUBJECT RANKINGS (latest exam)
+    # =====================================================
+
+    subject_rankings = {}
+    latest_exam_obj = results.order_by("-exam__year", "-exam_id").first()
+    latest_exam_name = ""
+
+    if latest_exam_obj:
+        latest_exam = latest_exam_obj.exam
+        latest_exam_name = latest_exam.name
+        subjects_qs = Subject.objects.filter(school=school)
+
+        for subject in subjects_qs:
+            rankings = []
+            subject_results = Result.objects.filter(
+                student__school=school,
+                subject=subject,
+                exam=latest_exam
+            ).select_related("student", "student__student_class")
+
+            seen = set()
+            for r in subject_results:
+                if r.student_id not in seen:
+                    seen.add(r.student_id)
+                    rankings.append({
+                        "student": r.student.name,
+                        "class": r.student.student_class.name if r.student.student_class else "-",
+                        "average": r.marks,
+                        "level": performance_level(r.marks),
+                    })
+
+            rankings.sort(key=lambda x: x["average"], reverse=True)
+
+            if rankings:
+                subject_rankings[subject.name] = {
+                    "top3": rankings[:3],
+                    "bottom3": rankings[-3:],
+                }
+
+    # =====================================================
+    # 8. SUBJECT ANALYTICS BY GENDER (latest exam)
+    # =====================================================
+
+    subject_gender_rankings = {}
+
+    if latest_exam_obj:
+        latest_exam = latest_exam_obj.exam
+        genders = (
+            Result.objects.filter(student__school=school, exam=latest_exam)
+            .values_list("student__gender", flat=True)
+            .distinct()
+        )
+
+        for subject in Subject.objects.filter(school=school):
+            gender_data = {}
+            has_data = False
+
+            for gender in genders:
+                if not gender:
+                    continue
+                rankings = []
+                for r in Result.objects.filter(
+                    student__school=school,
+                    subject=subject,
+                    exam=latest_exam,
+                    student__gender=gender
+                ).select_related("student", "student__student_class"):
+                    rankings.append({
+                        "student": r.student.name,
+                        "class": r.student.student_class.name if r.student.student_class else "-",
+                        "average": r.marks,
+                        "level": performance_level(r.marks),
+                    })
+
+                rankings.sort(key=lambda x: x["average"], reverse=True)
+
+                if rankings:
+                    class_avg = round(sum(r["average"] for r in rankings) / len(rankings), 1)
+                    gender_data[gender] = {
+                        "top3": rankings[:3],
+                        "bottom3": rankings[-3:],
+                        "count": len(rankings),
+                        "avg": class_avg,
+                    }
+                    has_data = True
+
+            if has_data:
+                subject_gender_rankings[subject.name] = gender_data
+
+    # =====================================================
+    # 9. SUBJECT ANALYTICS BY CLASS (latest exam)
+    # =====================================================
+
+    subject_class_rankings = {}
+
+    if latest_exam_obj:
+        latest_exam = latest_exam_obj.exam
+        class_names = (
+            Result.objects.filter(student__school=school, exam=latest_exam)
+            .values_list("student__student_class__name", flat=True)
+            .distinct()
+            .order_by("student__student_class__name")
+        )
+
+        for subject in Subject.objects.filter(school=school):
+            class_data = {}
+            has_data = False
+
+            for class_name in class_names:
+                if not class_name:
+                    continue
+                rankings = []
+                for r in Result.objects.filter(
+                    student__school=school,
+                    subject=subject,
+                    exam=latest_exam,
+                    student__student_class__name=class_name
+                ).select_related("student", "student__student_class"):
+                    rankings.append({
+                        "student": r.student.name,
+                        "class": class_name,
+                        "average": r.marks,
+                        "level": performance_level(r.marks),
+                    })
+
+                rankings.sort(key=lambda x: x["average"], reverse=True)
+
+                if rankings:
+                    class_avg = round(sum(r["average"] for r in rankings) / len(rankings), 1)
+                    class_data[class_name] = {
+                        "top3": rankings[:3],
+                        "bottom3": rankings[-3:],
+                        "class_avg": class_avg,
+                        "count": len(rankings),
+                    }
+                    has_data = True
+
+            if has_data:
+                subject_class_rankings[subject.name] = class_data
+
+    # =====================================================
+    # 10. SUBJECT CHANGE (unified — all subjects)
     # =====================================================
 
     most_improved_subjects = []
     most_dropped_subjects = []
+    subject_changes = []
 
-    subjects = Subject.objects.filter(school=school)
+    subjects_qs = Subject.objects.filter(school=school)
 
-    for subject in subjects:
+    for subject in subjects_qs:
         comparison_scores = {}
-
-        teachers = ", ".join(subject.teacher_set.values_list("full_name", flat=True)) or "Not Assigned"
+        teachers = (
+            ", ".join(subject.teacher_set.values_list("full_name", flat=True))
+            or "Not Assigned"
+        )
 
         for item in comparison_items:
             if compare == "term":
-                subject_results = results.filter(subject=subject, exam__term__name=item)
+                s_results = results.filter(subject=subject, exam__term__name=item)
             else:
-                subject_results = results.filter(subject=subject, exam_id=item)
+                s_results = results.filter(subject=subject, exam_id=item)
 
-            average = subject_results.aggregate(avg=Avg("marks"))["avg"]
+            average = s_results.aggregate(avg=Avg("marks"))["avg"]
             comparison_scores[item] = average if average is not None else 0
 
         if len(comparison_scores) < 2:
@@ -310,16 +458,21 @@ def analytics_dashboard(request):
             "level": performance_level(current_average),
         }
 
+        subject_changes.append(record)
+
         if change > 0:
-            most_improved_subjects.append(record)
+            most_improved_subjects.append({**record, "rank": 0})
         elif change < 0:
-            most_dropped_subjects.append(record)
+            most_dropped_subjects.append({**record, "rank": 0})
+
+    subject_changes.sort(key=lambda x: x["change"], reverse=True)
+    for rank, row in enumerate(subject_changes, start=1):
+        row["rank"] = rank
 
     most_improved_subjects = sorted(most_improved_subjects, key=lambda x: x["change"], reverse=True)
     most_dropped_subjects = sorted(most_dropped_subjects, key=lambda x: x["change"])
     for rank, row in enumerate(most_improved_subjects, start=1):
         row["rank"] = rank
-
     for rank, row in enumerate(most_dropped_subjects, start=1):
         row["rank"] = rank
 
@@ -327,81 +480,43 @@ def analytics_dashboard(request):
     most_dropped_subjects = most_dropped_subjects[:10]
 
     # =====================================================
-    # 8. SUBJECT RANKINGS
-    # =====================================================
-
-    subject_rankings = {}
-
-    latest_exam = results.order_by("-exam__year", "-exam_id").first()
-
-    if latest_exam:
-        latest_exam = latest_exam.exam
-        subjects = Subject.objects.filter(school=school)
-
-        for subject in subjects:
-            rankings = []
-
-            subject_results = Result.objects.filter(
-                student__school=school,
-                subject=subject,
-                exam=latest_exam
-            )
-
-            students_ids = subject_results.values_list("student_id", flat=True).distinct()
-
-            for sid in students_ids:
-                r = subject_results.filter(student_id=sid).first()
-                if r:
-                    rankings.append({
-                        "student": r.student.name,
-                        "class": r.student.student_class.name if r.student.student_class else "-",
-                        "marks": r.marks,
-                        "level": performance_level(r.marks),
-                    })
-
-            rankings.sort(key=lambda x: x["marks"], reverse=True)
-
-            subject_rankings[subject.name] = {
-                "top3": rankings[:3],
-                "bottom3": rankings[-3:],
-            }
-    print("Selected Student:", selected_student)
-    print("Student Exams:", list(student_exams))
-    # =====================================================
     # CONTEXT
     # =====================================================
+
     return render(
         request,
         "analytics/analytics_dashboard.html",
         {
             "gender_stats": gender_stats,
-        "class_stats": class_stats,
-        "subject_stats": subject_stats,
-        "trend": trend,
+            "class_stats": class_stats,
+            "subject_stats": subject_stats,
+            "trend": trend,
 
-        "top_students": top_students,
-        "bottom_students": bottom_students,
+            "top_students": top_students,
+            "bottom_students": bottom_students,
 
-        "most_improved_students": most_improved_students,
-        "most_dropped_students": most_dropped_students,
+            "most_improved_students": most_improved_students,
+            "most_dropped_students": most_dropped_students,
 
-        "most_improved_subjects": most_improved_subjects,
-        "most_dropped_subjects": most_dropped_subjects,
+            "most_improved_subjects": most_improved_subjects,
+            "most_dropped_subjects": most_dropped_subjects,
+            "subject_changes": subject_changes,
 
-        "subject_rankings": subject_rankings,
+            "subject_rankings": subject_rankings,
+            "subject_gender_rankings": subject_gender_rankings,
+            "subject_class_rankings": subject_class_rankings,
+            "latest_exam_name": latest_exam_name,
 
-        "compare": compare,
-        "term_filter": term_filter,
+            "compare": compare,
+            "term_filter": term_filter,
 
-        # ================= STUDENT TAB =================
-        "students": students,
-        "student_summary": student_summary,
-        "student_results": student_results,
-        "student_subjects": student_subjects,
-        "student_exams": student_exams,
-        "selected_student": selected_student,
-        "selected_exam": selected_exam,
-        })
-
-
-    
+            # STUDENT TAB
+            "students": students,
+            "student_summary": student_summary,
+            "student_results": student_results,
+            "student_subjects": student_subjects,
+            "student_exams": student_exams,
+            "selected_student": selected_student,
+            "selected_exam": selected_exam,
+        }
+    )
