@@ -690,6 +690,8 @@ body { background: #f1f5f9; }
 
     <!-- SUBJECT PROGRESS TABLE: per subject, all exams -->
     <div class="section-title">Subject Progress Since Joining — All Exams</div>
+    {# Declare data BEFORE the accordion inline-scripts that consume it #}
+    <script>var subjectProgressData = {{ student_subject_progress_json|safe }};</script>
     {% for subj in student_subjects_list %}
     <div class="subject-accordion">
         <button class="subject-accordion-header" onclick="toggleAccordion(this)">
@@ -876,7 +878,7 @@ if (document.getElementById("attExamScoreChart") && attExamCorr.length) {
 
 // ── STUDENT PROGRESS CHARTS ──
 {% if student_summary %}
-var subjectProgressData = {{ student_subject_progress_json|safe }};
+// subjectProgressData declared inline above the accordion loop
 var examTrendData = {{ student_exam_trend_json|safe }};
 
 // Line chart: total points trend
