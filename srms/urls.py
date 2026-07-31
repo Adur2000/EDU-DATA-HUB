@@ -19,6 +19,9 @@ urlpatterns = [
 
     # App routes (ALL views handled inside results/urls.py)
     path("", include("results.urls")),
+
+    # Feature modules (each module owns its own urls.py)
+    path("modules/example/", include("modules.example.urls")),
     
     
 

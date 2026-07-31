@@ -28,6 +28,8 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'results.apps.ResultsConfig',  # your custom app
+    # Feature modules (see docs/ARCHITECTURE.md)
+    'modules.example.apps.ExampleConfig',
 ]
 
 MIDDLEWARE = [

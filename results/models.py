@@ -24,7 +24,38 @@ from django.utils import timezone
 # =========================================================
 class School(models.Model):
 
+    SUBSCRIPTION_PLANS = [
+        ("trial", "Free Trial"),
+        ("custom", "Custom Access"),
+        ("paid", "Paid Plan"),
+        ("expired", "Expired"),
+    ]
+
     name = models.CharField(max_length=255)
+
+    # Short unique identifier for the school (e.g. "SCH0001").
+    # Backfilled for existing rows by a data migration.
+    code = models.CharField(
+        max_length=20,
+        unique=True,
+        null=True,
+        blank=True
+    )
+
+    # Denormalized subscription info. SchoolSubscription remains the
+    # source of truth; these fields mirror it for quick access and are
+    # nullable so existing rows/flows are untouched.
+    subscription_plan = models.CharField(
+        max_length=20,
+        choices=SUBSCRIPTION_PLANS,
+        null=True,
+        blank=True
+    )
+
+    subscription_expiry = models.DateField(
+        null=True,
+        blank=True
+    )
 
     logo = models.ImageField(
         upload_to="school_logos/",
@@ -505,9 +536,11 @@ class Fee(models.Model):
 class User(AbstractUser):
     ROLES = [
         ("ceo", "CEO"),
+        ("super_admin", "Super Admin"),
         ("admin", "School Admin"),
         ("teacher", "Teacher"),
         ("student", "Student"),
+        ("parent", "Parent"),
     ]
 
     role = models.CharField(max_length=20, choices=ROLES, default="teacher")
@@ -725,11 +758,44 @@ class Result(models.Model):
         return self.exam.year if self.exam else None
     
 
+class AcademicYear(models.Model):
+    """
+    A school-scoped academic year (e.g. "2026"). New modules should FK
+    to this instead of storing loose integer year fields.
+    """
+
+    school = models.ForeignKey(
+        "School",
+        on_delete=models.CASCADE,
+        related_name="academic_years"
+    )
+
+    name = models.CharField(max_length=20)  # e.g. "2026"
+
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+
+    is_current = models.BooleanField(default=False)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "name"],
+                name="unique_academic_year_per_school"
+            )
+        ]
+        ordering = ["-name"]
+
+    def __str__(self):
+        return f"{self.name} ({self.school.name})"
+
+
 class Term(models.Model):
 
     name = models.CharField(
-        max_length=20,
-        unique=True
+        max_length=20
     )  # e.g. Term 1, Term 2, Term 3
 
     start_date = models.DateField(null=True, blank=True)
@@ -741,6 +807,22 @@ class Term(models.Model):
         null=True,
         blank=True
     )
+
+    academic_year = models.ForeignKey(
+        AcademicYear,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="terms"
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "academic_year", "name"],
+                name="unique_term_per_school_year"
+            )
+        ]
 
     def __str__(self):
         return self.name
