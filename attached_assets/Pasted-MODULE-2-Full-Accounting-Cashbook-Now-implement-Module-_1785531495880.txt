@@ -1,0 +1,73 @@
+MODULE 2: Full Accounting & Cashbook
+Now implement Module 2: Full Accounting & Cashbook System. 
+
+1. Double-Entry Accounting
+- Create tables: chart_of_accounts, journal_entries, journal_line_items
+- Chart of Accounts with types: Assets, Liabilities, Equity, Income, Expenses
+- Standard accounts: Bank, Cash, Accounts Receivable, Accounts Payable, School Fees Income, Salaries Expense, Utilities, Transport, Maintenance, etc.
+- Journal entry system: Each transaction must have at least one debit and one credit entry
+- Entry approval workflow: Staff → Accountant → Finance Manager
+- Posting to ledger: automatically update account balances
+- Trial balance: generate and verify assets = liabilities + equity
+
+2. Cashbook & Banking
+- Tables: cashbook, bank_accounts, bank_transactions
+- Multi-bank support: multiple bank accounts with separate balances
+- Cash management: Petty cash with floating amount, replenishment process
+- Income categories: fees, donations, fundraising, government grants, rent income, other income
+- Expense categories: salaries, utilities, maintenance, transport, teaching materials, food, water, electricity, insurance, etc.
+- Payment methods: Cash, M-Pesa, Bank Transfer, Cheque, Credit Card
+- Receipt generation: auto-generated unique receipt numbers for all payments
+- Daily cash reconciliation: compare physical cash vs system records
+
+3. Budgeting & Forecasting
+- Tables: budgets, budget_line_items, budget_variance_reports
+- Create annual budgets with line items matching chart of accounts
+- Budget versioning: draft → approved → locked
+- Monthly breakdown: distribute annual budget across months
+- Actual vs Budget comparison: real-time variance analysis
+- Variance reports: show over/under spending with percentage
+- Forecasting: use historical data to predict next period's revenue/expenses
+- What-if analysis: scenario planning for new projects or fee changes
+
+4. Bank Reconciliation
+- Import bank statements (Excel/CSV) or integrate with M-Pesa API
+- Auto-match transactions: system suggests matches based on amount, date, and description
+- Manual matching for unmatched transactions
+- Record bank charges, interest, and transfers
+- Generate reconciliation reports: show matched, unmatched, and outstanding items
+- Reconciliation status tracking: In Progress → Completed
+
+5. M-Pesa Integration & Automation
+- Integrate with M-Pesa API (Safaricom Daraja API)
+- Auto-import M-Pesa Paybill transactions
+- Match incoming fees to student accounts: use account number or phone number
+- Send payment confirmation SMS to parent when fees received
+- Auto-post M-Pesa transaction to accounting system (debit Bank, credit Fees Income)
+- Handle partial payments and overpayments with proper accounting treatment
+
+6. Advanced Financial Reporting
+- Income Statement (Profit & Loss) by month/quarter/year
+- Balance Sheet: Assets, Liabilities, Equity with detailed breakdown
+- Cash Flow Statement: Operating, Investing, Financing activities
+- Aged Debtors Report: show parents with fee arrears (30/60/90+ days)
+- Department-wise expense analysis
+- Financial ratio analysis: current ratio, debt-to-equity, profit margin
+- Export all reports to PDF/Excel
+- Audit trail: every transaction logged with user, timestamp, and IP address
+
+7. School Fee Structures & Management
+- Flexible fee structures: per term, per year, per program (boarders/day-scholars)
+- Fee components: tuition, boarding, meals, transport, PTA, insurance, activity fees
+- Discounts & waivers: scholarships, siblings discounts, early payment discounts
+- Fee billing: auto-generate fee invoices at term start
+- Send bulk invoices via email/SMS
+- Payment plans: allow parents to pay in installments
+
+8. Dashboard for Module 2
+- Real-time financial dashboard: cash position, monthly revenue, expenses, arrears
+- Charts: revenue trends, expense breakdown, budget vs actual, aging analysis
+- Cash flow forecast for the next 3 months
+- Key metrics: daily cash position, days of cash on hand
+
+Please ensure all financial data is secure with proper encryption and role-based access (Accountant, Finance Manager, Principal, Auditor). Implement all features using the existing tech stack.

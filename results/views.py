@@ -9250,3 +9250,239 @@ def mark_payroll_paid(request, pk):
     pr.save()
     messages.success(request, "Payroll record marked as paid.")
     return redirect("hr_dashboard")
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# MODULE 2 — ACCOUNTING & CASHBOOK VIEWS
+# ═══════════════════════════════════════════════════════════════════════
+
+@login_required
+def accounting_dashboard(request):
+    import json
+    from django.db.models import Sum
+    from .models import BankAccount, Expense, CashbookEntry, Budget, Fee
+
+    school = get_school(request.user)
+    now    = timezone.now()
+
+    # ── Income from fee system ────────────────────────────────────────
+    total_fee_income = float(
+        Fee.objects.filter(student__school=school)
+        .aggregate(t=Sum("amount"))["t"] or 0
+    )
+
+    # ── Other income from cashbook ────────────────────────────────────
+    other_income = float(
+        CashbookEntry.objects.filter(school=school, entry_type="income")
+        .aggregate(t=Sum("amount"))["t"] or 0
+    )
+
+    gross_income = total_fee_income + other_income
+
+    # ── Total expenses ────────────────────────────────────────────────
+    total_expenses = float(
+        Expense.objects.filter(school=school)
+        .aggregate(t=Sum("amount"))["t"] or 0
+    )
+
+    net_surplus = gross_income - total_expenses
+
+    # ── Expense breakdowns ────────────────────────────────────────────
+    all_expenses    = Expense.objects.filter(school=school).select_related("bank_account")
+    recent_expenses = all_expenses[:10]
+    expense_count   = all_expenses.count()
+
+    exp_cat_qs = (
+        Expense.objects.filter(school=school)
+        .values("category")
+        .annotate(t=Sum("amount"))
+        .order_by("-t")
+    )
+    expense_by_category = {
+        e["category"].replace("_", " ").title(): float(e["t"] or 0)
+        for e in exp_cat_qs
+    }
+    exp_cats_json    = json.dumps(list(expense_by_category.keys()))
+    exp_amounts_json = json.dumps(list(expense_by_category.values()))
+
+    # ── Fee monthly chart data ────────────────────────────────────────
+    from collections import defaultdict as _dd
+    monthly_map = _dd(float)
+    for f in Fee.objects.filter(student__school=school, date_paid__isnull=False):
+        if f.date_paid and f.date_paid.year == now.year:
+            monthly_map[f.date_paid.strftime("%b")] += float(f.amount or 0)
+    import calendar as _cal
+    months_ordered = [_cal.month_abbr[i] for i in range(1, now.month + 1)]
+    fee_months_json  = json.dumps(months_ordered)
+    fee_totals_json  = json.dumps([monthly_map.get(m, 0) for m in months_ordered])
+
+    # ── Cashbook ──────────────────────────────────────────────────────
+    cashbook_entries = CashbookEntry.objects.filter(school=school).select_related("bank_account")[:60]
+    cashbook_income  = float(
+        CashbookEntry.objects.filter(school=school, entry_type="income")
+        .aggregate(t=Sum("amount"))["t"] or 0
+    )
+    cashbook_expense = float(
+        CashbookEntry.objects.filter(school=school, entry_type="expense")
+        .aggregate(t=Sum("amount"))["t"] or 0
+    )
+    cashbook_balance = cashbook_income - cashbook_expense
+
+    # ── Bank accounts ─────────────────────────────────────────────────
+    bank_accounts = BankAccount.objects.filter(school=school, is_active=True)
+
+    # ── Budgets ───────────────────────────────────────────────────────
+    budgets = Budget.objects.filter(school=school).prefetch_related("line_items")
+
+    return render(request, "results/accounting_dashboard.html", {
+        "total_fee_income":   total_fee_income,
+        "other_income":       other_income,
+        "gross_income":       gross_income,
+        "total_expenses":     total_expenses,
+        "net_surplus":        net_surplus,
+        "expense_count":      expense_count,
+        "all_expenses":       all_expenses,
+        "recent_expenses":    recent_expenses,
+        "expense_by_category": expense_by_category,
+        "exp_cats_json":      exp_cats_json,
+        "exp_amounts_json":   exp_amounts_json,
+        "fee_months_json":    fee_months_json,
+        "fee_totals_json":    fee_totals_json,
+        "cashbook_entries":   cashbook_entries,
+        "cashbook_income":    cashbook_income,
+        "cashbook_expense":   cashbook_expense,
+        "cashbook_balance":   cashbook_balance,
+        "bank_accounts":      bank_accounts,
+        "budgets":            budgets,
+        "current_year":       now.year,
+    })
+
+
+@login_required
+def add_expense(request):
+    if request.method != "POST":
+        return redirect("accounting_dashboard")
+    from .models import BankAccount, Expense
+    school = get_school(request.user)
+
+    ba_id = request.POST.get("bank_account_id")
+    bank_account = None
+    if ba_id:
+        try:
+            bank_account = BankAccount.objects.get(pk=ba_id, school=school)
+        except BankAccount.DoesNotExist:
+            pass
+
+    Expense.objects.create(
+        school=school,
+        category=request.POST.get("category", "other"),
+        amount=float(request.POST.get("amount", 0) or 0),
+        description=request.POST.get("description", "").strip(),
+        vendor=request.POST.get("vendor", "").strip() or None,
+        reference=request.POST.get("reference", "").strip() or None,
+        receipt_number=request.POST.get("receipt_number", "").strip() or None,
+        payment_method=request.POST.get("payment_method", "cash"),
+        bank_account=bank_account,
+        date=request.POST.get("date"),
+        created_by=request.user,
+    )
+    messages.success(request, "Expense recorded successfully.")
+    return redirect("accounting_dashboard")
+
+
+@login_required
+def delete_expense(request, pk):
+    if request.method != "POST":
+        return redirect("accounting_dashboard")
+    from .models import Expense
+    school = get_school(request.user)
+    exp = get_object_or_404(Expense, pk=pk, school=school)
+    exp.delete()
+    messages.success(request, "Expense deleted.")
+    return redirect("accounting_dashboard")
+
+
+@login_required
+def add_bank_account(request):
+    if request.method != "POST":
+        return redirect("accounting_dashboard")
+    from .models import BankAccount
+    school = get_school(request.user)
+
+    BankAccount.objects.create(
+        school=school,
+        name=request.POST.get("name", "").strip(),
+        bank_name=request.POST.get("bank_name", "").strip(),
+        account_number=request.POST.get("account_number", "").strip() or None,
+        branch=request.POST.get("branch", "").strip() or None,
+        balance=float(request.POST.get("balance", 0) or 0),
+        is_petty_cash=bool(request.POST.get("is_petty_cash")),
+    )
+    messages.success(request, "Bank account added.")
+    return redirect("accounting_dashboard")
+
+
+@login_required
+def add_cashbook_entry(request):
+    if request.method != "POST":
+        return redirect("accounting_dashboard")
+    from .models import BankAccount, CashbookEntry
+    school = get_school(request.user)
+
+    ba_id = request.POST.get("bank_account_id")
+    bank_account = None
+    if ba_id:
+        try:
+            bank_account = BankAccount.objects.get(pk=ba_id, school=school)
+        except BankAccount.DoesNotExist:
+            pass
+
+    CashbookEntry.objects.create(
+        school=school,
+        entry_type=request.POST.get("entry_type", "income"),
+        category=request.POST.get("category", "").strip(),
+        amount=float(request.POST.get("amount", 0) or 0),
+        description=request.POST.get("description", "").strip(),
+        bank_account=bank_account,
+        payment_method=request.POST.get("payment_method", "cash") or None,
+        receipt_number=request.POST.get("receipt_number", "").strip() or None,
+        reference=request.POST.get("reference", "").strip() or None,
+        date=request.POST.get("date"),
+        created_by=request.user,
+    )
+    messages.success(request, "Cashbook entry added.")
+    return redirect("accounting_dashboard")
+
+
+@login_required
+def add_budget(request):
+    if request.method != "POST":
+        return redirect("accounting_dashboard")
+    from .models import Budget
+    school = get_school(request.user)
+
+    Budget.objects.create(
+        school=school,
+        title=request.POST.get("title", "").strip(),
+        fiscal_year=int(request.POST.get("fiscal_year", timezone.now().year)),
+        total_income_budget=float(request.POST.get("total_income_budget", 0) or 0),
+        total_expense_budget=float(request.POST.get("total_expense_budget", 0) or 0),
+        notes=request.POST.get("notes", "").strip() or None,
+        created_by=request.user,
+    )
+    messages.success(request, "Budget created.")
+    return redirect("accounting_dashboard")
+
+
+@login_required
+def approve_budget(request, pk):
+    if request.method != "POST":
+        return redirect("accounting_dashboard")
+    from .models import Budget
+    school = get_school(request.user)
+    budget = get_object_or_404(Budget, pk=pk, school=school)
+    budget.status      = "approved"
+    budget.approved_by = request.user
+    budget.save()
+    messages.success(request, f"Budget '{budget.title}' approved.")
+    return redirect("accounting_dashboard")

@@ -318,6 +318,15 @@ urlpatterns = [
         name="api_reset_user_password",
     ),
 
+    # ── MODULE 2: ACCOUNTING & CASHBOOK ─────────────────────────────────
+    path("accounting/",                          views.accounting_dashboard, name="accounting_dashboard"),
+    path("accounting/expense/add/",              views.add_expense,          name="add_expense"),
+    path("accounting/expense/<int:pk>/delete/",  views.delete_expense,       name="delete_expense"),
+    path("accounting/bank/add/",                 views.add_bank_account,     name="add_bank_account"),
+    path("accounting/cashbook/add/",             views.add_cashbook_entry,   name="add_cashbook_entry"),
+    path("accounting/budget/add/",               views.add_budget,           name="add_budget"),
+    path("accounting/budget/<int:pk>/approve/",  views.approve_budget,       name="approve_budget"),
+
     # ── MODULE 1: ASSET MANAGEMENT ──────────────────────────────────────
     path("assets/",                              views.asset_dashboard,      name="asset_dashboard"),
     path("assets/add/",                          views.add_asset,            name="add_asset"),

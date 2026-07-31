@@ -2201,3 +2201,167 @@ class PayrollRecord(models.Model):
         )
         self.net_salary = self.gross_salary - self.total_deductions
         self.save()
+
+
+# ═══════════════════════════════════════════════════════════════
+# MODULE 2 — ACCOUNTING & CASHBOOK
+# ═══════════════════════════════════════════════════════════════
+
+class BankAccount(models.Model):
+    school        = models.ForeignKey("School", on_delete=models.CASCADE,
+                                      related_name="bank_accounts")
+    name          = models.CharField(max_length=200,
+                                     help_text="e.g. Main Account, Petty Cash")
+    bank_name     = models.CharField(max_length=200)
+    account_number = models.CharField(max_length=50, blank=True, null=True)
+    branch        = models.CharField(max_length=200, blank=True, null=True)
+    balance       = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    is_petty_cash = models.BooleanField(default=False)
+    is_active     = models.BooleanField(default=True)
+    created_at    = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return f"{self.name} – {self.bank_name}"
+
+
+class Expense(models.Model):
+    CATEGORY_CHOICES = [
+        ("salaries",          "Salaries & Wages"),
+        ("utilities",         "Utilities (Electricity / Water)"),
+        ("maintenance",       "Maintenance & Repairs"),
+        ("transport",         "Transport"),
+        ("teaching_materials","Teaching Materials"),
+        ("food",              "Food & Catering"),
+        ("insurance",         "Insurance"),
+        ("rent",              "Rent"),
+        ("stationery",        "Stationery & Office Supplies"),
+        ("medical",           "Medical"),
+        ("security",          "Security"),
+        ("cleaning",          "Cleaning & Sanitation"),
+        ("ict",               "ICT & Technology"),
+        ("bank_charges",      "Bank Charges"),
+        ("scholarships",      "Scholarships & Waivers"),
+        ("events",            "Events & Activities"),
+        ("other",             "Other"),
+    ]
+    PAYMENT_CHOICES = [
+        ("cash",          "Cash"),
+        ("mpesa",         "M-Pesa"),
+        ("bank_transfer", "Bank Transfer"),
+        ("cheque",        "Cheque"),
+    ]
+
+    school         = models.ForeignKey("School", on_delete=models.CASCADE,
+                                       related_name="expenses")
+    category       = models.CharField(max_length=50, choices=CATEGORY_CHOICES)
+    amount         = models.DecimalField(max_digits=14, decimal_places=2)
+    description    = models.TextField()
+    vendor         = models.CharField(max_length=200, blank=True, null=True)
+    reference      = models.CharField(max_length=100, blank=True, null=True)
+    receipt_number = models.CharField(max_length=50, blank=True, null=True)
+    payment_method = models.CharField(max_length=20, choices=PAYMENT_CHOICES, default="cash")
+    bank_account   = models.ForeignKey(BankAccount, on_delete=models.SET_NULL,
+                                       null=True, blank=True, related_name="expenses")
+    date           = models.DateField()
+    approved_by    = models.ForeignKey("User", on_delete=models.SET_NULL,
+                                       null=True, blank=True, related_name="approved_expenses")
+    created_by     = models.ForeignKey("User", on_delete=models.SET_NULL,
+                                       null=True, blank=True, related_name="created_expenses")
+    created_at     = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-date", "-created_at"]
+
+    def __str__(self):
+        return f"{self.get_category_display()} – KES {self.amount} ({self.date})"
+
+
+class CashbookEntry(models.Model):
+    ENTRY_TYPE_CHOICES = [
+        ("income",  "Income"),
+        ("expense", "Expense"),
+    ]
+    INCOME_CATEGORY_CHOICES = [
+        ("fees",        "School Fees"),
+        ("donations",   "Donations"),
+        ("fundraising", "Fundraising"),
+        ("grants",      "Government Grants"),
+        ("rent_income", "Rent Income"),
+        ("sale",        "Sale of Assets"),
+        ("other",       "Other Income"),
+    ]
+
+    school         = models.ForeignKey("School", on_delete=models.CASCADE,
+                                       related_name="cashbook_entries")
+    entry_type     = models.CharField(max_length=10, choices=ENTRY_TYPE_CHOICES)
+    category       = models.CharField(max_length=50)
+    amount         = models.DecimalField(max_digits=14, decimal_places=2)
+    description    = models.TextField()
+    bank_account   = models.ForeignKey(BankAccount, on_delete=models.SET_NULL,
+                                       null=True, blank=True, related_name="cashbook_entries")
+    payment_method = models.CharField(max_length=20, blank=True, null=True)
+    receipt_number = models.CharField(max_length=50, blank=True, null=True)
+    reference      = models.CharField(max_length=100, blank=True, null=True)
+    date           = models.DateField()
+    created_by     = models.ForeignKey("User", on_delete=models.SET_NULL,
+                                       null=True, blank=True, related_name="cashbook_created")
+    created_at     = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-date", "-created_at"]
+
+    def __str__(self):
+        sign = "+" if self.entry_type == "income" else "-"
+        return f"{sign}KES {self.amount} | {self.category} | {self.date}"
+
+
+class Budget(models.Model):
+    STATUS_CHOICES = [
+        ("draft",    "Draft"),
+        ("approved", "Approved"),
+        ("locked",   "Locked"),
+    ]
+
+    school                = models.ForeignKey("School", on_delete=models.CASCADE,
+                                              related_name="budgets")
+    title                 = models.CharField(max_length=200)
+    fiscal_year           = models.PositiveIntegerField()
+    status                = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
+    total_income_budget   = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    total_expense_budget  = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    approved_by           = models.ForeignKey("User", on_delete=models.SET_NULL,
+                                              null=True, blank=True, related_name="approved_budgets")
+    created_by            = models.ForeignKey("User", on_delete=models.SET_NULL,
+                                              null=True, blank=True, related_name="created_budgets")
+    notes                 = models.TextField(blank=True, null=True)
+    created_at            = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-fiscal_year", "-created_at"]
+
+    def __str__(self):
+        return f"{self.title} – {self.fiscal_year}"
+
+    def net_budget(self):
+        return float(self.total_income_budget) - float(self.total_expense_budget)
+
+
+class BudgetLineItem(models.Model):
+    ITEM_TYPE_CHOICES = [
+        ("income",  "Income"),
+        ("expense", "Expense"),
+    ]
+
+    budget          = models.ForeignKey(Budget, on_delete=models.CASCADE,
+                                        related_name="line_items")
+    item_type       = models.CharField(max_length=10, choices=ITEM_TYPE_CHOICES)
+    item_name       = models.CharField(max_length=200)
+    category        = models.CharField(max_length=100, blank=True, null=True)
+    budgeted_amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    notes           = models.TextField(blank=True, null=True)
+
+    def __str__(self):
+        return f"{self.item_name} – KES {self.budgeted_amount}"
