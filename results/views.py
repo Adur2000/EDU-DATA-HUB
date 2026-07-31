@@ -39,6 +39,7 @@ from .forms import StudentForm, TeacherForm, ExamForm, ResultForm,UserForm, Scho
 import datetime, json,calendar
 from .utils import get_school
 from django.db.models import Avg, Sum, Count, F
+from django.core.paginator import Paginator
 import json
 from django.template.loader import get_template
 from .forms import CandidateForm
@@ -3001,91 +3002,183 @@ def fee_report(request):
 
 @login_required
 def exam_history(request):
+    from openpyxl import Workbook
+    from openpyxl.utils import get_column_letter
 
-    if request.user.role == "ceo" or request.user.is_superuser:
+    school = get_school(request.user)
+
+    # ── Only approved results (have a ResultApproval with status='approved') ──
+    approved_result_ids = ResultApproval.objects.filter(
+        status="approved"
+    ).values_list("result_id", flat=True)
+
+    base_qs_kwargs = dict(
+        select_related_fields=[
+            "student",
+            "student__student_class",
+            "student__student_class__stream",
+            "student__school",
+            "exam",
+            "exam__term",
+            "subject",
+            "submitted_by",
+        ]
+    )
+
+    is_ceo = request.user.role == "ceo" or request.user.is_superuser
+
+    if is_ceo:
         exam_results = (
-            Result.objects.select_related(
-                "student",
-                "student__student_class",
-                "student__school",
-                "exam",
-                "exam__term",
-                "subject",
-            )
-            .all()
-            .order_by("-exam_date")
+            Result.objects.filter(id__in=approved_result_ids)
+            .select_related(*base_qs_kwargs["select_related_fields"])
+            .order_by("-exam__year", "-exam_date",
+                      "student__student_class__name", "student__name")
         )
-
-        classes = SchoolClass.objects.all().order_by("name")
-
+        classes  = SchoolClass.objects.all().order_by("name")
+        streams  = Stream.objects.all().order_by("name")
+        exams    = Exam.objects.all().select_related("term").order_by("-year", "name")
+        subjects = Subject.objects.all().order_by("name")
+        schools  = School.objects.all().order_by("name")
     else:
         exam_results = (
             Result.objects.filter(
-                student__school=request.user.school
+                id__in=approved_result_ids,
+                student__school=school,
             )
-            .select_related(
-                "student",
-                "student__student_class",
-                "exam",
-                "exam__term",
-                "subject",
-            )
-            .order_by("-exam_date")
+            .select_related(*base_qs_kwargs["select_related_fields"])
+            .order_by("-exam__year", "-exam_date",
+                      "student__student_class__name", "student__name")
         )
+        classes  = SchoolClass.objects.filter(school=school).order_by("name")
+        streams  = Stream.objects.filter(school=school).order_by("name")
+        exams    = Exam.objects.filter(school=school).select_related("term").order_by("-year", "name")
+        subjects = Subject.objects.filter(school=school).order_by("name")
+        schools  = School.objects.all().order_by("name")
 
-        classes = SchoolClass.objects.filter(
-            school=request.user.school
-        ).order_by("name")
+    # ── Filters ────────────────────────────────────────────────────────────
+    student_name = request.GET.get("student_name", "").strip()
+    class_id     = request.GET.get("class_id",     "").strip()
+    stream_id    = request.GET.get("stream_id",    "").strip()
+    exam_id      = request.GET.get("exam_id",      "").strip()
+    term_id      = request.GET.get("term_id",      "").strip()
+    year         = request.GET.get("year",         "").strip()
+    subject_id   = request.GET.get("subject_id",   "").strip()
+    school_id    = request.GET.get("school_id",    "").strip()
 
-    # ================= FILTERS =================
-    student_name = request.GET.get("student_name", "")
-    class_id = request.GET.get("class_id", "")
-    exam_name = request.GET.get("exam_name", "")
-    term_id = request.GET.get("term_id", "")
-    school_id = request.GET.get("school_id", "")
+    filters_active = any([
+        student_name, class_id, stream_id, exam_id,
+        term_id, year, subject_id, school_id,
+    ])
 
     if student_name:
-        exam_results = exam_results.filter(
-            student__name__icontains=student_name
-        )
-
+        exam_results = exam_results.filter(student__name__icontains=student_name)
     if class_id:
-        exam_results = exam_results.filter(
-            student__student_class_id=class_id
-        )
-
-    if exam_name:
-        exam_results = exam_results.filter(
-            exam__name__icontains=exam_name
-        )
-
+        exam_results = exam_results.filter(student__student_class_id=class_id)
+    if stream_id:
+        exam_results = exam_results.filter(student__student_class__stream_id=stream_id)
+    if exam_id:
+        exam_results = exam_results.filter(exam_id=exam_id)
     if term_id:
-        exam_results = exam_results.filter(
-            exam__term_id=term_id
-        )
+        exam_results = exam_results.filter(exam__term_id=term_id)
+    if year:
+        exam_results = exam_results.filter(exam__year=year)
+    if subject_id:
+        exam_results = exam_results.filter(subject_id=subject_id)
+    if school_id and is_ceo:
+        exam_results = exam_results.filter(student__school_id=school_id)
 
-    if school_id:
-        exam_results = exam_results.filter(
-            student__school_id=school_id
+    # ── Default cap: last 300 when no filters active ───────────────────────
+    total_count = exam_results.count()
+    if not filters_active:
+        results_for_page = list(exam_results[:300])
+        capped_at = 300
+    else:
+        results_for_page = exam_results
+        capped_at = None
+
+    # ── Export to Excel ────────────────────────────────────────────────────
+    if request.GET.get("export") == "excel":
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Exam Results"
+        ws.append([
+            "#", "Student", "Class", "Stream", "Subject",
+            "Marks", "Exam", "Term", "Year", "Submitted By", "Date",
+        ])
+        for idx, r in enumerate(results_for_page, start=1):
+            cls    = r.student.student_class
+            stream = cls.stream if cls else None
+            ws.append([
+                idx,
+                r.student.name,
+                cls.name if cls else "—",
+                stream.name if stream else "—",
+                r.subject.name,
+                r.marks,
+                r.exam.name,
+                str(r.exam.term) if r.exam.term else "—",
+                r.exam.year,
+                (r.submitted_by.get_full_name() or r.submitted_by.username)
+                    if r.submitted_by else "—",
+                str(r.exam_date) if r.exam_date else "—",
+            ])
+        for col in ws.columns:
+            max_len = max(
+                (len(str(c.value)) for c in col if c.value), default=10
+            )
+            ws.column_dimensions[
+                get_column_letter(col[0].column)
+            ].width = min(max_len + 4, 40)
+
+        from django.http import HttpResponse as _HR
+        resp = _HR(
+            content_type=(
+                "application/vnd.openxmlformats-officedocument"
+                ".spreadsheetml.sheet"
+            )
         )
+        resp["Content-Disposition"] = (
+            'attachment; filename="exam_results.xlsx"'
+        )
+        wb.save(resp)
+        return resp
+
+    # ── Pagination ─────────────────────────────────────────────────────────
+    paginator  = Paginator(results_for_page, 50)
+    page_obj   = paginator.get_page(request.GET.get("page", 1))
+
+    # Build a query string without 'page' and 'export' for pagination links
+    _qp = request.GET.copy()
+    _qp.pop("page",   None)
+    _qp.pop("export", None)
+    filter_qs = _qp.urlencode()  # e.g. "class_id=3&term_id=2"
 
     context = {
-        "exam_results": exam_results,
+        "page_obj":       page_obj,
+        "exam_results":   page_obj,
+        "total_count":    total_count,
+        "capped_at":      capped_at,
+        "filters_active": filters_active,
+        "filter_qs":      filter_qs,
+        # filter echo-back
         "student_name": student_name,
-        "class_id": class_id,
-        "exam_name": exam_name,
-        "term_id": term_id,
-        "school_id": school_id,
-        "terms": Term.objects.all().order_by("name"),
-        "schools": School.objects.all().order_by("name"),
-        "classes": classes,
+        "class_id":     class_id,
+        "stream_id":    stream_id,
+        "exam_id":      exam_id,
+        "term_id":      term_id,
+        "year":         year,
+        "subject_id":   subject_id,
+        "school_id":    school_id,
+        # dropdowns
+        "terms":    Term.objects.all().order_by("name"),
+        "schools":  schools,
+        "classes":  classes,
+        "streams":  streams,
+        "exams":    exams,
+        "subjects": subjects,
     }
 
-    return render(
-        request,
-        "results/exam_history.html",
-        context,
-    )
+    return render(request, "results/exam_history.html", context)
 
 
 @login_required
