@@ -2789,6 +2789,78 @@ def upload_marks(request):
 
 
 @login_required
+def download_marks_template(request):
+    """Return a pre-built .xlsx marks template for the selected exam."""
+
+    school = get_school(request.user)
+    exam_id = request.GET.get("exam_id", "").strip()
+
+    if not exam_id:
+        messages.error(request, "Please select an exam first.")
+        return redirect("upload_marks")
+
+    try:
+        exam = Exam.objects.get(pk=exam_id, school=school)
+    except Exam.DoesNotExist:
+        messages.error(request, "Exam not found.")
+        return redirect("upload_marks")
+
+    # Fetch subjects for this school, ordered by name
+    subject_names = list(
+        Subject.objects.filter(school=school).order_by("name").values_list("name", flat=True)
+    )
+
+    # Build workbook
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Marks"
+
+    # ── Header row ──
+    headers = ["S/No", "Name"] + subject_names
+    ws.append(headers)
+
+    # Style header row: bold + yellow fill
+    from openpyxl.styles import Font, PatternFill, Alignment
+    header_fill = PatternFill(start_color="FFD700", end_color="FFD700", fill_type="solid")
+    header_font = Font(bold=True)
+    for col_idx, _ in enumerate(headers, start=1):
+        cell = ws.cell(row=1, column=col_idx)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center")
+
+    # ── Sample rows ──
+    sample_students = [
+        ("1", "John Doe"),
+        ("2", "Jane Smith"),
+        ("3", "Sample Student"),
+    ]
+    for sno, name in sample_students:
+        row = [sno, name] + ["" for _ in subject_names]
+        ws.append(row)
+
+    # Auto-fit column widths (approximate)
+    for col in ws.columns:
+        max_len = max((len(str(cell.value or "")) for cell in col), default=8)
+        ws.column_dimensions[col[0].column_letter].width = max(max_len + 4, 10)
+
+    # ── Build response ──
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    safe_exam_name = exam.name.replace(" ", "_").replace("/", "-")
+    filename = f"marks_template_{safe_exam_name}.xlsx"
+
+    response = HttpResponse(
+        output.read(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+@login_required
 def add_result_admin(request):
     form = ResultForm(request.POST or None)
 

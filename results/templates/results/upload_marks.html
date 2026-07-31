@@ -220,11 +220,19 @@
                 </select>
 
                 <!-- Exam detail pill strip (shown after selection) -->
-                <div id="exam-detail" style="display:none; gap:.6rem; flex-wrap:wrap; margin-top:.5rem;">
+                <div id="exam-detail" style="display:none; gap:.6rem; flex-wrap:wrap; margin-top:.5rem; align-items:center;">
                     <div class="exam-pill"><span>📋 Exam:</span><strong id="d-name">—</strong></div>
                     <div class="exam-pill"><span>📅 Term:</span><strong id="d-term">—</strong></div>
                     <div class="exam-pill"><span>🗓 Year:</span><strong id="d-year">—</strong></div>
                     <div class="exam-pill"><span>🎯 Max Score:</span><strong id="d-max">—</strong></div>
+                    <a id="template-btn"
+                       href="#"
+                       style="display:inline-block; margin-left:auto; padding:.35rem 1rem;
+                              background:linear-gradient(135deg,#22c55e,#16a34a);
+                              color:#fff; border-radius:8px; font-weight:700;
+                              font-size:10pt; text-decoration:none; white-space:nowrap;">
+                        ⬇️ Download Template
+                    </a>
                 </div>
             </div>
 
@@ -291,7 +299,10 @@
 (function () {
     const sel    = document.getElementById('exam_id');
     const detail = document.getElementById('exam-detail');
+    const tplBtn = document.getElementById('template-btn');
     if (!sel) return;
+
+    const baseUrl = "{% url 'download_marks_template' %}";
 
     sel.addEventListener('change', function () {
         const opt = sel.options[sel.selectedIndex];
@@ -301,6 +312,12 @@
         document.getElementById('d-term').textContent = opt.dataset.term  || '—';
         document.getElementById('d-year').textContent = opt.dataset.year  || '—';
         document.getElementById('d-max').textContent  = opt.dataset.max   || '—';
+
+        // Point the download button at the correct exam
+        if (tplBtn) {
+            tplBtn.href = baseUrl + '?exam_id=' + encodeURIComponent(opt.value);
+        }
+
         detail.style.display = 'flex';
     });
 })();

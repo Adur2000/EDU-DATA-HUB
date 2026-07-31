@@ -21,6 +21,7 @@ urlpatterns = [
     path("teacher/add-result/", views.add_result_admin, name="add_result"),
     path("teacher/export/", views.export_results_excel, name="export_results_excel"),
     path("school-admin/upload-marks/", views.upload_marks, name="upload_marks"),
+    path("school-admin/upload-marks/template/", views.download_marks_template, name="download_marks_template"),
     path("exams/create/", views.create_exam, name="create_exam"),
     path("exams/manage/", views.manage_exams, name="manage_exams"),
     path("teacher/materials/", views.teacher_materials, name="teacher_materials"),
