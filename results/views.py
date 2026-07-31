@@ -3534,16 +3534,33 @@ def teacher_history(request):
 
 @login_required
 def attendance_list(request):
-    # CEO or superuser sees all schools
-    if request.user.role == "ceo" or request.user.is_superuser:
-        records = Attendance.objects.select_related("student__school").all().order_by("-date")
-    else:
-        records = Attendance.objects.filter(student__school=request.user.school).order_by("-date")
+    from django.core.paginator import Paginator
 
-    # Filters
-    student_id = request.GET.get("student_id", "")
-    student_name = request.GET.get("student_name", "")
-    school_id = request.GET.get("school_id", "")
+    is_ceo = request.user.role == "ceo" or request.user.is_superuser
+
+    base_qs = Attendance.objects.select_related(
+        "student__school",
+        "student__student_class__stream",
+        "updated_by",
+    )
+
+    if is_ceo:
+        records = base_qs.all().order_by("-date")
+    else:
+        records = base_qs.filter(student__school=request.user.school).order_by("-date")
+
+    # ---------- Filters ----------
+    student_id   = request.GET.get("student_id", "").strip()
+    student_name = request.GET.get("student_name", "").strip()
+    school_id    = request.GET.get("school_id", "").strip()
+    class_id     = request.GET.get("class_id", "").strip()
+    stream_id    = request.GET.get("stream_id", "").strip()
+    date_from    = request.GET.get("date_from", "").strip()
+    date_to      = request.GET.get("date_to", "").strip()
+    status_filter = request.GET.get("status", "").strip()
+
+    filters_active = any([student_id, student_name, school_id, class_id,
+                          stream_id, date_from, date_to, status_filter])
 
     if student_id:
         records = records.filter(student__student_id__icontains=student_id)
@@ -3551,15 +3568,322 @@ def attendance_list(request):
         records = records.filter(student__name__icontains=student_name)
     if school_id:
         records = records.filter(student__school_id=school_id)
+    if class_id:
+        records = records.filter(student__student_class_id=class_id)
+    if stream_id:
+        records = records.filter(student__student_class__stream_id=stream_id)
+    if date_from:
+        records = records.filter(date__gte=date_from)
+    if date_to:
+        records = records.filter(date__lte=date_to)
+    if status_filter:
+        records = records.filter(status=status_filter)
+
+    # Default (no filters): cap at 200 most recent records
+    if not filters_active:
+        records = records[:200]
+
+    total_count = len(records) if not filters_active else records.count()
+
+    # Paginate 100 per page
+    paginator = Paginator(records, 100)
+    page_number = request.GET.get("page", 1)
+    page_obj = paginator.get_page(page_number)
+
+    # Dropdown data for filters
+    school_obj = None if is_ceo else request.user.school
+    if is_ceo:
+        classes = SchoolClass.objects.select_related("stream").all().order_by("name")
+        streams = Stream.objects.all().order_by("name")
+    else:
+        classes = SchoolClass.objects.select_related("stream").filter(school=request.user.school).order_by("name")
+        streams = Stream.objects.filter(school=request.user.school).order_by("name")
+
+    # Filter streams by selected class if provided
+    streams_for_class = []
+    if class_id:
+        try:
+            sc = SchoolClass.objects.get(pk=class_id)
+            if sc.stream:
+                streams_for_class = [sc.stream]
+        except SchoolClass.DoesNotExist:
+            pass
 
     context = {
-        "records": records,
+        "page_obj": page_obj,
+        "total_count": total_count,
+        "filters_active": filters_active,
         "student_id": student_id,
         "student_name": student_name,
         "school_id": school_id,
-        "schools": School.objects.all(),
+        "class_id": class_id,
+        "stream_id": stream_id,
+        "date_from": date_from,
+        "date_to": date_to,
+        "status_filter": status_filter,
+        "schools": School.objects.all() if is_ceo else [],
+        "classes": classes,
+        "streams": streams,
+        "is_ceo": is_ceo,
     }
     return render(request, "results/attendance_list.html", context)
+
+
+def attendance_list_excel(request):
+    """Export attendance records (with applied filters) as .xlsx"""
+    is_ceo = request.user.role == "ceo" or request.user.is_superuser
+
+    base_qs = Attendance.objects.select_related(
+        "student__school",
+        "student__student_class__stream",
+        "updated_by",
+    )
+
+    records = base_qs.all().order_by("-date") if is_ceo else \
+              base_qs.filter(student__school=request.user.school).order_by("-date")
+
+    student_id    = request.GET.get("student_id", "").strip()
+    student_name  = request.GET.get("student_name", "").strip()
+    school_id     = request.GET.get("school_id", "").strip()
+    class_id      = request.GET.get("class_id", "").strip()
+    stream_id     = request.GET.get("stream_id", "").strip()
+    date_from     = request.GET.get("date_from", "").strip()
+    date_to       = request.GET.get("date_to", "").strip()
+    status_filter = request.GET.get("status", "").strip()
+
+    if student_id:
+        records = records.filter(student__student_id__icontains=student_id)
+    if student_name:
+        records = records.filter(student__name__icontains=student_name)
+    if school_id:
+        records = records.filter(student__school_id=school_id)
+    if class_id:
+        records = records.filter(student__student_class_id=class_id)
+    if stream_id:
+        records = records.filter(student__student_class__stream_id=stream_id)
+    if date_from:
+        records = records.filter(date__gte=date_from)
+    if date_to:
+        records = records.filter(date__lte=date_to)
+    if status_filter:
+        records = records.filter(status=status_filter)
+
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Attendance Records"
+
+    header_font  = Font(bold=True, color="FFFFFF")
+    header_fill  = PatternFill("solid", fgColor="2B6CB0")
+    center_align = Alignment(horizontal="center")
+
+    headers = ["#", "Student Name", "Class", "Stream", "Status", "Teacher", "Date"]
+    col_widths = [5, 25, 15, 15, 12, 25, 15]
+
+    for col_idx, (h, w) in enumerate(zip(headers, col_widths), start=1):
+        cell = ws.cell(row=1, column=col_idx, value=h)
+        cell.font  = header_font
+        cell.fill  = header_fill
+        cell.alignment = center_align
+        ws.column_dimensions[cell.column_letter].width = w
+
+    for row_idx, rec in enumerate(records, start=2):
+        cls_name    = rec.student.student_class.name if rec.student.student_class else ""
+        stream_name = (rec.student.student_class.stream.name
+                       if rec.student.student_class and rec.student.student_class.stream else "")
+        teacher     = rec.updated_by.get_full_name() or rec.updated_by.username if rec.updated_by else ""
+        ws.append([
+            row_idx - 1,
+            rec.student.name,
+            cls_name,
+            stream_name,
+            rec.status,
+            teacher,
+            str(rec.date),
+        ])
+
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    response = HttpResponse(
+        output,
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = 'attachment; filename="attendance_records.xlsx"'
+    return response
+
+
+def attendance_list_pdf(request):
+    """Export attendance records (with applied filters) as PDF with school header."""
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image as RLImage
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import cm
+    import os
+
+    is_ceo = request.user.role == "ceo" or request.user.is_superuser
+
+    base_qs = Attendance.objects.select_related(
+        "student__school",
+        "student__student_class__stream",
+        "updated_by",
+    )
+
+    records = base_qs.all().order_by("-date") if is_ceo else \
+              base_qs.filter(student__school=request.user.school).order_by("-date")
+
+    student_id    = request.GET.get("student_id", "").strip()
+    student_name  = request.GET.get("student_name", "").strip()
+    school_id     = request.GET.get("school_id", "").strip()
+    class_id      = request.GET.get("class_id", "").strip()
+    stream_id     = request.GET.get("stream_id", "").strip()
+    date_from     = request.GET.get("date_from", "").strip()
+    date_to       = request.GET.get("date_to", "").strip()
+    status_filter = request.GET.get("status", "").strip()
+
+    if student_id:
+        records = records.filter(student__student_id__icontains=student_id)
+    if student_name:
+        records = records.filter(student__name__icontains=student_name)
+    if school_id:
+        records = records.filter(student__school_id=school_id)
+    if class_id:
+        records = records.filter(student__student_class_id=class_id)
+    if stream_id:
+        records = records.filter(student__student_class__stream_id=stream_id)
+    if date_from:
+        records = records.filter(date__gte=date_from)
+    if date_to:
+        records = records.filter(date__lte=date_to)
+    if status_filter:
+        records = records.filter(status=status_filter)
+
+    records = list(records)
+
+    # Determine school context
+    school_obj = None
+    if not is_ceo and hasattr(request.user, "school"):
+        school_obj = request.user.school
+    elif school_id:
+        try:
+            school_obj = School.objects.get(pk=school_id)
+        except School.DoesNotExist:
+            pass
+
+    # Summary counts
+    total   = len(records)
+    present = sum(1 for r in records if r.status == "Present")
+    absent  = sum(1 for r in records if r.status == "Absent")
+    late    = sum(1 for r in records if r.status == "Late")
+
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=landscape(A4),
+        rightMargin=1.5 * cm,
+        leftMargin=1.5 * cm,
+        topMargin=1.5 * cm,
+        bottomMargin=1.5 * cm,
+    )
+
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle("Title", parent=styles["Heading1"], fontSize=14,
+                                 alignment=1, spaceAfter=4)
+    sub_style   = ParagraphStyle("Sub",   parent=styles["Normal"],   fontSize=9,
+                                 alignment=1, spaceAfter=2)
+    small_style = ParagraphStyle("Small", parent=styles["Normal"],   fontSize=8, alignment=1)
+
+    story = []
+
+    # School logo
+    if school_obj and school_obj.logo:
+        logo_path = school_obj.logo.path
+        if os.path.exists(logo_path):
+            story.append(RLImage(logo_path, width=2.5 * cm, height=2.5 * cm))
+            story.append(Spacer(1, 0.2 * cm))
+
+    school_name = school_obj.name if school_obj else "All Schools"
+    story.append(Paragraph(school_name, title_style))
+    story.append(Paragraph("Attendance Records", title_style))
+
+    # Filter summary line
+    filter_parts = []
+    if date_from:
+        filter_parts.append(f"From: {date_from}")
+    if date_to:
+        filter_parts.append(f"To: {date_to}")
+    if filter_parts:
+        story.append(Paragraph("  |  ".join(filter_parts), sub_style))
+
+    story.append(Paragraph(
+        f"Total: {total}  |  Present: {present}  |  Absent: {absent}  |  Late: {late}",
+        sub_style,
+    ))
+    story.append(Spacer(1, 0.5 * cm))
+
+    # Table
+    col_headers = ["#", "Student Name", "Class", "Stream", "Status", "Teacher", "Date"]
+    data = [col_headers]
+
+    for idx, rec in enumerate(records, start=1):
+        cls_name    = rec.student.student_class.name if rec.student.student_class else ""
+        stream_name = (rec.student.student_class.stream.name
+                       if rec.student.student_class and rec.student.student_class.stream else "")
+        teacher     = rec.updated_by.get_full_name() or rec.updated_by.username if rec.updated_by else ""
+        data.append([
+            str(idx),
+            rec.student.name,
+            cls_name,
+            stream_name,
+            rec.status,
+            teacher,
+            str(rec.date),
+        ])
+
+    col_widths_pdf = [1*cm, 5.5*cm, 3*cm, 3*cm, 2.5*cm, 5*cm, 3*cm]
+    table = Table(data, colWidths=col_widths_pdf, repeatRows=1)
+
+    table_style = TableStyle([
+        ("BACKGROUND",  (0, 0), (-1, 0),  colors.HexColor("#2B6CB0")),
+        ("TEXTCOLOR",   (0, 0), (-1, 0),  colors.white),
+        ("FONTNAME",    (0, 0), (-1, 0),  "Helvetica-Bold"),
+        ("FONTSIZE",    (0, 0), (-1, 0),  8),
+        ("FONTSIZE",    (0, 1), (-1, -1), 7),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#EBF4FF")]),
+        ("GRID",        (0, 0), (-1, -1), 0.4, colors.grey),
+        ("VALIGN",      (0, 0), (-1, -1), "MIDDLE"),
+        ("ALIGN",       (0, 0), (0,  -1), "CENTER"),
+        ("ALIGN",       (4, 0), (4,  -1), "CENTER"),
+        ("ALIGN",       (6, 0), (6,  -1), "CENTER"),
+        ("TOPPADDING",  (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+    ])
+
+    # Colour-code status rows
+    for row_idx, rec in enumerate(records, start=1):
+        if rec.status == "Present":
+            table_style.add("BACKGROUND", (4, row_idx), (4, row_idx), colors.HexColor("#C6F6D5"))
+            table_style.add("TEXTCOLOR",  (4, row_idx), (4, row_idx), colors.HexColor("#276749"))
+        elif rec.status == "Absent":
+            table_style.add("BACKGROUND", (4, row_idx), (4, row_idx), colors.HexColor("#FED7D7"))
+            table_style.add("TEXTCOLOR",  (4, row_idx), (4, row_idx), colors.HexColor("#9B2C2C"))
+        elif rec.status == "Late":
+            table_style.add("BACKGROUND", (4, row_idx), (4, row_idx), colors.HexColor("#FEFCBF"))
+            table_style.add("TEXTCOLOR",  (4, row_idx), (4, row_idx), colors.HexColor("#744210"))
+
+    table.setStyle(table_style)
+    story.append(table)
+
+    doc.build(story)
+    buffer.seek(0)
+
+    response = HttpResponse(buffer, content_type="application/pdf")
+    response["Content-Disposition"] = 'attachment; filename="attendance_records.pdf"'
+    return response
 
 
 def fee_defaulters_pdf(request):
