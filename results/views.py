@@ -85,6 +85,8 @@ from django.views.decorators.csrf import csrf_exempt
 from .models import TimeSlot, Timetable, SchoolClass, Stream, Subject, Teacher
 from .utils.permissions import has_access
 from .models import StoreItem, StorePurchase, StoreConsumption
+from .models import Asset, AssetAssignment, MaintenanceSchedule, Supplier
+from .models import Contract, LeaveRequest, PayrollRecord
 from .models import DisciplineRecord
 from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login, logout
@@ -8804,3 +8806,346 @@ def api_reset_user_password(request, user_id):
     )
 
     return JsonResponse({"success": True, "message": f"Password reset for {target.username}."})
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# MODULE 1 — ASSET MANAGEMENT VIEWS
+# ═══════════════════════════════════════════════════════════════════════
+
+@login_required
+def asset_dashboard(request):
+    from .models import Asset, AssetAssignment, MaintenanceSchedule
+    school = get_school(request.user)
+
+    assets              = Asset.objects.filter(school=school)
+    assignments         = AssetAssignment.objects.filter(asset__school=school).select_related("asset", "asset__school").order_by("-date_assigned")
+    maintenance_records = MaintenanceSchedule.objects.filter(asset__school=school).select_related("asset").order_by("-scheduled_date")
+
+    total_assets      = assets.count()
+    available_count   = assets.filter(status="available").count()
+    assigned_count    = assets.filter(status="assigned").count()
+    maintenance_count = assets.filter(status="under_maintenance").count()
+    total_value       = sum(float(a.current_value) for a in assets)
+
+    return render(request, "results/asset_dashboard.html", {
+        "assets":              assets,
+        "assignments":         assignments,
+        "maintenance_records": maintenance_records,
+        "total_assets":        total_assets,
+        "available_count":     available_count,
+        "assigned_count":      assigned_count,
+        "maintenance_count":   maintenance_count,
+        "total_value":         total_value,
+    })
+
+
+@login_required
+def add_asset(request):
+    if request.method != "POST":
+        return redirect("asset_dashboard")
+    school = get_school(request.user)
+    Asset.objects.create(
+        school=school,
+        asset_id=request.POST.get("asset_id", "").strip(),
+        name=request.POST.get("name", "").strip(),
+        category=request.POST.get("category", "other"),
+        serial_number=request.POST.get("serial_number", "").strip() or None,
+        location=request.POST.get("location", "").strip() or None,
+        purchase_date=request.POST.get("purchase_date") or None,
+        purchase_cost=float(request.POST.get("purchase_cost", 0) or 0),
+        current_value=float(request.POST.get("current_value", 0) or 0),
+        description=request.POST.get("description", "").strip() or None,
+    )
+    messages.success(request, "Asset added successfully.")
+    return redirect("asset_dashboard")
+
+
+@login_required
+def edit_asset(request, pk):
+    if request.method != "POST":
+        return redirect("asset_dashboard")
+    school = get_school(request.user)
+    asset = get_object_or_404(Asset, pk=pk, school=school)
+    asset.asset_id      = request.POST.get("asset_id", asset.asset_id).strip()
+    asset.name          = request.POST.get("name", asset.name).strip()
+    asset.category      = request.POST.get("category", asset.category)
+    asset.serial_number = request.POST.get("serial_number", "").strip() or None
+    asset.location      = request.POST.get("location", "").strip() or None
+    asset.purchase_cost = float(request.POST.get("purchase_cost", 0) or 0)
+    asset.current_value = float(request.POST.get("current_value", 0) or 0)
+    asset.status        = request.POST.get("status", asset.status)
+    asset.save()
+    messages.success(request, f"Asset '{asset.name}' updated.")
+    return redirect("asset_dashboard")
+
+
+@login_required
+def delete_asset(request, pk):
+    if request.method != "POST":
+        return redirect("asset_dashboard")
+    school = get_school(request.user)
+    asset = get_object_or_404(Asset, pk=pk, school=school)
+    asset.delete()
+    messages.success(request, "Asset deleted.")
+    return redirect("asset_dashboard")
+
+
+@login_required
+def assign_asset(request, pk):
+    if request.method != "POST":
+        return redirect("asset_dashboard")
+    school = get_school(request.user)
+    asset = get_object_or_404(Asset, pk=pk, school=school)
+    AssetAssignment.objects.create(
+        asset=asset,
+        assigned_to_name=request.POST.get("assigned_to_name", "").strip(),
+        date_assigned=request.POST.get("date_assigned"),
+        expected_return_date=request.POST.get("expected_return_date") or None,
+        notes=request.POST.get("notes", "").strip() or None,
+    )
+    asset.status = "assigned"
+    asset.save()
+    messages.success(request, f"'{asset.name}' assigned successfully.")
+    return redirect("asset_dashboard")
+
+
+@login_required
+def return_asset(request, pk):
+    if request.method != "POST":
+        return redirect("asset_dashboard")
+    import datetime
+    school = get_school(request.user)
+    asset = get_object_or_404(Asset, pk=pk, school=school)
+    # Mark latest active assignment returned
+    asgn = AssetAssignment.objects.filter(asset=asset, returned_date__isnull=True).order_by("-date_assigned").first()
+    if asgn:
+        asgn.returned_date = datetime.date.today()
+        asgn.save()
+    asset.status = "available"
+    asset.save()
+    messages.success(request, f"'{asset.name}' marked as returned.")
+    return redirect("asset_dashboard")
+
+
+@login_required
+def add_maintenance(request, pk):
+    if request.method != "POST":
+        return redirect("asset_dashboard")
+    school = get_school(request.user)
+    asset = get_object_or_404(Asset, pk=pk, school=school)
+    MaintenanceSchedule.objects.create(
+        asset=asset,
+        maintenance_type=request.POST.get("maintenance_type", "").strip(),
+        scheduled_date=request.POST.get("scheduled_date"),
+        technician=request.POST.get("technician", "").strip() or None,
+        cost=float(request.POST.get("cost", 0) or 0),
+        notes=request.POST.get("notes", "").strip() or None,
+        status="scheduled",
+    )
+    asset.status = "under_maintenance"
+    asset.save()
+    messages.success(request, f"Maintenance scheduled for '{asset.name}'.")
+    return redirect("asset_dashboard")
+
+
+@login_required
+def complete_maintenance(request, pk):
+    if request.method != "POST":
+        return redirect("asset_dashboard")
+    import datetime
+    school = get_school(request.user)
+    m = get_object_or_404(MaintenanceSchedule, pk=pk, asset__school=school)
+    m.status         = "completed"
+    m.completed_date = datetime.date.today()
+    m.save()
+    # Return asset to available
+    m.asset.status = "available"
+    m.asset.save()
+    messages.success(request, "Maintenance marked as completed.")
+    return redirect("asset_dashboard")
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# MODULE 1 — HR & PAYROLL VIEWS
+# ═══════════════════════════════════════════════════════════════════════
+
+@login_required
+def hr_dashboard(request):
+    import calendar as cal
+    school = get_school(request.user)
+
+    contracts      = Contract.objects.filter(school=school).select_related("user").order_by("-created_at")
+    leave_requests = LeaveRequest.objects.filter(school=school).select_related("user", "approved_by").order_by("-created_at")
+    payroll_records = PayrollRecord.objects.filter(school=school).select_related("user").order_by("-year", "-month")
+
+    now = timezone.now()
+    payroll_this_month = sum(
+        float(pr.net_salary)
+        for pr in PayrollRecord.objects.filter(school=school, month=now.month, year=now.year)
+    )
+
+    # Staff users — those with a contract or Teacher/SchoolAdmin in this school
+    from .models import User as _User
+    staff_users = _User.objects.filter(
+        contracts__school=school
+    ).distinct() | _User.objects.filter(
+        schooladmin__school=school
+    ).distinct()
+    staff_users = staff_users.order_by("first_name", "username")
+
+    months = [(i, cal.month_name[i]) for i in range(1, 13)]
+
+    return render(request, "results/hr_dashboard.html", {
+        "contracts":          contracts,
+        "leave_requests":     leave_requests,
+        "payroll_records":    payroll_records,
+        "total_staff":        staff_users.count(),
+        "active_contracts":   contracts.filter(is_active=True).count(),
+        "pending_leaves":     leave_requests.filter(status="pending").count(),
+        "payroll_this_month": payroll_this_month,
+        "staff_users":        staff_users,
+        "months":             months,
+        "current_year":       now.year,
+    })
+
+
+@login_required
+def add_contract(request):
+    if request.method != "POST":
+        return redirect("hr_dashboard")
+    from .models import User as _User
+    school = get_school(request.user)
+    user = get_object_or_404(_User, pk=request.POST.get("user_id"))
+    Contract.objects.create(
+        user=user,
+        school=school,
+        contract_type=request.POST.get("contract_type", "permanent"),
+        start_date=request.POST.get("start_date"),
+        end_date=request.POST.get("end_date") or None,
+        basic_salary=float(request.POST.get("basic_salary", 0) or 0),
+        job_title=request.POST.get("job_title", "").strip() or None,
+        department=request.POST.get("department", "").strip() or None,
+        kra_pin=request.POST.get("kra_pin", "").strip() or None,
+        nhif_number=request.POST.get("nhif_number", "").strip() or None,
+        nssf_number=request.POST.get("nssf_number", "").strip() or None,
+        bank_name=request.POST.get("bank_name", "").strip() or None,
+        bank_account=request.POST.get("bank_account", "").strip() or None,
+        notes=request.POST.get("notes", "").strip() or None,
+    )
+    messages.success(request, "Contract saved.")
+    return redirect("hr_dashboard")
+
+
+@login_required
+def add_leave_request(request):
+    if request.method != "POST":
+        return redirect("hr_dashboard")
+    from .models import User as _User
+    import datetime
+    school = get_school(request.user)
+    user = get_object_or_404(_User, pk=request.POST.get("user_id"))
+    start = datetime.date.fromisoformat(request.POST.get("start_date"))
+    end   = datetime.date.fromisoformat(request.POST.get("end_date"))
+    days  = max((end - start).days + 1, 1)
+    LeaveRequest.objects.create(
+        user=user,
+        school=school,
+        leave_type=request.POST.get("leave_type", "annual"),
+        start_date=start,
+        end_date=end,
+        days_count=days,
+        reason=request.POST.get("reason", "").strip(),
+    )
+    messages.success(request, "Leave request submitted.")
+    return redirect("hr_dashboard")
+
+
+@login_required
+def approve_leave(request, pk):
+    if request.method != "POST":
+        return redirect("hr_dashboard")
+    school = get_school(request.user)
+    lr = get_object_or_404(LeaveRequest, pk=pk, school=school)
+    lr.status      = "approved"
+    lr.approved_by = request.user
+    lr.save()
+    messages.success(request, f"Leave for {lr.user.get_full_name()} approved.")
+    return redirect("hr_dashboard")
+
+
+@login_required
+def reject_leave(request, pk):
+    if request.method != "POST":
+        return redirect("hr_dashboard")
+    school = get_school(request.user)
+    lr = get_object_or_404(LeaveRequest, pk=pk, school=school)
+    reason = request.POST.get("rejection_reason", "").strip()
+    if not reason:
+        messages.error(request, "A rejection reason is required.")
+        return redirect("hr_dashboard")
+    lr.status           = "rejected"
+    lr.approved_by      = request.user
+    lr.rejection_reason = reason
+    lr.save()
+    messages.warning(request, f"Leave for {lr.user.get_full_name()} rejected.")
+    return redirect("hr_dashboard")
+
+
+@login_required
+def generate_payroll(request):
+    if request.method != "POST":
+        return redirect("hr_dashboard")
+    from .models import User as _User
+    school = get_school(request.user)
+    user   = get_object_or_404(_User, pk=request.POST.get("user_id"))
+
+    def _f(key):
+        try:
+            return float(request.POST.get(key, 0) or 0)
+        except (ValueError, TypeError):
+            return 0.0
+
+    pr, created = PayrollRecord.objects.get_or_create(
+        user=user, school=school,
+        month=int(request.POST.get("month", 1)),
+        year=int(request.POST.get("year", timezone.now().year)),
+        defaults={"created_by": request.user},
+    )
+    pr.basic_salary      = _f("basic_salary")
+    pr.house_allowance   = _f("house_allowance")
+    pr.transport_allow   = _f("transport_allow")
+    pr.medical_allowance = _f("medical_allowance")
+    pr.other_allowances  = _f("other_allowances")
+    pr.nhif              = _f("nhif")
+    pr.nssf              = _f("nssf")
+    pr.paye              = _f("paye")
+    pr.sacco_loan        = _f("sacco_loan")
+    pr.other_deductions  = _f("other_deductions")
+    pr.notes             = request.POST.get("notes", "").strip() or None
+    pr.calculate_and_save()
+    messages.success(request, f"Payslip {'created' if created else 'updated'} for {user.get_full_name()}.")
+    return redirect("hr_dashboard")
+
+
+@login_required
+def payslip_view(request, pk):
+    import calendar as cal
+    school = get_school(request.user)
+    record = get_object_or_404(PayrollRecord, pk=pk, school=school)
+    return render(request, "results/payslip.html", {
+        "record":     record,
+        "month_name": cal.month_name[record.month],
+    })
+
+
+@login_required
+def mark_payroll_paid(request, pk):
+    if request.method != "POST":
+        return redirect("hr_dashboard")
+    school = get_school(request.user)
+    pr = get_object_or_404(PayrollRecord, pk=pk, school=school)
+    pr.is_paid = True
+    pr.paid_at = timezone.now()
+    pr.save()
+    messages.success(request, "Payroll record marked as paid.")
+    return redirect("hr_dashboard")

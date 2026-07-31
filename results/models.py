@@ -1580,14 +1580,53 @@ class Timetable(models.Model):
         return f"{self.class_obj} - {self.subject} - {self.timeslot}"
 
 
+class Supplier(models.Model):
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="suppliers")
+    name = models.CharField(max_length=200)
+    contact_person = models.CharField(max_length=200, blank=True, null=True)
+    phone = models.CharField(max_length=30, blank=True, null=True)
+    email = models.EmailField(blank=True, null=True)
+    address = models.TextField(blank=True, null=True)
+    item_categories = models.CharField(max_length=300, blank=True, null=True,
+                                       help_text="Comma-separated list of categories supplied")
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        ordering = ["name"]
+
+
 class StoreItem(models.Model):
+    CATEGORY_CHOICES = [
+        ("kitchen", "Kitchen / Food"),
+        ("bookstore", "Bookstore / Stationery"),
+        ("uniforms", "Uniforms"),
+        ("lab", "Lab Equipment"),
+        ("office", "Office Supplies"),
+        ("sports", "Sports Equipment"),
+        ("cleaning", "Cleaning Supplies"),
+        ("electronics", "Electronics"),
+        ("furniture", "Furniture"),
+        ("other", "Other"),
+    ]
+
     school = models.ForeignKey(School, on_delete=models.CASCADE)
     name = models.CharField(max_length=255)
-    category = models.CharField(max_length=100)
-
+    sku = models.CharField(max_length=100, blank=True, null=True,
+                           help_text="Stock-keeping unit / barcode")
+    category = models.CharField(max_length=100, choices=CATEGORY_CHOICES, default="other")
+    supplier = models.ForeignKey(Supplier, on_delete=models.SET_NULL,
+                                 null=True, blank=True, related_name="items")
     quantity = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    reorder_level = models.DecimalField(max_digits=12, decimal_places=2, default=0,
+                                        help_text="Alert when stock falls below this level")
     unit_value = models.DecimalField(max_digits=12, decimal_places=2, default=0)
-
+    expiry_date = models.DateField(null=True, blank=True,
+                                   help_text="For perishable/food items")
+    description = models.TextField(blank=True, null=True)
     is_consumable = models.BooleanField(default=True)
 
     condition = models.CharField(
@@ -1602,6 +1641,13 @@ class StoreItem(models.Model):
 
     def total_value(self):
         return self.quantity * self.unit_value
+
+    @property
+    def is_low_stock(self):
+        return self.reorder_level > 0 and self.quantity <= self.reorder_level
+
+    def __str__(self):
+        return self.name
 
 
 class StorePurchase(models.Model):
@@ -1913,3 +1959,245 @@ class TuitionStudentAssignment(models.Model):
 
     def __str__(self):
         return f"{self.student} → {self.assignment.subject}"
+
+# ═══════════════════════════════════════════════════════════════
+# MODULE 1 — ASSET MANAGEMENT
+# ═══════════════════════════════════════════════════════════════
+
+class Asset(models.Model):
+    CATEGORY_CHOICES = [
+        ("laptop",        "Laptop"),
+        ("desktop",       "Desktop Computer"),
+        ("projector",     "Projector"),
+        ("vehicle",       "Vehicle"),
+        ("furniture",     "Furniture"),
+        ("lab_equipment", "Lab Equipment"),
+        ("kitchen",       "Kitchen Equipment"),
+        ("sports",        "Sports Equipment"),
+        ("printer",       "Printer / Scanner"),
+        ("phone",         "Phone / Tablet"),
+        ("other",         "Other"),
+    ]
+    STATUS_CHOICES = [
+        ("available",         "Available"),
+        ("assigned",          "Assigned"),
+        ("under_maintenance", "Under Maintenance"),
+        ("retired",           "Retired"),
+    ]
+
+    school        = models.ForeignKey("School", on_delete=models.CASCADE, related_name="assets")
+    asset_id      = models.CharField(max_length=50, help_text="Unique asset tag / ID")
+    name          = models.CharField(max_length=200)
+    category      = models.CharField(max_length=50, choices=CATEGORY_CHOICES)
+    serial_number = models.CharField(max_length=100, blank=True, null=True)
+    purchase_date = models.DateField(null=True, blank=True)
+    purchase_cost = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    current_value = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    location      = models.CharField(max_length=200, blank=True, null=True)
+    status        = models.CharField(max_length=30, choices=STATUS_CHOICES, default="available")
+    description   = models.TextField(blank=True, null=True)
+    created_at    = models.DateTimeField(default=timezone.now)
+    updated_at    = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ("school", "asset_id")
+        ordering = ["category", "name"]
+
+    def __str__(self):
+        return f"{self.asset_id} – {self.name}"
+
+    def depreciation_per_year(self, useful_life=5):
+        """Straight-line depreciation"""
+        if useful_life > 0 and self.purchase_cost > 0:
+            return float(self.purchase_cost - self.current_value) / useful_life
+        return 0
+
+
+class AssetAssignment(models.Model):
+    asset                = models.ForeignKey(Asset, on_delete=models.CASCADE, related_name="assignments")
+    assigned_to_user     = models.ForeignKey("User", on_delete=models.SET_NULL,
+                                             null=True, blank=True, related_name="asset_assignments")
+    assigned_to_name     = models.CharField(max_length=200)
+    classroom            = models.ForeignKey("SchoolClass", on_delete=models.SET_NULL,
+                                             null=True, blank=True)
+    date_assigned        = models.DateField()
+    expected_return_date = models.DateField(null=True, blank=True)
+    returned_date        = models.DateField(null=True, blank=True)
+    notes                = models.TextField(blank=True, null=True)
+    created_at           = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return f"{self.asset.name} → {self.assigned_to_name}"
+
+    @property
+    def is_overdue(self):
+        if self.expected_return_date and not self.returned_date:
+            import datetime
+            return self.expected_return_date < datetime.date.today()
+        return False
+
+    @property
+    def is_active(self):
+        return self.returned_date is None
+
+
+class MaintenanceSchedule(models.Model):
+    STATUS_CHOICES = [
+        ("scheduled",   "Scheduled"),
+        ("in_progress", "In Progress"),
+        ("completed",   "Completed"),
+        ("overdue",     "Overdue"),
+    ]
+
+    asset            = models.ForeignKey(Asset, on_delete=models.CASCADE,
+                                         related_name="maintenance_schedules")
+    maintenance_type = models.CharField(max_length=200)
+    scheduled_date   = models.DateField()
+    completed_date   = models.DateField(null=True, blank=True)
+    cost             = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    technician       = models.CharField(max_length=200, blank=True, null=True)
+    notes            = models.TextField(blank=True, null=True)
+    status           = models.CharField(max_length=20, choices=STATUS_CHOICES, default="scheduled")
+    created_at       = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-scheduled_date"]
+
+    def __str__(self):
+        return f"{self.asset.name} – {self.maintenance_type} ({self.scheduled_date})"
+
+
+# ═══════════════════════════════════════════════════════════════
+# MODULE 1 — HR & PAYROLL
+# ═══════════════════════════════════════════════════════════════
+
+class Contract(models.Model):
+    CONTRACT_TYPE_CHOICES = [
+        ("permanent",  "Permanent"),
+        ("temporary",  "Temporary"),
+        ("contract",   "Fixed-Term Contract"),
+        ("probation",  "Probation"),
+        ("volunteer",  "Volunteer"),
+    ]
+
+    user          = models.ForeignKey("User", on_delete=models.CASCADE,
+                                      related_name="contracts")
+    school        = models.ForeignKey("School", on_delete=models.CASCADE,
+                                      related_name="contracts")
+    contract_type = models.CharField(max_length=20, choices=CONTRACT_TYPE_CHOICES,
+                                     default="permanent")
+    start_date    = models.DateField()
+    end_date      = models.DateField(null=True, blank=True)
+    basic_salary  = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    probation_end = models.DateField(null=True, blank=True)
+    department    = models.CharField(max_length=100, blank=True, null=True)
+    job_title     = models.CharField(max_length=100, blank=True, null=True)
+    kra_pin       = models.CharField(max_length=20, blank=True, null=True,
+                                     verbose_name="KRA PIN")
+    nhif_number   = models.CharField(max_length=20, blank=True, null=True,
+                                     verbose_name="NHIF Number")
+    nssf_number   = models.CharField(max_length=20, blank=True, null=True,
+                                     verbose_name="NSSF Number")
+    bank_name     = models.CharField(max_length=100, blank=True, null=True)
+    bank_account  = models.CharField(max_length=50, blank=True, null=True)
+    notes         = models.TextField(blank=True, null=True)
+    is_active     = models.BooleanField(default=True)
+    created_at    = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.user.get_full_name()} – {self.contract_type} ({self.start_date})"
+
+
+class LeaveRequest(models.Model):
+    LEAVE_TYPE_CHOICES = [
+        ("annual",        "Annual Leave"),
+        ("sick",          "Sick Leave"),
+        ("study",         "Study Leave"),
+        ("compassionate", "Compassionate Leave"),
+        ("maternity",     "Maternity Leave"),
+        ("paternity",     "Paternity Leave"),
+        ("unpaid",        "Unpaid Leave"),
+    ]
+    STATUS_CHOICES = [
+        ("pending",   "Pending"),
+        ("approved",  "Approved"),
+        ("rejected",  "Rejected"),
+        ("cancelled", "Cancelled"),
+    ]
+
+    user             = models.ForeignKey("User", on_delete=models.CASCADE,
+                                         related_name="leave_requests")
+    school           = models.ForeignKey("School", on_delete=models.CASCADE,
+                                         related_name="leave_requests")
+    leave_type       = models.CharField(max_length=20, choices=LEAVE_TYPE_CHOICES)
+    start_date       = models.DateField()
+    end_date         = models.DateField()
+    days_count       = models.PositiveIntegerField(default=1)
+    reason           = models.TextField()
+    status           = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
+    approved_by      = models.ForeignKey("User", on_delete=models.SET_NULL,
+                                         null=True, blank=True,
+                                         related_name="approved_leave_requests")
+    rejection_reason = models.TextField(blank=True, null=True)
+    created_at       = models.DateTimeField(default=timezone.now)
+    updated_at       = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return (f"{self.user.get_full_name()} – {self.leave_type} "
+                f"({self.start_date} to {self.end_date})")
+
+
+class PayrollRecord(models.Model):
+    user              = models.ForeignKey("User", on_delete=models.CASCADE,
+                                          related_name="payroll_records")
+    school            = models.ForeignKey("School", on_delete=models.CASCADE,
+                                          related_name="payroll_records")
+    month             = models.PositiveIntegerField(help_text="1–12")
+    year              = models.PositiveIntegerField()
+    basic_salary      = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    house_allowance   = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    transport_allow   = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    medical_allowance = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    other_allowances  = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    gross_salary      = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    nhif              = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    nssf              = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    paye              = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    sacco_loan        = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    other_deductions  = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    total_deductions  = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    net_salary        = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    is_paid           = models.BooleanField(default=False)
+    paid_at           = models.DateTimeField(null=True, blank=True)
+    notes             = models.TextField(blank=True, null=True)
+    created_by        = models.ForeignKey("User", on_delete=models.SET_NULL,
+                                          null=True, blank=True,
+                                          related_name="created_payrolls")
+    created_at        = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = ("user", "school", "month", "year")
+        ordering = ["-year", "-month"]
+
+    def __str__(self):
+        import calendar
+        return (f"{self.user.get_full_name()} – "
+                f"{calendar.month_name[self.month]} {self.year}")
+
+    def calculate_and_save(self):
+        self.gross_salary = (
+            self.basic_salary + self.house_allowance + self.transport_allow
+            + self.medical_allowance + self.other_allowances
+        )
+        self.total_deductions = (
+            self.nhif + self.nssf + self.paye
+            + self.sacco_loan + self.other_deductions
+        )
+        self.net_salary = self.gross_salary - self.total_deductions
+        self.save()

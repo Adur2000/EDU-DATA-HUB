@@ -1,0 +1,367 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+body{background:#f0f2f5;}
+.wrap{max-width:1500px;margin:24px auto;padding:0 16px 40px;}
+.hdr{background:linear-gradient(135deg,#1a3a4a,#2a7d9c);color:#fff;border-radius:12px;padding:20px 24px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+.hdr h2{margin:0;font-size:18pt;}
+.kpi-row{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px;}
+.kpi{background:#fff;border-radius:10px;padding:16px 20px;flex:1;min-width:140px;box-shadow:0 2px 8px rgba(0,0,0,.07);border-left:4px solid;}
+.kpi.blue{border-color:#185a9d;}.kpi.green{border-color:#22c55e;}.kpi.orange{border-color:#f59e0b;}.kpi.red{border-color:#ef4444;}.kpi.purple{border-color:#8b5cf6;}
+.kpi .n{font-size:22pt;font-weight:700;color:#1e3a5f;}.kpi .l{font-size:9pt;color:#888;text-transform:uppercase;}
+.tab-nav{display:flex;gap:4px;border-bottom:2px solid #dee2e6;margin-bottom:18px;}
+.tab-btn{padding:9px 20px;border:none;background:none;cursor:pointer;font-size:10.5pt;color:#555;border-bottom:3px solid transparent;margin-bottom:-2px;border-radius:6px 6px 0 0;}
+.tab-btn:hover{background:#f0f2f5;color:#185a9d;}
+.tab-btn.active{color:#185a9d;border-bottom-color:#185a9d;font-weight:700;background:#fff;}
+.tab-panel{display:none;}.tab-panel.active{display:block;}
+.card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:20px;margin-bottom:20px;}
+.toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
+.btn{padding:8px 16px;border:none;border-radius:6px;cursor:pointer;font-size:10pt;text-decoration:none;display:inline-block;white-space:nowrap;}
+.btn-primary{background:#185a9d;color:#fff;}.btn-primary:hover{background:#15487d;}
+.btn-success{background:#22863a;color:#fff;}.btn-success:hover{background:#1a6b2e;}
+.btn-danger{background:#dc3545;color:#fff;}.btn-danger:hover{background:#b02a37;}
+.btn-warning{background:#e6a817;color:#fff;}.btn-warning:hover{background:#c9930f;}
+.btn-secondary{background:#6c757d;color:#fff;}.btn-secondary:hover{background:#5a6268;}
+.btn-info{background:#0dcaf0;color:#000;}.btn-info:hover{background:#0aaccc;}
+.btn-sm{padding:4px 10px;font-size:9pt;}
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:10pt;}
+th{background:#1a3a4a;color:#fff;padding:11px 10px;white-space:nowrap;text-align:center;}
+td{padding:9px 10px;border-bottom:1px solid #e9ecef;text-align:center;vertical-align:middle;}
+tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
+.badge{border-radius:10px;padding:3px 10px;font-size:8.5pt;font-weight:700;}
+.b-pending{background:#fff3cd;color:#856404;border:1px solid #ffc107;}
+.b-approved{background:#d4edda;color:#155724;border:1px solid #c3e6cb;}
+.b-rejected{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb;}
+.b-active{background:#cce5ff;color:#004085;border:1px solid #b8daff;}
+.b-paid{background:#d4edda;color:#155724;}.b-unpaid{background:#fff3cd;color:#856404;}
+.modal-bd{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;}
+.modal-bd.open{display:flex;}
+.modal-box{background:#fff;border-radius:12px;padding:24px;width:100%;max-width:560px;box-shadow:0 8px 30px rgba(0,0,0,.25);max-height:90vh;overflow-y:auto;}
+.modal-box h4{margin:0 0 14px;}
+.form-row{margin-bottom:12px;}
+.form-row label{display:block;font-size:9pt;color:#555;font-weight:600;margin-bottom:4px;}
+.form-row input,.form-row select,.form-row textarea{width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;box-sizing:border-box;}
+.form-row textarea{min-height:70px;resize:vertical;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;}
+.alert{padding:10px 16px;border-radius:8px;margin-bottom:12px;font-weight:600;}
+.alert-success{background:#d4edda;color:#155724;border:1px solid #c3e6cb;}
+.alert-error{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb;}
+.alert-warning{background:#fff3cd;color:#856404;border:1px solid #ffc107;}
+</style>
+
+<div class="wrap">
+
+<div class="hdr">
+  <div>
+    <h2>👥 HR & Payroll</h2>
+    <div style="opacity:.8;font-size:9.5pt;margin-top:4px;">Contracts · Leave Management · Payroll</div>
+  </div>
+</div>
+
+{% for message in messages %}
+<div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'warning' %}alert-warning{% else %}alert-success{% endif %}">{{ message }}</div>
+{% endfor %}
+
+<!-- KPIs -->
+<div class="kpi-row">
+  <div class="kpi blue"><div class="n">{{ total_staff }}</div><div class="l">Total Staff</div></div>
+  <div class="kpi green"><div class="n">{{ active_contracts }}</div><div class="l">Active Contracts</div></div>
+  <div class="kpi orange"><div class="n">{{ pending_leaves }}</div><div class="l">Pending Leaves</div></div>
+  <div class="kpi purple"><div class="n">KES {{ payroll_this_month|floatformat:0 }}</div><div class="l">Payroll This Month</div></div>
+</div>
+
+<div class="tab-nav">
+  <button class="tab-btn active" onclick="showTab('contracts',this)">📄 Contracts</button>
+  <button class="tab-btn" onclick="showTab('leaves',this)">🏖️ Leave Requests</button>
+  <button class="tab-btn" onclick="showTab('payroll',this)">💰 Payroll</button>
+</div>
+
+<!-- TAB: Contracts -->
+<div id="tab-contracts" class="tab-panel active">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#1a3a4a;">Staff Contracts</strong>
+    <button class="btn btn-success" onclick="openModal('addContractModal')">+ Add Contract</button>
+  </div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr>
+      <th>#</th><th>Staff Member</th><th>Job Title</th><th>Department</th>
+      <th>Type</th><th>Basic Salary</th><th>Start Date</th><th>End Date</th><th>Status</th>
+    </tr></thead>
+    <tbody>
+    {% for c in contracts %}
+    <tr>
+      <td>{{ forloop.counter }}</td>
+      <td style="text-align:left;font-weight:600;">{{ c.user.get_full_name|default:c.user.username }}</td>
+      <td>{{ c.job_title|default:"—" }}</td>
+      <td>{{ c.department|default:"—" }}</td>
+      <td>{{ c.get_contract_type_display }}</td>
+      <td>KES {{ c.basic_salary|floatformat:0 }}</td>
+      <td>{{ c.start_date }}</td>
+      <td>{{ c.end_date|default:"—" }}</td>
+      <td>{% if c.is_active %}<span class="badge b-active">Active</span>{% else %}<span class="badge b-rejected">Ended</span>{% endif %}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="9" style="padding:30px;color:#888;">No contracts yet. Add the first contract above.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+
+<!-- TAB: Leave Requests -->
+<div id="tab-leaves" class="tab-panel">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#1a3a4a;">Leave Requests</strong>
+    <button class="btn btn-primary" onclick="openModal('addLeaveModal')">+ New Leave Request</button>
+  </div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr>
+      <th>#</th><th>Staff</th><th>Type</th><th>From</th><th>To</th>
+      <th>Days</th><th>Reason</th><th>Status</th><th>Actions</th>
+    </tr></thead>
+    <tbody>
+    {% for lr in leave_requests %}
+    <tr>
+      <td>{{ forloop.counter }}</td>
+      <td style="text-align:left;font-weight:600;">{{ lr.user.get_full_name|default:lr.user.username }}</td>
+      <td>{{ lr.get_leave_type_display }}</td>
+      <td>{{ lr.start_date }}</td>
+      <td>{{ lr.end_date }}</td>
+      <td>{{ lr.days_count }}</td>
+      <td style="text-align:left;max-width:180px;">{{ lr.reason|truncatechars:60 }}</td>
+      <td>
+        {% if lr.status == "pending" %}<span class="badge b-pending">⏳ Pending</span>
+        {% elif lr.status == "approved" %}<span class="badge b-approved">✅ Approved</span>
+        {% elif lr.status == "rejected" %}<span class="badge b-rejected">✖ Rejected</span>
+        {% else %}<span class="badge" style="background:#eee;color:#666;">Cancelled</span>{% endif %}
+      </td>
+      <td>
+        {% if lr.status == "pending" %}
+        <form method="post" action="{% url 'approve_leave' lr.id %}" style="display:inline;">
+          {% csrf_token %}<button class="btn btn-success btn-sm">✔</button>
+        </form>
+        <button class="btn btn-danger btn-sm" onclick="openRejectLeave({{ lr.id }})">✖</button>
+        {% endif %}
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="9" style="padding:30px;color:#888;">No leave requests yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+
+<!-- TAB: Payroll -->
+<div id="tab-payroll" class="tab-panel">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#1a3a4a;">Payroll Records</strong>
+    <button class="btn btn-success" onclick="openModal('addPayrollModal')">+ Generate Payslip</button>
+  </div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr>
+      <th>#</th><th>Staff</th><th>Period</th><th>Gross</th>
+      <th>Deductions</th><th>Net Pay</th><th>Status</th><th>Actions</th>
+    </tr></thead>
+    <tbody>
+    {% for pr in payroll_records %}
+    <tr>
+      <td>{{ forloop.counter }}</td>
+      <td style="text-align:left;font-weight:600;">{{ pr.user.get_full_name|default:pr.user.username }}</td>
+      <td>{{ pr.month }}/{{ pr.year }}</td>
+      <td>KES {{ pr.gross_salary|floatformat:0 }}</td>
+      <td>KES {{ pr.total_deductions|floatformat:0 }}</td>
+      <td><strong>KES {{ pr.net_salary|floatformat:0 }}</strong></td>
+      <td>{% if pr.is_paid %}<span class="badge b-paid">✅ Paid</span>{% else %}<span class="badge b-unpaid">⏳ Pending</span>{% endif %}</td>
+      <td>
+        <a href="{% url 'payslip_view' pr.id %}" class="btn btn-info btn-sm" target="_blank">📄 Payslip</a>
+        {% if not pr.is_paid %}
+        <form method="post" action="{% url 'mark_payroll_paid' pr.id %}" style="display:inline;">
+          {% csrf_token %}<button class="btn btn-success btn-sm">Mark Paid</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="8" style="padding:30px;color:#888;">No payroll records yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+
+<a href="{% url 'school_admin_dashboard' %}" class="btn btn-secondary">← Dashboard</a>
+</div>
+
+<!-- Add Contract Modal -->
+<div class="modal-bd" id="addContractModal">
+<div class="modal-box">
+  <h4 style="color:#1a3a4a;">📄 Add Staff Contract</h4>
+  <form method="post" action="{% url 'add_contract' %}">
+    {% csrf_token %}
+    <div class="form-row"><label>Staff Member *</label>
+      <select name="user_id" required>
+        <option value="">— Select staff —</option>
+        {% for u in staff_users %}<option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>Contract Type</label>
+        <select name="contract_type">
+          <option value="permanent">Permanent</option><option value="temporary">Temporary</option>
+          <option value="contract">Fixed-Term</option><option value="probation">Probation</option><option value="volunteer">Volunteer</option>
+        </select>
+      </div>
+      <div class="form-row"><label>Basic Salary (KES) *</label><input name="basic_salary" type="number" step="0.01" required value="0"></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>Start Date *</label><input name="start_date" type="date" required></div>
+      <div class="form-row"><label>End Date</label><input name="end_date" type="date"></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>Job Title</label><input name="job_title"></div>
+      <div class="form-row"><label>Department</label><input name="department"></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>KRA PIN</label><input name="kra_pin"></div>
+      <div class="form-row"><label>NHIF No.</label><input name="nhif_number"></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>NSSF No.</label><input name="nssf_number"></div>
+      <div class="form-row"><label>Bank Account</label><input name="bank_account"></div>
+    </div>
+    <div class="form-row"><label>Bank Name</label><input name="bank_name"></div>
+    <div class="form-row"><label>Notes</label><textarea name="notes"></textarea></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('addContractModal')">Cancel</button>
+      <button type="submit" class="btn btn-success">Save Contract</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<!-- Add Leave Modal -->
+<div class="modal-bd" id="addLeaveModal">
+<div class="modal-box">
+  <h4 style="color:#1a3a4a;">🏖️ New Leave Request</h4>
+  <form method="post" action="{% url 'add_leave_request' %}">
+    {% csrf_token %}
+    <div class="form-row"><label>Staff Member *</label>
+      <select name="user_id" required>
+        <option value="">— Select staff —</option>
+        {% for u in staff_users %}<option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-row"><label>Leave Type *</label>
+      <select name="leave_type" required>
+        <option value="annual">Annual Leave</option><option value="sick">Sick Leave</option>
+        <option value="study">Study Leave</option><option value="compassionate">Compassionate Leave</option>
+        <option value="maternity">Maternity Leave</option><option value="paternity">Paternity Leave</option>
+        <option value="unpaid">Unpaid Leave</option>
+      </select>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>Start Date *</label><input name="start_date" type="date" required></div>
+      <div class="form-row"><label>End Date *</label><input name="end_date" type="date" required></div>
+    </div>
+    <div class="form-row"><label>Reason *</label><textarea name="reason" required placeholder="Reason for leave…"></textarea></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('addLeaveModal')">Cancel</button>
+      <button type="submit" class="btn btn-primary">Submit Request</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<!-- Generate Payroll Modal -->
+<div class="modal-bd" id="addPayrollModal">
+<div class="modal-box">
+  <h4 style="color:#1a3a4a;">💰 Generate Payslip</h4>
+  <form method="post" action="{% url 'generate_payroll' %}">
+    {% csrf_token %}
+    <div class="form-row"><label>Staff Member *</label>
+      <select name="user_id" required>
+        <option value="">— Select staff —</option>
+        {% for u in staff_users %}<option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>Month *</label>
+        <select name="month" required>
+          {% for i in months %}<option value="{{ i.0 }}">{{ i.1 }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-row"><label>Year *</label><input name="year" type="number" value="{{ current_year }}" min="2020" required></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>Basic Salary (KES)</label><input name="basic_salary" type="number" step="0.01" value="0"></div>
+      <div class="form-row"><label>House Allowance</label><input name="house_allowance" type="number" step="0.01" value="0"></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>Transport Allow.</label><input name="transport_allow" type="number" step="0.01" value="0"></div>
+      <div class="form-row"><label>Medical Allow.</label><input name="medical_allowance" type="number" step="0.01" value="0"></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>NHIF</label><input name="nhif" type="number" step="0.01" value="0"></div>
+      <div class="form-row"><label>NSSF</label><input name="nssf" type="number" step="0.01" value="0"></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>PAYE</label><input name="paye" type="number" step="0.01" value="0"></div>
+      <div class="form-row"><label>SACCO / Loan</label><input name="sacco_loan" type="number" step="0.01" value="0"></div>
+    </div>
+    <div class="form-row"><label>Other Deductions</label><input name="other_deductions" type="number" step="0.01" value="0"></div>
+    <div class="form-row"><label>Notes</label><textarea name="notes"></textarea></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('addPayrollModal')">Cancel</button>
+      <button type="submit" class="btn btn-success">Generate</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<!-- Reject Leave Modal -->
+<div class="modal-bd" id="rejectLeaveModal">
+<div class="modal-box">
+  <h4 style="color:#dc3545;">✖ Reject Leave Request</h4>
+  <form method="post" id="rejectLeaveForm">
+    {% csrf_token %}
+    <div class="form-row"><label>Rejection Reason *</label>
+      <textarea name="rejection_reason" required placeholder="Reason for rejecting this leave…"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('rejectLeaveModal')">Cancel</button>
+      <button type="submit" class="btn btn-danger">Reject</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<script>
+function showTab(name,btn){
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+}
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.modal-bd').forEach(m=>{
+  m.addEventListener('click',function(e){if(e.target===this)this.classList.remove('open');});
+});
+function openRejectLeave(pk){
+  document.getElementById('rejectLeaveForm').action='/hr/leave/'+pk+'/reject/';
+  openModal('rejectLeaveModal');
+}
+</script>
+{% endblock %}

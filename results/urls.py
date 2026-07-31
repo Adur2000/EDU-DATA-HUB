@@ -317,6 +317,26 @@ urlpatterns = [
         name="api_reset_user_password",
     ),
 
+    # ── MODULE 1: ASSET MANAGEMENT ──────────────────────────────────────
+    path("assets/",                              views.asset_dashboard,      name="asset_dashboard"),
+    path("assets/add/",                          views.add_asset,            name="add_asset"),
+    path("assets/<int:pk>/edit/",               views.edit_asset,           name="edit_asset"),
+    path("assets/<int:pk>/delete/",             views.delete_asset,         name="delete_asset"),
+    path("assets/<int:pk>/assign/",             views.assign_asset,         name="assign_asset"),
+    path("assets/<int:pk>/return/",             views.return_asset,         name="return_asset"),
+    path("assets/<int:pk>/maintenance/add/",    views.add_maintenance,      name="add_maintenance"),
+    path("maintenance/<int:pk>/complete/",      views.complete_maintenance, name="complete_maintenance"),
+
+    # ── MODULE 1: HR & PAYROLL ───────────────────────────────────────────
+    path("hr/",                                  views.hr_dashboard,         name="hr_dashboard"),
+    path("hr/contract/add/",                     views.add_contract,         name="add_contract"),
+    path("hr/leave/add/",                        views.add_leave_request,    name="add_leave_request"),
+    path("hr/leave/<int:pk>/approve/",           views.approve_leave,        name="approve_leave"),
+    path("hr/leave/<int:pk>/reject/",            views.reject_leave,         name="reject_leave"),
+    path("hr/payroll/generate/",                 views.generate_payroll,     name="generate_payroll"),
+    path("hr/payroll/<int:pk>/payslip/",         views.payslip_view,         name="payslip_view"),
+    path("hr/payroll/<int:pk>/mark-paid/",       views.mark_payroll_paid,    name="mark_payroll_paid"),
+
     # PASSWORD RESET
     path("password-reset/", auth_views.PasswordResetView.as_view(), name="password_reset"),
     path("password-reset/done/", auth_views.PasswordResetDoneView.as_view(), name="password_reset_done"),
