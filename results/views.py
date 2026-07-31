@@ -2284,12 +2284,34 @@ def mark_attendance(request):
 @login_required
 def upload_marks(request):
 
+    school = get_school(request.user)
+
+    # Active exams for this school, newest first
+    active_exams = Exam.objects.filter(
+        is_active=True,
+        school=school
+    ).select_related("term").order_by("-year", "name") if school else Exam.objects.none()
+
     if request.method == "POST":
 
         file = request.FILES.get("marks_file")
+        exam_id = request.POST.get("exam_id", "").strip()
 
         if not file:
             messages.error(request, "No file selected.")
+            return redirect("upload_marks")
+
+        if not exam_id:
+            messages.error(request, "Please select an exam before uploading.")
+            return redirect("upload_marks")
+
+        # =====================================================
+        # RESOLVE EXAM
+        # =====================================================
+        try:
+            exam = Exam.objects.get(pk=exam_id, is_active=True, school=school)
+        except Exam.DoesNotExist:
+            messages.error(request, "Selected exam is invalid or not active.")
             return redirect("upload_marks")
 
         try:
@@ -2321,34 +2343,24 @@ def upload_marks(request):
 
             subject_headers = headers[2:]
 
-            # =====================================================
-            # GET CURRENT EXAM
-            # =====================================================
-            exam = Exam.objects.last()
-
-            if not exam:
-
-                messages.error(
-                    request,
-                    "No exam found. Please create an exam first."
-                )
-
-                return redirect("upload_marks")
-
             saved_count = 0
             updated_count = 0
+            skipped_count = 0
 
             unknown_students = []
             invalid_subjects = set()
+
+            # Structured error log for the summary page
+            error_log = []
 
             processed = []
 
             # =====================================================
             # LOOP THROUGH ROWS
             # =====================================================
-            for row in ws.iter_rows(
-                min_row=2,
-                values_only=True
+            for row_num, row in enumerate(
+                ws.iter_rows(min_row=2, values_only=True),
+                start=2
             ):
 
                 sno, name, *marks = row
@@ -2370,63 +2382,107 @@ def upload_marks(request):
                 ).first()
 
                 if not student:
-
                     student = Student.objects.filter(
                         name__icontains=normalized_name
                     ).first()
 
                 if not student:
-
                     unknown_students.append(normalized_name)
+                    error_log.append({
+                        "row": row_num,
+                        "student": normalized_name,
+                        "subject": "—",
+                        "mark": "—",
+                        "reason": "Student not found in the system",
+                    })
                     continue
 
                 total_marks = 0
                 total_points = 0
-
                 subject_results = []
 
                 # =================================================
                 # SUBJECT LOOP
                 # =================================================
-                for subj_name, mark in zip(
-                    subject_headers,
-                    marks
-                ):
+                for subj_name, mark in zip(subject_headers, marks):
 
                     if not subj_name:
                         continue
 
-                    normalized_subject = (
-                        str(subj_name)
-                        .strip()
-                    )
+                    normalized_subject = str(subj_name).strip()
 
                     subject = Subject.objects.filter(
                         name__iexact=normalized_subject
                     ).first()
 
                     if not subject:
-
-                        invalid_subjects.add(
-                            normalized_subject
-                        )
-
+                        invalid_subjects.add(normalized_subject)
+                        error_log.append({
+                            "row": row_num,
+                            "student": normalized_name,
+                            "subject": normalized_subject,
+                            "mark": mark if mark not in (None, "") else "—",
+                            "reason": "Subject not found in the system",
+                        })
                         continue
 
                     # =============================================
                     # CLEAN MARKS
                     # =============================================
                     try:
-
                         mark_val = (
                             float(mark)
                             if mark not in (None, "")
                             else 0.0
                         )
-
                     except Exception:
-
                         mark_val = 0.0
+                        error_log.append({
+                            "row": row_num,
+                            "student": normalized_name,
+                            "subject": normalized_subject,
+                            "mark": mark,
+                            "reason": "Non-numeric mark value — defaulted to 0",
+                        })
+
+                    # =============================================
+                    # VALIDATE AGAINST MAX SCORE
+                    # =============================================
+                    if mark_val > exam.max_score:
+                        error_log.append({
+                            "row": row_num,
+                            "student": normalized_name,
+                            "subject": normalized_subject,
+                            "mark": mark_val,
+                            "reason": (
+                                f"Mark {mark_val} exceeds exam maximum "
+                                f"({exam.max_score}) — entry skipped"
+                            ),
+                        })
+                        skipped_count += 1
+                        continue
+
+                    # =============================================
+                    # DUPLICATE CHECK
+                    # =============================================
+                    existing = Result.objects.filter(
+                        student=student,
+                        subject=subject,
+                        exam=exam,
+                    ).first()
+
+                    if existing:
+                        # Log it as a duplicate (will be updated)
+                        error_log.append({
+                            "row": row_num,
+                            "student": normalized_name,
+                            "subject": normalized_subject,
+                            "mark": mark_val,
+                            "reason": (
+                                f"Duplicate — existing mark ({existing.marks}) "
+                                "overwritten"
+                            ),
+                        })
 
                     # =============================================
                     # SAVE RESULT
@@ -2438,29 +2494,16 @@ def upload_marks(request):
                         exam=exam,
 
                         defaults={
-
                             "marks": mark_val,
-
                             "exam_date": getattr(
-                                exam,
-                                "date",
-                                timezone.now().date()
+                                exam, "date", timezone.now().date()
                             ),
-
-                            "school": getattr(
-                                student,
-                                "school",
-                                None
-                            ) or getattr(
-                                request.user,
-                                "school",
-                                None
+                            "school": (
+                                getattr(student, "school", None)
+                                or school
                             ),
-
-                            # ✅ FIXED FIELD
                             "submitted_by": request.user,
-
-                            "is_submitted": True
+                            "is_submitted": True,
                         }
                     )
 
@@ -2476,107 +2519,87 @@ def upload_marks(request):
                     # PERFORMANCE
                     # =============================================
                     pl = performance_level(mark_val)
-
                     points = POINTS_MAP.get(pl, 0)
 
                     total_marks += mark_val
                     total_points += points
 
                     subject_results.append({
-
                         "subject": normalized_subject,
-
                         "mark": mark_val,
-
-                        "pl": pl
+                        "pl": pl,
                     })
 
                 # =================================================
                 # OVERALL PERFORMANCE
                 # =================================================
                 grand_pl = (
-
                     performance_level(
                         total_points // len(subject_results)
                     )
-
                     if subject_results else ""
                 )
 
                 processed.append({
-
                     "student": normalized_name,
-
                     "subjects": subject_results,
-
                     "total_marks": total_marks,
-
                     "total_points": total_points,
-
                     "grand_pl": grand_pl,
                 })
 
             # =====================================================
-            # SUCCESS MESSAGE
+            # SUCCESS / ERROR MESSAGES
             # =====================================================
             if saved_count > 0 or updated_count > 0:
-
                 messages.success(
-
                     request,
-
                     f"{saved_count} new results uploaded and "
                     f"{updated_count} results updated successfully "
                     f"for {len(processed)} students."
                 )
-
             else:
-
                 messages.error(
-
                     request,
-
                     "No marks were saved. "
                     "Please check student names and mark values."
                 )
 
-            # =====================================================
-            # WARNINGS
-            # =====================================================
             if unknown_students:
-
                 messages.warning(
-
                     request,
-
                     "Unknown students skipped: "
                     + ", ".join(unknown_students)
                 )
 
             if invalid_subjects:
-
                 messages.warning(
-
                     request,
-
                     "Invalid subject headers: "
                     + ", ".join(invalid_subjects)
+                )
+
+            if skipped_count:
+                messages.warning(
+                    request,
+                    f"{skipped_count} mark(s) skipped — exceeded exam "
+                    f"maximum score of {exam.max_score}."
                 )
 
             # =====================================================
             # SUMMARY PAGE
             # =====================================================
             return render(
-
                 request,
-
                 "results/upload_summary.html",
-
                 {
                     "results": processed,
                     "subject_headers": subject_headers,
                     "saved_count": saved_count,
-                    "updated_count": updated_count
+                    "updated_count": updated_count,
+                    "skipped_count": skipped_count,
+                    "error_log": error_log,
+                    "exam": exam,
                 }
             )
 
@@ -2592,19 +2615,14 @@ def upload_marks(request):
     # =========================================================
     # GET REQUEST
     # =========================================================
-    subjects = Subject.objects.values_list(
-        "name",
-        flat=True
-    )
+    subjects = Subject.objects.values_list("name", flat=True)
 
     return render(
-
         request,
-
         "results/upload_marks.html",
-
         {
-            "subjects": subjects
+            "subjects": subjects,
+            "active_exams": active_exams,
         }
     )
 

@@ -684,6 +684,16 @@ class Exam(models.Model):
         on_delete=models.CASCADE
     )
 
+    max_score = models.PositiveIntegerField(
+        default=100,
+        help_text="Maximum marks allowed per subject for this exam"
+    )
+
+    is_active = models.BooleanField(
+        default=True,
+        help_text="Only active exams appear in the upload marks dropdown"
+    )
+
     class Meta:
         unique_together = ("name", "year", "school", "term")
 
