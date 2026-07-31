@@ -1,0 +1,186 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tuition Room{% block page_title %}{% endblock %}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root{--sidebar-w:250px;--sidebar-bg:#0f172a;--sidebar-accent:#3b82f6;--sidebar-hover:#1e3a5f;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Segoe UI',Arial,sans-serif;background:#f0f4f8;display:flex;height:100vh;overflow:hidden;}
+
+  /* ── Sidebar ── */
+  .tr-sidebar{
+    width:var(--sidebar-w);min-width:var(--sidebar-w);background:var(--sidebar-bg);
+    display:flex;flex-direction:column;height:100vh;overflow:hidden;
+    box-shadow:3px 0 15px rgba(0,0,0,.25);flex-shrink:0;
+  }
+  .tr-sidebar-header{
+    padding:20px 16px 16px;border-bottom:1px solid rgba(255,255,255,.1);
+    display:flex;align-items:center;gap:12px;
+  }
+  .tr-sidebar-header img{width:44px;height:44px;border-radius:8px;object-fit:cover;}
+  .tr-sidebar-header .tr-brand{color:#fff;}
+  .tr-sidebar-header .tr-brand strong{display:block;font-size:.93rem;line-height:1.2;}
+  .tr-sidebar-header .tr-brand span{font-size:.73rem;color:#94a3b8;}
+  .tr-nav{flex:1;overflow-y:auto;padding:10px 8px;}
+  .tr-nav::-webkit-scrollbar{width:4px;}
+  .tr-nav::-webkit-scrollbar-thumb{background:#334155;border-radius:2px;}
+  .tr-nav a{
+    display:flex;align-items:center;gap:10px;padding:10px 12px;
+    color:#cbd5e1;text-decoration:none;border-radius:8px;
+    font-size:.86rem;font-weight:500;margin-bottom:3px;transition:.15s;
+  }
+  .tr-nav a:hover{background:var(--sidebar-hover);color:#fff;}
+  .tr-nav a.active{background:var(--sidebar-accent);color:#fff;box-shadow:0 2px 8px rgba(59,130,246,.4);}
+  .tr-nav a i{font-size:1rem;width:18px;text-align:center;}
+  .tr-nav .tr-divider{border-top:1px solid rgba(255,255,255,.1);margin:8px 4px;}
+  .tr-sidebar-footer{padding:10px 8px;}
+  .tr-sidebar-footer a{
+    display:flex;align-items:center;gap:9px;padding:9px 12px;
+    color:#94a3b8;text-decoration:none;border-radius:8px;font-size:.83rem;
+    background:rgba(255,255,255,.05);transition:.15s;
+  }
+  .tr-sidebar-footer a:hover{background:rgba(255,255,255,.1);color:#fff;}
+
+  /* ── Main ── */
+  .tr-main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+  .tr-topbar{
+    background:#fff;border-bottom:1px solid #e2e8f0;
+    padding:12px 24px;display:flex;align-items:center;justify-content:space-between;
+    flex-shrink:0;
+  }
+  .tr-topbar .tr-page-title{font-size:1.1rem;font-weight:700;color:#1e293b;}
+  .tr-topbar .tr-breadcrumb{font-size:.8rem;color:#64748b;}
+  .tr-content{flex:1;overflow-y:auto;padding:24px;}
+
+  /* ── Alerts ── */
+  .tr-alerts{position:fixed;top:14px;right:14px;z-index:9999;width:320px;}
+
+  /* ── Cards ── */
+  .tr-card{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.07);border:none;}
+  .tr-card-header{
+    background:linear-gradient(135deg,#1e3a8a,#3b82f6);color:#fff;
+    border-radius:12px 12px 0 0;padding:14px 20px;
+    font-weight:700;font-size:.95rem;display:flex;align-items:center;gap:8px;
+  }
+
+  /* ── KPI cards ── */
+  .tr-kpi{
+    border-radius:12px;padding:20px;color:#fff;position:relative;overflow:hidden;
+    box-shadow:0 4px 18px rgba(0,0,0,.15);
+  }
+  .tr-kpi .kpi-icon{font-size:2.4rem;opacity:.25;position:absolute;right:16px;top:14px;}
+  .tr-kpi .kpi-label{font-size:.78rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;opacity:.85;}
+  .tr-kpi .kpi-value{font-size:2.2rem;font-weight:800;line-height:1.1;margin-top:4px;}
+
+  /* ── Table ── */
+  .tr-table thead th{
+    background:#1e3a8a;color:#fff;font-size:.78rem;font-weight:700;
+    text-transform:uppercase;letter-spacing:.04em;padding:10px 12px;border:none;white-space:nowrap;
+  }
+  .tr-table tbody td{font-size:.87rem;padding:9px 12px;vertical-align:middle;border-color:#e8f0fe;}
+  .tr-table tbody tr:hover{background:#f0f7ff;}
+
+  /* ── Badges ── */
+  .badge-active{background:#dcfce7;color:#166534;font-size:.78rem;padding:3px 10px;border-radius:20px;font-weight:600;}
+  .badge-inactive{background:#fee2e2;color:#991b1b;font-size:.78rem;padding:3px 10px;border-radius:20px;font-weight:600;}
+  .badge-done{background:#dcfce7;color:#166534;font-size:.78rem;padding:3px 10px;border-radius:20px;font-weight:600;}
+  .badge-due{background:#fef9c3;color:#713f12;font-size:.78rem;padding:3px 10px;border-radius:20px;font-weight:600;}
+  .badge-daily{background:#dbeafe;color:#1d4ed8;font-size:.78rem;padding:3px 10px;border-radius:20px;font-weight:600;}
+  .badge-once{background:#f3f4f6;color:#374151;font-size:.78rem;padding:3px 10px;border-radius:20px;font-weight:600;}
+  .badge-present{background:#dcfce7;color:#166534;font-size:.78rem;padding:3px 10px;border-radius:20px;font-weight:600;}
+  .badge-absent{background:#fee2e2;color:#991b1b;font-size:.78rem;padding:3px 10px;border-radius:20px;font-weight:600;}
+
+  /* ── Btn shortcuts ── */
+  .btn-tr-primary{background:#3b82f6;color:#fff;border:none;border-radius:8px;padding:7px 16px;font-size:.85rem;font-weight:600;}
+  .btn-tr-primary:hover{background:#1d4ed8;color:#fff;}
+  .btn-tr-success{background:#16a34a;color:#fff;border:none;border-radius:8px;padding:7px 16px;font-size:.85rem;font-weight:600;}
+  .btn-tr-success:hover{background:#15803d;color:#fff;}
+  .btn-tr-danger{background:#dc2626;color:#fff;border:none;border-radius:8px;padding:5px 12px;font-size:.8rem;}
+  .btn-tr-danger:hover{background:#b91c1c;color:#fff;}
+
+  /* ── Filter bar ── */
+  .tr-filter-bar{background:#fff;border-radius:10px;padding:14px 18px;margin-bottom:18px;
+    box-shadow:0 2px 8px rgba(0,0,0,.06);display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;}
+  .tr-filter-bar .form-label{font-size:.75rem;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px;}
+  .tr-filter-bar .form-control,.tr-filter-bar .form-select{font-size:.85rem;border-radius:7px;height:36px;padding:0 10px;}
+
+  /* ── Responsive ── */
+  @media(max-width:768px){
+    .tr-sidebar{width:60px;min-width:60px;}
+    .tr-sidebar-header .tr-brand,.tr-nav a span,.tr-sidebar-footer a span{display:none;}
+    .tr-nav a{padding:10px;justify-content:center;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ SIDEBAR ══ -->
+<aside class="tr-sidebar">
+  <div class="tr-sidebar-header">
+    {% if school and school.logo %}
+      <img src="{{ school.logo.url }}" alt="Logo">
+    {% else %}
+      <div style="width:44px;height:44px;border-radius:8px;background:linear-gradient(135deg,#3b82f6,#6366f1);display:flex;align-items:center;justify-content:center;font-size:1.3rem;">🎓</div>
+    {% endif %}
+    <div class="tr-brand">
+      <strong>Tuition Room</strong>
+      <span>{{ school.name|default:"School" }}</span>
+    </div>
+  </div>
+
+  <nav class="tr-nav">
+    <a href="{% url 'tuition_dashboard' %}"  {% if section == 'dashboard'  %}class="active"{% endif %}><i class="bi bi-speedometer2"></i><span>Dashboard</span></a>
+    <a href="{% url 'tuition_subjects' %}"   {% if section == 'subjects'   %}class="active"{% endif %}><i class="bi bi-book"></i><span>Subjects</span></a>
+    <a href="{% url 'tuition_teachers' %}"   {% if section == 'teachers'   %}class="active"{% endif %}><i class="bi bi-person-video3"></i><span>Teachers</span></a>
+    <a href="{% url 'tuition_sessions' %}"   {% if section == 'sessions'   %}class="active"{% endif %}><i class="bi bi-calendar-event"></i><span>Sessions</span></a>
+    <a href="{% url 'tuition_students' %}"   {% if section == 'students'   %}class="active"{% endif %}><i class="bi bi-people"></i><span>Students Details</span></a>
+    <a href="{% url 'tuition_assessment' %}" {% if section == 'assessment' %}class="active"{% endif %}><i class="bi bi-clipboard2-check"></i><span>Assessment Room</span></a>
+    <a href="{% url 'tuition_timetable' %}"  {% if section == 'timetable'  %}class="active"{% endif %}><i class="bi bi-calendar3"></i><span>Time Table</span></a>
+    <a href="{% url 'tuition_attendance' %}" {% if section == 'attendance' %}class="active"{% endif %}><i class="bi bi-check2-square"></i><span>Attendance Register</span></a>
+    <a href="{% url 'tuition_finance' %}"    {% if section == 'finance'    %}class="active"{% endif %}><i class="bi bi-cash-coin"></i><span>Finance Room</span></a>
+    <a href="{% url 'tuition_admin_room' %}" {% if section == 'admin'      %}class="active"{% endif %}><i class="bi bi-shield-lock"></i><span>Admin Room</span></a>
+    <a href="{% url 'tuition_analytics' %}"  {% if section == 'analytics'  %}class="active"{% endif %}><i class="bi bi-bar-chart-line"></i><span>Data Analytics</span></a>
+    <div class="tr-divider"></div>
+  </nav>
+
+  <div class="tr-sidebar-footer">
+    <a href="{% url 'school_admin_dashboard' %}"><i class="bi bi-arrow-left-circle"></i><span>Back to School Admin</span></a>
+  </div>
+</aside>
+
+<!-- ══ MAIN ══ -->
+<div class="tr-main">
+  <div class="tr-topbar">
+    <div>
+      <div class="tr-page-title">{% block topbar_title %}Tuition Room{% endblock %}</div>
+      <div class="tr-breadcrumb">Tuition Room / {% block topbar_sub %}{% endblock %}</div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span style="font-size:.82rem;color:#64748b;"><i class="bi bi-person-circle me-1"></i>{{ request.user.get_full_name|default:request.user.username }}</span>
+    </div>
+  </div>
+
+  <!-- flash messages -->
+  <div class="tr-alerts">
+    {% for msg in messages %}
+    <div class="alert alert-{% if msg.tags == 'error' %}danger{% else %}{{ msg.tags }}{% endif %} alert-dismissible fade show py-2 px-3" style="font-size:.85rem;" role="alert">
+      {{ msg }}<button type="button" class="btn-close btn-sm" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="tr-content">
+    {% block content %}{% endblock %}
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

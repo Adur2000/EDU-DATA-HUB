@@ -137,9 +137,6 @@ urlpatterns = [
     path("store/add/", views.add_store_item, name="add_store_item"),
     path("tuition/", include("results.tuition_urls")),
     path(
-    "tuition/",
-    include("results.tuition_urls")),
-    path(
         "delete/<int:item_id>/",
         views.delete_store_item,
         name="delete_store_item"

@@ -1,0 +1,143 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Time Table{% endblock %}
+{% block topbar_title %}Time Table{% endblock %}
+{% block topbar_sub %}Session Schedules{% endblock %}
+
+{% block content %}
+<h5 class="fw-bold mb-3">Time Table</h5>
+
+<ul class="nav nav-tabs mb-4" id="ttTabs" role="tablist">
+  <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tab-student"><i class="bi bi-person me-1"></i>Student Timetable</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-teacher"><i class="bi bi-person-video3 me-1"></i>Teacher Timetable</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-school"><i class="bi bi-building me-1"></i>School Timetable</a></li>
+</ul>
+
+<div class="tab-content">
+
+  <!-- Student Timetable -->
+  <div class="tab-pane fade show active" id="tab-student">
+    <form method="get" class="tr-filter-bar mb-3">
+      <input type="hidden" name="teacher" value="{{ filter_teacher }}">
+      <div>
+        <div class="form-label">Select Student</div>
+        <select name="student" class="form-select" onchange="this.form.submit()">
+          <option value="">— Select Student —</option>
+          {% for st in students %}<option value="{{ st.pk }}" {% if st.pk|stringformat:"s" == filter_student %}selected{% endif %}>{{ st.name }}</option>{% endfor %}
+        </select>
+      </div>
+    </form>
+    {% if selected_student %}
+    <div class="tr-card">
+      <div class="tr-card-header"><i class="bi bi-person"></i> {{ selected_student.name }} — Session Schedule</div>
+      <div class="table-responsive">
+        <table class="table tr-table mb-0">
+          <thead><tr><th>Session Type</th><th>Time</th><th>Subject</th><th>Teacher</th><th>Date</th><th>Recurring</th></tr></thead>
+          <tbody>
+            {% for s in student_sessions %}
+            <tr>
+              <td><strong>{{ s.get_session_type_display }}</strong></td>
+              <td><span style="font-size:.82rem;color:#64748b;">{{ s.time_range }}</span></td>
+              <td>{{ s.subject|default:"—" }}</td>
+              <td>{{ s.teacher|default:"—" }}</td>
+              <td>{{ s.date }}</td>
+              <td>{% if s.is_recurring %}<span class="badge-daily">Daily</span>{% else %}<span class="badge-once">Once</span>{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-4">No sessions registered for this student.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% else %}
+    <div class="tr-card p-5 text-center text-muted">
+      <i class="bi bi-person-check" style="font-size:2.5rem;display:block;margin-bottom:10px;"></i>
+      Select a student above to view their timetable.
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Teacher Timetable -->
+  <div class="tab-pane fade" id="tab-teacher">
+    <form method="get" class="tr-filter-bar mb-3">
+      <input type="hidden" name="student" value="{{ filter_student }}">
+      <div>
+        <div class="form-label">Select Teacher</div>
+        <select name="teacher" class="form-select" onchange="this.form.submit()">
+          <option value="">— Select Teacher —</option>
+          {% for t in teachers %}<option value="{{ t.pk }}" {% if t.pk|stringformat:"s" == filter_teacher %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+        </select>
+      </div>
+    </form>
+    {% if selected_teacher %}
+    <div class="tr-card">
+      <div class="tr-card-header"><i class="bi bi-person-video3"></i> {{ selected_teacher.name }} — Teaching Schedule</div>
+      <div class="table-responsive">
+        <table class="table tr-table mb-0">
+          <thead><tr><th>Session Type</th><th>Time</th><th>Subject</th><th>Date</th><th>Students Enrolled</th><th>Recurring</th></tr></thead>
+          <tbody>
+            {% for s in teacher_sessions %}
+            <tr>
+              <td><strong>{{ s.get_session_type_display }}</strong></td>
+              <td><span style="font-size:.82rem;color:#64748b;">{{ s.time_range }}</span></td>
+              <td>{{ s.subject|default:"—" }}</td>
+              <td>{{ s.date }}</td>
+              <td><span class="badge bg-secondary bg-opacity-10 text-secondary" style="font-size:.8rem;">{{ s.enrolled_students.count }}</span></td>
+              <td>{% if s.is_recurring %}<span class="badge-daily">Daily</span>{% else %}<span class="badge-once">Once</span>{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-4">No sessions assigned to this teacher.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% else %}
+    <div class="tr-card p-5 text-center text-muted">
+      <i class="bi bi-person-video3" style="font-size:2.5rem;display:block;margin-bottom:10px;"></i>
+      Select a teacher above to view their timetable.
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- School Timetable -->
+  <div class="tab-pane fade" id="tab-school">
+    <div class="tr-card">
+      <div class="tr-card-header"><i class="bi bi-building"></i> School-Wide Session Timetable</div>
+      <div class="table-responsive">
+        <table class="table tr-table mb-0">
+          <thead><tr><th>#</th><th>Session</th><th>Time</th><th>Subject</th><th>Teacher</th><th>Date</th><th>Students</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for s in all_sessions %}
+            <tr>
+              <td class="text-muted">{{ forloop.counter }}</td>
+              <td><strong>{{ s.get_session_type_display }}</strong></td>
+              <td><span style="font-size:.82rem;color:#64748b;">{{ s.time_range }}</span></td>
+              <td>{{ s.subject|default:"—" }}</td>
+              <td>{{ s.teacher|default:"—" }}</td>
+              <td>{{ s.date }}</td>
+              <td><span class="badge bg-secondary bg-opacity-10 text-secondary" style="font-size:.8rem;">{{ s.enrolled_students.count }}</span></td>
+              <td>{% if s.is_active %}<span class="badge-active">Active</span>{% else %}<span class="badge-inactive">Past</span>{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" class="text-center text-muted py-4">No sessions created yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Restore active tab from URL hash
+const hash = window.location.hash;
+if (hash) {
+  const tab = document.querySelector(`[href="${hash}"]`);
+  if (tab) new bootstrap.Tab(tab).show();
+}
+</script>
+{% endblock %}

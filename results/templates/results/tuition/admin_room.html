@@ -1,0 +1,116 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Admin Room{% endblock %}
+{% block topbar_title %}Admin Room{% endblock %}
+{% block topbar_sub %}Access Control — Tuition Teachers{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h5 class="fw-bold mb-1">Admin Room</h5>
+    <p class="text-muted mb-0" style="font-size:.85rem;">Grant or deny each teacher access to Tuition Room sections. Changes take effect immediately after saving.</p>
+  </div>
+</div>
+
+<form method="post">
+  {% csrf_token %}
+  <div class="tr-card">
+    <div class="tr-card-header"><i class="bi bi-shield-lock"></i> Teacher Access Matrix</div>
+    <div class="table-responsive">
+      <table class="table tr-table mb-0" style="min-width:900px;">
+        <thead>
+          <tr>
+            <th style="width:180px;">Teacher</th>
+            <th class="text-center">Subjects</th>
+            <th class="text-center">Teachers</th>
+            <th class="text-center">Sessions</th>
+            <th class="text-center">Students</th>
+            <th class="text-center">Assessment</th>
+            <th class="text-center">Timetable</th>
+            <th class="text-center">Attendance</th>
+            <th class="text-center">Finance</th>
+            <th class="text-center">Admin</th>
+            <th class="text-center">Analytics</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in teachers %}
+          {% with ac=t.access %}
+          <tr>
+            <td>
+              <div class="fw-semibold">{{ t.name }}</div>
+              <div style="font-size:.75rem;color:#64748b;">{{ t.subjects_list|default:"—" }}</div>
+            </td>
+            <td class="text-center"><input type="checkbox" class="form-check-input" name="can_subjects_{{ t.pk }}" {% if ac.can_subjects %}checked{% endif %}></td>
+            <td class="text-center"><input type="checkbox" class="form-check-input" name="can_teachers_{{ t.pk }}" {% if ac.can_teachers %}checked{% endif %}></td>
+            <td class="text-center"><input type="checkbox" class="form-check-input" name="can_sessions_{{ t.pk }}" {% if ac.can_sessions %}checked{% endif %}></td>
+            <td class="text-center"><input type="checkbox" class="form-check-input" name="can_students_{{ t.pk }}" {% if ac.can_students %}checked{% endif %}></td>
+            <td class="text-center"><input type="checkbox" class="form-check-input" name="can_assessment_{{ t.pk }}" {% if ac.can_assessment %}checked{% endif %}></td>
+            <td class="text-center"><input type="checkbox" class="form-check-input" name="can_timetable_{{ t.pk }}" {% if ac.can_timetable %}checked{% endif %}></td>
+            <td class="text-center"><input type="checkbox" class="form-check-input" name="can_attendance_{{ t.pk }}" {% if ac.can_attendance %}checked{% endif %}></td>
+            <td class="text-center"><input type="checkbox" class="form-check-input" name="can_finance_{{ t.pk }}" {% if ac.can_finance %}checked{% endif %}></td>
+            <td class="text-center"><input type="checkbox" class="form-check-input" name="can_admin_{{ t.pk }}" {% if ac.can_admin %}checked{% endif %}></td>
+            <td class="text-center"><input type="checkbox" class="form-check-input" name="can_analytics_{{ t.pk }}" {% if ac.can_analytics %}checked{% endif %}></td>
+          </tr>
+          {% endwith %}
+          {% empty %}
+          <tr>
+            <td colspan="11" class="text-center text-muted py-5">
+              <i class="bi bi-people" style="font-size:2rem;display:block;margin-bottom:8px;"></i>
+              No teachers registered yet. <a href="{% url 'tuition_teachers' %}">Add teachers first →</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if teachers %}
+    <div class="p-3 border-top d-flex gap-2">
+      <button type="submit" class="btn btn-tr-primary">
+        <i class="bi bi-shield-check me-1"></i>Save Access Permissions
+      </button>
+      <div class="ms-3 d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-sm btn-outline-success" onclick="toggleAll(true)">
+          <i class="bi bi-check2-all me-1"></i>Grant All
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-danger" onclick="toggleAll(false)">
+          <i class="bi bi-x-circle me-1"></i>Revoke All
+        </button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</form>
+
+<!-- Info cards -->
+<div class="row g-3 mt-2">
+  {% with sections="Subjects,Teachers,Sessions,Students,Assessment Room,Time Table,Attendance,Finance Room,Admin Room,Data Analytics" %}
+  {% for sec in sections.split %}
+  {% endfor %}
+  {% endwith %}
+  <div class="col-12">
+    <div class="tr-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-info-circle me-2 text-primary"></i>Section Access Guide</h6>
+      <div class="row g-2" style="font-size:.83rem;">
+        <div class="col-md-4"><span class="fw-semibold">Subjects</span> — View and manage tuition subjects</div>
+        <div class="col-md-4"><span class="fw-semibold">Teachers</span> — Add and manage tuition teachers</div>
+        <div class="col-md-4"><span class="fw-semibold">Sessions</span> — Create and manage session bookings</div>
+        <div class="col-md-4"><span class="fw-semibold">Students</span> — Enrol and manage tuition students</div>
+        <div class="col-md-4"><span class="fw-semibold">Assessment</span> — Set and review assessments</div>
+        <div class="col-md-4"><span class="fw-semibold">Timetable</span> — View session timetables</div>
+        <div class="col-md-4"><span class="fw-semibold">Attendance</span> — Mark and review attendance</div>
+        <div class="col-md-4"><span class="fw-semibold">Finance</span> — Manage fees and payments</div>
+        <div class="col-md-4"><span class="fw-semibold">Admin Room</span> — Manage access permissions</div>
+        <div class="col-md-4"><span class="fw-semibold">Analytics</span> — View data analytics dashboards</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleAll(check) {
+  document.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = check);
+}
+</script>
+{% endblock %}

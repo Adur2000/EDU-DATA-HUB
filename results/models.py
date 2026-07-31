@@ -2365,3 +2365,225 @@ class BudgetLineItem(models.Model):
 
     def __str__(self):
         return f"{self.item_name} – KES {self.budgeted_amount}"
+
+
+# ═══════════════════════════════════════════════════════════════
+# TUITION ROOM — Complete Standalone System
+# ═══════════════════════════════════════════════════════════════
+
+TR_SESSION_TYPE_CHOICES = [
+    ('early_morning', 'Early Morning (5am–9am)'),
+    ('mid_morning',   'Mid Morning (9am–11am)'),
+    ('afternoon',     'Afternoon (12pm–3pm)'),
+    ('evening',       'Evening (3pm–6pm)'),
+    ('night',         'Night (7pm–9pm)'),
+]
+
+TR_SESSION_TIME_DATA = {
+    'early_morning': ('05:00', '09:00', 4),
+    'mid_morning':   ('09:00', '11:00', 2),
+    'afternoon':     ('12:00', '15:00', 3),
+    'evening':       ('15:00', '18:00', 3),
+    'night':         ('19:00', '21:00', 2),
+}
+
+
+class TuitionRoomSubject(models.Model):
+    school     = models.ForeignKey(School, on_delete=models.CASCADE, related_name='tuition_subjects')
+    name       = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('school', 'name')
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
+class TuitionRoomTeacher(models.Model):
+    school         = models.ForeignKey(School, on_delete=models.CASCADE, related_name='tuition_room_teachers')
+    name           = models.CharField(max_length=150)
+    phone          = models.CharField(max_length=20, blank=True)
+    email          = models.EmailField(blank=True)
+    subjects       = models.ManyToManyField('TuitionRoomSubject', blank=True, related_name='tuition_teachers')
+    days_available = models.PositiveIntegerField(default=0, help_text='Days / months available for sessions')
+    created_at     = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+    def subjects_list(self):
+        return ', '.join(self.subjects.values_list('name', flat=True))
+
+
+class TuitionRoomSession(models.Model):
+    school       = models.ForeignKey(School, on_delete=models.CASCADE, related_name='tuition_sessions')
+    session_type = models.CharField(max_length=20, choices=TR_SESSION_TYPE_CHOICES)
+    subject      = models.ForeignKey('TuitionRoomSubject', on_delete=models.SET_NULL,
+                                     null=True, blank=True, related_name='sessions')
+    teacher      = models.ForeignKey('TuitionRoomTeacher', on_delete=models.SET_NULL,
+                                     null=True, blank=True, related_name='sessions')
+    date         = models.DateField()
+    is_recurring = models.BooleanField(default=False)
+    created_at   = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def time_range(self):
+        d = TR_SESSION_TIME_DATA.get(self.session_type, ('', '', 0))
+        return f"{d[0]}–{d[1]}"
+
+    @property
+    def hours(self):
+        return TR_SESSION_TIME_DATA.get(self.session_type, ('', '', 0))[2]
+
+    @property
+    def is_active(self):
+        return self.date >= timezone.now().date()
+
+    @property
+    def status_display(self):
+        return 'Daily' if self.is_recurring else 'Once'
+
+    def __str__(self):
+        subj = str(self.subject) if self.subject else 'No Subject'
+        return f"{self.get_session_type_display()} — {subj} ({self.date})"
+
+
+class TuitionRoomStudent(models.Model):
+    GENDER_CHOICES = [('Male', 'Male'), ('Female', 'Female'), ('Other', 'Other')]
+
+    school          = models.ForeignKey(School, on_delete=models.CASCADE, related_name='tuition_room_students')
+    name            = models.CharField(max_length=150)
+    sessions        = models.ManyToManyField('TuitionRoomSession', blank=True, related_name='enrolled_students')
+    gender          = models.CharField(max_length=10, choices=GENDER_CHOICES, blank=True)
+    grade_level     = models.CharField(max_length=50, blank=True)
+    teacher         = models.ForeignKey('TuitionRoomTeacher', on_delete=models.SET_NULL,
+                                        null=True, blank=True)
+    date_registered = models.DateField()
+    created_at      = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+
+class TuitionRoomAssessment(models.Model):
+    school            = models.ForeignKey(School, on_delete=models.CASCADE, related_name='tuition_assessments')
+    name              = models.CharField(max_length=200)
+    subject           = models.ForeignKey('TuitionRoomSubject', on_delete=models.SET_NULL,
+                                          null=True, blank=True)
+    examiner_name     = models.CharField(max_length=150)
+    invigilator       = models.ForeignKey('TuitionRoomTeacher', on_delete=models.SET_NULL,
+                                          null=True, blank=True)
+    date              = models.DateField()
+    start_time        = models.TimeField()
+    end_time          = models.TimeField()
+    assigned_students = models.ManyToManyField('TuitionRoomStudent', blank=True,
+                                                related_name='assessments')
+    created_at        = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def status(self):
+        return 'Done' if self.date < timezone.now().date() else 'Due'
+
+    def __str__(self):
+        return self.name
+
+
+class TuitionRoomQuestion(models.Model):
+    TYPE_CHOICES = [('mcq', 'Multiple Choice'), ('short', 'Short Answer')]
+
+    assessment     = models.ForeignKey(TuitionRoomAssessment, on_delete=models.CASCADE,
+                                       related_name='questions')
+    question_text  = models.TextField()
+    question_type  = models.CharField(max_length=10, choices=TYPE_CHOICES, default='mcq')
+    marks          = models.PositiveIntegerField(default=1)
+    choice_a       = models.CharField(max_length=400, blank=True)
+    choice_b       = models.CharField(max_length=400, blank=True)
+    choice_c       = models.CharField(max_length=400, blank=True)
+    choice_d       = models.CharField(max_length=400, blank=True)
+    correct_answer = models.CharField(max_length=400, blank=True,
+                                      help_text='A/B/C/D for MCQ; full text for short answer')
+
+    def __str__(self):
+        return f"Q{self.pk}: {self.question_text[:60]}"
+
+
+class TuitionStudentResult(models.Model):
+    assessment   = models.ForeignKey(TuitionRoomAssessment, on_delete=models.CASCADE,
+                                     related_name='results')
+    student      = models.ForeignKey(TuitionRoomStudent, on_delete=models.CASCADE)
+    score        = models.DecimalField(max_digits=6, decimal_places=2, default=0)
+    is_absent    = models.BooleanField(default=False)
+    submitted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('assessment', 'student')
+
+    def __str__(self):
+        return f"{self.student} — {self.assessment}: {self.score}"
+
+
+class TuitionAttendanceRecord(models.Model):
+    STATUS_CHOICES = [('Present', 'Present'), ('Absent', 'Absent')]
+
+    student    = models.ForeignKey(TuitionRoomStudent, on_delete=models.CASCADE,
+                                   related_name='tuition_attendance')
+    session    = models.ForeignKey(TuitionRoomSession, on_delete=models.CASCADE,
+                                   related_name='attendance_records')
+    date       = models.DateField()
+    status     = models.CharField(max_length=10, choices=STATUS_CHOICES, default='Present')
+    marked_by  = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('student', 'session', 'date')
+
+    def __str__(self):
+        return f"{self.student} — {self.date}: {self.status}"
+
+
+class TuitionRoomFeeStructure(models.Model):
+    session    = models.ForeignKey(TuitionRoomSession, on_delete=models.CASCADE,
+                                   related_name='fee_structures')
+    item_name  = models.CharField(max_length=200)
+    amount     = models.DecimalField(max_digits=10, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.item_name} — KES {self.amount}"
+
+
+class TuitionRoomPayment(models.Model):
+    school     = models.ForeignKey(School, on_delete=models.CASCADE,
+                                   related_name='tuition_room_payments')
+    student    = models.ForeignKey(TuitionRoomStudent, on_delete=models.CASCADE,
+                                   related_name='tuition_payments')
+    session    = models.ForeignKey(TuitionRoomSession, on_delete=models.CASCADE,
+                                   related_name='tr_payments')
+    item       = models.CharField(max_length=200, blank=True)
+    amount     = models.DecimalField(max_digits=10, decimal_places=2)
+    date_paid  = models.DateField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.student} — KES {self.amount}"
+
+
+class TuitionTeacherAccess(models.Model):
+    """Per-teacher section access for the Tuition Room."""
+    teacher        = models.OneToOneField(TuitionRoomTeacher, on_delete=models.CASCADE,
+                                          related_name='access')
+    can_subjects   = models.BooleanField(default=False)
+    can_teachers   = models.BooleanField(default=False)
+    can_sessions   = models.BooleanField(default=False)
+    can_students   = models.BooleanField(default=False)
+    can_assessment = models.BooleanField(default=False)
+    can_timetable  = models.BooleanField(default=False)
+    can_attendance = models.BooleanField(default=False)
+    can_finance    = models.BooleanField(default=False)
+    can_admin      = models.BooleanField(default=False)
+    can_analytics  = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"Access: {self.teacher}"

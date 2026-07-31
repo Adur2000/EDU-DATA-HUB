@@ -1,0 +1,249 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Finance Room{% endblock %}
+{% block topbar_title %}Finance Room{% endblock %}
+{% block topbar_sub %}Fees, Payments & Statements{% endblock %}
+
+{% block content %}
+<h5 class="fw-bold mb-3">Finance Room</h5>
+
+<ul class="nav nav-tabs mb-4" id="financeTabs" role="tablist">
+  <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tab-fees"><i class="bi bi-list-ul me-1"></i>Fee Structure</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-payments"><i class="bi bi-cash me-1"></i>Payments</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-statement"><i class="bi bi-file-text me-1"></i>Fee Statement</a></li>
+</ul>
+
+<div class="tab-content">
+
+  <!-- ── Fee Structure ── -->
+  <div class="tab-pane fade show active" id="tab-fees">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="fw-bold mb-0">Fee Structure per Session</h6>
+      <a href="{% url 'tuition_finance_excel' %}?type=fee_structure" class="btn btn-tr-success btn-sm">
+        <i class="bi bi-file-earmark-excel me-1"></i>Download Excel
+      </a>
+    </div>
+    <p class="text-muted" style="font-size:.85rem;"><i class="bi bi-info-circle me-1"></i>Click on a session to add a fee item.</p>
+
+    {% for session in sessions %}
+    <div class="tr-card mb-3">
+      <div class="tr-card-header" style="cursor:pointer;" data-bs-toggle="collapse" data-bs-target="#sess-{{ session.pk }}">
+        <span class="flex-grow-1">
+          <i class="bi bi-calendar-event me-2"></i>{{ session }}
+          <span class="badge bg-white text-primary ms-2" style="font-size:.78rem;">{{ session.fee_structures.count }} items</span>
+        </span>
+        <i class="bi bi-chevron-down ms-auto"></i>
+      </div>
+      <div class="collapse" id="sess-{{ session.pk }}">
+        <div class="p-3">
+          <!-- Add fee item form -->
+          <form method="post" class="d-flex gap-2 mb-3 flex-wrap">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add_fee">
+            <input type="hidden" name="session_id" value="{{ session.pk }}">
+            <input type="text" name="item_name" class="form-control" placeholder="Item name (e.g. Tuition Fee)" style="max-width:220px;" required>
+            <input type="number" name="amount" class="form-control" placeholder="Amount (KES)" step="0.01" min="0" style="max-width:160px;" required>
+            <button type="submit" class="btn btn-tr-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Add</button>
+          </form>
+          <!-- Fee items table -->
+          {% if session.fee_structures.all %}
+          <table class="table table-sm tr-table mb-0">
+            <thead><tr><th>#</th><th>Item</th><th>Amount (KES)</th><th>Action</th></tr></thead>
+            <tbody>
+              {% for fs in session.fee_structures.all %}
+              <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>{{ fs.item_name }}</td>
+                <td><strong>{{ fs.amount }}</strong></td>
+                <td>
+                  <form method="post" onsubmit="return confirm('Delete this fee item?');" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="del_fee">
+                    <input type="hidden" name="fee_id" value="{{ fs.pk }}">
+                    <button class="btn btn-tr-danger btn-sm"><i class="bi bi-trash3"></i></button>
+                  </form>
+                </td>
+              </tr>
+              {% endfor %}
+              <tr style="background:#f0f7ff;">
+                <td colspan="2"><strong>Total</strong></td>
+                <td colspan="2"><strong>KES {{ session.fee_structures.all|length }}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+          {% else %}
+          <div class="text-muted" style="font-size:.85rem;">No fee items yet. Use the form above to add one.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="tr-card p-5 text-center text-muted">
+      <i class="bi bi-calendar-x" style="font-size:2rem;display:block;margin-bottom:8px;"></i>
+      No sessions yet. <a href="{% url 'tuition_sessions' %}">Create sessions first →</a>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- ── Payments ── -->
+  <div class="tab-pane fade" id="tab-payments">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="fw-bold mb-0">Payment Records</h6>
+      <div class="d-flex gap-2">
+        <a href="{% url 'tuition_finance_excel' %}?type=payments&student={{ filter_student }}" class="btn btn-tr-success btn-sm">
+          <i class="bi bi-file-earmark-excel me-1"></i>Download Excel
+        </a>
+        <button class="btn btn-tr-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addPaymentModal">
+          <i class="bi bi-plus-lg me-1"></i>Record Payment
+        </button>
+      </div>
+    </div>
+
+    <!-- Filter -->
+    <form method="get" class="tr-filter-bar mb-3">
+      <div>
+        <div class="form-label">Student</div>
+        <select name="student" class="form-select">
+          <option value="">All Students</option>
+          {% for st in students %}<option value="{{ st.pk }}" {% if st.pk|stringformat:"s" == filter_student %}selected{% endif %}>{{ st.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="d-flex align-items-end gap-2">
+        <button type="submit" class="btn btn-tr-primary" style="height:36px;">Filter</button>
+        <a href="{% url 'tuition_finance' %}#tab-payments" class="btn btn-light" style="height:36px;">Reset</a>
+      </div>
+    </form>
+
+    <div class="tr-card">
+      <div class="tr-card-header"><i class="bi bi-cash"></i> Payments</div>
+      <div class="table-responsive">
+        <table class="table tr-table mb-0">
+          <thead><tr><th>#</th><th>Student</th><th>Session</th><th>Total Paid (KES)</th><th>Last Payment</th></tr></thead>
+          <tbody>
+            {% for row in payment_summary %}
+            <tr>
+              <td>{{ forloop.counter }}</td>
+              <td><strong>{{ row.student__name }}</strong></td>
+              <td style="font-size:.83rem;">
+                {% for s in sessions %}{% if s.pk == row.session__id %}{{ s }}{% endif %}{% endfor %}
+              </td>
+              <td><strong style="color:#15803d;">KES {{ row.total_paid }}</strong></td>
+              <td>{{ row.last_date }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No payments recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Fee Statement ── -->
+  <div class="tab-pane fade" id="tab-statement">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="fw-bold mb-0">Fee Statement</h6>
+      <a href="{% url 'tuition_finance_excel' %}?type=statement&student={{ filter_student }}&date={{ filter_date }}" class="btn btn-tr-success btn-sm">
+        <i class="bi bi-file-earmark-excel me-1"></i>Download Excel
+      </a>
+    </div>
+
+    <form method="get" class="tr-filter-bar mb-3">
+      <div>
+        <div class="form-label">Student</div>
+        <select name="student" class="form-select">
+          <option value="">All Students</option>
+          {% for st in students %}<option value="{{ st.pk }}" {% if st.pk|stringformat:"s" == filter_student %}selected{% endif %}>{{ st.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <div class="form-label">Date</div>
+        <input type="date" name="date" class="form-control" value="{{ filter_date }}">
+      </div>
+      <div class="d-flex align-items-end gap-2">
+        <button type="submit" class="btn btn-tr-primary" style="height:36px;">Filter</button>
+        <a href="{% url 'tuition_finance' %}#tab-statement" class="btn btn-light" style="height:36px;">Reset</a>
+      </div>
+    </form>
+
+    <div class="tr-card">
+      <div class="tr-card-header"><i class="bi bi-file-text"></i> All Transactions</div>
+      <div class="table-responsive">
+        <table class="table tr-table mb-0">
+          <thead><tr><th>#</th><th>Student</th><th>Session</th><th>Item</th><th>Amount (KES)</th><th>Date</th></tr></thead>
+          <tbody>
+            {% for p in all_payments %}
+            <tr>
+              <td>{{ forloop.counter }}</td>
+              <td><strong>{{ p.student.name }}</strong></td>
+              <td style="font-size:.83rem;">{{ p.session }}</td>
+              <td>{{ p.item|default:"—" }}</td>
+              <td><strong style="color:#15803d;">{{ p.amount }}</strong></td>
+              <td>{{ p.date_paid }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-4">No transactions found.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Add Payment Modal -->
+<div class="modal fade" id="addPaymentModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#1e3a8a;color:#fff;">
+        <h5 class="modal-title"><i class="bi bi-cash-stack me-2"></i>Record Payment</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_payment">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Student <span class="text-danger">*</span></label>
+            <select name="student_id" class="form-select" required>
+              <option value="">— Select Student —</option>
+              {% for st in students %}<option value="{{ st.pk }}">{{ st.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Session <span class="text-danger">*</span></label>
+            <select name="session_id" class="form-select" required>
+              <option value="">— Select Session —</option>
+              {% for s in sessions %}<option value="{{ s.pk }}">{{ s }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Item <small class="text-muted">(optional)</small></label>
+            <input type="text" name="item" class="form-control" placeholder="e.g. Tuition Fee, Registration">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Amount (KES) <span class="text-danger">*</span></label>
+            <input type="number" name="amount" class="form-control" step="0.01" min="0.01" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-tr-primary"><i class="bi bi-check-lg me-1"></i>Record Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Restore active tab from URL hash
+const hash = window.location.hash;
+if (hash) {
+  const tab = document.querySelector(`[href="${hash}"]`);
+  if (tab) new bootstrap.Tab(tab).show();
+}
+</script>
+{% endblock %}

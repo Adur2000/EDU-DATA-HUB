@@ -1,126 +1,748 @@
-# results/views/tuition_views.py
-
-from django.shortcuts import render
+"""
+Tuition Room — complete view set.
+All views scoped to request.user.school.
+"""
+from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseForbidden
+from django.http import HttpResponse, JsonResponse
+from django.contrib import messages
+from django.db.models import Sum, Count, Q, Avg, Max
+from django.db.models.functions import TruncMonth
+from django.utils import timezone
+import io, json
+import openpyxl
+from openpyxl.styles import Font, PatternFill, Alignment
 
-from results.models import TuitionProgram, TuitionEnrollment
-from results.utils import get_school
+from .models import (
+    School,
+    TuitionRoomSubject,
+    TuitionRoomTeacher,
+    TuitionRoomSession,
+    TuitionRoomStudent,
+    TuitionRoomAssessment,
+    TuitionRoomQuestion,
+    TuitionStudentResult,
+    TuitionAttendanceRecord,
+    TuitionRoomFeeStructure,
+    TuitionRoomPayment,
+    TuitionTeacherAccess,
+    SchoolSubscription,
+)
 
+
+# ─── helpers ────────────────────────────────────────────────────────────────
+
+def _school(user):
+    return getattr(user, 'school', None)
+
+
+def _wb_header(ws, headers, widths=None):
+    hf    = Font(bold=True, color='FFFFFF')
+    hfill = PatternFill('solid', fgColor='1F4788')
+    ctr   = Alignment(horizontal='center')
+    for i, h in enumerate(headers, 1):
+        c = ws.cell(row=1, column=i, value=h)
+        c.font = hf; c.fill = hfill; c.alignment = ctr
+        if widths and i - 1 < len(widths):
+            ws.column_dimensions[c.column_letter].width = widths[i - 1]
+
+
+# ─── dashboard ──────────────────────────────────────────────────────────────
 
 @login_required
 def tuition_dashboard(request):
+    school = _school(request.user)
+    today  = timezone.now().date()
 
-    user = request.user
-
-    # Access Control
-    if user.is_superuser:
-        pass
-
-    elif hasattr(user, "role") and user.role in ["admin", "teacher"]:
-        pass
-
-    else:
-        return HttpResponseForbidden(
-            "You do not have permission to access Tuition."
-        )
-
-    school = get_school(user)
-
-    total_programs = TuitionProgram.objects.filter(
-        school=school
-    ).count()
-
-    total_students = TuitionEnrollment.objects.filter(
-        program__school=school
-    ).count()
+    sessions    = TuitionRoomSession.objects.filter(school=school)
+    active      = sessions.filter(date__gte=today)
+    nonactive   = sessions.filter(date__lt=today)
+    total_hours = sum(s.hours for s in sessions)
 
     context = {
-        "total_programs": total_programs,
-        "total_students": total_students,
+        'section':          'dashboard',
+        'school':           school,
+        'total_teachers':   TuitionRoomTeacher.objects.filter(school=school).count(),
+        'total_students':   TuitionRoomStudent.objects.filter(school=school).count(),
+        'active_sessions':  active.count(),
+        'nonactive_sessions': nonactive.count(),
+        'total_hours':      total_hours,
+        'recent_sessions':  sessions.select_related('subject', 'teacher').order_by('-date')[:6],
     }
-
-    return render(
-        request,
-        "results/tuition/dashboard.html",
-        context
-    )
+    return render(request, 'results/tuition/dashboard.html', context)
 
 
-from django.shortcuts import render, get_object_or_404
-from .models import (
-    TuitionTeacher,
-    TuitionAssignment,
-    School,
-    TuitionProgram
-)
+# ─── subjects ───────────────────────────────────────────────────────────────
 
-def teacher_tuition_dashboard(request):
+@login_required
+def tuition_subjects(request):
+    school = _school(request.user)
 
-    teacher = get_object_or_404(
-        TuitionTeacher,
-        user=request.user
-    )
+    if request.method == 'POST':
+        name       = request.POST.get('name', '').strip()
+        t_ids      = request.POST.getlist('teacher_ids')
+        if name:
+            subj, created = TuitionRoomSubject.objects.get_or_create(school=school, name=name)
+            if t_ids:
+                subj.tuition_teachers.set(
+                    TuitionRoomTeacher.objects.filter(pk__in=t_ids, school=school))
+            messages.success(request, f'Subject "{name}" {"added" if created else "updated"}.')
+        return redirect('tuition_subjects')
 
-    # GET FILTER VALUES
-    school = request.GET.get("school")
-    programme = request.GET.get("programme")
-    session = request.GET.get("session")
-    department = request.GET.get("department")
-    option = request.GET.get("option")
-    semester = request.GET.get("semester")
-
-    assignments = TuitionAssignment.objects.filter(
-        teacher=teacher
-    )
-
-    # APPLY FILTERS
-    if school:
-        assignments = assignments.filter(school=school)
-
-    if programme:
-        assignments = assignments.filter(programme=programme)
-
-    if session:
-        assignments = assignments.filter(session=session)
-
-    if department:
-        assignments = assignments.filter(department=department)
-
-    if option:
-        assignments = assignments.filter(option=option)
-
-    if semester:
-        assignments = assignments.filter(semester=semester)
-
-    context = {
-        "assignments": assignments,
-        "teacher": teacher,
-
-        # dropdown data
-        "schools": TuitionAssignment.objects.values_list("school", flat=True).distinct(),
-        "programmes": TuitionAssignment.objects.values_list("programme", flat=True).distinct(),
-        "sessions": TuitionAssignment.objects.values_list("session", flat=True).distinct(),
-        "departments": TuitionAssignment.objects.values_list("department", flat=True).distinct(),
-        "options": TuitionAssignment.objects.values_list("option", flat=True).distinct(),
-        "semesters": TuitionAssignment.objects.values_list("semester", flat=True).distinct(),
-    }
-
-    return render(request, "results/tuitions/teacher_dashboard.html", context)
-
-from django.shortcuts import render, redirect
-from .forms import TuitionAssignmentForm
-
-def add_tuition_assignment(request):
-
-    form = TuitionAssignmentForm(request.POST or None)
-
-    if request.method == "POST":
-        if form.is_valid():
-            form.save()
-            return redirect("tuition_dashboard")
-
-    return render(request, "results/tuition/add_assignment.html", {
-        "form": form
+    subjects = TuitionRoomSubject.objects.filter(school=school).prefetch_related('tuition_teachers')
+    return render(request, 'results/tuition/subjects.html', {
+        'section':  'subjects',
+        'subjects': subjects,
+        'teachers': TuitionRoomTeacher.objects.filter(school=school),
+        'school':   school,
     })
 
+
+@login_required
+def tuition_delete_subject(request, pk):
+    school = _school(request.user)
+    get_object_or_404(TuitionRoomSubject, pk=pk, school=school).delete()
+    messages.success(request, 'Subject deleted.')
+    return redirect('tuition_subjects')
+
+
+# ─── teachers ───────────────────────────────────────────────────────────────
+
+@login_required
+def tuition_teachers(request):
+    school = _school(request.user)
+
+    if request.method == 'POST':
+        name   = request.POST.get('name', '').strip()
+        phone  = request.POST.get('phone', '').strip()
+        email  = request.POST.get('email', '').strip()
+        days   = int(request.POST.get('days_available') or 0)
+        s_ids  = request.POST.getlist('subject_ids')
+        if name:
+            t = TuitionRoomTeacher.objects.create(
+                school=school, name=name, phone=phone, email=email, days_available=days)
+            if s_ids:
+                t.subjects.set(TuitionRoomSubject.objects.filter(pk__in=s_ids, school=school))
+            TuitionTeacherAccess.objects.get_or_create(teacher=t)
+            messages.success(request, f'Teacher "{name}" added.')
+        return redirect('tuition_teachers')
+
+    fn  = request.GET.get('name', '').strip()
+    fs  = request.GET.get('subject', '').strip()
+    qs  = TuitionRoomTeacher.objects.filter(school=school).prefetch_related('subjects')
+    if fn: qs = qs.filter(name__icontains=fn)
+    if fs: qs = qs.filter(subjects__pk=fs)
+
+    return render(request, 'results/tuition/teachers.html', {
+        'section':        'teachers',
+        'teachers':       qs,
+        'subjects':       TuitionRoomSubject.objects.filter(school=school),
+        'filter_name':    fn,
+        'filter_subject': fs,
+        'school':         school,
+    })
+
+
+@login_required
+def tuition_delete_teacher(request, pk):
+    school = _school(request.user)
+    get_object_or_404(TuitionRoomTeacher, pk=pk, school=school).delete()
+    messages.success(request, 'Teacher deleted.')
+    return redirect('tuition_teachers')
+
+
+@login_required
+def tuition_teachers_by_subject(request):
+    """AJAX — teachers for a given subject."""
+    school     = _school(request.user)
+    subject_id = request.GET.get('subject_id')
+    teachers   = list(TuitionRoomTeacher.objects.filter(
+        school=school, subjects__pk=subject_id).values('id', 'name'))
+    return JsonResponse({'teachers': teachers})
+
+
+# ─── sessions ───────────────────────────────────────────────────────────────
+
+@login_required
+def tuition_sessions(request):
+    school = _school(request.user)
+
+    if request.method == 'POST':
+        TuitionRoomSession.objects.create(
+            school       = school,
+            session_type = request.POST.get('session_type'),
+            subject_id   = request.POST.get('subject') or None,
+            teacher_id   = request.POST.get('teacher') or None,
+            date         = request.POST.get('date'),
+            is_recurring = request.POST.get('is_recurring') == 'on',
+        )
+        messages.success(request, 'Session booked successfully.')
+        return redirect('tuition_sessions')
+
+    fs = request.GET.get('subject', '').strip()
+    ft = request.GET.get('teacher', '').strip()
+    qs = TuitionRoomSession.objects.filter(school=school).select_related('subject', 'teacher').order_by('-date')
+    if fs: qs = qs.filter(subject__pk=fs)
+    if ft: qs = qs.filter(teacher__pk=ft)
+
+    return render(request, 'results/tuition/sessions.html', {
+        'section':        'sessions',
+        'sessions':       qs,
+        'subjects':       TuitionRoomSubject.objects.filter(school=school),
+        'teachers':       TuitionRoomTeacher.objects.filter(school=school),
+        'session_types':  TuitionRoomSession._meta.get_field('session_type').choices,
+        'filter_subject': fs,
+        'filter_teacher': ft,
+        'school':         school,
+    })
+
+
+@login_required
+def tuition_delete_session(request, pk):
+    school = _school(request.user)
+    get_object_or_404(TuitionRoomSession, pk=pk, school=school).delete()
+    messages.success(request, 'Session deleted.')
+    return redirect('tuition_sessions')
+
+
+@login_required
+def tuition_sessions_excel(request):
+    school = _school(request.user)
+    fs = request.GET.get('subject', '')
+    ft = request.GET.get('teacher', '')
+    qs = TuitionRoomSession.objects.filter(school=school).select_related('subject', 'teacher').order_by('-date')
+    if fs: qs = qs.filter(subject__pk=fs)
+    if ft: qs = qs.filter(teacher__pk=ft)
+
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = 'Sessions'
+    _wb_header(ws, ['#', 'Session', 'Time', 'Date', 'Subject', 'Teacher', 'Status'],
+               [5, 24, 16, 13, 22, 22, 10])
+    for i, s in enumerate(qs, 1):
+        ws.append([i, s.get_session_type_display(), s.time_range, str(s.date),
+                   str(s.subject or ''), str(s.teacher or ''), s.status_display])
+    out = io.BytesIO(); wb.save(out); out.seek(0)
+    r = HttpResponse(out, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    r['Content-Disposition'] = 'attachment; filename="tuition_sessions.xlsx"'
+    return r
+
+
+# ─── students ───────────────────────────────────────────────────────────────
+
+@login_required
+def tuition_students(request):
+    school = _school(request.user)
+
+    if request.method == 'POST':
+        name  = request.POST.get('name', '').strip()
+        date  = request.POST.get('date_registered')
+        s_ids = request.POST.getlist('sessions')
+        if name and date:
+            st = TuitionRoomStudent.objects.create(
+                school=school, name=name,
+                gender      = request.POST.get('gender', ''),
+                grade_level = request.POST.get('grade_level', '').strip(),
+                teacher_id  = request.POST.get('teacher') or None,
+                date_registered = date,
+            )
+            if s_ids:
+                st.sessions.set(TuitionRoomSession.objects.filter(pk__in=s_ids, school=school))
+            messages.success(request, f'Student "{name}" added.')
+        return redirect('tuition_students')
+
+    fn  = request.GET.get('name', '').strip()
+    fse = request.GET.get('session', '').strip()
+    qs  = TuitionRoomStudent.objects.filter(school=school).select_related('teacher').prefetch_related('sessions')
+    if fn:  qs = qs.filter(name__icontains=fn)
+    if fse: qs = qs.filter(sessions__pk=fse)
+
+    return render(request, 'results/tuition/students.html', {
+        'section':         'students',
+        'students':        qs,
+        'sessions':        TuitionRoomSession.objects.filter(school=school).select_related('subject'),
+        'teachers':        TuitionRoomTeacher.objects.filter(school=school),
+        'filter_name':     fn,
+        'filter_session':  fse,
+        'school':          school,
+    })
+
+
+@login_required
+def tuition_students_excel(request):
+    school = _school(request.user)
+    fn  = request.GET.get('name', '')
+    fse = request.GET.get('session', '')
+    qs  = TuitionRoomStudent.objects.filter(school=school).select_related('teacher').prefetch_related('sessions')
+    if fn:  qs = qs.filter(name__icontains=fn)
+    if fse: qs = qs.filter(sessions__pk=fse)
+
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = 'Students'
+    _wb_header(ws, ['#', 'Name', 'Sessions Registered', 'Gender', 'Grade Level', 'Teacher', 'Date Registered'],
+               [5, 22, 34, 10, 14, 22, 16])
+    for i, st in enumerate(qs, 1):
+        snames = ', '.join(str(s) for s in st.sessions.all()[:4])
+        ws.append([i, st.name, snames, st.gender, st.grade_level,
+                   str(st.teacher or ''), str(st.date_registered)])
+    out = io.BytesIO(); wb.save(out); out.seek(0)
+    r = HttpResponse(out, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    r['Content-Disposition'] = 'attachment; filename="tuition_students.xlsx"'
+    return r
+
+
+# ─── assessment ─────────────────────────────────────────────────────────────
+
+@login_required
+def tuition_assessment(request):
+    school = _school(request.user)
+
+    if request.method == 'POST':
+        name  = request.POST.get('name', '').strip()
+        date  = request.POST.get('date')
+        if name and date:
+            a = TuitionRoomAssessment.objects.create(
+                school         = school, name=name,
+                subject_id     = request.POST.get('subject') or None,
+                examiner_name  = request.POST.get('examiner_name', '').strip(),
+                invigilator_id = request.POST.get('invigilator') or None,
+                date           = date,
+                start_time     = request.POST.get('start_time'),
+                end_time       = request.POST.get('end_time'),
+            )
+            s_ids = request.POST.getlist('student_ids')
+            if s_ids:
+                a.assigned_students.set(TuitionRoomStudent.objects.filter(pk__in=s_ids, school=school))
+            messages.success(request, f'Assessment "{name}" created.')
+        return redirect('tuition_assessment')
+
+    fn  = request.GET.get('name', '').strip()
+    fd  = request.GET.get('date', '').strip()
+    qs  = TuitionRoomAssessment.objects.filter(school=school).select_related('subject', 'invigilator').order_by('-date')
+    if fn: qs = qs.filter(name__icontains=fn)
+    if fd: qs = qs.filter(date=fd)
+
+    results = TuitionStudentResult.objects.filter(
+        assessment__school=school).select_related('student', 'assessment')
+
+    return render(request, 'results/tuition/assessment.html', {
+        'section':      'assessment',
+        'assessments':  qs,
+        'results':      results,
+        'subjects':     TuitionRoomSubject.objects.filter(school=school),
+        'teachers':     TuitionRoomTeacher.objects.filter(school=school),
+        'students':     TuitionRoomStudent.objects.filter(school=school),
+        'filter_name':  fn,
+        'filter_date':  fd,
+        'school':       school,
+    })
+
+
+@login_required
+def tuition_assessment_detail(request, pk):
+    school = _school(request.user)
+    a = get_object_or_404(TuitionRoomAssessment, pk=pk, school=school)
+
+    if request.method == 'POST':
+        qt = request.POST.get('question_text', '').strip()
+        if qt:
+            TuitionRoomQuestion.objects.create(
+                assessment     = a,
+                question_text  = qt,
+                question_type  = request.POST.get('question_type', 'mcq'),
+                marks          = int(request.POST.get('marks') or 1),
+                choice_a       = request.POST.get('choice_a', '').strip(),
+                choice_b       = request.POST.get('choice_b', '').strip(),
+                choice_c       = request.POST.get('choice_c', '').strip(),
+                choice_d       = request.POST.get('choice_d', '').strip(),
+                correct_answer = request.POST.get('correct_answer', '').strip(),
+            )
+            messages.success(request, 'Question added.')
+        return redirect('tuition_assessment_detail', pk=pk)
+
+    questions   = a.questions.all()
+    total_marks = questions.aggregate(t=Sum('marks'))['t'] or 0
+    return render(request, 'results/tuition/assessment_detail.html', {
+        'section':      'assessment',
+        'assessment':   a,
+        'questions':    questions,
+        'total_marks':  total_marks,
+        'results':      a.results.select_related('student'),
+        'school':       school,
+    })
+
+
+@login_required
+def tuition_delete_question(request, pk):
+    school = _school(request.user)
+    q = get_object_or_404(TuitionRoomQuestion, pk=pk, assessment__school=school)
+    a_pk = q.assessment_id
+    q.delete()
+    messages.success(request, 'Question deleted.')
+    return redirect('tuition_assessment_detail', pk=a_pk)
+
+
+@login_required
+def tuition_assessment_excel(request):
+    school = _school(request.user)
+    fn = request.GET.get('name', '')
+    fd = request.GET.get('date', '')
+    qs = TuitionRoomAssessment.objects.filter(school=school).select_related('subject', 'invigilator').order_by('-date')
+    if fn: qs = qs.filter(name__icontains=fn)
+    if fd: qs = qs.filter(date=fd)
+
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = 'Assessments'
+    _wb_header(ws, ['#', 'Assessment', 'Subject', 'Examiner', 'Invigilator', 'Status', 'Date', 'Start', 'End', 'Students'],
+               [5, 28, 18, 20, 20, 8, 13, 10, 10, 10])
+    for i, a in enumerate(qs, 1):
+        ws.append([i, a.name, str(a.subject or ''), a.examiner_name,
+                   str(a.invigilator or ''), a.status, str(a.date),
+                   str(a.start_time), str(a.end_time), a.assigned_students.count()])
+
+    ws2 = wb.create_sheet('Results')
+    _wb_header(ws2, ['Assessment', 'Student', 'Score', 'Absent'], [28, 22, 10, 10])
+    for r in TuitionStudentResult.objects.filter(assessment__school=school).select_related('assessment', 'student'):
+        ws2.append([r.assessment.name, r.student.name, str(r.score), 'Yes' if r.is_absent else 'No'])
+
+    out = io.BytesIO(); wb.save(out); out.seek(0)
+    resp = HttpResponse(out, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    resp['Content-Disposition'] = 'attachment; filename="tuition_assessments.xlsx"'
+    return resp
+
+
+# ─── timetable ──────────────────────────────────────────────────────────────
+
+@login_required
+def tuition_timetable(request):
+    school = _school(request.user)
+    fst = request.GET.get('student', '')
+    ft  = request.GET.get('teacher', '')
+
+    selected_student = None
+    student_sessions = []
+    if fst:
+        try:
+            selected_student = TuitionRoomStudent.objects.get(pk=fst, school=school)
+            student_sessions = selected_student.sessions.select_related('subject', 'teacher').order_by('date')
+        except TuitionRoomStudent.DoesNotExist:
+            pass
+
+    selected_teacher = None
+    teacher_sessions = []
+    if ft:
+        try:
+            selected_teacher = TuitionRoomTeacher.objects.get(pk=ft, school=school)
+            teacher_sessions = TuitionRoomSession.objects.filter(
+                teacher=selected_teacher).select_related('subject').order_by('date')
+        except TuitionRoomTeacher.DoesNotExist:
+            pass
+
+    return render(request, 'results/tuition/timetable.html', {
+        'section':          'timetable',
+        'students':         TuitionRoomStudent.objects.filter(school=school),
+        'teachers':         TuitionRoomTeacher.objects.filter(school=school),
+        'student_sessions': student_sessions,
+        'teacher_sessions': teacher_sessions,
+        'all_sessions':     TuitionRoomSession.objects.filter(school=school).select_related('subject', 'teacher').order_by('date'),
+        'selected_student': selected_student,
+        'selected_teacher': selected_teacher,
+        'filter_student':   fst,
+        'filter_teacher':   ft,
+        'school':           school,
+    })
+
+
+# ─── attendance ─────────────────────────────────────────────────────────────
+
+@login_required
+def tuition_attendance(request):
+    school = _school(request.user)
+    fse = request.GET.get('session', '').strip()
+    fst = request.GET.get('student', '').strip()
+
+    records = TuitionAttendanceRecord.objects.filter(
+        student__school=school).select_related('student', 'session__subject').order_by('-date')
+    if fse: records = records.filter(session__pk=fse)
+    if fst: records = records.filter(student__pk=fst)
+
+    return render(request, 'results/tuition/attendance.html', {
+        'section':         'attendance',
+        'sessions':        TuitionRoomSession.objects.filter(school=school).select_related('subject').order_by('-date'),
+        'records':         records,
+        'students':        TuitionRoomStudent.objects.filter(school=school),
+        'filter_session':  fse,
+        'filter_student':  fst,
+        'school':          school,
+    })
+
+
+@login_required
+def tuition_session_students_json(request, session_pk):
+    """AJAX — students for a session + today's existing attendance."""
+    school  = _school(request.user)
+    session = get_object_or_404(TuitionRoomSession, pk=session_pk, school=school)
+    today   = str(timezone.now().date())
+
+    enrolled = list(session.enrolled_students.values('id', 'name'))
+    if not enrolled:
+        enrolled = list(TuitionRoomStudent.objects.filter(school=school).values('id', 'name'))
+
+    existing = {str(r.student_id): r.status
+                for r in TuitionAttendanceRecord.objects.filter(session=session, date=today)}
+    for s in enrolled:
+        s['status'] = existing.get(str(s['id']), 'Present')
+
+    return JsonResponse({'students': enrolled, 'date': today, 'session_name': str(session)})
+
+
+@login_required
+def tuition_mark_attendance(request):
+    """POST (JSON body) — save attendance for a session."""
+    if request.method != 'POST':
+        return JsonResponse({'ok': False}, status=405)
+    school  = _school(request.user)
+    data    = json.loads(request.body)
+    session = get_object_or_404(TuitionRoomSession, pk=data.get('session_id'), school=school)
+    date    = data.get('date', str(timezone.now().date()))
+    marker  = request.user.get_full_name() or request.user.username
+
+    for rec in data.get('records', []):
+        TuitionAttendanceRecord.objects.update_or_create(
+            student_id=rec['student_id'], session=session, date=date,
+            defaults={'status': rec.get('status', 'Present'), 'marked_by': marker},
+        )
+    return JsonResponse({'ok': True, 'message': 'Attendance saved.'})
+
+
+@login_required
+def tuition_attendance_excel(request):
+    school = _school(request.user)
+    fse = request.GET.get('session', '')
+    fst = request.GET.get('student', '')
+    qs  = TuitionAttendanceRecord.objects.filter(
+        student__school=school).select_related('student', 'session__subject').order_by('-date')
+    if fse: qs = qs.filter(session__pk=fse)
+    if fst: qs = qs.filter(student__pk=fst)
+
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = 'Attendance'
+    _wb_header(ws, ['#', 'Date', 'Student', 'Session', 'Status', 'Marked By'],
+               [5, 13, 22, 30, 10, 22])
+    for i, r in enumerate(qs, 1):
+        ws.append([i, str(r.date), r.student.name, str(r.session), r.status, r.marked_by])
+    out = io.BytesIO(); wb.save(out); out.seek(0)
+    resp = HttpResponse(out, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    resp['Content-Disposition'] = 'attachment; filename="tuition_attendance.xlsx"'
+    return resp
+
+
+# ─── finance ────────────────────────────────────────────────────────────────
+
+@login_required
+def tuition_finance(request):
+    school = _school(request.user)
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+
+        if action == 'add_fee':
+            sid  = request.POST.get('session_id')
+            item = request.POST.get('item_name', '').strip()
+            amt  = request.POST.get('amount')
+            if sid and item and amt:
+                TuitionRoomFeeStructure.objects.create(
+                    session_id=sid, item_name=item, amount=amt)
+                messages.success(request, 'Fee item added.')
+
+        elif action == 'del_fee':
+            TuitionRoomFeeStructure.objects.filter(
+                pk=request.POST.get('fee_id'), session__school=school).delete()
+            messages.success(request, 'Fee item removed.')
+
+        elif action == 'add_payment':
+            sid = request.POST.get('session_id')
+            stu = request.POST.get('student_id')
+            amt = request.POST.get('amount')
+            if sid and stu and amt:
+                TuitionRoomPayment.objects.create(
+                    school=school, student_id=stu, session_id=sid,
+                    item=request.POST.get('item', '').strip(), amount=amt)
+                messages.success(request, 'Payment recorded.')
+
+        return redirect('tuition_finance')
+
+    fstu = request.GET.get('student', '')
+    fdt  = request.GET.get('date', '')
+
+    all_payments = TuitionRoomPayment.objects.filter(school=school)\
+        .select_related('student', 'session__subject').order_by('-date_paid')
+    if fstu: all_payments = all_payments.filter(student__pk=fstu)
+    if fdt:  all_payments = all_payments.filter(date_paid=fdt)
+
+    payment_summary = (
+        TuitionRoomPayment.objects.filter(school=school)
+        .values('student__id', 'student__name', 'session__id')
+        .annotate(total_paid=Sum('amount'), last_date=Max('date_paid'))
+        .order_by('-last_date')
+    )
+
+    return render(request, 'results/tuition/finance.html', {
+        'section':         'finance',
+        'sessions':        TuitionRoomSession.objects.filter(school=school)
+                            .prefetch_related('fee_structures').select_related('subject').order_by('-date'),
+        'students':        TuitionRoomStudent.objects.filter(school=school),
+        'payment_summary': payment_summary,
+        'all_payments':    all_payments,
+        'filter_student':  fstu,
+        'filter_date':     fdt,
+        'school':          school,
+    })
+
+
+@login_required
+def tuition_finance_excel(request):
+    school = _school(request.user)
+    etype  = request.GET.get('type', 'payments')
+    fstu   = request.GET.get('student', '')
+    fdt    = request.GET.get('date', '')
+
+    wb = openpyxl.Workbook()
+
+    if etype == 'fee_structure':
+        ws = wb.active; ws.title = 'Fee Structure'
+        _wb_header(ws, ['#', 'Session', 'Item', 'Amount (KES)'], [5, 30, 24, 15])
+        for i, fs in enumerate(TuitionRoomFeeStructure.objects.filter(
+                session__school=school).select_related('session__subject'), 1):
+            ws.append([i, str(fs.session), fs.item_name, float(fs.amount)])
+
+    elif etype == 'statement':
+        ws = wb.active; ws.title = 'Fee Statement'
+        _wb_header(ws, ['#', 'Student', 'Session', 'Item', 'Amount (KES)', 'Date'], [5, 22, 30, 22, 15, 13])
+        qs = TuitionRoomPayment.objects.filter(school=school)\
+            .select_related('student', 'session__subject').order_by('-date_paid')
+        if fstu: qs = qs.filter(student__pk=fstu)
+        if fdt:  qs = qs.filter(date_paid=fdt)
+        for i, p in enumerate(qs, 1):
+            ws.append([i, p.student.name, str(p.session), p.item, float(p.amount), str(p.date_paid)])
+
+    else:
+        ws = wb.active; ws.title = 'Payments'
+        _wb_header(ws, ['#', 'Student', 'Session', 'Total Paid (KES)', 'Last Payment'], [5, 22, 30, 18, 15])
+        qs = (TuitionRoomPayment.objects.filter(school=school)
+              .values('student__id', 'student__name', 'session__id')
+              .annotate(total=Sum('amount'), last=Max('date_paid')).order_by('-last'))
+        if fstu: qs = qs.filter(student__pk=fstu)
+        for i, row in enumerate(qs, 1):
+            try:
+                sess_name = str(TuitionRoomSession.objects.get(pk=row['session__id']))
+            except Exception:
+                sess_name = ''
+            ws.append([i, row['student__name'], sess_name, float(row['total']), str(row['last'])])
+
+    out = io.BytesIO(); wb.save(out); out.seek(0)
+    resp = HttpResponse(out, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    resp['Content-Disposition'] = f'attachment; filename="tuition_finance_{etype}.xlsx"'
+    return resp
+
+
+# ─── admin room ─────────────────────────────────────────────────────────────
+
+@login_required
+def tuition_admin_room(request):
+    school   = _school(request.user)
+    teachers = TuitionRoomTeacher.objects.filter(school=school)
+    for t in teachers:
+        TuitionTeacherAccess.objects.get_or_create(teacher=t)
+
+    if request.method == 'POST':
+        teachers = teachers.select_related('access')
+        for t in teachers:
+            ac = t.access
+            ac.can_subjects   = f'can_subjects_{t.pk}'   in request.POST
+            ac.can_teachers   = f'can_teachers_{t.pk}'   in request.POST
+            ac.can_sessions   = f'can_sessions_{t.pk}'   in request.POST
+            ac.can_students   = f'can_students_{t.pk}'   in request.POST
+            ac.can_assessment = f'can_assessment_{t.pk}' in request.POST
+            ac.can_timetable  = f'can_timetable_{t.pk}'  in request.POST
+            ac.can_attendance = f'can_attendance_{t.pk}' in request.POST
+            ac.can_finance    = f'can_finance_{t.pk}'    in request.POST
+            ac.can_admin      = f'can_admin_{t.pk}'      in request.POST
+            ac.can_analytics  = f'can_analytics_{t.pk}'  in request.POST
+            ac.save()
+        messages.success(request, 'Access permissions updated.')
+        return redirect('tuition_admin_room')
+
+    return render(request, 'results/tuition/admin_room.html', {
+        'section':  'admin',
+        'teachers': teachers.select_related('access'),
+        'school':   school,
+    })
+
+
+# ─── analytics ──────────────────────────────────────────────────────────────
+
+@login_required
+def tuition_analytics(request):
+    school = _school(request.user)
+    today  = timezone.now().date()
+
+    # Finance
+    total_revenue    = TuitionRoomPayment.objects.filter(school=school)\
+        .aggregate(t=Sum('amount'))['t'] or 0
+    revenue_gender   = list(TuitionRoomPayment.objects.filter(school=school)
+        .values('student__gender').annotate(total=Sum('amount')).order_by('student__gender'))
+    monthly_revenue  = list(TuitionRoomPayment.objects.filter(school=school)
+        .annotate(month=TruncMonth('date_paid'))
+        .values('month').annotate(total=Sum('amount')).order_by('month'))
+
+    # Sessions
+    sessions = TuitionRoomSession.objects.filter(school=school).select_related('subject')
+
+    # Assessments
+    assessments = TuitionRoomAssessment.objects.filter(school=school)\
+        .annotate(student_count=Count('assigned_students')).order_by('-date')
+
+    # Attendance
+    att_all     = TuitionAttendanceRecord.objects.filter(student__school=school)
+    att_total   = att_all.count()
+    att_present = att_all.filter(status='Present').count()
+    overall_rate = round(att_present / att_total * 100, 1) if att_total else 0
+
+    low_att = [s for s in TuitionRoomStudent.objects.filter(school=school).annotate(
+        tot=Count('tuition_attendance'),
+        pres=Count('tuition_attendance', filter=Q(tuition_attendance__status='Present')),
+    ) if s.tot > 0 and s.pres / s.tot * 100 < 80]
+
+    # Teacher impact
+    teacher_impact = []
+    for t in TuitionRoomTeacher.objects.filter(school=school):
+        sc = TuitionRoomStudent.objects.filter(teacher=t).count()
+        avg = TuitionStudentResult.objects.filter(
+            student__teacher=t).aggregate(a=Avg('score'))['a'] or 0
+        teacher_impact.append({
+            'teacher': t, 'subjects': t.subjects_list(),
+            'students': sc, 'avg_score': round(float(avg), 1),
+        })
+
+    subscriptions = SchoolSubscription.objects.filter(school=school).order_by('-start_date')
+
+    # Chart data (JSON for Chart.js)
+    gender_labels = [r['student__gender'] or 'Unknown' for r in revenue_gender]
+    gender_data   = [float(r['total']) for r in revenue_gender]
+    month_labels  = [r['month'].strftime('%b %Y') if r['month'] else '' for r in monthly_revenue]
+    month_data    = [float(r['total']) for r in monthly_revenue]
+
+    return render(request, 'results/tuition/analytics.html', {
+        'section':          'analytics',
+        'total_revenue':    total_revenue,
+        'revenue_gender':   revenue_gender,
+        'recent_payments':  TuitionRoomPayment.objects.filter(school=school)
+                             .select_related('student', 'session__subject').order_by('-date_paid')[:20],
+        'sessions':         sessions.order_by('-date'),
+        'assessments':      assessments,
+        'overall_rate':     overall_rate,
+        'low_att_students': low_att,
+        'teacher_impact':   teacher_impact,
+        'subscriptions':    subscriptions,
+        'gender_labels':    json.dumps(gender_labels),
+        'gender_data':      json.dumps(gender_data),
+        'month_labels':     json.dumps(month_labels),
+        'month_data':       json.dumps(month_data),
+        'school':           school,
+    })

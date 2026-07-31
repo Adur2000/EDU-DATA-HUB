@@ -1,0 +1,123 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Students{% endblock %}
+{% block topbar_title %}Students Details{% endblock %}
+{% block topbar_sub %}Registered Tuition Students{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h5 class="fw-bold mb-0">Students Details</h5>
+  <div class="d-flex gap-2">
+    <a href="{% url 'tuition_students_excel' %}?name={{ filter_name }}&session={{ filter_session }}" class="btn btn-tr-success">
+      <i class="bi bi-file-earmark-excel me-1"></i>Download
+    </a>
+    <button class="btn btn-tr-primary" data-bs-toggle="modal" data-bs-target="#addStudentModal">
+      <i class="bi bi-plus-lg me-1"></i>Add Student
+    </button>
+  </div>
+</div>
+
+<!-- Filters -->
+<form method="get" class="tr-filter-bar mb-3">
+  <div>
+    <div class="form-label">Student Name</div>
+    <input type="text" name="name" class="form-control" placeholder="Search…" value="{{ filter_name }}">
+  </div>
+  <div>
+    <div class="form-label">Session</div>
+    <select name="session" class="form-select">
+      <option value="">All Sessions</option>
+      {% for s in sessions %}<option value="{{ s.pk }}" {% if s.pk|stringformat:"s" == filter_session %}selected{% endif %}>{{ s }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="d-flex align-items-end gap-2">
+    <button type="submit" class="btn btn-tr-primary" style="height:36px;">Filter</button>
+    <a href="{% url 'tuition_students' %}" class="btn btn-light" style="height:36px;">Reset</a>
+  </div>
+</form>
+
+<div class="tr-card">
+  <div class="tr-card-header"><i class="bi bi-people"></i> Student List <span class="badge bg-white text-primary ms-2" style="font-size:.8rem;">{{ students|length }}</span></div>
+  <div class="table-responsive">
+    <table class="table tr-table mb-0">
+      <thead><tr><th>#</th><th>Student Name</th><th>Sessions Registered</th><th>Gender</th><th>Grade Level</th><th>Teacher</th><th>Date Registered</th></tr></thead>
+      <tbody>
+        {% for st in students %}
+        <tr>
+          <td class="text-muted">{{ forloop.counter }}</td>
+          <td><strong>{{ st.name }}</strong></td>
+          <td>
+            {% for s in st.sessions.all|slice:":3" %}
+              <span class="badge bg-primary bg-opacity-10 text-primary me-1" style="font-size:.75rem;">{{ s.get_session_type_display }}</span>
+            {% empty %}<span class="text-muted">—</span>{% endfor %}
+            {% if st.sessions.count > 3 %}<span class="text-muted" style="font-size:.75rem;">+{{ st.sessions.count|add:"-3" }} more</span>{% endif %}
+          </td>
+          <td>{{ st.gender|default:"—" }}</td>
+          <td>{{ st.grade_level|default:"—" }}</td>
+          <td>{{ st.teacher|default:"—" }}</td>
+          <td>{{ st.date_registered }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-5">
+          <i class="bi bi-people" style="font-size:2rem;display:block;margin-bottom:8px;"></i>No students registered yet.
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Student Modal -->
+<div class="modal fade" id="addStudentModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#1e3a8a;color:#fff;">
+        <h5 class="modal-title"><i class="bi bi-person-plus me-2"></i>Add Student</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Full Name <span class="text-danger">*</span></label>
+              <input type="text" name="name" class="form-control" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Gender</label>
+              <select name="gender" class="form-select">
+                <option value="">— Select —</option>
+                <option>Male</option><option>Female</option><option>Other</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Grade Level</label>
+              <input type="text" name="grade_level" class="form-control" placeholder="e.g. Grade 8, Form 2">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Date Registered <span class="text-danger">*</span></label>
+              <input type="date" name="date_registered" class="form-control" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Assign Teacher</label>
+              <select name="teacher" class="form-select">
+                <option value="">— Select Teacher —</option>
+                {% for t in teachers %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">Enrol in Sessions <small class="text-muted">(Ctrl/Cmd for multiple)</small></label>
+              <select name="sessions" multiple class="form-select" style="height:140px;">
+                {% for s in sessions %}<option value="{{ s.pk }}">{{ s }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-tr-primary"><i class="bi bi-check-lg me-1"></i>Save Student</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

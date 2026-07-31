@@ -1,324 +1,118 @@
-{% extends "base.html" %}
-{% load static %}
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Dashboard{% endblock %}
+{% block topbar_title %}Dashboard{% endblock %}
+{% block topbar_sub %}Overview{% endblock %}
 
 {% block content %}
-
-<style>
-/* ================= DASHBOARD LAYOUT ================= */
-.dashboard-container {
-    display: flex;
-    height: 100vh;
-    overflow: hidden;
-}
-
-/* ================= SIDEBAR ================= */
-.sidebar {
-    width: 240px;
-    background: #1f2937;
-    display: flex;
-    flex-direction: column;
-    height: 100vh;
-    overflow: hidden;
-}
-
-/* ================= LOGO ================= */
-.sidebar .logo {
-    padding: 15px;
-    text-align: center;
-    background: #1f2937;
-    position: sticky;
-    top: 0;
-    z-index: 10;
-    border-bottom: 1px solid rgba(255,255,255,0.1);
-}
-
-.sidebar .logo img {
-    width: 60px;
-    border-radius: 8px;
-}
-
-.sidebar .logo h3 {
-    color: white;
-    font-size: 14px;
-    margin: 5px 0 0;
-}
-
-/* ================= MENU ================= */
-.sidebar-menu {
-    flex: 1;
-    overflow-y: auto;
-    padding: 10px;
-}
-
-.sidebar-menu a {
-    display: block;
-    color: white;
-    text-decoration: none;
-    padding: 10px;
-    margin: 4px 0;
-    border-radius: 6px;
-    font-size: 13px;
-    background: rgba(255,255,255,0.08);
-    transition: 0.2s;
-}
-
-.sidebar-menu a:hover {
-    background: #2575fc;
-    transform: translateX(3px);
-}
-
-.sidebar-menu a.tuition {
-    background: #f59e0b;
-    color: black;
-    font-weight: bold;
-}
-
-/* ================= MAIN ================= */
-.main {
-    flex: 1;
-    padding: 20px;
-    height: 100vh;
-    overflow-y: auto;
-}
-
-/* HERO */
-.hero {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: linear-gradient(135deg, #2575fc, #6a11cb);
-    color: white;
-    padding: 25px;
-    border-radius: 12px;
-    margin-bottom: 20px;
-}
-
-/* CARDS */
-.cards {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 15px;
-    margin-bottom: 20px;
-}
-
-.card {
-    background: rgba(0,0,0,0.05);
-    padding: 15px;
-    border-radius: 10px;
-}
-
-/* ================= FILTERS ================= */
-.filters {
-    display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    margin-top: 10px;
-}
-
-.filter-box {
-    display: flex;
-    flex-direction: column;
-    min-width: 140px;
-    flex: 1;
-}
-
-.filter-box label {
-    font-size: 12px;
-    font-weight: 600;
-    margin-bottom: 4px;
-}
-
-.filter-box select {
-    padding: 9px;
-    border-radius: 8px;
-    border: 1px solid #ccc;
-}
-
-/* RESPONSIVE */
-@media (max-width: 900px) {
-    .cards {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
-    .hero {
-        flex-direction: column;
-        text-align: center;
-    }
-}
-
-@media (max-width: 600px) {
-    .cards {
-        grid-template-columns: 1fr;
-    }
-}
-</style>
-
-<div class="dashboard-container">
-
-    <!-- ================= SIDEBAR ================= -->
-    <div class="sidebar">
-
-        <div class="logo">
-            <img src="{% static 'images/EduData Hub logo design.png' %}">
-            <h3>EduData Hub</h3>
-        </div>
-
-        <div class="sidebar-menu">
-
-            <a href="{% url 'dashboard' %}">🏠 Dashboard</a>
-            
-            <a href="{% url 'teacher_list' %}">👩‍🏫 Teachers</a>
-            <a href="{% url 'student_list' %}">👨‍🎓 Students</a>
-            <a href="{% url 'discipline_management' %}">📋 Discipline</a>
-            <a href="{% url 'exam_list' %}">📘 Exams</a>
-            <a href="{% url 'subject_list' %}">📚 Subjects</a>
-            <a href="{% url 'timetable_grid' %}">📅 Timetable</a>
-            <a href="{% url 'stream_list' %}">📘 Streams</a>
-            <a href="{% url 'class_dashboard' %}">🏫 Classes</a>
-            <a href="{% url 'result_list' %}">📊 Results</a>
-            <a href="{% url 'school_calendar' %}">📅 Calendar</a>
-            <a href="{% url 'defaulters' %}">💰 Fees</a>
-            <a href="{% url 'upload_marks' %}">📂 Upload Marks</a>
-            <a href="{% url 'export_results_pdf' %}">📄 Export PDF</a>
-            <a href="{% url 'mark_attendance' %}">📋 Attendance</a>
-
-            {% if request.user.is_superuser or request.user.userprofile.role == "School Admin" %}
-            <a href="{% url 'teacher_attendance' %}">👩‍🏫 Teacher Attendance</a>
-            {% endif %}
-
-            <a href="{% url 'account_management' %}">🔐 Accounts</a>
-            <a href="{% url 'upload_material' %}">📤 Upload Docs</a>
-
-            <a href="{% url 'tuition_dashboard' %}" class="tuition">
-                🎓 Tuition Management
-            </a>
-
-        </div>
-    </div>
-
-    <!-- ================= MAIN ================= -->
-    <div class="main">
-
-        <div class="hero">
-            <div>
-                <h1>Tuition Dashboard</h1>
-                <p>Manage extra learning sessions efficiently</p>
-            </div>
-        </div>
-
-        <div class="cards">
-            <div class="card">👨‍🎓 Students <h3>1200</h3></div>
-            <div class="card">👩‍🏫 Teachers <h3>85</h3></div>
-            <div class="card">📘 Sessions <h3>{{ assignments|length }}</h3></div>
-            <div class="card">🏫 Active Classes <h3>24</h3></div>
-        </div>
-
-        <!-- ================= FILTER FORM ================= -->
-        <form method="GET" class="filters">
-
-            <div class="filter-box">
-                <label>School</label>
-                <select name="school">
-                    <option value="">All</option>
-                    {% for s in schools %}
-                        <option value="{{ s }}">{{ s }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="filter-box">
-                <label>Programme</label>
-                <select name="programme">
-                    <option value="">All</option>
-                    {% for p in programmes %}
-                        <option value="{{ p }}">{{ p }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="filter-box">
-                <label>Session</label>
-                <select name="session">
-                    <option value="">All</option>
-                    {% for s in sessions %}
-                        <option value="{{ s }}">{{ s }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="filter-box">
-                <label>Department</label>
-                <select name="department">
-                    <option value="">All</option>
-                    {% for d in departments %}
-                        <option value="{{ d }}">{{ d }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="filter-box">
-                <label>Option</label>
-                <select name="option">
-                    <option value="">All</option>
-                    {% for o in options %}
-                        <option value="{{ o }}">{{ o }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="filter-box">
-                <label>Semester</label>
-                <select name="semester">
-                    <option value="">All</option>
-                    {% for sem in semesters %}
-                        <option value="{{ sem }}">{{ sem }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="filter-box">
-                <button type="submit" style="
-                    padding:10px;
-                    background:#2575fc;
-                    color:white;
-                    border:none;
-                    border-radius:8px;
-                    cursor:pointer;
-                ">
-                    Filter
-                </button>
-            </div>
-
-        </form>
-
-        <hr>
-
-        <!-- ================= ASSIGNMENTS ================= -->
-        {% for a in assignments %}
-
-        <div style="background:#fff; padding:15px; margin-bottom:10px; border-radius:10px;">
-
-            <h3>{{ a.subject }}</h3>
-
-            <p>
-                📅 {{ a.date }} | ⏰ {{ a.time }} |
-                🎥 {{ a.platform }}
-            </p>
-
-            <p>
-                <b>Programme:</b> {{ a.programme }} |
-                <b>Department:</b> {{ a.department }} |
-                <b>Session:</b> {{ a.session }}
-            </p>
-
-        </div>
-
-        {% empty %}
-            <p>No assignments found.</p>
-        {% endfor %}
-
-    </div>
+<!-- Hero -->
+<div style="background:linear-gradient(135deg,#1e3a8a 0%,#3b82f6 100%);border-radius:14px;padding:28px 32px;color:#fff;margin-bottom:24px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 6px 24px rgba(59,130,246,.3);">
+  <div>
+    <h1 style="font-size:1.6rem;font-weight:800;margin:0;">🎓 Tuition Room</h1>
+    <p style="margin:6px 0 0;opacity:.85;font-size:.9rem;">{{ school.name|default:"Your School" }} — Extra-Learning Management System</p>
+  </div>
+  <div style="font-size:3rem;opacity:.2;">🎓</div>
 </div>
 
+<!-- KPI cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#1d4ed8,#3b82f6);">
+      <div class="kpi-icon"><i class="bi bi-person-video3"></i></div>
+      <div class="kpi-label">Total Teachers</div>
+      <div class="kpi-value">{{ total_teachers }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#0f766e,#14b8a6);">
+      <div class="kpi-icon"><i class="bi bi-people"></i></div>
+      <div class="kpi-label">Students</div>
+      <div class="kpi-value">{{ total_students }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#15803d,#22c55e);">
+      <div class="kpi-icon"><i class="bi bi-calendar-check"></i></div>
+      <div class="kpi-label">Active Sessions</div>
+      <div class="kpi-value">{{ active_sessions }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#9a3412,#f97316);">
+      <div class="kpi-icon"><i class="bi bi-calendar-x"></i></div>
+      <div class="kpi-label">Non-Active Sessions</div>
+      <div class="kpi-value">{{ nonactive_sessions }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#6b21a8,#a855f7);">
+      <div class="kpi-icon"><i class="bi bi-clock-history"></i></div>
+      <div class="kpi-label">Total Hours Taught</div>
+      <div class="kpi-value">{{ total_hours }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick links -->
+<div class="row g-3 mb-4">
+  {% with links="subjects,teachers,sessions,students,assessment,attendance,finance,analytics" %}
+  <div class="col-12"><h6 class="fw-bold text-secondary" style="font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;">Quick Access</h6></div>
+  <div class="col-6 col-md-3 col-lg-2">
+    <a href="{% url 'tuition_subjects' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
+      <i class="bi bi-book" style="color:#3b82f6;font-size:1.2rem;"></i> Subjects
+    </a>
+  </div>
+  <div class="col-6 col-md-3 col-lg-2">
+    <a href="{% url 'tuition_teachers' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
+      <i class="bi bi-person-video3" style="color:#0ea5e9;font-size:1.2rem;"></i> Teachers
+    </a>
+  </div>
+  <div class="col-6 col-md-3 col-lg-2">
+    <a href="{% url 'tuition_sessions' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
+      <i class="bi bi-calendar-event" style="color:#8b5cf6;font-size:1.2rem;"></i> Sessions
+    </a>
+  </div>
+  <div class="col-6 col-md-3 col-lg-2">
+    <a href="{% url 'tuition_students' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
+      <i class="bi bi-people" style="color:#14b8a6;font-size:1.2rem;"></i> Students
+    </a>
+  </div>
+  <div class="col-6 col-md-3 col-lg-2">
+    <a href="{% url 'tuition_assessment' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
+      <i class="bi bi-clipboard2-check" style="color:#f59e0b;font-size:1.2rem;"></i> Assessment
+    </a>
+  </div>
+  <div class="col-6 col-md-3 col-lg-2">
+    <a href="{% url 'tuition_finance' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
+      <i class="bi bi-cash-coin" style="color:#22c55e;font-size:1.2rem;"></i> Finance
+    </a>
+  </div>
+  {% endwith %}
+</div>
+
+<!-- Recent sessions -->
+<div class="tr-card">
+  <div class="tr-card-header"><i class="bi bi-clock-history"></i> Recent Sessions</div>
+  <div class="table-responsive">
+    <table class="table tr-table mb-0">
+      <thead><tr><th>Session</th><th>Time</th><th>Subject</th><th>Teacher</th><th>Date</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for s in recent_sessions %}
+        <tr>
+          <td>{{ s.get_session_type_display }}</td>
+          <td><span class="text-muted" style="font-size:.8rem;">{{ s.time_range }}</span></td>
+          <td>{{ s.subject|default:"—" }}</td>
+          <td>{{ s.teacher|default:"—" }}</td>
+          <td>{{ s.date }}</td>
+          <td>
+            {% if s.is_active %}<span class="badge-active">Active</span>
+            {% else %}<span class="badge-inactive">Past</span>{% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No sessions yet. <a href="{% url 'tuition_sessions' %}">Add one →</a></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}

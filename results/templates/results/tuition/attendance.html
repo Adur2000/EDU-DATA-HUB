@@ -1,0 +1,173 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Attendance{% endblock %}
+{% block topbar_title %}Attendance Register{% endblock %}
+{% block topbar_sub %}Mark & View Attendance{% endblock %}
+
+{% block content %}
+<h5 class="fw-bold mb-3">Attendance Register</h5>
+
+<!-- Session Cards to Mark -->
+<div class="mb-4">
+  <h6 class="fw-bold text-secondary mb-3" style="font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;">Click a Session to Mark Attendance</h6>
+  <div class="row g-3">
+    {% for s in sessions|slice:":8" %}
+    <div class="col-6 col-md-4 col-lg-3">
+      <div class="tr-card p-3 text-center" style="cursor:pointer;" onclick="loadSession({{ s.pk }}, '{{ s|escapejs }}')" id="session-card-{{ s.pk }}">
+        <div style="font-size:1.6rem;">
+          {% if s.session_type == 'early_morning' %}🌅
+          {% elif s.session_type == 'mid_morning' %}☀️
+          {% elif s.session_type == 'afternoon' %}🌤️
+          {% elif s.session_type == 'evening' %}🌆
+          {% else %}🌙{% endif %}
+        </div>
+        <div class="fw-semibold mt-1" style="font-size:.85rem;">{{ s.get_session_type_display }}</div>
+        <div style="font-size:.75rem;color:#64748b;">{{ s.time_range }}</div>
+        <div style="font-size:.75rem;color:#94a3b8;">{{ s.subject|default:"No subject" }}</div>
+        <div class="mt-1">{% if s.is_active %}<span class="badge-active">Active</span>{% else %}<span class="badge-inactive">Past</span>{% endif %}</div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="col-12"><div class="tr-card p-4 text-center text-muted">No sessions yet. <a href="{% url 'tuition_sessions' %}">Add sessions →</a></div></div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Mark Attendance Panel -->
+<div id="attendancePanel" class="tr-card mb-4" style="display:none;">
+  <div class="tr-card-header"><i class="bi bi-check2-square"></i> Mark Attendance: <span id="panelSessionName"></span></div>
+  <div class="p-4">
+    <div class="d-flex gap-2 mb-3">
+      <button class="btn btn-tr-success btn-sm" onclick="markAll('Present')"><i class="bi bi-check-all me-1"></i>Mark All Present</button>
+      <button class="btn btn-tr-danger btn-sm" onclick="markAll('Absent')"><i class="bi bi-x-circle me-1"></i>Mark All Absent</button>
+    </div>
+    <div id="studentChecklist" class="row g-2"></div>
+    <div class="mt-3">
+      <button class="btn btn-tr-primary" onclick="saveAttendance()"><i class="bi bi-save me-1"></i>Save Attendance</button>
+      <button class="btn btn-light ms-2" onclick="closePanel()">Cancel</button>
+    </div>
+    <div id="saveMsg" class="mt-2"></div>
+  </div>
+</div>
+
+<!-- Attendance Log -->
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h6 class="fw-bold mb-0">Attendance Log</h6>
+  <a href="{% url 'tuition_attendance_excel' %}?session={{ filter_session }}&student={{ filter_student }}" class="btn btn-tr-success btn-sm">
+    <i class="bi bi-file-earmark-excel me-1"></i>Download Excel
+  </a>
+</div>
+
+<form method="get" class="tr-filter-bar mb-3">
+  <div>
+    <div class="form-label">Session</div>
+    <select name="session" class="form-select">
+      <option value="">All Sessions</option>
+      {% for s in sessions %}<option value="{{ s.pk }}" {% if s.pk|stringformat:"s" == filter_session %}selected{% endif %}>{{ s }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <div class="form-label">Student</div>
+    <select name="student" class="form-select">
+      <option value="">All Students</option>
+      {% for st in students %}<option value="{{ st.pk }}" {% if st.pk|stringformat:"s" == filter_student %}selected{% endif %}>{{ st.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="d-flex align-items-end gap-2">
+    <button type="submit" class="btn btn-tr-primary" style="height:36px;">Filter</button>
+    <a href="{% url 'tuition_attendance' %}" class="btn btn-light" style="height:36px;">Reset</a>
+  </div>
+</form>
+
+<div class="tr-card">
+  <div class="tr-card-header"><i class="bi bi-table"></i> Attendance Records <span class="badge bg-white text-primary ms-2" style="font-size:.8rem;">{{ records|length }}</span></div>
+  <div class="table-responsive">
+    <table class="table tr-table mb-0">
+      <thead><tr><th>#</th><th>Date</th><th>Student</th><th>Session</th><th>Status</th><th>Marked By</th></tr></thead>
+      <tbody>
+        {% for r in records %}
+        <tr>
+          <td class="text-muted">{{ forloop.counter }}</td>
+          <td>{{ r.date }}</td>
+          <td><strong>{{ r.student.name }}</strong></td>
+          <td style="font-size:.83rem;">{{ r.session }}</td>
+          <td>{% if r.status == 'Present' %}<span class="badge-present">Present</span>{% else %}<span class="badge-absent">Absent</span>{% endif %}</td>
+          <td style="font-size:.82rem;color:#64748b;">{{ r.marked_by|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No attendance records yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentSessionId = null;
+let currentStudents = [];
+let currentDate = '';
+
+function loadSession(sessionId, sessionName) {
+  currentSessionId = sessionId;
+  document.getElementById('panelSessionName').textContent = sessionName;
+  document.getElementById('attendancePanel').style.display = '';
+  document.getElementById('studentChecklist').innerHTML = '<div class="text-muted">Loading…</div>';
+  document.getElementById('saveMsg').textContent = '';
+
+  fetch(`/tuition/attendance/session/${sessionId}/students/`)
+    .then(r => r.json())
+    .then(data => {
+      currentStudents = data.students;
+      currentDate = data.date;
+      const html = data.students.map(s => `
+        <div class="col-12 col-md-6 col-lg-4">
+          <div class="d-flex align-items-center justify-content-between border rounded p-2" style="background:#f8fafc;">
+            <span style="font-size:.87rem;font-weight:500;">${s.name}</span>
+            <div class="d-flex gap-1">
+              <button class="btn btn-sm ${s.status === 'Present' ? 'btn-success' : 'btn-outline-success'}"
+                onclick="setStatus(${s.id}, 'Present', this)" id="p-${s.id}">P</button>
+              <button class="btn btn-sm ${s.status === 'Absent' ? 'btn-danger' : 'btn-outline-danger'}"
+                onclick="setStatus(${s.id}, 'Absent', this)" id="a-${s.id}">A</button>
+            </div>
+          </div>
+        </div>`).join('');
+      document.getElementById('studentChecklist').innerHTML = html || '<div class="text-muted">No students enrolled in this session.</div>';
+    });
+}
+
+function setStatus(studentId, status, btn) {
+  const s = currentStudents.find(x => x.id === studentId);
+  if (s) s.status = status;
+  document.getElementById(`p-${studentId}`).className = `btn btn-sm ${status === 'Present' ? 'btn-success' : 'btn-outline-success'}`;
+  document.getElementById(`a-${studentId}`).className = `btn btn-sm ${status === 'Absent' ? 'btn-danger' : 'btn-outline-danger'}`;
+}
+
+function markAll(status) {
+  currentStudents.forEach(s => {
+    s.status = status;
+    const pb = document.getElementById(`p-${s.id}`);
+    const ab = document.getElementById(`a-${s.id}`);
+    if (pb) pb.className = `btn btn-sm ${status === 'Present' ? 'btn-success' : 'btn-outline-success'}`;
+    if (ab) ab.className = `btn btn-sm ${status === 'Absent' ? 'btn-danger' : 'btn-outline-danger'}`;
+  });
+}
+
+function saveAttendance() {
+  const records = currentStudents.map(s => ({ student_id: s.id, status: s.status || 'Present' }));
+  fetch('{% url "tuition_mark_attendance" %}', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+    body: JSON.stringify({ session_id: currentSessionId, date: currentDate, records })
+  }).then(r => r.json()).then(data => {
+    const msg = document.getElementById('saveMsg');
+    msg.innerHTML = `<div class="alert alert-${data.ok ? 'success' : 'danger'} py-2 px-3 mt-2" style="font-size:.85rem;">${data.message || (data.ok ? 'Saved!' : 'Error saving.')}</div>`;
+    if (data.ok) setTimeout(() => location.reload(), 1200);
+  });
+}
+
+function closePanel() {
+  document.getElementById('attendancePanel').style.display = 'none';
+}
+</script>
+{% endblock %}
