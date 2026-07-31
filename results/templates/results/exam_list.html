@@ -12,7 +12,7 @@ body{
 /* ================= CONTAINER ================= */
 .exam-container{
     padding:2rem;
-    max-width:1300px;
+    max-width:1400px;
     margin:auto;
 }
 
@@ -61,6 +61,8 @@ body{
     text-decoration:none;
     font-weight:600;
     transition:0.3s;
+    border:none;
+    cursor:pointer;
 }
 
 .download-btn:hover{
@@ -187,6 +189,49 @@ body{
     color:white;
 }
 
+.score-badge{
+    background:#f59e0b;
+    padding:5px 11px;
+    border-radius:20px;
+    font-size:12px;
+    font-weight:700;
+    color:white;
+}
+
+/* ================= STATUS TOGGLE ================= */
+.status-toggle-form{
+    display:inline;
+}
+
+.toggle-btn{
+    border:none;
+    padding:6px 14px;
+    border-radius:20px;
+    font-size:12px;
+    font-weight:700;
+    cursor:pointer;
+    transition:0.25s;
+    letter-spacing:0.3px;
+}
+
+.toggle-btn.active{
+    background:#10b981;
+    color:white;
+}
+
+.toggle-btn.active:hover{
+    background:#059669;
+}
+
+.toggle-btn.inactive{
+    background:#6b7280;
+    color:white;
+}
+
+.toggle-btn.inactive:hover{
+    background:#4b5563;
+}
+
 /* ================= BUTTONS ================= */
 .action-buttons{
     display:flex;
@@ -299,12 +344,27 @@ body{
 
     </div>
 
+    <!-- ================= MESSAGES ================= -->
+    {% if messages %}
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+    {% endif %}
+
     <!-- ================= STATS ================= -->
     <div class="stats-grid">
 
         <div class="stat-card">
             <h3>{{ exams|length }}</h3>
             <p>Total Exams</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>{{ active_count }}</h3>
+            <p>Active Exams</p>
         </div>
 
         <div class="stat-card">
@@ -316,11 +376,6 @@ body{
                 {% endif %}
             </h3>
             <p>Access Level</p>
-        </div>
-
-        <div class="stat-card">
-            <h3>📅</h3>
-            <p>Academic Sessions</p>
         </div>
 
         <div class="stat-card">
@@ -358,6 +413,8 @@ body{
 
                         <th>📘 Exam Name</th>
                         <th>📅 Year</th>
+                        <th>🏆 Max Score</th>
+                        <th class="text-center">✅ Status</th>
                         <th class="text-center">⚙ Actions</th>
 
                     </tr>
@@ -389,6 +446,35 @@ body{
                         </td>
 
                         <td>
+                            <span class="score-badge">
+                                {{ exam.max_score }}
+                            </span>
+                        </td>
+
+                        <td class="text-center">
+                            {% if user.role == "admin" %}
+                            {# School admins can toggle exam status #}
+                            <form class="status-toggle-form"
+                                  method="POST"
+                                  action="{% url 'toggle_exam_active' exam.id %}">
+                                {% csrf_token %}
+                                <button type="submit"
+                                        class="toggle-btn {% if exam.is_active %}active{% else %}inactive{% endif %}"
+                                        title="Click to {% if exam.is_active %}deactivate{% else %}activate{% endif %}">
+                                    {% if exam.is_active %}✅ Active{% else %}⛔ Inactive{% endif %}
+                                </button>
+                            </form>
+                            {% else %}
+                            {# Superusers and non-admin roles see a read-only badge #}
+                                {% if exam.is_active %}
+                                    <span class="toggle-btn active" style="cursor:default">✅ Active</span>
+                                {% else %}
+                                    <span class="toggle-btn inactive" style="cursor:default">⛔ Inactive</span>
+                                {% endif %}
+                            {% endif %}
+                        </td>
+
+                        <td>
 
                             <div class="action-buttons">
 
@@ -411,7 +497,7 @@ body{
 
                     {% empty %}
                     <tr>
-                        <td colspan="5" class="empty-row">
+                        <td colspan="7" class="empty-row">
                             📭 No exams found.
                         </td>
                     </tr>

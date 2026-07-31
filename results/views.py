@@ -932,9 +932,12 @@ def exam_list(request):
 
         exams = exams.order_by("-year", "name")
 
+    active_count = exams.filter(is_active=True).count()
+
     return render(request, "results/exam_list.html", {
         "exams": exams,
-        "school": school
+        "school": school,
+        "active_count": active_count,
     })
 
 from django.db import IntegrityError
@@ -1062,6 +1065,43 @@ def delete_exam(request, exam_id):
     return render(request, "results/delete_exam.html", {
         "exam": exam
     })
+
+
+@login_required
+def toggle_exam_active(request, exam_id):
+    """Toggle the is_active status of an exam via POST (AJAX-friendly). Admin only."""
+    user = request.user
+
+    # Only school admins (role == "admin") are allowed to toggle exam status.
+    # Superusers manage schools through the Django admin, not this view.
+    if not (hasattr(user, "role") and user.role == "admin"):
+        from django.http import HttpResponseForbidden
+        return HttpResponseForbidden("Only school admins can activate or deactivate exams.")
+
+    school = get_school(user)
+    exam = get_object_or_404(Exam, pk=exam_id, school=school)
+
+    if request.method == "POST":
+        exam.is_active = not exam.is_active
+        exam.save(update_fields=["is_active"])
+
+        AuditLog.objects.create(
+            user=request.user,
+            school=school,
+            action=f"{'Activated' if exam.is_active else 'Deactivated'} exam",
+            action_type="edit",
+            action_details=f"{'Activated' if exam.is_active else 'Deactivated'} Exam: {exam.name} ({exam.year})",
+            model_name="Exam",
+            object_id=str(exam.id),
+        )
+
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return JsonResponse({"is_active": exam.is_active})
+
+        status_word = "activated" if exam.is_active else "deactivated"
+        messages.success(request, f"Exam '{exam.name}' {status_word} successfully.")
+
+    return redirect("exam_list")
 
 @login_required
 def result_list(request):

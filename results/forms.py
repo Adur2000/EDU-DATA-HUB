@@ -195,6 +195,8 @@ class ExamForm(forms.ModelForm):
             "name",
             "term",
             "year",
+            "max_score",
+            "is_active",
         ]
 
         widgets = {
@@ -210,6 +212,16 @@ class ExamForm(forms.ModelForm):
             "year": forms.NumberInput(attrs={
                 "class": "form-control",
                 "placeholder": "Enter exam year"
+            }),
+
+            "max_score": forms.NumberInput(attrs={
+                "class": "form-control",
+                "placeholder": "e.g. 100",
+                "min": "1",
+            }),
+
+            "is_active": forms.CheckboxInput(attrs={
+                "class": "form-check-input",
             }),
         }
 

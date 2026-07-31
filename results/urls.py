@@ -283,6 +283,7 @@ urlpatterns = [
     path("school-admin/exams/add/", views.add_exam, name="add_exam"),
     path("school-admin/exams/<int:exam_id>/edit/", views.edit_exam, name="edit_exam"),
     path("school-admin/exams/<int:exam_id>/delete/", views.delete_exam, name="delete_exam"),
+    path("school-admin/exams/<int:exam_id>/toggle-active/", views.toggle_exam_active, name="toggle_exam_active"),
     path("calendar/", views.school_calendar_view, name="school_calendar"),
     path("calendar/events/", views.calendar_events, name="calendar_events"),
     path("calendar/add/", views.add_event, name="add_event"),

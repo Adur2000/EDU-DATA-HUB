@@ -4,13 +4,14 @@
 
 <div class="container mt-5">
 
-    <div class="card shadow-lg border-0">
+    <div class="card shadow-lg border-0" style="border-radius:18px;overflow:hidden;">
 
-        <div class="card-header bg-primary text-white">
-            <h3 class="mb-0">Add New Exam</h3>
+        <div class="card-header text-white" style="background:linear-gradient(135deg,#667eea,#764ba2);padding:20px 24px;">
+            <h3 class="mb-0">➕ Add New Exam</h3>
+            <small class="opacity-75">Create a new examination for your school</small>
         </div>
 
-        <div class="card-body">
+        <div class="card-body p-4">
 
             {% if form.non_field_errors %}
                 <div class="alert alert-danger">
@@ -23,39 +24,58 @@
             <form method="post">
                 {% csrf_token %}
 
+                <!-- Exam Name -->
                 <div class="mb-3">
-                    <label class="form-label fw-bold">
-                        Exam Name
-                    </label>
+                    <label class="form-label fw-bold">📘 Exam Name</label>
                     {{ form.name }}
                     {% if form.name.errors %}
-                        <div class="text-danger small">
-                            {{ form.name.errors }}
-                        </div>
+                        <div class="text-danger small mt-1">{{ form.name.errors }}</div>
                     {% endif %}
                 </div>
 
+                <!-- Term -->
                 <div class="mb-3">
-                    <label class="form-label fw-bold">
-                        Term
-                    </label>
+                    <label class="form-label fw-bold">📆 Term</label>
                     {{ form.term }}
                     {% if form.term.errors %}
-                        <div class="text-danger small">
-                            {{ form.term.errors }}
-                        </div>
+                        <div class="text-danger small mt-1">{{ form.term.errors }}</div>
                     {% endif %}
                 </div>
 
+                <!-- Year -->
                 <div class="mb-3">
-                    <label class="form-label fw-bold">
-                        Year
-                    </label>
+                    <label class="form-label fw-bold">📅 Year</label>
                     {{ form.year }}
                     {% if form.year.errors %}
-                        <div class="text-danger small">
-                            {{ form.year.errors }}
-                        </div>
+                        <div class="text-danger small mt-1">{{ form.year.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <!-- Max Score -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold">🏆 Max Score per Subject</label>
+                    {{ form.max_score }}
+                    <div class="form-text">
+                        The highest marks a student can score in any single subject for this exam. Default is 100.
+                    </div>
+                    {% if form.max_score.errors %}
+                        <div class="text-danger small mt-1">{{ form.max_score.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <!-- Is Active -->
+                <div class="mb-4">
+                    <div class="form-check form-switch" style="padding-left:2.5rem;">
+                        {{ form.is_active }}
+                        <label class="form-check-label fw-bold ms-1" for="{{ form.is_active.id_for_label }}">
+                            ✅ Active — appears in the upload marks dropdown
+                        </label>
+                    </div>
+                    <div class="form-text ms-4">
+                        Leave checked to make this exam immediately available to teachers.
+                    </div>
+                    {% if form.is_active.errors %}
+                        <div class="text-danger small mt-1">{{ form.is_active.errors }}</div>
                     {% endif %}
                 </div>
 
@@ -65,8 +85,8 @@
                         Cancel
                     </a>
 
-                    <button type="submit" class="btn btn-primary">
-                        Save Exam
+                    <button type="submit" class="btn btn-primary px-4">
+                        💾 Save Exam
                     </button>
 
                 </div>
