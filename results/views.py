@@ -4700,6 +4700,39 @@ def communication(request):
         "form": form,
     })
 
+@login_required
+def toggle_important(request, pk):
+    """Toggle is_important on a message the user sent or received."""
+    msg = Message.objects.filter(pk=pk).filter(
+        Q(sender=request.user) | Q(recipient=request.user)
+    ).first()
+    if msg:
+        msg.is_important = not msg.is_important
+        msg.save()
+    return redirect("communication")
+
+
+@login_required
+def mark_read(request, pk):
+    """Mark an inbox message as read."""
+    msg = Message.objects.filter(pk=pk, recipient=request.user).first()
+    if msg:
+        msg.is_read = True
+        msg.save()
+    return redirect("communication")
+
+
+@login_required
+def delete_message(request, pk):
+    """Delete a message the user owns (sent or received)."""
+    msg = Message.objects.filter(pk=pk).filter(
+        Q(sender=request.user) | Q(recipient=request.user)
+    ).first()
+    if msg:
+        msg.delete()
+    return redirect("communication")
+
+
 def reports(request):
     return render(request, 'results/reports.html')
 
