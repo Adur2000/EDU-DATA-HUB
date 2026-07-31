@@ -1303,6 +1303,30 @@ def add_result(request):
                 )
 
         # =====================================
+        # MAX SCORE VALIDATION
+        # =====================================
+        if result.exam and result.marks is not None:
+            try:
+                mark_val = float(result.marks)
+            except (ValueError, TypeError):
+                mark_val = None
+
+            if mark_val is not None and mark_val > result.exam.max_score:
+                messages.error(
+                    request,
+                    f"Mark {mark_val} exceeds the maximum allowed score "
+                    f"({result.exam.max_score}) for this exam. Please correct it."
+                )
+                return render(
+                    request,
+                    "results/add_result.html",
+                    {
+                        "form": form,
+                        "teacher": teacher,
+                    }
+                )
+
+        # =====================================
         # SCHOOL
         # =====================================
         if teacher and teacher.school:
@@ -1396,6 +1420,30 @@ def edit_result(request, result_id):
 
         # MARKS
         result.marks = request.POST.get("marks")
+
+        # =====================================
+        # MAX SCORE VALIDATION
+        # =====================================
+        exam_id_post = request.POST.get("exam")
+        try:
+            exam_for_check = Exam.objects.get(pk=exam_id_post)
+            mark_val_check = float(result.marks) if result.marks not in (None, "") else None
+            if mark_val_check is not None and mark_val_check > exam_for_check.max_score:
+                messages.error(
+                    request,
+                    f"Mark {mark_val_check} exceeds the maximum allowed score "
+                    f"({exam_for_check.max_score}) for this exam. Please correct it."
+                )
+                return render(request, "results/edit_result.html", {
+                    "result": result,
+                    "students": students,
+                    "classes": classes,
+                    "subjects": subjects,
+                    "exams": exams,
+                    "terms": terms,
+                })
+        except (Exam.DoesNotExist, ValueError, TypeError):
+            pass
 
         # STATUS
         result.is_submitted = (
@@ -2904,6 +2952,23 @@ def add_result_admin(request):
             id=result.student.id,
             school=request.user.school
         )
+
+        # =====================================
+        # MAX SCORE VALIDATION
+        # =====================================
+        if result.exam and result.marks is not None:
+            try:
+                mark_val = float(result.marks)
+            except (ValueError, TypeError):
+                mark_val = None
+
+            if mark_val is not None and mark_val > result.exam.max_score:
+                messages.error(
+                    request,
+                    f"Mark {mark_val} exceeds the maximum allowed score "
+                    f"({result.exam.max_score}) for this exam. Please correct it."
+                )
+                return render(request, "results/add_result.html", {"form": form})
 
         result.save()
 
