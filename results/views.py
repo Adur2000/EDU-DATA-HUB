@@ -8436,6 +8436,17 @@ def api_reset_user_password(request, user_id):
             status=400,
         )
 
+    from django.contrib.auth.password_validation import validate_password
+    from django.core.exceptions import ValidationError as DjangoValidationError
+
+    try:
+        validate_password(new_password, user=target)
+    except DjangoValidationError as exc:
+        return JsonResponse(
+            {"success": False, "error": " ".join(exc.messages)},
+            status=400,
+        )
+
     target.set_password(new_password)
     target.save()
 
