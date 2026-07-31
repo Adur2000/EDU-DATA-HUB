@@ -1,0 +1,133 @@
+8.Tuition Management 
+In my school admin dashboard I have a sidebar button named Tuition Management,first of all,I want this to be another system of its own called Tuition Room, but connect it to each school so that school admin of each school can also register there students for tuition.in this tuition room I want to have a sidebars, that has Students Details,Teachers,Assessment Room,Time Table,Admin Room,Attendance Register,Finance Room, Data Analytics Room,Subjects  and Sessions as Sidebar buttons,in the main I want 5 kpis cards. For Total numbers of Teachers (Teachers),Number Of Students(Students) showing the registered students.Number Active Sessions(Showings Sessions that are not yet past), Non-Active Sessions(Showing Sessions That have been past and lastly Total Hours taught(showing total number of hours taken by each session)
+N/b Sessions should update automatically  when new session is booked by student.
+      1.Subjects
+In this sidebar Button should be where  the school school admin or who is given the Access  to add the subject that are offered and the teacher teachers responsible for that subject.give option to add more teachers on one subject
+At the top add a button to add new subject and the teacher at the top right corner(call it add subject )
+Then in the page add a table with subject, teachers name(teachers responsible for that subject) as header and let the table updates automatically from the details added . 
+      2.Teachers
+This Sidebar button when clicked should show abutton called add teacher at the top right corner  which when clicked it should show a pop up dialog to add teachers name, and where to select subject from the subject sidebar button above it should appear in a dropdown list), add phone number, add email and number of days or months available for the session,note that for subject, one teacher can be registered for more than one subject so where to select the subject should allow multiple selection for the subject.
+Then add a table so show the details added above with Teachers Name,subject,phone number,email,number of days,subject grade level as headers  and it should update automaticaly the details added above for the teacher in the table.
+Add filter by teachers name in the dropdown and also by subjects in the dropdown
+
+      3.Sessions
+Sessions should be 5,Early Morning Sessions(5am-9am),Mid Morning Session(9am-11am),Afternoon Session(12pm-3pm),Evening Session(3pm-6pm),Night Session(7pm-9pm) and in these Sessions We should have where to select subjects(Note that all subjects added in the Sidebar button called Subjects should appear here to be selected)
+So I want you to add a button in this page at the top right corner and Call it add Sessions  and another call it download Session(To download the table of session in Excel format)
+Now for the add Session button when clicked there should be A pop up dialog of where to select session,Time(to select the time you want to attend the session it should be arange show time range to select ),date(Date you want to attend the session display a calender to select),subject(to select the subject you want to attend) then save button at the bottom and a box to check asking you if you want this session every day so that if he or she want it should  be checked but it should be optional) after save a pop up message should pop up again confirming that the sessions has been booked successfully and also add the name of the teacher registered for that particular subject(note that the teachers name to show should be picked from the sidebar button called Teacher because that is where the teacher will be added and there respective subjects to teach it should just pick random because more than one teacher can handle same subjects)
+Now add table  to show session lists  with Session,Time,Date,Subject,Teacher(this  should show the teachers name that was picked available for that session and Status to show  “Daily”if the box was check and “Once” if the box was not checked by the time of adding session
+Add filters at the top to filter by Subject name in the drop down,Teacher name in the  dropdown and the download button should respect the filters.
+
+4.Students Details
+I want you to  make this button in the sidebar when clicked it should show the  list of the students that registered  for the tuition or added by the school admin   in a table form with Student Name,session Registered(To show the sessions the student registered for or added to undertake), gender,Grade Level (to show that, is the session registered for is for which class? for example Grade 6,8,9 or 10)Teacher(to show the name of the  teacher who was registered to teach that session),Date( To show the date the student joined or was added in the tuition programme) at the top right corner add another button called Add Student where a pop up dialog should show when clicked where to add student name, session(Session should should show a dropdown to select from the session that is available should pick from the session),gender,grade level,teacher name,Date(Date registered) add another button next to add student and call it Download (it should download the table with the student details in excel format).
+   5.Assessment Room
+Add  another sidebar button and call it Assessment Room.in this assessment room,I want you to add where teachers or any other given access to it to add Assessment inform of questions (when adding questions I should be able to add marks for the question and it should appear next to each question in bracket for example (2mrk) and Assessment Name for example (Continues Assement Test)with multiple choice answers(i.e A,B,C,D Arranged in Column for example A.dog,B.cat same to B  and D) make it flexible to make it even capable of even writing mathematical formulas make it automatic grading where when the student is done doing the assessment it will mark and grade automatically also add where  to Select the invigilator(to each assessment being added) from a dropdown list and this list should contain teachers registered for the tuition and again  you should also add where to enter the correct answer of the questions during the time of entry.
+Again After the Examiner(teacher or whoever given the right as examiner in the system) is Done setting The Assessment it should check the students who should be able to see the assessment and do because in this system I have students dashboard.
+Same on this Assessment Room add a table to show the Assessment Name,Examiner Name(who added the assessment and it should be taken from the profile details of the examiner),invigilator, Status(should show “Done” when the assessment is already past and “due” when the assessment is still ahead) ,Date(to show when is the assessment to be done),Start time(to show when it should start),End time(to show when the assessment to end),Number of students(to show total number the examiner checked to attend the assessment) you should  make assessment name in the table clickable so that when clicked I should see the assessment and the right answers.
+Add A second table an called result.it should have name of the students(Who sat for the Assessment),Absent(those that missed the assessment),Total Score(you should add the total marks earn  by the students because every question has its marks) 
+At the top right corner  add a button to add another assessment(call it  Add Assessment)
+Add  filters by assessment Name(should be selected from the dropdown),date(should show the date the assessment was done in the dropdown to be selected)also add a download button to download the Assessment result in excel format and it should obay the filter 
+
+6.Time Table
+This should be automatically generated the one that shows individual student sessions and it should pick  from sessions of students add a filter by student name (where I select the student in the dropdown and the time table shows the timetable of the selected student)
+Another timetable should be of the School. If the school also subscribed for the tuition management (that will be also included in the subscription plan)it should show the timetable of the school.
+The last time table should be of the teachers who were registered for the tuition and were allocated sessions and subjects to teach(this time table should also pick the data from the sessions the teacher and the time the student  booked the session) add filter by teachers name(it should be selected from the dropdown list)
+7.Attendance Register
+This sidebar button   when clicked its should direct to  Attendance Register page where  it should show the sessions Available in a list when clicked it should show the list of the student registered for that particular Session and time and a box to select present or absent and a save button.
+In this same attendance Apage there should be Attendance register form in form of a table  with Date,student name, session name(session registered for),Status(to show present or absent depending on how it mas marked),Teachers name(who marked the register)
+Above the table add a filter by session Name(to be selected from the drop down),Student Name(should be selected from a dropdown list)  and a download button at the top right of the table to download the table as excel(it should respect the filter)
+8.Finance Room
+This is Tuition management sidebar button I want you to make it when clicked it should direct to finance Management page, with  4 tabs,Fees Structure,Payments,fees Statement. 
+1.Fees Structure
+Fees Struture should be per Session so that when I click the tab Fees Structure I should be able to see all the Sessions That were Added in the sidebar  button Session above, I want you to make it in such away that if each session in this tab is clicked I should see a pop up dialog to add Item and its fees(Money to be charged)  and the save button  after save there should be a table at the bottom with Session Name,Fees (to be charged) and Action(under Action there should be 3 buttons,Download,delete,edit fees structure) the down load button should be in excel format well designed with the Progam Name(TUITION FEES STRUTURE) as the Header of the  fees structure table.
+2.Payment
+In this Tab I want you to make it in away that  when clicked  I should see apop up dialog to Select the student name in the dropdown(this list should be of student that were added for the tuition), select Session  name paying for(Session that  were added),item(optional) then amount then after saving there should be apop up again saying fees added successfully  and download button for the receipt.
+Add a table  with Student name,Session Name(session paid for),total paid(should sum up  the total paid for the session),Date Paid as the headers and it should pick the data added during payment it should update automatically  and above the table add a download button to download  in excel and a filter by Student name and the download button should respect the filter.
+3.fees Statement 
+This should be a table showing every payment done. With student name,Session paid for,Amount,date as headers and a download button at the top right corner of the table  to download the statements as excel well formatted,next to it add filter by student name where you can select student names in the dropdown, and another for date the download button should respect the filters.
+
+9.Administration Room
+In this sidebar button in the tuition Management button  I want it to be the center of everything.
+I want you to make it  when clicked I should be directed to another page where I give access to teachers to manage students,add edit and delete teachers and add,edit,delete subjects,sessions have access to assessment Room,make and edit Timetable,edit and mark attendance Register,give access to Finance Room and manage. In general I want you to make by administration room room where I give access and deny access to every button,sidebars of the Tution management Dashboard.
+Add Setting to the sidebar where I can manage subscription plan to  the tuition management button. For every student depending on the session, I want it to be like I see the Sessions and give different plans 
+I want you too add different subscription plan;
+This should be for the school based where if a particular school has been  given access to tuition management they can add subscription to there students 
+1.Trial Plan(always free depending to te school if they decide to give it to there student)
+2.Daily subscription plan(where they can give days for the students and set payment plan )
+All the plans should be active, if not given access or not subscribed you should not be able to access the tuition management.
+
+(TUITION MANAGEMENT - CRITICAL IMPROVEMENTS:
+
+1. SESSIONS:
+   - When booking: show dropdown of TEACHERS for selected subject
+   - NOT random - display all teachers who teach that subject
+   - Teacher availability check: conflict with existing sessions
+
+2. SUBSCRIPTION PLANS:
+   - Trial: 7 days free, auto-expire
+   - Daily: KES 100/day, expires at midnight
+   - Weekly: KES 500/week (7 days)
+   - Monthly: KES 1500/month (30 days)
+   - Auto-expire: Disable access when plan expires
+   - Renewal: Notify 3 days before expiry
+
+3. ASSESSMENT ROOM - AUTO-GRADING:
+   - MCQs: auto-calculate, show score immediately
+   - Short answer: teacher manually grades
+   - Show: marks per question, total, percentage
+   - Feedback: auto-feedback for correct/incorrect MCQ
+
+4. ATTENDANCE REGISTER:
+   - Click session → show student list with checkboxes (Present/Absent)
+   - Bulk actions: Mark All Present, Mark All Absent
+   - Save: update attendance records, send notifications to parents if absent
+
+5. FINANCE ROOM:
+   - Fee Structure per Session: Show all sessions, click to add fee items
+   - Payment: Enter amount, auto-calculate balance
+   - Receipt: Generate PDF receipt with all details
+   - Fees Statement: Show all payments with running balance)
+10.Data Analytics Room 
+In this Sidebar Button in The Tuition Management Room I want to have 3 buttons Finance Analytics,Tuition Results Analytics,Subcription Plan Analytics, Attendance Analytics, Teachers Impact Analytics
+1.Finance Analytics
+Here I want you to add   Fee payment analytics by student Gender in in atable form and visualize in a bar graph chat, I want also to see payment in table format with student Name,Session Registered  name,gender, Amount Paid, number of days the session took,date of payment then add A line chat below or beside it to show finance payment tend here here again add a filter at the top for gender where I can select from dropdown to see payment trend by gender.
+I want to see payment by months and also growth trend.
+Also I want to see total paid as at the moment and it should be automatic as the payment is made.
+3.Tuition Results Analytics
+Here I want to see in atable form number sessions done so far,status(past already or due),number of students sat for that session,Assessment done for that session.
+I want also to see  the Assessment table and see the Assessment name,number of student that sat for  That Assessment,number of those that Missed It,Number of Assessment due(yet to be done)
+Then I want in the asseement Table above I want you to make Assessment name clickable where if I click it I will see the performance of each student it a table form and also see the graph of there performance,and again if the students name is clicked I can see the individual student performance.trend of performance and subject performance.
+4.Subscription Plan Analytics
+This should be a dashboard that shows everyschool admin and anyother person so long as given Access to that tab.
+Here I want you to make a table showing subscription Plan history in a table date the system or tutiotion management was subscription,type of plan and amount paid in a table,also in the same page add another table showing students and the amount they have paid and thesubscription plan they bought.
+5.Attendance Analytics
+6.Teachers Impact to Students 
+(DATA ANALYTICS ROOM - IMPROVEMENTS:
+
+1. FINANCE ANALYTICS:
+   - Dashboard: Total Revenue, Monthly Revenue, Revenue by Session
+   - Chart: Line chart - Revenue trend over months
+   - Chart: Bar chart - Revenue by gender
+   - Table: Payments with drill-down to student
+   - Filters: Date range, Session, Gender
+
+2. TUITION RESULTS ANALYTICS:
+   - Session Performance: Session name, Date, Students attended, Assessment score average, Pass rate (%)
+   - Assessment Performance: Assessment name, Students attended, Average score, Highest score, Lowest score
+   - Student Performance: Click student → see individual trends
+   - Charts: Performance distribution (histogram), Subject strength (radar chart)
+
+3. SUBSCRIPTION PLAN ANALYTICS:
+   - Table: Plan, Students enrolled, Revenue generated, Renewal rate
+   - Chart: Plan adoption over time
+   - Forecast: Predict next month's revenue
+
+4. ATTENDANCE ANALYTICS:
+   - Dashboard: Overall attendance rate, Daily attendance trend
+   - Chart: Attendance by student, Attendance by session
+   - Alerts: Students with attendance < 80%
+
+5. TEACHERS IMPACT ANALYTICS:
+   - Metrics: Average student improvement, Assessment performance, Attendance rate
+   - Chart: Teacher comparison (performance ranking)
+   - Table: Teacher name, Subjects taught, Students taught, Average student grade, Attendance rate
+   - Filters: Date range, Subject, Teacher)
