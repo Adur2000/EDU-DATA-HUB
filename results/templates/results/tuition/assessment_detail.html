@@ -96,7 +96,7 @@
         <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Add Question</h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
-      <form method="post">
+      <form method="post" id="addQuestionForm">
         {% csrf_token %}
         <div class="modal-body">
           <div class="mb-3">
@@ -137,7 +137,7 @@
             </div>
             <div class="mb-3">
               <label class="form-label fw-semibold">Correct Answer</label>
-              <select name="correct_answer" class="form-select" id="correctAnswerMCQ">
+              <select class="form-select" id="correctAnswerMCQ">
                 <option value="A">A</option><option value="B">B</option>
                 <option value="C">C</option><option value="D">D</option>
               </select>
@@ -146,9 +146,11 @@
           <div id="shortFields" style="display:none;">
             <div class="mb-3">
               <label class="form-label fw-semibold">Expected Answer</label>
-              <input type="text" name="correct_answer_short" class="form-control" placeholder="Expected correct answer">
+              <input type="text" id="correctAnswerShort" class="form-control" placeholder="Expected correct answer">
             </div>
           </div>
+          <!-- single hidden field submitted for both types -->
+          <input type="hidden" name="correct_answer" id="correctAnswerHidden">
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
@@ -167,12 +169,14 @@ document.getElementById('qTypeSelect').addEventListener('change', function() {
   document.getElementById('mcqFields').style.display = isMCQ ? '' : 'none';
   document.getElementById('shortFields').style.display = isMCQ ? 'none' : '';
 });
-// Sync correct_answer for short answer
-document.querySelector('form').addEventListener('submit', function() {
+// Populate hidden correct_answer field from whichever input is active
+document.getElementById('addQuestionForm').addEventListener('submit', function() {
   const qtype = document.getElementById('qTypeSelect').value;
+  const hidden = document.getElementById('correctAnswerHidden');
   if (qtype === 'short') {
-    const shortVal = document.querySelector('[name="correct_answer_short"]').value;
-    document.querySelector('[name="correct_answer"]').value = shortVal;
+    hidden.value = document.getElementById('correctAnswerShort').value;
+  } else {
+    hidden.value = document.getElementById('correctAnswerMCQ').value;
   }
 });
 </script>

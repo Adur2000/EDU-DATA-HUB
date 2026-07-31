@@ -36,6 +36,16 @@ def _school(user):
     return getattr(user, 'school', None)
 
 
+def _get_school_obj(model, pk, school, field='school'):
+    """Return model instance validated against school, or None if pk is falsy/invalid."""
+    if not pk:
+        return None
+    try:
+        return model.objects.get(pk=pk, **{field: school})
+    except (model.DoesNotExist, ValueError, TypeError):
+        return None
+
+
 def _wb_header(ws, headers, widths=None):
     hf    = Font(bold=True, color='FFFFFF')
     hfill = PatternFill('solid', fgColor='1F4788')
@@ -168,11 +178,13 @@ def tuition_sessions(request):
     school = _school(request.user)
 
     if request.method == 'POST':
+        subject = _get_school_obj(TuitionRoomSubject, request.POST.get('subject'), school)
+        teacher = _get_school_obj(TuitionRoomTeacher, request.POST.get('teacher'), school)
         TuitionRoomSession.objects.create(
             school       = school,
             session_type = request.POST.get('session_type'),
-            subject_id   = request.POST.get('subject') or None,
-            teacher_id   = request.POST.get('teacher') or None,
+            subject      = subject,
+            teacher      = teacher,
             date         = request.POST.get('date'),
             is_recurring = request.POST.get('is_recurring') == 'on',
         )
@@ -237,11 +249,12 @@ def tuition_students(request):
         date  = request.POST.get('date_registered')
         s_ids = request.POST.getlist('sessions')
         if name and date:
+            teacher = _get_school_obj(TuitionRoomTeacher, request.POST.get('teacher'), school)
             st = TuitionRoomStudent.objects.create(
                 school=school, name=name,
                 gender      = request.POST.get('gender', ''),
                 grade_level = request.POST.get('grade_level', '').strip(),
-                teacher_id  = request.POST.get('teacher') or None,
+                teacher     = teacher,
                 date_registered = date,
             )
             if s_ids:
@@ -298,14 +311,16 @@ def tuition_assessment(request):
         name  = request.POST.get('name', '').strip()
         date  = request.POST.get('date')
         if name and date:
+            subject     = _get_school_obj(TuitionRoomSubject, request.POST.get('subject'), school)
+            invigilator = _get_school_obj(TuitionRoomTeacher, request.POST.get('invigilator'), school)
             a = TuitionRoomAssessment.objects.create(
-                school         = school, name=name,
-                subject_id     = request.POST.get('subject') or None,
-                examiner_name  = request.POST.get('examiner_name', '').strip(),
-                invigilator_id = request.POST.get('invigilator') or None,
-                date           = date,
-                start_time     = request.POST.get('start_time'),
-                end_time       = request.POST.get('end_time'),
+                school        = school, name=name,
+                subject       = subject,
+                examiner_name = request.POST.get('examiner_name', '').strip(),
+                invigilator   = invigilator,
+                date          = date,
+                start_time    = request.POST.get('start_time') or None,
+                end_time      = request.POST.get('end_time') or None,
             )
             s_ids = request.POST.getlist('student_ids')
             if s_ids:
@@ -503,12 +518,20 @@ def tuition_mark_attendance(request):
     date    = data.get('date', str(timezone.now().date()))
     marker  = request.user.get_full_name() or request.user.username
 
+    # Validate each student belongs to this school before saving
+    valid_student_ids = set(
+        TuitionRoomStudent.objects.filter(school=school).values_list('pk', flat=True))
+    saved = 0
     for rec in data.get('records', []):
+        sid = rec.get('student_id')
+        if sid not in valid_student_ids:
+            continue  # silently skip cross-school IDs
         TuitionAttendanceRecord.objects.update_or_create(
-            student_id=rec['student_id'], session=session, date=date,
+            student_id=sid, session=session, date=date,
             defaults={'status': rec.get('status', 'Present'), 'marked_by': marker},
         )
-    return JsonResponse({'ok': True, 'message': 'Attendance saved.'})
+        saved += 1
+    return JsonResponse({'ok': True, 'message': f'Attendance saved for {saved} student(s).'})
 
 
 @login_required
@@ -542,12 +565,12 @@ def tuition_finance(request):
         action = request.POST.get('action')
 
         if action == 'add_fee':
-            sid  = request.POST.get('session_id')
-            item = request.POST.get('item_name', '').strip()
-            amt  = request.POST.get('amount')
-            if sid and item and amt:
+            session = _get_school_obj(TuitionRoomSession, request.POST.get('session_id'), school)
+            item    = request.POST.get('item_name', '').strip()
+            amt     = request.POST.get('amount')
+            if session and item and amt:
                 TuitionRoomFeeStructure.objects.create(
-                    session_id=sid, item_name=item, amount=amt)
+                    session=session, item_name=item, amount=amt)
                 messages.success(request, 'Fee item added.')
 
         elif action == 'del_fee':
@@ -556,12 +579,12 @@ def tuition_finance(request):
             messages.success(request, 'Fee item removed.')
 
         elif action == 'add_payment':
-            sid = request.POST.get('session_id')
-            stu = request.POST.get('student_id')
-            amt = request.POST.get('amount')
-            if sid and stu and amt:
+            session = _get_school_obj(TuitionRoomSession, request.POST.get('session_id'), school)
+            student = _get_school_obj(TuitionRoomStudent, request.POST.get('student_id'), school)
+            amt     = request.POST.get('amount')
+            if session and student and amt:
                 TuitionRoomPayment.objects.create(
-                    school=school, student_id=stu, session_id=sid,
+                    school=school, student=student, session=session,
                     item=request.POST.get('item', '').strip(), amount=amt)
                 messages.success(request, 'Payment recorded.')
 

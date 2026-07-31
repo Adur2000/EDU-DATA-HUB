@@ -2476,8 +2476,8 @@ class TuitionRoomAssessment(models.Model):
     invigilator       = models.ForeignKey('TuitionRoomTeacher', on_delete=models.SET_NULL,
                                           null=True, blank=True)
     date              = models.DateField()
-    start_time        = models.TimeField()
-    end_time          = models.TimeField()
+    start_time        = models.TimeField(null=True, blank=True)
+    end_time          = models.TimeField(null=True, blank=True)
     assigned_students = models.ManyToManyField('TuitionRoomStudent', blank=True,
                                                 related_name='assessments')
     created_at        = models.DateTimeField(auto_now_add=True)
