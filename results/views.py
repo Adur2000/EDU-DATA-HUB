@@ -7035,127 +7035,186 @@ def fee_structure_pdf(request):
 @login_required
 def approval_dashboard(request):
 
-    school = request.user.school
+    school = get_school(request.user)
 
     approvals_qs = ResultApproval.objects.filter(
         result__school=school
     ).select_related(
         "result",
         "result__student",
+        "result__student__student_class",
+        "result__student__student_class__stream",
         "result__subject",
         "result__exam",
+        "result__exam__term",
         "submitted_by",
         "approved_by",
         "checked_by",
     )
 
-    class_id = request.GET.get("class_id")
-    exam_id = request.GET.get("exam_id")
-    status = request.GET.get("status")
+    # ── Filters ──────────────────────────────────────────────────────────
+    class_id   = request.GET.get("class_id",   "").strip()
+    stream_id  = request.GET.get("stream_id",  "").strip()
+    exam_id    = request.GET.get("exam_id",    "").strip()
+    status     = request.GET.get("status",     "").strip()
+    subject_id = request.GET.get("subject_id", "").strip()
 
     if class_id:
         approvals_qs = approvals_qs.filter(result__student__student_class_id=class_id)
-
+    if stream_id:
+        approvals_qs = approvals_qs.filter(result__student__student_class__stream_id=stream_id)
     if exam_id:
         approvals_qs = approvals_qs.filter(result__exam_id=exam_id)
-
     if status and status != "all":
         approvals_qs = approvals_qs.filter(status=status)
+    if subject_id:
+        approvals_qs = approvals_qs.filter(result__subject_id=subject_id)
 
-    approvals = approvals_qs.order_by("-created_at")
+    approvals_qs = approvals_qs.order_by("-created_at")
+    total_count  = approvals_qs.count()
 
-    classes = SchoolClass.objects.filter(school=school)
-    exams = Exam.objects.filter(school=school)
+    # ── Pagination (30 per page) ──────────────────────────────────────────
+    paginator = Paginator(approvals_qs, 30)
+    page_obj  = paginator.get_page(request.GET.get("page", 1))
 
-    # ================= CLASS SUMMARY (PUT IT HERE) =================
-    class_summary = SchoolClass.objects.filter(
-        school=school
-    ).annotate(
+    _qp = request.GET.copy()
+    _qp.pop("page", None)
+    filter_qs = _qp.urlencode()
 
-        total_students=Count("student", distinct=True),
-
-        submitted_results=Count(
-            "student__result",
-            filter=Q(
-                student__result__is_submitted=True,
-                student__result__school=school
+    # ── Class submission summary ──────────────────────────────────────────
+    class_summary = (
+        SchoolClass.objects.filter(school=school)
+        .select_related("stream")
+        .annotate(
+            total_students=Count("student", distinct=True),
+            submitted_results=Count(
+                "student__result",
+                filter=Q(
+                    student__result__is_submitted=True,
+                    student__result__school=school,
+                ),
+                distinct=True,
             ),
-            distinct=True
-        ),
-
-        approved_results=Count(
-            "student__result",
-            filter=Q(
-                student__result__approvals__status="approved"
+            approved_results=Count(
+                "student__result",
+                filter=Q(student__result__approvals__status="approved"),
+                distinct=True,
             ),
-            distinct=True
-        ),
-
-        pending_results=Count(
-            "student__result",
-            filter=Q(
-                student__result__approvals__status="pending"
+            pending_results=Count(
+                "student__result",
+                filter=Q(student__result__approvals__status="pending"),
+                distinct=True,
             ),
-            distinct=True
-        ),
+            rejected_results=Count(
+                "student__result",
+                filter=Q(student__result__approvals__status="rejected"),
+                distinct=True,
+            ),
+        )
+        .order_by("name")
     )
-
-    # ================= NOT SUBMITTED =================
     for c in class_summary:
         c.not_submitted = max((c.total_students or 0) - (c.submitted_results or 0), 0)
 
+    # ── Subject submission summary ────────────────────────────────────────
+    subject_summary = (
+        Subject.objects.filter(school=school)
+        .annotate(
+            total_submitted=Count(
+                "result",
+                filter=Q(result__is_submitted=True, result__school=school),
+                distinct=True,
+            ),
+            total_approved=Count(
+                "result",
+                filter=Q(result__approvals__status="approved"),
+                distinct=True,
+            ),
+            total_pending=Count(
+                "result",
+                filter=Q(result__approvals__status="pending"),
+                distinct=True,
+            ),
+            total_rejected=Count(
+                "result",
+                filter=Q(result__approvals__status="rejected"),
+                distinct=True,
+            ),
+        )
+        .order_by("name")
+    )
+
+    classes  = SchoolClass.objects.filter(school=school).select_related("stream").order_by("name")
+    streams  = Stream.objects.filter(school=school).order_by("name")
+    exams    = Exam.objects.filter(school=school).select_related("term").order_by("-year", "name")
+    subjects = Subject.objects.filter(school=school).order_by("name")
+
     return render(request, "results/approval_dashboard.html", {
-        "approvals": approvals,
-        "class_summary": class_summary,
-        "classes": classes,
-        "exams": exams,
-        "selected_class": class_id,
-        "selected_exam": exam_id,
-        "selected_status": status or "all",
+        "page_obj":        page_obj,
+        "approvals":       page_obj,
+        "total_count":     total_count,
+        "filter_qs":       filter_qs,
+        "class_summary":   class_summary,
+        "subject_summary": subject_summary,
+        "classes":         classes,
+        "streams":         streams,
+        "exams":           exams,
+        "subjects":        subjects,
+        "selected_class":   class_id,
+        "selected_stream":  stream_id,
+        "selected_exam":    exam_id,
+        "selected_status":  status or "all",
+        "selected_subject": subject_id,
     })
+
 
 @login_required
 def approve_result(request, pk):
-    approval = get_object_or_404(ResultApproval, id=pk)
-
-    approval.status = "approved"
+    if request.method != "POST":
+        return redirect("approval_dashboard")
+    approval = get_object_or_404(ResultApproval, id=pk, result__school=get_school(request.user))
+    approval.status      = "approved"
     approval.approved_by = request.user
+    approval.approved_at = timezone.now()
     approval.save()
+    messages.success(request, f"Result for {approval.result.student.name} approved.")
+    return redirect(f"/results/approvals/?{request.POST.get('filter_qs', '')}")
 
-    approval.result.is_approved = True
-    approval.result.save()
-
-    return redirect("approval_dashboard")
 
 @login_required
 def reject_result(request, pk):
-    approval = get_object_or_404(ResultApproval, id=pk)
-
-    approval.status = "rejected"
+    if request.method != "POST":
+        return redirect("approval_dashboard")
+    approval = get_object_or_404(ResultApproval, id=pk, result__school=get_school(request.user))
+    remarks = request.POST.get("remarks", "").strip()
+    if not remarks:
+        messages.error(request, "A reason is required to reject a result.")
+        return redirect(f"/results/approvals/?{request.POST.get('filter_qs', '')}")
+    approval.status      = "rejected"
     approval.approved_by = request.user
+    approval.approved_at = timezone.now()
+    approval.remarks     = remarks
     approval.save()
+    messages.warning(request, f"Result for {approval.result.student.name} rejected.")
+    return redirect(f"/results/approvals/?{request.POST.get('filter_qs', '')}")
 
-    approval.result.is_approved = False
-    approval.result.save()
-
-    return redirect("approval_dashboard")
 
 @login_required
 def approve_all_class(request, class_id):
-
-    school = request.user.school
-
-    approvals = ResultApproval.objects.filter(
+    if request.method != "POST":
+        return redirect("approval_dashboard")
+    school = get_school(request.user)
+    now    = timezone.now()
+    ResultApproval.objects.filter(
         result__student__student_class_id=class_id,
-        result__student__school=school,
-        status__in=["pending", "checked"]
-    )
-
-    approvals.update(
+        result__school=school,
+        status__in=["pending", "checked"],
+    ).update(
         status="approved",
-        approved_by=request.user
+        approved_by=request.user,
+        approved_at=now,
     )
-
+    messages.success(request, "All pending results for the class have been approved.")
     return redirect("approval_dashboard")
 
 def no_school(request):

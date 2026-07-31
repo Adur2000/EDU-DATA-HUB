@@ -1124,6 +1124,8 @@ class ResultApproval(models.Model):
 
     remarks = models.TextField(null=True, blank=True)
 
+    approved_at = models.DateTimeField(null=True, blank=True)
+
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
 
