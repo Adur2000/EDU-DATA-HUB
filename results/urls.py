@@ -309,6 +309,13 @@ urlpatterns = [
 
 
 
+    # API
+    path(
+        "api/users/reset-password/<int:user_id>/",
+        views.api_reset_user_password,
+        name="api_reset_user_password",
+    ),
+
     # PASSWORD RESET
     path("password-reset/", auth_views.PasswordResetView.as_view(), name="password_reset"),
     path("password-reset/done/", auth_views.PasswordResetDoneView.as_view(), name="password_reset_done"),

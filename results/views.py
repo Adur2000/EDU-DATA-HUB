@@ -379,6 +379,8 @@ def edit_student(request, student_id):
                 user=request.user,
                 school=updated_student.school,
                 action="Edited student",
+                action_type="edit",
+                action_details=f"Edited Student: {updated_student.name} ({updated_student.student_class})",
                 model_name="Student",
                 object_id=str(updated_student.id),
                 before=old_data,
@@ -8117,19 +8119,25 @@ def account_management(request):
         if not getattr(profile, "school", None) and not getattr(u, "school", None):
             continue
 
+        user_school = getattr(profile, "school", None) or getattr(u, "school", None)
+
         all_users.append({
+            "id": u.id,
             "username": u.username,
             "email": u.email,
             "role": role,
+            "school_name": user_school.name if user_school else "-",
             "last_login": u.last_login,
         })
 
     # --- TEACHERS
     for t in teachers_qs:
         all_users.append({
+            "id": None,
             "username": t.full_name,
             "email": t.email,
             "role": "Teacher",
+            "school_name": t.school.name if t.school else "-",
             "last_login": None,
         })
 
@@ -8362,3 +8370,87 @@ def discipline_pdf(request):
     doc.build(elements)
 
     return response
+
+# =========================================================
+# API: RESET USER PASSWORD (SCHOOL ADMIN ONLY)
+# =========================================================
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
+
+
+@login_required
+@require_POST
+def api_reset_user_password(request, user_id):
+
+    profile = getattr(request.user, "userprofile", None)
+    admin_school = getattr(request.user, "school", None) or getattr(profile, "school", None)
+    profile_role = getattr(profile, "role", "") or ""
+    user_role = getattr(request.user, "role", "") or ""
+
+    is_school_admin = (
+        profile_role.lower() == "admin"
+        or user_role.lower() == "admin"
+    )
+
+    if not is_school_admin or admin_school is None:
+        return JsonResponse(
+            {"success": False, "error": "Only school admins can reset passwords."},
+            status=403,
+        )
+
+    try:
+        target = User.objects.get(pk=user_id)
+    except User.DoesNotExist:
+        return JsonResponse(
+            {"success": False, "error": "User not found."},
+            status=404,
+        )
+
+    target_profile = getattr(target, "userprofile", None)
+    target_school = getattr(target_profile, "school", None) or getattr(target, "school", None)
+
+    if target_school != admin_school:
+        return JsonResponse(
+            {"success": False, "error": "You can only reset passwords for users in your school."},
+            status=403,
+        )
+
+    new_password = (request.POST.get("new_password") or "").strip()
+    confirm_password = (request.POST.get("confirm_password") or "").strip()
+
+    if not new_password or not confirm_password:
+        return JsonResponse(
+            {"success": False, "error": "Both password fields are required."},
+            status=400,
+        )
+
+    if new_password != confirm_password:
+        return JsonResponse(
+            {"success": False, "error": "Passwords do not match."},
+            status=400,
+        )
+
+    if len(new_password) < 6:
+        return JsonResponse(
+            {"success": False, "error": "Password must be at least 6 characters."},
+            status=400,
+        )
+
+    target.set_password(new_password)
+    target.save()
+
+    x_forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
+    ip = x_forwarded.split(",")[0] if x_forwarded else request.META.get("REMOTE_ADDR")
+
+    AuditLog.objects.create(
+        user=request.user,
+        school=admin_school,
+        action="Reset password",
+        action_type="password_reset",
+        action_details=f"Reset password for user: {target.username}",
+        model_name="User",
+        object_id=str(target.id),
+        ip_address=ip,
+    )
+
+    return JsonResponse({"success": True, "message": f"Password reset for {target.username}."})

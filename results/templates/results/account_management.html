@@ -206,6 +206,7 @@ tbody tr:hover{
                     <tr>
                         <th>User</th>
                         <th>Email</th>
+                        <th>School</th>
                         <th>Role</th>
                         <th>Last Login</th>
                         <th>Status</th>
@@ -220,6 +221,8 @@ tbody tr:hover{
                         <td>{{ user.username }}</td>
 
                         <td>{{ user.email|default:"-" }}</td>
+
+                        <td>{{ user.school_name|default:"-" }}</td>
 
                         <td>
                             <span class="badge {{ user.role|default:'user'|lower }}">
@@ -242,7 +245,7 @@ tbody tr:hover{
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="5" style="text-align:center;">
+                        <td colspan="6" style="text-align:center;">
                             No users found for this school
                         </td>
                     </tr>
@@ -282,10 +285,16 @@ tbody tr:hover{
                         <td>{{ user.role|default:"User" }}</td>
 
                         <td>
-                            <a href="{% url 'password_reset' %}"
-                               class="btn reset">
+                            {% if user.id %}
+                            <button type="button"
+                                    class="btn reset"
+                                    style="border:none;cursor:pointer;"
+                                    onclick="openResetModal({{ user.id }}, '{{ user.username|escapejs }}')">
                                Reset Password
-                            </a>
+                            </button>
+                            {% else %}
+                            <span style="color:#6b7280;font-size:13px;">N/A</span>
+                            {% endif %}
                         </td>
 
                     </tr>
@@ -316,6 +325,7 @@ tbody tr:hover{
                     <tr>
                         <th>User</th>
                         <th>Action</th>
+                        <th>Details</th>
                         <th>IP Address</th>
                         <th>Date</th>
                     </tr>
@@ -326,13 +336,14 @@ tbody tr:hover{
                     {% for log in logs %}
                     <tr>
                         <td>{{ log.user.username }}</td>
-                        <td>{{ log.action }}</td>
+                        <td>{{ log.action_type|default:log.action }}</td>
+                        <td>{{ log.action_details|default:"-" }}</td>
                         <td>{{ log.ip_address|default:"-" }}</td>
                         <td>{{ log.timestamp }}</td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="4" style="text-align:center;">
+                        <td colspan="5" style="text-align:center;">
                             No login activity found
                         </td>
                     </tr>
@@ -348,6 +359,43 @@ tbody tr:hover{
 
 </div>
 
+<!-- RESET PASSWORD MODAL -->
+<div id="resetModal"
+     style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;">
+
+    <div style="background:white;border-radius:12px;padding:25px;width:100%;max-width:400px;box-shadow:0 10px 40px rgba(0,0,0,.2);">
+
+        <h3 style="color:#1e3c72;margin-top:0;">
+            🔑 Reset Password for <span id="resetModalUsername"></span>
+        </h3>
+
+        <div id="resetModalMessage" style="display:none;padding:10px;border-radius:8px;margin-bottom:12px;font-size:14px;"></div>
+
+        <form id="resetPasswordForm">
+            {% csrf_token %}
+
+            <label style="display:block;margin-bottom:5px;font-weight:bold;">New Password</label>
+            <input type="password" id="newPassword" name="new_password"
+                   class="search-box" required minlength="6">
+
+            <label style="display:block;margin-bottom:5px;font-weight:bold;">Confirm Password</label>
+            <input type="password" id="confirmPassword" name="confirm_password"
+                   class="search-box" required minlength="6">
+
+            <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px;">
+                <button type="button" class="btn"
+                        style="background:#6b7280;border:none;cursor:pointer;"
+                        onclick="closeResetModal()">Cancel</button>
+                <button type="submit" class="btn reset"
+                        style="border:none;cursor:pointer;"
+                        id="resetSubmitBtn">Reset Password</button>
+            </div>
+        </form>
+
+    </div>
+
+</div>
+
 <script>
 
 function showTab(tabId){
@@ -357,6 +405,83 @@ function showTab(tabId){
     document.getElementById(tabId)
         .classList.add("active");
 }
+
+/* ---------- RESET PASSWORD MODAL ---------- */
+
+let resetUserId = null;
+
+function openResetModal(userId, username){
+    resetUserId = userId;
+    document.getElementById("resetModalUsername").textContent = username;
+    document.getElementById("resetPasswordForm").reset();
+    hideResetMessage();
+    document.getElementById("resetModal").style.display = "flex";
+}
+
+function closeResetModal(){
+    document.getElementById("resetModal").style.display = "none";
+    resetUserId = null;
+}
+
+function showResetMessage(text, ok){
+    const box = document.getElementById("resetModalMessage");
+    box.textContent = text;
+    box.style.display = "block";
+    box.style.background = ok ? "#d1fae5" : "#fee2e2";
+    box.style.color = ok ? "#065f46" : "#991b1b";
+}
+
+function hideResetMessage(){
+    document.getElementById("resetModalMessage").style.display = "none";
+}
+
+document.getElementById("resetModal").addEventListener("click", function(e){
+    if (e.target === this) closeResetModal();
+});
+
+document.getElementById("resetPasswordForm").addEventListener("submit", async function(e){
+    e.preventDefault();
+
+    const newPassword = document.getElementById("newPassword").value;
+    const confirmPassword = document.getElementById("confirmPassword").value;
+
+    if (newPassword !== confirmPassword){
+        showResetMessage("Passwords do not match.", false);
+        return;
+    }
+
+    const btn = document.getElementById("resetSubmitBtn");
+    btn.disabled = true;
+    btn.textContent = "Resetting...";
+
+    const csrfToken = this.querySelector("[name=csrfmiddlewaretoken]").value;
+
+    const formData = new FormData();
+    formData.append("new_password", newPassword);
+    formData.append("confirm_password", confirmPassword);
+
+    try {
+        const resp = await fetch(`/api/users/reset-password/${resetUserId}/`, {
+            method: "POST",
+            headers: { "X-CSRFToken": csrfToken },
+            body: formData
+        });
+
+        const data = await resp.json();
+
+        if (resp.ok && data.success){
+            showResetMessage(data.message || "Password reset successfully.", true);
+            document.getElementById("resetPasswordForm").reset();
+        } else {
+            showResetMessage(data.error || "Failed to reset password.", false);
+        }
+    } catch (err){
+        showResetMessage("Network error. Please try again.", false);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Reset Password";
+    }
+});
 
 </script>
 

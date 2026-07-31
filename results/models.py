@@ -870,6 +870,8 @@ class AuditLog(models.Model):
     school = models.ForeignKey(School, on_delete=models.CASCADE, null=True)
 
     action = models.CharField(max_length=255)
+    action_type = models.CharField(max_length=50, null=True, blank=True)
+    action_details = models.CharField(max_length=255, null=True, blank=True)
     model_name = models.CharField(max_length=100)
     object_id = models.CharField(max_length=50, null=True, blank=True)
 
