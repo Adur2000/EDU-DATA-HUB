@@ -320,6 +320,17 @@ def add_student(request):
             # =====================================
             student.save()
 
+            # ✅ Audit Log
+            AuditLog.objects.create(
+                user=request.user,
+                school=student.school,
+                action="Added student",
+                action_type="create",
+                action_details=f"Added Student: {student.name} ({student.student_class})",
+                model_name="Student",
+                object_id=str(student.id),
+            )
+
             messages.success(
                 request,
                 f"Student {student.name} added successfully ✔"
@@ -404,6 +415,16 @@ def edit_student(request, student_id):
 def delete_student(request, student_id):
     student = get_object_or_404(Student, pk=student_id)
     if request.method == "POST":
+        # ✅ Audit Log (before delete so we still have the data)
+        AuditLog.objects.create(
+            user=request.user,
+            school=student.school,
+            action="Deleted student",
+            action_type="delete",
+            action_details=f"Deleted Student: {student.name} ({student.student_class})",
+            model_name="Student",
+            object_id=str(student.id),
+        )
         student.delete()
         return redirect("student_list")
     return render(request, "results/delete_student.html", {"student": student})
@@ -789,6 +810,17 @@ def add_teacher(request):
         if hasattr(form, "save_m2m"):
             form.save_m2m()
 
+        # ✅ Audit Log
+        AuditLog.objects.create(
+            user=request.user,
+            school=school,
+            action="Added teacher",
+            action_type="create",
+            action_details=f"Added Teacher: {teacher.name}",
+            model_name="Teacher",
+            object_id=str(teacher.id),
+        )
+
         return redirect("teacher_list")
 
     else:
@@ -835,6 +867,17 @@ def edit_teacher(request, id):
             teacher.assigned_class = teacher_class
             teacher.save()
 
+            # ✅ Audit Log
+            AuditLog.objects.create(
+                user=request.user,
+                school=school,
+                action="Edited teacher",
+                action_type="edit",
+                action_details=f"Edited Teacher: {teacher.name}",
+                model_name="Teacher",
+                object_id=str(teacher.id),
+            )
+
             return redirect("teacher_list")
 
     return render(request, "results/edit_teacher.html", {
@@ -848,6 +891,16 @@ def edit_teacher(request, id):
 def delete_teacher(request, teacher_id):
     teacher = get_object_or_404(Teacher, pk=teacher_id)
     if request.method == "POST":
+        # ✅ Audit Log (before delete so we still have the data)
+        AuditLog.objects.create(
+            user=request.user,
+            school=teacher.school,
+            action="Deleted teacher",
+            action_type="delete",
+            action_details=f"Deleted Teacher: {teacher.name}",
+            model_name="Teacher",
+            object_id=str(teacher.id),
+        )
         teacher.delete()
         return redirect("teacher_list")
     return render(request, "results/delete_teacher.html", {"teacher": teacher})
@@ -903,6 +956,18 @@ def add_exam(request):
 
             try:
                 exam.save()
+
+                # ✅ Audit Log
+                AuditLog.objects.create(
+                    user=request.user,
+                    school=school,
+                    action="Added exam",
+                    action_type="create",
+                    action_details=f"Added Exam: {exam.name} ({exam.year})",
+                    model_name="Exam",
+                    object_id=str(exam.id),
+                )
+
                 return redirect("exam_list")
 
             except IntegrityError:
@@ -947,6 +1012,17 @@ def edit_exam(request, exam_id):
 
             updated_exam.save()
 
+            # ✅ Audit Log
+            AuditLog.objects.create(
+                user=request.user,
+                school=school,
+                action="Edited exam",
+                action_type="edit",
+                action_details=f"Edited Exam: {updated_exam.name} ({updated_exam.year})",
+                model_name="Exam",
+                object_id=str(updated_exam.id),
+            )
+
             return redirect("exam_list")
 
     else:
@@ -970,6 +1046,16 @@ def delete_exam(request, exam_id):
     exam = get_object_or_404(Exam, pk=exam_id, school=school)
 
     if request.method == "POST":
+        # ✅ Audit Log (before delete so we still have the data)
+        AuditLog.objects.create(
+            user=request.user,
+            school=school,
+            action="Deleted exam",
+            action_type="delete",
+            action_details=f"Deleted Exam: {exam.name} ({exam.year})",
+            model_name="Exam",
+            object_id=str(exam.id),
+        )
         exam.delete()
         return redirect("exam_list")
 
@@ -1194,6 +1280,17 @@ def add_result(request):
         # =====================================
         result.save()
 
+        # ✅ Audit Log
+        AuditLog.objects.create(
+            user=request.user,
+            school=result.school,
+            action="Added result",
+            action_type="create",
+            action_details=f"Added Result: {result.student} - {result.subject} ({result.marks} marks)",
+            model_name="Result",
+            object_id=str(result.id),
+        )
+
         messages.success(
             request,
             "✅ Result added successfully."
@@ -1280,6 +1377,17 @@ def edit_result(request, result_id):
 
         result.save()
 
+        # ✅ Audit Log
+        AuditLog.objects.create(
+            user=request.user,
+            school=result.school,
+            action="Edited result",
+            action_type="edit",
+            action_details=f"Edited Result: {result.student} - {result.subject} ({result.marks} marks)",
+            model_name="Result",
+            object_id=str(result.id),
+        )
+
         messages.success(
             request,
             "✅ Result updated successfully."
@@ -1304,6 +1412,16 @@ def edit_result(request, result_id):
 def delete_result(request, result_id):
     result = get_object_or_404(Result, pk=result_id)
     if request.method == "POST":
+        # ✅ Audit Log (before delete so we still have the data)
+        AuditLog.objects.create(
+            user=request.user,
+            school=result.school,
+            action="Deleted result",
+            action_type="delete",
+            action_details=f"Deleted Result: {result.student} - {result.subject} ({result.marks} marks)",
+            model_name="Result",
+            object_id=str(result.id),
+        )
         result.delete()
         return redirect("result_list")
     return render(request, "results/delete_result.html", {"result": result})
@@ -3568,6 +3686,17 @@ def add_fee(request):
                     description=f"{category} payment ({term})",  # ✅ TERM ADDED
                     payment_method=payment_method
                 )
+
+            # ✅ Audit Log
+            AuditLog.objects.create(
+                user=request.user,
+                school=school,
+                action="Added fee payment",
+                action_type="create",
+                action_details=f"Added Fee: {student.name} - {category} {amount} ({payment_method}, {term})",
+                model_name="Fee",
+                object_id=str(fee.id),
+            )
 
             messages.success(request, "Payment recorded successfully!")
 

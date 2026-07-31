@@ -183,13 +183,17 @@ def log_action(
     action,
     instance,
     before=None,
-    after=None
+    after=None,
+    action_type=None,
+    action_details=None,
 ):
 
     AuditLog.objects.create(
         user=user,
         school=school,
         action=action,
+        action_type=action_type,
+        action_details=action_details,
         model_name=instance.__class__.__name__,
         object_id=str(instance.id),
         before=before,
