@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+    body {
+        background: linear-gradient(135deg, #ff6a00, #ee0979);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        font-family: 'Segoe UI', sans-serif;
+    }
+
+    .navbar {
+        background: linear-gradient(135deg, #6a11cb, #2575fc);
+        color: #fff;
+        padding: 1rem;
+        text-align: center;
+        font-weight: bold;
+        position: fixed;
+        top: 0; left: 0;
+        width: 100%;
+        z-index: 1000;
+    }
+    .navbar a { color: #fff; margin: 0 1rem; text-decoration: none; }
+    .navbar a:hover { text-decoration: underline; }
+
+    .confirm-wrapper {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding-top: 6rem;
+        padding-bottom: 2rem;
+    }
+
+    .confirm-card {
+        background: rgba(255,255,255,0.08);
+        backdrop-filter: blur(12px);
+        border-radius: 16px;
+        border: 1px solid rgba(255,255,255,0.2);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+        padding: 2.5rem 2rem;
+        color: #fff;
+        max-width: 560px;
+        width: 100%;
+        text-align: center;
+    }
+
+    .warn-icon {
+        font-size: 52pt;
+        line-height: 1;
+        margin-bottom: .5rem;
+    }
+
+    h2 {
+        font-weight: bold;
+        color: #ffdd00;
+        font-size: 20pt;
+        margin-bottom: 1rem;
+    }
+
+    .detail-box {
+        background: rgba(0,0,0,0.25);
+        border-radius: 10px;
+        padding: 1rem 1.25rem;
+        margin: 1.25rem 0;
+        border: 1px solid rgba(255,255,255,0.15);
+        text-align: left;
+        font-size: 11pt;
+        line-height: 1.7;
+    }
+    .detail-box strong { color: #ffdd00; }
+
+    .overwrite-count {
+        font-size: 26pt;
+        font-weight: 900;
+        color: #ff6a6a;
+    }
+
+    .overwrite-label {
+        font-size: 11pt;
+        color: rgba(255,255,255,0.75);
+        margin-bottom: 1.5rem;
+    }
+
+    .btn-row {
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        margin-top: 1.5rem;
+        flex-wrap: wrap;
+    }
+
+    .btn-proceed {
+        padding: .7rem 2rem;
+        border-radius: 8px;
+        border: none;
+        font-weight: bold;
+        font-size: 12pt;
+        background: linear-gradient(135deg, #ee0979, #ff6a00);
+        color: #fff;
+        cursor: pointer;
+        transition: opacity .2s;
+    }
+    .btn-proceed:hover { opacity: .85; }
+
+    .btn-cancel {
+        padding: .7rem 2rem;
+        border-radius: 8px;
+        font-weight: bold;
+        font-size: 12pt;
+        background: rgba(255,255,255,0.15);
+        color: #fff;
+        border: 1px solid rgba(255,255,255,0.35);
+        text-decoration: none;
+        transition: background .2s;
+        display: inline-block;
+    }
+    .btn-cancel:hover {
+        background: rgba(255,255,255,0.25);
+        color: #fff;
+        text-decoration: none;
+    }
+
+    @media (max-width: 480px) {
+        .confirm-card { padding: 1.5rem 1rem; }
+        h2 { font-size: 16pt; }
+    }
+</style>
+
+<div class="navbar">
+    <a href="{% url 'dashboard' %}">Dashboard</a> |
+    <a href="{% url 'upload_marks' %}">Upload Marks</a> |
+    <a href="{% url 'login' %}">Logout</a>
+</div>
+
+<div class="confirm-wrapper">
+    <div class="confirm-card">
+        <div class="warn-icon">⚠️</div>
+
+        <h2>Overwrite Existing Marks?</h2>
+
+        <div class="overwrite-count">{{ existing_count }}</div>
+        <div class="overwrite-label">
+            existing result record{{ existing_count|pluralize }} will be overwritten
+        </div>
+
+        <div class="detail-box">
+            <strong>Exam:</strong> {{ exam.name }}<br>
+            {% if exam.term %}<strong>Term:</strong> {{ exam.term }}<br>{% endif %}
+            <strong>Year:</strong> {{ exam.year }}<br>
+            <strong>Max Score:</strong> {{ exam.max_score }}
+        </div>
+
+        <p style="font-size:11pt; color:rgba(255,255,255,0.85); margin-bottom:0;">
+            This will permanently replace the marks already saved for this exam.
+            Are you sure you want to continue?
+        </p>
+
+        <div class="btn-row">
+            <!-- Confirm → POST with confirmed=yes (no file needed; bytes are in session) -->
+            <form method="post" action="{% url 'upload_marks' %}">
+                {% csrf_token %}
+                <input type="hidden" name="confirmed" value="yes">
+                <button type="submit" class="btn-proceed">✅ Yes, overwrite marks</button>
+            </form>
+
+            <!-- Cancel → go back to upload page (session data discarded on next upload) -->
+            <a href="{% url 'upload_marks' %}" class="btn-cancel">✕ Cancel, go back</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

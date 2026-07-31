@@ -11,6 +11,7 @@ from django.template.loader import render_to_string
 from xhtml2pdf import pisa
 from io import BytesIO
 import openpyxl
+import base64
 from .models import (
     Student,
     Attendance,
@@ -2455,16 +2456,29 @@ def upload_marks(request):
 
     if request.method == "POST":
 
-        file = request.FILES.get("marks_file")
-        exam_id = request.POST.get("exam_id", "").strip()
+        confirmed = request.POST.get("confirmed") == "yes"
 
-        if not file:
-            messages.error(request, "No file selected.")
-            return redirect("upload_marks")
+        if confirmed:
+            # ── Retrieve file bytes stored in session ──
+            stored = request.session.pop("pending_upload", None)
+            if not stored:
+                messages.error(request, "Session expired. Please upload the file again.")
+                return redirect("upload_marks")
+            file_bytes = base64.b64decode(stored["file_bytes"])
+            exam_id = stored["exam_id"]
+        else:
+            file = request.FILES.get("marks_file")
+            exam_id = request.POST.get("exam_id", "").strip()
 
-        if not exam_id:
-            messages.error(request, "Please select an exam before uploading.")
-            return redirect("upload_marks")
+            if not file:
+                messages.error(request, "No file selected.")
+                return redirect("upload_marks")
+
+            if not exam_id:
+                messages.error(request, "Please select an exam before uploading.")
+                return redirect("upload_marks")
+
+            file_bytes = file.read()
 
         # =====================================================
         # RESOLVE EXAM
@@ -2475,9 +2489,24 @@ def upload_marks(request):
             messages.error(request, "Selected exam is invalid or not active.")
             return redirect("upload_marks")
 
+        # =====================================================
+        # CONFIRMATION CHECK (first submission only)
+        # =====================================================
+        if not confirmed:
+            existing_count = Result.objects.filter(exam=exam).count()
+            if existing_count > 0:
+                request.session["pending_upload"] = {
+                    "file_bytes": base64.b64encode(file_bytes).decode("utf-8"),
+                    "exam_id": exam_id,
+                }
+                return render(request, "results/upload_marks_confirm.html", {
+                    "exam": exam,
+                    "existing_count": existing_count,
+                })
+
         try:
 
-            wb = openpyxl.load_workbook(file)
+            wb = openpyxl.load_workbook(io.BytesIO(file_bytes))
             ws = wb.active
 
             headers = [
