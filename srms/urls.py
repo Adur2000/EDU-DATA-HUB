@@ -22,6 +22,7 @@ urlpatterns = [
 
     # Feature modules (each module owns its own urls.py)
     path("modules/example/", include("modules.example.urls")),
+    path("modules/transport/", include("modules.transport.urls")),
     
     
 

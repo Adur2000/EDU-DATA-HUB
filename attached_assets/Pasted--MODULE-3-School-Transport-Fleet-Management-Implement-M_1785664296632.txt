@@ -1,0 +1,61 @@
+🚌 MODULE 3: School Transport & Fleet Management
+
+Implement Module 3: School Transport & Fleet Management System. This is a major pain point for Kenyan schools:
+
+1. Vehicle/Fleet Management
+- Tables: vehicles, drivers, routes, vehicle_maintenance
+- Vehicle fields: registration_number, model, capacity, fuel_type, insurance_expiry, inspection_date, assigned_route
+- Driver fields: name, license_number, license_expiry, contact, emergency_contact, assigned_vehicle
+- Document management: upload insurance, inspection certificates, driving licenses with expiry alerts
+- Insurance & compliance alerts: send notifications 30 days before expiry
+
+2. Route & Schedule Management
+- Routes table: route_name, start_location, end_location, distance, estimated_time
+- Schedule builder: morning pick-up, drop-off, and evening pick-up/drop-off times
+- Capacity management: ensure student count doesn't exceed vehicle capacity
+- Multiple trips: support for schools with multiple bus runs
+
+3. Real-Time GPS Tracking (Google Maps Integration)
+- Integrate Google Maps API for real-time tracking
+- Show all active buses on a live map
+- Display: current location, speed, route adherence, estimated time to next stop
+- Geofencing: define school boundaries and bus stops
+- Alert when bus enters/leaves geofenced area
+- Parent app: allow parents to see child's bus in real-time
+- Push notifications: "Bus is arriving in 5 minutes" to parents
+
+4. Student Boarding Management
+- Tables: boarding_records, bus_assignments, stop_assignments
+- Assign each student to: bus number, pick-up point, drop-off point, and seat number
+- Daily attendance: track who boarded in the morning and alighted in the evening
+- QR code scanning: students scan QR code when boarding/alighting for automated attendance
+- Substitute bus arrangements: handle when regular bus is unavailable
+- Emergency contact sync: update parents if bus is delayed or has breakdown
+
+5. Vehicle Maintenance & Fuel Management
+- Maintenance module: record service intervals (oil change, tire rotation, brake inspection)
+- Service schedule: set next service date based on kilometers or days
+- Maintenance log: date, type, cost, service provider, next due date
+- Fuel management: track fuel consumption (km per liter)
+- Fuel purchase records: amount, date, odometer reading, supplier
+- Alert system: notify when service is due, insurance expiring, or inspection pending
+- Cost analysis: cost per kilometer, fuel efficiency trends
+
+ 6. Safety & Compliance
+- Safety checklist: daily vehicle inspection report (tires, brakes, lights, horn, mirrors)
+- Accident/incident reporting: log incidents with photos, description, and actions taken
+- Insurance claims tracking: follow claim process
+- Student safety: attendance verification (ensure no student is left on bus)
+
+7. Parent & Driver Communication
+- Driver app: receive route updates, student absence notifications
+- Parent app: bus location tracking, delay notifications, arrival alerts
+- Announcement board: communicate route changes or disruptions
+- Two-way chat: parents can message driver/school transport coordinator (without sharing phone numbers)
+
+8. Dashboard & Reports for Module 3
+- Live dashboard: active buses, on-time percentage, maintenance alerts, driver status
+- Reports: daily route performance, fuel consumption trends, maintenance costs, driver performance
+- Analytics: identify frequently delayed buses, most efficient routes, fuel wastage
+
+Please implement with Google Maps API integration, real-time WebSocket for live tracking, and mobile-responsive design. Use the existing tech stack and ensure it works well on both web and mobile.

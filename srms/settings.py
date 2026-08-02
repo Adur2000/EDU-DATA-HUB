@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     'results.apps.ResultsConfig',  # your custom app
     # Feature modules (see docs/ARCHITECTURE.md)
     'modules.example.apps.ExampleConfig',
+    'modules.transport.apps.TransportConfig',
 ]
 
 MIDDLEWARE = [
