@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<style>
+  .visit-container { max-width: 900px; margin: 0 auto; padding: 18px; }
+  .card { background:#fff; border-radius:10px; padding:18px; box-shadow:0 2px 8px rgba(0,0,0,.07); margin-bottom:16px; }
+  body.dark-mode .card { background:#2a2a2a; }
+  .card-title { font-size:1rem; font-weight:700; color:#2575fc; margin-bottom:12px; }
+  .info-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:10px; }
+  .info-item label { font-size:.74rem; color:#888; display:block; }
+  .info-item span { font-size:.92rem; font-weight:600; }
+  .badge { display:inline-block; padding:3px 9px; border-radius:12px; font-size:.72rem; font-weight:600; }
+  .badge-danger  { background:#f8d7da; color:#721c24; }
+  .badge-warning { background:#fff3cd; color:#856404; }
+  .badge-success { background:#d1e7dd; color:#0f5132; }
+  .badge-info    { background:#cff4fc; color:#055160; }
+  .data-table { width:100%; border-collapse:collapse; font-size:.83rem; }
+  .data-table th { background:#f0f4ff; padding:8px 10px; text-align:left; font-weight:700; border-bottom:2px solid #dee2e6; }
+  .data-table td { padding:7px 10px; border-bottom:1px solid #f0f0f0; }
+  body.dark-mode .data-table th { background:#333; }
+  .btn { padding:7px 14px; border-radius:6px; border:none; cursor:pointer; font-size:.83rem; font-weight:600; }
+  .btn-primary { background:#2575fc; color:#fff; }
+  .btn-danger  { background:#dc3545; color:#fff; }
+  .btn-success { background:#28a745; color:#fff; }
+  .btn-sm { padding:4px 9px; font-size:.75rem; }
+  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:1000; align-items:center; justify-content:center; padding:20px; }
+  .modal-overlay.open { display:flex; }
+  .modal-box { background:#fff; border-radius:12px; padding:24px; width:100%; max-width:500px; max-height:90vh; overflow-y:auto; }
+  body.dark-mode .modal-box { background:#2a2a2a; color:#eee; }
+  .modal-title { font-size:1rem; font-weight:700; color:#2575fc; margin-bottom:14px; }
+  .form-group { margin-bottom:11px; }
+  .form-group label { font-size:.8rem; font-weight:600; color:#555; display:block; margin-bottom:3px; }
+  body.dark-mode .form-group label { color:#bbb; }
+  .form-control { width:100%; padding:7px 9px; border:1px solid #ced4da; border-radius:6px; font-size:.84rem; box-sizing:border-box; }
+  body.dark-mode .form-control { background:#333; color:#eee; border-color:#555; }
+  .urgency-non_urgent { color:#28a745; font-weight:700; }
+  .urgency-urgent     { color:#ffc107; font-weight:700; }
+  .urgency-emergency  { color:#dc3545; font-weight:800; font-size:1.1em; }
+</style>
+
+<div class="visit-container">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+    <div>
+      <h2 style="margin:0;color:#2575fc;">🏥 Clinic Visit Detail</h2>
+      <p style="margin:2px 0 0;font-size:.82rem;color:#888;">{{ visit.student.name }} · {{ visit.visit_datetime|date:"d F Y H:i" }}</p>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-primary btn-sm" onclick="openModal('editVisitModal')">✏️ Edit</button>
+      <form method="post" action="{% url 'module_health:visit_delete' visit.pk %}" onsubmit="return confirm('Delete this visit record?')">
+        {% csrf_token %}<button class="btn btn-danger btn-sm">🗑 Delete</button>
+      </form>
+      <a href="{% url 'module_health:dashboard' %}" class="btn btn-sm" style="background:#e9ecef;">← Dashboard</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📋 Visit Summary</div>
+    <div class="info-grid">
+      <div class="info-item"><label>Student</label><span>{{ visit.student.name }}</span></div>
+      <div class="info-item"><label>Class</label><span>{{ visit.student.student_class }}</span></div>
+      <div class="info-item"><label>Date / Time</label><span>{{ visit.visit_datetime|date:"d M Y H:i" }}</span></div>
+      <div class="info-item">
+        <label>Urgency</label>
+        <span class="urgency-{{ visit.urgency }}">{{ visit.get_urgency_display }}</span>
+      </div>
+      <div class="info-item"><label>Temperature</label><span>{% if visit.temperature_celsius %}{{ visit.temperature_celsius }} °C{% else %}—{% endif %}</span></div>
+      <div class="info-item"><label>Pulse</label><span>{% if visit.pulse_bpm %}{{ visit.pulse_bpm }} bpm{% else %}—{% endif %}</span></div>
+      <div class="info-item"><label>Blood Pressure</label><span>{{ visit.blood_pressure|default:"—" }}</span></div>
+      <div class="info-item"><label>Attending Staff</label><span>{{ visit.attending_staff.get_full_name|default:"—" }}</span></div>
+      <div class="info-item">
+        <label>Parent Notified</label>
+        <span>{% if visit.parent_notified %}<span class="badge badge-success">Yes</span>{% else %}<span class="badge badge-warning">No</span>{% endif %}</span>
+      </div>
+      <div class="info-item">
+        <label>Follow-up</label>
+        <span>
+          {% if visit.follow_up_date %}
+            {{ visit.follow_up_date }}
+            {% if visit.follow_up_done %}<span class="badge badge-success">Done</span>{% else %}<span class="badge badge-warning">Pending</span>{% endif %}
+          {% else %}—{% endif %}
+        </span>
+      </div>
+    </div>
+
+    {% if visit.symptoms %}
+    <div style="margin-top:12px;"><strong style="font-size:.82rem;color:#888;">SYMPTOMS</strong>
+      <p style="margin:4px 0;padding:10px;background:#f8f9fa;border-radius:6px;font-size:.85rem;">{{ visit.symptoms }}</p>
+    </div>{% endif %}
+    {% if visit.diagnosis %}
+    <div style="margin-top:10px;"><strong style="font-size:.82rem;color:#888;">DIAGNOSIS</strong>
+      <p style="margin:4px 0;padding:10px;background:#f0f4ff;border-radius:6px;font-size:.85rem;">{{ visit.diagnosis }}</p>
+    </div>{% endif %}
+    {% if visit.treatment_given %}
+    <div style="margin-top:10px;"><strong style="font-size:.82rem;color:#888;">TREATMENT</strong>
+      <p style="margin:4px 0;padding:10px;background:#d1e7dd;border-radius:6px;font-size:.85rem;">{{ visit.treatment_given }}</p>
+    </div>{% endif %}
+    {% if visit.doctor_notes %}
+    <div style="margin-top:10px;"><strong style="font-size:.82rem;color:#888;">DOCTOR NOTES</strong>
+      <p style="margin:4px 0;padding:10px;background:#fff3cd;border-radius:6px;font-size:.85rem;">{{ visit.doctor_notes }}</p>
+    </div>{% endif %}
+  </div>
+
+  <!-- Prescriptions -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div class="card-title" style="margin:0;">💊 Prescriptions ({{ prescriptions.count }})</div>
+      <button class="btn btn-success btn-sm" onclick="openModal('addPrescriptionModal')">➕ Add</button>
+    </div>
+    {% if prescriptions %}
+    <table class="data-table">
+      <thead><tr><th>Medication</th><th>Dosage</th><th>Frequency</th><th>Duration</th><th>Notes</th></tr></thead>
+      <tbody>
+        {% for p in prescriptions %}
+        <tr>
+          <td><strong>{{ p.medication_name }}</strong></td>
+          <td>{{ p.dosage|default:"—" }}</td>
+          <td>{{ p.frequency|default:"—" }}</td>
+          <td>{% if p.duration_days %}{{ p.duration_days }} days{% else %}—{% endif %}</td>
+          <td>{{ p.notes|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p style="color:#888;font-size:.85rem;">No prescriptions for this visit.</p>{% endif %}
+  </div>
+
+  {% if visit.student.health_passport %}
+  <div style="text-align:center;margin-top:10px;">
+    <a href="{% url 'module_health:passport_detail' visit.student.health_passport.pk %}" class="btn btn-primary">View Full Health Passport</a>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Edit Visit Modal -->
+<div class="modal-overlay" id="editVisitModal">
+  <div class="modal-box">
+    <div class="modal-title">✏️ Edit Visit Record</div>
+    <form method="post" action="{% url 'module_health:visit_edit' visit.pk %}">
+      {% csrf_token %}
+      <div class="form-group"><label>Urgency</label>
+        <select name="urgency" class="form-control">
+          <option value="non_urgent" {% if visit.urgency == 'non_urgent' %}selected{% endif %}>Non-Urgent</option>
+          <option value="urgent" {% if visit.urgency == 'urgent' %}selected{% endif %}>Urgent</option>
+          <option value="emergency" {% if visit.urgency == 'emergency' %}selected{% endif %}>Emergency</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Diagnosis</label><textarea name="diagnosis" class="form-control" rows="2">{{ visit.diagnosis }}</textarea></div>
+      <div class="form-group"><label>Treatment Given</label><textarea name="treatment_given" class="form-control" rows="2">{{ visit.treatment_given }}</textarea></div>
+      <div class="form-group"><label>Doctor Notes</label><textarea name="doctor_notes" class="form-control" rows="2">{{ visit.doctor_notes }}</textarea></div>
+      <div class="form-group"><label>Follow-up Date</label><input type="date" name="follow_up_date" class="form-control" value="{{ visit.follow_up_date|default:'' }}"></div>
+      <div class="form-group">
+        <label><input type="checkbox" name="follow_up_done" {% if visit.follow_up_done %}checked{% endif %}> Follow-up completed</label>
+      </div>
+      <div class="form-group">
+        <label><input type="checkbox" name="parent_notified" {% if visit.parent_notified %}checked{% endif %}> Parent notified</label>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('editVisitModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Prescription Modal -->
+<div class="modal-overlay" id="addPrescriptionModal">
+  <div class="modal-box">
+    <div class="modal-title">💊 Add Prescription</div>
+    <form method="post" action="{% url 'module_health:prescription_add' visit.pk %}">
+      {% csrf_token %}
+      <div class="form-group"><label>Medication Name *</label><input type="text" name="medication_name" class="form-control" required></div>
+      <div class="form-group"><label>Dosage (e.g. 500mg)</label><input type="text" name="dosage" class="form-control"></div>
+      <div class="form-group"><label>Frequency (e.g. Twice daily)</label><input type="text" name="frequency" class="form-control"></div>
+      <div class="form-group"><label>Duration (days)</label><input type="number" name="duration_days" class="form-control" min="1"></div>
+      <div class="form-group"><label>Notes</label><textarea name="notes" class="form-control" rows="2"></textarea></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addPrescriptionModal')">Cancel</button>
+        <button type="submit" class="btn btn-success">Add Prescription</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openModal(id) { document.getElementById(id).classList.add("open"); }
+  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+  document.querySelectorAll(".modal-overlay").forEach(o => {
+    o.addEventListener("click", e => { if (e.target === o) o.classList.remove("open"); });
+  });
+</script>
+{% endblock %}

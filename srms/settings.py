@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     # Feature modules (see docs/ARCHITECTURE.md)
     'modules.example.apps.ExampleConfig',
     'modules.transport.apps.TransportConfig',
+    'modules.health.apps.HealthConfig',
 ]
 
 MIDDLEWARE = [
