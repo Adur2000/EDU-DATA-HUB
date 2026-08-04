@@ -56,4 +56,7 @@ urlpatterns = [
 
     path("anonymous/report/add/", views.anonymous_report_add, name="anonymous_report_add"),
     path("anonymous/report/<int:pk>/review/", views.anonymous_report_review, name="anonymous_report_review"),
+
+    # ── PDF Export ────────────────────────────────────────────────────────
+    path("passport/<int:pk>/pdf/", views.passport_pdf, name="passport_pdf"),
 ]

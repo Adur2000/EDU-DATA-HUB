@@ -1,0 +1,63 @@
+MODULE 5: Advanced Communication System
+Implement Module 5: Advanced Two-Way Communication System:
+
+1. Integrated In-App Messaging
+- Tables: conversations, messages, message_attachments, message_read_status
+- Messaging features:
+  - Individual chat: teacher↔parent, teacher↔admin, admin↔parent, student↔counselor
+  - Group chats: Class parent group, Department group, Staff group
+  - Broadcast: send announcements to all parents, all staff, specific class
+  - Message types: text, images, documents, voice notes
+  - Read receipts: see who has read messages
+  - Typing indicators: show when someone is typing
+  - Message search: search across all conversations
+  - Message pinning: pin important messages to top
+  - Auto-responses: set away messages or frequently asked question responses
+- Privacy: no sharing of personal phone numbers
+- WebSocket-based real-time messaging
+
+2. Automated Smart Alerts & Triggers (Configurable Workflows)
+- Tables: alert_triggers, alert_configurations, alert_logs
+- Academic triggers:
+  - Student scores below 40% in consecutive tests → auto-schedule parent meeting
+  - Student improves >20% in subject → send congratulatory SMS
+  - Class average drops significantly → alert HOD
+  - Upcoming exams → send revision reminders to students
+- Attendance triggers:
+  - Student absent 3 consecutive days → send alert to parents + counselor
+  - Late arrival pattern → notify parent
+- Financial triggers:
+  - Fee arrears >30 days → auto-send reminder with late fee
+  - Fee payment → auto-send receipt via SMS/Email
+  - Arrears >60 days → escalate to principal
+- Health triggers:
+  - Student visits clinic → auto-notify parent with update
+  - Medication given → parent notification
+  - Emergency visit → immediate call + SMS alert
+- Behavior triggers:
+  - Student gets 3 demerits → auto-meeting with parent
+  - Student gets 5 merits → recognition notification
+- Custom triggers: admins can create custom rules
+- Trigger actions: SMS, Email, In-app notification, Push notification, Webhook
+- Trigger scheduling: immediate, daily digest, weekly report
+
+3. Notification Management
+- Centralized notification system
+- Delivery channels: SMS (via Africa's Talking), Email, Push (Firebase), In-app
+- Template system: pre-designed SMS/email templates
+- Notification preferences: users can choose preferred channels (SMS/Email/Push)
+- Digests: daily/weekly summaries instead of individual notifications
+- Unsubscribe: parents can opt-out of non-critical notifications
+
+4. Communication Analytics
+- Dashboard: messages sent, open rates, response rates
+- Best time to communicate: analytics on when parents/teachers respond fastest
+- Parent engagement scores: who's active vs. passive
+- Survey integration: send pulse surveys to parents (Net Promoter Score)
+
+5. WhatsApp Integration (Optional)
+- Use Twilio or API to integrate WhatsApp Business API
+- Send notifications and receive replies via WhatsApp
+- Automated WhatsApp messages: fee reminders, report cards, attendance alerts
+
+Please implement using WebSocket for real-time messaging, Firebase Cloud Messaging for push notifications, and Africa's Talking or similar for SMS. Ensure messages are secure and stored with appropriate retention policies.

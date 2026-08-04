@@ -5,8 +5,16 @@ Function-based, school-scoped, gated with @login_required + @subscription_requir
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.shortcuts import render, get_object_or_404, redirect
+from django.http import HttpResponse
+from django.template.loader import get_template
 from django.utils import timezone
 from django.db.models import Count, Q, Avg
+
+try:
+    from xhtml2pdf import pisa
+    PISA_AVAILABLE = True
+except ImportError:
+    PISA_AVAILABLE = False
 
 from results.decorators import subscription_required
 from results.models import School, Student, User
@@ -570,6 +578,46 @@ def appointment_delete(request, pk):
 
 
 # ─── ANONYMOUS REPORTS ────────────────────────────────────────────────────────
+
+# ─── PDF EXPORT ──────────────────────────────────────────────────────────────
+
+@login_required
+@subscription_required
+def passport_pdf(request, pk):
+    passport = get_object_or_404(HealthPassport, pk=pk)
+    visits = ClinicVisit.objects.filter(student=passport.student).order_by("-visit_datetime")[:10]
+    from .models import Prescription
+    recent_prescriptions = Prescription.objects.filter(
+        visit__student=passport.student
+    ).select_related("visit").order_by("-visit__visit_datetime")[:10]
+
+    context = {
+        "passport": passport,
+        "allergies": passport.allergies.all(),
+        "conditions": passport.chronic_conditions.all(),
+        "immunizations": passport.immunizations.all(),
+        "growth_metrics": passport.growth_metrics.all(),
+        "visits": visits,
+        "recent_prescriptions": recent_prescriptions,
+        "generated_date": timezone.now().strftime("%d %B %Y %H:%M"),
+    }
+
+    template = get_template("health/passport_pdf.html")
+    html = template.render(context, request)
+
+    response = HttpResponse(content_type="application/pdf")
+    filename = f"health_passport_{passport.student.student_id}.pdf"
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+
+    if PISA_AVAILABLE:
+        pisa_status = pisa.CreatePDF(html, dest=response, encoding="UTF-8")
+        if pisa_status.err:
+            return HttpResponse("Error generating PDF. Please try again.", status=500)
+        return response
+
+    # Fallback: return HTML if pisa unavailable
+    return HttpResponse(html, content_type="text/html")
+
 
 @login_required
 def anonymous_report_add(request):
