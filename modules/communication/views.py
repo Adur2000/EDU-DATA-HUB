@@ -46,15 +46,18 @@ def dashboard(request):
     if school:
         all_conversations = Conversation.objects.filter(school=school, is_active=True)
         triggers = AlertTrigger.objects.filter(school=school)
-        alert_logs = AlertLog.objects.filter(school=school).order_by("-sent_at")[:50]
+        alert_logs_qs = AlertLog.objects.filter(school=school)
         notifications = Notification.objects.filter(school=school, user=user).order_by("-created_at")[:30]
         school_users = User.objects.filter(school=school).exclude(pk=user.pk)
     else:
         all_conversations = Conversation.objects.filter(is_active=True)
         triggers = AlertTrigger.objects.all()
-        alert_logs = AlertLog.objects.all().order_by("-sent_at")[:50]
+        alert_logs_qs = AlertLog.objects.all()
         notifications = Notification.objects.filter(user=user).order_by("-created_at")[:30]
         school_users = User.objects.exclude(pk=user.pk)
+
+    # Slice alert_logs AFTER computing derived counts (sliced querysets can't be filtered)
+    alert_logs = alert_logs_qs.order_by("-sent_at")[:50]
 
     # My conversations
     my_memberships = ConversationMember.objects.filter(
@@ -66,12 +69,12 @@ def dashboard(request):
     if school:
         unread_count = Notification.objects.filter(user=user, school=school, is_read=False).count()
 
-    # KPIs
+    # KPIs — use the unsliced queryset for any further filtering
     total_messages = Message.objects.filter(
         conversation__in=all_conversations, is_deleted=False
     ).count()
     active_triggers = triggers.filter(is_active=True).count()
-    alerts_sent_today = alert_logs.filter(sent_at__date=timezone.now().date()).count()
+    alerts_sent_today = alert_logs_qs.filter(sent_at__date=timezone.now().date()).count()
     broadcasts = all_conversations.filter(conversation_type="broadcast").count()
 
     # Notification preferences
