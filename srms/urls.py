@@ -24,6 +24,8 @@ urlpatterns = [
     path("modules/example/", include("modules.example.urls")),
     path("modules/transport/", include("modules.transport.urls")),
     path("modules/health/", include("modules.health.urls")),
+    path("modules/communication/", include("modules.communication.urls")),
+    path("modules/erp/", include("modules.erp.urls")),
     
     
 
