@@ -147,6 +147,8 @@
     <a href="{% url 'tuition_admin_room' %}" {% if section == 'admin'      %}class="active"{% endif %}><i class="bi bi-shield-lock"></i><span>Admin Room</span></a>
     <a href="{% url 'tuition_analytics' %}"  {% if section == 'analytics'  %}class="active"{% endif %}><i class="bi bi-bar-chart-line"></i><span>Data Analytics</span></a>
     <div class="tr-divider"></div>
+    <a href="{% url 'module_library:dashboard' %}"><i class="bi bi-journal-bookmark"></i><span>Library Management</span></a>
+    <a href="{% url 'module_library:kiosk' %}"><i class="bi bi-qr-code-scan"></i><span>Student Library Kiosk</span></a>
   </nav>
 
   <div class="tr-sidebar-footer">

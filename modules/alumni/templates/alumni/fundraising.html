@@ -57,11 +57,19 @@
               <td class="muted-sm">{{ d.receipt_number|default:"—" }}</td>
               <td>
                 {% if d.status == 'pending' %}
-                  <form method="post" action="{% url 'module_alumni:donation_confirm' d.id %}" style="display:inline-flex;gap:4px">
-                    {% csrf_token %}
-                    <input name="transaction_code" placeholder="M-Pesa code" style="width:110px;padding:5px;border:1px solid #d5dbe5;border-radius:5px;font-size:.75rem">
-                    <button class="alum-btn success" type="submit" style="padding:5px 9px">Confirm</button>
-                  </form>
+                  {% if d.checkout_request_id %}
+                    <form method="post" action="{% url 'module_alumni:donation_check' d.id %}" style="display:inline">
+                      {% csrf_token %}
+                      <button class="alum-btn secondary" type="submit" style="padding:5px 9px">Check M-Pesa</button>
+                    </form>
+                    {% if d.phone %}<div class="muted-sm">STK sent to {{ d.phone }}</div>{% endif %}
+                  {% else %}
+                    <form method="post" action="{% url 'module_alumni:donation_confirm' d.id %}" style="display:inline-flex;gap:4px">
+                      {% csrf_token %}
+                      <input name="transaction_code" placeholder="M-Pesa code" style="width:110px;padding:5px;border:1px solid #d5dbe5;border-radius:5px;font-size:.75rem">
+                      <button class="alum-btn success" type="submit" style="padding:5px 9px">Confirm</button>
+                    </form>
+                  {% endif %}
                 {% elif d.status == 'paid' %}
                   <a class="alum-btn ghost" href="{% url 'module_alumni:receipt_pdf' d.id %}" style="padding:4px 9px;font-size:.75rem">Receipt PDF</a>
                 {% endif %}
@@ -130,6 +138,7 @@
       </div>
       <div><label>Amount (KES) *</label><input type="number" name="amount" min="1" step="0.01" required placeholder="e.g. 5000"></div>
       <div><label>Type</label><select name="donation_type"><option value="one_time">One-time</option><option value="monthly">Monthly</option><option value="annual">Annual pledge</option></select></div>
+      <div><label>M-Pesa phone *</label><input name="phone" required placeholder="07XXXXXXXX or 2547XXXXXXXX"></div>
       <div><label>Donor name</label><input name="donor_name" placeholder="If guest donor"></div>
       <div><label>Donor email</label><input type="email" name="donor_email" placeholder="For the thank-you &amp; receipt"></div>
       <div><label><input type="checkbox" name="is_anonymous"> Donate anonymously</label></div>

@@ -1,4 +1,7 @@
+import json
+import os
 from datetime import date
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -155,3 +158,81 @@ class AlumniModuleTests(TestCase):
         self.assertEqual(count, 1)
         self.assertIsNotNone(newsletter.sent_at)
         self.assertEqual(newsletter.recipients.filter(alumni=alumni).count(), 1)
+
+    # ---------------- M-Pesa Daraja (mocked) ----------------
+    MPESA_ENV = {
+        "MPESA_CONSUMER_KEY": "ck", "MPESA_CONSUMER_SECRET": "cs",
+        "MPESA_BUSINESS_SHORT_CODE": "174379", "MPESA_PASSKEY": "pk",
+    }
+
+    def _donation(self):
+        alumni = self._alumni()
+        return Donation.objects.create(school=self.school, alumni=alumni, amount=5000,
+                                       phone="0712345678", status="pending")
+
+    def test_stk_push_sent_when_configured(self):
+        from .services import process_mpesa_stk_push
+        donation = self._donation()
+        with patch.dict(os.environ, self.MPESA_ENV), \
+             patch("modules.alumni.services.requests.get") as mock_get, \
+             patch("modules.alumni.services.requests.post") as mock_post:
+            mock_get.return_value.json.return_value = {"access_token": "tok123", "expires_in": 3600}
+            mock_post.return_value.json.return_value = {
+                "ResponseCode": "0", "CheckoutRequestID": "ws_CO_12345",
+                "MerchantRequestID": "7909-1"}
+            success, _msg = process_mpesa_stk_push(donation, callback_url="https://x.test/cb/")
+        self.assertTrue(success)
+        donation.refresh_from_db()
+        self.assertEqual(donation.checkout_request_id, "ws_CO_12345")
+        # The STK payload must use the normalized 254 phone number
+        payload = mock_post.call_args.kwargs["json"]
+        self.assertEqual(payload["PartyA"], "254712345678")
+        self.assertIn("stkpush/v1/processrequest", mock_post.call_args.args[0])
+
+    def test_stk_push_stays_pending_without_phone(self):
+        from .services import process_mpesa_stk_push
+        donation = Donation.objects.create(school=self.school, amount=5000, status="pending", phone="")
+        with patch.dict(os.environ, self.MPESA_ENV):
+            success, msg = process_mpesa_stk_push(donation)
+        self.assertFalse(success)
+        self.assertIn("phone number", msg.lower())
+        donation.refresh_from_db()
+        self.assertEqual(donation.status, "pending")
+
+    def test_stk_status_query_confirms_payment(self):
+        from .services import query_stk_status
+        donation = self._donation()
+        donation.checkout_request_id = "ws_CO_12345"
+        donation.save()
+        with patch.dict(os.environ, self.MPESA_ENV), \
+             patch("modules.alumni.services.requests.get") as mock_get, \
+             patch("modules.alumni.services.requests.post") as mock_post:
+            mock_get.return_value.json.return_value = {"access_token": "tok123", "expires_in": 3600}
+            mock_post.return_value.json.return_value = {"ResultCode": "0", "ResultDesc": "ok"}
+            success, _msg = query_stk_status(donation)
+        self.assertTrue(success)
+        donation.refresh_from_db()
+        self.assertEqual(donation.status, "paid")
+        self.assertTrue(donation.receipt_number.startswith("ALM-"))
+
+    def test_callback_marks_donation_paid(self):
+        donation = self._donation()
+        donation.checkout_request_id = "ws_CO_CALLBACK"
+        donation.save()
+        payload = {
+            "Body": {"stkCallback": {
+                "MerchantRequestID": "7909-1", "CheckoutRequestID": "ws_CO_CALLBACK",
+                "ResultCode": 0, "ResultDesc": "The service request is processed successfully.",
+                "CallbackMetadata": {"Item": [
+                    {"Name": "Amount", "Value": 5000},
+                    {"Name": "MpesaReceiptNumber", "Value": "QK4A1B2C3D"},
+                ]},
+            }}
+        }
+        resp = self.client.post(reverse("module_alumni:mpesa_callback"),
+                                data=json.dumps(payload), content_type="application/json")
+        self.assertEqual(resp.status_code, 200)
+        donation.refresh_from_db()
+        self.assertEqual(donation.status, "paid")
+        self.assertEqual(donation.transaction_code, "QK4A1B2C3D")
+        self.assertTrue(donation.receipt_number.startswith("ALM-"))

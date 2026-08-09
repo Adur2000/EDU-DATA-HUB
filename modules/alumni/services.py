@@ -128,32 +128,192 @@ def record_donation(donation):
            f"{donation.campaign.title if donation.campaign else 'the general fund'}.")
 
 
-def process_mpesa_stk_push(donation):
-    """Attempt a real M-Pesa STK push via the configured gateway.
+# =========================================================
+# M-PESA — Safaricom Daraja (Lipa na M-Pesa Online / STK Push)
+# =========================================================
+import base64
+import time
 
-    Uses the Safaricom Daraja credentials when MPESA_* env vars are present;
-    otherwise (or on failure) leaves the donation 'pending' so it can be
-    confirmed manually against the school's M-Pesa paybill statement.
-    Returns a (success: bool, message: str) tuple.
-    """
+import requests
+
+MPESA_BASES = {
+    "sandbox": "https://sandbox.safaricom.co.ke",
+    "production": "https://api.safaricom.co.ke",
+}
+_token_cache = {"token": None, "expires_at": 0}
+
+
+def _mpesa_env():
+    return os.environ.get("MPESA_ENV", "sandbox").lower()
+
+
+def _mpesa_base():
+    return MPESA_BASES.get(_mpesa_env(), MPESA_BASES["sandbox"])
+
+
+def _mpesa_shortcode():
+    return os.environ.get("MPESA_BUSINESS_SHORT_CODE") or os.environ.get("MPESA_LIPA_NA_MPESA_SHORT_CODE") or ""
+
+
+def _normalize_phone(phone):
+    phone = (phone or "").strip().replace(" ", "").replace("-", "")
+    if phone.startswith("+"):
+        phone = phone[1:]
+    if phone.startswith("0"):
+        phone = "254" + phone[1:]
+    return phone
+
+
+def _daraja_token():
+    """OAuth client-credentials token, cached and refreshed ~5 min early."""
+    now = time.time()
+    if _token_cache["token"] and now < _token_cache["expires_at"]:
+        return _token_cache["token"]
     consumer_key = os.environ.get("MPESA_CONSUMER_KEY")
     consumer_secret = os.environ.get("MPESA_CONSUMER_SECRET")
-    short_code = os.environ.get("MPESA_BUSINESS_SHORT_CODE") or os.environ.get("MPESA_LIPA_NA_MPESA_SHORT_CODE")
-    passkey = os.environ.get("MPESA_PASSKEY")
-    phone = donation.donor_name  # placeholder — see note below
+    if not (consumer_key and consumer_secret):
+        return None
+    creds = base64.b64encode(f"{consumer_key}:{consumer_secret}".encode()).decode()
+    resp = requests.get(
+        f"{_mpesa_base()}/oauth/v1/generate?grant_type=client_credentials",
+        headers={"Authorization": f"Basic {creds}"},
+        timeout=15,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    _token_cache["token"] = data.get("access_token")
+    _token_cache["expires_at"] = now + max(0, int(data.get("expires_in", 3600)) - 300)
+    return _token_cache["token"]
 
-    if not (consumer_key and consumer_secret and short_code and passkey):
+
+def _stk_password(shortcode):
+    ts = timezone.now().strftime("%Y%m%d%H%M%S")
+    raw = f"{shortcode}{os.environ.get('MPESA_PASSKEY', '')}{ts}"
+    return base64.b64encode(raw.encode()).decode(), ts
+
+
+def process_mpesa_stk_push(donation, callback_url=""):
+    """Initiate a real Lipa na M-Pesa STK push to the donor's phone.
+
+    Requires MPESA_CONSUMER_KEY, MPESA_CONSUMER_SECRET, MPESA_BUSINESS_SHORT_CODE
+    (or MPESA_LIPA_NA_MPESA_SHORT_CODE) and MPESA_PASSKEY; MPESA_ENV controls the
+    endpoint (sandbox default, production for live money). Without keys the
+    donation stays 'pending' for manual confirmation against the paybill.
+    Returns a (success: bool, message: str) tuple.
+    """
+    shortcode = _mpesa_shortcode()
+    if not (os.environ.get("MPESA_CONSUMER_KEY") and os.environ.get("MPESA_CONSUMER_SECRET")
+            and shortcode and os.environ.get("MPESA_PASSKEY")):
         return False, "M-Pesa credentials not configured — donation recorded as pending."
 
+    phone = _normalize_phone(donation.phone or (donation.alumni.phone if donation.alumni else ""))
+    if len(phone) != 12 or not phone.startswith("254"):
+        return False, "A valid M-Pesa phone number is required for the STK push — donation recorded as pending."
+    if float(donation.amount) < 1:
+        return False, "M-Pesa requires a minimum amount of KES 1 — donation recorded as pending."
+
     try:
-        import requests  # noqa: F401  (deliberately light-weight integration point)
-        # Real Daraja integration belongs here (token endpoint + STK push).
-        # Kept as a guarded stub so the module works without keys and activates
-        # the moment MPESA_* environment variables are supplied.
-        return False, "STK push not yet connected — donation recorded as pending."
+        token = _daraja_token()
+        if not token:
+            return False, "Could not authenticate with Daraja — donation recorded as pending."
+        password, timestamp = _stk_password(shortcode)
+        amount = int(round(float(donation.amount)))
+        payload = {
+            "BusinessShortCode": shortcode,
+            "Password": password,
+            "Timestamp": timestamp,
+            "TransactionType": "CustomerPayBillOnline",
+            "Amount": str(amount),
+            "PartyA": phone,
+            "PartyB": shortcode,
+            "PhoneNumber": phone,
+            "CallBackURL": callback_url or f"{_mpesa_base()}/callback",
+            "AccountReference": donation.receipt_number or f"DON-{donation.id}",
+            "TransactionDesc": (donation.campaign.title if donation.campaign else "School donation")[:13],
+        }
+        resp = requests.post(
+            f"{_mpesa_base()}/mpesa/stkpush/v1/processrequest",
+            json=payload,
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=20,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        if data.get("ResponseCode") == "0":
+            donation.checkout_request_id = data.get("CheckoutRequestID", "")
+            donation.merchant_request_id = data.get("MerchantRequestID", "")
+            donation.save(update_fields=["checkout_request_id", "merchant_request_id"])
+            return True, "STK push sent — the donor must enter their M-Pesa PIN on their phone, then confirm the payment below."
+        return False, f"M-Pesa rejected the request ({data.get('ResponseDescription', 'unknown error')}) — donation recorded as pending."
     except Exception as exc:  # pragma: no cover
         logger.warning("M-Pesa STK push failed: %s", exc)
         return False, "M-Pesa STK push failed — donation recorded as pending."
+
+
+def query_stk_status(donation):
+    """Poll Daraja for the STK push result and auto-confirm paid donations."""
+    if not donation.checkout_request_id:
+        return False, "This donation has no active STK push to check."
+    try:
+        token = _daraja_token()
+        if not token:
+            return False, "Could not authenticate with Daraja."
+        password, timestamp = _stk_password(_mpesa_shortcode())
+        resp = requests.post(
+            f"{_mpesa_base()}/mpesa/stkpushquery/v1/query",
+            json={
+                "BusinessShortCode": _mpesa_shortcode(),
+                "Password": password,
+                "Timestamp": timestamp,
+                "CheckoutRequestID": donation.checkout_request_id,
+            },
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=20,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        code = str(data.get("ResultCode", ""))
+        if code == "0":
+            donation.transaction_code = f"STK-{donation.checkout_request_id[:14]}"
+            donation.status = "paid"
+            donation.save()
+            record_donation(donation)
+            return True, f"Payment confirmed! Receipt {donation.receipt_number} issued."
+        if code in ("1032", "1037", "1031"):
+            return False, f"M-Pesa: {data.get('ResultDesc', 'payment not completed')} — the donor can try again."
+        return False, data.get("ResultDesc", f"M-Pesa returned code {code}.")
+    except Exception as exc:  # pragma: no cover
+        logger.warning("M-Pesa status query failed: %s", exc)
+        return False, "Could not check the payment status with M-Pesa — try again shortly."
+
+
+def handle_stk_callback(payload):
+    """Process the Daraja STK callback and mark the donation paid on success.
+
+    Returns (donation or None, mpesa_receipt_number).
+    """
+    try:
+        from .models import Donation
+        cb = (payload.get("Body") or {}).get("stkCallback") or {}
+        checkout_id = cb.get("CheckoutRequestID", "")
+        if not checkout_id:
+            return None, ""
+        donation = Donation.objects.filter(checkout_request_id=checkout_id).first()
+        if not donation or donation.status == "paid":
+            return donation, ""
+        if cb.get("ResultCode") == 0:
+            receipt = ""
+            for item in (cb.get("CallbackMetadata") or {}).get("Item") or []:
+                if item.get("Name") == "MpesaReceiptNumber":
+                    receipt = item.get("Value", "")
+            donation.transaction_code = receipt
+            donation.status = "paid"
+            donation.save()
+            record_donation(donation)
+            return donation, receipt
+    except Exception as exc:  # pragma: no cover
+        logger.warning("M-Pesa callback handling failed: %s", exc)
+    return None, ""
 
 
 # =========================================================

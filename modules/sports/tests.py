@@ -218,10 +218,11 @@ class SportsModuleTests(TestCase):
         # Reports page has the same scoping path
         self.assertEqual(self.client.get(reverse("module_sports:reports")).status_code, 200)
 
-    # ---------------- Unified school events calendar -------------
-    def test_calendar_shows_matches_and_club_meetings(self):
-        """The central calendar must surface sports matches, club meetings and
-        holiday events alongside CoCurricularEvents — one shared calendar."""
+    # ---------------- School events calendar -------------
+    def test_calendar_shows_events_only(self):
+        """The School Events Calendar shows only calendar events (incl. holidays).
+        Sports matches, club meetings, teams etc. stay in the Sports & Clubs
+        module and must NOT appear on the calendar grid."""
         team = self._team()
         Match.objects.create(school=self.school, team=team, opponent="Rivals",
                              date=timezone.localdate())
@@ -231,10 +232,12 @@ class SportsModuleTests(TestCase):
                                          category="holiday", start_date=timezone.localdate())
         resp = self.client.get(reverse("module_sports:events"))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "Rivals")
-        self.assertContains(resp, "Debate meeting")
+        # Calendar events (incl. holidays) are shown…
         self.assertContains(resp, "Founders Day")
-        # Category filter narrows the grid (matches hidden outside sports filter)
+        # …but matches and club meetings are only in the Sports & Clubs module
+        self.assertNotContains(resp, "Rivals")
+        self.assertNotContains(resp, "Debate meeting")
+        # Category filter still narrows the grid
         resp = self.client.get(reverse("module_sports:events") + "?category=holiday")
         self.assertContains(resp, "Founders Day")
         self.assertNotContains(resp, "Rivals")

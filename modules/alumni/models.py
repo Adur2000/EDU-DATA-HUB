@@ -376,6 +376,12 @@ class Donation(models.Model):
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending")
 
     payment_method = models.CharField(max_length=20, default="M-Pesa")
+    phone = models.CharField(max_length=20, blank=True,
+                             help_text="M-Pesa phone number (254XXXXXXXXX) used for the STK push")
+    checkout_request_id = models.CharField(max_length=100, blank=True,
+                                           help_text="Daraja CheckoutRequestID returned by the STK push")
+    merchant_request_id = models.CharField(max_length=100, blank=True,
+                                           help_text="Daraja MerchantRequestID returned by the STK push")
     transaction_code = models.CharField(max_length=100, blank=True,
                                         help_text="M-Pesa transaction / STK push reference")
     receipt_number = models.CharField(max_length=50, blank=True)

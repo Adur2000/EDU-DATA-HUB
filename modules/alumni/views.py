@@ -4,6 +4,7 @@ Follows the same conventions as modules/sports: every per-school view is
 scoped via school=, superusers fall back to the first school, and each view
 is gated by login + a valid school subscription.
 """
+import json
 from datetime import date
 
 from django.contrib import messages
@@ -12,7 +13,10 @@ from django.db.models import Avg, Count, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 from xhtml2pdf import pisa
 
 from results.decorators import subscription_required
@@ -26,7 +30,10 @@ from .models import (
     MentorshipProgram, MentorshipSession, Newsletter, NewsletterRecipient, Pledge,
     Reunion, ReunionRSVP, SchoolHistoryEvent, Survey, SurveyResponse, YearbookEntry,
 )
-from .services import match_mentors, notify, process_mpesa_stk_push, record_donation, send_newsletter
+from .services import (
+    handle_stk_callback, match_mentors, notify, process_mpesa_stk_push, query_stk_status,
+    record_donation, send_newsletter,
+)
 
 INDUSTRY_CHOICES = AlumniCareer._meta.get_field("industry").choices
 PURPOSE_CHOICES = DonationCampaign._meta.get_field("purpose").choices
@@ -498,15 +505,20 @@ def donation_create(request):
             school=school, campaign=campaign, alumni=alumni,
             donor_name=request.POST.get("donor_name", "").strip() or (alumni.name if alumni else ""),
             donor_email=request.POST.get("donor_email", "").strip() or (alumni.email if alumni else ""),
+            phone=request.POST.get("phone", "").strip(),
             amount=amount,
             donation_type=request.POST.get("donation_type", "one_time"),
             payment_method="M-Pesa",
             is_anonymous=request.POST.get("is_anonymous") == "on",
         )
-        success, msg = process_mpesa_stk_push(donation)
+        callback_url = request.build_absolute_uri(reverse("module_alumni:mpesa_callback"))
+        success, msg = process_mpesa_stk_push(donation, callback_url=callback_url)
         notify(request.user, school,
                f"💳 Donation of KES {amount} initiated for {donation.donor_name or 'a donor'}.")
-        messages.success(request, msg or ("Donation recorded — awaiting M-Pesa confirmation."))
+        if success:
+            messages.success(request, msg)
+        else:
+            messages.warning(request, msg)
         return redirect("module_alumni:fundraising")
     return redirect("module_alumni:fundraising")
 
@@ -523,6 +535,40 @@ def donation_confirm(request, donation_id):
         messages.success(request, f"Payment confirmed — receipt {donation.receipt_number} issued.")
         return redirect("module_alumni:fundraising")
     return redirect("module_alumni:fundraising")
+
+
+@alumni_gate
+def donation_check(request, donation_id):
+    """Poll Daraja for the STK push result for a pending donation."""
+    school = school_or_first(request)
+    donation = get_object_or_404(scoped(Donation.objects.all(), school), id=donation_id)
+    if request.method == "POST":
+        success, msg = query_stk_status(donation)
+        if success:
+            messages.success(request, msg)
+        else:
+            messages.warning(request, msg)
+    return redirect("module_alumni:fundraising")
+
+
+@csrf_exempt
+@require_POST
+def mpesa_callback(request):
+    """Daraja callback endpoint — Safaricom POSTs the STK push result here.
+
+    Intentionally public (no login): Safaricom's servers call it directly.
+    Returns the JSON acknowledgement Daraja expects so it stops retrying.
+    """
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        payload = {}
+    donation, receipt = handle_stk_callback(payload)
+    if donation and receipt:
+        notify(request.user if request.user.is_authenticated else None, donation.school,
+               f"✅ M-Pesa payment confirmed via callback — receipt {donation.receipt_number}.")
+    return HttpResponse(json.dumps({"ResultCode": 0, "ResultDesc": "Success"}),
+                        content_type="application/json")
 
 
 @alumni_gate

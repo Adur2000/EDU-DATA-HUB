@@ -29,7 +29,9 @@ urlpatterns = [
     path("fundraising/", views.fundraising, name="fundraising"),
     path("fundraising/donate/", views.donation_create, name="donation_create"),
     path("fundraising/donation/<int:donation_id>/confirm/", views.donation_confirm, name="donation_confirm"),
+    path("fundraising/donation/<int:donation_id>/check/", views.donation_check, name="donation_check"),
     path("fundraising/donation/<int:donation_id>/receipt/", views.receipt_pdf, name="receipt_pdf"),
+    path("mpesa/callback/", views.mpesa_callback, name="mpesa_callback"),
     path("fundraising/pledge/create/", views.pledge_create, name="pledge_create"),
     # Mentorship
     path("mentorship/", views.mentorship, name="mentorship"),

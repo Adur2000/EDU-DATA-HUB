@@ -444,29 +444,15 @@ def events(request):
     if category:
         month_events = month_events.filter(category=category)
 
-    # Central calendar: also surface sports matches and club meetings on the
-    # same grid so the admin dashboard and the sports module show one calendar.
-    matches = scoped(Match.objects.filter(date__year=year, date__month=month), school)
-    meetings = ClubMeeting.objects.filter(date__year=year, date__month=month, club__school=school) \
-        if school else ClubMeeting.objects.filter(date__year=year, date__month=month)
-
-    # Build a calendar grid (weeks × days).
+    # Build a calendar grid (weeks × days) from calendar events only. Sports
+    # matches, club meetings, teams, tournaments etc. stay in the Sports &
+    # Clubs module — the School Events Calendar shows just the calendar.
     first_weekday, days_in_month = cal_mod.monthrange(year, month)
     by_day = {}
     for event in month_events:
         by_day.setdefault(event.start_date.day, []).append(
             {"kind": "event", "id": event.id, "title": event.title,
              "category": event.category, "venue": event.venue})
-    if not category or category == "sports":
-        for match in matches:
-            by_day.setdefault(match.date.day, []).append(
-                {"kind": "match", "id": match.id, "title": f"⚽ {match.team.name} vs {match.opponent}",
-                 "category": "sports", "venue": match.venue})
-    if not category or category == "clubs":
-        for meeting in meetings:
-            by_day.setdefault(meeting.date.day, []).append(
-                {"kind": "meeting", "id": meeting.id, "club_id": meeting.club_id,
-                 "title": f"🎭 {meeting.club.name} meeting", "category": "clubs", "venue": meeting.venue})
     cells = []
     day = 1
     for _ in range(6):

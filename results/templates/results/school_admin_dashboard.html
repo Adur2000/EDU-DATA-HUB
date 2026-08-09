@@ -309,15 +309,9 @@
     <a href="{% url 'approval_dashboard' %}" class="dashboard-button btn-blue">
         ✔ Exam Approval
     </a>
-    <a href="{% url 'asset_dashboard' %}" class="dashboard-button btn-indigo">🏷️ Asset Management</a>
-    <a href="{% url 'hr_dashboard' %}" class="dashboard-button btn-teal">👥 HR &amp; Payroll</a>
-    <a href="{% url 'accounting_dashboard' %}" class="dashboard-button btn-green">💰 Accounting &amp; Cashbook</a>
-    <a href="{% url 'module_transport:dashboard' %}" class="dashboard-button btn-teal">🚌 Transport &amp; Fleet</a>
-    <a href="{% url 'module_health:dashboard' %}" class="dashboard-button btn-red">🏥 Health &amp; Medical</a>
-    <a href="{% url 'module_communication:dashboard' %}" class="dashboard-button btn-indigo">💬 Communication &amp; Alerts</a>
-    <a href="{% url 'module_erp:dashboard' %}" class="dashboard-button btn-green">🏭 ERP &amp; Operations</a>
-    <a href="{% url 'module_library:dashboard' %}" class="dashboard-button btn-purple">📚 Library</a>
-    <a href="{% url 'module_sports:dashboard' %}" class="dashboard-button btn-orange">⚽ Sports &amp; Clubs</a>
+    <!-- Asset Management → Sports & Clubs buttons removed from the main area:
+         they are already in the sidebar (duplicates). They remain reachable
+         via the sidebar menu. -->
 </div>
 
 
