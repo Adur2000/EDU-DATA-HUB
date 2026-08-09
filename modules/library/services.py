@@ -94,8 +94,12 @@ def create_lost_fine(loan, settings):
 # =========================================================
 # NOTIFICATIONS
 # =========================================================
-def notify(request_user, school, message, recipient=None):
-    """In-app notification (results.Notification) + best-effort email."""
+def notify(request_user, school, message, recipient=None, to_email=None):
+    """In-app notification (results.Notification) + best-effort email.
+
+    recipient may be a User (uses their email) or to_email may be a plain
+    address (e.g. the school's library reminder email).
+    """
     try:
         Notification.objects.create(
             actor=request_user if request_user and request_user.is_authenticated else None,
@@ -104,15 +108,10 @@ def notify(request_user, school, message, recipient=None):
         )
     except Exception:
         pass
-    if recipient and getattr(recipient, "email", ""):
+    email = to_email or (recipient.email if recipient and getattr(recipient, "email", "") else None)
+    if email:
         try:
-            send_mail(
-                "EduData Hub — Library",
-                message,
-                None,
-                [recipient.email],
-                fail_silently=True,
-            )
+            send_mail("EduData Hub — Library", message, None, [email], fail_silently=True)
         except Exception:
             pass
 

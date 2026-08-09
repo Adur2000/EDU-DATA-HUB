@@ -1,1 +1,7 @@
 __pycache__/
+*.pyc
+.venv/
+.env
+.env.*
+media/
+*.sqlite3.bak

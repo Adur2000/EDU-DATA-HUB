@@ -1,0 +1,45 @@
+{% extends "sports/base_sports.html" %}
+
+{% block sport_actions %}
+  <button class="sport-btn primary" onclick="openSportModal('teamModal')">➕ Create team</button>
+{% endblock %}
+
+{% block sport_content %}
+<div class="sport-card">
+  <h2>🏃 Sports teams</h2>
+  <form method="get" class="sport-search" style="grid-template-columns:1fr 180px auto;margin-bottom:14px">
+    <input name="q" value="{{ query }}" placeholder="Search team name">
+    <select name="sport"><option value="">All sports</option>{% for v,l in sport_choices %}<option value="{{ v }}" {% if selected_sport == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <button class="sport-btn secondary">Filter</button>
+  </form>
+  <div style="overflow:auto"><table class="sport-table">
+    <thead><tr><th>Team</th><th>Sport</th><th>Age / gender</th><th>Coach</th><th>Season</th><th>Roster</th><th>Record (W-D-L)</th><th></th></tr></thead>
+    <tbody>
+    {% for team in teams %}
+      <tr>
+        <td><a href="{% url 'module_sports:team_detail' team.id %}" style="text-decoration:none;color:inherit"><strong>{{ team.name }}</strong></a></td>
+        <td><span class="badge b-green">{{ team.get_sport_display }}</span></td>
+        <td><span class="badge b-blue">{{ team.get_age_group_display }}</span> <span class="badge b-purple">{{ team.get_gender_display }}</span></td>
+        <td>{{ team.coach.full_name|default:"—" }}</td>
+        <td>{{ team.season }}</td>
+        <td>{{ team.roster_count }}</td>
+        <td>{{ team.wins }}-{{ team.draws }}-{{ team.losses }} <span class="muted">({{ team.points }} pts)</span></td>
+        <td><a class="sport-btn secondary" style="padding:5px 9px;font-size:.74rem" href="{% url 'module_sports:team_detail' team.id %}">Manage</a></td>
+      </tr>
+    {% empty %}<tr><td colspan="8" style="text-align:center;padding:26px">No teams yet — create the first one.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+<div id="teamModal" class="modal"><div class="modal-box"><h3>Create a sports team</h3>
+<form class="sport-form" method="post" action="{% url 'module_sports:teams' %}">{% csrf_token %}
+  <label class="full">Team name *<input name="name" required placeholder="e.g. U16 Football A"></label>
+  <label>Sport<select name="sport">{% for v,l in sport_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
+  <label>Age group<select name="age_group">{% for v,l in age_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
+  <label>Gender<select name="gender">{% for v,l in gender_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
+  <label>Coach<select name="coach_id"><option value="">— none —</option>{% for t in teachers %}<option value="{{ t.id }}">{{ t.full_name }}</option>{% endfor %}</select></label>
+  <label>Season<input name="season" value="2026"></label>
+  <label class="full">Description<textarea name="description" rows="2"></textarea></label>
+  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Create team</button></div>
+</form></div></div>
+{% endblock %}

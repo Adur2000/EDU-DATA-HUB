@@ -1,0 +1,74 @@
+{% extends "sports/base_sports.html" %}
+
+{% block sport_actions %}
+  <button class="sport-btn primary" onclick="openSportModal('itemModal')">➕ Add equipment</button>
+  <button class="sport-btn secondary" onclick="openSportModal('checkoutModal')">↪️ Check out</button>
+{% endblock %}
+
+{% block sport_content %}
+<div class="sport-kpis">
+  <div class="sport-kpi"><strong>{{ items.count }}</strong><span>Equipment items</span></div>
+  <div class="sport-kpi green"><strong>{{ available_total }}</strong><span>Units available</span></div>
+  <div class="sport-kpi red"><strong>{{ checkouts|length }}</strong><span>Currently out</span></div>
+</div>
+
+<div class="sport-grid">
+  <div class="sport-card">
+    <h2>🧤 Equipment inventory</h2>
+    <div style="overflow:auto"><table class="sport-table">
+      <thead><tr><th>Item</th><th>Category</th><th>Total</th><th>Out</th><th>Available</th><th>Condition</th></tr></thead>
+      <tbody>
+      {% for item in items %}
+        <tr>
+          <td><strong>{{ item.name }}</strong><br><span class="muted-sm">{{ item.notes|truncatechars:50 }}</span></td>
+          <td><span class="badge b-blue">{{ item.get_category_display }}</span></td>
+          <td>{{ item.quantity }}</td>
+          <td class="muted">{{ item.out_count }}</td>
+          <td>{% if item.out_count >= item.quantity %}<span class="badge b-red">None left</span>{% else %}<span class="badge b-green">In stock</span>{% endif %}</td>
+          <td>
+            {% if item.condition == "good" %}<span class="badge b-green">Good</span>
+            {% elif item.condition == "fair" %}<span class="badge b-yellow">Fair</span>
+            {% else %}<span class="badge b-red">Poor</span>{% endif %}
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="6" style="text-align:center;padding:24px">No equipment recorded.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+
+  <div class="sport-card">
+    <h2>↪️ Active checkouts</h2>
+    <ul class="mini-list">
+      {% for c in checkouts %}
+        <li>
+          <div>
+            <strong>{{ c.item.name }}</strong> ×{{ c.quantity }}<br>
+            <span class="muted-sm">{{ c.student.name|default:c.borrower_name }}{% if c.due_return %} · due {{ c.due_return }}{% endif %}</span>
+          </div>
+          <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="return"><input type="hidden" name="checkout_id" value="{{ c.id }}"><button class="sport-btn success" style="padding:5px 9px;font-size:.72rem">Return</button></form>
+        </li>
+      {% empty %}<li class="muted" style="justify-content:center">Nothing checked out right now.</li>{% endfor %}
+    </ul>
+  </div>
+</div>
+
+<div id="itemModal" class="modal"><div class="modal-box"><h3>Add equipment item</h3>
+<form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="add_item">
+  <label class="full">Name *<input name="name" required placeholder="e.g. Training footballs"></label>
+  <label>Category<select name="category">{% for v,l in category_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
+  <label>Quantity<input type="number" name="quantity" value="1" min="1"></label>
+  <label class="full">Condition<select name="condition"><option value="good">Good</option><option value="fair">Fair</option><option value="poor">Poor</option></select></label>
+  <label class="full">Notes<textarea name="notes" rows="2"></textarea></label>
+  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Add item</button></div>
+</form></div></div>
+
+<div id="checkoutModal" class="modal"><div class="modal-box"><h3>Check out equipment</h3>
+<form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="checkout">
+  <label class="full">Item *<select name="item_id" required>{% for item in items %}<option value="{{ item.id }}">{{ item.name }} ({{ item.quantity }} available)</option>{% endfor %}</select></label>
+  <label>Student<select name="student_id"><option value="">— none (walk-in) —</option>{% for s in students %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
+  <label>Borrower name<input name="borrower_name" placeholder="If no student selected"></label>
+  <label>Quantity<input type="number" name="quantity" value="1" min="1"></label>
+  <label class="full">Due return<input type="date" name="due_return"></label>
+  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Check out</button></div>
+</form></div></div>
+{% endblock %}

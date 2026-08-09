@@ -210,6 +210,11 @@ class LibrarySettings(models.Model):
     max_renewals = models.PositiveSmallIntegerField(default=2)
     max_active_loans = models.PositiveSmallIntegerField(default=5)
     lost_book_replacement = models.BooleanField(default=True, help_text="Charge replacement cost for lost books")
+    reminder_email = models.EmailField(
+        blank=True,
+        help_text="Address that receives email reminders for student loans (e.g. the school librarian). "
+                  "Staff loans are emailed to the borrower directly.",
+    )
 
     class Meta:
         verbose_name_plural = "Library settings"
@@ -224,6 +229,12 @@ class LibrarySettings(models.Model):
                        staff_loan_days=30, max_renewals=2, max_active_loans=5)
         obj, _ = cls.objects.get_or_create(school=school)
         return obj
+
+    def email_recipient_for(self, loan):
+        """Who receives an email about this loan? Staff -> borrower, students -> school reminder email."""
+        if loan.loan_type == "staff" and loan.borrower_user and loan.borrower_user.email:
+            return loan.borrower_user.email
+        return self.reminder_email or None
 
     def due_days_for(self, loan_type):
         return self.staff_loan_days if loan_type == "staff" else self.student_loan_days

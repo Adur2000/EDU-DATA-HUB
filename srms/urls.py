@@ -25,11 +25,9 @@ urlpatterns = [
     path("modules/transport/", include("modules.transport.urls")),
     path("modules/health/", include("modules.health.urls")),
     path("modules/communication/", include("modules.communication.urls")),
-    path("modules/erp/", include("modules.erp.urls")),
-    path("modules/library/", include("modules.library.urls")),
+    path("modules/erp/", include("modules.erp.urls")),    path("modules/library/", include("modules.library.urls")),
+    path("modules/sports/", include("modules.sports.urls")),
     
-    
-
 ]
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

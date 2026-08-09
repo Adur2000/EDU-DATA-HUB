@@ -1,0 +1,61 @@
+{% extends "sports/base_sports.html" %}
+
+{% block sport_content %}
+<div class="sport-card" style="border-left:4px solid #15803d">
+  <h2>👨‍👩‍👧 Parent view</h2>
+  <p class="muted" style="margin:0 0 12px">Select your child to follow their sports schedule, match results, club participation and team photos — and send them an encouraging message.</p>
+  <form method="get" class="sport-search" style="grid-template-columns:1fr auto;max-width:560px">
+    <select name="student_id">
+      <option value="">— choose a student —</option>
+      {% for s in students %}<option value="{{ s.id }}" {% if student and student.id == s.id %}selected{% endif %}>{{ s.name }} ({{ s.student_id }})</option>{% endfor %}
+    </select>
+    <button class="sport-btn primary">View child</button>
+  </form>
+</div>
+
+{% if student %}
+<div class="sport-kpis">
+  <div class="sport-kpi"><strong>{{ memberships|length }}</strong><span>Teams</span></div>
+  <div class="sport-kpi green"><strong>{{ matches|length }}</strong><span>Matches</span></div>
+  <div class="sport-kpi blue"><strong>{{ clubs|length }}</strong><span>Clubs</span></div>
+  <div class="sport-kpi purple"><strong>{{ photos|length }}</strong><span>Photos</span></div>
+</div>
+
+<div class="sport-grid">
+  <div class="sport-card">
+    <h2>⚽ {{ student.name }}'s schedule &amp; results</h2>
+    <ul class="mini-list">
+      {% for match in matches %}
+        <li>
+          <div><strong>{{ match.team.name }} vs {{ match.opponent }}</strong><br><span class="muted-sm">{{ match.date }}{% if match.time %} {{ match.time|time:"H:i" }}{% endif %} · {{ match.venue|default:"venue TBD" }}</span></div>
+          {% if match.status == "completed" %}<span class="badge b-purple">{{ match.home_score }}–{{ match.away_score }} {{ match.result }}</span>
+          {% elif match.status == "live" %}<span class="badge b-red">LIVE</span>
+          {% else %}<span class="badge b-gray">Scheduled</span>{% endif %}
+        </li>
+      {% empty %}<li class="muted" style="justify-content:center">No matches scheduled yet.</li>{% endfor %}
+    </ul>
+    <h2 style="margin-top:18px">🎭 Club participation</h2>
+    <ul class="mini-list">
+      {% for m in clubs %}
+        <li><div><strong>{{ m.club.name }}</strong><br><span class="muted-sm">{{ m.club.get_club_type_display }}</span></div><span class="badge b-green">{{ m.get_status_display }}</span></li>
+      {% empty %}<li class="muted" style="justify-content:center">No club memberships yet.</li>{% endfor %}
+    </ul>
+  </div>
+
+  <div class="sport-card">
+    <h2>📸 Team photos</h2>
+    {% if photos %}
+      <div class="photo-grid">{% for p in photos %}<img src="{{ p.image.url }}" alt="{{ p.caption }}">{% endfor %}</div>
+    {% else %}<p class="muted">No photos shared yet.</p>{% endif %}
+
+    <h2 style="margin-top:18px">💬 Send an encouraging message</h2>
+    <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="feedback"><input type="hidden" name="student_id" value="{{ student.id }}">
+      <label class="full">Your name<input name="sender_name" placeholder="e.g. Mr. & Mrs. Ochieng"></label>
+      <label class="full">Message<textarea name="message" rows="3" required placeholder="Keep going — we're proud of you!"></textarea></label>
+      <label class="full" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" name="is_encouraging" checked style="width:auto;margin:0"> This is an encouraging message</label>
+      <div class="full"><button class="sport-btn primary">Send to team</button></div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

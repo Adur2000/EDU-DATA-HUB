@@ -90,7 +90,8 @@ def _issue_copy(copy, student, request, settings, loan_type="student", due_date=
             loan_type="student", issued_by=request.user, due_date=due, notes=notes,
         )
         notify(request.user, copy.book.school,
-               f"Library: {copy.book.title} ({copy.barcode}) issued to {student.name} — due {due}.")
+               f"Library: {copy.book.title} ({copy.barcode}) issued to {student.name} — due {due}.",
+               to_email=settings.reminder_email or None)
         # Fulfil any active reservation for this book/student.
         BookReservation.objects.filter(
             book=copy.book, student=student, status__in=["waiting", "ready"]
@@ -111,7 +112,8 @@ def _complete_return(loan, request, settings, days_overdue=None):
     fine = fine_for_late_return(loan, settings, days_overdue=days)
     notify(request.user, loan.school,
            f"Library: {loan.copy.book.title} ({loan.copy.barcode}) returned by {loan.borrower_display()}."
-           + (f" Late fine {settings.currency} {fine.amount:.2f} recorded." if fine else ""))
+           + (f" Late fine {settings.currency} {fine.amount:.2f} recorded." if fine else ""),
+           to_email=settings.reminder_email or None)
     # Promote the earliest waiting reservation for this book.
     reservation = BookReservation.objects.filter(
         book=loan.copy.book, status="waiting"
@@ -1116,6 +1118,7 @@ def settings_view(request):
             obj.max_renewals = int(request.POST.get("max_renewals") or 2)
             obj.max_active_loans = int(request.POST.get("max_active_loans") or 5)
             obj.lost_book_replacement = request.POST.get("lost_book_replacement") == "on"
+            obj.reminder_email = request.POST.get("reminder_email", "").strip()
             obj.save()
             messages.success(request, "Library settings saved.")
         except (TypeError, ValueError):

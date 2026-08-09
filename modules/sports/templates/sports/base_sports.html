@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  .sport-wrap{max-width:1460px;margin:0 auto;padding:18px}
+  .sport-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:14px;flex-wrap:wrap}
+  .sport-head h1{margin:0;color:#14532d;font-size:1.7rem}.sport-head p{margin:5px 0 0;color:#6b7280;font-size:.9rem}
+  .sport-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .sport-btn{border:0;border-radius:7px;padding:9px 13px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block;font-size:.85rem;transition:filter .15s}
+  .sport-btn:hover{filter:brightness(1.08)}
+  .sport-btn.primary{background:#15803d;color:#fff}.sport-btn.secondary{background:#e8f5ee;color:#14532d}
+  .sport-btn.success{background:#16a34a;color:#fff}.sport-btn.danger{background:#dc2626;color:#fff}
+  .sport-btn.warning{background:#f59e0b;color:#1f2937}.sport-btn.ghost{background:#fff;color:#14532d;border:1px solid #d5dbe5}
+  .sport-nav{display:flex;gap:6px;overflow-x:auto;padding:8px 2px 10px;margin-bottom:16px;border-bottom:1px solid #e5eaf2;white-space:nowrap}
+  .sport-nav a{text-decoration:none;font-size:.82rem;font-weight:600;color:#4b5563;background:#fff;border:1px solid #e2e8f0;padding:7px 12px;border-radius:20px}
+  .sport-nav a:hover{border-color:#15803d;color:#15803d}
+  .sport-nav a.active{background:#14532d;color:#fff;border-color:#14532d}
+  .sport-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+  .sport-kpi{background:#fff;border-radius:10px;padding:15px 17px;box-shadow:0 2px 8px #0f172a12;border-left:4px solid #15803d}
+  .sport-kpi.green{border-color:#16a34a}.sport-kpi.yellow{border-color:#f59e0b}.sport-kpi.red{border-color:#dc2626}.sport-kpi.blue{border-color:#2563eb}.sport-kpi.purple{border-color:#7c3aed}
+  .sport-kpi strong{font-size:1.6rem;color:#172033;display:block}.sport-kpi span{font-size:.78rem;color:#6b7280}
+  .sport-kpi a{font-size:.75rem;color:#15803d;text-decoration:none}
+  .sport-card{background:#fff;border-radius:10px;padding:18px;box-shadow:0 2px 8px #0f172a12;margin-bottom:18px}
+  .sport-card h2{font-size:1.02rem;color:#14532d;margin:0 0 13px}
+  .sport-grid{display:grid;grid-template-columns:1.35fr .65fr;gap:18px}
+  .sport-search{display:grid;gap:8px;margin-bottom:12px;align-items:center}
+  .sport-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .sport-form .full{grid-column:1/-1}
+  .sport-form label{font-size:.78rem;font-weight:700;color:#4b5563}
+  .sport-form input,.sport-form select,.sport-form textarea,.sport-search input,.sport-search select{width:100%;box-sizing:border-box;padding:9px;border:1px solid #d5dbe5;border-radius:6px;font:inherit;font-size:.88rem;margin-top:4px}
+  .sport-table{width:100%;border-collapse:collapse;font-size:.85rem}
+  .sport-table th{text-align:left;background:#f1f8f4;padding:10px;color:#374151}
+  .sport-table td{padding:10px;border-bottom:1px solid #edf0f5;vertical-align:top}
+  .sport-table tr:hover{background:#fbfefc}
+  .badge{display:inline-block;border-radius:12px;padding:3px 9px;font-size:.72rem;font-weight:700;white-space:nowrap}
+  .b-green{background:#d1e7dd;color:#0f5132}.b-yellow{background:#fff3cd;color:#856404}
+  .b-blue{background:#cff4fc;color:#055160}.b-red{background:#f8d7da;color:#842029}
+  .b-gray{background:#e2e3e5;color:#41464b}.b-purple{background:#e9d5ff;color:#581c87}
+  .muted{color:#6b7280;font-size:.78rem}.muted-sm{color:#6b7280;font-size:.72rem}
+  .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+  .tab{background:#eef2f9;border:0;padding:8px 14px;border-radius:20px;font-weight:600;font-size:.83rem;cursor:pointer;text-decoration:none;color:#374151}
+  .tab.active{background:#14532d;color:#fff}
+  .mini-list{list-style:none;padding:0;margin:0}
+  .mini-list li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #edf0f5}
+  .mini-list li:last-child{border-bottom:0}
+  .modal{display:none;position:fixed;inset:0;background:#0f172a99;z-index:10;align-items:center;justify-content:center;padding:16px}
+  .modal.open{display:flex}.modal-box{background:#fff;border-radius:12px;padding:22px;max-width:680px;width:100%;max-height:90vh;overflow:auto}
+  .modal-box h3{margin-top:0;color:#14532d}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:15px}
+  .flash{padding:10px 14px;border-radius:7px;background:#d1e7dd;color:#0f5132;margin-bottom:10px}
+  .flash.error{background:#f8d7da;color:#842029}.flash.warning{background:#fff3cd;color:#856404}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:.78rem}
+  .cal-day{min-height:74px;background:#fff;border:1px solid #e5eaf2;border-radius:6px;padding:5px}
+  .cal-day .d{font-weight:700;color:#14532d}.cal-day.today{background:#f0fdf4;border-color:#16a34a}
+  .cal-day .ev{display:block;background:#dcfce7;color:#166534;border-radius:4px;padding:1px 4px;margin-top:2px;font-size:.68rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
+  .ev-sports{background:#dcfce7}.ev-clubs{background:#dbeafe}.ev-academic{background:#fef9c3}.ev-cultural{background:#fce7f3}.ev-administrative{background:#e2e3e5}
+  .photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .photo-grid img{width:100%;height:110px;object-fit:cover;border-radius:8px}
+  .bracket{display:flex;gap:22px;overflow-x:auto;padding-bottom:10px}
+  .bracket-col{min-width:230px}.bracket-match{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;margin-bottom:10px;font-size:.78rem}
+  .bracket-match .vs{color:#6b7280;font-size:.7rem;text-align:center;margin:2px 0}
+  .standings-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #edf0f5;font-size:.85rem}
+  .standings-row:first-of-type{font-weight:700;color:#14532d}
+  @media(max-width:850px){.sport-grid{grid-template-columns:1fr}.sport-form{grid-template-columns:1fr}.cal-grid{grid-template-columns:repeat(7,minmax(40px,1fr));overflow-x:auto}}
+</style>
+
+<div class="sport-wrap">
+  <div class="sport-head">
+    <div><h1>⚽ Co-Curricular &amp; Sports</h1><p>Teams, clubs, matches, tournaments, events and talent — all in one place.</p></div>
+    <div class="sport-actions">{% block sport_actions %}{% endblock %}</div>
+  </div>
+
+  <nav class="sport-nav">
+    <a href="{% url 'module_sports:dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">📊 Dashboard</a>
+    <a href="{% url 'module_sports:teams' %}" class="{% if request.resolver_match.url_name == 'teams' or request.resolver_match.url_name == 'team_detail' %}active{% endif %}">🏃 Teams</a>
+    <a href="{% url 'module_sports:matches' %}" class="{% if request.resolver_match.url_name == 'matches' or request.resolver_match.url_name == 'match_detail' %}active{% endif %}">⚽ Matches</a>
+    <a href="{% url 'module_sports:clubs' %}" class="{% if request.resolver_match.url_name == 'clubs' or request.resolver_match.url_name == 'club_detail' %}active{% endif %}">🎭 Clubs</a>
+    <a href="{% url 'module_sports:events' %}" class="{% if request.resolver_match.url_name == 'events' or request.resolver_match.url_name == 'event_detail' %}active{% endif %}">📅 Calendar</a>
+    <a href="{% url 'module_sports:tournaments' %}" class="{% if request.resolver_match.url_name == 'tournaments' or request.resolver_match.url_name == 'tournament_detail' %}active{% endif %}">🏆 Tournaments</a>
+    <a href="{% url 'module_sports:equipment' %}" class="{% if request.resolver_match.url_name == 'equipment' %}active{% endif %}">🧤 Equipment</a>
+    <a href="{% url 'module_sports:facilities' %}" class="{% if request.resolver_match.url_name == 'facilities' %}active{% endif %}">🏟️ Facilities</a>
+    <a href="{% url 'module_sports:scouting' %}" class="{% if request.resolver_match.url_name == 'scouting' %}active{% endif %}">🔭 Scouting</a>
+    <a href="{% url 'module_sports:student_view' %}" class="{% if request.resolver_match.url_name == 'student_view' %}active{% endif %}">🎓 Student view</a>
+    <a href="{% url 'module_sports:parent_view' %}" class="{% if request.resolver_match.url_name == 'parent_view' %}active{% endif %}">👨‍👩‍👧 Parent view</a>
+    <a href="{% url 'module_sports:reports' %}" class="{% if request.resolver_match.url_name == 'reports' %}active{% endif %}">🗂️ Reports</a>
+  </nav>
+
+  {% for message in messages %}
+    <div class="flash {% if message.tags %}{{ message.tags }}{% endif %}">{{ message }}</div>
+  {% endfor %}
+
+  {% block sport_content %}{% endblock %}
+</div>
+
+<script>
+function openSportModal(id){document.getElementById(id).classList.add('open')}
+function closeSportModals(){document.querySelectorAll('.modal').forEach(m=>m.classList.remove('open'))}
+window.addEventListener('click',e=>{if(e.target.classList.contains('modal'))e.target.classList.remove('open')})
+</script>
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends "sports/base_sports.html" %}
+
+{% block sport_actions %}
+  <button class="sport-btn primary" onclick="openSportModal('memberModal')">➕ Add player</button>
+  <button class="sport-btn secondary" onclick="openSportModal('photoModal')">📷 Upload photo</button>
+  <a class="sport-btn ghost" href="{% url 'module_sports:teams' %}">← Teams</a>
+{% endblock %}
+
+{% block sport_content %}
+<div class="sport-kpis">
+  <div class="sport-kpi"><strong>{{ team.name }}</strong><span>{{ team.get_sport_display }} · {{ team.get_age_group_display }} · {{ team.get_gender_display }} · {{ team.season }}</span></div>
+  <div class="sport-kpi green"><strong>{{ team.roster_count }}</strong><span>Active players</span></div>
+  <div class="sport-kpi"><strong>{{ team.played }}</strong><span>Matches played</span></div>
+  <div class="sport-kpi green"><strong>{{ team.wins }}-{{ team.draws }}-{{ team.losses }}</strong><span>W-D-L · {{ team.points }} pts</span></div>
+  <div class="sport-kpi blue"><strong>{{ team.goals_for }}:{{ team.goals_against }}</strong><span>Goals for:against</span></div>
+</div>
+
+<div class="sport-grid">
+  <div>
+    <div class="sport-card">
+      <h2>👥 Roster &amp; player statistics</h2>
+      <div style="overflow:auto"><table class="sport-table">
+        <thead><tr><th>Player</th><th>Position</th><th>Jersey</th><th>Height/Weight</th><th>Apps</th><th>Goals</th><th>Assists</th><th>YC/RC</th><th>Minutes</th></tr></thead>
+        <tbody>
+        {% for row in stats %}
+          <tr>
+            <td><strong>{{ row.member.student.name }}</strong>{% if row.member.is_captain %} <span class="badge b-purple">C</span>{% endif %}</td>
+            <td>{{ row.member.get_position_display }}</td>
+            <td>{{ row.member.jersey_number|default:"—" }}</td>
+            <td>{{ row.member.height_cm|default:"—" }} / {{ row.member.weight_kg|default:"—" }}</td>
+            <td>{{ row.appearances }}</td>
+            <td><span class="badge b-green">{{ row.goals }}</span></td>
+            <td>{{ row.assists }}</td>
+            <td>{{ row.yellows }}/{{ row.reds }}</td>
+            <td>{{ row.minutes }}</td>
+          </tr>
+        {% empty %}<tr><td colspan="9" style="text-align:center;padding:22px">No players yet — add the first one.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="sport-card">
+      <h2>⚽ Match history</h2>
+      <div style="overflow:auto"><table class="sport-table">
+        <thead><tr><th>Opponent</th><th>Date</th><th>Type</th><th>Score</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        {% for match in matches %}
+          <tr>
+            <td>{{ match.opponent }}</td>
+            <td>{{ match.date|date:"d M Y" }}</td>
+            <td><span class="badge b-blue">{{ match.get_match_type_display }}</span></td>
+            <td>{% if match.home_score is not None %}<strong>{{ match.home_score }} – {{ match.away_score }}</strong>{% else %}—{% endif %}</td>
+            <td><span class="badge {% if match.status == 'completed' %}b-green{% elif match.status == 'live' %}b-red{% else %}b-gray{% endif %}">{{ match.get_status_display }}</span></td>
+            <td><a class="sport-btn secondary" style="padding:4px 8px;font-size:.72rem" href="{% url 'module_sports:match_detail' match.id %}">Details</a></td>
+          </tr>
+        {% empty %}<tr><td colspan="6" style="text-align:center;padding:20px">No matches yet.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+  <div>
+    <div class="sport-card">
+      <h2>🏆 Standings</h2>
+      {% for row in standings %}
+        <div class="standings-row"><span>{{ row.position }}. {{ row.team.name }}</span><span><span class="badge b-green">{{ row.points }} pts</span></span></div>
+      {% endfor %}
+    </div>
+    <div class="sport-card">
+      <h2>📷 Photo gallery</h2>
+      <div class="photo-grid">
+        {% for photo in photos %}
+          <div><img src="{{ photo.image.url }}" alt=""><p class="muted-sm">{{ photo.caption }}</p></div>
+        {% empty %}<p class="muted">No photos yet — upload team or action shots.</p>{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="memberModal" class="modal"><div class="modal-box"><h3>Add player — {{ team.name }}</h3>
+<form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="add_member">
+  <label class="full">Student<select name="student_id" required>{% for s in students %}<option value="{{ s.id }}">{{ s.name }} ({{ s.student_id }})</option>{% endfor %}</select></label>
+  <label>Position<select name="position">{% for v,l in position_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
+  <label>Jersey no.<input type="number" name="jersey_number" min="1" max="99"></label>
+  <label>Height (cm)<input type="number" step="0.1" name="height_cm" min="80" max="250"></label>
+  <label>Weight (kg)<input type="number" step="0.1" name="weight_kg" min="20" max="200"></label>
+  <label class="full"><input type="checkbox" name="is_captain"> Team captain</label>
+  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Add player</button></div>
+</form></div></div>
+
+<div id="photoModal" class="modal"><div class="modal-box"><h3>Upload team photo</h3>
+<form class="sport-form" method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="upload_photo">
+  <label class="full">Photo *<input type="file" name="image" accept="image/*" required></label>
+  <label class="full">Caption<input name="caption" placeholder="e.g. Match day vs St. Mary's"></label>
+  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Upload</button></div>
+</form></div></div>
+{% endblock %}

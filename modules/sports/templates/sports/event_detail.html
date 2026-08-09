@@ -1,0 +1,56 @@
+{% extends "sports/base_sports.html" %}
+
+{% block sport_actions %}
+  <button class="sport-btn primary" onclick="openSportModal('photoModal')">📷 Add photo</button>
+  <a class="sport-btn ghost" href="{% url 'module_sports:events' %}">← Calendar</a>
+{% endblock %}
+
+{% block sport_content %}
+<div class="sport-kpis">
+  <div class="sport-kpi"><strong>{{ event.title }}</strong><span>{{ event.get_category_display }} · {{ event.start_date|date:"d M Y" }}{% if event.end_date %} – {{ event.end_date|date:"d M Y" }}{% endif %}</span></div>
+  <div class="sport-kpi blue"><strong>{{ event.venue|default:"—" }}</strong><span>Venue</span></div>
+  <div class="sport-kpi green"><strong>{{ event.rsvp_count }}</strong><span>Attending (RSVP)</span></div>
+</div>
+
+<div class="sport-grid">
+  <div>
+    <div class="sport-card">
+      <h2>📝 Event details</h2>
+      {% if event.description %}<p style="font-size:.9rem;color:#374151">{{ event.description }}</p>{% endif %}
+      <p class="muted">{% if event.team %}Team: {{ event.team.name }}<br>{% endif %}{% if event.club %}Club: {{ event.club.name }}{% endif %}</p>
+    </div>
+    <div class="sport-card">
+      <h2>📷 Event archive</h2>
+      <div class="photo-grid">
+        {% for photo in photos %}
+          <div><img src="{{ photo.image.url }}" alt=""><p class="muted-sm">{{ photo.caption }}</p></div>
+        {% empty %}<p class="muted">No photos yet — add photos to build the event archive.</p>{% endfor %}
+      </div>
+    </div>
+  </div>
+  <div>
+    <div class="sport-card">
+      <h2>✅ RSVP confirmations</h2>
+      {% if event.rsvp_enabled %}
+        <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="rsvp">
+          <label class="full">Student<select name="student_id" required>{% for s in students %}<option value="{{ s.id }}">{{ s.name }} ({{ s.student_id }})</option>{% endfor %}</select></label>
+          <label class="full"><input type="checkbox" name="attending" checked> Attending</label>
+          <div class="modal-actions full"><button class="sport-btn success">Record RSVP</button></div>
+        </form>
+      {% else %}<p class="muted">RSVP disabled for this event.</p>{% endif %}
+      <ul class="mini-list" style="margin-top:10px">
+        {% for rsvp in rsvps %}
+          <li><span>{{ rsvp.student.name }}</span><span class="badge {% if rsvp.attending %}b-green{% else %}b-red{% endif %}">{{ rsvp.attending|yesno:"Attending,Not attending" }}</span></li>
+        {% empty %}<li>No RSVPs yet.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div id="photoModal" class="modal"><div class="modal-box"><h3>Add event photo</h3>
+<form class="sport-form" method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="photo">
+  <label class="full">Photo *<input type="file" name="image" accept="image/*" required></label>
+  <label class="full">Caption<input name="caption"></label>
+  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Upload</button></div>
+</form></div></div>
+{% endblock %}

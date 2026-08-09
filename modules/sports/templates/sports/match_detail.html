@@ -1,0 +1,63 @@
+{% extends "sports/base_sports.html" %}
+
+{% block sport_actions %}
+  <a class="sport-btn ghost" href="{% url 'module_sports:matches' %}">← Matches</a>
+{% endblock %}
+
+{% block sport_content %}
+<div class="sport-kpis">
+  <div class="sport-kpi"><strong>{{ match.team.name }}</strong><span>vs {{ match.opponent }} · {{ match.date|date:"d M Y" }}</span></div>
+  <div class="sport-kpi {% if match.status == 'live' %}red{% endif %}"><strong>{% if match.home_score is not None %}{{ match.home_score }} – {{ match.away_score }}{% else %}—{% endif %}</strong><span>Score · {{ match.get_status_display }}</span></div>
+  <div class="sport-kpi green"><strong>{{ match.team.get_sport_display }}</strong><span>{{ match.get_match_type_display }}{% if match.venue %} · {{ match.venue }}{% endif %}</span></div>
+</div>
+
+<div class="sport-grid">
+  <div>
+    <div class="sport-card">
+      <h2>📋 Record result</h2>
+      <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="result">
+        <label>Our score<input type="number" name="home_score" min="0" value="{{ match.home_score|default:0 }}"></label>
+        <label>Opponent score<input type="number" name="away_score" min="0" value="{{ match.away_score|default:0 }}"></label>
+        <label>Man of the match<select name="mom_id"><option value="">—</option>{% for m in members %}<option value="{{ m.id }}" {% if match.mom_id == m.id %}selected{% endif %}>{{ m.student.name }}</option>{% endfor %}</select></label>
+        <div class="modal-actions full"><button class="sport-btn primary">Save result (marks completed)</button></div>
+      </form>
+      {% if match.status != "live" %}<form method="post" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="action" value="live"><button class="sport-btn warning">▶️ Mark as live (updates can be entered)</button></form>{% endif %}
+    </div>
+
+    <div class="sport-card">
+      <h2>🧾 Match events (goals, assists, cards)</h2>
+      <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="event">
+        <label>Player<select name="member_id" required>{% for m in members %}<option value="{{ m.id }}">{{ m.student.name }}</option>{% endfor %}</select></label>
+        <label>Event<select name="event_type">{% for v,l in event_type_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
+        <label>Minute<input type="number" name="minute" min="0" max="130"></label>
+        <label class="full">Notes<input name="notes"></label>
+        <div class="modal-actions full"><button class="sport-btn success">Add event</button></div>
+      </form>
+      <table class="sport-table" style="margin-top:10px">
+        <thead><tr><th>Player</th><th>Event</th><th>Min</th></tr></thead>
+        <tbody>
+        {% for event in events %}
+          <tr><td>{{ event.member.student.name }}</td><td><span class="badge {% if event.event_type == 'goal' %}b-green{% elif 'card' in event.event_type %}b-red{% else %}b-blue{% endif %}">{{ event.get_event_type_display }}</span></td><td>{{ event.minute|default:"—" }}</td></tr>
+        {% empty %}<tr><td colspan="3" style="text-align:center;padding:16px">No events recorded yet.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div>
+    <div class="sport-card">
+      <h2>📝 Lineup &amp; minutes</h2>
+      <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="lineup">
+        <label>Player<select name="member_id" required>{% for m in members %}<option value="{{ m.id }}">{{ m.student.name }}</option>{% endfor %}</select></label>
+        <label>Minutes played<input type="number" name="minutes" min="0" max="130"></label>
+        <div class="modal-actions full"><button class="sport-btn secondary">Add to lineup</button></div>
+      </form>
+      <ul class="mini-list">
+        {% for entry in lineup %}
+          <li><span>{{ entry.member.student.name }}</span><span class="badge b-gray">{{ entry.minutes_played }} min</span></li>
+        {% empty %}<li class="muted">No lineup entries yet.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

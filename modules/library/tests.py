@@ -1,11 +1,13 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 
-from results.models import School, Student
+from results.models import Notification, School, Student
 from .models import Book, BookCopy, BookFine, BookLoan, BookReservation, EBook, LibrarySettings
 
 
@@ -147,3 +149,28 @@ class LibraryFlowTests(TestCase):
         loan = BookLoan.objects.get(copy=self.copy)
         self.assertEqual(loan.loan_type, "staff")
         self.assertEqual(loan.due_date, timezone.localdate() + timedelta(days=30))
+
+    def test_reminders_command_routes_email(self):
+        settings = LibrarySettings.for_school(self.school)
+        settings.reminder_email = "librarian@school.test"
+        settings.save()
+        BookLoan.objects.create(school=self.school, copy=self.copy, student=self.student, loan_type="student",
+                                due_date=timezone.localdate() + timedelta(days=3))
+        staff = get_user_model().objects.create_user(username="staff2", password="x", email="staff2@test.local")
+        staff.school = self.school
+        staff.save()
+        copy_staff = BookCopy.objects.create(book=self.book, barcode="SMOKE-0020")
+        BookLoan.objects.create(school=self.school, copy=copy_staff, borrower_user=staff, loan_type="staff",
+                                due_date=timezone.localdate() - timedelta(days=1))
+
+        sent_to = []
+        with patch("django.core.mail.send_mail") as mock_mail:
+            call_command("library_reminders")
+            for call in mock_mail.call_args_list:
+                sent_to.extend(call.args[3])
+
+        self.assertIn("librarian@school.test", sent_to)   # student loan -> school reminder email
+        self.assertIn("staff2@test.local", sent_to)       # staff loan -> borrower
+        # In-app notification for both loans (a Student post_save signal also
+        # creates notifications, so scope the count to library reminders).
+        self.assertEqual(Notification.objects.filter(message__contains="Library:").count(), 2)

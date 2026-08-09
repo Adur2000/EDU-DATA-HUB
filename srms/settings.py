@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     'modules.communication.apps.CommunicationConfig',
     'modules.erp.apps.ErpConfig',
     'modules.library.apps.LibraryConfig',
+    'modules.sports.apps.SportsConfig',
 ]
 
 MIDDLEWARE = [
@@ -111,7 +112,17 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Redirect users after login
 LOGIN_REDIRECT_URL = '/dashboard/'
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"  # for development, prints emails to console
+# ------------------------------------------------------------------
+# Email (library reminders, borrowing receipts, etc.)
+# Add RESEND_API_KEY to the project's API Keys to enable real delivery.
+# Without a key we fall back to the console backend (prints to the log).
+# ------------------------------------------------------------------
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "EduData Hub <noreply@edudatahub.app>")
+if os.environ.get("RESEND_API_KEY"):
+    EMAIL_BACKEND = "anymail.backends.resend.EmailBackend"
+    ANYMAIL = {"RESEND_API_KEY": os.environ["RESEND_API_KEY"]}
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"  # development fallback
 
 # -----------------------
 # Custom User Model

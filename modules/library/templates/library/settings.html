@@ -14,6 +14,7 @@
         <label>Max renewals per loan<input type="number" min="0" name="max_renewals" value="{{ settings.max_renewals }}" required></label>
         <label>Max active loans per student<input type="number" min="1" name="max_active_loans" value="{{ settings.max_active_loans }}" required></label>
         <label class="full"><input type="checkbox" name="lost_book_replacement" {% if settings.lost_book_replacement %}checked{% endif %}> Charge a replacement fine for lost books</label>
+        <label class="full">Reminder email (student loans)<input type="email" name="reminder_email" value="{{ settings.reminder_email }}" placeholder="e.g. librarian@school.ac.ke"></label>
         <div class="modal-actions full"><button class="library-btn primary">Save settings</button></div>
       </form>
     </div>
@@ -26,7 +27,7 @@
         <li><span><strong>Late returns</strong><br><small>Fine of {{ settings.currency }} {{ settings.fine_rate_per_day }} per day is calculated automatically on return.</small></span></li>
         <li><span><strong>Borrowing block</strong><br><small>Students with overdue books, unpaid fines or {{ settings.max_active_loans }}+ active loans are blocked at checkout.</small></span></li>
         <li><span><strong>Renewals</strong><br><small>Up to {{ settings.max_renewals }} per loan, online or at the desk — unless someone is waiting.</small></span></li>
-        <li><span><strong>Reminders</strong><br><small>Run <code>python manage.py library_reminders</code> (or schedule it) to notify about due-soon and overdue loans.</small></span></li>
+        <li><span><strong>Email reminders</strong><br><small>Run <code>python manage.py library_reminders</code> (or schedule it). Staff loans are emailed to the borrower; student loans are emailed to the <b>reminder email</b> above plus an in-app notification. Real delivery activates when a <code>RESEND_API_KEY</code> is set.</small></span></li>
       </ul>
     </div>
   </div>

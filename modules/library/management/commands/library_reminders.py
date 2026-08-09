@@ -1,15 +1,19 @@
-"""Automated library reminders.
+"""Automated library reminders (email + in-app).
 
 Usage: python manage.py library_reminders
 
 Checks all active loans and:
   - due in 3 days  -> "due soon" reminder
   - due today      -> "due today" reminder
-  - overdue        -> "overdue" reminder (once per day)
+  - overdue        -> "overdue" reminder
 
-Staff borrowers (linked users) receive email + an in-app notification.
-Student loans are recorded as in-app notifications for the school (email/SMS
-to parents requires contact data + an SMS provider — see docs).
+Email delivery:
+  - Staff loans   -> emailed to the borrowing user directly.
+  - Student loans -> emailed to the school's LibrarySettings.reminder_email
+                     (set it on the Library Settings page) plus an in-app
+                     notification for the school.
+Real delivery is enabled by a RESEND_API_KEY (see srms/settings.py); without
+one, emails print to the console. SMS can be added later.
 
 Schedule this daily (e.g. a cron/systemd timer or the platform's job runner).
 """
@@ -47,20 +51,20 @@ class Command(BaseCommand):
                 continue
             sent[kind] += 1
 
-            if loan.loan_type == "staff" and loan.borrower_user:
-                user = loan.borrower_user
-                if user.email:
-                    try:
-                        from django.core.mail import send_mail
-                        send_mail(
-                            "Library reminder — EduData Hub",
-                            self._message(loan, kind),
-                            None,
-                            [user.email],
-                            fail_silently=True,
-                        )
-                    except Exception:
-                        pass
+            settings = LibrarySettings.for_school(loan.school)
+            recipient = settings.email_recipient_for(loan)
+            if recipient:
+                try:
+                    from django.core.mail import send_mail
+                    send_mail(
+                        "Library reminder — EduData Hub",
+                        self._message(loan, kind),
+                        None,
+                        [recipient],
+                        fail_silently=True,
+                    )
+                except Exception:
+                    pass
             try:
                 Notification.objects.create(
                     actor=None,

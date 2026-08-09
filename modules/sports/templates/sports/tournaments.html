@@ -1,0 +1,52 @@
+{% extends "sports/base_sports.html" %}
+
+{% block sport_actions %}
+  <button class="sport-btn primary" onclick="openSportModal('tournamentModal')">➕ Create tournament</button>
+{% endblock %}
+
+{% block sport_content %}
+<div class="sport-kpis">
+  <div class="sport-kpi"><strong>{{ tournaments|length }}</strong><span>Tournaments</span></div>
+  <div class="sport-kpi green"><strong>{{ knockout_count }}</strong><span>Knockout</span></div>
+  <div class="sport-kpi blue"><strong>{{ league_count }}</strong><span>League</span></div>
+</div>
+
+<div class="sport-card">
+  <h2>🏆 Competitions &amp; tournaments</h2>
+  <div style="overflow:auto"><table class="sport-table">
+    <thead><tr><th>Tournament</th><th>Sport</th><th>Format</th><th>Teams</th><th>Dates</th><th>Status</th><th>Champion</th><th></th></tr></thead>
+    <tbody>
+    {% for t in tournaments %}
+      <tr>
+        <td><a href="{% url 'module_sports:tournament_detail' t.id %}" style="text-decoration:none;color:inherit"><strong>{{ t.name }}</strong></a></td>
+        <td><span class="badge b-green">{{ t.get_sport_display }}</span></td>
+        <td><span class="badge b-blue">{{ t.get_format_display }}</span></td>
+        <td>{{ t.teams.count }}</td>
+        <td>{{ t.start_date|default:"—" }}{% if t.end_date %} → {{ t.end_date }}{% endif %}</td>
+        <td>
+          {% if t.status == "draft" %}<span class="badge b-gray">Draft</span>
+          {% elif t.status == "active" %}<span class="badge b-green">Active</span>
+          {% else %}<span class="badge b-purple">Completed</span>{% endif %}
+        </td>
+        <td>{{ t.champion.name|default:"—" }}</td>
+        <td><a class="sport-btn secondary" style="padding:5px 9px;font-size:.74rem" href="{% url 'module_sports:tournament_detail' t.id %}">Manage</a></td>
+      </tr>
+    {% empty %}<tr><td colspan="8" style="text-align:center;padding:26px">No tournaments yet — create one to auto-generate brackets.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+<div id="tournamentModal" class="modal"><div class="modal-box"><h3>Create a tournament</h3>
+<form class="sport-form" method="post" action="{% url 'module_sports:tournaments' %}">{% csrf_token %}
+  <label class="full">Name *<input name="name" required placeholder="e.g. Inter-House Football Cup 2026"></label>
+  <label>Sport<select name="sport">{% for v,l in sport_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
+  <label>Format<select name="format"><option value="knockout">Knockout (auto bracket)</option><option value="league">League</option></select></label>
+  <label>Start date<input type="date" name="start_date"></label>
+  <label>End date<input type="date" name="end_date"></label>
+  <label class="full">Teams
+    <select name="team_ids" multiple size="6">{% for team in teams %}<option value="{{ team.id }}">{{ team.name }} ({{ team.get_sport_display }})</option>{% endfor %}</select>
+    <span class="muted-sm">Hold Ctrl/Cmd to select multiple. For knockout, fixtures are generated automatically (byes handled).</span>
+  </label>
+  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Create tournament</button></div>
+</form></div></div>
+{% endblock %}

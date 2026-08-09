@@ -1,0 +1,68 @@
+{% extends "sports/base_sports.html" %}
+
+{% block sport_actions %}
+  <button class="sport-btn primary" onclick="openSportModal('facilityModal')">➕ Add facility</button>
+  <button class="sport-btn secondary" onclick="openSportModal('bookModal')">📅 Book facility</button>
+{% endblock %}
+
+{% block sport_content %}
+<div class="sport-grid">
+  <div class="sport-card">
+    <h2>🏟️ Facilities</h2>
+    <div style="overflow:auto"><table class="sport-table">
+      <thead><tr><th>Facility</th><th>Type</th><th>Capacity</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for f in facilities %}
+        <tr>
+          <td><strong>{{ f.name }}</strong><br><span class="muted-sm">{{ f.notes|truncatechars:50 }}</span></td>
+          <td><span class="badge b-blue">{{ f.get_facility_type_display }}</span></td>
+          <td>{{ f.capacity|default:"—" }}</td>
+          <td>
+            {% if f.status == "available" %}<span class="badge b-green">Available</span>
+            {% else %}<span class="badge b-red">Maintenance</span>{% endif %}
+          </td>
+          <td>
+            <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="toggle"><input type="hidden" name="facility_id" value="{{ f.id }}">
+              <button class="sport-btn warning" style="padding:5px 9px;font-size:.72rem">{% if f.status == "available" %}Start maintenance{% else %}Mark available{% endif %}</button>
+            </form>
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="5" style="text-align:center;padding:24px">No facilities yet.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+
+  <div class="sport-card">
+    <h2>📅 Upcoming bookings</h2>
+    <ul class="mini-list">
+      {% for b in bookings %}
+        <li>
+          <div>
+            <strong>{{ b.facility.name }}</strong> · {{ b.date }}{% if b.start_time %} {{ b.start_time|time:"H:i" }}{% if b.end_time %}–{{ b.end_time|time:"H:i" }}{% endif %}{% endif %}<br>
+            <span class="muted-sm">{{ b.purpose }}{% if b.status != "approved" %} · <span class="badge b-yellow">{{ b.get_status_display }}</span>{% endif %}</span>
+          </div>
+        </li>
+      {% empty %}<li class="muted" style="justify-content:center">No upcoming bookings.</li>{% endfor %}
+    </ul>
+  </div>
+</div>
+
+<div id="facilityModal" class="modal"><div class="modal-box"><h3>Add a facility</h3>
+<form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="add_facility">
+  <label class="full">Name *<input name="name" required placeholder="e.g. Main pitch"></label>
+  <label>Type<select name="facility_type">{% for v,l in facility_type_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
+  <label>Capacity<input type="number" name="capacity"></label>
+  <label class="full">Notes<textarea name="notes" rows="2"></textarea></label>
+  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Add facility</button></div>
+</form></div></div>
+
+<div id="bookModal" class="modal"><div class="modal-box"><h3>Book a facility</h3>
+<form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="book">
+  <label class="full">Facility *<select name="facility_id" required>{% for f in facilities %}<option value="{{ f.id }}">{{ f.name }}</option>{% endfor %}</select></label>
+  <label>Date<input type="date" name="date" required></label>
+  <label>Start time<input type="time" name="start_time"></label>
+  <label>End time<input type="time" name="end_time"></label>
+  <label class="full">Purpose *<input name="purpose" required placeholder="e.g. U16 football training"></label>
+  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Book</button></div>
+</form></div></div>
+{% endblock %}
