@@ -348,3 +348,33 @@ class QuickReportExportTests(TestCase):
         ws = wb.active
         values = [c.value for row in ws.iter_rows() for c in row]
         self.assertNotIn("Alice Wanjiku", values)
+
+
+class ReportExportDialogHiddenByDefaultTests(TestCase):
+    """The Export Report dialog must stay closed until a report is picked in
+    the Reports dropdown — it must never render open on page load. (The
+    overlay uses `display: flex`, which would override the `hidden` attribute
+    without a dedicated [hidden] CSS guard.)"""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Dialog Test Academy")
+        self.user = User.objects.create_user(username="admin_dialog", email="d@s.test",
+                                             password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+    def test_dialog_is_hidden_by_default_on_dashboard_load(self):
+        resp = self.client.get(reverse("school_admin_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+
+        # The dialog markup exists but ships with the hidden attribute
+        self.assertIn('id="reportDialog" hidden', body)
+
+        # The CSS guard that keeps `hidden` effective is present
+        self.assertIn(".report-dialog-overlay[hidden]", body)
+
+        # The dialog only opens from the JS reports-item click handler
+        self.assertIn("dialog.hidden = false", body)
+

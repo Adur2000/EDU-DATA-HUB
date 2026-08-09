@@ -332,23 +332,304 @@ function toggleSubmenu(caret) {
                 
             </style>
 
-            <!-- Top-right corner: Messages & Notifications -->
-<div class="top-right-icons d-flex justify-content-end mb-3">
+            <!-- Top-right corner: Quick Report Export -->
+<div class="reports-wrap">
+    <button type="button" class="reports-trigger" id="reportsTrigger" aria-haspopup="true" aria-expanded="false">
+        📊 Reports <span class="reports-caret">▾</span>
+    </button>
 
-    
-
-    <!-- Notifications button with unread badge -->
-    <a href="{% url 'notifications' %}" 
-       class="btn btn-outline-warning position-relative">
-        🔔✉️ Communication
-        {% if unread_count > 0 %}
-            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
-                {{ unread_count }}
-                <span class="visually-hidden">unread messages</span>
-            </span>
-        {% endif %}
-    </a>
+    <!-- Reports dropdown menu -->
+    <div class="reports-menu" id="reportsMenu">
+        <div class="reports-menu-head">📊 Quick Report Export</div>
+        {% for r in reports_menu %}
+        <button type="button" class="reports-item"
+                data-label="{{ r.label }}"
+                data-icon="{{ r.icon }}"
+                data-excel="{% url 'report_export' r.key 'excel' %}"
+                data-pdf="{% url 'report_export' r.key 'pdf' %}">
+            <span class="reports-item-icon">{{ r.icon }}</span>
+            <span class="reports-item-label">{{ r.label }}</span>
+        </button>
+        {% empty %}
+        <div class="reports-empty">No reports available.</div>
+        {% endfor %}
+    </div>
 </div>
+
+<!-- Export format dialog -->
+<div class="report-dialog-overlay" id="reportDialog" hidden>
+    <div class="report-dialog" role="dialog" aria-modal="true">
+        <button type="button" class="report-dialog-close" id="reportDialogClose" aria-label="Close">✕</button>
+        <div class="report-dialog-icon" id="reportDialogIcon">📊</div>
+        <h3 class="report-dialog-title" id="reportDialogTitle">Export Report</h3>
+        <p class="report-dialog-sub">Choose a format to download <b id="reportDialogLabel"></b>.</p>
+        <div class="report-dialog-actions">
+            <a href="#" class="report-format-btn excel" id="reportExcelBtn">
+                <span class="report-format-icon">📗</span>
+                <span class="report-format-text">
+                    <b>Export to Excel</b>
+                    <small>.xlsx · open in Excel/Sheets</small>
+                </span>
+            </a>
+            <a href="#" class="report-format-btn pdf" id="reportPdfBtn">
+                <span class="report-format-icon">📕</span>
+                <span class="report-format-text">
+                    <b>Export to PDF</b>
+                    <small>.pdf · print / share</small>
+                </span>
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Quick Report Export — dropdown + dialog */
+.reports-wrap {
+    position: relative;
+    display: inline-block;
+    margin-bottom: 12px;
+}
+.reports-trigger {
+    background: linear-gradient(135deg, #6366f1, #4f46e5);
+    color: #fff;
+    border: none;
+    padding: 9px 18px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(79, 70, 229, 0.35);
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+.reports-trigger:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 5px 14px rgba(79, 70, 229, 0.45);
+}
+.reports-caret {
+    display: inline-block;
+    margin-left: 6px;
+    font-size: 12px;
+    transition: transform .15s ease;
+}
+.reports-wrap.open .reports-caret {
+    transform: rotate(180deg);
+}
+.reports-menu {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    min-width: 300px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 12px 34px rgba(15, 23, 42, .22);
+    border: 1px solid #e2e8f0;
+    padding: 6px;
+    z-index: 1060;
+    max-height: 420px;
+    overflow-y: auto;
+}
+.reports-wrap.open .reports-menu {
+    display: block;
+    animation: reportsIn .16s ease;
+}
+@keyframes reportsIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+.reports-menu-head {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .8px;
+    text-transform: uppercase;
+    color: #64748b;
+    padding: 8px 10px 6px;
+    border-bottom: 1px solid #f1f5f9;
+    margin-bottom: 4px;
+}
+.reports-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: none;
+    padding: 9px 10px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    color: #1e293b;
+    cursor: pointer;
+    transition: background .12s ease, transform .12s ease;
+}
+.reports-item:hover {
+    background: #eef2ff;
+    transform: translateX(2px);
+}
+.reports-item-icon {
+    font-size: 16px;
+    width: 24px;
+    text-align: center;
+}
+.reports-empty {
+    padding: 14px 10px;
+    color: #94a3b8;
+    font-size: 13px;
+    text-align: center;
+}
+/* Dialog overlay */
+.report-dialog-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, .55);
+    backdrop-filter: blur(3px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+    padding: 20px;
+}
+/* Honor the `hidden` attribute so the dialog stays closed until the user
+   picks a report in the Reports dropdown — an author `display: flex` rule
+   would otherwise override the browser's default [hidden] { display:none }. */
+.report-dialog-overlay[hidden] {
+    display: none;
+}
+.report-dialog {
+    position: relative;
+    background: #fff;
+    border-radius: 16px;
+    max-width: 420px;
+    width: 100%;
+    padding: 28px 24px 24px;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, .35);
+    animation: reportsIn .18s ease;
+    text-align: center;
+}
+.report-dialog-close {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    background: #f1f5f9;
+    border: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    font-size: 13px;
+    color: #475569;
+    cursor: pointer;
+    transition: background .12s ease;
+}
+.report-dialog-close:hover {
+    background: #e2e8f0;
+}
+.report-dialog-icon {
+    font-size: 40px;
+    margin-bottom: 8px;
+}
+.report-dialog-title {
+    margin: 0 0 6px;
+    font-size: 19px;
+    color: #0f172a;
+}
+.report-dialog-sub {
+    margin: 0 0 20px;
+    color: #64748b;
+    font-size: 13.5px;
+}
+.report-dialog-actions {
+    display: grid;
+    gap: 12px;
+}
+.report-format-btn {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    text-align: left;
+    text-decoration: none;
+    border-radius: 12px;
+    padding: 14px 16px;
+    border: 1.5px solid #e2e8f0;
+    transition: border-color .12s ease, transform .12s ease, box-shadow .12s ease;
+}
+.report-format-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, .1);
+}
+.report-format-btn.excel { border-left: 5px solid #16a34a; }
+.report-format-btn.excel:hover { border-color: #16a34a; }
+.report-format-btn.pdf  { border-left: 5px solid #dc2626; }
+.report-format-btn.pdf:hover  { border-color: #dc2626; }
+.report-format-icon { font-size: 24px; }
+.report-format-text b { display: block; color: #0f172a; font-size: 14px; }
+.report-format-text small { color: #94a3b8; font-size: 12px; }
+body.dark-mode .reports-menu,
+body.dark-mode .report-dialog { background: #1e293b; border-color: #334155; }
+body.dark-mode .reports-menu-head { color: #94a3b8; border-color: #334155; }
+body.dark-mode .reports-item { color: #e2e8f0; }
+body.dark-mode .reports-item:hover { background: #334155; }
+body.dark-mode .report-dialog-title { color: #f1f5f9; }
+body.dark-mode .report-dialog-sub { color: #94a3b8; }
+body.dark-mode .report-dialog-close { background: #334155; color: #cbd5e1; }
+body.dark-mode .report-format-text b { color: #f1f5f9; }
+body.dark-mode .report-format-btn { border-color: #334155; }
+</style>
+
+<script>
+(function () {
+    var wrap = document.querySelector('.reports-wrap');
+    var trigger = document.getElementById('reportsTrigger');
+    var menu = document.getElementById('reportsMenu');
+    var dialog = document.getElementById('reportDialog');
+    var dialogIcon = document.getElementById('reportDialogIcon');
+    var dialogLabel = document.getElementById('reportDialogLabel');
+    var excelBtn = document.getElementById('reportExcelBtn');
+    var pdfBtn = document.getElementById('reportPdfBtn');
+
+    if (!wrap || !trigger || !menu) return;
+
+    function toggle(show) {
+        wrap.classList.toggle('open', show);
+        trigger.setAttribute('aria-expanded', show ? 'true' : 'false');
+    }
+
+    trigger.addEventListener('click', function (e) {
+        e.stopPropagation();
+        toggle(!wrap.classList.contains('open'));
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!wrap.contains(e.target)) toggle(false);
+    });
+
+    menu.querySelectorAll('.reports-item').forEach(function (item) {
+        item.addEventListener('click', function () {
+            var label = item.getAttribute('data-label');
+            var icon = item.getAttribute('data-icon') || '📊';
+            dialogIcon.textContent = icon;
+            dialogLabel.textContent = label;
+            excelBtn.href = item.getAttribute('data-excel');
+            pdfBtn.href = item.getAttribute('data-pdf');
+            toggle(false);
+            dialog.hidden = false;
+            document.body.style.overflow = 'hidden';
+        });
+    });
+
+    function closeDialog() {
+        dialog.hidden = true;
+        document.body.style.overflow = '';
+    }
+
+    document.getElementById('reportDialogClose').addEventListener('click', closeDialog);
+    dialog.addEventListener('click', function (e) {
+        if (e.target === dialog) closeDialog();
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { closeDialog(); toggle(false); }
+    });
+})();
+</script>
 
            <div class="button-group">
     <!-- 🔁 Analytics takes Fee Records position -->

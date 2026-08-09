@@ -3,242 +3,664 @@
 {% block content %}
 
 <style>
-    body::before {
-        {% if student.school.logo %}
-        content: "";
-        position: fixed;
-        top: 0; left: 0; right: 0; bottom: 0;
-        background: url('{{ student.school.logo.url }}') no-repeat center center;
-        background-size: contain;
-        opacity: 0.08;
-        z-index: 0;
-        {% endif %}
+    :root {
+        --navy: #14284f;
+        --navy-2: #1b3a6b;
+        --gold: #c9a227;
+        --ink: #1f2937;
+        --muted: #6b7280;
+        --line: #d9e1ec;
+        --bg: #eef2f7;
     }
 
-    body > * {
-        position: relative;
-        z-index: 1;
-    }
-
-    #report-content {
-        min-height: 100vh;
-        width: 100%;
+    .report-toolbar {
+        max-width: 1000px;
+        margin: 18px auto 14px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 16px;
+        box-shadow: 0 1px 4px rgba(20, 40, 79, .08);
         font-family: Arial, sans-serif;
-        font-size: 14px;
-        line-height: 1.6;
-        background-color: #e6f7ff;
-        padding: 20px;
+    }
+    .report-toolbar select {
+        padding: 8px 10px;
+        border: 1px solid var(--line);
         border-radius: 8px;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        font-size: 13px;
+        background: #f8fafc;
+        color: var(--ink);
+        max-width: 200px;
+    }
+    .report-toolbar .btn {
+        padding: 8px 14px;
+        border: none;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+    }
+    .btn-generate { background: var(--navy-2); color: #fff; }
+    .btn-generate:hover { background: var(--navy); }
+    .btn-print { background: #eef2f7; color: var(--navy-2); border: 1px solid var(--line); }
+    .btn-print:hover { background: #e2e8f0; }
+    .btn-back { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+    .btn-back:hover { background: #f1f5f9; }
+
+    .hint {
+        max-width: 1000px;
+        margin: 20px auto;
+        background: #fff;
+        border: 1px dashed var(--gold);
+        border-radius: 12px;
+        padding: 28px;
+        text-align: center;
+        color: var(--muted);
+        font-family: Arial, sans-serif;
+    }
+    .hint h2 { color: var(--navy-2); margin: 0 0 8px; font-size: 20px; }
+
+    #report-sheet {
+        max-width: 1000px;
+        margin: 0 auto 40px;
+        background: var(--bg);
+        padding: 26px;
+        border-radius: 14px;
+        box-shadow: 0 4px 18px rgba(20, 40, 79, .12);
+        font-family: Arial, sans-serif;
+        color: var(--ink);
     }
 
-    #lineChart,
-    #barChart {
-        width: 100% !important;
-        height: 350px !important;
+    /* ===== header ===== */
+    .rpt-header {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-top: 4px solid var(--navy-2);
+        border-radius: 12px;
+        padding: 20px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+    .rpt-school { display: flex; align-items: center; gap: 14px; min-width: 260px; }
+    .rpt-logo {
+        width: 72px; height: 72px;
+        border-radius: 50%;
+        border: 2px solid var(--navy-2);
+        display: flex; align-items: center; justify-content: center;
+        background: #fff; overflow: hidden;
+        color: var(--navy-2);
+        font-weight: 800; font-size: 24px;
+        flex-shrink: 0;
+    }
+    .rpt-logo img { width: 100%; height: 100%; object-fit: cover; }
+    .rpt-school h1 {
+        margin: 0; font-size: 22px; color: var(--navy-2);
+        letter-spacing: .5px; line-height: 1.15;
+    }
+    .rpt-contact { margin-top: 5px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+    .rpt-head-right { text-align: right; }
+    .rpt-head-right h2 { margin: 0; font-size: 20px; color: var(--navy-2); letter-spacing: 1px; }
+    .rpt-head-right .term-line { font-size: 12.5px; color: var(--navy-2); margin: 3px 0 10px; font-weight: 600; }
+    .rpt-meta {
+        display: grid;
+        grid-template-columns: repeat(3, auto);
+        gap: 6px 22px;
+        border: 1px solid var(--navy-2);
+        border-radius: 10px;
+        padding: 10px 16px;
+        background: #fff;
+        font-size: 12.5px;
+        text-align: left;
+    }
+    .rpt-meta b { color: var(--navy-2); }
+
+    /* ===== student panel ===== */
+    .rpt-student {
+        margin-top: 16px;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 18px 22px;
+        display: flex;
+        gap: 20px;
+        align-items: stretch;
+        flex-wrap: wrap;
+    }
+    .rpt-avatar {
+        width: 96px; height: 110px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: linear-gradient(160deg, #eef4ff, #dbe6f7);
+        display: flex; align-items: center; justify-content: center;
+        color: var(--navy-2);
+        font-size: 34px; font-weight: 800;
+        flex-shrink: 0;
+    }
+    .rpt-student-info { flex: 1; min-width: 300px; }
+    .rpt-student-info h3 { margin: 0 0 10px; font-size: 20px; color: var(--navy-2); }
+    .rpt-details {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(150px, 1fr));
+        gap: 8px 26px;
+        font-size: 13px;
+    }
+    .rpt-details .kv { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed #e5eaf2; padding-bottom: 5px; }
+    .rpt-details .kv span { color: var(--muted); }
+    .rpt-details .kv b { color: var(--ink); text-align: right; }
+    .rpt-overall {
+        min-width: 250px;
+        border-left: 1px solid var(--line);
+        padding-left: 22px;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .rpt-overall h4 { margin: 0 0 10px; font-size: 13px; letter-spacing: 1.5px; color: var(--navy-2); }
+    .ring-wrap { display: flex; align-items: center; gap: 18px; }
+    .ring {
+        width: 108px; height: 108px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        flex-shrink: 0;
+    }
+    .ring-inner {
+        width: 82px; height: 82px; border-radius: 50%;
+        background: #fff;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .ring-grade { font-size: 24px; font-weight: 800; color: var(--navy-2); line-height: 1; }
+    .ring-pct { font-size: 13px; color: var(--muted); margin-top: 3px; }
+    .ring-side { font-size: 12.5px; line-height: 2; }
+    .ring-side b { color: var(--navy-2); }
+    .ring-side .lbl { color: var(--muted); font-size: 10.5px; letter-spacing: 1px; }
+
+    /* ===== summary cards ===== */
+    .rpt-cards {
+        margin-top: 16px;
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 12px;
+    }
+    .rpt-card {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px 12px;
+        text-align: center;
+    }
+    .rpt-card .ico { font-size: 20px; }
+    .rpt-card .val { font-size: 19px; font-weight: 800; color: var(--navy-2); margin: 6px 0 2px; }
+    .rpt-card .val small { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .rpt-card .sub { font-size: 11px; color: var(--muted); }
+    .rpt-card .delta { font-size: 11.5px; font-weight: 700; }
+    .delta.up { color: #1d7a3e; }
+    .delta.down { color: #c92a2a; }
+    .delta.same { color: var(--muted); }
+
+    /* ===== two columns ===== */
+    .rpt-cols { margin-top: 16px; display: grid; grid-template-columns: 1.15fr .85fr; gap: 16px; }
+    .panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    .panel-head {
+        background: var(--navy-2); color: #fff;
+        font-size: 13px; font-weight: 700; letter-spacing: 1px;
+        padding: 11px 16px;
+    }
+    .panel-body { padding: 16px; }
+
+    table.rpt-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table.rpt-table th {
+        background: #eef2f8; color: var(--navy);
+        font-size: 11px; letter-spacing: .8px; text-transform: uppercase;
+        padding: 9px 10px; text-align: left;
+        border-bottom: 2px solid var(--line);
+    }
+    table.rpt-table td { padding: 9px 10px; border-bottom: 1px solid #eef2f7; }
+    table.rpt-table tbody tr:nth-child(even) { background: #f8fafd; }
+    table.rpt-table tbody tr:hover { background: #eef4ff; }
+    table.rpt-table .num { text-align: center; }
+    table.rpt-table .grade-chip {
+        display: inline-block; padding: 2px 10px; border-radius: 20px;
+        font-weight: 800; font-size: 11.5px; color: #fff; background: var(--navy-2);
+    }
+    table.rpt-table tr.rpt-total td {
+        background: #e8f0fe !important;
+        font-weight: 800; color: var(--navy-2);
+        border-top: 2px solid var(--navy-2);
+    }
+
+    /* bar chart */
+    .legend-row { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+    .legend-row .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+    .bar-chart { position: relative; padding-left: 30px; }
+    .y-axis {
+        position: absolute; left: 0; top: 0; bottom: 22px;
+        display: flex; flex-direction: column; justify-content: space-between;
+        font-size: 9.5px; color: #9aa6b8; text-align: right; width: 24px;
+    }
+    .bars { display: flex; align-items: flex-end; gap: 6px; height: 150px; }
+    .bar-group { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 100%; }
+    .bar { width: 45%; border-radius: 3px 3px 0 0; min-height: 2px; }
+    .bar.bar-student { background: var(--navy-2); }
+    .bar.bar-class { background: #b6c2d4; }
+    .bar-labels { display: flex; gap: 6px; margin-top: 6px; }
+    .bar-labels span { flex: 1; text-align: center; font-size: 9.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* donut */
+    .donut-wrap { display: flex; align-items: center; gap: 18px; }
+    .donut {
+        width: 128px; height: 128px; border-radius: 50%;
+        position: relative; flex-shrink: 0;
+    }
+    .donut-hole {
+        position: absolute; inset: 26px;
+        background: #fff; border-radius: 50%;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        font-size: 22px; font-weight: 800; color: var(--navy-2);
+    }
+    .donut-hole small { font-size: 10px; color: var(--muted); font-weight: 400; }
+    .donut-legend { font-size: 12.5px; line-height: 2; }
+    .donut-legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 7px; vertical-align: -1px; }
+    .donut-legend b { color: var(--ink); }
+    .donut-legend .pct { color: var(--muted); }
+
+    /* ===== lower row ===== */
+    .rpt-lower { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+    .comment-box { font-size: 13px; color: var(--ink); line-height: 1.65; min-height: 92px; }
+    .sign { margin-top: 14px; font-size: 12.5px; }
+    .sign .name { font-weight: 800; color: var(--navy-2); }
+    .sign .role { color: var(--muted); font-size: 11.5px; }
+    .sign-scribble { font-family: cursive; font-size: 22px; color: var(--navy-2); line-height: 1; opacity: .75; }
+    table.rpt-compare { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    table.rpt-compare th { background: #eef2f8; color: var(--navy); font-size: 10.5px; letter-spacing: .6px; padding: 8px; text-align: left; border-bottom: 2px solid var(--line); }
+    table.rpt-compare td { padding: 8px; border-bottom: 1px solid #eef2f7; }
+
+    /* ===== footer ===== */
+    .rpt-footer {
+        margin-top: 16px;
+        background: var(--navy-2);
+        border-radius: 12px;
+        padding: 16px 20px;
+        color: #fff;
+        display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
+    }
+    .rpt-footer .grad-title { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; margin-bottom: 8px; }
+    .grad-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .grad-tile {
+        background: rgba(255, 255, 255, .12);
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 11px;
+        text-align: center;
+        min-width: 74px;
+    }
+    .grad-tile b { display: block; font-size: 12px; }
+    .grad-tile span { color: rgba(255, 255, 255, .75); font-size: 10px; }
+    .rpt-key { margin-left: auto; font-size: 11.5px; line-height: 1.9; }
+    .rpt-key .k { display: inline-block; width: 16px; text-align: center; font-weight: 800; }
+
+    @media (max-width: 900px) {
+        .rpt-cards { grid-template-columns: repeat(3, 1fr); }
+        .rpt-cols, .rpt-lower { grid-template-columns: 1fr; }
+        .rpt-overall { border-left: none; padding-left: 0; border-top: 1px solid var(--line); padding-top: 14px; }
+    }
+
+    /* ===== print ===== */
+    @page { size: A4; margin: 10mm; }
+    @media print {
+        body * { visibility: hidden; }
+        #report-sheet, #report-sheet * { visibility: visible; }
+        #report-sheet {
+            position: absolute; left: 0; top: 0;
+            width: 100%; margin: 0; padding: 0;
+            box-shadow: none; border-radius: 0; background: #fff;
+        }
+        .report-toolbar, .hint { display: none !important; }
+        .panel, .rpt-card, .rpt-header, .rpt-student { break-inside: avoid; }
+        * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
 </style>
 
-<div id="report-content">
+<!-- ================= TOOLBAR ================= -->
+<div class="report-toolbar">
+    <form method="get" action="{% url 'student_report' %}" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; flex:1;">
+        <select name="class_id" id="filter-class">
+            <option value="">All Classes</option>
+            {% for c in classes %}
+                <option value="{{ c.id }}" {% if class_id|stringformat:"s" == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+        </select>
+        <select name="student_id" id="filter-student">
+            <option value="">Select Student</option>
+            {% for s in students %}
+                <option value="{{ s.id }}" data-class="{{ s.student_class_id }}"
+                    {% if student_id|stringformat:"s" == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
+            {% endfor %}
+        </select>
+        <select name="exam_id">
+            <option value="">Select Exam</option>
+            {% for e in exams %}
+                <option value="{{ e.id }}" {% if exam_id|stringformat:"s" == e.id|stringformat:"s" %}selected{% endif %}>
+                    {{ e.name }}{% if e.term %} — {{ e.term.name }}, {{ e.year }}{% endif %}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-generate">📄 Generate Report</button>
+    </form>
+    <button class="btn btn-print" onclick="window.print()">🖨️ Print / PDF</button>
+    <a class="btn btn-back" href="{% url 'school_admin_dashboard' %}">← Back</a>
+</div>
 
-    {% if student.school.logo %}
-    <div style="text-align:center; margin-bottom:10px;">
-        <img src="{{ student.school.logo.url }}" alt="School Logo" style="height:80px;">
+{% if not student or not exam %}
+    <div class="hint">
+        <h2>📄 Student Academic Report</h2>
+        <p>Use the filters above to select a <b>student</b> and an <b>exam</b>, then click <b>Generate Report</b>.<br>
+        The report card is built from the student's actual marks using the school's grading scale.</p>
     </div>
-    {% endif %}
+{% elif not rows %}
+    <div class="hint">
+        <h2>No results recorded</h2>
+        <p>{{ student.name }} has no marks for the selected exam ({{ exam.name }}).<br>Choose a different exam or student above.</p>
+    </div>
+{% else %}
 
-    {% if student %}
-    <h1 style="font-size:22px; font-weight:bold; color:#185a9d;">
-        {{ student.name }}
-    </h1>
+<!-- ================= REPORT SHEET ================= -->
+<div id="report-sheet">
 
-    <p><strong>School:</strong> {{ student.school.name }}</p>
-    <p><strong>Student ID:</strong> {{ student.student_id }}</p>
-    <p><strong>Class:</strong> {{ student.student_class.name }}</p>
-    {% endif %}
-
-    {% if exam %}
-    <p><strong>Exam:</strong> {{ exam.name }}</p>
-    {% endif %}
-
-    <h2 style="color:#185a9d;">Exam Results</h2>
-
-    <table border="1" cellspacing="0"
-           style="width:65%; border-collapse:collapse; font-size:11px;">
-        <tr style="background:#e2e8f0; font-weight:bold;">
-            <th>Subject</th>
-            <th>Marks</th>
-            <th>PL</th>
-        </tr>
-
-        {% for r in results %}
-        <tr>
-            <td>{{ r.subject.name }}</td>
-            <td style="text-align:center;">{{ r.marks }}</td>
-            <td style="text-align:center;">{{ r.pl }}</td>
-        </tr>
-        {% empty %}
-        <tr>
-            <td colspan="3" style="text-align:center; color:red;">
-                No results found.
-            </td>
-        </tr>
-        {% endfor %}
-    </table>
-
-    <h2 style="color:#185a9d;">Overall Performance</h2>
-    <p><strong>Total Points:</strong> {{ total_points }}</p>
-    <p><strong>Overall PL:</strong> {{ overall_pl }}</p>
-
-    <h2 style="color:#185a9d;">Subject Averages</h2>
-    <ul>
-        {% for stat in subject_stats %}
-        <li>{{ stat.subject__name }}: {{ stat.avg_marks|floatformat:2 }}</li>
-        {% empty %}
-        <li>No averages available.</li>
-        {% endfor %}
-    </ul>
-
-    <h2 style="color:#185a9d;">Performance Analytics</h2>
-
-    <div class="card">
-        <div class="card-header">📈 Exam Trend</div>
-        <canvas id="lineChart"></canvas>
+    <!-- header -->
+    <div class="rpt-header">
+        <div class="rpt-school">
+            <div class="rpt-logo">
+                {% if school.logo %}<img src="{{ school.logo.url }}" alt="Logo">{% else %}🎓{% endif %}
+            </div>
+            <div>
+                <h1>{{ school.name }}</h1>
+                <div class="rpt-contact">
+                    {% if school.address %}{{ school.address }}<br>{% endif %}
+                    {% if school.phone %}📞 {{ school.phone }}<br>{% endif %}
+                    {% if school.email %}✉️ {{ school.email }}{% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="rpt-head-right">
+            <h2>STUDENT ACADEMIC REPORT</h2>
+            <div class="term-line">{{ term_label }}</div>
+            <div class="rpt-meta">
+                <div><b>Report No.</b><br>{{ report_no }}</div>
+                <div><b>Class</b><br>{{ student.student_class.name }}</div>
+                <div><b>Date</b><br>{{ report_date }}</div>
+            </div>
+        </div>
     </div>
 
-    <div class="card" style="margin-top:20px;">
-        <div class="card-header">📊 Latest vs Previous Exam</div>
-        <canvas id="barChart"></canvas>
+    <!-- student panel -->
+    <div class="rpt-student">
+        <div class="rpt-avatar">{{ student.name|slice:":1" }}{{ student.name|slice:":2"|last }}</div>
+        <div class="rpt-student-info">
+            <h3>{{ student.name }}</h3>
+            <div class="rpt-details">
+                <div class="kv"><span>Admission No.</span><b>{{ student.student_id }}</b></div>
+                <div class="kv"><span>Date of Birth</span><b>{{ student.date_of_birth|date:"jS F, Y" }}</b></div>
+                <div class="kv"><span>Gender</span><b>{{ student.gender }}</b></div>
+                <div class="kv"><span>Class</span><b>{{ student.student_class.name }}</b></div>
+                <div class="kv"><span>Stream</span><b>{% if student.student_class.stream %}{{ student.student_class.stream.name }}{% else %}—{% endif %}</b></div>
+                <div class="kv"><span>Class Teacher</span><b>{{ class_teacher }}</b></div>
+                <div class="kv"><span>Year</span><b>{{ exam.year }}</b></div>
+                <div class="kv"><span>Term</span><b>{% if exam.term %}{{ exam.term.name }}{% else %}—{% endif %}</b></div>
+                <div class="kv"><span>Attendance</span><b>{% if attendance %}{{ attendance }}%{% else %}—{% endif %}</b></div>
+                <div class="kv"><span>Exam</span><b>{{ exam.name }}</b></div>
+            </div>
+        </div>
+        <div class="rpt-overall">
+            <h4>OVERALL PERFORMANCE</h4>
+            <div class="ring-wrap">
+                <div class="ring" style="background: conic-gradient(var(--navy-2) {{ avg_pct }}%, #e3e9f2 {{ avg_pct }}% 100%);">
+                    <div class="ring-inner">
+                        <div class="ring-grade">{{ overall_pl }}</div>
+                        <div class="ring-pct">{{ avg_pct }}%</div>
+                    </div>
+                </div>
+                <div class="ring-side">
+                    <div><span class="lbl">POSITION IN CLASS</span><br><b>{% if position_class %}{{ position_class }} / {{ class_size }}{% else %}—{% endif %}</b></div>
+                    <div><span class="lbl">POSITION IN STREAM</span><br><b>{% if position_stream %}{{ position_stream }} / {{ stream_size }}{% else %}—{% endif %}</b></div>
+                    <div><span class="lbl">GRADE</span><br><b>{{ overall_pl }} ({{ overall_label }})</b></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- summary cards -->
+    <div class="rpt-cards">
+        <div class="rpt-card">
+            <div class="ico">📊</div>
+            <div class="val">{{ avg_pct }}<small>%</small></div>
+            <div class="sub">Average Score</div>
+            {% for t in term_compare %}{% if t.metric == "Average Score" %}
+            <div class="delta {{ t.dir }}">{{ t.change }}</div>
+            {% endif %}{% endfor %}
+        </div>
+        <div class="rpt-card">
+            <div class="ico">✅</div>
+            <div class="val">{{ pass_rate }}<small>%</small></div>
+            <div class="sub">Pass Rate</div>
+            <div class="delta same">Passed {{ passed }}/{{ sat }} Subjects</div>
+        </div>
+        <div class="rpt-card">
+            <div class="ico">🏅</div>
+            <div class="val">{{ total_marks }}<small> / {{ total_out_of }}</small></div>
+            <div class="sub">Total Marks</div>
+        </div>
+        <div class="rpt-card">
+            <div class="ico">👥</div>
+            <div class="val">{% if position_class %}{{ position_class }}<small> / {{ class_size }}</small>{% else %}—{% endif %}</div>
+            <div class="sub">Position in Class</div>
+            {% for t in term_compare %}{% if t.metric == "Position in Class" %}
+            <div class="delta {{ t.dir }}">{{ t.change }}</div>
+            {% endif %}{% endfor %}
+        </div>
+        <div class="rpt-card">
+            <div class="ico">📅</div>
+            <div class="val">{% if attendance %}{{ attendance }}<small>%</small>{% else %}—{% endif %}</div>
+            <div class="sub">Attendance</div>
+            {% for t in term_compare %}{% if t.metric == "Attendance" %}
+            <div class="delta {{ t.dir }}">{{ t.change }}</div>
+            {% endif %}{% endfor %}
+        </div>
+        <div class="rpt-card">
+            <div class="ico">⭐</div>
+            <div class="val" style="font-size:15px;">{{ behaviour }}</div>
+            <div class="sub">Behaviour</div>
+        </div>
+    </div>
+
+    <!-- two columns -->
+    <div class="rpt-cols">
+        <div class="panel">
+            <div class="panel-head">SUBJECT PERFORMANCE</div>
+            <div class="panel-body" style="padding: 0;">
+                <table class="rpt-table">
+                    <thead>
+                        <tr>
+                            <th>Subject</th>
+                            <th class="num">Marks</th>
+                            <th class="num">Out Of</th>
+                            <th class="num">%</th>
+                            <th class="num">Grade</th>
+                            <th>Remarks</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in rows %}
+                        <tr>
+                            <td>{{ r.subject }}</td>
+                            <td class="num">{{ r.marks }}</td>
+                            <td class="num">{{ r.out_of }}</td>
+                            <td class="num">{{ r.pct }}%</td>
+                            <td class="num"><span class="grade-chip">{{ r.grade }}</span></td>
+                            <td>{{ r.remark }}</td>
+                        </tr>
+                        {% endfor %}
+                        <tr class="rpt-total">
+                            <td>TOTAL</td>
+                            <td class="num">{{ total_marks }}</td>
+                            <td class="num">{{ total_out_of }}</td>
+                            <td class="num">{{ avg_pct }}%</td>
+                            <td class="num">{{ overall_pl }}</td>
+                            <td>{{ overall_label }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:16px;">
+            <div class="panel">
+                <div class="panel-head">PERFORMANCE ANALYSIS</div>
+                <div class="panel-body">
+                    <div class="legend-row">
+                        <span><span class="sw" style="background:#1b3a6b;"></span>Student Score</span>
+                        <span><span class="sw" style="background:#b6c2d4;"></span>Class Average</span>
+                    </div>
+                    {% if class_avgs %}
+                    <div class="bar-chart">
+                        <div class="y-axis"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div>
+                        <div class="bars">
+                            {% for ca in class_avgs %}
+                            <div class="bar-group">
+                                <div class="bar bar-student" style="height: {{ ca.student_pct }}%;"></div>
+                                <div class="bar bar-class" style="height: {{ ca.class_pct }}%;"></div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div class="bar-labels">
+                            {% for ca in class_avgs %}<span title="{{ ca.subject }}">{{ ca.subject }}</span>{% endfor %}
+                        </div>
+                    </div>
+                    {% else %}
+                    <p style="color:#6b7280; font-size:13px;">No class comparison data.</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head">GRADE DISTRIBUTION (CLASS)</div>
+                <div class="panel-body">
+                    {% if grade_dist %}
+                    <div class="donut-wrap">
+                        <div class="donut" style="background: conic-gradient({% for g in grade_dist %}{{ g.color }} {{ g.start }}% {{ g.end }}%{% if not forloop.last %}, {% endif %}{% endfor %});">
+                            <div class="donut-hole">{{ class_size }}<small>students</small></div>
+                        </div>
+                        <div class="donut-legend">
+                            {% for g in grade_dist %}
+                            <div><span class="sw" style="background: {{ g.color }};"></span><b>{{ g.level }}</b> — {{ g.label }} <span class="pct">{{ g.count }} ({{ g.pct }}%)</span></div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% else %}
+                    <p style="color:#6b7280; font-size:13px;">No distribution data.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- lower row -->
+    <div class="rpt-lower">
+        <div class="panel">
+            <div class="panel-head">TERM COMPARISON</div>
+            <div class="panel-body">
+                {% if term_compare %}
+                <table class="rpt-compare">
+                    <thead><tr><th>Metric</th><th>Previous</th><th>This Term</th><th>Change</th></tr></thead>
+                    <tbody>
+                        {% for t in term_compare %}
+                        <tr>
+                            <td>{{ t.metric }}</td>
+                            <td>{{ t.prev }}</td>
+                            <td><b>{{ t.curr }}</b></td>
+                            <td class="delta {{ t.dir }}">
+                                {% if t.dir == "up" %}↑{% elif t.dir == "down" %}↓{% else %}–{% endif %} {{ t.change }}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p style="color:#6b7280; font-size:13px;">No previous exam data for comparison.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-head">TEACHER'S COMMENT</div>
+            <div class="panel-body">
+                <div class="comment-box">{{ teacher_comment }}</div>
+                <div class="sign">
+                    <div class="sign-scribble">{{ class_teacher|slice:":1" }}</div>
+                    <div class="name">{{ class_teacher }}</div>
+                    <div class="role">Class Teacher</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-head">PRINCIPAL'S REMARK</div>
+            <div class="panel-body">
+                <div class="comment-box">{{ principal_remark }}</div>
+                <div class="sign">
+                    <div class="sign-scribble">{{ principal_name|slice:":1" }}</div>
+                    <div class="name">{{ principal_name }}</div>
+                    <div class="role">Principal</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- footer -->
+    <div class="rpt-footer">
+        <div>
+            <div class="grad-title">GRADING SYSTEM</div>
+            <div class="grad-grid">
+                <div class="grad-tile"><b>EE1</b><span>90–99 · 8 pts</span><span>Excellent</span></div>
+                <div class="grad-tile"><b>EE2</b><span>75–89 · 7 pts</span><span>Very Good</span></div>
+                <div class="grad-tile"><b>ME1</b><span>58–74 · 6 pts</span><span>Good</span></div>
+                <div class="grad-tile"><b>ME2</b><span>41–57 · 5 pts</span><span>Satisfactory</span></div>
+                <div class="grad-tile"><b>AE1</b><span>31–40 · 4 pts</span><span>Average</span></div>
+                <div class="grad-tile"><b>AE2</b><span>21–30 · 3 pts</span><span>Below Average</span></div>
+                <div class="grad-tile"><b>BE1</b><span>11–20 · 2 pts</span><span>Weak</span></div>
+                <div class="grad-tile"><b>BE2</b><span>0–10 · 1 pt</span><span>Very Weak</span></div>
+            </div>
+        </div>
+        <div class="rpt-key">
+            <div><span class="k" style="color:#7ef0a2;">↑</span> Improvement</div>
+            <div><span class="k" style="color:#ffb3b3;">↓</span> Decline</div>
+            <div><span class="k">–</span> No Change</div>
+        </div>
     </div>
 
 </div>
-
-<!-- Buttons -->
-<div style="margin-top:20px;">
-    <button id="exportBtn"
-            style="padding:8px 16px; background:#ef4444; color:white; border:none; border-radius:6px;">
-        📄 Export Report as PDF
-    </button>
-</div>
-
-<div style="margin-top:20px;">
-    <a href="{% url 'school_admin_dashboard' %}"
-       style="background:gray; color:white; padding:6px 12px; text-decoration:none; border-radius:4px;">
-        ← Back to Dashboard
-    </a>
-</div>
-
-<!-- JS LIBRARIES -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+{% endif %}
 
 <script>
-document.addEventListener("DOMContentLoaded", function () {
-
-    // ✅ SAFE DATA CONVERSION (IMPORTANT FIX)
-    const examLabels = JSON.parse('{{ exam_labels|escapejs }}');
-    const examPoints = JSON.parse('{{ exam_points|escapejs }}');
-
-    const subjectLabels = JSON.parse('{{ subject_labels|escapejs }}');
-    const currentMarks = JSON.parse('{{ current_marks|escapejs }}');
-    const previousMarks = JSON.parse('{{ previous_marks|escapejs }}');
-
-    // ================= LINE CHART =================
-    const lineCanvas = document.getElementById('lineChart');
-
-    if (lineCanvas && window.Chart) {
-        new Chart(lineCanvas, {
-            type: 'line',
-            data: {
-                labels: examLabels,
-                datasets: [{
-                    label: 'Total Points Trend',
-                    data: examPoints,
-                    borderColor: '#185a9d',
-                    backgroundColor: 'rgba(24,90,157,0.2)',
-                    fill: true,
-                    tension: 0.3,
-                    borderWidth: 3,
-                    pointRadius: 4
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    y: { beginAtZero: true }
-                }
-            }
-        });
-    }
-
-    // ================= BAR CHART =================
-    const barCanvas = document.getElementById('barChart');
-
-    if (barCanvas && window.Chart) {
-        new Chart(barCanvas, {
-            type: 'bar',
-            data: {
-                labels: subjectLabels,
-                datasets: [
-                    {
-                        label: 'Latest Exam',
-                        data: currentMarks,
-                        backgroundColor: '#43cea2'
-                    },
-                    {
-                        label: 'Previous Exam',
-                        data: previousMarks,
-                        backgroundColor: '#ef4444'
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    y: { beginAtZero: true }
-                }
-            }
-        });
-    }
-
-    // ================= PDF EXPORT =================
-    const btn = document.getElementById("exportBtn");
-
-    if (btn) {
-        btn.addEventListener("click", function () {
-
-            btn.innerHTML = "Generating PDF...";
-            btn.disabled = true;
-
-            html2canvas(document.querySelector("#report-content"), {
-                scale: 2,
-                useCORS: true
-            }).then(canvas => {
-
-                const imgData = canvas.toDataURL("image/png");
-                const { jsPDF } = window.jspdf;
-                const pdf = new jsPDF("p", "mm", "a4");
-
-                pdf.addImage(imgData, 'PNG', 0, 0, 210, 295);
-                pdf.save("student_report.pdf");
-
-                btn.innerHTML = "📄 Export Report as PDF";
-                btn.disabled = false;
-
-            }).catch(err => {
-                console.error(err);
-                alert("PDF export failed");
-                btn.innerHTML = "📄 Export Report as PDF";
-                btn.disabled = false;
+(function () {
+    const classSel = document.getElementById('filter-class');
+    const studentSel = document.getElementById('filter-student');
+    if (classSel && studentSel) {
+        function filterStudents() {
+            const cid = classSel.value;
+            Array.from(studentSel.options).forEach(function (o) {
+                if (!o.value) { o.hidden = false; return; }
+                o.hidden = Boolean(cid) && o.dataset.class !== cid;
             });
-
-        });
+        }
+        classSel.addEventListener('change', filterStudents);
+        filterStudents();
     }
-
-});
+})();
 </script>
 
 {% endblock %}

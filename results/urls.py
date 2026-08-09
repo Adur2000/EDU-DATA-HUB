@@ -5,6 +5,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from .analytics import analytics_dashboard
 from .demo_views import demo_login
+from .report_exports import report_export
 
 urlpatterns = [
 
@@ -118,6 +119,7 @@ urlpatterns = [
     path("reports/", views.reports, name="reports"),
     path("reports/export/pdf/", views.export_pdf, name="export_pdf"),
     path("reports/export/excel/", views.export_excel, name="export_excel"),
+    path("reports/export/<str:report_key>/<str:fmt>/", report_export, name="report_export"),
     path("reports/ai-summary/", views.ai_summary, name="ai_summary"),
     path("reports/report-forms/", views.report_forms, name="report_forms"),
     path("reports/academic/", views.academic_reports, name="academic_reports"),

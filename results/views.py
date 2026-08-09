@@ -1542,188 +1542,335 @@ def _calculate_comparison_data(current_results, previous_results):
 
 @login_required
 def student_report(request):
+    """Student Academic Report card.
 
-    import json
+    Renders a printable report card (per the school's report format) using
+    real exam data and the system's CBC grading scale (EE1..BE2).
+    """
+    import re
 
     class_id = request.GET.get("class_id")
     student_id = request.GET.get("student_id")
     exam_id = request.GET.get("exam_id")
 
-    queryset = Result.objects.select_related(
-        "exam",
-        "subject",
-        "student"
-    )
+    school = get_school(request.user)
 
-    # ================= FILTERS =================
-    if class_id:
-        queryset = queryset.filter(student__student_class_id=class_id)
+    # ---- CBC grading helpers ------------------------------------------------
+    GRADE_LABELS = {
+        "EE1": "Exceeding Expectations", "EE2": "Exceeding Expectations",
+        "ME1": "Meeting Expectations", "ME2": "Meeting Expectations",
+        "AE1": "Approaching Expectations", "AE2": "Approaching Expectations",
+        "BE1": "Below Expectations", "BE2": "Below Expectations",
+    }
+    GRADE_REMARKS = {
+        "EE1": "Excellent", "EE2": "Very Good",
+        "ME1": "Good", "ME2": "Satisfactory",
+        "AE1": "Average", "AE2": "Below Average",
+        "BE1": "Weak", "BE2": "Very Weak",
+    }
+    GRADE_ORDER = ["EE1", "EE2", "ME1", "ME2", "AE1", "AE2", "BE1", "BE2"]
+    GRADE_COLORS = {
+        "EE1": "#1d7a3e", "EE2": "#2f9e44",
+        "ME1": "#1971c2", "ME2": "#339af0",
+        "AE1": "#f08c00", "AE2": "#f59f00",
+        "BE1": "#e03131", "BE2": "#c92a2a",
+    }
 
+    def avg_pct_for(s, ex):
+        rs = list(Result.objects.filter(student=s, exam=ex))
+        if not rs:
+            return None
+        max_score = ex.max_score or 100
+        pcts = [(r.marks / max_score * 100) if max_score else 0 for r in rs]
+        return sum(pcts) / len(pcts)
+
+    def rank_in(ex, cohort):
+        """Competition-style ranks (ties share the same rank). Returns (ranks, total)."""
+        scored = sorted(
+            (t for t in ((avg_pct_for(m, ex), m) for m in cohort) if t[0] is not None),
+            key=lambda t: t[0],
+            reverse=True,
+        )
+        ranks, prev, rank = {}, None, 0
+        for i, (sc, m) in enumerate(scored, start=1):
+            if sc != prev:
+                rank, prev = i, sc
+            ranks[m.id] = rank
+        return ranks, len(scored)
+
+    def attendance_for(s, term_obj=None):
+        recs = Attendance.objects.filter(student=s)
+        if term_obj and term_obj.start_date:
+            end = term_obj.end_date or date.today()
+            recs = recs.filter(date__gte=term_obj.start_date, date__lte=end)
+        total = recs.count()
+        if not total:
+            return None
+        return round(recs.filter(status__in=["Present", "Late"]).count() / total * 100, 1)
+
+    def fmt_date(d):
+        if not d:
+            return ""
+        suffix = "th" if 4 <= d.day <= 20 or 24 <= d.day <= 30 else {1: "st", 2: "nd", 3: "rd"}.get(d.day % 10, "th")
+        return f"{d.day}{suffix} {d.strftime('%B, %Y')}"
+
+    def change_dir(curr, prev):
+        if curr is None or prev is None:
+            return "none"
+        diff = round(curr - prev, 2)
+        if diff > 0.05:
+            return "up"
+        if diff < -0.05:
+            return "down"
+        return "same"
+
+    # ---- school-scoped option lists -----------------------------------------
+    classes = SchoolClass.objects.filter(school=school) if school else SchoolClass.objects.none()
+    students = Student.objects.filter(school=school) if school else Student.objects.none()
+    exams = Exam.objects.filter(school=school) if school else Exam.objects.none()
+    subjects = Subject.objects.filter(school=school) if school else Subject.objects.none()
+
+    student = None
+    exam = None
     if student_id:
-        queryset = queryset.filter(student__id=student_id)
-
+        student = (get_object_or_404(Student, pk=student_id, school=school)
+                   if school else get_object_or_404(Student, pk=student_id))
     if exam_id:
-        queryset = queryset.filter(exam_id=exam_id)
+        exam = (get_object_or_404(Exam, pk=exam_id, school=school)
+                if school else get_object_or_404(Exam, pk=exam_id))
 
-    # ================= SUBJECT STATS =================
-    subject_stats = queryset.values(
-        "subject__name"
-    ).annotate(
-        avg_marks=Avg("marks")
-    )
+    # ---- report card context ------------------------------------------------
+    rows, class_avgs, grade_dist, term_compare = [], [], [], []
+    avg_pct = total_marks = total_out_of = pass_rate = passed = sat = 0
+    position_class = position_stream = None
+    class_size = stream_size = 0
+    attendance = behaviour = None
+    report_no = report_date = term_label = class_teacher = principal_name = ""
+    teacher_comment = principal_remark = ""
+    total_points = 0
+    overall_pl = ""
 
-    # ================= GET STUDENT + EXAM =================
-    student = get_object_or_404(Student, pk=student_id) if student_id else None
-    exam = get_object_or_404(Exam, pk=exam_id) if exam_id else None
+    if student and exam:
+        selected = list(Result.objects.filter(student=student, exam=exam).select_related("subject"))
+        if selected:
+            max_score = exam.max_score or 100
+            report_date = fmt_date(date.today())
 
-    # =====================================================
-    # TREND DATA
-    # =====================================================
-    exam_labels = []
-    exam_points = []
+            # per-subject rows
+            for r in selected:
+                pct = round(r.marks / max_score * 100, 1) if max_score else 0
+                lvl = performance_level(r.marks)
+                rows.append({
+                    "subject_id": r.subject_id,
+                    "subject": r.subject.name,
+                    "marks": r.marks,
+                    "out_of": max_score,
+                    "pct": pct,
+                    "grade": lvl,
+                    "remark": GRADE_REMARKS.get(lvl, ""),
+                })
+            rows.sort(key=lambda x: x["subject"])
 
-    if student:
+            total_marks = sum(r["marks"] for r in rows)
+            total_out_of = len(rows) * max_score
+            avg_pct = round(total_marks / total_out_of * 100, 1) if total_out_of else 0
+            total_points = sum(POINTS_MAP.get(performance_level(r["marks"]), 0) for r in rows)
+            overall_pl = performance_level(avg_pct)
 
-        exams = Exam.objects.filter(
-            id__in=Result.objects.filter(
-                student=student
-            ).values_list("exam_id", flat=True)
-        ).order_by("year", "id").distinct()
+            sat = len(rows)
+            passed = sum(1 for r in rows if POINTS_MAP.get(r["grade"], 0) >= 5)  # ME2+ = pass
+            pass_rate = round(passed / sat * 100, 1) if sat else 0
 
-        for ex in exams:
+            # positions
+            cohort_class = list(Student.objects.filter(student_class=student.student_class, school=student.school))
+            ranks, class_size = rank_in(exam, cohort_class)
+            position_class = ranks.get(student.id)
+            stream = student.student_class.stream if student.student_class else None
+            if stream:
+                cohort_stream = list(Student.objects.filter(student_class__stream=stream, school=student.school))
+                s_ranks, stream_size = rank_in(exam, cohort_stream)
+                position_stream = s_ranks.get(student.id)
 
-            results = Result.objects.filter(
-                student=student,
-                exam=ex
+            # attendance + behaviour
+            attendance = attendance_for(student, exam.term)
+            if attendance is None:
+                behaviour = "—"
+            elif attendance >= 95:
+                behaviour = "Excellent"
+            elif attendance >= 90:
+                behaviour = "Very Good"
+            elif attendance >= 80:
+                behaviour = "Good"
+            elif attendance >= 70:
+                behaviour = "Fair"
+            else:
+                behaviour = "Needs Improvement"
+
+            # grade distribution for the class
+            bucket = Counter()
+            for m in cohort_class:
+                a = avg_pct_for(m, exam)
+                if a is not None:
+                    bucket[performance_level(a)] += 1
+            total_b = sum(bucket.values()) or 1
+            run = 0.0
+            for lvl in GRADE_ORDER:
+                cnt = bucket.get(lvl, 0)
+                if not cnt:
+                    continue
+                p = round(cnt / total_b * 100, 1)
+                grade_dist.append({
+                    "level": lvl,
+                    "label": GRADE_LABELS.get(lvl, lvl),
+                    "count": cnt,
+                    "pct": p,
+                    "color": GRADE_COLORS.get(lvl, "#6b7280"),
+                    "start": round(run, 1),
+                    "end": round(run + p, 1),
+                })
+                run += p
+
+            # class averages per subject (bar chart: student vs class average)
+            class_agg = (
+                Result.objects.filter(exam=exam, student__student_class=student.student_class)
+                .values("subject_id")
+                .annotate(avg_m=Avg("marks"))
             )
+            cmap = {a["subject_id"]: (a["avg_m"] / max_score * 100 if max_score else 0) for a in class_agg}
+            class_avgs = [{
+                "subject": r["subject"],
+                "student_pct": r["pct"],
+                "class_pct": round(cmap.get(r["subject_id"], 0), 1),
+            } for r in rows]
 
-            total_points = sum(
-                POINTS_MAP.get(
-                    performance_level(r.marks),
-                    0
-                ) for r in results
-            )
+            # term comparison vs previous exam
+            student_exams = list(Exam.objects.filter(
+                id__in=Result.objects.filter(student=student).values_list("exam_id", flat=True)
+            ).order_by("year", "id"))
+            prev_exam = None
+            for i, ex in enumerate(student_exams):
+                if ex.id == exam.id and i > 0:
+                    prev_exam = student_exams[i - 1]
+                    break
+            if prev_exam:
+                prev_results = list(Result.objects.filter(student=student, exam=prev_exam))
+                if prev_results:
+                    prev_max = prev_exam.max_score or 100
+                    prev_total = sum(r.marks for r in prev_results)
+                    prev_avg = round(prev_total / (len(prev_results) * prev_max) * 100, 1) if prev_max else 0
+                    p_ranks, _ = rank_in(prev_exam, cohort_class)
+                    prev_pos = p_ranks.get(student.id)
+                    prev_att = attendance_for(student, prev_exam.term)
 
-            exam_labels.append(ex.name)
-            exam_points.append(total_points)
+                    avg_diff = round(avg_pct - prev_avg, 1)
+                    pos_diff = (prev_pos or 0) - (position_class or 0)  # positive = climbed
+                    att_diff = round((attendance or 0) - (prev_att or 0), 1)
+                    total_diff = total_marks - prev_total
 
-    else:
-        exams = Exam.objects.none()
+                    term_compare = [
+                        {"metric": "Average Score",
+                         "prev": f"{prev_avg}%", "curr": f"{avg_pct}%",
+                         "change": (f"{'+' if avg_diff > 0 else ''}{avg_diff}%"),
+                         "dir": change_dir(avg_diff, 0)},
+                        {"metric": "Position in Class",
+                         "prev": (f"{prev_pos} / {class_size}" if prev_pos else "—"),
+                         "curr": (f"{position_class} / {class_size}" if position_class else "—"),
+                         "change": (f"+{pos_diff}" if pos_diff > 0 else (str(pos_diff) if pos_diff < 0 else "—")),
+                         "dir": change_dir(pos_diff, 0)},
+                        {"metric": "Attendance",
+                         "prev": (f"{prev_att}%" if prev_att is not None else "—"),
+                         "curr": (f"{attendance}%" if attendance is not None else "—"),
+                         "change": (f"{'+' if att_diff > 0 else ''}{att_diff}%" if attendance is not None and prev_att is not None else "—"),
+                         "dir": change_dir(att_diff, 0)},
+                        {"metric": "Total Marks",
+                         "prev": f"{prev_total}/{len(prev_results) * prev_max}",
+                         "curr": f"{total_marks}/{total_out_of}",
+                         "change": (f"{'+' if total_diff > 0 else ''}{total_diff}"),
+                         "dir": change_dir(total_diff, 0)},
+                    ]
 
-    # =====================================================
-    # LATEST VS PREVIOUS EXAM
-    # =====================================================
-    subject_labels = []
-    current_marks = []
-    previous_marks = []
+            # report metadata
+            term_label = f"{exam.term.name.upper()}, {exam.year} ACADEMIC YEAR" if exam.term else f"{exam.year} ACADEMIC YEAR"
+            if exam.term:
+                t_digits = re.findall(r"\d+", exam.term.name)
+                if t_digits:
+                    term_short = f"T{t_digits[0]}"
+                else:
+                    term_short = re.sub(r"[^A-Za-z0-9]", "", exam.term.name)[:2].upper()
+            else:
+                term_short = f"Y{exam.year}"
+            code = (school.code or school.name[:3].upper()) if school else "SR"
+            report_no = f"{code}/{exam.year}/{term_short}/{student.student_id.rsplit('/', 1)[-1]}"
+            class_teacher = (student.student_class.teacher.full_name
+                             if (student.student_class and student.student_class.teacher) else "—")
+            if school and school.admin:
+                principal_name = school.admin.get_full_name() or school.admin.username
 
-    latest_exam = exams.last() if exams.exists() else None
+            # auto comments
+            best = max(rows, key=lambda r: r["pct"]) if rows else None
+            worst = min(rows, key=lambda r: r["pct"]) if rows else None
+            if avg_pct >= 75:
+                teacher_comment = (f"{student.name} has performed exceptionally well this term, with an average of "
+                                   f"{avg_pct}%. {best['subject']} stands out as a particular strength. "
+                                   "Keep up the outstanding work!")
+            elif avg_pct >= 58:
+                teacher_comment = (f"{student.name} is a hardworking student who has shown solid progress this term, "
+                                   f"averaging {avg_pct}%. {best['subject']} is a clear strength; a little more attention "
+                                   f"to {worst['subject']} will lift results even higher.")
+            elif avg_pct >= 41:
+                teacher_comment = (f"{student.name} has the ability to perform well and averaged {avg_pct}% this term. "
+                                   f"Greater consistency and focus, especially in {worst['subject']}, are encouraged.")
+            else:
+                teacher_comment = (f"{student.name} averaged {avg_pct}% this term and would benefit from a structured "
+                                   f"revision plan and extra support, particularly in {worst['subject']}. "
+                                   "We are here to help.")
+            if pass_rate >= 90:
+                principal_remark = (f"{student.name} has demonstrated commendable academic growth and discipline. "
+                                    "The school congratulates this performance and encourages continued excellence.")
+            elif pass_rate >= 60:
+                principal_remark = (f"{student.name} continues to show good academic standing and positive conduct. "
+                                    "Maintaining focus and consistency will lead to even greater achievement.")
+            else:
+                principal_remark = (f"{student.name} is encouraged to apply greater effort towards the subjects that "
+                                    "need attention. With determination and support, improvement is very achievable.")
 
-    previous_exam = (
-        exams.exclude(pk=latest_exam.pk).last()
-        if latest_exam else None
-    )
-
-    current_results = Result.objects.filter(
-        student=student,
-        exam=latest_exam
-    ) if (student and latest_exam) else []
-
-    previous_results = Result.objects.filter(
-        student=student,
-        exam=previous_exam
-    ) if (student and previous_exam) else []
-
-    for r in current_results:
-
-        subject_labels.append(r.subject.name)
-
-        current_marks.append(float(r.marks))
-
-        match = next(
-            (
-                float(pr.marks)
-                for pr in previous_results
-                if pr.subject == r.subject
-            ),
-            0
-        )
-
-        previous_marks.append(match)
-
-    # fallback zeros
-    if not previous_results and current_marks:
-        previous_marks = [0 for _ in current_marks]
-
-    # =====================================================
-    # PERFORMANCE LEVELS
-    # =====================================================
-    for r in queryset:
-        r.pl = performance_level(r.marks)
-
-    for r in current_results:
-        r.pl = performance_level(r.marks)
-
-    for r in previous_results:
-        r.pl = performance_level(r.marks)
-
-    # =====================================================
-    # TOTAL POINTS
-    # =====================================================
-    total_points = sum(
-        POINTS_MAP.get(r.pl, 0)
-        for r in current_results
-    )
-
-    overall_pl = (
-        performance_level(
-            total_points // len(current_results)
-        )
-        if current_results else ""
-    )
-
-    # =====================================================
-    # RENDER
-    # =====================================================
     return render(request, "results/student_report.html", {
-
-        "results": queryset,
-
-        "classes": SchoolClass.objects.all(),
-
-        "students": Student.objects.all(),
-
-        "exams": Exam.objects.all(),
-
-        "subjects": Subject.objects.all(),
-
+        "classes": classes,
+        "students": students,
+        "exams": exams,
+        "subjects": subjects,
         "class_id": class_id,
-
         "student_id": student_id,
-
         "exam_id": exam_id,
-
-        "subject_stats": subject_stats,
-
         "student": student,
-
         "exam": exam,
-
+        "school": school or (student.school if student else None),
+        "rows": rows,
+        "avg_pct": avg_pct,
+        "total_marks": total_marks,
+        "total_out_of": total_out_of,
+        "pass_rate": pass_rate,
+        "passed": passed,
+        "sat": sat,
+        "position_class": position_class,
+        "class_size": class_size,
+        "position_stream": position_stream,
+        "stream_size": stream_size,
+        "attendance": attendance,
+        "behaviour": behaviour,
+        "grade_dist": grade_dist,
+        "class_avgs": class_avgs,
+        "term_compare": term_compare,
+        "report_no": report_no,
+        "report_date": report_date,
+        "term_label": term_label,
+        "class_teacher": class_teacher,
+        "principal_name": principal_name,
+        "teacher_comment": teacher_comment,
+        "principal_remark": principal_remark,
         "total_points": total_points,
-
         "overall_pl": overall_pl,
-
-        # ================= CHART DATA =================
-        "exam_labels": json.dumps(exam_labels),
-
-        "exam_points": json.dumps(exam_points),
-
-        "subject_labels": json.dumps(subject_labels),
-
-        "current_marks": json.dumps(current_marks),
-
-        "previous_marks": json.dumps(previous_marks),
-
+        "overall_label": GRADE_LABELS.get(overall_pl, ""),
     })
 
 

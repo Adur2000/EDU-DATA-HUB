@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>{{ title }}</title>
+    <style>
+        @page {
+            size: A4 landscape;
+            margin: 1.4cm;
+        }
+        body {
+            font-family: Helvetica, Arial, sans-serif;
+            color: #1e293b;
+            font-size: 10px;
+        }
+        .report-header {
+            border-bottom: 3px solid #163a5f;
+            padding-bottom: 8px;
+            margin-bottom: 14px;
+        }
+        .report-header h1 {
+            margin: 0;
+            font-size: 18px;
+            color: #163a5f;
+        }
+        .report-header .meta {
+            color: #64748b;
+            font-size: 10px;
+            margin-top: 4px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th {
+            background: #163a5f;
+            color: #ffffff;
+            padding: 6px 8px;
+            text-align: left;
+            font-size: 9.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        td {
+            border: 1px solid #e2e8f0;
+            padding: 5px 8px;
+            font-size: 9.5px;
+        }
+        tr:nth-child(even) td {
+            background: #f8fafc;
+        }
+        .empty {
+            text-align: center;
+            color: #94a3b8;
+            padding: 24px;
+            font-size: 12px;
+        }
+        .report-footer {
+            margin-top: 18px;
+            color: #94a3b8;
+            font-size: 9px;
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+    <div class="report-header">
+        <h1>{{ title }}</h1>
+        <div class="meta">Generated on {{ today|date:"F j, Y" }}</div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                {% for h in headers %}
+                <th>{{ h }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+            <tr>
+                {% for cell in row %}
+                <td>{{ cell }}</td>
+                {% endfor %}
+            </tr>
+            {% empty %}
+            <tr><td colspan="{{ headers|length }}" class="empty">No data available for this report.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="report-footer">Student Result Management System · Quick Report Export</div>
+</body>
+</html>

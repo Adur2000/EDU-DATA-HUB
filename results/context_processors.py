@@ -1,4 +1,5 @@
 from .utils.permissions import has_access
+from .report_exports import REPORTS
 
 def permission_context(request):
 
@@ -8,6 +9,7 @@ def permission_context(request):
         return {}
 
     return {
+        "reports_menu": REPORTS,
         "can_summary": has_access(user, "summary"),
         "can_students": has_access(user, "students"),
         "can_trends": has_access(user, "trends"),
