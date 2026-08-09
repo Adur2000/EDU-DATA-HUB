@@ -4,6 +4,7 @@ from . import views
 from django.conf import settings
 from django.conf.urls.static import static
 from .analytics import analytics_dashboard
+from .demo_views import demo_login
 
 urlpatterns = [
 
@@ -12,6 +13,7 @@ urlpatterns = [
     path("logout/", views.logout_view, name="logout"),
     path("dashboard/", views.dashboard, name="dashboard"),
     path("register/", views.register_view, name="register"),
+    path("demo-login/", demo_login, name="demo_login"),
     
 
 
