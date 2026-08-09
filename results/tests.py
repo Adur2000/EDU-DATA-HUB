@@ -74,6 +74,37 @@ class SchoolAdminMainButtonsTests(TestCase):
             self.assertContains(resp, f'href="{reverse(name)}"')
 
 
+class SchoolAdminSidebarClassesSubmenuTests(TestCase):
+    """Subjects, Exams and Manage Streams must live inside the collapsible
+    Classes sidebar group, not as standalone sidebar items."""
+
+    def setUp(self):
+        # A School Admin (not a superuser — superusers get the CEO control tower)
+        self.school = School.objects.create(name="Test Academy")
+        self.user = User.objects.create_user(username="admin_classes", email="c@s.test",
+                                             password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+    def test_submenu_group_contains_subjects_exams_streams(self):
+        resp = self.client.get(reverse("school_admin_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+
+        # The Classes button with its toggle caret is present
+        self.assertContains(resp, reverse("class_dashboard"))
+        self.assertContains(resp, 'onclick="toggleSubmenu(this)"')
+
+        # Subjects, Exams and Manage Streams are all inside the Classes group
+        start = body.find('class="has-submenu"')
+        self.assertGreater(start, -1, "Classes submenu group not found in sidebar")
+        block = body[start:start + 1500]
+        for name in ["subject_list", "exam_list", "stream_list"]:
+            self.assertIn(reverse(name), block,
+                          f"{name} not nested inside the Classes submenu")
+
+
 class StudentReportCardTests(TestCase):
     """The report generation section must produce a full academic report card
     built from real exam data, using the system's CBC grading scale."""

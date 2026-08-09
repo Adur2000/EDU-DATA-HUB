@@ -27,13 +27,19 @@
             📚 Library Management
         </a>
     </li>
-        <li><a href="{% url 'exam_list' %}">📘 Exams</a></li>
-        <li><a href="{% url 'subject_list' %}">📚 Subjects</a></li>
-
         <li><a href="{% url 'timetable_grid' %}">📅 Timetable Dashboard</a></li>
 
-        <li><a href="{% url 'stream_list' %}">📘 Manage Streams</a></li>
-        <li><a href="{% url 'class_dashboard' %}">📚 Classes</a></li>
+        <li class="has-submenu">
+            <div class="submenu-toggle">
+                <a href="{% url 'class_dashboard' %}">📚 Classes</a>
+                <button type="button" class="submenu-caret" onclick="toggleSubmenu(this)" aria-label="Toggle Classes submenu">▾</button>
+            </div>
+            <ul class="submenu">
+                <li><a href="{% url 'subject_list' %}">📖 Subjects</a></li>
+                <li><a href="{% url 'exam_list' %}">📘 Exams</a></li>
+                <li><a href="{% url 'stream_list' %}">📚 Manage Streams</a></li>
+            </ul>
+        </li>
 
         <li><a href="{% url 'result_list' %}">📊 Results</a></li>
         <li><a href="{% url 'module_sports:events' %}">📅 School Events Calendar</a></li>
@@ -77,6 +83,14 @@
     <button onclick="toggleTheme()">🌙 Mode</button>
 
 </div>
+
+<script>
+function toggleSubmenu(caret) {
+    var li = caret.closest('li');
+    li.classList.toggle('open');
+    caret.textContent = li.classList.contains('open') ? '▴' : '▾';
+}
+</script>
 
 
 
@@ -142,6 +156,48 @@
 
 .sidebar-menu li a:hover {
     background: #334155;
+}
+
+/* SUBMENU (Classes group) */
+.sidebar-menu li.has-submenu .submenu-toggle {
+    display: flex;
+    align-items: center;
+    margin: 4px 10px;
+}
+.sidebar-menu li.has-submenu .submenu-toggle a {
+    flex: 1;
+    margin: 0;
+    padding: 7px 10px;
+}
+.sidebar-menu .submenu-caret {
+    background: #1e293b;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 7px 9px;
+    margin-left: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    line-height: 1;
+    transition: 0.2s;
+}
+.sidebar-menu .submenu-caret:hover {
+    background: #334155;
+}
+.sidebar-menu ul.submenu {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 4px;
+    display: none;
+}
+.sidebar-menu li.has-submenu.open ul.submenu {
+    display: block;
+}
+.sidebar-menu ul.submenu li a {
+    background: #16243a;
+    margin: 2px 10px 2px 24px;
+    padding: 6px 10px;
+    font-size: 12px;
 }
 
 /* THEME BUTTON */
