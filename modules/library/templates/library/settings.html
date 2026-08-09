@@ -1,0 +1,34 @@
+{% extends "library/base_library.html" %}
+
+{% block library_content %}
+<div class="library-grid">
+  <div>
+    <div class="library-card">
+      <h2>⚙️ Library rules — {{ school.name }}</h2>
+      <form method="post" class="library-form">
+        {% csrf_token %}
+        <label>Fine per late day ({{ settings.currency }})<input type="number" step="0.01" name="fine_rate_per_day" value="{{ settings.fine_rate_per_day }}" required></label>
+        <label>Currency<input name="currency" value="{{ settings.currency }}"></label>
+        <label>Student loan period (days)<input type="number" min="1" name="student_loan_days" value="{{ settings.student_loan_days }}" required></label>
+        <label>Staff loan period (days)<input type="number" min="1" name="staff_loan_days" value="{{ settings.staff_loan_days }}" required></label>
+        <label>Max renewals per loan<input type="number" min="0" name="max_renewals" value="{{ settings.max_renewals }}" required></label>
+        <label>Max active loans per student<input type="number" min="1" name="max_active_loans" value="{{ settings.max_active_loans }}" required></label>
+        <label class="full"><input type="checkbox" name="lost_book_replacement" {% if settings.lost_book_replacement %}checked{% endif %}> Charge a replacement fine for lost books</label>
+        <div class="modal-actions full"><button class="library-btn primary">Save settings</button></div>
+      </form>
+    </div>
+  </div>
+  <div>
+    <div class="library-card">
+      <h2>📏 How the rules apply</h2>
+      <ul class="library-mini-list">
+        <li><span><strong>Due date</strong><br><small>Students: {{ settings.student_loan_days }} days · Staff: {{ settings.staff_loan_days }} days from checkout.</small></span></li>
+        <li><span><strong>Late returns</strong><br><small>Fine of {{ settings.currency }} {{ settings.fine_rate_per_day }} per day is calculated automatically on return.</small></span></li>
+        <li><span><strong>Borrowing block</strong><br><small>Students with overdue books, unpaid fines or {{ settings.max_active_loans }}+ active loans are blocked at checkout.</small></span></li>
+        <li><span><strong>Renewals</strong><br><small>Up to {{ settings.max_renewals }} per loan, online or at the desk — unless someone is waiting.</small></span></li>
+        <li><span><strong>Reminders</strong><br><small>Run <code>python manage.py library_reminders</code> (or schedule it) to notify about due-soon and overdue loans.</small></span></li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

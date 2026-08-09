@@ -1,0 +1,82 @@
+{% extends "library/base_library.html" %}
+{% block library_actions %}
+  <a class="library-btn secondary" href="{% url 'module_library:reports' %}">🗂️ Detailed reports</a>
+{% endblock %}
+
+{% block library_content %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<div class="library-kpis">
+  <div class="library-kpi"><strong>{{ total_loans }}</strong><span>Total loans all-time</span></div>
+  <div class="library-kpi yellow"><strong>{{ active_loans }}</strong><span>Active loans</span></div>
+  <div class="library-kpi red"><strong>{{ overdue_loans }}</strong><span>Overdue right now</span></div>
+  <div class="library-kpi green"><strong>{{ active_borrowers }}</strong><span>Active borrowers</span></div>
+  <div class="library-kpi purple"><strong>{{ borrowed_copies }}/{{ all_copies }}</strong><span>Copies in circulation</span></div>
+  <div class="library-kpi yellow"><strong>{{ low_usage }}</strong><span>Students who never borrowed</span></div>
+  <div class="library-kpi red"><strong>{{ settings.currency }} {{ total_fines|floatformat:2 }}</strong><span>Outstanding fines</span></div>
+</div>
+
+<div class="library-grid">
+  <div>
+    <div class="library-card">
+      <h2>📈 Borrowing trend (last 6 months)</h2>
+      <canvas id="trendChart" style="max-height:240px"></canvas>
+    </div>
+    <div class="library-card">
+      <h2>🏆 Most borrowed books</h2>
+      <canvas id="topChart" style="max-height:260px"></canvas>
+    </div>
+  </div>
+  <div>
+    <div class="library-card">
+      <h2>📊 Borrowings by category</h2>
+      <canvas id="categoryChart" style="max-height:240px"></canvas>
+    </div>
+    <div class="library-card">
+      <h2>📚 Subject demand (borrowings)</h2>
+      <ul class="library-mini-list">
+        {% for row in subject_demand %}
+          <li><span><strong>{{ row.subject }}</strong><br><small>{{ row.titles }} title{{ row.titles|pluralize }}</small></span><span class="pill">{{ row.n }} borrow{{ row.n|pluralize }}</span></li>
+        {% empty %}<li>No subject data yet.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="library-card">
+  <h2>🛒 Purchase suggestions</h2>
+  <p class="hint">Titles with waiting reservations but limited copies — worth buying more of.</p>
+  <div style="overflow:auto"><table class="library-table">
+    <thead><tr><th>Book</th><th>Copies</th><th>Waiting reservations</th><th></th></tr></thead>
+    <tbody>
+    {% for book in purchase_suggestions %}
+      <tr><td><strong>{{ book.title }}</strong></td><td>{{ book.copies_n }}</td><td>{{ book.reservation_count }}</td>
+        <td><a class="library-btn secondary" style="padding:5px 9px;font-size:.74rem" href="{% url 'module_library:book_detail' book.id %}">View</a></td></tr>
+    {% empty %}<tr><td colspan="4" style="text-align:center;padding:20px">No purchase suggestions yet — they appear when reservations outpace copies.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+<div class="library-card">
+  <h2>📋 Most borrowed — table</h2>
+  <div style="overflow:auto"><table class="library-table">
+    <thead><tr><th>Book</th><th>Completed loans</th></tr></thead>
+    <tbody>
+    {% for book in most_borrowed %}<tr><td>{{ book.title }}</td><td>{{ book.n }}</td></tr>
+    {% empty %}<tr><td colspan="2" style="text-align:center;padding:20px">No completed loans yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+<script>
+const monthLabels = {{ month_labels_json|safe }};
+const monthCounts = {{ month_counts_json|safe }};
+const topTitles = {{ top_titles_json|safe }};
+const topCounts = {{ top_counts_json|safe }};
+const catLabels = ['Fiction','Non-fiction','Reference','Textbook'];
+const catCounts = {{ category_counts_json|safe }};
+new Chart(document.getElementById('trendChart'), {type:'line', data:{labels:monthLabels, datasets:[{label:'Borrowings', data:monthCounts, borderColor:'#2575fc', backgroundColor:'rgba(37,117,252,.12)', fill:true, tension:.35}]}});
+new Chart(document.getElementById('topChart'), {type:'bar', data:{labels:topTitles, datasets:[{label:'Loans', data:topCounts, backgroundColor:'#7c3aed'}]}, options:{indexAxis:'y', plugins:{legend:{display:false}}}});
+new Chart(document.getElementById('categoryChart'), {type:'doughnut', data:{labels:catLabels, datasets:[{data:catCounts, backgroundColor:['#2575fc','#198754','#f0ad00','#dc3545']}]}});
+</script>
+{% endblock %}

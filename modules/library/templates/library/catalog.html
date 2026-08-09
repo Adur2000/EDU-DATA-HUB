@@ -1,0 +1,113 @@
+{% extends "library/base_library.html" %}
+
+{% block library_actions %}
+  <button class="library-btn primary" onclick="openLibraryModal('bookModal')">＋ Add book</button>
+  <button class="library-btn secondary" onclick="openLibraryModal('googleModal')">🔎 Google Books lookup</button>
+{% endblock %}
+
+{% block library_content %}
+<div class="library-card">
+  <h2>🔎 OPAC catalog search</h2>
+  <form class="library-search" method="get">
+    <input name="q" value="{{ query }}" placeholder="Search title, author, ISBN, subject or keyword">
+    <select name="category">
+      <option value="">All categories</option>
+      {% for value, label in category_choices %}
+        <option value="{{ value }}" {% if selected_category == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <select name="status">
+      <option value="">Any status</option>
+      <option value="available" {% if selected_status == 'available' %}selected{% endif %}>Available</option>
+      <option value="borrowed" {% if selected_status == 'borrowed' %}selected{% endif %}>Borrowed</option>
+      <option value="new" {% if selected_status == 'new' %}selected{% endif %}>Added last 30 days</option>
+    </select>
+    <select name="sort">
+      <option value="newest" {% if selected_sort == 'newest' %}selected{% endif %}>Newest</option>
+      <option value="title" {% if selected_sort == 'title' %}selected{% endif %}>Title A–Z</option>
+      <option value="popular" {% if selected_sort == 'popular' %}selected{% endif %}>Most borrowed</option>
+      <option value="rating" {% if selected_sort == 'rating' %}selected{% endif %}>Top rated</option>
+    </select>
+    <button class="library-btn primary" type="submit">Search</button>
+  </form>
+
+  <div style="overflow:auto">
+    <table class="library-table">
+      <thead><tr><th>Book</th><th>Category / subject</th><th>Copies</th><th>Location / actions</th></tr></thead>
+      <tbody>
+      {% for book in books %}
+        <tr>
+          <td>
+            <a href="{% url 'module_library:book_detail' book.id %}" style="text-decoration:none;color:inherit">
+              {% if book.cover_url %}<img class="cover" src="{{ book.cover_url }}" alt="">{% else %}<div class="cover-placeholder">📖</div>{% endif %}
+              <strong>{{ book.title }}</strong>
+            </a>
+            <div class="book-meta">{% if book.author %}{{ book.author }}{% else %}Author not set{% endif %}{% if book.isbn %} · ISBN {{ book.isbn }}{% endif %}</div>
+            {% if book.preview_url %}<a href="{{ book.preview_url }}" target="_blank" rel="noopener" class="book-meta">Preview online ↗</a>{% endif %}
+            {% if book.average_rating %}<div class="book-meta">⭐ {{ book.average_rating|floatformat:1 }}/5 · {{ book.reviews.count }} review{{ book.reviews.count|pluralize }}</div>{% endif %}
+          </td>
+          <td>{{ book.get_category_display }}<div class="book-meta">{{ book.subject|default:"No subject tagged" }} · {{ book.language }}</div></td>
+          <td>
+            <strong>{{ book.available_count }}/{{ book.copy_count }}</strong> available
+            {% if book.waiting_reservations %}<div class="book-meta">⏳ {{ book.waiting_reservations }} reservation{{ book.waiting_reservations|pluralize }}</div>{% endif %}
+          </td>
+          <td>
+            {% for copy in book.copies.all|slice:":4" %}
+              <span class="status {{ copy.status }}">{{ copy.barcode }} · {{ copy.get_status_display }}</span>
+              {% if copy.section or copy.shelf %}<small class="book-meta">{{ copy.section }}{% if copy.shelf %} / {{ copy.shelf }}{% endif %}</small>{% endif %}
+              <br>
+            {% empty %}<small>No copies yet</small><br>{% endfor %}
+            <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">
+              <button class="library-btn secondary" style="padding:4px 8px;font-size:.72rem" onclick="openCopyModal('{{ book.id }}','{{ book.title|escapejs }}')">＋ copy</button>
+              {% for copy in book.copies.all %}{% if copy.status == "available" %}
+                <button class="library-btn success" style="padding:4px 8px;font-size:.72rem" onclick="openIssueModal('{{ copy.id }}','{{ book.title|escapejs }} · {{ copy.barcode|escapejs }}')">Issue</button>
+              {% endif %}{% endfor %}
+            </div>
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="4" style="text-align:center;padding:28px">No books match your search. Add the first book to your catalog.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page_obj.has_other_pages %}
+  <div style="display:flex;gap:6px;justify-content:center;margin-top:14px;flex-wrap:wrap">
+    {% if page_obj.has_previous %}<a class="library-btn ghost" href="?{% if query %}q={{ query }}&{% endif %}page={{ page_obj.previous_page_number }}">← Prev</a>{% endif %}
+    <span class="pill">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} ({{ page_obj.paginator.count }} titles)</span>
+    {% if page_obj.has_next %}<a class="library-btn ghost" href="?{% if query %}q={{ query }}&{% endif %}page={{ page_obj.next_page_number }}">Next →</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<!-- Add book modal -->
+<div id="bookModal" class="modal"><div class="modal-box"><h3>Add a catalog book</h3><form class="library-form" method="post" action="{% url 'module_library:add_book' %}">{% csrf_token %}
+  <label>Title *<input name="title" required></label><label>ISBN<input name="isbn" id="bookIsbn"></label>
+  <label>Author<input name="author" id="bookAuthor"></label><label>Publisher<input name="publisher" id="bookPublisher"></label>
+  <label>Year<input type="number" name="publication_year" min="1000" max="2200" id="bookYear"></label><label>Language<input name="language" value="English" id="bookLanguage"></label>
+  <label>Category<select name="category">{% for value,label in category_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label><label>Subject<input name="subject" id="bookSubject"></label>
+  <label>Cover image URL<input name="cover_url" id="bookCover"></label><label>Preview URL<input name="preview_url" id="bookPreview"></label>
+  <label class="full">Description<textarea name="description" id="bookDescription"></textarea></label><input type="hidden" name="google_books_id" id="bookGoogleId">
+  <div class="modal-actions full"><button type="button" class="library-btn secondary" onclick="closeLibraryModals()">Cancel</button><button class="library-btn primary">Save book</button></div>
+</form></div></div>
+
+<!-- Google Books lookup modal -->
+<div id="googleModal" class="modal"><div class="modal-box"><h3>Google Books lookup</h3><p class="hint">Use an ISBN to pre-fill the catalog form with public cover and preview information.</p><form onsubmit="lookupGoogleBook(event)" class="library-search"><input id="lookupIsbn" placeholder="ISBN-13 or ISBN-10" required><button class="library-btn primary">Lookup</button></form><div id="lookupMessage" style="font-size:.85rem"></div><div class="modal-actions"><button class="library-btn secondary" onclick="closeLibraryModals()">Close</button><button class="library-btn primary" id="useLookup" style="display:none" onclick="useLookupResult()">Use in add-book form</button></div></div></div>
+
+<!-- Copy modal -->
+<div id="copyModal" class="modal"><div class="modal-box"><h3>Add physical copy</h3><p id="copyBookName" class="hint"></p><form class="library-form" method="post" id="copyForm">{% csrf_token %}<label>Unique barcode *<input name="barcode" required></label><label>Section<input name="section" placeholder="e.g. Fiction"></label><label>Shelf<input name="shelf" placeholder="e.g. A-12"></label><label>Acquired on<input type="date" name="acquired_on"></label><div class="modal-actions full"><button type="button" class="library-btn secondary" onclick="closeLibraryModals()">Cancel</button><button class="library-btn primary">Add copy</button></div></form></div></div>
+
+<!-- Issue modal -->
+<div id="issueModal" class="modal"><div class="modal-box"><h3>Issue a book</h3><p id="issueBookName" class="hint"></p><form class="library-form" method="post" id="issueForm">{% csrf_token %}
+  <label class="full">Student<select name="student_id" required>{% for student in students %}<option value="{{ student.id }}">{{ student.name }} ({{ student.student_id }})</option>{% endfor %}</select></label>
+  <label>Due date<input type="date" name="due_date"></label><label>Notes<input name="notes"></label>
+  <div class="modal-actions full"><button type="button" class="library-btn secondary" onclick="closeLibraryModals()">Cancel</button><button class="library-btn success">Issue book</button></div>
+</form></div></div>
+
+<script>
+let lookupResult=null;
+function openCopyModal(id,title){document.getElementById('copyBookName').textContent=title;document.getElementById('copyForm').action=`/modules/library/book/${id}/copy/add/`;openLibraryModal('copyModal')}
+function openIssueModal(id,title){document.getElementById('issueBookName').textContent=title;document.getElementById('issueForm').action=`/modules/library/copy/${id}/issue/`;openLibraryModal('issueModal')}
+async function lookupGoogleBook(e){e.preventDefault();const message=document.getElementById('lookupMessage');message.textContent='Looking up book…';document.getElementById('useLookup').style.display='none';try{const response=await fetch(`{% url 'module_library:google_books_lookup' %}?isbn=${encodeURIComponent(document.getElementById('lookupIsbn').value)}`);const data=await response.json();if(!response.ok)throw new Error(data.error);lookupResult=data;message.innerHTML=`<strong>${data.title}</strong><br>${data.author||'Author not listed'} · ${data.publisher||'Publisher not listed'}`;document.getElementById('useLookup').style.display='inline-block'}catch(error){message.textContent=error.message}}
+function useLookupResult(){if(!lookupResult)return;document.getElementById('bookIsbn').value=document.getElementById('lookupIsbn').value;for(const [id,key] of Object.entries({bookAuthor:'author',bookPublisher:'publisher',bookYear:'publication_year',bookSubject:'subject',bookLanguage:'language',bookDescription:'description',bookCover:'cover_url',bookPreview:'preview_url',bookGoogleId:'id'})){if(lookupResult[key])document.getElementById(id).value=lookupResult[key]}closeLibraryModals();openLibraryModal('bookModal')}
+</script>
+{% endblock %}

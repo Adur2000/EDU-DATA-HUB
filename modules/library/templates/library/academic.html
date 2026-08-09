@@ -1,0 +1,50 @@
+{% extends "library/base_library.html" %}
+
+{% block library_actions %}
+  <button class="library-btn primary" onclick="openLibraryModal('recommendModal')">📣 Recommend a book</button>
+  <button class="library-btn secondary" onclick="openLibraryModal('assignmentModal')">📝 Reading assignment</button>
+{% endblock %}
+
+{% block library_content %}
+<div class="library-grid">
+  <div>
+    <div class="library-card">
+      <h2>📣 Teacher recommendations</h2>
+      <p class="hint">Subject teachers recommend titles for students or whole classes — recommendations surface on book pages.</p>
+      <ul class="library-mini-list">
+        {% for rec in recommendations %}
+          <li><span><strong>{{ rec.book.title }}</strong><br><small>{{ rec.teacher|default:"A teacher" }}{% if rec.student_class %} · for {{ rec.student_class.name }}{% endif %}</small>{% if rec.message %}<br><small>{{ rec.message }}</small>{% endif %}</span><small>{{ rec.created_at|date:"d M Y" }}</small></li>
+        {% empty %}<li>No recommendations yet.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div>
+    <div class="library-card">
+      <h2>📝 Reading assignments</h2>
+      <p class="hint">Teachers assign books to a class; the library tracks that the class reads them.</p>
+      <ul class="library-mini-list">
+        {% for assignment in assignments %}
+          <li><span><strong>{{ assignment.book.title }}</strong><br><small>{{ assignment.student_class.name }}{% if assignment.teacher %} · {{ assignment.teacher }}{% endif %}</small>{% if assignment.instructions %}<br><small>{{ assignment.instructions }}</small>{% endif %}</span>{% if assignment.due_date %}<small>due {{ assignment.due_date|date:"d M" }}</small>{% endif %}</li>
+        {% empty %}<li>No reading assignments yet.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div id="recommendModal" class="modal"><div class="modal-box"><h3>Recommend a book</h3><form class="library-form" method="post" action="{% url 'module_library:academic' %}">{% csrf_token %}<input type="hidden" name="kind" value="recommendation">
+  <label class="full">Book<select name="book_id" required>{% for book in books %}<option value="{{ book.id }}">{{ book.title }}</option>{% endfor %}</select></label>
+  <label>Teacher<select name="teacher_id"><option value="">— none —</option>{% for t in teachers %}<option value="{{ t.id }}">{{ t.full_name }}</option>{% endfor %}</select></label>
+  <label>Class<select name="class_id"><option value="">— all classes —</option>{% for c in classes %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+  <label class="full">Message<textarea name="message" rows="2" placeholder="Why should students read this?"></textarea></label>
+  <div class="modal-actions full"><button type="button" class="library-btn secondary" onclick="closeLibraryModals()">Cancel</button><button class="library-btn primary">Save recommendation</button></div>
+</form></div></div>
+
+<div id="assignmentModal" class="modal"><div class="modal-box"><h3>Create reading assignment</h3><form class="library-form" method="post" action="{% url 'module_library:academic' %}">{% csrf_token %}<input type="hidden" name="kind" value="assignment">
+  <label class="full">Book<select name="book_id" required>{% for book in books %}<option value="{{ book.id }}">{{ book.title }}</option>{% endfor %}</select></label>
+  <label>Teacher<select name="teacher_id"><option value="">— none —</option>{% for t in teachers %}<option value="{{ t.id }}">{{ t.full_name }}</option>{% endfor %}</select></label>
+  <label>Class<select name="class_id" required>{% for c in classes %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+  <label>Due date<input type="date" name="due_date"></label>
+  <label class="full">Instructions<textarea name="message" rows="2"></textarea></label>
+  <div class="modal-actions full"><button type="button" class="library-btn secondary" onclick="closeLibraryModals()">Cancel</button><button class="library-btn primary">Save assignment</button></div>
+</form></div></div>
+{% endblock %}
