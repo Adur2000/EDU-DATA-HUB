@@ -1,0 +1,1 @@
+- [Django 6 model constraints](django-6-model-constraints.md) — use `condition=` rather than `check=` for CheckConstraint declarations.
