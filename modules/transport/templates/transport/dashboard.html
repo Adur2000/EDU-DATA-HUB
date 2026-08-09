@@ -611,8 +611,13 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
     </div>
   </div>
 
-  <!-- Live Map (Leaflet / OpenStreetMap — no API key required) -->
+  <!-- Live Map: Google Maps (needs GOOGLE_MAPS_API_KEY) with Leaflet fallback -->
   <div id="live-map"></div>
+  {% if not google_maps_api_key %}
+  <div class="alert-box warning" style="margin-top:12px;">
+    ⚠️ <strong>Google Maps not connected yet.</strong> Add <code>GOOGLE_MAPS_API_KEY</code> in the Keys tab to enable Google Maps live tracking — showing the OpenStreetMap fallback until then.
+  </div>
+  {% endif %}
 
   <!-- Active vehicles table -->
   <div style="margin-top:18px;">
@@ -1239,9 +1244,18 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
 <!-- ============================================================ -->
 <!-- SCRIPTS -->
 <!-- ============================================================ -->
-<!-- Leaflet (free, no API key needed) -->
+<!-- Live map provider: Google Maps when GOOGLE_MAPS_API_KEY is set,
+     Leaflet/OpenStreetMap fallback when it isn't -->
+{% if google_maps_api_key %}
+<script>
+  // Google Maps calls this once its script has loaded
+  window.initGoogleMap = function () { window.__gmapsReady = true; };
+</script>
+<script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&loading=async&callback=initGoogleMap&v=weekly" async defer></script>
+{% else %}
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+{% endif %}
 
 <script>
 // ── Tab switching ──────────────────────────────────────────────
@@ -1346,19 +1360,53 @@ function loadRouteStops(vehicleId) {
   if (routeId) document.getElementById('assignRoute').value = routeId;
 }
 
-// ── Live Map (Leaflet / OpenStreetMap) ────────────────────────
+// ---- Live Map: Google Maps (needs GOOGLE_MAPS_API_KEY), Leaflet fallback ----
 let map = null;
 let markers = {};
+let infoWindow = null;
+
+// Rotating bus arrow for Google markers (heading = degrees from north, clockwise)
+function makeBusIcon(heading) {
+  const deg = heading || 0;
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="42" height="42" viewBox="0 0 42 42">' +
+    '<g transform="rotate(' + deg + ' 21 21)">' +
+    '<path d="M21 3 L29 15 H24 V39 H18 V15 H13 Z" fill="#1565c0" stroke="#ffffff" stroke-width="2"/>' +
+    '</g></svg>';
+  return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+}
 
 function initMap() {
   if (map) return; // already initialised
-  map = L.map('live-map').setView([-1.286389, 36.817223], 11); // Nairobi default
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a>'
-  }).addTo(map);
-  refreshMap();
-  setInterval(refreshMap, 10000); // auto-refresh every 10s
+  const el = document.getElementById('live-map');
+  if (!el) return;
+
+  if (window.__gmapsReady && window.google && window.google.maps) {
+    // Google Maps
+    map = new google.maps.Map(el, {
+      center: { lat: -1.286389, lng: 36.817223 }, // Nairobi default
+      zoom: 11,
+      mapTypeId: 'roadmap',
+      fullscreenControl: true,
+      streetViewControl: false,
+      mapTypeControl: true,
+      zoomControl: true
+    });
+    infoWindow = new google.maps.InfoWindow();
+    refreshMap();
+    setInterval(refreshMap, 10000); // auto-refresh every 10s
+  } else if (window.L) {
+    // Leaflet / OpenStreetMap fallback (no Google key configured)
+    map = L.map('live-map').setView([-1.286389, 36.817223], 11); // Nairobi default
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a>'
+    }).addTo(map);
+    refreshMap();
+    setInterval(refreshMap, 10000); // auto-refresh every 10s
+  } else {
+    // Google Maps script still loading — retry shortly
+    setTimeout(initMap, 500);
+  }
 }
 
 function refreshMap() {
@@ -1371,21 +1419,43 @@ function refreshMap() {
 
       // Clear old table rows
       tbody.innerHTML = '';
+      const bounds = [];
       vehicles.forEach(v => {
-        // Update or create map marker
-        const icon = L.divIcon({
-          html: `<div style="background:#1565c0;color:#fff;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:14px;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);">🚌</div>`,
-          iconSize: [36, 36], iconAnchor: [18, 18], className: ''
-        });
-        if (markers[v.id]) {
-          markers[v.id].setLatLng([v.lat, v.lng]);
-          markers[v.id].setPopupContent(`<strong>${v.reg}</strong><br>${v.make} ${v.model}<br>Speed: ${v.speed} km/h<br>Updated: ${v.timestamp}`);
+        const popup = `<strong>${v.reg}</strong><br>${v.make} ${v.model}<br>Speed: ${v.speed} km/h<br>Updated: ${v.timestamp}`;
+        if (window.google && window.google.maps && map instanceof google.maps.Map) {
+          // Google marker (rotating bus arrow, click for details)
+          if (markers[v.id]) {
+            markers[v.id].setPosition({ lat: Number(v.lat), lng: Number(v.lng) });
+            markers[v.id].setIcon(makeBusIcon(v.heading));
+          } else {
+            markers[v.id] = new google.maps.Marker({
+              position: { lat: Number(v.lat), lng: Number(v.lng) },
+              map: map,
+              title: v.reg,
+              icon: makeBusIcon(v.heading)
+            });
+            markers[v.id].addListener('click', () => {
+              infoWindow.setContent(popup);
+              infoWindow.open(map, markers[v.id]);
+            });
+          }
+          bounds.push({ lat: Number(v.lat), lng: Number(v.lng) });
         } else {
-          markers[v.id] = L.marker([v.lat, v.lng], {icon})
-            .addTo(map)
-            .bindPopup(`<strong>${v.reg}</strong><br>${v.make} ${v.model}<br>Speed: ${v.speed} km/h<br>Updated: ${v.timestamp}`);
+          // Leaflet marker
+          const icon = L.divIcon({
+            html: `<div style="background:#1565c0;color:#fff;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:14px;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);">🚌</div>`,
+            iconSize: [36, 36], iconAnchor: [18, 18], className: ''
+          });
+          if (markers[v.id]) {
+            markers[v.id].setLatLng([v.lat, v.lng]);
+            markers[v.id].setPopupContent(popup);
+          } else {
+            markers[v.id] = L.marker([v.lat, v.lng], {icon})
+              .addTo(map)
+              .bindPopup(popup);
+          }
         }
-        // Table row
+        // Table row (common to both providers)
         tbody.innerHTML += `<tr>
           <td><strong>${v.reg}</strong></td>
           <td>${v.make} ${v.model}</td>
@@ -1394,6 +1464,10 @@ function refreshMap() {
           <td><span class="badge b-active">Live</span></td>
         </tr>`;
       });
+      // Keep every active vehicle in view on Google Maps
+      if (window.google && window.google.maps && map instanceof google.maps.Map && bounds.length > 1) {
+        map.fitBounds(bounds);
+      }
       document.getElementById('tracking-status').textContent = `Last updated: ${new Date().toLocaleTimeString()}`;
     })
     .catch(() => {

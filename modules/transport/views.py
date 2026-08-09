@@ -117,6 +117,9 @@ def dashboard(request):
         "incidents": incidents[:30],
         "announcements": announcements,
         "locations": locations,
+        # Live map provider: Google Maps when a key is configured,
+        # Leaflet/OpenStreetMap fallback otherwise (see dashboard template)
+        "google_maps_api_key": os.environ.get("GOOGLE_MAPS_API_KEY", ""),
         # KPIs
         "total_vehicles": total_vehicles,
         "active_vehicles": active_vehicles,
