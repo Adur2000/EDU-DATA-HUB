@@ -332,7 +332,8 @@ class ClubBudget(models.Model):
 # =========================================================
 class CoCurricularEvent(models.Model):
     CATEGORY_CHOICES = [("sports", "Sports"), ("clubs", "Clubs"), ("academic", "Academic"),
-                        ("cultural", "Cultural"), ("administrative", "Administrative")]
+                        ("cultural", "Cultural"), ("administrative", "Administrative"),
+                        ("holiday", "Holiday")]
 
     school = models.ForeignKey("results.School", on_delete=models.CASCADE, related_name="sports_events")
     title = models.CharField(max_length=200)

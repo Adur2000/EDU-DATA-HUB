@@ -111,7 +111,10 @@ def dashboard(request):
         "event_categories": EVENT_CATEGORY_CHOICES,
         "students": students,
         "teachers": _teachers(school),
-        "recent_achievements": scoped(TournamentAchievement.objects.all(), school)[:6],
+        "recent_achievements": (
+            TournamentAchievement.objects.filter(tournament__school=school)[:6]
+            if school else TournamentAchievement.objects.all()[:6]
+        ),
     }
     return render(request, "sports/dashboard.html", context)
 
@@ -405,7 +408,7 @@ def events(request):
         else:
             team = SportTeam.objects.filter(pk=request.POST.get("team_id")).first() if request.POST.get("team_id") else None
             club = Club.objects.filter(pk=request.POST.get("club_id")).first() if request.POST.get("club_id") else None
-            CoCurricularEvent.objects.create(
+            event = CoCurricularEvent.objects.create(
                 school=school, title=request.POST.get("title", "").strip(),
                 description=request.POST.get("description", "").strip(),
                 category=request.POST.get("category", "sports"),
@@ -416,6 +419,9 @@ def events(request):
                 rsvp_enabled=request.POST.get("rsvp_enabled") == "on",
                 created_by=request.user,
             )
+            notify(request.user, school,
+                   f"📅 New event: {event.title} on {event.start_date}"
+                   f"{(' at ' + event.venue) if event.venue else ''} — RSVP deadline approaching.")
             messages.success(request, "Event added to the calendar.")
         return redirect("module_sports:events")
 
@@ -438,11 +444,29 @@ def events(request):
     if category:
         month_events = month_events.filter(category=category)
 
+    # Central calendar: also surface sports matches and club meetings on the
+    # same grid so the admin dashboard and the sports module show one calendar.
+    matches = scoped(Match.objects.filter(date__year=year, date__month=month), school)
+    meetings = ClubMeeting.objects.filter(date__year=year, date__month=month, club__school=school) \
+        if school else ClubMeeting.objects.filter(date__year=year, date__month=month)
+
     # Build a calendar grid (weeks × days).
     first_weekday, days_in_month = cal_mod.monthrange(year, month)
     by_day = {}
     for event in month_events:
-        by_day.setdefault(event.start_date.day, []).append(event)
+        by_day.setdefault(event.start_date.day, []).append(
+            {"kind": "event", "id": event.id, "title": event.title,
+             "category": event.category, "venue": event.venue})
+    if not category or category == "sports":
+        for match in matches:
+            by_day.setdefault(match.date.day, []).append(
+                {"kind": "match", "id": match.id, "title": f"⚽ {match.team.name} vs {match.opponent}",
+                 "category": "sports", "venue": match.venue})
+    if not category or category == "clubs":
+        for meeting in meetings:
+            by_day.setdefault(meeting.date.day, []).append(
+                {"kind": "meeting", "id": meeting.id, "club_id": meeting.club_id,
+                 "title": f"🎭 {meeting.club.name} meeting", "category": "clubs", "venue": meeting.venue})
     cells = []
     day = 1
     for _ in range(6):
@@ -786,7 +810,11 @@ def reports(request):
         "students_total": students.count(), "involved": involved.count(), "participation": participation,
         "team_counts": team_counts.order_by("-n"), "club_counts": club_counts.order_by("-n"),
         "top_scorers": top_scorers,
-        "achievements": scoped(TournamentAchievement.objects.select_related("tournament", "team", "student"), school)[:25],
+        "achievements": (
+            TournamentAchievement.objects.select_related("tournament", "team", "student")
+            .filter(tournament__school=school)[:25]
+            if school else TournamentAchievement.objects.select_related("tournament", "team", "student")[:25]
+        ),
         "club_achievements": ClubActivity.objects.filter(club__school=school, activity_type="achievement") if school else ClubActivity.objects.filter(activity_type="achievement"),
         "certificates": scoped(Certificate.objects.select_related("student"), school)[:25],
         "students": students,

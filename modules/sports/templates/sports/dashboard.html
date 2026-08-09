@@ -61,7 +61,7 @@
       <h2>🏅 Recent achievements</h2>
       <ul class="mini-list">
         {% for achievement in recent_achievements %}
-          <li><span><strong>{{ achievement.tournament.name }}</strong><br><small>{{ achievement.student.name|default:achievement.team.name|default:"—" }}</small></span><span class="badge b-purple">{{ achievement.get_placement_display }}</span></li>
+          <li><span><strong>{{ achievement.tournament.name }}</strong><br><small>{% if achievement.student %}{{ achievement.student.name }}{% elif achievement.team %}{{ achievement.team.name }}{% else %}—{% endif %}</small></span><span class="badge b-purple">{{ achievement.get_placement_display }}</span></li>
         {% empty %}<li>Record achievements from the tournament pages.</li>{% endfor %}
       </ul>
     </div>

@@ -100,7 +100,7 @@
       <tbody>
       {% for a in achievements %}
         <tr>
-          <td>{{ a.student.name|default:a.team.name|default:"—" }}</td>
+          <td>{% if a.student %}{{ a.student.name }}{% elif a.team %}{{ a.team.name }}{% else %}—{% endif %}</td>
           <td><span class="badge b-yellow">{{ a.get_placement_display }}</span></td>
           <td>{{ a.award|default:"—" }}</td>
           <td class="muted">{{ a.notes|truncatechars:60 }}</td>

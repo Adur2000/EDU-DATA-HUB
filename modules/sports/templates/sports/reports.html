@@ -48,7 +48,7 @@
     <h2>🏅 Recent achievements</h2>
     <ul class="mini-list">
       {% for a in achievements %}
-        <li><div><strong>{{ a.tournament.name }}</strong><br><span class="muted-sm">{{ a.student.name|default:a.team.name|default:"—" }} · {{ a.get_placement_display }}</span></div></li>
+        <li><div><strong>{{ a.tournament.name }}</strong><br><span class="muted-sm">{% if a.student %}{{ a.student.name }}{% elif a.team %}{{ a.team.name }}{% else %}—{% endif %} · {{ a.get_placement_display }}</span></div></li>
       {% empty %}<li class="muted" style="justify-content:center">No achievements yet.</li>{% endfor %}
     </ul>
     <h2 style="margin-top:16px">🎉 Club achievements</h2>

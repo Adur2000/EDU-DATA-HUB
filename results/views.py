@@ -5776,11 +5776,9 @@ def student_detail(request, pk):
 
 @login_required
 def school_calendar_view(request):
-    school = get_school(request.user)
-
-    return render(request, "calendar/school_calendar.html", {
-        "school": school
-    })
+    """The school events calendar now lives in the co-curricular module, so the
+    legacy /calendar/ route forwards there — one calendar, one source of truth."""
+    return redirect("module_sports:events")
 
 @login_required
 def calendar_events(request):

@@ -199,3 +199,69 @@ class SportsModuleTests(TestCase):
         resp = self.client.get(reverse("module_sports:participation_excel"))
         self.assertEqual(resp.status_code, 200)
         self.assertIn("spreadsheetml", resp["Content-Type"])
+
+    # ---------------- Regression: school-scoped user sees dashboard -------------
+    def test_dashboard_renders_for_school_admin(self):
+        """A user assigned to a school must get 200 on the dashboard (regression
+        for the TournamentAchievement school-scoping FieldError)."""
+        from datetime import timedelta as _td
+        from results.models import SchoolSubscription
+        SchoolSubscription.objects.get_or_create(school=self.school, defaults={
+            "plan_type": "paid", "end_date": timezone.localdate() + _td(days=30)})
+        admin = User.objects.create_user(username="schooladmin", password="x", role="admin", school=self.school)
+        self.client.force_login(admin)
+        tournament = Tournament.objects.create(school=self.school, name="Reg Cup", sport="football", format="knockout")
+        TournamentAchievement.objects.create(tournament=tournament, student=self.student, placement="champion")
+        resp = self.client.get(reverse("module_sports:dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Reg Cup")
+        # Reports page has the same scoping path
+        self.assertEqual(self.client.get(reverse("module_sports:reports")).status_code, 200)
+
+    # ---------------- Unified school events calendar -------------
+    def test_calendar_shows_matches_and_club_meetings(self):
+        """The central calendar must surface sports matches, club meetings and
+        holiday events alongside CoCurricularEvents — one shared calendar."""
+        team = self._team()
+        Match.objects.create(school=self.school, team=team, opponent="Rivals",
+                             date=timezone.localdate())
+        club = Club.objects.create(school=self.school, name="Debate", club_type="academic")
+        ClubMeeting.objects.create(club=club, date=timezone.localdate(), venue="Hall B")
+        CoCurricularEvent.objects.create(school=self.school, title="Founders Day",
+                                         category="holiday", start_date=timezone.localdate())
+        resp = self.client.get(reverse("module_sports:events"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Rivals")
+        self.assertContains(resp, "Debate meeting")
+        self.assertContains(resp, "Founders Day")
+        # Category filter narrows the grid (matches hidden outside sports filter)
+        resp = self.client.get(reverse("module_sports:events") + "?category=holiday")
+        self.assertContains(resp, "Founders Day")
+        self.assertNotContains(resp, "Rivals")
+
+    def test_legacy_calendar_redirects_to_unified(self):
+        resp = self.client.get("/calendar/")
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("/modules/sports/events/", resp.url)
+
+    def test_admin_sidebar_links_to_unified_calendar(self):
+        from datetime import timedelta as _td
+        from results.models import SchoolSubscription
+        SchoolSubscription.objects.get_or_create(school=self.school, defaults={
+            "plan_type": "paid", "end_date": timezone.localdate() + _td(days=30)})
+        admin = User.objects.create_user(username="caladmin", password="x", role="admin", school=self.school)
+        self.client.force_login(admin)
+        resp = self.client.get(reverse("dashboard"))
+        self.assertContains(resp, "/modules/sports/events/")  # sidebar links to the unified calendar
+        self.assertContains(resp, "School Events Calendar")
+
+    # ---------------- Regression: student IDs unique per school -------------
+    def test_student_id_unique_per_school(self):
+        school_b = School.objects.create(name="Second Academy")
+        # Same ID in two different schools is allowed (multi-tenant numbering)
+        Student.objects.create(school=school_b, name="Ben", student_id="S001")
+        Student.objects.create(school=self.school, name="Ann", student_id="ADM-2026-042")
+        # Same ID twice within one school is rejected
+        from django.db import IntegrityError
+        with self.assertRaises(IntegrityError):
+            Student.objects.create(school=school_b, name="Carol", student_id="S001")

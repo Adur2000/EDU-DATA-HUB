@@ -108,8 +108,7 @@ class Student(models.Model):
     )
 
     student_id = models.CharField(
-        max_length=30,
-        unique=True
+        max_length=30
     )
 
     name = models.CharField(
@@ -166,6 +165,17 @@ class Student(models.Model):
     date_joined = models.DateTimeField(
         auto_now_add=True
     )
+
+    class Meta:
+        # Student IDs are unique per school, so each school can run its own
+        # numbering (e.g. "S001" in school A and "S001" in school B) without
+        # collisions — essential for multi-tenant hosting & data privacy.
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "student_id"],
+                name="unique_student_id_per_school"
+            )
+        ]
 
     def __str__(self):
         return f"{self.name} ({self.student_id})"

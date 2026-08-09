@@ -12,11 +12,18 @@ DEBUG = True
 
 ALLOWED_HOSTS = ['*']  # allow all hosts for Replit preview
 
-# Trust Replit preview and deployed domains for CSRF
+# The preview is served through a TLS-terminating proxy, so trust its
+# forwarded protocol header to detect HTTPS requests correctly.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Trust Replit preview and deployed domains for CSRF. The wildcard keeps
+# working even when the preview subdomain changes between sessions.
 CSRF_TRUSTED_ORIGINS = [
     'https://*.replit.dev',
     'https://*.repl.co',
     'https://*.replit.app',
+    'https://*.daytonaproxy01.net',
+    'http://*.daytonaproxy01.net',
 ]
 
 # Application definition

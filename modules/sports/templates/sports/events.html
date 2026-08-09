@@ -22,6 +22,12 @@
   <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:.75rem;color:#6b7280;font-weight:700;margin-bottom:4px">
     <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
   </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:.72rem;color:#6b7280;margin:4px 0 8px">
+    <span><span class="badge b-green">Sports</span> matches &amp; events</span>
+    <span><span class="badge b-blue">Clubs</span> meetings &amp; events</span>
+    <span><span class="badge b-yellow">Academic / Admin / Cultural</span></span>
+    <span><span class="badge b-purple">Holidays</span></span>
+  </div>
   <div class="cal-grid">
     {% for week in cells %}
       {% for day in week %}
@@ -29,7 +35,13 @@
           <div class="cal-day {% if day.day == today.day and month == today.month and year == today.year %}today{% endif %}">
             <span class="d">{{ day.day }}</span>
             {% for event in day.events %}
-              <a class="ev ev-{{ event.category }}" href="{% url 'module_sports:event_detail' event.id %}" title="{{ event.title }}">{{ event.title|truncatechars:18 }}</a>
+              {% if event.kind == "match" %}
+                <a class="ev ev-sports" href="{% url 'module_sports:match_detail' event.id %}" title="{{ event.title }}{% if event.venue %} · {{ event.venue }}{% endif %}">{{ event.title|truncatechars:18 }}</a>
+              {% elif event.kind == "meeting" %}
+                <a class="ev ev-clubs" href="{% url 'module_sports:club_detail' event.club_id %}" title="{{ event.title }}{% if event.venue %} · {{ event.venue }}{% endif %}">{{ event.title|truncatechars:18 }}</a>
+              {% else %}
+                <a class="ev ev-{{ event.category }}" href="{% url 'module_sports:event_detail' event.id %}" title="{{ event.title }}{% if event.venue %} · {{ event.venue }}{% endif %}">{{ event.title|truncatechars:18 }}</a>
+              {% endif %}
             {% endfor %}
           </div>
         {% else %}<div></div>{% endif %}
