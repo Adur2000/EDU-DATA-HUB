@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     'modules.health.apps.HealthConfig',
     'modules.communication.apps.CommunicationConfig',
     'modules.erp.apps.ErpConfig',
+    'modules.library.apps.LibraryConfig',
 ]
 
 MIDDLEWARE = [
