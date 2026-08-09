@@ -1,0 +1,99 @@
+{% extends "alumni/base_alumni.html" %}
+{% block alum_content %}
+
+<div class="alum-kpis">
+  <div class="alum-kpi"><strong>{{ alumni_count }}</strong><span>Alumni</span></div>
+  <div class="alum-kpi navy"><strong>{{ verified_count }}</strong><span>Verified</span></div>
+  <div class="alum-kpi green"><strong>KES {{ total_raised|floatformat:0 }}</strong><span>Total raised</span></div>
+  <div class="alum-kpi yellow"><strong>{{ total_donors }}</strong><span>Unique donors</span></div>
+  <div class="alum-kpi red"><strong>{{ open_rate }}%</strong><span>Newsletter open rate</span></div>
+  <div class="alum-kpi blue"><strong>{{ mentor_success }}</strong><span>Active/completed mentorships</span></div>
+</div>
+
+<div class="alum-grid">
+  <div>
+    <div class="alum-card">
+      <h2>🎓 Alumni by graduation year</h2>
+      <div class="bar-row" style="flex-direction:column;align-items:stretch">
+        {% for row in year_dist %}
+          <div class="bar-row">
+            <span class="bar-label">{{ row.graduation_year }}</span>
+            <div class="bar-track"><div class="bar-fill" style="width:{% widthratio row.c year_dist.0.c 100 %}%"></div></div>
+            <span class="bar-val">{{ row.c }}</span>
+          </div>
+        {% empty %}
+          <p class="muted">No data yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="alum-card">
+      <h2>💼 Alumni by industry</h2>
+      {% for label, c in industry_dist %}
+        <div class="bar-row">
+          <span class="bar-label">{{ label }}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:{% widthratio c industry_dist.0.1 100 %}%"></div></div>
+          <span class="bar-val">{{ c }}</span>
+        </div>
+      {% empty %}
+        <p class="muted">Add career records to see the industry split.</p>
+      {% endfor %}
+    </div>
+
+    <div class="alum-card">
+      <h2>🌍 Where alumni are now</h2>
+      {% for loc, c in location_dist %}
+        <div class="bar-row">
+          <span class="bar-label">{{ loc }}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:{% widthratio c location_dist.0.1 100 %}%"></div></div>
+          <span class="bar-val">{{ c }}</span>
+        </div>
+      {% empty %}
+        <p class="muted">No location data yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div>
+    <div class="alum-card">
+      <h2>💝 Campaign performance</h2>
+      <ul class="mini-list">
+        {% for c in campaign_perf %}
+          <li>
+            <div>
+              <strong>{{ c.title }}</strong>
+              {% if c.target_amount %}<div class="progress" style="margin-top:6px"><div style="width:{% widthratio c.paid_amt|default:0 c.target_amount 100 %}%"></div></div>{% endif %}
+              <div class="muted-sm">KES {{ c.paid_amt|default:0|floatformat:0 }} raised · target KES {{ c.target_amount|floatformat:0 }}</div>
+            </div>
+          </li>
+        {% empty %}
+          <li class="muted">No campaigns.</li>
+        {% endfor %}
+      </ul>
+      <p class="muted" style="margin-top:8px">Donor conversion: <strong>{{ donor_conversion }}%</strong> (paid vs all recorded donations)</p>
+    </div>
+
+    <div class="alum-card">
+      <h2>🧑‍🏫 Mentorship health</h2>
+      <ul class="mini-list">
+        <li><span class="muted">Total matches</span><strong>{{ mentor_matches }}</strong></li>
+        <li><span class="muted">Active / completed</span><strong>{{ mentor_success }}</strong></li>
+        <li><span class="muted">Average rating</span><strong>★ {{ avg_rating }}</strong></li>
+        <li><span class="muted">Survey responses</span><strong>{{ survey_responses }}</strong></li>
+        <li><span class="muted">Reunion RSVPs</span><strong>{{ rsvp_total }}</strong></li>
+      </ul>
+    </div>
+
+    <div class="alum-card">
+      <h2>📬 Engagement metrics</h2>
+      <ul class="mini-list">
+        <li><span class="muted">Newsletter open rate</span><strong>{{ open_rate }}%</strong></li>
+        <li><span class="muted">Surveys collected</span><strong>{{ survey_responses }}</strong></li>
+        <li><span class="muted">Reunion attendance (RSVPs)</span><strong>{{ rsvp_total }}</strong></li>
+      </ul>
+      <p class="muted" style="margin-top:8px">Tip: alumni who haven't opened any newsletter in 6+ months are good candidates for a personal re-engagement call.</p>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

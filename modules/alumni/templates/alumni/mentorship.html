@@ -1,0 +1,197 @@
+{% extends "alumni/base_alumni.html" %}
+{% block alum_content %}
+
+<div class="tabs" id="men-tabs">
+  <button class="tab active" data-tab="matching">🧩 Matching</button>
+  <button class="tab" data-tab="events">🗣️ Career events</button>
+  <button class="tab" data-tab="referrals">💼 Referrals</button>
+</div>
+
+<!-- MATCHING -->
+<div class="men-panel" id="panel-matching">
+  {% if candidates %}
+    <div class="alum-card">
+      <h2>🧑‍🏫 Ranked mentor suggestions for {{ mentee.name }} <span class="muted-sm">({{ program.name }} · "{{ career_interest }}")</span></h2>
+      <p class="muted">Ranked by career-category match, bio keywords and mentoring capacity — review and confirm one below.</p>
+      <div style="overflow-x:auto">
+      <table class="alum-table">
+        <thead><tr><th>Rank</th><th>Mentor</th><th>Class of</th><th>Current career</th><th>LinkedIn</th><th>Choose</th></tr></thead>
+        <tbody>
+          {% for m in candidates %}
+            <tr>
+              <td><span class="badge b-gold">#{{ forloop.counter }}</span></td>
+              <td><strong>{{ m.name }}</strong>{% if m.is_featured %}<span class="badge b-gold" style="margin-left:4px">★</span>{% endif %}</td>
+              <td>{{ m.graduation_year }}</td>
+              <td>
+                {% if m.show_career %}{% with c=m.careers.first %}{% if c %}{{ c.job_title }} @ {{ c.employer }}{% endif %}{% endwith %}{% else %}<span class="muted">Private</span>{% endif %}
+              </td>
+              <td>{% if m.linkedin %}<a href="{{ m.linkedin }}" target="_blank" rel="noopener">profile</a>{% else %}<span class="muted">—</span>{% endif %}</td>
+              <td>
+                <form method="post" action="{% url 'module_alumni:match_create' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="program_id" value="{{ program.id }}">
+                  <input type="hidden" name="mentee_id" value="{{ mentee.id }}">
+                  <input type="hidden" name="career_interest" value="{{ career_interest }}">
+                  <input type="hidden" name="mentor_id" value="{{ m.id }}">
+                  <button class="alum-btn primary" type="submit" style="padding:5px 10px">Propose match</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="alum-card">
+    <h2>🧩 Find a mentor <span class="muted-sm">(smart matching across career categories)</span></h2>
+    <form method="post" action="{% url 'module_alumni:match_create' %}" class="alum-form">
+      {% csrf_token %}
+      <div>
+        <label>Mentorship program</label>
+        <select name="program_id" required>
+          {% for p in programs %}<option value="{{ p.id }}">{{ p.name }} ({{ p.get_career_category_display }})</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Student (mentee)</label>
+        <select name="mentee_id" required>
+          {% for s in students %}<option value="{{ s.id }}">{{ s.name }} ({{ s.student_id }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="full">
+        <label>Career interest <span class="muted-sm">(e.g. software engineering, law, medicine…)</span></label>
+        <input name="career_interest" placeholder="Used by the matching algorithm">
+      </div>
+      <div class="full"><button class="alum-btn primary" type="submit">🔍 Find mentor matches</button></div>
+    </form>
+  </div>
+
+  <div class="alum-card">
+    <h2>📋 Matches &amp; sessions</h2>
+    <div style="overflow-x:auto">
+    <table class="alum-table">
+      <thead><tr><th>Program</th><th>Mentor</th><th>Mentee</th><th>Status</th><th>Sessions</th><th>Feedback</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for m in matches %}
+          <tr>
+            <td>{% if m.program %}{{ m.program.name }}{% else %}<span class="muted">—</span>{% endif %}</td>
+            <td><strong>{{ m.mentor.name }}</strong></td>
+            <td>{{ m.mentee.name }}</td>
+            <td>
+              {% if m.status == 'active' %}<span class="badge b-green">Active</span>
+              {% elif m.status == 'pending' %}<span class="badge b-yellow">Pending</span>
+              {% elif m.status == 'completed' %}<span class="badge b-blue">Completed</span>
+              {% else %}<span class="badge b-gray">Declined</span>{% endif %}
+            </td>
+            <td>{{ m.sessions.count }}</td>
+            <td>
+              {% if m.feedback.count %}<span class="badge b-gold">★ {{ m.feedback.all|length }} rating{{ m.feedback.all|length|pluralize }}</span>{% else %}<span class="muted">—</span>{% endif %}
+            </td>
+            <td>
+              <details style="display:inline-block;margin-right:6px">
+                <summary class="alum-btn ghost" style="padding:4px 9px;font-size:.75rem;cursor:pointer">Log session</summary>
+                <form method="post" action="{% url 'module_alumni:session_add' m.id %}" class="alum-form" style="position:absolute;z-index:5;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:12px;width:320px;box-shadow:0 8px 24px #0f172a22">
+                  {% csrf_token %}
+                  <label>Date</label><input type="date" name="date" required>
+                  <label>Minutes</label><input type="number" name="duration_minutes" value="30">
+                  <label>Topics covered</label><textarea name="topics_covered" rows="2"></textarea>
+                  <button class="alum-btn primary" type="submit" style="margin-top:8px">Save session</button>
+                </form>
+              </details>
+              <details style="display:inline-block;margin-right:6px">
+                <summary class="alum-btn ghost" style="padding:4px 9px;font-size:.75rem;cursor:pointer">Rate</summary>
+                <form method="post" action="{% url 'module_alumni:feedback_add' m.id %}" class="alum-form" style="position:absolute;z-index:5;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:12px;width:260px;box-shadow:0 8px 24px #0f172a22">
+                  {% csrf_token %}
+                  <label>Rating (1–5)</label><select name="rating"><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select>
+                  <label>Comment</label><textarea name="comment" rows="2"></textarea>
+                  <button class="alum-btn primary" type="submit" style="margin-top:8px">Save rating</button>
+                </form>
+              </details>
+              <form method="post" action="{% url 'module_alumni:match_status' m.id %}" style="display:inline">
+                {% csrf_token %}
+                {% if m.status == 'pending' %}<button class="alum-btn success" name="status" value="active" type="submit" style="padding:4px 9px">Approve</button>
+                {% elif m.status == 'active' %}<button class="alum-btn secondary" name="status" value="completed" type="submit" style="padding:4px 9px">Complete</button>{% endif %}
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="muted">No mentorship matches yet — find a mentor above.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<!-- CAREER EVENTS -->
+<div class="men-panel" id="panel-events" style="display:none">
+  <div class="alum-card">
+    <h2>🗣️ Career events</h2>
+    <form method="post" action="{% url 'module_alumni:career_event_create' %}" class="alum-form">
+      {% csrf_token %}
+      <div><label>Title</label><input name="title" required placeholder="e.g. Careers in Engineering — Alumni Panel"></div>
+      <div><label>Date</label><input type="date" name="date" required></div>
+      <div><label>Venue</label><input name="venue" placeholder="e.g. Assembly Hall / Online"></div>
+      <div><label>Speaker (alumni)</label><select name="speaker_id"><option value="">— TBD —</option>{% for a in alumni %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></div>
+      <div><label>Type</label><select name="event_type">{% for value, label in event_type_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+      <div class="full"><label>Description</label><textarea name="description" rows="2"></textarea></div>
+      <div class="full"><button class="alum-btn primary" type="submit">Schedule event</button></div>
+    </form>
+    <ul class="mini-list" style="margin-top:12px">
+      {% for e in career_events %}
+        <li>
+          <div>
+            <strong>{{ e.title }}</strong> <span class="badge b-blue">{{ e.get_event_type_display }}</span>
+            <div class="muted-sm">{{ e.date }}{% if e.venue %} · {{ e.venue }}{% endif %}{% if e.speaker %} · Speaker: {{ e.speaker.name }}{% endif %}</div>
+          </div>
+        </li>
+      {% empty %}
+        <li class="muted">No career events scheduled.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+
+<!-- REFERRALS -->
+<div class="men-panel" id="panel-referrals" style="display:none">
+  <div class="alum-card">
+    <h2>💼 Internship &amp; job referrals</h2>
+    <form method="post" action="{% url 'module_alumni:referral_create' %}" class="alum-form">
+      {% csrf_token %}
+      <div><label>Alumni (referrer)</label><select name="alumni_id" required>{% for a in alumni %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></div>
+      <div><label>Student</label><select name="student_id" required>{% for s in students %}<option value="{{ s.id }}">{{ s.name }} ({{ s.student_id }})</option>{% endfor %}</select></div>
+      <div><label>Company</label><input name="company" required></div>
+      <div><label>Role</label><input name="role" required></div>
+      <div class="full"><label>Notes</label><textarea name="notes" rows="2"></textarea></div>
+      <div class="full"><button class="alum-btn primary" type="submit">Log referral</button></div>
+    </form>
+    <ul class="mini-list" style="margin-top:12px">
+      {% for r in referrals %}
+        <li>
+          <div>
+            <strong>{{ r.student.name }}</strong> → {{ r.role }} @ {{ r.company }}
+            <span class="badge b-navy">{{ r.get_status_display }}</span>
+            <div class="muted-sm">Referred by {{ r.alumni.name }} · {{ r.created_at|date:"M j, Y" }}</div>
+          </div>
+        </li>
+      {% empty %}
+        <li class="muted">No referrals logged yet.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('#men-tabs .tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('#men-tabs .tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.men-panel').forEach(p=>p.style.display='none');
+    tab.classList.add('active');
+    document.getElementById('panel-'+tab.dataset.tab).style.display='';
+  });
+});
+</script>
+
+{% endblock %}

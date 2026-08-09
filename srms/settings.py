@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     'modules.erp.apps.ErpConfig',
     'modules.library.apps.LibraryConfig',
     'modules.sports.apps.SportsConfig',
+    'modules.alumni.apps.AlumniConfig',
 ]
 
 MIDDLEWARE = [

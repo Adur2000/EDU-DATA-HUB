@@ -1,0 +1,142 @@
+{% extends "alumni/base_alumni.html" %}
+{% block alum_content %}
+
+<div class="tabs" id="leg-tabs">
+  <button class="tab active" data-tab="yearbook">📖 Yearbook</button>
+  <button class="tab" data-tab="timeline">🕰️ School history</button>
+  <button class="tab" data-tab="gallery">📸 Photo gallery</button>
+  <button class="tab" data-tab="hall">🏛️ Hall of Fame</button>
+</div>
+
+<!-- YEARBOOK -->
+<div class="leg-panel" id="panel-yearbook">
+  <div class="alum-card">
+    <h2>📖 Digital yearbook archive</h2>
+    <form method="post" action="{% url 'module_alumni:legacy_add' %}" enctype="multipart/form-data" class="alum-form">
+      {% csrf_token %}
+      <input type="hidden" name="kind" value="yearbook">
+      <div><label>Year</label><input type="number" name="year"></div>
+      <div><label>Class name</label><input name="class_name" placeholder="e.g. Form 4 North"></div>
+      <div><label>Title</label><input name="title" required placeholder="e.g. 2015 Yearbook"></div>
+      <div><label>Image</label><input type="file" name="image"></div>
+      <div class="full"><label>Description</label><textarea name="description" rows="2"></textarea></div>
+      <div class="full"><button class="alum-btn primary" type="submit">Add yearbook entry</button></div>
+    </form>
+    <div class="feature-grid" style="margin-top:12px">
+      {% for y in yearbook %}
+        <div class="feature-card">
+          {% if y.image %}<img src="{{ y.image.url }}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px">{% else %}<div class="avatar">{{ y.year|stringformat:'s'|slice:':1' }}</div>{% endif %}
+          <div>
+            <strong style="font-size:.85rem">{{ y.title }}</strong>
+            <div class="muted-sm">{{ y.year }}{% if y.class_name %} · {{ y.class_name }}{% endif %}</div>
+          </div>
+        </div>
+      {% empty %}
+        <p class="muted">The yearbook archive is empty — add your first digital entry.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- TIMELINE -->
+<div class="leg-panel" id="panel-timeline" style="display:none">
+  <div class="alum-card">
+    <h2>🕰️ School history timeline</h2>
+    <form method="post" action="{% url 'module_alumni:legacy_add' %}" enctype="multipart/form-data" class="alum-form">
+      {% csrf_token %}
+      <input type="hidden" name="kind" value="timeline">
+      <div><label>Year</label><input type="number" name="year" required></div>
+      <div><label>Event title</label><input name="title" required placeholder="e.g. First cohort of 50 students"></div>
+      <div><label>Image</label><input type="file" name="image"></div>
+      <div class="full"><label>Description</label><textarea name="description" rows="2"></textarea></div>
+      <div class="full"><button class="alum-btn primary" type="submit">Add to timeline</button></div>
+    </form>
+    <div class="timeline" style="margin-top:16px">
+      {% for e in timeline %}
+        <div class="timeline-item">
+          <strong>{{ e.year }} — {{ e.title }}</strong>
+          {% if e.description %}<div class="muted-sm">{{ e.description }}</div>{% endif %}
+        </div>
+      {% empty %}
+        <p class="muted">No timeline events yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- GALLERY -->
+<div class="leg-panel" id="panel-gallery" style="display:none">
+  <div class="alum-card">
+    <h2>📸 Alumni photo gallery</h2>
+    <form method="post" action="{% url 'module_alumni:legacy_add' %}" enctype="multipart/form-data" class="alum-form">
+      {% csrf_token %}
+      <input type="hidden" name="kind" value="gallery">
+      <div><label>Year</label><input type="number" name="year"></div>
+      <div><label>Category</label>
+        <select name="category"><option value="class">Class photos</option><option value="reunion">Reunion photos</option><option value="sports">Sports &amp; events</option><option value="general">General</option></select>
+      </div>
+      <div><label>Caption</label><input name="caption"></div>
+      <div><label>Photo</label><input type="file" name="image" required></div>
+      <div class="full"><button class="alum-btn primary" type="submit">Upload photo</button></div>
+    </form>
+    <div class="photo-grid" style="margin-top:12px">
+      {% for p in gallery %}
+        <figure style="margin:0">
+          <img src="{{ p.image.url }}" alt="{{ p.caption }}">
+          <figcaption class="muted-sm">{{ p.caption|default:p.get_category_display }}{% if p.year %} · {{ p.year }}{% endif %}</figcaption>
+        </figure>
+      {% empty %}
+        <p class="muted">No photos yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- HALL OF FAME -->
+<div class="leg-panel" id="panel-hall" style="display:none">
+  <div class="alum-card">
+    <h2>🏛️ Hall of Fame</h2>
+    <form method="post" action="{% url 'module_alumni:legacy_add' %}" enctype="multipart/form-data" class="alum-form">
+      {% csrf_token %}
+      <input type="hidden" name="kind" value="hall">
+      <div>
+        <label>Alumni</label>
+        <select name="alumni_id" required>
+          {% for a in alumni %}<option value="{{ a.id }}">{{ a.name }} ({{ a.graduation_year }})</option>{% endfor %}
+        </select>
+      </div>
+      <div><label>Year</label><input type="number" name="year"></div>
+      <div><label>Title</label><input name="title" placeholder="e.g. Distinguished Alumni 2025"></div>
+      <div><label>Photo</label><input type="file" name="image"></div>
+      <div class="full"><label>Citation</label><textarea name="citation" rows="3"></textarea></div>
+      <div class="full"><button class="alum-btn gold" type="submit">Induct into Hall of Fame</button></div>
+    </form>
+    <div class="feature-grid" style="margin-top:12px">
+      {% for h in hall %}
+        <div class="feature-card">
+          <div class="avatar gold">{{ h.alumni.name|slice:":1" }}</div>
+          <div>
+            <strong style="font-size:.85rem">{{ h.alumni.name }}</strong>
+            <div class="muted-sm">{{ h.year }} · {{ h.title|default:"Inductee" }}</div>
+            {% if h.citation %}<div class="muted-sm">{{ h.citation|truncatechars:80 }}</div>{% endif %}
+          </div>
+        </div>
+      {% empty %}
+        <p class="muted">The Hall of Fame awaits its first inductees.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('#leg-tabs .tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('#leg-tabs .tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.leg-panel').forEach(p=>p.style.display='none');
+    tab.classList.add('active');
+    document.getElementById('panel-'+tab.dataset.tab).style.display='';
+  });
+});
+</script>
+
+{% endblock %}

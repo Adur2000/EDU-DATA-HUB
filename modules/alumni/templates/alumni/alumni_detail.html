@@ -1,0 +1,140 @@
+{% extends "alumni/base_alumni.html" %}
+{% block alum_actions %}
+  <a class="alum-btn secondary" href="{% url 'module_alumni:alumni_verify' alumni.id %}">✅ Verify</a>
+  <a class="alum-btn primary" href="{% url 'module_alumni:alumni_edit' alumni.id %}">✏️ Edit profile</a>
+{% endblock %}
+{% block alum_content %}
+
+<div class="alum-card">
+  <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
+    <div class="avatar gold" style="width:70px;height:70px;font-size:1.7rem">{{ alumni.name|slice:":1" }}</div>
+    <div style="flex:1;min-width:240px">
+      <h2 style="margin:0 0 4px">{{ alumni.name }}</h2>
+      <div class="muted">
+        Class of {{ alumni.graduation_year }}{% if alumni.former_class %} · {{ alumni.former_class }}{% endif %}
+        {% if alumni.former_student_id %} · Former ID {{ alumni.former_student_id }}{% endif %}
+      </div>
+      <div style="margin-top:8px">
+        {% if alumni.verification_status == 'unverified' %}<span class="badge b-gray">Unverified</span>
+        {% elif alumni.verification_status == 'student_id' %}<span class="badge b-green">✅ Verified via student ID</span>
+        {% elif alumni.verification_status == 'teacher' %}<span class="badge b-blue">✅ Teacher verified{% if alumni.verified_by %} by {{ alumni.verified_by.full_name }}{% endif %}</span>
+        {% else %}<span class="badge b-navy">✅ Admin verified</span>{% endif %}
+        {% if alumni.is_featured %}<span class="badge b-gold">★ Featured</span>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% if alumni.bio %}<p style="margin-top:14px">{{ alumni.bio }}</p>{% endif %}
+  {% if alumni.verification_notes %}<p class="muted-sm">Verification note: {{ alumni.verification_notes }}</p>{% endif %}
+</div>
+
+<div class="alum-grid">
+  <div>
+    <div class="alum-card">
+      <h2>🎓 Education <span class="muted-sm">{% if not alumni.show_education %}(private){% endif %}</span></h2>
+      {% if alumni.show_education %}
+        <ul class="mini-list">
+          {% for e in educations %}
+            <li>
+              <div><strong>{{ e.institution }}</strong>{% if e.is_current %}<span class="badge b-green" style="margin-left:6px">Current</span>{% endif %}<div class="muted-sm">{{ e.course }}</div></div>
+              <div class="muted-sm">{{ e.year_graduated|default:"—" }}</div>
+            </li>
+          {% empty %}
+            <li class="muted">No education records.</li>
+          {% endfor %}
+        </ul>
+      {% else %}<p class="muted">Hidden by the alumni's privacy settings.</p>{% endif %}
+    </div>
+
+    <div class="alum-card">
+      <h2>💼 Career <span class="muted-sm">{% if not alumni.show_career %}(private){% endif %}</span></h2>
+      {% if alumni.show_career %}
+        <ul class="mini-list">
+          {% for c in careers %}
+            <li>
+              <div>
+                <strong>{{ c.job_title }}</strong> @ {{ c.employer }}
+                {% if c.is_current %}<span class="badge b-green" style="margin-left:6px">Current</span>{% endif %}
+                <div class="muted-sm">{{ c.get_industry_display }}{% if c.start_year %} · {{ c.start_year }}{% endif %}{% if c.end_year %} – {{ c.end_year }}{% endif %}</div>
+                {% if c.achievements %}<div class="muted-sm" style="white-space:pre-line">{{ c.achievements }}</div>{% endif %}
+              </div>
+            </li>
+          {% empty %}
+            <li class="muted">No career records.</li>
+          {% endfor %}
+        </ul>
+      {% else %}<p class="muted">Hidden by the alumni's privacy settings.</p>{% endif %}
+    </div>
+
+    <div class="alum-card">
+      <h2>🏆 Donations &amp; recognition</h2>
+      <ul class="mini-list">
+        {% for d in donations %}
+          <li>
+            <div>
+              <strong>KES {{ d.amount|floatformat:0 }}</strong>
+              {% if d.campaign %}<div class="muted-sm">{{ d.campaign.title }}</div>{% endif %}
+              {% if d.receipt_number %}<div class="muted-sm">Receipt {{ d.receipt_number }}</div>{% endif %}
+            </div>
+            <div style="text-align:right">
+              <span class="badge {% if d.status == 'paid' %}b-green{% elif d.status == 'pending' %}b-yellow{% else %}b-gray{% endif %}">{{ d.get_status_display }}</span>
+              <div class="muted-sm">{{ d.date|date:"M Y" }}</div>
+            </div>
+          </li>
+        {% empty %}
+          <li class="muted">No donations yet.</li>
+        {% endfor %}
+      </ul>
+      {% if alumni.donations_total %}<p class="muted" style="margin-top:8px">Total contributed: <strong>KES {{ alumni.donations_total|floatformat:0 }}</strong></p>{% endif %}
+    </div>
+  </div>
+
+  <div>
+    <div class="alum-card">
+      <h2>📇 Contact information</h2>
+      <ul class="mini-list">
+        {% if alumni.show_email and alumni.email %}<li><span class="muted-sm">Email</span><strong>{{ alumni.email }}</strong></li>{% endif %}
+        {% if alumni.show_phone and alumni.phone %}<li><span class="muted-sm">Phone</span><strong>{{ alumni.phone }}</strong></li>{% endif %}
+        {% if alumni.show_location and alumni.current_location %}<li><span class="muted-sm">Location</span><strong>{{ alumni.current_location }}</strong></li>{% endif %}
+        {% if alumni.linkedin %}<li><span class="muted-sm">LinkedIn</span><a href="{{ alumni.linkedin }}" target="_blank" rel="noopener">{{ alumni.linkedin }}</a></li>{% endif %}
+        {% for c in contacts %}
+          {% if c.is_visible %}<li><span class="muted-sm">{{ c.get_contact_type_display }}</span><strong>{{ c.value }}</strong></li>{% endif %}
+        {% endfor %}
+        {% if not alumni.show_email and not alumni.show_phone and not alumni.show_location and not alumni.linkedin and not contacts %}
+          <li class="muted">Contact details are private — the alumni controls what is shared.</li>
+        {% endif %}
+      </ul>
+    </div>
+
+    <div class="alum-card">
+      <h2>🕊️ Life milestones</h2>
+      {% if alumni.milestones %}
+        <div style="white-space:pre-line;font-size:.85rem">{{ alumni.milestones }}</div>
+      {% else %}<p class="muted">No milestones recorded.</p>{% endif %}
+    </div>
+
+    <div class="alum-card">
+      <h2>✨ Stories</h2>
+      <ul class="mini-list">
+        {% for s in stories %}
+          <li><div><strong>{{ s.title }}</strong>{% if s.is_featured %}<span class="badge b-gold" style="margin-left:6px">Featured</span>{% endif %}</div></li>
+        {% empty %}
+          <li class="muted">No stories yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    {% if hall_entries %}
+      <div class="alum-card">
+        <h2>🏛️ Hall of Fame</h2>
+        <ul class="mini-list">
+          {% for h in hall_entries %}
+            <li><div><strong>{{ h.year }}</strong> — {{ h.title|default:"Inductee" }}</div></li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

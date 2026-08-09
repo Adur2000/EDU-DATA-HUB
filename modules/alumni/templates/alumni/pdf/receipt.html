@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body{font-family:Helvetica, Arial, sans-serif;color:#111827;font-size:12px;margin:24px}
+  .header{border-bottom:3px solid #1e2a4a;padding-bottom:12px;margin-bottom:20px}
+  .header h1{margin:0;color:#1e2a4a;font-size:22px}
+  .header .sub{color:#6b7280;font-size:11px}
+  .title{text-align:center;font-size:16px;font-weight:bold;color:#1e2a4a;margin:10px 0 20px}
+  table{width:100%;border-collapse:collapse;margin-top:14px}
+  td,th{border:1px solid #d1d5db;padding:8px}
+  th{background:#eef1f8;text-align:left}
+  .meta td{border:none;padding:3px 0}
+  .total{font-size:14px;font-weight:bold}
+  .footer{margin-top:34px;font-size:10px;color:#6b7280;text-align:center}
+  .stamp{text-align:right;margin-top:26px;font-size:11px}
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>{{ school.name }}</h1>
+    <div class="sub">Official donation receipt for tax purposes · Alumni &amp; Fundraising Office</div>
+  </div>
+
+  <div class="title">OFFICIAL RECEIPT — {{ donation.receipt_number }}</div>
+
+  <table class="meta">
+    <tr><td><b>Receipt number:</b> {{ donation.receipt_number }}</td>
+        <td><b>Date issued:</b> {{ donation.date|date:"d M Y" }}</td></tr>
+    <tr><td><b>Donor:</b> {{ donation.donor_name|default:"Anonymous" }}</td>
+        <td><b>Payment method:</b> {{ donation.payment_method }}</td></tr>
+    <tr><td><b>Campaign / purpose:</b> {{ donation.campaign.title|default:"General Fund" }}</td>
+        <td><b>Transaction code:</b> {{ donation.transaction_code|default:"—" }}</td></tr>
+  </table>
+
+  <table>
+    <tr><th>Description</th><th>Type</th><th style="text-align:right">Amount (KES)</th></tr>
+    <tr>
+      <td>Donation to {{ school.name }} — {{ donation.campaign.title|default:"General Fund" }}</td>
+      <td>{{ donation.get_donation_type_display }}</td>
+      <td style="text-align:right">{{ donation.amount|floatformat:2 }}</td>
+    </tr>
+    <tr>
+      <td colspan="2" class="total" style="text-align:right">TOTAL DONATION</td>
+      <td class="total" style="text-align:right">KES {{ donation.amount|floatformat:2 }}</td>
+    </tr>
+  </table>
+
+  <div class="stamp">
+    Authorised by: __________________________<br>
+    Alumni &amp; Fundraising Office
+  </div>
+
+  <div class="footer">
+    Thank you for your generosity. This receipt is issued in accordance with the Income Tax Act (Cap 470) for donations made to {{ school.name }}.<br>
+    Please retain this receipt for your records.
+  </div>
+</body>
+</html>

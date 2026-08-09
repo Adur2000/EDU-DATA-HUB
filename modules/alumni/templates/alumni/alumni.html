@@ -1,0 +1,70 @@
+{% extends "alumni/base_alumni.html" %}
+{% block alum_actions %}
+  <a class="alum-btn primary" href="{% url 'module_alumni:alumni_create' %}">➕ Add Alumni</a>
+{% endblock %}
+{% block alum_content %}
+
+<div class="alum-card">
+  <h2>🔎 Search &amp; filter alumni</h2>
+  <form method="get" class="alum-search" style="grid-template-columns:1.6fr 1fr 1fr 1fr auto">
+    <input type="text" name="q" placeholder="Search name, former student ID or email…" value="{{ filters.q }}">
+    <select name="year">
+      <option value="">All graduation years</option>
+      {% for y in years %}<option value="{{ y }}" {% if filters.year == y|stringformat:'s' %}selected{% endif %}>{{ y }}</option>{% endfor %}
+    </select>
+    <input type="text" name="location" placeholder="Current location…" value="{{ filters.location }}">
+    <select name="industry">
+      <option value="">All industries</option>
+      {% for value, label in industry_choices %}<option value="{{ value }}" {% if filters.industry == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="alum-btn secondary" type="submit">Filter</button>
+    <a class="alum-btn ghost" href="{% url 'module_alumni:alumni_list' %}">Reset</a>
+  </form>
+</div>
+
+<div class="alum-card">
+  <h2>👥 Alumni directory <span class="muted">({{ alumni|length }} records — contact details only shown where the alumni allowed)</span></h2>
+  <div style="overflow-x:auto">
+  <table class="alum-table">
+    <thead>
+      <tr>
+        <th>Alumni</th><th>Graduated</th><th>Former class</th><th>Career</th><th>Location</th><th>Contact</th><th>Verification</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for a in alumni %}
+        <tr>
+          <td>
+            <a href="{% url 'module_alumni:alumni_detail' a.id %}" style="font-weight:700;color:#1e2a4a;text-decoration:none">{{ a.name }}</a>
+            {% if a.is_featured %}<span class="badge b-gold" style="margin-left:4px">★</span>{% endif %}
+            {% if a.former_student_id %}<div class="muted-sm">Former ID: {{ a.former_student_id }}</div>{% endif %}
+          </td>
+          <td>{{ a.graduation_year }}</td>
+          <td>{{ a.former_class|default:"—" }}</td>
+          <td>
+            {% if a.show_career %}
+              {% with c=a.careers.first %}{% if c %}{{ c.job_title }}<div class="muted-sm">{{ c.employer }}</div>{% else %}<span class="muted">—</span>{% endif %}{% endwith %}
+            {% else %}<span class="muted">Private</span>{% endif %}
+          </td>
+          <td>{% if a.show_location %}{{ a.current_location|default:"—" }}{% else %}<span class="muted">Private</span>{% endif %}</td>
+          <td>
+            {% if a.visible_contacts %}
+              {% for label, value in a.visible_contacts %}<div class="muted-sm">{{ label }}: {{ value }}</div>{% endfor %}
+            {% else %}<span class="muted">—</span>{% endif %}
+          </td>
+          <td>
+            {% if a.verification_status == 'unverified' %}<span class="badge b-gray">Unverified</span>
+            {% elif a.verification_status == 'student_id' %}<span class="badge b-green">ID verified</span>
+            {% elif a.verification_status == 'teacher' %}<span class="badge b-blue">Teacher verified</span>
+            {% else %}<span class="badge b-navy">Admin verified</span>{% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="muted">No alumni match — <a href="{% url 'module_alumni:alumni_create' %}">add your first record</a>.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+{% endblock %}
