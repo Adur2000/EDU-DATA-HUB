@@ -704,3 +704,103 @@ class ReceiptHistoryTests(TestCase):
         self.assertNotIn("Hist Student", body)
         self.assertNotIn("KES 12000.00", body)
 
+
+class StaffManagementTests(TestCase):
+    """Staff registry: add staff with role + documents, click-name edit/delete
+    flows, and per-school privacy (each school only sees its own staff)."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Staff Academy", code="SA")
+        self.user = User.objects.create_user(username="staff_admin",
+                                             email="sa@s.test", password="x",
+                                             role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+    def _add(self, name="Jane Wanjiku", role="Accountant", email="j@sa.test",
+             phone="+254700000000", national_id="12345678"):
+        return self.client.post(reverse("staff_management"), {
+            "name": name,
+            "role": role,
+            "email": email,
+            "phone": phone,
+            "national_id": national_id,
+        })
+
+    def test_add_staff_creates_record_and_redirects(self):
+        from results.models import StaffRecord
+        resp = self._add()
+        self.assertEqual(resp.status_code, 302)
+        staff = StaffRecord.objects.filter(school=self.school).first()
+        self.assertIsNotNone(staff)
+        self.assertEqual(staff.name, "Jane Wanjiku")
+        self.assertEqual(staff.role, "Accountant")
+        self.assertEqual(staff.national_id, "12345678")
+
+    def test_add_staff_requires_name_and_valid_role(self):
+        from results.models import StaffRecord
+        resp = self._add(name="", role="Accountant")
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(StaffRecord.objects.count(), 0, "empty name must be rejected")
+        resp = self._add(name="John Doe", role="Not-A-Role")
+        self.assertEqual(StaffRecord.objects.count(), 0, "invalid role must be rejected")
+
+    def test_staff_page_lists_staff_with_role_filter(self):
+        self._add(name="Jane Wanjiku", role="Accountant")
+        self._add(name="Peter Otieno", role="Mentor")
+        page = self.client.get(reverse("staff_management"))
+        body = page.content.decode()
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Jane Wanjiku", body)
+        self.assertIn("Peter Otieno", body)
+        page = self.client.get(reverse("staff_management"), {"role": "Mentor"})
+        body = page.content.decode()
+        # assert on the actual table rows (data-name attrs), not flash messages
+        self.assertIn("data-name=\"Peter Otieno\"", body)
+        self.assertNotIn("data-name=\"Jane Wanjiku\"", body)
+
+    def test_edit_staff_updates_record(self):
+        from results.models import StaffRecord
+        self._add()
+        staff = StaffRecord.objects.get(school=self.school)
+        resp = self.client.post(reverse("edit_staff", args=[staff.id]), {
+            "name": "Jane W. Kamau",
+            "role": "Secretary",
+            "email": "new@sa.test",
+            "phone": "+254711111111",
+            "national_id": "87654321",
+        })
+        self.assertEqual(resp.status_code, 302)
+        staff.refresh_from_db()
+        self.assertEqual(staff.name, "Jane W. Kamau")
+        self.assertEqual(staff.role, "Secretary")
+        self.assertEqual(staff.email, "new@sa.test")
+
+    def test_delete_staff_removes_record(self):
+        from results.models import StaffRecord
+        self._add()
+        staff = StaffRecord.objects.get(school=self.school)
+        resp = self.client.post(reverse("delete_staff", args=[staff.id]))
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(StaffRecord.objects.filter(id=staff.id).exists())
+
+    def test_cross_school_privacy(self):
+        from results.models import StaffRecord
+        self._add(name="Private Jane")
+        other = School.objects.create(name="Other School", code="OS")
+        other_user = User.objects.create_user(username="other_admin",
+                                              email="o@s.test", password="x",
+                                              role="admin")
+        other_user.school = other
+        other_user.save()
+        self.client.force_login(other_user)
+        page = self.client.get(reverse("staff_management"))
+        body = page.content.decode()
+        # other school must not see our staff rows (flash messages may mention
+        # the name, so assert on the actual table data)
+        self.assertNotIn("data-name=\"Private Jane\"", body)
+        self.assertIn("No staff members yet", body)
+        self.assertEqual(StaffRecord.objects.filter(school=self.school).count(), 1,
+                         "records stay scoped to their own school")
+

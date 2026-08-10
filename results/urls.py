@@ -350,6 +350,11 @@ urlpatterns = [
     path("hr/payroll/<int:pk>/payslip/",         views.payslip_view,         name="payslip_view"),
     path("hr/payroll/<int:pk>/mark-paid/",       views.mark_payroll_paid,    name="mark_payroll_paid"),
 
+    # ── STAFF MANAGEMENT ──────────────────────────────────────────
+    path("staff/",                          views.staff_management, name="staff_management"),
+    path("staff/<int:pk>/edit/",            views.edit_staff,       name="edit_staff"),
+    path("staff/<int:pk>/delete/",          views.delete_staff,     name="delete_staff"),
+
     # PASSWORD RESET
     path("password-reset/", auth_views.PasswordResetView.as_view(), name="password_reset"),
     path("password-reset/done/", auth_views.PasswordResetDoneView.as_view(), name="password_reset_done"),

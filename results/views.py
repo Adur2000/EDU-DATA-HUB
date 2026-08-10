@@ -10124,3 +10124,99 @@ def approve_budget(request, pk):
     budget.save()
     messages.success(request, f"Budget '{budget.title}' approved.")
     return redirect("accounting_dashboard")
+
+
+# =========================================================
+# STAFF MANAGEMENT
+# =========================================================
+@login_required
+def staff_management(request):
+    from .models import StaffRecord
+
+    school = get_school(request.user)
+    role_filter = request.GET.get("role", "")
+
+    staff_qs = StaffRecord.objects.filter(school=school)
+    if role_filter:
+        staff_qs = staff_qs.filter(role=role_filter)
+
+    if request.method == "POST":
+        name = request.POST.get("name", "").strip()
+        role = request.POST.get("role", "").strip()
+        email = request.POST.get("email", "").strip()
+        phone = request.POST.get("phone", "").strip()
+        national_id = request.POST.get("national_id", "").strip()
+
+        if not name:
+            messages.error(request, "Staff name is required.")
+        elif role not in dict(StaffRecord.ROLE_CHOICES):
+            messages.error(request, "Please select a valid role.")
+        else:
+            StaffRecord.objects.create(
+                school=school,
+                name=name,
+                role=role,
+                email=email or None,
+                phone=phone or None,
+                national_id=national_id or None,
+                police_clearance=request.FILES.get("police_clearance"),
+                national_id_file=request.FILES.get("national_id_file"),
+            )
+            messages.success(request, f"Staff member '{name}' added successfully.")
+
+        return redirect("staff_management")
+
+    staff_list = staff_qs
+    docs_on_file = sum(
+        1 for s in staff_list
+        if s.police_clearance or s.national_id_file
+    )
+    context = {
+        "staff_list": staff_list,
+        "roles": StaffRecord.ROLE_CHOICES,
+        "role_filter": role_filter,
+        "total_staff": staff_list.count(),
+        "docs_on_file": docs_on_file,
+    }
+    return render(request, "results/staff.html", context)
+
+
+@login_required
+def edit_staff(request, pk):
+    from .models import StaffRecord
+
+    if request.method != "POST":
+        return redirect("staff_management")
+
+    school = get_school(request.user)
+    staff = get_object_or_404(StaffRecord, pk=pk, school=school)
+
+    staff.name = request.POST.get("name", "").strip() or staff.name
+    staff.role = request.POST.get("role", staff.role)
+    staff.email = request.POST.get("email", "").strip() or None
+    staff.phone = request.POST.get("phone", "").strip() or None
+    staff.national_id = request.POST.get("national_id", "").strip() or None
+
+    if request.FILES.get("police_clearance"):
+        staff.police_clearance = request.FILES["police_clearance"]
+    if request.FILES.get("national_id_file"):
+        staff.national_id_file = request.FILES["national_id_file"]
+
+    staff.save()
+    messages.success(request, f"Staff member '{staff.name}' updated successfully.")
+    return redirect("staff_management")
+
+
+@login_required
+def delete_staff(request, pk):
+    from .models import StaffRecord
+
+    if request.method != "POST":
+        return redirect("staff_management")
+
+    school = get_school(request.user)
+    staff = get_object_or_404(StaffRecord, pk=pk, school=school)
+    name = staff.name
+    staff.delete()
+    messages.success(request, f"Staff member '{name}' deleted.")
+    return redirect("staff_management")

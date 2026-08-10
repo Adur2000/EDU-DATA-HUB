@@ -2597,3 +2597,75 @@ class TuitionTeacherAccess(models.Model):
 
     def __str__(self):
         return f"Access: {self.teacher}"
+
+
+# =========================================================
+# STAFF MANAGEMENT (School staff registry with documents)
+# =========================================================
+class StaffRecord(models.Model):
+    """A school staff member with their role and supporting documents.
+
+    Scoped to School so each school in the multi-tenant system keeps its
+    own staff records and cannot see another school's data.
+    """
+
+    ROLE_CHOICES = [
+        ("Accountant", "Accountant"),
+        ("Support Staff", "Support Staff"),
+        ("Store Manager", "Store Manager"),
+        ("Herdsman", "Herdsman"),
+        ("Mentor", "Mentor"),
+        ("Secretary", "Secretary"),
+    ]
+
+    school = models.ForeignKey(
+        "School",
+        on_delete=models.CASCADE,
+        related_name="staff_records"
+    )
+
+    name = models.CharField(max_length=255)
+
+    role = models.CharField(
+        max_length=50,
+        choices=ROLE_CHOICES
+    )
+
+    email = models.EmailField(null=True, blank=True)
+
+    phone = models.CharField(
+        max_length=30,
+        null=True,
+        blank=True
+    )
+
+    national_id = models.CharField(
+        max_length=30,
+        null=True,
+        blank=True,
+        verbose_name="National ID Number"
+    )
+
+    # Uploaded documents (PDF/image). Both optional at creation time.
+    police_clearance = models.FileField(
+        upload_to="staff_documents/police_clearance/",
+        null=True,
+        blank=True,
+        verbose_name="Police Clearance Certificate"
+    )
+
+    national_id_file = models.FileField(
+        upload_to="staff_documents/national_id/",
+        null=True,
+        blank=True,
+        verbose_name="National ID Document"
+    )
+
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return f"{self.name} ({self.get_role_display()})"

@@ -1,0 +1,332 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+body{background:#f0f2f5;}
+.wrap{max-width:1400px;margin:24px auto;padding:0 16px 48px;}
+.hdr{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;border-radius:14px;padding:22px 26px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+.hdr h2{margin:0;font-size:19pt;}
+.hdr p{margin:4px 0 0;opacity:.85;font-size:10pt;}
+.kpi-row{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px;}
+.kpi{background:#fff;border-radius:12px;padding:16px 20px;flex:1;min-width:150px;box-shadow:0 2px 8px rgba(0,0,0,.07);border-left:4px solid;}
+.kpi.blue{border-color:#1e3c72;}.kpi.green{border-color:#22c55e;}.kpi.orange{border-color:#f59e0b;}.kpi.purple{border-color:#8b5cf6;}
+.kpi .n{font-size:24pt;font-weight:800;color:#1e3a5f;}
+.kpi .l{font-size:9pt;color:#888;text-transform:uppercase;letter-spacing:.4px;}
+.toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;}
+.toolbar select{padding:9px 12px;border:1px solid #ccc;border-radius:8px;font-size:10.5pt;background:#fff;}
+.card{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:22px;}
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:10pt;}
+th{background:#1e3c72;color:#fff;padding:12px 10px;white-space:nowrap;text-align:left;}
+td{padding:10px;border-bottom:1px solid #eef1f5;vertical-align:middle;}
+tr:hover td{background:#f4f7fc;}
+.staff-link{color:#1e3c72;font-weight:700;cursor:pointer;text-decoration:underline dotted;border:none;background:none;font-size:10.5pt;padding:0;}
+.staff-link:hover{color:#2a5298;}
+.badge{border-radius:12px;padding:4px 12px;font-size:8.5pt;font-weight:700;display:inline-block;white-space:nowrap;}
+.b-role{background:#e8eefb;color:#1e3c72;border:1px solid #c9d6f0;}
+.doc-link{font-size:9pt;color:#2563eb;text-decoration:none;font-weight:600;white-space:nowrap;}
+.doc-link:hover{text-decoration:underline;}
+.no-doc{color:#b0b8c4;font-size:9pt;}
+.empty{text-align:center;color:#999;padding:34px 0;font-size:11pt;}
+.btn{padding:9px 18px;border:none;border-radius:8px;cursor:pointer;font-size:10.5pt;text-decoration:none;display:inline-block;font-weight:600;white-space:nowrap;}
+.btn-primary{background:#1e3c72;color:#fff;}.btn-primary:hover{background:#2a5298;}
+.btn-success{background:#16a34a;color:#fff;}.btn-success:hover{background:#15803d;}
+.btn-danger{background:#dc3545;color:#fff;}.btn-danger:hover{background:#b02a37;}
+.btn-secondary{background:#e2e8f0;color:#334155;}.btn-secondary:hover{background:#cbd5e1;}
+.btn-sm{padding:6px 12px;font-size:9.5pt;}
+.modal-bd{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1000;align-items:center;justify-content:center;padding:16px;}
+.modal-bd.open{display:flex;}
+.modal-box{background:#fff;border-radius:14px;padding:26px;width:100%;max-width:620px;box-shadow:0 20px 60px rgba(0,0,0,.3);max-height:92vh;overflow-y:auto;border-top:5px solid #1e3c72;animation:pop .22s ease;}
+.modal-box.small{max-width:440px;}
+@keyframes pop{from{transform:scale(.94);opacity:0;}to{transform:scale(1);opacity:1;}}
+.modal-box h4{margin:0 0 4px;color:#1e3c72;font-size:14pt;}
+.modal-box .sub{color:#64748b;font-size:9.5pt;margin-bottom:18px;}
+.form-row{margin-bottom:14px;}
+.form-row label{display:block;font-size:9.5pt;color:#334155;font-weight:700;margin-bottom:5px;}
+.form-row input,.form-row select{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:10.5pt;box-sizing:border-box;background:#fff;}
+.form-row input:focus,.form-row select:focus{outline:2px solid #93c5fd;border-color:#2563eb;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;}
+.file-hint{font-size:8.5pt;color:#64748b;margin-top:4px;}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;}
+.alert{padding:11px 16px;border-radius:9px;margin-bottom:14px;font-weight:600;font-size:10pt;}
+.alert-success{background:#dcfce7;color:#166534;border:1px solid #bbf7d0;}
+.alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fecaca;}
+.summary-line{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed #e2e8f0;font-size:10.5pt;}
+.summary-line span:first-child{color:#64748b;font-weight:600;}
+.summary-line span:last-child{color:#1e293b;font-weight:700;text-align:right;}
+.manage-btns{display:flex;gap:12px;justify-content:center;margin-top:22px;}
+.manage-btns .btn{flex:1;text-align:center;padding:12px;}
+@media(max-width:768px){.form-grid{grid-template-columns:1fr;}.kpi-row{flex-direction:column;}}
+</style>
+
+<div class="wrap">
+
+    <div class="hdr">
+        <div>
+            <h2>🧑‍💼 Staff Management</h2>
+            <p>Register school staff, upload Police Clearance &amp; National ID documents, and manage staff records.</p>
+        </div>
+        <button class="btn btn-success" onclick="openModal('addStaffModal')">➕ Add Staff</button>
+    </div>
+
+    {% if messages %}
+        {% for m in messages %}
+            <div class="alert {% if m.tags == 'error' %}alert-error{% else %}alert-success{% endif %}">{{ m }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="kpi-row">
+        <div class="kpi blue"><div class="n">{{ total_staff }}</div><div class="l">Total Staff</div></div>
+        <div class="kpi green"><div class="n">{{ staff_list|length }}</div><div class="l">Shown (Filtered)</div></div>
+        <div class="kpi purple"><div class="n">{{ docs_on_file }}</div><div class="l">Documents On File</div></div>
+    </div>
+
+    <div class="card">
+
+        <div class="toolbar">
+            <form method="GET" style="display:flex;gap:10px;align-items:center;">
+                <select name="role" onchange="this.form.submit()">
+                    <option value="">🗂️ All Roles</option>
+                    {% for value, label in roles %}
+                        <option value="{{ value }}" {% if role_filter == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                {% if role_filter %}
+                    <a href="{% url 'staff_management' %}" style="color:#dc2626;font-size:9.5pt;font-weight:600;text-decoration:none;">✕ Clear</a>
+                {% endif %}
+            </form>
+        </div>
+
+        <div class="tbl-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Role</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>National ID</th>
+                        <th>Police Clearance</th>
+                        <th>National ID Doc</th>
+                        <th>Added</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in staff_list %}
+                    <tr>
+                        <td>
+                            <button type="button" class="staff-link"
+                                    data-staff-id="{{ s.id }}"
+                                    data-name="{{ s.name }}"
+                                    data-role="{{ s.get_role_display }}"
+                                    data-email="{{ s.email|default:'—' }}"
+                                    data-phone="{{ s.phone|default:'—' }}"
+                                    data-national="{{ s.national_id|default:'—' }}"
+                                    onclick="openManage(this)">👤 {{ s.name }}</button>
+                        </td>
+                        <td><span class="badge b-role">{{ s.get_role_display }}</span></td>
+                        <td>{{ s.email|default:"—" }}</td>
+                        <td>{{ s.phone|default:"—" }}</td>
+                        <td>{{ s.national_id|default:"—" }}</td>
+                        <td>
+                            {% if s.police_clearance %}
+                                <a class="doc-link" href="{{ s.police_clearance.url }}" target="_blank">📄 View</a>
+                            {% else %}
+                                <span class="no-doc">None</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if s.national_id_file %}
+                                <a class="doc-link" href="{{ s.national_id_file.url }}" target="_blank">📄 View</a>
+                            {% else %}
+                                <span class="no-doc">None</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ s.created_at|date:"d M Y" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="8" class="empty">No staff members yet — click <strong>➕ Add Staff</strong> to register your first staff member.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+</div>
+
+<!-- ================= ADD STAFF MODAL ================= -->
+<div id="addStaffModal" class="modal-bd">
+    <div class="modal-box">
+        <h4>➕ Add Staff</h4>
+        <div class="sub">Fill in the staff member's details and attach their documents.</div>
+        <form method="POST" action="{% url 'staff_management' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="form-row">
+                <label>Name *</label>
+                <input type="text" name="name" required placeholder="e.g. Jane Wanjiku">
+            </div>
+            <div class="form-row">
+                <label>Role *</label>
+                <select name="role" required>
+                    <option value="">— Select Role —</option>
+                    {% for value, label in roles %}
+                        <option value="{{ value }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-grid">
+                <div class="form-row">
+                    <label>Email</label>
+                    <input type="email" name="email" placeholder="jane@school.ac.ke">
+                </div>
+                <div class="form-row">
+                    <label>Phone Number</label>
+                    <input type="text" name="phone" placeholder="+254 7XX XXX XXX">
+                </div>
+            </div>
+            <div class="form-row">
+                <label>National ID Number</label>
+                <input type="text" name="national_id" placeholder="e.g. 12345678">
+            </div>
+            <div class="form-grid">
+                <div class="form-row">
+                    <label>Police Clearance Certificate</label>
+                    <input type="file" name="police_clearance" accept=".pdf,.jpg,.jpeg,.png">
+                    <div class="file-hint">PDF or image (optional at registration)</div>
+                </div>
+                <div class="form-row">
+                    <label>National ID Document</label>
+                    <input type="file" name="national_id_file" accept=".pdf,.jpg,.jpeg,.png">
+                    <div class="file-hint">PDF or image (optional at registration)</div>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('addStaffModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">💾 Save Staff</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ================= MANAGE STAFF MODAL (opened by clicking a name) ================= -->
+<div id="manageModal" class="modal-bd">
+    <div class="modal-box small">
+        <h4 id="mName">—</h4>
+        <div class="sub">Manage this staff member's record.</div>
+        <div class="summary-line"><span>Role</span><span id="mRole">—</span></div>
+        <div class="summary-line"><span>Email</span><span id="mEmail">—</span></div>
+        <div class="summary-line"><span>Phone</span><span id="mPhone">—</span></div>
+        <div class="summary-line"><span>National ID</span><span id="mNational">—</span></div>
+        <div class="manage-btns">
+            <button type="button" class="btn btn-primary" onclick="openEdit()">✏️ Edit</button>
+            <button type="button" class="btn btn-danger" onclick="openDelete()">🗑️ Delete</button>
+        </div>
+    </div>
+</div>
+
+<!-- ================= EDIT STAFF MODAL ================= -->
+<div id="editModal" class="modal-bd">
+    <div class="modal-box">
+        <h4>✏️ Edit Staff</h4>
+        <div class="sub">Update details or replace documents (leave file fields empty to keep current files).</div>
+        <form method="POST" action="" id="editForm" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="form-row">
+                <label>Name *</label>
+                <input type="text" name="name" id="eName" required>
+            </div>
+            <div class="form-row">
+                <label>Role *</label>
+                <select name="role" id="eRole" required>
+                    {% for value, label in roles %}
+                        <option value="{{ value }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-grid">
+                <div class="form-row">
+                    <label>Email</label>
+                    <input type="email" name="email" id="eEmail" placeholder="jane@school.ac.ke">
+                </div>
+                <div class="form-row">
+                    <label>Phone Number</label>
+                    <input type="text" name="phone" id="ePhone" placeholder="+254 7XX XXX XXX">
+                </div>
+            </div>
+            <div class="form-row">
+                <label>National ID Number</label>
+                <input type="text" name="national_id" id="eNational" placeholder="e.g. 12345678">
+            </div>
+            <div class="form-grid">
+                <div class="form-row">
+                    <label>Police Clearance Certificate</label>
+                    <input type="file" name="police_clearance" accept=".pdf,.jpg,.jpeg,.png">
+                    <div class="file-hint">Leave empty to keep the current certificate</div>
+                </div>
+                <div class="form-row">
+                    <label>National ID Document</label>
+                    <input type="file" name="national_id_file" accept=".pdf,.jpg,.jpeg,.png">
+                    <div class="file-hint">Leave empty to keep the current document</div>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('editModal');openModal('manageModal')">Back</button>
+                <button type="submit" class="btn btn-primary">💾 Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ================= DELETE STAFF MODAL ================= -->
+<div id="deleteModal" class="modal-bd">
+    <div class="modal-box small">
+        <h4>🗑️ Delete Staff</h4>
+        <div class="sub">This permanently removes <strong id="dName">—</strong> and their documents from the system. This cannot be undone.</div>
+        <form method="POST" action="" id="deleteForm">
+            {% csrf_token %}
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('deleteModal');openModal('manageModal')">Cancel</button>
+                <button type="submit" class="btn btn-danger">Yes, Delete</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+
+function openManage(btn){
+    var id = btn.dataset.staffId;
+
+    // wire the edit / delete forms to this staff member
+    document.getElementById('editForm').action = '/staff/' + id + '/edit/';
+    document.getElementById('deleteForm').action = '/staff/' + id + '/delete/';
+
+    // prefill the edit form
+    document.getElementById('eName').value = btn.dataset.name;
+    document.getElementById('eRole').value = btn.dataset.role; // role values == labels
+    document.getElementById('eEmail').value = btn.dataset.email === '—' ? '' : btn.dataset.email;
+    document.getElementById('ePhone').value = btn.dataset.phone === '—' ? '' : btn.dataset.phone;
+    document.getElementById('eNational').value = btn.dataset.national === '—' ? '' : btn.dataset.national;
+
+    // summary + delete name
+    document.getElementById('mName').textContent = '👤 ' + btn.dataset.name;
+    document.getElementById('mRole').textContent = btn.dataset.role;
+    document.getElementById('mEmail').textContent = btn.dataset.email;
+    document.getElementById('mPhone').textContent = btn.dataset.phone;
+    document.getElementById('mNational').textContent = btn.dataset.national;
+    document.getElementById('dName').textContent = btn.dataset.name;
+
+    openModal('manageModal');
+}
+
+function openEdit(){
+    closeModal('manageModal');
+    openModal('editModal');
+}
+function openDelete(){
+    closeModal('manageModal');
+    openModal('deleteModal');
+}
+</script>
+{% endblock %}
