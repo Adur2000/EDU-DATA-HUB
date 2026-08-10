@@ -10106,11 +10106,22 @@ def generate_payroll(request):
     staff = get_object_or_404(StaffRecord, pk=staff_id, school=school)
     user   = resolve_staff_user(staff)
 
+    # Clamp every input to 8 integer digits (99,999,999.99), the tightest
+    # capacity among PayrollRecord's DecimalFields (max_digits=10, dp=2).
+    # Oversized values crash the HR page with decimal.InvalidOperation on
+    # read-back, so we never store anything larger.
+    MAX_PAYROLL_INPUT = Decimal("99999999")
+
     def _f(key):
         try:
-            return float(request.POST.get(key, 0) or 0)
-        except (ValueError, TypeError):
-            return 0.0
+            d = Decimal(str(request.POST.get(key, 0) or 0))
+        except Exception:
+            return Decimal("0")
+        if d < 0:
+            return Decimal("0")
+        if d > MAX_PAYROLL_INPUT:
+            return MAX_PAYROLL_INPUT
+        return d
 
     pr, created = PayrollRecord.objects.get_or_create(
         user=user, school=school,

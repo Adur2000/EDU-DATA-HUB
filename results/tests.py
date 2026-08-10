@@ -1536,3 +1536,80 @@ class HrStaffDropdownTests(TestCase):
         self.assertIsNotNone(leave)
         self.assertEqual(leave.user.email, "jane@hr.test")
         self.assertEqual(leave.days_count, 5)
+
+
+class PayrollValidationTests(TestCase):
+    """Payroll inputs are clamped so oversized values can never be stored —
+    oversized decimals crash the HR page with decimal.InvalidOperation when
+    Django reads them back (field max_digits is not enforced on save)."""
+
+    def setUp(self):
+        from datetime import timedelta
+
+        from results.models import SchoolSubscription, StaffRecord
+
+        self.school = School.objects.create(name="Payroll Academy", code="PR")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "paid",
+                      "end_date": date.today() + timedelta(days=30)},
+        )
+        self.admin = User.objects.create_user(username="pr_admin",
+                                              email="pr@s.test", password="x",
+                                              role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+        self.staff = StaffRecord.objects.create(
+            school=self.school, name="Pay Staff",
+            role="Accountant", email="pay@pr.test", phone="0700000001")
+
+    def test_generate_payroll_clamps_oversized_inputs(self):
+        from decimal import Decimal
+
+        from results.models import PayrollRecord
+        resp = self.client.post(reverse("generate_payroll"), {
+            "staff_id": self.staff.id,
+            "month": "1",
+            "year": "2026",
+            "basic_salary": "70000",
+            "nhif": "8999997788",
+            "sacco_loan": "778888",
+            "other_deductions": "9999000",
+        })
+        self.assertEqual(resp.status_code, 302)
+        pr = PayrollRecord.objects.get(school=self.school)
+        self.assertEqual(pr.nhif, Decimal("99999999"))  # clamped to capacity
+        self.assertEqual(pr.sacco_loan, Decimal("778888"))  # small values kept
+        self.assertEqual(pr.basic_salary, Decimal("70000"))
+        self.assertEqual(pr.gross_salary, Decimal("70000"))
+
+    def test_generate_payroll_negative_inputs_become_zero(self):
+        from decimal import Decimal
+
+        from results.models import PayrollRecord
+        resp = self.client.post(reverse("generate_payroll"), {
+            "staff_id": self.staff.id,
+            "month": "2",
+            "year": "2026",
+            "basic_salary": "90000",
+            "paye": "-5000",
+        })
+        self.assertEqual(resp.status_code, 302)
+        pr = PayrollRecord.objects.get(school=self.school)
+        self.assertEqual(pr.paye, Decimal("0"))
+        self.assertEqual(pr.net_salary, Decimal("90000"))
+
+    def test_hr_page_renders_with_payroll_records(self):
+        from results.models import PayrollRecord
+        self.client.post(reverse("generate_payroll"), {
+            "staff_id": self.staff.id,
+            "month": "3",
+            "year": "2026",
+            "basic_salary": "85000",
+            "nhif": "1700",
+        })
+        self.assertEqual(PayrollRecord.objects.filter(school=self.school).count(), 1)
+        resp = self.client.get(reverse("hr_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("Pay Staff", resp.content.decode())
