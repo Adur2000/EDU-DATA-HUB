@@ -1075,3 +1075,259 @@ class SidebarPermissionsTests(TestCase):
         self.teacher.teacherpermission.save()
         resp = self.client.get(reverse("module_library:dashboard"))
         self.assertEqual(resp.status_code, 200)
+
+
+class FeeStructureInvoiceTests(TestCase):
+    """Saving a fee structure auto-creates an invoice for every student in the
+    selected class: tuition + other fees + other charges (per term), plus any
+    balance carried forward from earlier terms — with no duplicates on re-save.
+    """
+
+    def setUp(self):
+        from datetime import timedelta
+        from results.models import SchoolSubscription
+        self.school = School.objects.create(name="Fee Struct Academy", code="FS")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "paid",
+                      "end_date": date.today() + timedelta(days=30)},
+        )
+        self.user = User.objects.create_user(username="fs_admin",
+                                             email="fs@s.test", password="x",
+                                             role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.klass = SchoolClass.objects.create(name="Grade 4",
+                                                school=self.school)
+        self.s1 = Student.objects.create(school=self.school,
+                                         student_class=self.klass,
+                                         name="Student One",
+                                         student_id="FS/001")
+        self.s2 = Student.objects.create(school=self.school,
+                                         student_class=self.klass,
+                                         name="Student Two",
+                                         student_id="FS/002")
+
+    def _post_structure(self, **overrides):
+        data = {
+            "student_class": self.klass.id,
+            "term": "Term 1",
+            "academic_year": "2026",
+            "effective_from": "2026-01-01",
+            "tuition_rate": "day",
+            "tuition_day_scholar": "24000",
+            "tuition_boarding": "85000",
+            "tuition_weekly_boarding": "48000",
+            "other_name[]": ["Activity Fee", "Exam Fee"],
+            "other_amount[]": ["2000", "2500"],
+            "other_remarks[]": ["Co-curricular", "Internal exams"],
+            "charge_name[]": ["Transport"],
+            "charge_amount[]": ["6000"],
+            "charge_remarks[]": ["Per term"],
+        }
+        data.update(overrides)
+        return self.client.post(reverse("fee_structure"), data)
+
+    def test_invoices_generated_for_every_student_in_class(self):
+        from results.models import Invoice
+        resp = self._post_structure()
+        self.assertEqual(resp.status_code, 302)
+        invoices = Invoice.objects.filter(term="Term 1",
+                                          academic_year=2026)
+        self.assertEqual(invoices.count(), 2)
+        # 24000 tuition + 2000 + 2500 other fees + 6000 charge = 34500
+        for inv in invoices:
+            self.assertEqual(inv.tuition, 24000)
+            self.assertEqual(inv.other_fees, 10500)
+            self.assertEqual(inv.grand_total, 34500)
+            self.assertEqual(inv.balance_brought_forward, 0)
+            self.assertEqual(inv.status, "Pending")
+        self.assertEqual({i.student for i in invoices},
+                         {self.s1, self.s2})
+
+    def test_no_duplicate_invoices_when_structure_resaved(self):
+        from results.models import Invoice
+        self._post_structure()
+        # same class/term/year -> structure updated, invoices NOT duplicated
+        self._post_structure(tuition_day_scholar="26000")
+        invoices = Invoice.objects.filter(term="Term 1", academic_year=2026)
+        self.assertEqual(invoices.count(), 2)
+        from results.models import FeeStructure
+        self.assertEqual(FeeStructure.objects.filter(
+            student_class=self.klass, term="Term 1",
+            academic_year=2026).count(), 1)
+        structure = FeeStructure.objects.get(student_class=self.klass,
+                                             term="Term 1",
+                                             academic_year=2026)
+        self.assertEqual(structure.tuition_day_scholar, 26000)
+        # invoices from the first save are untouched (kept, not regenerated)
+        self.assertEqual(invoices.first().tuition, 24000)
+
+    def test_balance_brought_forward_included(self):
+        from results.models import Invoice
+        # existing unpaid invoice for s1 from a previous term/year
+        Invoice.objects.create(
+            student=self.s1, school=self.school, term="Term 2",
+            academic_year=2025, invoice_number="FS-BF-0001",
+            tuition=10000, transport=0, other_fees=0,
+        )
+        self._post_structure()
+        inv_s1 = Invoice.objects.get(student=self.s1, term="Term 1",
+                                     academic_year=2026)
+        inv_s2 = Invoice.objects.get(student=self.s2, term="Term 1",
+                                     academic_year=2026)
+        self.assertEqual(inv_s1.balance_brought_forward, 10000)
+        self.assertEqual(inv_s1.grand_total, 34500 + 10000)
+        self.assertEqual(inv_s2.balance_brought_forward, 0)
+        self.assertEqual(inv_s2.grand_total, 34500)
+
+    def test_boarding_rate_used_when_selected(self):
+        from results.models import Invoice
+        # Students now default to Day Scholar, so the form's tuition_rate
+        # select only applies to legacy students without an explicit type.
+        for student in (self.s1, self.s2):
+            student.student_type = ""
+            student.save()
+        self._post_structure(tuition_rate="boarding")
+        inv = Invoice.objects.get(student=self.s1, term="Term 1",
+                                  academic_year=2026)
+        # 85000 tuition + 10500 other = 95500
+        self.assertEqual(inv.tuition, 85000)
+        self.assertEqual(inv.grand_total, 95500)
+
+    def test_page_renders_document_sections(self):
+        page = self.client.get(reverse("fee_structure"))
+        body = page.content.decode()
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("TUITION FEES (PER TERM)", body)
+        self.assertIn("OTHER FEES (PER TERM)", body)
+        self.assertIn("OTHER CHARGES (OPTIONAL)", body)
+        self.assertIn("Save Fee Structure", body)
+        self.assertIn("Fee Struct Academy", body)
+
+
+
+class StudentTypeTests(TestCase):
+    """Student Type (Day Scholar / Boarding / Weekly Boarding) drives the
+    student-list badge, the admission form, and the fee-structure invoice
+    tuition column — with all legacy students defaulting to Day Scholar."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from results.models import SchoolSubscription, Invoice
+        self.school = School.objects.create(name="Type Academy", code="TA")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "paid",
+                      "end_date": date.today() + timedelta(days=30)},
+        )
+        self.user = User.objects.create_user(username="type_admin",
+                                             email="type@s.test", password="x",
+                                             role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.klass = SchoolClass.objects.create(name="Grade 6",
+                                                school=self.school)
+
+    def test_new_students_default_to_day_scholar(self):
+        student = Student.objects.create(school=self.school,
+                                         student_class=self.klass,
+                                         name="Default Kid",
+                                         student_id="TA/001")
+        self.assertEqual(student.student_type, "Day Scholar")
+        self.assertEqual(student.student_type_label, "Dayscholar")
+
+    def test_student_type_label_maps_to_boarder_and_dayscholar(self):
+        boarding = Student.objects.create(school=self.school,
+                                          student_class=self.klass,
+                                          name="Boarding Kid",
+                                          student_id="TA/002",
+                                          student_type="Boarding")
+        weekly = Student.objects.create(school=self.school,
+                                        student_class=self.klass,
+                                        name="Weekly Kid",
+                                        student_id="TA/003",
+                                        student_type="Weekly Boarding")
+        day = Student.objects.create(school=self.school,
+                                     student_class=self.klass,
+                                     name="Day Kid",
+                                     student_id="TA/004",
+                                     student_type="Day Scholar")
+        self.assertEqual(boarding.student_type_label, "Boarder")
+        self.assertEqual(weekly.student_type_label, "Boarder")
+        self.assertEqual(day.student_type_label, "Dayscholar")
+
+    def test_student_list_shows_student_type_column(self):
+        from results.models import Student
+        Student.objects.create(school=self.school, student_class=self.klass,
+                               name="Boarding Kid", student_id="TA/005",
+                               student_type="Boarding")
+        Student.objects.create(school=self.school, student_class=self.klass,
+                               name="Day Kid", student_id="TA/006",
+                               student_type="Day Scholar")
+        resp = self.client.get(reverse("student_list"))
+        body = resp.content.decode()
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("Student Type", body)
+        self.assertIn("Boarder", body)
+        self.assertIn("Dayscholar", body)
+
+    def test_add_student_form_saves_student_type(self):
+        resp = self.client.post(reverse("add_student"), {
+            "name": "Typed Newbie",
+            "gender": "Female",
+            "student_type": "Boarding",
+            "student_class": self.klass.id,
+            "date_of_birth": "2015-06-01",
+            "parent_name": "Parent",
+            "parent_phone": "0700000000",
+        })
+        self.assertEqual(resp.status_code, 302)
+        student = Student.objects.get(name="Typed Newbie")
+        self.assertEqual(student.student_type, "Boarding")
+        self.assertEqual(student.student_type_label, "Boarder")
+
+    def test_invoice_uses_each_students_own_tuition_column(self):
+        from results.models import Invoice, FeeStructure
+        s_day = Student.objects.create(school=self.school,
+                                       student_class=self.klass,
+                                       name="Day Kid", student_id="TA/007",
+                                       student_type="Day Scholar")
+        s_board = Student.objects.create(school=self.school,
+                                         student_class=self.klass,
+                                         name="Board Kid",
+                                         student_id="TA/008",
+                                         student_type="Boarding")
+        s_weekly = Student.objects.create(school=self.school,
+                                          student_class=self.klass,
+                                          name="Weekly Kid",
+                                          student_id="TA/009",
+                                          student_type="Weekly Boarding")
+        resp = self.client.post(reverse("fee_structure"), {
+            "student_class": self.klass.id,
+            "term": "Term 2",
+            "academic_year": "2026",
+            "effective_from": "2026-05-01",
+            "tuition_rate": "day",
+            "tuition_day_scholar": "24000",
+            "tuition_boarding": "85000",
+            "tuition_weekly_boarding": "48000",
+            "other_name[]": ["Activity Fee"],
+            "other_amount[]": ["2000"],
+            "other_remarks[]": ["Co-curricular"],
+            "charge_name[]": [""],
+            "charge_amount[]": [""],
+            "charge_remarks[]": [""],
+        })
+        self.assertEqual(resp.status_code, 302)
+        invoices = {i.student.student_id: i for i in Invoice.objects.filter(
+            term="Term 2", academic_year=2026)}
+        self.assertEqual(set(invoices), {"TA/007", "TA/008", "TA/009"})
+        # day scholar → day column (24,000), boarding → boarding column (85,000)
+        self.assertEqual(invoices["TA/007"].tuition, 24000)
+        self.assertEqual(invoices["TA/008"].tuition, 85000)
+        self.assertEqual(invoices["TA/009"].tuition, 48000)
+        # all share the same other-fee line
+        self.assertEqual(invoices["TA/007"].other_fees, 2000)

@@ -7885,14 +7885,9 @@ def generate_invoice(request):
 
 @login_required
 def fee_structure_view(request):
-    
-
     school = request.user.school
 
-    classes = SchoolClass.objects.filter(
-        school=school
-    )
-
+    classes = SchoolClass.objects.filter(school=school)
     structures = FeeStructure.objects.filter(
         school=school
     ).prefetch_related("items").order_by("-academic_year")
@@ -7901,34 +7896,139 @@ def fee_structure_view(request):
     if request.method == "POST":
 
         class_id = request.POST.get("student_class")
-        term = request.POST.get("term")
-        academic_year = request.POST.get("academic_year")
+        term = request.POST.get("term") or "Term 1"
+        tuition_rate = request.POST.get("tuition_rate", "day")
 
-        structure = FeeStructure.objects.create(
+        if not class_id:
+            messages.error(request, "Please select a class for the fee structure.")
+            return redirect("fee_structure")
+
+        try:
+            academic_year = int(request.POST.get("academic_year") or 0)
+        except (TypeError, ValueError):
+            academic_year = date.today().year
+
+        effective_from = None
+        raw_ef = request.POST.get("effective_from") or ""
+        if raw_ef:
+            try:
+                effective_from = date.fromisoformat(raw_ef)
+            except ValueError:
+                effective_from = None
+
+        def _dec(val):
+            try:
+                return Decimal(val or 0)
+            except (TypeError, ValueError, ArithmeticError):
+                return Decimal("0.00")
+
+        structure, created = FeeStructure.objects.update_or_create(
             school=school,
             student_class_id=class_id,
             term=term,
             academic_year=academic_year,
-            is_active=True
+            defaults={
+                "tuition_day_scholar": _dec(
+                    request.POST.get("tuition_day_scholar")),
+                "tuition_boarding": _dec(
+                    request.POST.get("tuition_boarding")),
+                "tuition_weekly_boarding": _dec(
+                    request.POST.get("tuition_weekly_boarding")),
+                "effective_from": effective_from,
+                "is_active": True,
+            },
         )
 
-        item_names = request.POST.getlist("item_name[]")
-        item_amounts = request.POST.getlist("item_amount[]")
+        # rebuild items (other fees + other charges)
+        structure.items.all().delete()
 
-        for name, amount in zip(item_names, item_amounts):
+        def _add_items(name_key, amount_key, remarks_key, category):
+            names = request.POST.getlist(name_key)
+            amounts = request.POST.getlist(amount_key)
+            remarks = request.POST.getlist(remarks_key)
+            for name, amount, remark in zip(names, amounts, remarks):
+                if name and amount:
+                    FeeItem.objects.create(
+                        fee_structure=structure,
+                        item_name=name,
+                        amount=_dec(amount),
+                        category=category,
+                        remarks=remark or "",
+                    )
 
-            if name and amount:
+        _add_items("other_name[]", "other_amount[]", "other_remarks[]",
+                   "other_fee")
+        _add_items("charge_name[]", "charge_amount[]", "charge_remarks[]",
+                   "other_charge")
+        # legacy single-list support
+        _add_items("item_name[]", "item_amount[]", "item_remarks[]",
+                   "other_fee")
 
-                FeeItem.objects.create(
-                    fee_structure=structure,
-                    item_name=name,
-                    amount=amount
-                )
+        # ================= AUTO-GENERATE INVOICES =================
+        other_fees = structure.other_fees_total()
+        other_charges = structure.other_charges_total()
 
-        messages.success(
-            request,
-            "Fee structure created successfully!"
+        def _student_rate(student):
+            """Pick the tuition column from the student's enrolment type."""
+            return {
+                "Day Scholar": "day",
+                "Boarding": "boarding",
+                "Weekly Boarding": "weekly",
+            }.get(student.student_type, tuition_rate)
+
+        students = Student.objects.filter(
+            school=school, student_class_id=class_id)
+        created_invoices = 0
+        already_invoiced = 0
+
+        for student in students:
+            if Invoice.objects.filter(
+                student=student, term=term, academic_year=academic_year
+            ).exists():
+                already_invoiced += 1
+                continue
+
+            # balance carried forward from earlier terms / years
+            brought_forward = Invoice.objects.filter(student=student).exclude(
+                term=term, academic_year=academic_year
+            ).aggregate(total=Sum("balance"))["total"] or Decimal("0.00")
+
+            invoice = Invoice.objects.create(
+                student=student,
+                school=school,
+                term=term,
+                academic_year=academic_year,
+                invoice_number=generate_invoice_number(),
+                tuition=structure.tuition_amount(_student_rate(student)),
+                transport=Decimal("0.00"),
+                other_fees=other_fees + other_charges,
+                balance_brought_forward=brought_forward,
+                due_date=date.today(),
+                fee_structure=structure,
+            )
+
+            Ledger.objects.create(
+                school=school,
+                student=student,
+                invoice=invoice,
+                transaction_type="INVOICE",
+                amount=invoice.grand_total,
+                description=(
+                    f"Invoice {invoice.invoice_number} - {term} ({academic_year})"
+                ),
+            )
+            created_invoices += 1
+
+        action = "updated" if not created else "created"
+        msg = (
+            f"Fee structure {action} for {structure.student_class.name} · {term} "
+            f"{academic_year}. Invoice{'' if created_invoices == 1 else 's'} generated "
+            f"for {created_invoices} student{'' if created_invoices == 1 else 's'}."
         )
+        if already_invoiced:
+            msg += (f" {already_invoiced} student(s) already invoiced for this "
+                    f"term — skipped.")
+        messages.success(request, msg)
 
         return redirect("fee_structure")
 

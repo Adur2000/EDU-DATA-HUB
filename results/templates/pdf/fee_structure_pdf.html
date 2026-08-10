@@ -81,25 +81,67 @@
         {{ structure.term }} - {{ structure.academic_year }}
     </span>
 
+    <h4 style="margin-bottom:2px; color:#1e3c72;">1. Tuition Fees (Per Term)</h4>
     <table>
         <thead>
             <tr>
-                <th>Fee Item</th>
-                <th>Amount</th>
+                <th>Class / Form</th>
+                <th>Day Scholar (KES)</th>
+                <th>Boarding (KES)</th>
+                <th>Weekly Boarding (KES)</th>
             </tr>
         </thead>
+        <tbody>
+            <tr>
+                <td>{{ structure.student_class.name }}</td>
+                <td>KES {{ structure.tuition_day_scholar }}</td>
+                <td>KES {{ structure.tuition_boarding }}</td>
+                <td>KES {{ structure.tuition_weekly_boarding }}</td>
+            </tr>
+        </tbody>
+    </table>
 
+    <h4 style="margin-bottom:2px; color:#1e3c72;">2. Other Fees (Per Term)</h4>
+    <table>
+        <thead>
+            <tr><th>Fee Type</th><th>Amount</th><th>Remarks</th></tr>
+        </thead>
         <tbody>
             {% for item in structure.items.all %}
-            <tr>
-                <td>{{ item.item_name }}</td>
-                <td>KES {{ item.amount }}</td>
-            </tr>
+                {% if item.category == "other_fee" %}
+                <tr>
+                    <td>{{ item.item_name }}</td>
+                    <td>KES {{ item.amount }}</td>
+                    <td>{{ item.remarks }}</td>
+                </tr>
+                {% endif %}
             {% endfor %}
+        </tbody>
+    </table>
 
+    <h4 style="margin-bottom:2px; color:#1e3c72;">3. Other Charges (Optional)</h4>
+    <table>
+        <thead>
+            <tr><th>Item</th><th>Amount</th><th>Remarks</th></tr>
+        </thead>
+        <tbody>
+            {% for item in structure.items.all %}
+                {% if item.category == "other_charge" %}
+                <tr>
+                    <td>{{ item.item_name }}</td>
+                    <td>KES {{ item.amount }}</td>
+                    <td>{{ item.remarks }}</td>
+                </tr>
+                {% endif %}
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <table style="margin-top:10px;">
+        <tbody>
             <tr class="total">
-                <td>Total</td>
-                <td>KES {{ structure.total_amount }}</td>
+                <td>Total Per Student (Tuition + Other Fees + Charges)</td>
+                <td>KES {{ structure.invoice_total }}</td>
             </tr>
         </tbody>
     </table>

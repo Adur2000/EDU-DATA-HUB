@@ -224,6 +224,7 @@ td {
                     <th>#</th>
                     <th>👤 Name</th>
                     <th>🚻 Gender</th>
+                    <th>🎓 Student Type</th>
                     <th>🏫 Class</th>
                     <th>📘 Stream</th>
                     <th>🎂 DOB</th>
@@ -258,6 +259,19 @@ td {
 
                         {% else %}
                             -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if student.student_type_label == "Boarder" %}
+                            <span class="gender-badge male">
+                                🏠 Boarder
+                            </span>
+
+                        {% else %}
+                            <span class="gender-badge female">
+                                ☀️ Dayscholar
+                            </span>
                         {% endif %}
                     </td>
 
@@ -323,7 +337,7 @@ td {
                 {% empty %}
 
                 <tr>
-                    <td colspan="10"
+                    <td colspan="11"
                         style="text-align:center;padding:25px;color:gray;">
                         No students found
                     </td>

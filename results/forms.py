@@ -279,6 +279,7 @@ class StudentForm(forms.ModelForm):
         fields = [
             "name",
             "gender",   # ✅ ADDED
+            "student_type",  # ✅ Day Scholar / Boarding / Weekly Boarding
             "date_of_birth",
             "student_class",
             "parent_name",
@@ -293,6 +294,10 @@ class StudentForm(forms.ModelForm):
             }),
 
             "gender": forms.Select(attrs={   # ✅ ADDED
+                "class": "form-control"
+            }),
+
+            "student_type": forms.Select(attrs={   # ✅ ADDED
                 "class": "form-control"
             }),
 

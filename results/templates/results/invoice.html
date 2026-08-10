@@ -214,7 +214,7 @@
                         <th>Invoice #</th>
                         <th>Student</th>
                         <th>Class</th>
-                        <th>Term</th>  <!-- ✅ NEW COLUMN -->
+                        <th>Term / Year</th>  <!-- ✅ NEW COLUMN -->
                         <th>Total</th>
                         <th>Paid</th>
                         <th>Balance</th>
@@ -237,9 +237,14 @@
                         <td>{{ item.invoice.student.student_class.name }}</td>
 
                         <!-- ✅ NEW TERM COLUMN -->
-                        <td>{{ item.invoice.term }}</td>
+                        <td>{{ item.invoice.term }}{% if item.invoice.academic_year %} {{ item.invoice.academic_year }}{% endif %}</td>
 
-                        <td>KES {{ item.invoice.grand_total }}</td>
+                        <td>
+                            {% if item.invoice.balance_brought_forward %}
+                                <small style="color:#b45309;">B/F: KES {{ item.invoice.balance_brought_forward }}</small><br>
+                            {% endif %}
+                            KES {{ item.invoice.grand_total }}
+                        </td>
 
                         <td>KES {{ item.student_paid|default:"0.00" }}</td>
 

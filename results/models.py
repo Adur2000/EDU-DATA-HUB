@@ -147,6 +147,20 @@ class Student(models.Model):
         blank=True
     )
 
+    STUDENT_TYPE_CHOICES = [
+        ("Day Scholar", "Day Scholar"),
+        ("Boarding", "Boarding"),
+        ("Weekly Boarding", "Weekly Boarding"),
+    ]
+
+    student_type = models.CharField(
+        max_length=20,
+        choices=STUDENT_TYPE_CHOICES,
+        default="Day Scholar",
+        null=True,
+        blank=True,
+    )
+
     prefect_of_class = models.BooleanField(
         default=False
     )
@@ -179,7 +193,13 @@ class Student(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.student_id})"
-    
+
+    @property
+    def student_type_label(self):
+        """Boarder for boarding/weekly boarding, Dayscholar for day scholars."""
+        if self.student_type in ("Boarding", "Weekly Boarding"):
+            return "Boarder"
+        return "Dayscholar"
 
     # =====================================================
     # FINANCIAL TOTALS (AUTO COMPUTED)
@@ -280,6 +300,18 @@ class FeeStructure(models.Model):
         default=True
     )
 
+    tuition_day_scholar = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00")
+    )
+    tuition_boarding = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00")
+    )
+    tuition_weekly_boarding = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00")
+    )
+    effective_from = models.DateField(null=True, blank=True)
+    notes = models.TextField(blank=True, default="")
+
     created_at = models.DateTimeField(
         auto_now_add=True
     )
@@ -291,6 +323,32 @@ class FeeStructure(models.Model):
         )["total"]
 
         return total or Decimal("0.00")
+
+    def tuition_amount(self, boarding_type="day"):
+        """Tuition per term for a boarding type: day / boarding / weekly."""
+        return {
+            "day": self.tuition_day_scholar,
+            "boarding": self.tuition_boarding,
+            "weekly": self.tuition_weekly_boarding,
+        }.get(boarding_type, self.tuition_day_scholar)
+
+    def other_fees_total(self):
+        total = self.items.filter(category="other_fee").aggregate(
+            total=Sum("amount")
+        )["total"]
+        return total or Decimal("0.00")
+
+    def other_charges_total(self):
+        total = self.items.filter(category="other_charge").aggregate(
+            total=Sum("amount")
+        )["total"]
+        return total or Decimal("0.00")
+
+    def invoice_total(self, boarding_type="day"):
+        """What one student pays: tuition + other fees + other charges."""
+        return (self.tuition_amount(boarding_type)
+                + self.other_fees_total()
+                + self.other_charges_total())
 
     def __str__(self):
 
@@ -334,6 +392,17 @@ class Invoice(models.Model):
 
     invoice_number = models.CharField(max_length=100, unique=True)
 
+    academic_year = models.IntegerField(null=True, blank=True)
+    balance_brought_forward = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00")
+    )
+    fee_structure = models.ForeignKey(
+        "FeeStructure",
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name="invoices"
+    )
+
     tuition = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     transport = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     other_fees = models.DecimalField(max_digits=10, decimal_places=2, default=0)
@@ -362,9 +431,10 @@ class Invoice(models.Model):
         tuition = Decimal(self.tuition or 0)
         transport = Decimal(self.transport or 0)
         other = Decimal(self.other_fees or 0)
+        brought_forward = Decimal(self.balance_brought_forward or 0)
 
         # ================= CALCULATE TOTAL =================
-        self.grand_total = tuition + transport + other
+        self.grand_total = tuition + transport + other + brought_forward
 
         super().save(*args, **kwargs)
 
@@ -1201,6 +1271,12 @@ class FeeItem(models.Model):
     item_name = models.CharField(max_length=100)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     compulsory = models.BooleanField(default=True)
+    category = models.CharField(
+        max_length=20,
+        choices=[("other_fee", "Other Fee"), ("other_charge", "Other Charge")],
+        default="other_fee",
+    )
+    remarks = models.CharField(max_length=200, blank=True, default="")
 
     def __str__(self):
         return self.item_name
