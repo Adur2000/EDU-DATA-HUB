@@ -4503,22 +4503,11 @@ def add_fee(request):
                     term=term   # ✅ ADDED
                 )
 
-                # ================= GET INVOICE =================
-                invoice = Invoice.objects.filter(
-                    student=student,
-                    school=school
-                ).order_by("-id").first()
-
-                # ================= CREATE LEDGER ENTRY =================
-                Ledger.objects.create(
-                    school=school,
-                    student=student,
-                    invoice=invoice,
-                    transaction_type="PAYMENT",
-                    amount=amount,
-                    description=f"{category} payment ({term})",  # ✅ TERM ADDED
-                    payment_method=payment_method
-                )
+                # =====================================================
+                # Fee.save() auto-links the matching invoice and writes
+                # the single Ledger PAYMENT entry, so the invoice's
+                # paid / balance / status stay in sync automatically.
+                # =====================================================
 
             # ✅ Audit Log
             AuditLog.objects.create(
@@ -6294,14 +6283,8 @@ def defaulters_view(request):
             fee.received_by = request.user
             fee.save()
 
-            Ledger.objects.create(
-                school=school,
-                student=fee.student,
-                transaction_type="PAYMENT",
-                amount=fee.amount,
-                payment_method=fee.payment_method,
-                description=f"Fee payment - {fee.category} ({fee.term})"  # ✅ TERM ADDED
-            )
+            # Fee.save() auto-links the invoice and writes the single
+            # Ledger PAYMENT entry - invoice stays in sync automatically.
 
             messages.success(request, "Fee payment recorded successfully!")
             # Show the receipt-download dialog on the fee dashboard instead of

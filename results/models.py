@@ -562,7 +562,7 @@ class Fee(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     # =========================================================
-    # SAVE METHOD (SAFE + LEDGER + TERM READY)
+    # SAVE METHOD (SAFE + LEDGER + TERM READY + INVOICE AUTO-LINK)
     # =========================================================
     def save(self, *args, **kwargs):
 
@@ -572,32 +572,49 @@ class Fee(models.Model):
         if self.student and not self.school:
             self.school = self.student.school
 
+        # Auto-link the matching invoice for this student + term
+        # (falling back to the student's latest invoice) so the
+        # invoice's paid / balance / status stay in sync.
+        if not self.invoice_id and self.student_id:
+            invoice_qs = Invoice.objects.filter(
+                student_id=self.student_id,
+                term=self.term,
+            )
+            if self.school_id:
+                invoice_qs = invoice_qs.filter(school_id=self.school_id)
+            linked_invoice = invoice_qs.order_by("-id").first()
+            if not linked_invoice:
+                linked_invoice = (
+                    Invoice.objects.filter(student_id=self.student_id)
+                    .order_by("-id")
+                    .first()
+                )
+            if linked_invoice:
+                self.invoice_id = linked_invoice.id
+
         with transaction.atomic():
             super().save(*args, **kwargs)
 
             # =====================================================
-            # UPDATE INVOICE TOTAL PAID
+            # SYNC INVOICE - full save recomputes paid_amount,
+            # balance and status from all linked Fee payments.
             # =====================================================
             if self.invoice_id:
-
-                total_paid = Fee.objects.filter(
-                    invoice_id=self.invoice_id
-                ).aggregate(
-                    total=Sum("amount")
-                )["total"] or Decimal("0.00")
-
-                Invoice.objects.filter(id=self.invoice_id).update(
-                    paid_amount=total_paid
-                )
+                linked_invoice = Invoice.objects.filter(
+                    id=self.invoice_id
+                ).first()
+                if linked_invoice:
+                    linked_invoice.save()
 
             # =====================================================
-            # LEDGER ENTRY (ONLY ON NEW PAYMENT)
+            # LEDGER ENTRY (ONLY ON NEW PAYMENT, LINKS THE INVOICE)
             # =====================================================
             if is_new:
 
                 Ledger.objects.create(
                     school=self.school,
                     student=self.student,
+                    invoice=self.invoice,
                     transaction_type="PAYMENT",
                     amount=self.amount,
                     description=f"{self.term} payment received from {self.student.name}",

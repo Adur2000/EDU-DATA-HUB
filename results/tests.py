@@ -1331,3 +1331,109 @@ class StudentTypeTests(TestCase):
         self.assertEqual(invoices["TA/009"].tuition, 48000)
         # all share the same other-fee line
         self.assertEqual(invoices["TA/007"].other_fees, 2000)
+
+
+class FeeInvoiceLinkTests(TestCase):
+    """Fee payments auto-link to their Invoice so paid / balance / status stay
+    in sync, and exactly ONE Ledger entry is written per payment."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from decimal import Decimal
+
+        from results.models import (Invoice, Fee, Ledger,
+                                    SchoolSubscription)
+
+        self.Decimal = Decimal
+        self.school = School.objects.create(name="Link Academy", code="LK")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "paid",
+                      "end_date": date.today() + timedelta(days=30)},
+        )
+        self.user = User.objects.create_user(username="lk_admin",
+                                             email="lk@s.test", password="x",
+                                             role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.klass = SchoolClass.objects.create(name="Grade 5",
+                                                school=self.school)
+        self.student = Student.objects.create(
+            school=self.school, student_class=self.klass,
+            name="Link Student", student_id="LK/001")
+        # 24,000 tuition + 2,000 other fees = 26,000 grand total (Term 1)
+        self.invoice = Invoice.objects.create(
+            school=self.school, student=self.student, term="Term 1",
+            academic_year=2026, invoice_number="LK-INV-0001",
+            tuition=self.Decimal("24000.00"),
+            other_fees=self.Decimal("2000.00"))
+
+    def test_fee_autolinks_invoice_and_syncs_paid_balance_status(self):
+        from results.models import Fee
+        fee = Fee.objects.create(school=self.school, student=self.student,
+                                 amount=self.Decimal("26000.00"), term="Term 1",
+                                 category="Fee", payment_method="Cash")
+        self.assertEqual(fee.invoice_id, self.invoice.id)
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.paid_amount, self.Decimal("26000.00"))
+        self.assertEqual(self.invoice.balance, self.Decimal("0.00"))
+        self.assertEqual(self.invoice.status, "Paid")
+
+    def test_partial_payment_sets_partially_paid(self):
+        from results.models import Fee
+        Fee.objects.create(school=self.school, student=self.student,
+                           amount=self.Decimal("10000.00"), term="Term 1",
+                           category="Fee", payment_method="Cash")
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.paid_amount, self.Decimal("10000.00"))
+        self.assertEqual(self.invoice.balance, self.Decimal("16000.00"))
+        self.assertEqual(self.invoice.status, "Partially Paid")
+
+    def test_single_ledger_entry_per_payment_with_invoice_link(self):
+        from results.models import Fee, Ledger
+        Fee.objects.create(school=self.school, student=self.student,
+                           amount=self.Decimal("5000.00"), term="Term 1",
+                           category="Fee", payment_method="Cash")
+        ledger = Ledger.objects.filter(student=self.student,
+                                       transaction_type="PAYMENT")
+        self.assertEqual(ledger.count(), 1)
+        self.assertEqual(ledger.first().invoice_id, self.invoice.id)
+
+    def test_dashboard_payment_post_links_invoice(self):
+        from results.models import Fee, Ledger
+        resp = self.client.post(reverse("defaulters"), {
+            "student": self.student.id,
+            "amount": "26000",
+            "payment_method": "Cash",
+            "category": "Fee",
+            "term": "Term 1",
+            "date_paid": "2026-01-15",
+        })
+        self.assertEqual(resp.status_code, 302)
+        fee = Fee.objects.get(student=self.student)
+        self.assertEqual(fee.invoice_id, self.invoice.id)
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.paid_amount, self.Decimal("26000.00"))
+        self.assertEqual(self.invoice.status, "Paid")
+        self.assertEqual(
+            Ledger.objects.filter(student=self.student,
+                                  transaction_type="PAYMENT").count(), 1)
+
+    def test_add_fee_post_links_invoice(self):
+        from results.models import Fee, Ledger
+        resp = self.client.post(reverse("add_fee"), {
+            "student": self.student.id,
+            "amount": "26000",
+            "payment_method": "Cash",
+            "category": "Fee",
+            "term": "Term 1",
+        })
+        self.assertEqual(resp.status_code, 302)
+        fee = Fee.objects.get(student=self.student)
+        self.assertEqual(fee.invoice_id, self.invoice.id)
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, "Paid")
+        self.assertEqual(
+            Ledger.objects.filter(student=self.student,
+                                  transaction_type="PAYMENT").count(), 1)
