@@ -1,5 +1,6 @@
 from .utils.permissions import has_access
 from .report_exports import REPORTS
+from .views import _sidebar_perms
 
 def permission_context(request):
 
@@ -23,4 +24,5 @@ def permission_context(request):
         "can_methods": has_access(user, "methods"),
         "can_exports": has_access(user, "export"),
         "can_permissions": has_access(user, "permissions"),
+        "sidebar_perms": _sidebar_perms(user),
     }

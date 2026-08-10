@@ -959,3 +959,119 @@ class ResultFormDedupeTests(TestCase):
         form = self.form_cls(school=self.school)
         names = [c[1] for c in form.fields["term"].choices]
         self.assertEqual(names.count("Term 1"), 1)
+
+
+class SidebarPermissionsTests(TestCase):
+    """Every sidebar button is a column in Staff Permissions, the sidebar is
+    permission-driven, and view-level enforcement is real on both results
+    views and feature-module dashboards."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from results.models import SchoolSubscription, StaffRecord
+        self.school = School.objects.create(name="Sidebar Academy", code="SB")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "paid",
+                      "end_date": date.today() + timedelta(days=30)},
+        )
+        self.user = User.objects.create_user(username="sb_admin",
+                                             email="sb@s.test", password="x",
+                                             role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.teacher = Teacher.objects.create(school=self.school,
+                                              full_name="SB Teacher",
+                                              email="sbt@s.test")
+
+    def _login_teacher(self, username):
+        tuser = User.objects.create_user(username=username,
+                                         email="sbt@s.test", password="x",
+                                         role="teacher")
+        tuser.school = self.school
+        tuser.save()
+        self.client.force_login(tuser)
+
+    def test_permission_table_has_all_sidebar_columns(self):
+        page = self.client.get(reverse("school_admin_dashboard"))
+        body = page.content.decode()
+        self.assertEqual(page.status_code, 200)
+        for label in ["Transport", "Health", "ERP", "Sports", "Library",
+                      "Tuition", "Accounting", "Approvals", "Timetable",
+                      "Alumni", "Documents", "Assets"]:
+            self.assertIn(label, body)
+        self.assertIn('name="transport_t', body)
+        self.assertIn('name="sports_t', body)
+        self.assertIn('name="tuition_t', body)
+        self.assertIn('name="approvals_t', body)
+
+    def test_admin_sidebar_shows_everything(self):
+        page = self.client.get(reverse("school_admin_dashboard"))
+        body = page.content.decode()
+        self.assertIn("Transport &amp; Fleet", body)
+        self.assertIn("Sports &amp; Clubs", body)
+        self.assertIn("HR &amp; Payroll", body)
+
+    def test_sidebar_perms_map_reflects_grants(self):
+        from results.views import _sidebar_perms
+        perms = _sidebar_perms(self.user)
+        self.assertTrue(perms["transport"])
+        self.assertTrue(perms["sports"])
+        self.assertTrue(perms["approvals"])
+        tuser = User.objects.create_user(username="sb_t5",
+                                         email="sbt@s.test", password="x",
+                                         role="teacher")
+        perms = _sidebar_perms(tuser)
+        self.assertFalse(perms["transport"])
+        self.assertFalse(perms["sports"])
+        self.assertFalse(perms["staff"])
+        self.teacher.teacherpermission.can_access_transport = True
+        self.teacher.teacherpermission.save()
+        perms = _sidebar_perms(tuser)
+        self.assertTrue(perms["transport"])
+        self.assertFalse(perms["sports"])
+
+    def test_bulk_save_persists_new_sidebar_fields(self):
+        resp = self.client.post(reverse("bulk_update_staff_permissions"), {
+            f"transport_t{self.teacher.id}": "on",
+            f"sports_t{self.teacher.id}": "on",
+            f"tuition_t{self.teacher.id}": "on",
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.teacher.teacherpermission.refresh_from_db()
+        self.assertTrue(self.teacher.teacherpermission.can_access_transport)
+        self.assertTrue(self.teacher.teacherpermission.can_access_sports)
+        self.assertTrue(self.teacher.teacherpermission.can_manage_tuition)
+        self.assertFalse(self.teacher.teacherpermission.can_manage_accounting,
+                         "unticked columns must stay off")
+
+    def test_fees_dashboard_enforced_without_permission(self):
+        self._login_teacher("sb_t2")
+        resp = self.client.get(reverse("defaulters"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.url, reverse("teacher_dashboard"))
+        self.teacher.teacherpermission.can_manage_fees = True
+        self.teacher.teacherpermission.save()
+        resp = self.client.get(reverse("defaulters"))
+        self.assertEqual(resp.status_code, 200)
+
+    def test_sports_dashboard_enforced(self):
+        self._login_teacher("sb_t3")
+        resp = self.client.get(reverse("module_sports:dashboard"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.url, reverse("teacher_dashboard"))
+        self.teacher.teacherpermission.can_access_sports = True
+        self.teacher.teacherpermission.save()
+        resp = self.client.get(reverse("module_sports:dashboard"))
+        self.assertEqual(resp.status_code, 200)
+
+    def test_library_dashboard_enforced(self):
+        self._login_teacher("sb_t4")
+        resp = self.client.get(reverse("module_library:dashboard"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.url, reverse("teacher_dashboard"))
+        self.teacher.teacherpermission.can_access_library = True
+        self.teacher.teacherpermission.save()
+        resp = self.client.get(reverse("module_library:dashboard"))
+        self.assertEqual(resp.status_code, 200)

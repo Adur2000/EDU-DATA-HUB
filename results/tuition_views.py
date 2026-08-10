@@ -4,6 +4,7 @@ All views scoped to request.user.school.
 """
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
+from .views import require_perm
 from django.http import HttpResponse, JsonResponse
 from django.contrib import messages
 from django.db.models import Sum, Count, Q, Avg, Max
@@ -60,6 +61,7 @@ def _wb_header(ws, headers, widths=None):
 # ─── dashboard ──────────────────────────────────────────────────────────────
 
 @login_required
+@require_perm("can_manage_tuition")
 def tuition_dashboard(request):
     school = _school(request.user)
     today  = timezone.now().date()

@@ -4,6 +4,7 @@ from datetime import date, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from results.views import require_perm
 from django.db.models import Count, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -64,6 +65,7 @@ def _teachers(school):
 # =========================================================
 # DASHBOARD
 # =========================================================
+@require_perm("can_access_sports")
 @sports_gate
 def dashboard(request):
     school = school_for(request)
@@ -398,6 +400,7 @@ def club_detail(request, club_id):
 # =========================================================
 # EVENTS CALENDAR
 # =========================================================
+@require_perm("can_view_events")
 @sports_gate
 def events(request):
     school = school_for(request)

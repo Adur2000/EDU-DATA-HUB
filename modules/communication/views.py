@@ -5,6 +5,7 @@ AJAX polling used for real-time message refresh (no WebSocket dependency).
 """
 import json
 from django.contrib.auth.decorators import login_required
+from results.views import require_perm
 from django.contrib import messages
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse
@@ -37,6 +38,7 @@ def _create_notification(school, user, title, body, ntype="info", action_url="")
 
 # ─── DASHBOARD ───────────────────────────────────────────────────────────────
 
+@require_perm("can_access_communication")
 @login_required
 @subscription_required
 def dashboard(request):

@@ -20,17 +20,17 @@
     <!-- MENU (ONLY THIS SCROLLS) -->
     <ul class="sidebar-menu">
 
-    <li><a href="{% url 'staff_management' %}">🧑‍💼 Staff</a></li>
-        <li><a href="{% url 'teacher_list' %}">👩‍🏫 Teachers</a></li>
-        <li><a href="{% url 'student_list' %}">👨‍🎓Admissions</a></li>
-        <li>
+    {% if sidebar_perms.staff %}<li><a href="{% url 'staff_management' %}">🧑‍💼 Staff</a></li>{% endif %}
+        {% if sidebar_perms.teachers %}<li><a href="{% url 'teacher_list' %}">👩‍🏫 Teachers</a></li>{% endif %}
+        {% if sidebar_perms.students %}<li><a href="{% url 'student_list' %}">👨‍🎓Admissions</a></li>{% endif %}
+        {% if sidebar_perms.library %}<li>
         <a href="{% url 'module_library:dashboard' %}">
             📚 Library Management
         </a>
-    </li>
-        <li><a href="{% url 'timetable_grid' %}">📅 Timetable Dashboard</a></li>
+    </li>{% endif %}
+        {% if sidebar_perms.timetable %}<li><a href="{% url 'timetable_grid' %}">📅 Timetable Dashboard</a></li>{% endif %}
 
-        <li class="has-submenu">
+        {% if sidebar_perms.classes %}<li class="has-submenu">
             <div class="submenu-toggle">
                 <a href="{% url 'class_dashboard' %}">📚 Classes</a>
                 <button type="button" class="submenu-caret" onclick="toggleSubmenu(this)" aria-label="Toggle Classes submenu">▾</button>
@@ -40,43 +40,43 @@
                 <li><a href="{% url 'exam_list' %}">📘 Exams</a></li>
                 <li><a href="{% url 'stream_list' %}">📚 Manage Streams</a></li>
             </ul>
-        </li>
+        </li>{% endif %}
 
-        <li><a href="{% url 'result_list' %}">📊 Results</a></li>
-        <li><a href="{% url 'module_sports:events' %}">📅 School Events Calendar</a></li>
-        <li><a href="{% url 'module_alumni:dashboard' %}">🎓 Alumni &amp; Fundraising</a></li>
+        {% if sidebar_perms.results %}<li><a href="{% url 'result_list' %}">📊 Results</a></li>{% endif %}
+        {% if sidebar_perms.events %}<li><a href="{% url 'module_sports:events' %}">📅 School Events Calendar</a></li>{% endif %}
+        {% if sidebar_perms.alumni %}<li><a href="{% url 'module_alumni:dashboard' %}">🎓 Alumni &amp; Fundraising</a></li>{% endif %}
 
-        <li><a href="{% url 'defaulters' %}">💰 Fees Dashboard</a></li>
+        {% if sidebar_perms.fees %}<li><a href="{% url 'defaulters' %}">💰 Fees Dashboard</a></li>{% endif %}
 
-        <li><a href="{% url 'upload_marks' %}">📂 Upload Marks</a></li>
-        <li><a href="{% url 'export_results_pdf' %}">📄 Export Results</a></li>
+        {% if sidebar_perms.upload %}<li><a href="{% url 'upload_marks' %}">📂 Upload Marks</a></li>{% endif %}
+        {% if sidebar_perms.export_results %}<li><a href="{% url 'export_results_pdf' %}">📄 Export Results</a></li>{% endif %}
 
-        <li><a href="{% url 'mark_attendance' %}">📋 Students Attendance</a></li>
+        {% if sidebar_perms.attendance %}<li><a href="{% url 'mark_attendance' %}">📋 Students Attendance</a></li>{% endif %}
 
-        {% if request.user.is_superuser or request.user.userprofile.role == "School Admin" %}
+        {% if sidebar_perms.teacher_attendance %}{% if request.user.is_superuser or request.user.userprofile.role == "School Admin" %}
             <li><a href="{% url 'teacher_attendance' %}">👩‍🏫 Teachers Attendance</a></li>
-        {% endif %}
-        <li>
+        {% endif %}{% endif %}
+        {% if sidebar_perms.accounts %}<li>
         <a href="{% url 'account_management' %}">
             🔐 Account Management
         </a>
-    </li>
+    </li>{% endif %}
 
-        <li><a href="{% url 'upload_material' %}">📤 Upload Documents</a></li>
+        {% if sidebar_perms.documents %}<li><a href="{% url 'upload_material' %}">📤 Upload Documents</a></li>{% endif %}
   <!-- ✅ FIXED: Tuition inside menu -->
-    <li>
+    {% if sidebar_perms.tuition %}<li>
         <a href="{% url 'tuition_dashboard' %}">
             🎓 Tuition Management
         </a>
-    </li>
-    <li><a href="{% url 'asset_dashboard' %}">🏷️ Asset Management</a></li>
-    <li><a href="{% url 'hr_dashboard' %}">👥 HR &amp; Payroll</a></li>
-    <li><a href="{% url 'accounting_dashboard' %}">💰 Accounting &amp; Cashbook</a></li>
-    <li><a href="{% url 'module_transport:dashboard' %}">🚌 Transport &amp; Fleet</a></li>
-    <li><a href="{% url 'module_health:dashboard' %}">🏥 Health &amp; Medical</a></li>
-    <li><a href="{% url 'module_communication:dashboard' %}">💬 Communication &amp; Alerts</a></li>
-    <li><a href="{% url 'module_erp:dashboard' %}">🏭 ERP &amp; Operations</a></li>
-    <li><a href="{% url 'module_sports:dashboard' %}">⚽ Sports &amp; Clubs</a></li>
+    </li>{% endif %}
+    {% if sidebar_perms.assets %}<li><a href="{% url 'asset_dashboard' %}">🏷️ Asset Management</a></li>{% endif %}
+    {% if sidebar_perms.hr %}<li><a href="{% url 'hr_dashboard' %}">👥 HR &amp; Payroll</a></li>{% endif %}
+    {% if sidebar_perms.accounting %}<li><a href="{% url 'accounting_dashboard' %}">💰 Accounting &amp; Cashbook</a></li>{% endif %}
+    {% if sidebar_perms.transport %}<li><a href="{% url 'module_transport:dashboard' %}">🚌 Transport &amp; Fleet</a></li>{% endif %}
+    {% if sidebar_perms.health %}<li><a href="{% url 'module_health:dashboard' %}">🏥 Health &amp; Medical</a></li>{% endif %}
+    {% if sidebar_perms.communication %}<li><a href="{% url 'module_communication:dashboard' %}">💬 Communication &amp; Alerts</a></li>{% endif %}
+    {% if sidebar_perms.erp %}<li><a href="{% url 'module_erp:dashboard' %}">🏭 ERP &amp; Operations</a></li>{% endif %}
+    {% if sidebar_perms.sports %}<li><a href="{% url 'module_sports:dashboard' %}">⚽ Sports &amp; Clubs</a></li>{% endif %}
 
 </ul>
 
@@ -1405,6 +1405,30 @@ new Chart(document.getElementById('attendanceChart'), {
                     <th>Add Fee Payment</th>
                     <th>Log Attendance</th>
                     <th>Apply Off Duty</th>
+                    <th>Staff</th>
+                    <th>Teachers</th>
+                    <th>Fees Dashboard</th>
+                    <th>Library</th>
+                    <th>Timetable</th>
+                    <th>Classes</th>
+                    <th>Subjects</th>
+                    <th>Streams</th>
+                    <th>Events Calendar</th>
+                    <th>Alumni</th>
+                    <th>Export Results</th>
+                    <th>Teachers Att.</th>
+                    <th>Accounts</th>
+                    <th>Documents</th>
+                    <th>Tuition</th>
+                    <th>Assets</th>
+                    <th>HR</th>
+                    <th>Accounting</th>
+                    <th>Transport</th>
+                    <th>Health</th>
+                    <th>Comm.</th>
+                    <th>ERP</th>
+                    <th>Sports</th>
+                    <th>Approvals</th>
                 </tr>
             </thead>
             <tbody>
@@ -1429,10 +1453,34 @@ new Chart(document.getElementById('attendanceChart'), {
                     <td><input type="checkbox" name="add_fee_payment_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_add_fee_payment %}checked{% endif %}></td>
                     <td><input type="checkbox" name="log_attendance_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_log_attendance %}checked{% endif %}></td>
                     <td><input type="checkbox" name="off_duty_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_apply_off_duty %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="staff_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_staff %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="teachers_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_teachers %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="fees_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_fees %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="library_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_library %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="timetable_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_timetable %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="classes_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_classes %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="subjects_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_subjects %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="streams_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_streams %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="events_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_events %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="alumni_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_alumni %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="export_results_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_export_results %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="teacher_attendance_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_teacher_attendance %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="accounts_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_accounts %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="documents_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_upload_documents %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="tuition_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_tuition %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="assets_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_assets %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="hr_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_hr %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="accounting_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_accounting %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="transport_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_transport %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="health_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_health %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="communication_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_communication %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="erp_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_erp %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="sports_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_sports %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="approvals_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_approvals %}checked{% endif %}></td>
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="17" style="text-align:center;color:#888;">
+                    <td colspan="41" style="text-align:center;color:#888;">
                         No staff or teachers found.
                     </td>
                 </tr>

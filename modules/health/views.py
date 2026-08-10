@@ -3,6 +3,7 @@ Module 4: Integrated Health & Medical Records System — Views
 Function-based, school-scoped, gated with @login_required + @subscription_required.
 """
 from django.contrib.auth.decorators import login_required
+from results.views import require_perm
 from django.contrib import messages
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import HttpResponse
@@ -34,6 +35,7 @@ def get_school(request):
 
 # ─── DASHBOARD ───────────────────────────────────────────────────────────────
 
+@require_perm("can_access_health")
 @login_required
 @subscription_required
 def dashboard(request):

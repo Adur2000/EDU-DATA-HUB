@@ -119,6 +119,30 @@ _PERM_FIELDS = [
     ("add_fee_payment", "can_add_fee_payment"),
     ("log_attendance", "can_log_attendance"),
     ("off_duty", "can_apply_off_duty"),
+    ("staff", "can_manage_staff"),
+    ("teachers", "can_manage_teachers"),
+    ("fees", "can_manage_fees"),
+    ("library", "can_access_library"),
+    ("timetable", "can_view_timetable"),
+    ("classes", "can_manage_classes"),
+    ("subjects", "can_manage_subjects"),
+    ("streams", "can_manage_streams"),
+    ("events", "can_view_events"),
+    ("alumni", "can_access_alumni"),
+    ("export_results", "can_export_results"),
+    ("teacher_attendance", "can_view_teacher_attendance"),
+    ("accounts", "can_manage_accounts"),
+    ("documents", "can_upload_documents"),
+    ("tuition", "can_manage_tuition"),
+    ("assets", "can_manage_assets"),
+    ("hr", "can_manage_hr"),
+    ("accounting", "can_manage_accounting"),
+    ("transport", "can_access_transport"),
+    ("health", "can_access_health"),
+    ("communication", "can_access_communication"),
+    ("erp", "can_access_erp"),
+    ("sports", "can_access_sports"),
+    ("approvals", "can_manage_approvals"),
 ]
 
 
@@ -161,6 +185,29 @@ def _set_perm_fields(perm, obj_id, post, kind):
     """Apply posted checkboxes (name="<key>_<kind><id>") onto a perm model."""
     for key, field in _PERM_FIELDS:
         setattr(perm, field, f"{key}_{kind}{obj_id}" in post)
+
+
+def _sidebar_perms(user):
+    """Map every sidebar permission key -> bool for the current user.
+
+    Admins get everything; other users see only what the school admin
+    granted them. One teacher/staff lookup for the whole map.
+    """
+    if not user.is_authenticated:
+        return {}
+    if user.is_superuser or getattr(user, "role", None) in ("ceo", "admin"):
+        return {key: True for key, _ in _PERM_FIELDS}
+    perm = None
+    teacher = Teacher.objects.filter(email=user.email).first()
+    if teacher is not None:
+        perm = getattr(teacher, "teacherpermission", None)
+    if perm is None:
+        rec = StaffRecord.objects.filter(email__iexact=user.email).first()
+        if rec is not None:
+            perm = getattr(rec, "staffpermission", None)
+    if perm is None:
+        return {}
+    return {key: bool(getattr(perm, field, False)) for key, field in _PERM_FIELDS}
 
 
 
@@ -507,6 +554,7 @@ def delete_student(request, student_id):
 from django.db.models import Prefetch
 
 @login_required
+@require_perm("can_manage_teachers")
 def teacher_list(request):
 
     if not hasattr(request.user, "role") or request.user.role != "admin":
@@ -835,6 +883,7 @@ def register_view(request):
 from django.db.models import Prefetch
 
 @login_required
+@require_perm("can_manage_teachers")
 def teacher_list(request):
 
     if not hasattr(request.user, "role") or request.user.role != "admin":
@@ -980,6 +1029,7 @@ def delete_teacher(request, teacher_id):
 
 # ---------------- EXAMS LIST ----------------
 @login_required
+@require_perm("can_manage_exams")
 def exam_list(request):
 
     user = request.user
@@ -3433,6 +3483,7 @@ def export_selection_page(request):
     exams = Exam.objects.all()
     return render(request, "results/export_selection.html", {"exams": exams})
 @login_required
+@require_perm("can_export_results")
 def export_results_pdf(request):
     exam_id = request.POST.get("exam") or request.GET.get("exam")
     if not exam_id:
@@ -3572,6 +3623,7 @@ def fee_report(request):
 
 
 @login_required
+@require_perm("can_view_exam_results")
 def exam_history(request):
     from openpyxl import Workbook
     from openpyxl.utils import get_column_letter
@@ -3753,6 +3805,7 @@ def exam_history(request):
 
 
 @login_required
+@require_perm("can_view_teacher_records")
 def teacher_history(request):
     # CEO or superuser sees all schools
     if request.user.role == "ceo" or request.user.is_superuser:
@@ -3778,6 +3831,7 @@ def teacher_history(request):
     return render(request, "results/teacher_history.html", context)
 
 @login_required
+@require_perm("can_view_attendance_records")
 def attendance_list(request):
     from django.core.paginator import Paginator
 
@@ -4165,6 +4219,7 @@ def fee_defaulters_pdf(request):
     return response
 
 @login_required
+@require_perm("can_manage_elections")
 def election_list(request):
     # CEO or superuser sees all schools
     if request.user.role == "ceo" or request.user.is_superuser:
@@ -4378,6 +4433,7 @@ def attendance_report(request):
 
 
 @login_required
+@require_perm("can_upload_summary")
 def upload_summary(request):
     # You can store processed results in session after upload
     results = request.session.get("upload_results", [])
@@ -4715,6 +4771,7 @@ def apply_off_duty(request):
 
 
 @login_required
+@require_perm("can_view_teacher_attendance")
 def teacher_attendance_report(request):
 
     # only admins allowed
@@ -4940,6 +4997,8 @@ def generate_receipt(request, fee_id):
 
     return render(request, "results/receipt.html", _receipt_context(fee))
 
+@login_required
+@require_perm("can_upload_documents")
 def upload_material(request):
     if request.method == "POST":
 
@@ -6192,6 +6251,7 @@ def delete_event(request, event_id):
 
 
 @login_required
+@require_perm("can_manage_fees")
 def defaulters_view(request):
 
     User = get_user_model()
@@ -7950,6 +8010,7 @@ def fee_structure_pdf(request):
 
 
 @login_required
+@require_perm("can_manage_approvals")
 def approval_dashboard(request):
 
     school = get_school(request.user)
@@ -8140,6 +8201,7 @@ def no_school(request):
 
 
 @login_required
+@require_perm("can_manage_subjects")
 def subject_list(request):
 
     school = request.user.school
@@ -8249,6 +8311,7 @@ def edit_class(request, pk):
         "class_obj": class_obj
     })
 @login_required
+@require_perm("can_manage_classes")
 def class_dashboard(request):
 
     # ==========================================
@@ -8323,6 +8386,7 @@ def add_stream(request):
     return render(request, "results/add_stream.html", {"form": form})
 
 @login_required
+@require_perm("can_manage_streams")
 def stream_list(request):
     if hasattr(request.user, "schooladmin"):
         school = request.user.schooladmin.school
@@ -8547,6 +8611,8 @@ def add_timetable(request):
     print("USER:", request.user)
     print("SCHOOL:", get_school(request.user))
 
+@login_required
+@require_perm("can_view_timetable")
 def timetable_grid(request):
 
     school = get_school(request.user)
@@ -9257,6 +9323,7 @@ User = get_user_model()
 
 
 @login_required
+@require_perm("can_manage_accounts")
 def account_management(request):
 
     school = request.user.school
@@ -9652,6 +9719,7 @@ def api_reset_user_password(request, user_id):
 # ═══════════════════════════════════════════════════════════════════════
 
 @login_required
+@require_perm("can_manage_assets")
 def asset_dashboard(request):
     from .models import Asset, AssetAssignment, MaintenanceSchedule
     school = get_school(request.user)
@@ -9809,6 +9877,7 @@ def complete_maintenance(request, pk):
 # ═══════════════════════════════════════════════════════════════════════
 
 @login_required
+@require_perm("can_manage_hr")
 def hr_dashboard(request):
     import calendar as cal
     school = get_school(request.user)
@@ -9995,6 +10064,7 @@ def mark_payroll_paid(request, pk):
 # ═══════════════════════════════════════════════════════════════════════
 
 @login_required
+@require_perm("can_manage_accounting")
 def accounting_dashboard(request):
     import json
     from django.db.models import Sum
@@ -10230,6 +10300,7 @@ def approve_budget(request, pk):
 # STAFF MANAGEMENT
 # =========================================================
 @login_required
+@require_perm("can_manage_staff")
 def staff_management(request):
     from .models import StaffRecord, sync_teachers_to_staff
 

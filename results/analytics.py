@@ -2,6 +2,7 @@ import json
 
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
+from .views import require_perm
 from django.db.models import Avg, Sum, Count, Q
 from django.db.models.functions import TruncWeek
 
@@ -61,6 +62,7 @@ def level_badge_color(level):
 
 
 @login_required
+@require_perm("can_view_analytics")
 def analytics_dashboard(request):
     school = request.user.school
 

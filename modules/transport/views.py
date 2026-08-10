@@ -11,6 +11,7 @@ from decimal import Decimal
 from datetime import date, timedelta
 
 from django.contrib.auth.decorators import login_required
+from results.views import require_perm
 from django.contrib import messages
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse, HttpResponse
@@ -40,6 +41,7 @@ def get_school(request):
 
 # ─── DASHBOARD ───────────────────────────────────────────────────────────────
 
+@require_perm("can_access_transport")
 @login_required
 @subscription_required
 def dashboard(request):

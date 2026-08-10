@@ -5,6 +5,7 @@ from urllib.request import Request, urlopen
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from results.views import require_perm
 from django.core.paginator import Paginator
 from django.db.models import Avg, Count, Q, Sum
 from django.http import FileResponse, HttpResponse, JsonResponse
@@ -129,6 +130,7 @@ def _complete_return(loan, request, settings, days_overdue=None):
 # =========================================================
 # DASHBOARD (HUB)
 # =========================================================
+@require_perm("can_access_library")
 @library_gate
 def dashboard(request):
     school = school_for(request)

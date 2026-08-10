@@ -9,6 +9,7 @@ from datetime import date
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from results.views import require_perm
 from django.db.models import Avg, Count, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -74,6 +75,7 @@ def _teachers(school):
 # =========================================================
 # DASHBOARD
 # =========================================================
+@require_perm("can_access_alumni")
 @alumni_gate
 def dashboard(request):
     school = school_or_first(request)
