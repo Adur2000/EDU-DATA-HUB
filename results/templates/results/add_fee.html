@@ -137,12 +137,13 @@ body{
                     <option value="Cheque">Cheque</option>
                 </select>
 
-                <!-- TERM (NEW FIX) -->
+                <!-- TERM (pre-selects the term the last fee was paid for) -->
                 <label><strong>📅 Term</strong></label>
                 <select name="term" class="custom-input" required>
-                    <option value="Term 1">Term 1</option>
-                    <option value="Term 2">Term 2</option>
-                    <option value="Term 3">Term 3</option>
+                    <option value="" {% if not payment_term %}selected{% endif %}>— Select Term —</option>
+                    <option value="Term 1" {% if payment_term == "Term 1" %}selected{% endif %}>Term 1</option>
+                    <option value="Term 2" {% if payment_term == "Term 2" %}selected{% endif %}>Term 2</option>
+                    <option value="Term 3" {% if payment_term == "Term 3" %}selected{% endif %}>Term 3</option>
                 </select>
 
                 <!-- DATE -->

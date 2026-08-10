@@ -2,6 +2,7 @@
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.contrib.auth import login, logout, authenticate
 from .models import User
 from django.contrib.auth.forms import PasswordResetForm
@@ -4379,15 +4380,24 @@ def add_fee(request):
 
             messages.success(request, "Payment recorded successfully!")
 
-            return redirect("generate_receipt_pdf", fee.id)
+            return redirect(f"{reverse('defaulters')}?saved_fee={fee.id}&term={term}")
 
         except Exception as e:
             print("PAYMENT ERROR:", e)
             messages.error(request, f"Error: {str(e)}")
             return redirect("add_fee")
 
+    # Pre-select the term the last fee was paid for (never Term 1 by default).
+    default_term = (
+        Fee.objects.filter(school=school)
+        .order_by("-date_paid", "-id")
+        .values_list("term", flat=True)
+        .first()
+    )
+
     return render(request, "results/add_fee.html", {
-        "all_students": students
+        "all_students": students,
+        "payment_term": default_term,
     })
 
 
@@ -4726,42 +4736,108 @@ def ceo_send_message(request):
     return render(request, "results/ceo_send_message.html")
 
 
+def _number_to_words(amount):
+    """Convert an amount to English words (45000 -> 'Forty Five Thousand')."""
+    n = int(round(float(amount)))
+    if n <= 0:
+        return "Zero"
+    ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
+            "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen",
+            "Seventeen", "Eighteen", "Nineteen"]
+    tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"]
+
+    def _two(x):
+        if x < 20:
+            return ones[x]
+        return (tens[x // 10] + (" " + ones[x % 10] if x % 10 else "")).strip()
+
+    def _three(x):
+        parts = []
+        if x // 100:
+            parts.append(ones[x // 100] + " Hundred")
+        if x % 100:
+            parts.append(_two(x % 100))
+        return " ".join(parts)
+
+    words = []
+    for chunk, label in [(n // 1000000000 % 1000, "Billion"),
+                         (n // 1000000 % 1000, "Million"),
+                         (n // 1000 % 1000, "Thousand"),
+                         (n % 1000, "")]:
+        if chunk:
+            words.append(_three(chunk) + (" " + label if label else ""))
+    return " ".join(words)
+
+
+def _receipt_context(fee):
+    """Term-scoped receipt data shared by the web receipt and the PDF receipt:
+    totals for the fee's term, payment breakdown, stamp status and metadata."""
+    student = fee.student
+    school = student.school
+    term = fee.term or "Term 1"
+
+    paid = Fee.objects.filter(student=student, term=term).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+    expected = Invoice.objects.filter(student=student, term=term).aggregate(total=Sum("grand_total"))["total"] or Decimal("0.00")
+    balance = expected - paid
+
+    if balance <= 0 and paid > 0:
+        stamp = "PAID IN FULL"
+    elif paid > 0:
+        stamp = "PARTIAL"
+    else:
+        stamp = "PENDING"
+
+    invoice = Invoice.objects.filter(student=student, term=term).order_by("-id").first()
+
+    rows = []
+    if invoice is not None:
+        for label, value in (("Tuition Fee", invoice.tuition),
+                             ("Transport Fee", invoice.transport),
+                             ("Other Fees", invoice.other_fees)):
+            try:
+                if value is not None and float(value) > 0:
+                    rows.append((f"{label} ({term})", invoice.invoice_number, value))
+            except (TypeError, ValueError):
+                continue
+    if not rows:
+        inv_no = fee.invoice.invoice_number if fee.invoice_id and fee.invoice else "-"
+        rows.append((f"{fee.category} Fee ({term})", inv_no, fee.amount))
+
+    subtotal = sum((float(r[2]) for r in rows), 0.0)
+    discount = Decimal("0.00")
+    total_paid = float(paid)
+
+    dt = fee.date_paid or timezone.now()
+    received_by = fee.received_by
+    received_by_name = (received_by.get_full_name() or received_by.username) if received_by else "-"
+
+    return {
+        "school": school,
+        "student": student,
+        "fee": fee,
+        "term": term,
+        "receipt_no": f"RCP/{dt.year}/{dt.month:02d}/{fee.id:06d}",
+        "receipt_date": dt,
+        "academic_year": dt.year,
+        "paid": paid,
+        "expected": expected,
+        "balance": balance,
+        "stamp": stamp,
+        "rows": rows,
+        "invoice": invoice,
+        "subtotal": subtotal,
+        "discount": discount,
+        "total_paid": total_paid,
+        "amount_in_words": _number_to_words(total_paid),
+        "received_by": received_by_name,
+    }
+
+
 def generate_receipt(request, fee_id):
 
     fee = get_object_or_404(Fee, id=fee_id)
 
-    student = fee.student
-    school = student.school
-
-    # =========================
-    # TOTAL PAID (ALL PAYMENTS)
-    # =========================
-    total_paid = Fee.objects.filter(
-        student=student
-    ).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
-
-    # =========================
-    # TOTAL EXPECTED (FROM INVOICE SYSTEM)
-    # =========================
-    total_expected = Invoice.objects.filter(
-        student=student
-    ).aggregate(total=Sum("grand_total"))["total"] or Decimal("0.00")
-
-    balance = total_expected - total_paid
-
-    return render(request, "results/receipt.html", {
-        "school": school,
-        "student": student,
-        "fee": fee,
-        "total_paid": total_paid,
-        "total_expected": total_expected,
-        "balance": balance,
-    })
-
-# -----------------------
-# ADMIN UPLOAD MATERIAL
-# -----------------------
-
+    return render(request, "results/receipt.html", _receipt_context(fee))
 
 def upload_material(request):
     if request.method == "POST":
@@ -6026,6 +6102,26 @@ def defaulters_view(request):
     # =========================================================
     class_filter = request.GET.get("class")
     term_filter = request.GET.get("term")   # ✅ NEW
+    student_filter = request.GET.get("student")     # ✅ NEW: receipt history
+    active_tab = request.GET.get("tab", "")         # ✅ NEW: open a specific tab
+
+    # ✅ NEW: after a payment is saved we land here with ?saved_fee=<id> so
+    # the dashboard can show the receipt-download dialog.
+    saved_fee = None
+    saved_fee_id = request.GET.get("saved_fee")
+    if saved_fee_id:
+        saved_fee = Fee.objects.filter(
+            id=saved_fee_id, student__school=school
+        ).first()
+
+    # ✅ NEW: most recently used term, so the payment form pre-selects the term
+    # the last fee was paid for instead of silently defaulting to Term 1.
+    default_term = (
+        Fee.objects.filter(school=school)
+        .order_by("-date_paid", "-id")
+        .values_list("term", flat=True)
+        .first()
+    )
 
     # =========================================================
     # PAYMENT HANDLING
@@ -6048,7 +6144,9 @@ def defaulters_view(request):
             )
 
             messages.success(request, "Fee payment recorded successfully!")
-            return redirect("generate_receipt", fee_id=fee.id)
+            # Show the receipt-download dialog on the fee dashboard instead of
+            # jumping straight to the receipt page.
+            return redirect(f"{reverse('defaulters')}?saved_fee={fee.id}&term={fee.term}")
 
     else:
         form = FeeForm(user=request.user)
@@ -6061,32 +6159,66 @@ def defaulters_view(request):
     if class_filter:
         students_qs = students_qs.filter(student_class__name=class_filter)
 
+    # =========================================================
+    # RECEIPT HISTORY — every payment (Fee record) is a receipt
+    # =========================================================
+    receipts = (
+        Fee.objects.filter(school=school)
+        .select_related("student", "student__student_class")
+        .order_by("-date_paid", "-id")
+    )
+    if student_filter:
+        receipts = receipts.filter(student_id=student_filter)
+    if class_filter:
+        receipts = receipts.filter(student__student_class__name=class_filter)
+    if term_filter:
+        receipts = receipts.filter(term=term_filter)
+
+    # ⬇ Download the filtered receipt history as a PDF
+    if request.GET.get("download"):
+        html_string = render_to_string("results/receipt_history_pdf.html", {
+            "school": school,
+            "receipts": receipts,
+        })
+        result = io.BytesIO()
+        pisa.CreatePDF(html_string, dest=result)
+        response = HttpResponse(result.getvalue(), content_type="application/pdf")
+        response["Content-Disposition"] = 'attachment; filename="receipt_history.pdf"'
+        return response
+
+    # =========================================================
+    # BULK AGGREGATION — 2 queries instead of 2 per student.
+    # The old N+1 loop issued an aggregate query per student and timed
+    # out on large schools (proxy 502 upstream error).
+    # =========================================================
+    paid_qs = Ledger.objects.filter(
+        school=school,
+        transaction_type="PAYMENT"
+    )
+    if term_filter:
+        paid_qs = paid_qs.filter(description__icontains=term_filter)
+
+    paid_by_student = dict(
+        paid_qs.exclude(student_id__isnull=True)
+        .values("student_id")
+        .annotate(total=Sum("amount"))
+        .values_list("student_id", "total")
+    )
+
+    invoiced_by_student = dict(
+        Invoice.objects.filter(school=school)
+        .exclude(student_id__isnull=True)
+        .values("student_id")
+        .annotate(total=Sum("grand_total"))
+        .values_list("student_id", "total")
+    )
+
     all_students = []
 
     for student in students_qs:
 
-        # ================= PAYMENT QUERY =================
-        paid_qs = Ledger.objects.filter(
-            school=school,
-            student=student,
-            transaction_type="PAYMENT"
-        )
-
-        # ================= TERM FILTER (NEW) =================
-        if term_filter:
-            paid_qs = paid_qs.filter(description__icontains=term_filter)
-
-        paid = paid_qs.aggregate(total=Sum("amount"))["total"] or 0
-        total_paid = float(paid)
-
-        # ================= INVOICE =================
-        invoice_qs = Invoice.objects.filter(
-            school=school,
-            student=student
-        )
-
-        fee_due = invoice_qs.aggregate(total=Sum("grand_total"))["total"] or 0
-        fee_due = float(fee_due)
+        total_paid = float(paid_by_student.get(student.id, 0) or 0)
+        fee_due = float(invoiced_by_student.get(student.id, 0) or 0)
 
         balance = fee_due - total_paid
 
@@ -6122,36 +6254,38 @@ def defaulters_view(request):
 
     class_names = class_qs.values_list("student_class__name", flat=True).distinct()
 
+    # Bulk totals per class — 2 queries instead of 2 per student
+    paid_by_class = dict(
+        Ledger.objects.filter(school=school, transaction_type="PAYMENT")
+        .exclude(student__isnull=True)
+        .values("student__student_class__name")
+        .annotate(total=Sum("amount"))
+        .values_list("student__student_class__name", "total")
+    )
+    if term_filter:
+        paid_by_class = dict(
+            Ledger.objects.filter(
+                school=school,
+                transaction_type="PAYMENT",
+                description__icontains=term_filter,
+            )
+            .exclude(student__isnull=True)
+            .values("student__student_class__name")
+            .annotate(total=Sum("amount"))
+            .values_list("student__student_class__name", "total")
+        )
+    due_by_class = dict(
+        Invoice.objects.filter(school=school)
+        .exclude(student__isnull=True)
+        .values("student__student_class__name")
+        .annotate(total=Sum("grand_total"))
+        .values_list("student__student_class__name", "total")
+    )
+
     for class_name in class_names:
 
-        class_students = Student.objects.filter(
-            school=school,
-            student_class__name=class_name
-        )
-
-        total_due = 0
-        total_paid = 0
-
-        for s in class_students:
-
-            paid_qs = Ledger.objects.filter(
-                school=school,
-                student=s,
-                transaction_type="PAYMENT"
-            )
-
-            if term_filter:
-                paid_qs = paid_qs.filter(description__icontains=term_filter)
-
-            paid = paid_qs.aggregate(total=Sum("amount"))["total"] or 0
-
-            due = Invoice.objects.filter(
-                school=school,
-                student=s
-            ).aggregate(total=Sum("grand_total"))["total"] or 0
-
-            total_due += float(due)
-            total_paid += float(paid)
+        total_due = float(due_by_class.get(class_name, 0) or 0)
+        total_paid = float(paid_by_class.get(class_name, 0) or 0)
 
         class_fee_stats.append({
             "student_class__name": class_name,
@@ -6248,6 +6382,10 @@ def defaulters_view(request):
         "class_fee_stats": class_fee_stats,
         "classes": classes,
 
+        "receipts": receipts,            # ✅ NEW: all payments in Receipt History
+        "students": Student.objects.filter(school=school).order_by("name"),
+        "active_tab": active_tab,        # ✅ NEW: open the Receipt History tab
+
         "income": total_paid_amount,
         "total_paid_amount": total_paid_amount,
         "today_total": today_total,
@@ -6268,6 +6406,8 @@ def defaulters_view(request):
 
         "selected_class": class_filter,
         "selected_term": term_filter,   # ✅ NEW
+        "payment_term": term_filter or default_term,  # ✅ NEW: form pre-select
+        "saved_fee": saved_fee,         # ✅ NEW: receipt-download dialog
 
         "can_summary": has_access(request.user, "summary", "view"),
         "can_students": has_access(request.user, "students", "view"),
@@ -8964,82 +9104,46 @@ import io
 def download_receipt_pdf(request, fee_id):
 
     fee = get_object_or_404(Fee, id=fee_id)
-    student = fee.student
-    school = student.school
 
-    total_paid = Fee.objects.filter(
-        student=student
-    ).aggregate(total=Sum("amount"))["total"] or 0
+    def _link_callback(uri, rel):
+        from django.conf import settings
+        import os
+        if uri.startswith(settings.MEDIA_URL):
+            return os.path.join(settings.MEDIA_ROOT, uri[len(settings.MEDIA_URL):])
+        return uri
 
-    total_expected = Invoice.objects.filter(
-        student=student
-    ).aggregate(total=Sum("grand_total"))["total"] or 0
-
-    balance = float(total_expected) - float(total_paid)
-
-    html_string = render_to_string("results/receipt_pdf.html", {
-        "school": school,
-        "student": student,
-        "fee": fee,
-        "total_paid": total_paid,
-        "total_expected": total_expected,
-        "balance": balance,
-    })
-
-    result = io.BytesIO()
-
-    pdf = pisa.pisaDocument(
-        io.BytesIO(html_string.encode("UTF-8")),
-        result
+    html_string = render_to_string(
+        "results/receipt_pdf.html",
+        _receipt_context(fee)
     )
 
-    if pdf.err:
-        return HttpResponse("Error generating PDF")
+    result = io.BytesIO()
+    pisa.CreatePDF(html_string, dest=result, link_callback=_link_callback)
 
     response = HttpResponse(result.getvalue(), content_type="application/pdf")
     response["Content-Disposition"] = f'attachment; filename="receipt_{fee.id}.pdf"'
-
     return response
 
 
 @login_required
+def generate_receipt_pdf(request, pk):
+    """Legacy URL alias → new-format receipt (school logo, term-scoped totals,
+    automatic PAID IN FULL / PARTIAL stamp). Defined after the old reportlab
+    version so this one wins for URL resolution."""
+    return download_receipt_pdf(request, pk)
+
+
+@login_required
 def receipt_history(request):
-
-    school = request.user.school
-
-    student_id = request.GET.get("student")
-    class_id = request.GET.get("class")
-
-    # Base queryset (IMPORTANT: Fee is your receipt model)
-    receipts = Fee.objects.filter(
-        school=school
-    ).select_related(
-        "student",
-        "student__student_class"
-    ).order_by("-date_paid")
-
-    # Filters
-    if student_id:
-        receipts = receipts.filter(student_id=student_id)
-
-    if class_id:
-        receipts = receipts.filter(student__student_class_id=class_id)
-
-    # Dropdown data
-    students = Student.objects.filter(
-        school=school
-    ).order_by("name")
-
-    classes = StudentClass.objects.filter(
-        school=school
-    ).order_by("name")
-
-    return render(request, "results/dashboard.html", {
-        "receipts": receipts,
-        "students": students,
-        "classes": classes,
-        "active_tab": "receipt_history",
-    })
+    """The Receipt History table lives on the Fees Dashboard tab — send users
+    there so every payment is visible and downloadable in one place."""
+    params = [("tab", "receipt_history")]
+    if request.GET.get("student"):
+        params.append(("student", request.GET["student"]))
+    if request.GET.get("class"):
+        params.append(("class", request.GET["class"]))
+    query = "&".join(f"{k}={v}" for k, v in params)
+    return redirect(f"{reverse('defaulters')}?{query}")
 
 
 from django.contrib.auth.decorators import login_required

@@ -9,8 +9,8 @@
         👁 View Receipt
     </a>
 
-    <a href="{% url 'generate_receipt_pdf' fee.id %}" class="btn btn-success">
-        📥 Download PDF
+    <a href="{% url 'download_receipt_pdf' fee.id %}" class="btn btn-success">
+        📥 Download Receipt (PDF)
     </a>
 
     <a href="{% url 'add_fee' %}" class="btn btn-secondary">

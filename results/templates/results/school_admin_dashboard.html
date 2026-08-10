@@ -345,6 +345,7 @@ function toggleSubmenu(caret) {
         <button type="button" class="reports-item"
                 data-label="{{ r.label }}"
                 data-icon="{{ r.icon }}"
+                {% if r.needs_exam %}data-exam="1"{% endif %}
                 data-excel="{% url 'report_export' r.key 'excel' %}"
                 data-pdf="{% url 'report_export' r.key 'pdf' %}">
             <span class="reports-item-icon">{{ r.icon }}</span>
@@ -363,6 +364,15 @@ function toggleSubmenu(caret) {
         <div class="report-dialog-icon" id="reportDialogIcon">📊</div>
         <h3 class="report-dialog-title" id="reportDialogTitle">Export Report</h3>
         <p class="report-dialog-sub">Choose a format to download <b id="reportDialogLabel"></b>.</p>
+        <div class="report-exam-row" id="reportExamRow" hidden>
+            <label for="reportExamSelect">📝 Select Exam</label>
+            <select id="reportExamSelect">
+                <option value="">— Choose an exam —</option>
+                {% for e in exams %}
+                <option value="{{ e.id }}">{{ e.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
         <div class="report-dialog-actions">
             <a href="#" class="report-format-btn excel" id="reportExcelBtn">
                 <span class="report-format-icon">📗</span>
@@ -573,6 +583,34 @@ body.dark-mode .report-dialog-sub { color: #94a3b8; }
 body.dark-mode .report-dialog-close { background: #334155; color: #cbd5e1; }
 body.dark-mode .report-format-text b { color: #f1f5f9; }
 body.dark-mode .report-format-btn { border-color: #334155; }
+
+/* Exam picker inside the export dialog */
+.report-exam-row {
+    margin: 10px 0 16px;
+    text-align: left;
+}
+.report-exam-row label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 6px;
+}
+.report-exam-row select {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 13px;
+    background: #fff;
+    color: #1e293b;
+}
+body.dark-mode .report-exam-row label { color: #cbd5e1; }
+body.dark-mode .report-exam-row select { background: #1e293b; color: #f1f5f9; border-color: #475569; }
+.report-format-btn.disabled {
+    opacity: .45;
+    pointer-events: none;
+}
 </style>
 
 <script>
@@ -602,6 +640,28 @@ body.dark-mode .report-format-btn { border-color: #334155; }
         if (!wrap.contains(e.target)) toggle(false);
     });
 
+    var examRow = document.getElementById('reportExamRow');
+    var examSelect = document.getElementById('reportExamSelect');
+    var examBase = { excel: '', pdf: '' };
+
+    function buildExamLinks() {
+        var id = examSelect ? examSelect.value : '';
+        if (!id) {
+            excelBtn.classList.add('disabled');
+            pdfBtn.classList.add('disabled');
+            return;
+        }
+        var sep = function (u) { return u.indexOf('?') === -1 ? '?' : '&'; };
+        excelBtn.href = examBase.excel + sep(examBase.excel) + 'exam_id=' + encodeURIComponent(id);
+        pdfBtn.href = examBase.pdf + sep(examBase.pdf) + 'exam_id=' + encodeURIComponent(id);
+        excelBtn.classList.remove('disabled');
+        pdfBtn.classList.remove('disabled');
+    }
+
+    if (examSelect) {
+        examSelect.addEventListener('change', buildExamLinks);
+    }
+
     menu.querySelectorAll('.reports-item').forEach(function (item) {
         item.addEventListener('click', function () {
             var label = item.getAttribute('data-label');
@@ -610,6 +670,18 @@ body.dark-mode .report-format-btn { border-color: #334155; }
             dialogLabel.textContent = label;
             excelBtn.href = item.getAttribute('data-excel');
             pdfBtn.href = item.getAttribute('data-pdf');
+            excelBtn.classList.remove('disabled');
+            pdfBtn.classList.remove('disabled');
+            if (examRow && examSelect) {
+                var needsExam = item.getAttribute('data-exam') === '1';
+                examRow.hidden = !needsExam;
+                if (needsExam) {
+                    examBase.excel = excelBtn.href;
+                    examBase.pdf = pdfBtn.href;
+                    examSelect.value = '';
+                    buildExamLinks();
+                }
+            }
             toggle(false);
             dialog.hidden = false;
             document.body.style.overflow = 'hidden';

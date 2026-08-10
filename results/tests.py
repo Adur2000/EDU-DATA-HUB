@@ -378,3 +378,329 @@ class ReportExportDialogHiddenByDefaultTests(TestCase):
         # The dialog only opens from the JS reports-item click handler
         self.assertIn("dialog.hidden = false", body)
 
+
+class AcademicReportCBCFormatTests(TestCase):
+    """The Academic Performance report must follow the sidebar 'Export Results
+    (As Excel)' format — per-subject marks + performance level, Total Marks,
+    Total Points and Grand PL — ranked by Total Points descending, branded
+    with the school name, and require a valid exam."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Ranking Academy", code="RK")
+        self.user = User.objects.create_user(username="rank_admin", email="r@s.test",
+                                             password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+        self.cls = SchoolClass.objects.create(name="Form 1", school=self.school)
+        self.term = Term.objects.create(name="Term 1", school=self.school)
+        self.exam = Exam.objects.create(name="Midterm", year=2025, term=self.term,
+                                        school=self.school, max_score=100)
+        Subject.objects.create(school=self.school, name="Mathematics")
+        Subject.objects.create(school=self.school, name="English")
+
+        self.top = Student.objects.create(school=self.school, student_id="RK/001",
+                                          name="Brian Top", student_class=self.cls)
+        self.low = Student.objects.create(school=self.school, student_id="RK/002",
+                                          name="Amy Low", student_class=self.cls)
+        # Brian scores higher in both subjects than Amy
+        Result.objects.create(student=self.top, subject=Subject.objects.get(name="Mathematics"),
+                              exam=self.exam, marks=95, school=self.school)
+        Result.objects.create(student=self.top, subject=Subject.objects.get(name="English"),
+                              exam=self.exam, marks=92, school=self.school)
+        Result.objects.create(student=self.low, subject=Subject.objects.get(name="Mathematics"),
+                              exam=self.exam, marks=30, school=self.school)
+        Result.objects.create(student=self.low, subject=Subject.objects.get(name="English"),
+                              exam=self.exam, marks=28, school=self.school)
+
+    def _excel_grid(self, resp):
+        import io
+        from openpyxl import load_workbook
+        wb = load_workbook(io.BytesIO(resp.content))
+        ws = wb.active
+        return [[c.value for c in row] for row in ws.iter_rows()]
+
+    def test_academic_report_uses_cbc_format_and_ranks_descending(self):
+        resp = self.client.get(reverse("report_export", args=["academic", "excel"]),
+                               {"exam_id": self.exam.id})
+        self.assertEqual(resp.status_code, 200)
+        grid = self._excel_grid(resp)
+
+        # Branding rows: school name banner + exam title
+        all_vals = [c for row in grid for c in row if c is not None]
+        self.assertIn("Ranking Academy", all_vals)
+        self.assertIn("Midterm", all_vals)
+
+        # Header row (row 4) carries subject + PL columns and the CBC totals
+        headers = [c for c in grid[3] if c is not None]
+        self.assertIn("S/No", headers)
+        self.assertIn("Student Name", headers)
+        self.assertIn("Mathematics", headers)
+        self.assertIn("PL Mathematics", headers)
+        self.assertIn("English", headers)
+        self.assertIn("PL English", headers)
+        self.assertIn("Total Marks", headers)
+        self.assertIn("Total Points", headers)
+        self.assertIn("Grand PL", headers)
+
+        # Brian (higher Total Points) must appear before Amy
+        names = [row[1] for row in grid[4:] if row and row[1]]
+        self.assertEqual(names, ["Brian Top", "Amy Low"])
+
+    def test_academic_report_pdf_renders_with_school_branding(self):
+        resp = self.client.get(reverse("report_export", args=["academic", "pdf"]),
+                               {"exam_id": self.exam.id})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+
+    def test_academic_report_requires_valid_exam(self):
+        resp = self.client.get(reverse("report_export", args=["academic", "excel"]),
+                               {"exam_id": 999999})
+        self.assertEqual(resp.status_code, 404)
+
+    def test_dialog_asks_to_select_exam_for_academic_report(self):
+        resp = self.client.get(reverse("school_admin_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        # The exam picker lives inside the export dialog
+        self.assertIn('id="reportExamRow"', body)
+        self.assertIn('id="reportExamSelect"', body)
+        self.assertIn("Midterm", body)
+        # The Academic Performance item is flagged as needing an exam
+        self.assertIn('data-exam="1"', body)
+
+
+class DefaultersDashboardTests(TestCase):
+    """The Fee/Defaulters dashboard must stay fast on large schools: totals
+    come from bulk aggregates (a handful of queries), not an N+1 loop that
+    timed out and produced proxy 502 errors."""
+
+    def setUp(self):
+        from decimal import Decimal
+        from results.models import Invoice, Ledger
+        self.school = School.objects.create(name="Fees Academy", code="FE")
+        self.user = User.objects.create_user(username="fees_admin", email="f@s.test",
+                                             password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.cls = SchoolClass.objects.create(name="Form 1", school=self.school)
+        for i in range(10):
+            st = Student.objects.create(school=self.school, student_id=f"FE/{i:03d}",
+                                        name=f"Student {i}", student_class=self.cls)
+            Invoice.objects.create(school=self.school, student=st,
+                                   invoice_number=f"INV-FE-{i}",
+                                   tuition=Decimal("10000.00"))
+            if i % 2 == 0:
+                Ledger.objects.create(school=self.school, student=st,
+                                      transaction_type="PAYMENT",
+                                      amount=Decimal("4000.00"))
+
+    def test_defaulters_page_renders_with_correct_balances(self):
+        resp = self.client.get(reverse("defaulters"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Student 0", body)
+        # Student 0 owes 10000 - 4000 = 6000; student 1 owes the full 10000
+        self.assertIn("KES 6000.00", body)
+        self.assertIn("KES 10000.00", body)
+
+    def test_defaulters_page_uses_bulk_queries_not_n_plus_one(self):
+        from django.test.utils import CaptureQueriesContext
+        from django.db import connection
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.client.get(reverse("defaulters"))
+        self.assertEqual(resp.status_code, 200)
+        # 10 students used to trigger 20+ per-student aggregate queries; the
+        # bulk version must keep the whole page well under 25 queries.
+        self.assertLess(len(ctx.captured_queries), 25,
+                        f"too many queries: {len(ctx.captured_queries)}")
+
+
+class FeeReceiptTests(TestCase):
+    """Fee payments: the term selected on the Payment tab is honoured (never a
+    silent "Term 1" default), a receipt-download dialog appears after saving,
+    and the receipt shows a PAID IN FULL / PARTIAL stamp scoped to that term."""
+
+    def setUp(self):
+        from decimal import Decimal
+        from results.models import Fee, Invoice
+        self.school = School.objects.create(name="Receipt Academy", code="RC")
+        self.user = User.objects.create_user(username="receipt_admin",
+                                             email="r@s.test", password="x",
+                                             role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.cls = SchoolClass.objects.create(name="Form 1", school=self.school)
+        self.student = Student.objects.create(
+            school=self.school, student_id="RC/001", name="Fee Student",
+            student_class=self.cls)
+        self.invoice = Invoice.objects.create(
+            school=self.school, student=self.student, term="Term 2",
+            invoice_number="INV-RC-1", tuition=Decimal("45000.00"),
+            grand_total=Decimal("45000.00"))
+
+    def _pay(self, amount, term="Term 2"):
+        return self.client.post(reverse("defaulters"), {
+            "student": self.student.id,
+            "amount": amount,
+            "category": "Fee",
+            "term": term,
+            "payment_method": "M-Pesa",
+            "date_paid": "2025-05-24T10:42",
+        })
+
+    def test_payment_saves_selected_term_and_shows_download_dialog(self):
+        from results.models import Fee
+        resp = self._pay("45000.00", term="Term 2")
+        self.assertEqual(resp.status_code, 302)
+        fee = Fee.objects.filter(student=self.student).first()
+        self.assertIsNotNone(fee)
+        self.assertEqual(fee.term, "Term 2", "payment must keep the selected term")
+        self.assertIn("saved_fee=", resp.url)
+        # The dashboard after saving shows the receipt-download dialog.
+        page = self.client.get(resp.url)
+        self.assertEqual(page.status_code, 200)
+        body = page.content.decode()
+        self.assertIn("Payment Recorded!", body)
+        self.assertIn("Download Receipt (PDF)", body)
+
+    def test_payment_does_not_default_to_term_one(self):
+        from results.models import Fee
+        self._pay("1000.00", term="Term 3")
+        fee = Fee.objects.filter(student=self.student).first()
+        self.assertNotEqual(fee.term, "Term 1")
+        self.assertEqual(fee.term, "Term 3")
+
+    def test_receipt_stamp_paid_in_full_when_balance_zero(self):
+        from decimal import Decimal
+        from results.models import Fee
+        fee = Fee.objects.create(school=self.school, student=self.student,
+                                 invoice=self.invoice, amount=Decimal("45000.00"),
+                                 term="Term 2", category="Fee",
+                                 payment_method="M-Pesa", received_by=self.user)
+        resp = self.client.get(reverse("generate_receipt", args=[fee.id]))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("PAID IN FULL", body)
+        self.assertNotIn("PARTIAL", body)
+
+    def test_receipt_stamp_partial_when_balance_remaining(self):
+        from decimal import Decimal
+        from results.models import Fee
+        fee = Fee.objects.create(school=self.school, student=self.student,
+                                 invoice=self.invoice, amount=Decimal("20000.00"),
+                                 term="Term 2", category="Fee",
+                                 payment_method="M-Pesa", received_by=self.user)
+        resp = self.client.get(reverse("generate_receipt", args=[fee.id]))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("PARTIAL", body)
+
+    def test_receipt_uses_the_term_the_fee_was_paid_for(self):
+        from decimal import Decimal
+        from results.models import Fee
+        # A Term 3 payment must produce a Term 3 receipt, not the default Term 1.
+        fee = Fee.objects.create(school=self.school, student=self.student,
+                                 invoice=self.invoice, amount=Decimal("5000.00"),
+                                 term="Term 3", category="Fee",
+                                 payment_method="Cash", received_by=self.user)
+        resp = self.client.get(reverse("generate_receipt", args=[fee.id]))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Term 3", body)
+        self.assertIn("RECEIPT NO", body)
+
+    def test_receipt_pdf_downloads(self):
+        from decimal import Decimal
+        from results.models import Fee
+        fee = Fee.objects.create(school=self.school, student=self.student,
+                                 invoice=self.invoice, amount=Decimal("45000.00"),
+                                 term="Term 2", category="Fee",
+                                 payment_method="M-Pesa", received_by=self.user)
+        resp = self.client.get(reverse("download_receipt_pdf", args=[fee.id]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertGreater(len(resp.content), 1000)
+
+
+class ReceiptHistoryTests(TestCase):
+    """Every payment (Fee record) must appear in the Receipt History table on
+    the Fees Dashboard, filterable by term, and downloadable as a PDF."""
+
+    def setUp(self):
+        from decimal import Decimal
+        from results.models import Fee
+        self.school = School.objects.create(name="Hist Academy", code="HI")
+        self.user = User.objects.create_user(username="hist_admin", email="h@s.test",
+                                             password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.cls = SchoolClass.objects.create(name="Form 2", school=self.school)
+        self.student = Student.objects.create(school=self.school, student_id="HI/001",
+                                              name="Hist Student", student_class=self.cls)
+        self.fee1 = Fee.objects.create(school=self.school, student=self.student,
+                                       amount=Decimal("12000.00"), term="Term 1",
+                                       category="Fee", payment_method="Cash",
+                                       received_by=self.user)
+        self.fee2 = Fee.objects.create(school=self.school, student=self.student,
+                                       amount=Decimal("8000.00"), term="Term 2",
+                                       category="Transport", payment_method="M-Pesa",
+                                       received_by=self.user)
+
+    def test_all_payments_appear_in_receipt_history_table(self):
+        resp = self.client.get(reverse("defaulters"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        # Both payments are listed with their details and per-row actions
+        self.assertIn("Hist Student", body)
+        self.assertIn("KES 12000.00", body)
+        self.assertIn("KES 8000.00", body)
+        self.assertIn("Term 1", body)
+        self.assertIn("Term 2", body)
+        self.assertIn("Transport", body)
+        self.assertIn(reverse("download_receipt_pdf", args=[self.fee1.id]), body)
+        self.assertIn(reverse("download_receipt_pdf", args=[self.fee2.id]), body)
+
+    def test_receipt_history_opens_as_active_tab(self):
+        resp = self.client.get(reverse("defaulters"), {"tab": "receipt_history"})
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Receipt History", body)
+        self.assertIn("KES 12000.00", body)
+        self.assertIn("KES 8000.00", body)
+
+    def test_receipt_history_filters_by_term(self):
+        resp = self.client.get(reverse("defaulters"), {"term": "Term 1"})
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("KES 12000.00", body)
+        self.assertNotIn("KES 8000.00", body)
+
+    def test_receipt_history_downloads_pdf(self):
+        resp = self.client.get(reverse("defaulters"), {"download": "1"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+
+    def test_legacy_receipt_history_url_redirects_to_dashboard_tab(self):
+        resp = self.client.get(reverse("receipt_history"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("tab=receipt_history", resp.url)
+
+    def test_cross_school_privacy(self):
+        other = School.objects.create(name="Other Hist", code="OH")
+        other_user = User.objects.create_user(username="other_hist", email="oh@s.test",
+                                              password="x", role="admin")
+        other_user.school = other
+        other_user.save()
+        self.client.force_login(other_user)
+        resp = self.client.get(reverse("defaulters"))
+        body = resp.content.decode()
+        self.assertNotIn("Hist Student", body)
+        self.assertNotIn("KES 12000.00", body)
+

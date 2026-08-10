@@ -369,6 +369,18 @@ canvas{
 
         </select>
 
+        <select name="term"
+                onchange="document.getElementById('classFilterForm').submit()"
+                class="custom-input"
+                style="min-width:160px;">
+
+            <option value="">🗓️ All Terms</option>
+            <option value="Term 1" {% if request.GET.term == "Term 1" %}selected{% endif %}>Term 1</option>
+            <option value="Term 2" {% if request.GET.term == "Term 2" %}selected{% endif %}>Term 2</option>
+            <option value="Term 3" {% if request.GET.term == "Term 3" %}selected{% endif %}>Term 3</option>
+
+        </select>
+
         <input type="hidden" name="tab" value="summary">
 
     </form>
@@ -382,7 +394,7 @@ canvas{
 </div>
 
     <!-- ================= SUMMARY TAB ================= -->
-    <div id="summary" class="tab active">
+    <div id="summary" class="tab active" style="{% if active_tab == 'receipt_history' %}display:none;{% endif %}">
 
         <div class="summary-grid">
 
@@ -698,6 +710,15 @@ canvas{
                 <option value="Other">Other</option>
             </select>
 
+            <!-- ✅ TERM SELECTOR (pre-selects the term the last fee was paid for) -->
+            <label>Term</label>
+            <select name="term" class="custom-input" required>
+                <option value="" {% if not payment_term %}selected{% endif %}>— Select Term —</option>
+                <option value="Term 1" {% if payment_term == "Term 1" %}selected{% endif %}>Term 1</option>
+                <option value="Term 2" {% if payment_term == "Term 2" %}selected{% endif %}>Term 2</option>
+                <option value="Term 3" {% if payment_term == "Term 3" %}selected{% endif %}>Term 3</option>
+            </select>
+
             <label>Payment Method</label>
             <select name="payment_method" class="custom-input">
                 <option value="Cash">Cash</option>
@@ -812,11 +833,22 @@ canvas{
                 <option value="">All Classes</option>
 
                 {% for c in classes %}
-                <option value="{{ c.id }}"
-                    {% if request.GET.class == c.id|stringformat:"s" %}selected{% endif %}>
-                    {{ c.name }}
+                <option value="{{ c.student_class__name }}"
+                    {% if request.GET.class == c.student_class__name %}selected{% endif %}>
+                    {{ c.student_class__name }}
                 </option>
                 {% endfor %}
+
+            </select>
+
+            <!-- TERM DROPDOWN -->
+            <select name="term"
+                    style="padding:10px;border:1px solid #ddd;border-radius:6px;min-width:150px;">
+
+                <option value="">All Terms</option>
+                <option value="Term 1" {% if request.GET.term == "Term 1" %}selected{% endif %}>Term 1</option>
+                <option value="Term 2" {% if request.GET.term == "Term 2" %}selected{% endif %}>Term 2</option>
+                <option value="Term 3" {% if request.GET.term == "Term 3" %}selected{% endif %}>Term 3</option>
 
             </select>
 
@@ -835,6 +867,8 @@ canvas{
                 <tr style="background:#4e54c8;color:white;">
                     <th style="padding:10px;">Student</th>
                     <th style="padding:10px;">Class</th>
+                    <th style="padding:10px;">Term</th>
+                    <th style="padding:10px;">Category</th>
                     <th style="padding:10px;">Amount</th>
                     <th style="padding:10px;">Date</th>
                     <th style="padding:10px;">Payment Method</th>
@@ -856,6 +890,14 @@ canvas{
                     </td>
 
                     <td style="padding:10px;">
+                        {{ r.term }}
+                    </td>
+
+                    <td style="padding:10px;">
+                        {{ r.category }}
+                    </td>
+
+                    <td style="padding:10px;">
                         KES {{ r.amount }}
                     </td>
 
@@ -869,13 +911,23 @@ canvas{
 
                     <td style="padding:10px;">
 
-                        <a href="{% url 'generate_receipt' r.id %}" class="badge">
-                            View
-                        </a>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
 
-                        <a href="{% url 'download_receipt_pdf' r.id %}" class="badge">
-                            PDF
-                        </a>
+                            <a href="{% url 'generate_receipt' r.id %}"
+                               class="btn btn-primary"
+                               style="padding:7px 12px;font-size:12px;border-radius:8px;white-space:nowrap;"
+                               title="View this receipt on screen">
+                                👁 View Receipt
+                            </a>
+
+                            <a href="{% url 'download_receipt_pdf' r.id %}"
+                               class="btn btn-success"
+                               style="padding:7px 12px;font-size:12px;border-radius:8px;white-space:nowrap;"
+                               title="Download this receipt as PDF">
+                                ⬇ Download
+                            </a>
+
+                        </div>
 
                     </td>
 
@@ -883,7 +935,7 @@ canvas{
 
                 {% empty %}
                 <tr>
-                    <td colspan="6"
+                    <td colspan="8"
                         style="text-align:center;padding:25px;color:#888;">
                         No receipts found
                     </td>
@@ -1005,4 +1057,57 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 });
 </script>
+
+<!-- ================= RECEIPT DOWNLOAD DIALOG (NEW) ================= -->
+{% if saved_fee %}
+<style>
+    .rec-overlay {
+        position: fixed; inset: 0; z-index: 9999;
+        background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(3px);
+        display: flex; align-items: center; justify-content: center;
+        padding: 16px;
+    }
+    .rec-box {
+        background: #fff; border-radius: 16px; max-width: 440px; width: 100%;
+        padding: 28px 26px 22px; text-align: center;
+        box-shadow: 0 24px 60px rgba(2, 20, 60, 0.35);
+        border-top: 5px solid #0b3d91;
+        animation: recPop .25s ease;
+    }
+    @keyframes recPop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .rec-icon {
+        width: 62px; height: 62px; margin: 0 auto 12px; border-radius: 50%;
+        background: #e8f7ee; color: #16a34a; font-size: 30px;
+        display: flex; align-items: center; justify-content: center;
+    }
+    .rec-box h3 { margin: 0 0 8px; color: #0b3d91; font-size: 20px; }
+    .rec-box p { margin: 0 0 18px; color: #475569; font-size: 14px; line-height: 1.55; }
+    .rec-actions { display: flex; flex-direction: column; gap: 10px; }
+    .rec-actions a, .rec-actions button {
+        display: block; width: 100%; padding: 12px 14px; border-radius: 10px;
+        font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer;
+        border: none; box-sizing: border-box;
+    }
+    .rec-btn-pdf { background: #16a34a; color: #fff; }
+    .rec-btn-view { background: #0b3d91; color: #fff; }
+    .rec-btn-close { background: #f1f5f9; color: #334155; }
+</style>
+<div id="receiptDownloadDialog" class="rec-overlay">
+    <div class="rec-box" role="dialog" aria-modal="true" aria-labelledby="recTitle">
+        <div class="rec-icon">✅</div>
+        <h3 id="recTitle">Payment Recorded!</h3>
+        <p>
+            <strong>{{ saved_fee.student.name }}</strong> — {{ saved_fee.term }}
+            · KES {{ saved_fee.amount|floatformat:2 }}
+            ({{ saved_fee.category }})
+            has been saved successfully.
+        </p>
+        <div class="rec-actions">
+            <a class="rec-btn-pdf" href="{% url 'download_receipt_pdf' saved_fee.id %}">⬇️ Download Receipt (PDF)</a>
+            <a class="rec-btn-view" href="{% url 'generate_receipt' saved_fee.id %}">📄 View Receipt</a>
+            <button class="rec-btn-close" onclick="document.getElementById('receiptDownloadDialog').remove()">Close</button>
+        </div>
+    </div>
+</div>
+{% endif %}
 {% endblock %}
