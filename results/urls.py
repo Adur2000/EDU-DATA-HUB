@@ -54,6 +54,7 @@ urlpatterns = [
     path("school-admin/export/", views.export_selection_page, name="export_selection_page"),
     path("teacher/dashboard/", views.teacher_dashboard, name="teacher_dashboard"),
     path("update-teacher-permissions/", views.bulk_update_teacher_permissions, name="bulk_update_teacher_permissions"),
+    path("bulk-update-staff-permissions/", views.bulk_update_staff_permissions, name="bulk_update_staff_permissions"),
     path("fees/report/", views.fee_report, name="fee_report"),
     path("receipt/<int:pk>/pdf/", views.generate_receipt_pdf, name="generate_receipt_pdf"),
     path("exams/history/", views.exam_history, name="exam_history"),

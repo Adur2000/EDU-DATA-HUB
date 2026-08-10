@@ -872,6 +872,15 @@ class TeacherPermission(models.Model):
     can_manage_fees = models.BooleanField(default=False)
     can_view_analytics = models.BooleanField(default=False)
     can_mark_attendance = models.BooleanField(default=False)
+    can_view_fee_records = models.BooleanField(default=False)
+    can_view_exam_results = models.BooleanField(default=False)
+    can_view_teacher_records = models.BooleanField(default=False)
+    can_view_attendance_records = models.BooleanField(default=False)
+    can_manage_elections = models.BooleanField(default=False)
+    can_upload_summary = models.BooleanField(default=False)
+    can_add_fee_payment = models.BooleanField(default=False)
+    can_log_attendance = models.BooleanField(default=False)
+    can_apply_off_duty = models.BooleanField(default=False)
 
     def __str__(self):
         return f"{self.teacher.full_name or self.teacher.id}"
@@ -2610,6 +2619,7 @@ class StaffRecord(models.Model):
     """
 
     ROLE_CHOICES = [
+        ("Teacher", "Teacher"),
         ("Accountant", "Accountant"),
         ("Support Staff", "Support Staff"),
         ("Store Manager", "Store Manager"),
@@ -2622,6 +2632,16 @@ class StaffRecord(models.Model):
         "School",
         on_delete=models.CASCADE,
         related_name="staff_records"
+    )
+
+    # When a Teacher exists, they automatically appear as staff (role
+    # "Teacher"). Null for manually-added staff records.
+    teacher = models.OneToOneField(
+        "Teacher",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="staff_record"
     )
 
     name = models.CharField(max_length=255)
@@ -2669,3 +2689,101 @@ class StaffRecord(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.get_role_display()})"
+
+
+# =========================================================
+# TEACHERS ARE STAFF AUTOMATICALLY
+# =========================================================
+def _teacher_staff_defaults(teacher):
+    """Default StaffRecord fields derived from a Teacher record."""
+    name = (teacher.full_name or "").strip() or None
+    if not name and teacher.user_id:
+        name = (teacher.user.get_full_name() or "").strip() or teacher.user.username
+    return {
+        "name": name or f"Teacher {teacher.pk}",
+        "role": "Teacher",
+        "email": teacher.email,
+    }
+
+
+def _apply_teacher_staff_defaults(rec, teacher):
+    """Keep an existing teacher-linked staff record's name/email in sync
+    (the admin's role choice is respected after creation)."""
+    defaults = _teacher_staff_defaults(teacher)
+    changed = False
+    for field in ("name", "email"):
+        if defaults[field] and getattr(rec, field) != defaults[field]:
+            setattr(rec, field, defaults[field])
+            changed = True
+    if changed:
+        rec.save(update_fields=["name", "email"])
+
+
+def sync_teachers_to_staff(school):
+    """Backfill: ensure every Teacher of the school has a StaffRecord
+    (role 'Teacher') so teachers show up in the staff table."""
+    created = 0
+    for teacher in Teacher.objects.filter(school=school):
+        rec, was_created = StaffRecord.objects.get_or_create(
+            school=school,
+            teacher=teacher,
+            defaults=_teacher_staff_defaults(teacher),
+        )
+        if was_created:
+            created += 1
+        else:
+            _apply_teacher_staff_defaults(rec, teacher)
+    return created
+
+
+@receiver(post_save, sender=Teacher)
+def sync_teacher_to_staff_record(sender, instance, created, **kwargs):
+    """New/updated teachers appear in the staff registry automatically."""
+    if not instance.school_id:
+        return
+    rec, was_created = StaffRecord.objects.get_or_create(
+        school_id=instance.school_id,
+        teacher=instance,
+        defaults=_teacher_staff_defaults(instance),
+    )
+    if not was_created:
+        _apply_teacher_staff_defaults(rec, instance)
+
+
+# =========================================================
+# STAFF PERMISSIONS (staff + teachers, enforced by admin)
+# =========================================================
+class StaffPermission(models.Model):
+    """Permissions for a StaffRecord. Teachers are staff automatically, and
+    TeacherPermission continues to drive the teacher dashboard sidebar."""
+
+    staff = models.OneToOneField(
+        "StaffRecord",
+        on_delete=models.CASCADE,
+        related_name="staffpermission"
+    )
+
+    can_upload_marks = models.BooleanField(default=False)
+    can_view_results = models.BooleanField(default=False)
+    can_manage_students = models.BooleanField(default=False)
+    can_manage_exams = models.BooleanField(default=False)
+    can_manage_fees = models.BooleanField(default=False)
+    can_view_analytics = models.BooleanField(default=False)
+    can_mark_attendance = models.BooleanField(default=False)
+    can_view_fee_records = models.BooleanField(default=False)
+    can_view_exam_results = models.BooleanField(default=False)
+    can_view_teacher_records = models.BooleanField(default=False)
+    can_view_attendance_records = models.BooleanField(default=False)
+    can_manage_elections = models.BooleanField(default=False)
+    can_upload_summary = models.BooleanField(default=False)
+    can_add_fee_payment = models.BooleanField(default=False)
+    can_log_attendance = models.BooleanField(default=False)
+    can_apply_off_duty = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"Permissions for {self.staff.name}"
+
+
+@receiver(post_save, sender=StaffRecord)
+def create_staff_permission(sender, instance, created, **kwargs):
+    StaffPermission.objects.get_or_create(staff=instance)

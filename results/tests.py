@@ -804,3 +804,158 @@ class StaffManagementTests(TestCase):
         self.assertEqual(StaffRecord.objects.filter(school=self.school).count(), 1,
                          "records stay scoped to their own school")
 
+    def test_teacher_signal_creates_staff_record_with_teacher_role(self):
+        from results.models import StaffRecord, Teacher
+        t = Teacher.objects.create(school=self.school, full_name="Grace Mwangi",
+                                   email="grace@s.test")
+        rec = StaffRecord.objects.filter(school=self.school, teacher=t).first()
+        self.assertIsNotNone(rec, "creating a Teacher must auto-create a StaffRecord")
+        self.assertEqual(rec.role, "Teacher")
+        self.assertEqual(rec.name, "Grace Mwangi")
+        self.assertEqual(rec.email, "grace@s.test")
+
+    def test_teacher_appears_in_staff_table(self):
+        from results.models import Teacher
+        Teacher.objects.create(school=self.school, full_name="Peter Kamau",
+                               email="peter@s.test")
+        page = self.client.get(reverse("staff_management"))
+        body = page.content.decode()
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("data-name=\"Peter Kamau\"", body)
+        self.assertIn(">Teacher</span>", body)
+
+    def test_teacher_edit_syncs_staff_name(self):
+        from results.models import StaffRecord, Teacher
+        t = Teacher.objects.create(school=self.school, full_name="Old Name",
+                                   email="old@s.test")
+        t.full_name = "New Name"
+        t.save()
+        rec = StaffRecord.objects.get(school=self.school, teacher=t)
+        self.assertEqual(rec.name, "New Name", "teacher rename must sync to staff")
+        self.assertEqual(rec.role, "Teacher")
+
+    def test_existing_teacher_backfilled_on_staff_page_visit(self):
+        from results.models import StaffRecord, Teacher
+        # Simulate a teacher created BEFORE the sync existed (no signal fired).
+        t = Teacher.objects.create(school=self.school, full_name="Backfilled",
+                                   email="b@s.test")
+        StaffRecord.objects.filter(teacher=t).delete()
+        self.assertFalse(StaffRecord.objects.filter(teacher=t).exists())
+        self.client.get(reverse("staff_management"))
+        rec = StaffRecord.objects.filter(school=self.school, teacher=t).first()
+        self.assertIsNotNone(rec, "view must backfill existing teachers into staff")
+        self.assertEqual(rec.role, "Teacher")
+
+
+
+class StaffPermissionsTests(TestCase):
+    """The dashboard's Staff Permissions table lists teachers AND staff, every
+    checkbox actually persists (including the extended ones), and the granted
+    access is enforced on the real views."""
+
+    def setUp(self):
+        from results.models import StaffRecord
+        self.school = School.objects.create(name="Perm Academy", code="PA")
+        self.user = User.objects.create_user(username="perm_admin",
+                                             email="pa@s.test", password="x",
+                                             role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.teacher = Teacher.objects.create(school=self.school,
+                                              full_name="Perm Teacher",
+                                              email="pt@s.test")
+        self.staff = StaffRecord.objects.create(school=self.school,
+                                                name="Perm Staff",
+                                                role="Secretary",
+                                                email="ps@s.test")
+
+    def test_permission_table_lists_teachers_and_staff(self):
+        page = self.client.get(reverse("school_admin_dashboard"))
+        body = page.content.decode()
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Staff Permissions", body)
+        self.assertIn("Perm Teacher", body)
+        self.assertIn("Perm Staff", body)
+
+    def test_bulk_save_persists_extended_fields_for_teacher_and_staff(self):
+        from results.models import StaffPermission
+        resp = self.client.post(reverse("bulk_update_staff_permissions"), {
+            f"log_attendance_t{self.teacher.id}": "on",
+            f"off_duty_s{self.staff.id}": "on",
+            f"upload_t{self.teacher.id}": "on",
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.teacher.teacherpermission.refresh_from_db()
+        self.assertTrue(self.teacher.teacherpermission.can_log_attendance)
+        self.assertTrue(self.teacher.teacherpermission.can_upload_marks)
+        self.assertFalse(self.teacher.teacherpermission.can_manage_exams,
+                         "unticked boxes must stay off")
+        sp = StaffPermission.objects.get(staff=self.staff)
+        self.assertTrue(sp.can_apply_off_duty)
+        self.assertFalse(sp.can_upload_marks)
+
+    def test_upload_marks_enforced_for_teacher_without_permission(self):
+        # Teacher has no permissions by default -> blocked.
+        tuser = User.objects.create_user(username="perm_teacher",
+                                         email="pt@s.test", password="x",
+                                         role="teacher")
+        tuser.school = self.school
+        tuser.save()
+        self.client.force_login(tuser)
+        resp = self.client.get(reverse("upload_marks"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.url, reverse("teacher_dashboard"))
+        # Grant the permission -> allowed.
+        self.teacher.teacherpermission.can_upload_marks = True
+        self.teacher.teacherpermission.save()
+        resp = self.client.get(reverse("upload_marks"))
+        self.assertEqual(resp.status_code, 200)
+
+    def test_admin_always_bypasses_permission_checks(self):
+        resp = self.client.get(reverse("upload_marks"))
+        self.assertEqual(resp.status_code, 200)
+
+
+class ResultFormDedupeTests(TestCase):
+    """Add-Results dropdowns never repeat the same subject/term/exam name;
+    the same exam name in a different year stays visible with the year."""
+
+    def setUp(self):
+        from results.forms import ResultForm
+        self.school = School.objects.create(name="Dedupe Academy", code="DA")
+        self.user = User.objects.create_user(username="dedupe_admin",
+                                             email="da@s.test", password="x",
+                                             role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.form_cls = ResultForm
+
+    def test_subjects_deduplicated_by_name(self):
+        from results.models import Subject
+        Subject.objects.create(school=self.school, name="Math")
+        Subject.objects.create(school=self.school, name="Math")
+        Subject.objects.create(school=self.school, name="English")
+        form = self.form_cls(school=self.school)
+        names = [c[1] for c in form.fields["subject"].choices]
+        self.assertEqual(names.count("Math"), 1)
+        self.assertIn("English", names)
+
+    def test_exams_same_name_different_years_both_shown_with_year(self):
+        from results.models import Exam
+        Exam.objects.create(school=self.school, name="End Term 1", year=2025)
+        Exam.objects.create(school=self.school, name="End Term 1", year=2026)
+        Exam.objects.create(school=self.school, name="End Term 1", year=2025)  # exact dup
+        form = self.form_cls(school=self.school)
+        labels = [c[1] for c in form.fields["exam"].choices]
+        self.assertEqual(labels.count("End Term 1 (2025)"), 1)
+        self.assertEqual(labels.count("End Term 1 (2026)"), 1)
+
+    def test_terms_deduplicated_by_name(self):
+        from results.models import Term
+        Term.objects.create(school=self.school, name="Term 1")
+        Term.objects.create(school=self.school, name="Term 1")
+        form = self.form_cls(school=self.school)
+        names = [c[1] for c in form.fields["term"].choices]
+        self.assertEqual(names.count("Term 1"), 1)

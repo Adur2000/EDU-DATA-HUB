@@ -20,6 +20,7 @@
     <!-- MENU (ONLY THIS SCROLLS) -->
     <ul class="sidebar-menu">
 
+    <li><a href="{% url 'staff_management' %}">🧑‍💼 Staff</a></li>
         <li><a href="{% url 'teacher_list' %}">👩‍🏫 Teachers</a></li>
         <li><a href="{% url 'student_list' %}">👨‍🎓Admissions</a></li>
         <li>
@@ -70,7 +71,6 @@
     </li>
     <li><a href="{% url 'asset_dashboard' %}">🏷️ Asset Management</a></li>
     <li><a href="{% url 'hr_dashboard' %}">👥 HR &amp; Payroll</a></li>
-    <li><a href="{% url 'staff_management' %}">🧑‍💼 Staff</a></li>
     <li><a href="{% url 'accounting_dashboard' %}">💰 Accounting &amp; Cashbook</a></li>
     <li><a href="{% url 'module_transport:dashboard' %}">🚌 Transport &amp; Fleet</a></li>
     <li><a href="{% url 'module_health:dashboard' %}">🏥 Health &amp; Medical</a></li>
@@ -1381,14 +1381,15 @@ new Chart(document.getElementById('attendanceChart'), {
 });
 
 </script>
-    <h4>🔐 Teacher Permissions</h4>
-<form method="post" action="{% url 'bulk_update_teacher_permissions' %}">
+    <h4>🔐 Staff Permissions</h4>
+<form method="post" action="{% url 'bulk_update_staff_permissions' %}">
     {% csrf_token %}
     <div style="max-width:100%; overflow-x:auto;">
         <table class="table table-bordered table-hover table-sm permissions-table">
             <thead class="table-light">
                 <tr>
-                    <th>Teacher</th>
+                    <th>Name</th>
+                    <th>Type</th>
                     <th>Upload Marks</th>
                     <th>View Results</th>
                     <th>Manage Students</th>
@@ -1407,30 +1408,36 @@ new Chart(document.getElementById('attendanceChart'), {
                 </tr>
             </thead>
             <tbody>
-    {% for teacher in teachers %}
-    {% with perm=teacher.teacherpermission %}
-    <tr>
-        <td>{{ teacher.full_name }}</td>
-        <td><input type="checkbox" name="upload_{{ teacher.id }}" {% if perm.can_upload_marks %}checked{% endif %}></td>
-        <td><input type="checkbox" name="results_{{ teacher.id }}" {% if perm.can_view_results %}checked{% endif %}></td>
-        <td><input type="checkbox" name="students_{{ teacher.id }}" {% if perm.can_manage_students %}checked{% endif %}></td>
-        <td><input type="checkbox" name="exams_{{ teacher.id }}" {% if perm.can_manage_exams %}checked{% endif %}></td>
-        <td><input type="checkbox" name="analytics_{{ teacher.id }}" {% if perm.can_view_analytics %}checked{% endif %}></td>
-        <td><input type="checkbox" name="attendance_{{ teacher.id }}" {% if perm.can_mark_attendance %}checked{% endif %}></td>
-        <td><input type="checkbox" name="fee_records_{{ teacher.id }}" {% if perm.can_view_fee_records %}checked{% endif %}></td>
-        <td><input type="checkbox" name="exam_results_{{ teacher.id }}" {% if perm.can_view_exam_results %}checked{% endif %}></td>
-        <td><input type="checkbox" name="teacher_records_{{ teacher.id }}" {% if perm.can_view_teacher_records %}checked{% endif %}></td>
-        <td><input type="checkbox" name="attendance_records_{{ teacher.id }}" {% if perm.can_view_attendance_records %}checked{% endif %}></td>
-        <td><input type="checkbox" name="elections_{{ teacher.id }}" {% if perm.can_manage_elections %}checked{% endif %}></td>
-        <td><input type="checkbox" name="upload_summary_{{ teacher.id }}" {% if perm.can_upload_summary %}checked{% endif %}></td>
-        <td><input type="checkbox" name="add_fee_payment_{{ teacher.id }}" {% if perm.can_add_fee_payment %}checked{% endif %}></td>
-        <td><input type="checkbox" name="log_attendance_{{ teacher.id }}" {% if perm.can_log_attendance %}checked{% endif %}></td>
-        <td><input type="checkbox" name="off_duty_{{ teacher.id }}" {% if perm.can_apply_off_duty %}checked{% endif %}></td>
-    </tr>
-    {% endwith %}
-    {% endfor %}
-</tbody>
-
+                {% for entry in perm_entries %}
+                <tr>
+                    <td><strong>{{ entry.name }}</strong></td>
+                    <td>
+                        {% if entry.kind == 't' %}👩‍🏫 Teacher{% else %}🧑‍💼 Staff{% endif %}
+                    </td>
+                    <td><input type="checkbox" name="upload_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_upload_marks %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="results_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_results %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="students_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_students %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="exams_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_exams %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="analytics_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_analytics %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="attendance_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_mark_attendance %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="fee_records_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_fee_records %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="exam_results_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_exam_results %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="teacher_records_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_teacher_records %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="attendance_records_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_attendance_records %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="elections_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_elections %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="upload_summary_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_upload_summary %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="add_fee_payment_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_add_fee_payment %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="log_attendance_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_log_attendance %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="off_duty_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_apply_off_duty %}checked{% endif %}></td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="17" style="text-align:center;color:#888;">
+                        No staff or teachers found.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
         </table>
     </div>
     <button type="submit" class="btn btn-primary mt-2">Save Permissions</button>

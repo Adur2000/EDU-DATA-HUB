@@ -55,6 +55,14 @@ class CustomUserCreationForm(UserCreationForm):
 
         return user
 
+def _exam_label(exam):
+    """Dropdown label: 'End Term 1 (2026)' so the same exam name in a
+    different year stays distinguishable instead of duplicating."""
+    if exam.year:
+        return f"{exam.name} ({exam.year})"
+    return exam.name
+
+
 class ResultForm(forms.ModelForm):
 
     term = forms.ModelChoiceField(
@@ -77,46 +85,61 @@ class ResultForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
 
         teacher = kwargs.pop("teacher", None)
+        school = kwargs.pop("school", None)
+
+        if school is None and teacher is not None:
+            school = teacher.school
 
         super().__init__(*args, **kwargs)
 
         # ==========================================
-        # STUDENTS, SUBJECTS & EXAMS BY SCHOOL
+        # SCHOOL-SCOPED, DEDUPLICATED DROPDOWNS
+        # (a subject / term / exam name never repeats; the same exam name
+        #  in a different year stays visible with the year attached)
         # ==========================================
-        if teacher:
+        student_qs = Student.objects.all()
+        subject_qs = Subject.objects.all()
+        exam_qs = Exam.objects.all()
+        term_qs = Term.objects.all()
 
-            self.fields["student"].queryset = (
-                Student.objects.filter(
-                    school=teacher.school
-                ).order_by("name")
-            )
+        if school is not None:
+            student_qs = Student.objects.filter(school=school)
+            subject_qs = Subject.objects.filter(school=school)
+            exam_qs = Exam.objects.filter(school=school)
+            term_qs = Term.objects.filter(school=school)
 
-            self.fields["subject"].queryset = (
-                Subject.objects.filter(
-                    school=teacher.school
-                ).order_by("name")
-            )
+        # ── Students ──
+        self.fields["student"].queryset = student_qs.order_by("name")
 
-            # Show all school exams initially
-            self.fields["exam"].queryset = (
-                Exam.objects.filter(
-                    school=teacher.school
-                ).order_by("name")
-            )
+        # ── Subjects: one entry per subject name ──
+        seen_subjects = {}
+        for subj in subject_qs.order_by("name"):
+            if subj.name not in seen_subjects:
+                seen_subjects[subj.name] = subj
+        self.fields["subject"].queryset = Subject.objects.filter(
+            id__in=[s.id for s in seen_subjects.values()]
+        ).order_by("name")
 
-        else:
+        # ── Terms: one entry per term name ──
+        seen_terms = {}
+        for t in term_qs.order_by("name"):
+            if t.name not in seen_terms:
+                seen_terms[t.name] = t
+        self.fields["term"].queryset = Term.objects.filter(
+            id__in=[t.id for t in seen_terms.values()]
+        ).order_by("name")
 
-            self.fields["student"].queryset = (
-                Student.objects.all().order_by("name")
-            )
+        # ── Exams: one entry per (name, year, term), label shows the year ──
+        self.fields["exam"].label_from_instance = _exam_label
 
-            self.fields["subject"].queryset = (
-                Subject.objects.all().order_by("name")
-            )
-
-            self.fields["exam"].queryset = (
-                Exam.objects.all().order_by("name")
-            )
+        seen_exams = {}
+        for exam in exam_qs.order_by("name", "-year"):
+            key = (exam.name, exam.year, exam.term_id)
+            if key not in seen_exams:
+                seen_exams[key] = exam
+        self.fields["exam"].queryset = Exam.objects.filter(
+            id__in=[e.id for e in seen_exams.values()]
+        ).order_by("name", "-year")
 
         # ==========================================
         # FILTER EXAMS WHEN TERM IS SELECTED
@@ -124,30 +147,19 @@ class ResultForm(forms.ModelForm):
         if "term" in self.data:
 
             try:
-
-                term_id = int(
-                    self.data.get("term")
-                )
-
-                if teacher:
-
-                    self.fields["exam"].queryset = (
-                        Exam.objects.filter(
-                            school=teacher.school,
-                            term_id=term_id
-                        ).order_by("name")
-                    )
-
-                else:
-
-                    self.fields["exam"].queryset = (
-                        Exam.objects.filter(
-                            term_id=term_id
-                        ).order_by("name")
-                    )
-
+                term_id = int(self.data.get("term"))
+                term_exams = exam_qs.filter(term_id=term_id)
             except (ValueError, TypeError):
-                pass
+                term_exams = exam_qs
+
+            seen_term_exams = {}
+            for exam in term_exams.order_by("name", "-year"):
+                key = (exam.name, exam.year, exam.term_id)
+                if key not in seen_term_exams:
+                    seen_term_exams[key] = exam
+            self.fields["exam"].queryset = Exam.objects.filter(
+                id__in=[e.id for e in seen_term_exams.values()]
+            ).order_by("name", "-year")
 
         # ==========================================
         # EDIT MODE
@@ -158,23 +170,6 @@ class ResultForm(forms.ModelForm):
 
             self.fields["term"].initial = selected_term
 
-            if teacher:
-
-                self.fields["exam"].queryset = (
-                    Exam.objects.filter(
-                        school=teacher.school,
-                        term=selected_term
-                    ).order_by("name")
-                )
-
-            else:
-
-                self.fields["exam"].queryset = (
-                    Exam.objects.filter(
-                        term=selected_term
-                    ).order_by("name")
-                )
-
         self.fields["exam"].empty_label = "Select Exam"
 
         # ==========================================
@@ -184,6 +179,7 @@ class ResultForm(forms.ModelForm):
             field.widget.attrs.update({
                 "class": "form-control"
             })
+
 # =====================================================
 # EXAM FORM
 # =====================================================

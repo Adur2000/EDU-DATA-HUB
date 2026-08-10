@@ -99,6 +99,72 @@ from .models import SchoolSubscription
 
 
 
+import functools
+from .models import StaffRecord, StaffPermission, TeacherPermission
+
+
+_PERM_FIELDS = [
+    ("upload", "can_upload_marks"),
+    ("results", "can_view_results"),
+    ("students", "can_manage_students"),
+    ("exams", "can_manage_exams"),
+    ("analytics", "can_view_analytics"),
+    ("attendance", "can_mark_attendance"),
+    ("fee_records", "can_view_fee_records"),
+    ("exam_results", "can_view_exam_results"),
+    ("teacher_records", "can_view_teacher_records"),
+    ("attendance_records", "can_view_attendance_records"),
+    ("elections", "can_manage_elections"),
+    ("upload_summary", "can_upload_summary"),
+    ("add_fee_payment", "can_add_fee_payment"),
+    ("log_attendance", "can_log_attendance"),
+    ("off_duty", "can_apply_off_duty"),
+]
+
+
+def _perm_value(user, field):
+    """Permission boolean for a non-admin user; None when the user has no
+    teacher/staff record (students/parents). Admins always pass."""
+    if not user.is_authenticated:
+        return None
+    if user.is_superuser or user.role in ("ceo", "admin"):
+        return True
+    teacher = Teacher.objects.filter(email=user.email).first()
+    if teacher and hasattr(teacher, "teacherpermission"):
+        return getattr(teacher.teacherpermission, field, False)
+    rec = StaffRecord.objects.filter(email__iexact=user.email).first()
+    if rec and hasattr(rec, "staffpermission"):
+        return getattr(rec.staffpermission, field, False)
+    return None
+
+
+def require_perm(field):
+    """Enforce a TeacherPermission/StaffPermission for non-admin users."""
+    def decorator(view_func):
+        @functools.wraps(view_func)
+        def wrapper(request, *args, **kwargs):
+            if _perm_value(request.user, field) is not True:
+                messages.error(
+                    request,
+                    "You do not have permission to access this page. "
+                    "Ask your school admin to enable it for you.",
+                )
+                if getattr(request.user, "role", None) == "teacher":
+                    return redirect("teacher_dashboard")
+                return redirect("login")
+            return view_func(request, *args, **kwargs)
+        return wrapper
+    return decorator
+
+
+def _set_perm_fields(perm, obj_id, post, kind):
+    """Apply posted checkboxes (name="<key>_<kind><id>") onto a perm model."""
+    for key, field in _PERM_FIELDS:
+        setattr(perm, field, f"{key}_{kind}{obj_id}" in post)
+
+
+
+
 def get_school(user):
 
     if not user or not user.is_authenticated:
@@ -232,6 +298,8 @@ def register_view(request):
 
 # ---------------- STUDENTS CRUD ----------------
 @login_required
+@login_required
+@require_perm("can_manage_students")
 def student_list(request):
 
     print("Logged in user:", request.user.username)
@@ -271,6 +339,7 @@ def student_list(request):
         }
     )
 @login_required
+@require_perm("can_manage_students")
 def add_student(request):
 
     form = StudentForm(request.POST or None)
@@ -1108,6 +1177,8 @@ def toggle_exam_active(request, exam_id):
     return redirect("exam_list")
 
 @login_required
+@login_required
+@require_perm("can_view_results")
 def result_list(request):
 
     teacher = Teacher.objects.filter(
@@ -1158,7 +1229,16 @@ def result_list(request):
         school=school
     ).order_by("name")
 
-    terms = Term.objects.all().order_by("name")
+    # Deduplicated terms: one row per term name (school-aware)
+    term_qs = Term.objects.filter(school=school)
+    if not term_qs.exists():
+        term_qs = Term.objects.all()
+    terms = []
+    _seen_terms = {}
+    for _t in term_qs.order_by("name"):
+        if _t.name not in _seen_terms:
+            _seen_terms[_t.name] = _t
+            terms.append(_t)
 
     rows = []
 
@@ -2241,6 +2321,30 @@ def dashboard(request):
         school = user.school
 
         teachers = Teacher.objects.filter(school=school)
+        # =========================================================
+        # STAFF PERMISSIONS TABLE (teachers + staff, effective)
+        # =========================================================
+        perm_entries = []
+        for teacher in teachers:
+            if hasattr(teacher, "teacherpermission"):
+                _name = teacher.full_name
+                if not _name and teacher.user_id:
+                    _name = teacher.user.get_full_name() or teacher.user.username
+                perm_entries.append({
+                    "id": teacher.id,
+                    "kind": "t",
+                    "name": _name or f"Teacher {teacher.id}",
+                    "perm": teacher.teacherpermission,
+                })
+        for staff_rec in StaffRecord.objects.filter(school=school).exclude(
+                teacher__isnull=False).order_by("name"):
+            perm, _ = StaffPermission.objects.get_or_create(staff=staff_rec)
+            perm_entries.append({
+                "id": staff_rec.id,
+                "kind": "s",
+                "name": staff_rec.name,
+                "perm": perm,
+            })
         students = Student.objects.filter(school=school)
         exams = Exam.objects.filter(school=school)
 
@@ -2404,6 +2508,7 @@ def dashboard(request):
             "week_days_display": week_days,
 
             "teacher_records": teacher_records,
+            "perm_entries": perm_entries,
             "audit_logs": audit_logs,
 
             "pending_approvals": pending_approvals,
@@ -2583,6 +2688,8 @@ def teacher_dashboard(request):
         "absent_count": absent_count,
     })
 
+@login_required
+@require_perm("can_mark_attendance")
 def mark_attendance(request):
     school = request.user.school
     classes = SchoolClass.objects.filter(school=school)
@@ -2640,6 +2747,7 @@ def mark_attendance(request):
 
 
 @login_required
+@require_perm("can_upload_marks")
 def upload_marks(request):
 
     school = get_school(request.user)
@@ -3086,8 +3194,9 @@ def download_marks_template(request):
 
 
 @login_required
+@require_perm("can_upload_marks")
 def add_result_admin(request):
-    form = ResultForm(request.POST or None)
+    form = ResultForm(request.POST or None, school=request.user.school)
 
     if form.is_valid():
         result = form.save(commit=False)
@@ -3409,35 +3518,23 @@ def school_admin_dashboard(request):
 
 @login_required
 def bulk_update_teacher_permissions(request):
+    """Bulk-save permissions for teachers (kind 't') and staff (kind 's')."""
     if request.method == "POST":
-        for teacher in Teacher.objects.filter(school=request.user.school):
+        school = request.user.school
+        for teacher in Teacher.objects.filter(school=school):
             perm = teacher.teacherpermission
-
-            # Core permissions
-            perm.can_upload_marks = f"upload_{teacher.id}" in request.POST
-            perm.can_view_results = f"results_{teacher.id}" in request.POST
-            perm.can_manage_students = f"students_{teacher.id}" in request.POST
-            perm.can_manage_exams = f"exams_{teacher.id}" in request.POST
-            perm.can_view_analytics = f"analytics_{teacher.id}" in request.POST
-            perm.can_mark_attendance = f"attendance_{teacher.id}" in request.POST
-
-            # Extended permissions
-            perm.can_view_fee_records = f"fee_records_{teacher.id}" in request.POST
-            perm.can_view_exam_results = f"exam_results_{teacher.id}" in request.POST
-            perm.can_view_teacher_records = f"teacher_records_{teacher.id}" in request.POST
-            perm.can_view_attendance_records = f"attendance_records_{teacher.id}" in request.POST
-            perm.can_manage_elections = f"elections_{teacher.id}" in request.POST
-            perm.can_upload_summary = f"upload_summary_{teacher.id}" in request.POST
-            perm.can_add_fee_payment = f"add_fee_payment_{teacher.id}" in request.POST
-
-            # NEW permissions (aligned with your template)
-            perm.can_log_attendance = f"log_attendance_{teacher.id}" in request.POST
-            perm.can_apply_off_duty = f"off_duty_{teacher.id}" in request.POST
-
+            _set_perm_fields(perm, teacher.id, request.POST, kind="t")
             perm.save()
-
-        messages.success(request, "Permissions updated for all teachers.")
+        for staff_rec in StaffRecord.objects.filter(school=school):
+            perm, _ = StaffPermission.objects.get_or_create(staff=staff_rec)
+            _set_perm_fields(perm, staff_rec.id, request.POST, kind="s")
+            perm.save()
+        messages.success(request, "Staff & teacher permissions updated.")
         return redirect("school_admin_dashboard")
+    return redirect("school_admin_dashboard")
+
+
+bulk_update_staff_permissions = bulk_update_teacher_permissions
 
 from django.db.models import F
 
@@ -4486,11 +4583,15 @@ def notifications(request):
         "my_notifications_count": my_notifications_count,
     })
 
+@login_required
+@require_perm("can_manage_exams")
 def create_exam(request):
     # You can later add form handling here
     return render(request, "results/create_exam.html")
 from django.shortcuts import render
 
+@login_required
+@require_perm("can_manage_exams")
 def manage_exams(request):
     exams = Exam.objects.all()  # or filter by school if needed
     return render(request, "results/manage_exams.html", {"exams": exams})
@@ -5459,7 +5560,6 @@ def academics(request):
 from django.shortcuts import render
 from datetime import date
 from .models import SchoolSubscription
-
 
 def finance(request):
 
@@ -10131,9 +10231,14 @@ def approve_budget(request, pk):
 # =========================================================
 @login_required
 def staff_management(request):
-    from .models import StaffRecord
+    from .models import StaffRecord, sync_teachers_to_staff
 
     school = get_school(request.user)
+
+    # Teachers are staff automatically: backfill existing teachers into the
+    # staff registry (role "Teacher") so they appear in the table.
+    sync_teachers_to_staff(school)
+
     role_filter = request.GET.get("role", "")
 
     staff_qs = StaffRecord.objects.filter(school=school)
