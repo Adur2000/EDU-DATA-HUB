@@ -324,6 +324,7 @@ urlpatterns = [
 
     # ── MODULE 2: ACCOUNTING & CASHBOOK ─────────────────────────────────
     path("accounting/",                          views.accounting_dashboard, name="accounting_dashboard"),
+    path("accountant/",                          views.accountant_dashboard, name="accountant_dashboard"),
     path("accounting/expense/add/",              views.add_expense,          name="add_expense"),
     path("accounting/expense/<int:pk>/delete/",  views.delete_expense,       name="delete_expense"),
     path("accounting/bank/add/",                 views.add_bank_account,     name="add_bank_account"),

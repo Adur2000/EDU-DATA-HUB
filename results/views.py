@@ -137,6 +137,7 @@ _PERM_FIELDS = [
     ("assets", "can_manage_assets"),
     ("hr", "can_manage_hr"),
     ("accounting", "can_manage_accounting"),
+    ("accountant", "can_manage_accountant"),
     ("transport", "can_access_transport"),
     ("health", "can_access_health"),
     ("communication", "can_access_communication"),
@@ -10506,3 +10507,388 @@ def delete_staff(request, pk):
     staff.delete()
     messages.success(request, f"Staff member '{name}' deleted.")
     return redirect("staff_management")
+
+
+# =========================================================
+# ACCOUNTANT DASHBOARD — MERGED FINANCE WORKSPACE
+# One page, every tab gated by what the admin granted.
+# =========================================================
+@login_required
+@require_perm("can_manage_accountant")
+def accountant_dashboard(request):
+    from .models import (
+        BankAccount, Budget, CashbookEntry, Expense, FeeStructure, PayrollRecord,
+    )
+    import calendar as _calendar
+
+    # ---- Resolve school (staff are linked via StaffRecord email) ----
+    school = getattr(request.user, "school", None)
+    if school is None:
+        rec = StaffRecord.objects.filter(email__iexact=request.user.email).first()
+        if rec is not None:
+            school = rec.school
+    if school is None:
+        school = get_school(request.user)
+    if school is None:
+        messages.error(request, "No school is linked to your account.")
+        return redirect("login")
+
+    # ---------------- TERM / YEAR FILTERS ----------------
+    term_filter = request.GET.get("term", "")
+    try:
+        year_filter = int(request.GET.get("year", "") or timezone.now().year)
+    except (TypeError, ValueError):
+        year_filter = timezone.now().year
+    active_tab = request.GET.get("tab", "overview")
+
+    # ---------------- PER-TAB PERMISSION FLAGS ----------------
+    sp = _sidebar_perms(request.user)
+
+    def _any(*flags):
+        return any(flags)
+
+    tab_flags = {
+        "overview": True,
+        "fee_structure": _any(sp.get("fees", False), has_access(request.user, "fee_structure", "view")),
+        "invoices": _any(sp.get("fees", False), has_access(request.user, "invoices", "view")),
+        "payments": _any(sp.get("fees", False), has_access(request.user, "payments", "view")),
+        "defaulters": _any(sp.get("fees", False), has_access(request.user, "summary", "view")),
+        "ledger": _any(sp.get("accounting", False), has_access(request.user, "ledger", "view")),
+        "cashbook": sp.get("accounting", False),
+        "expenses": sp.get("accounting", False),
+        "budgets": sp.get("accounting", False),
+        "payroll": sp.get("hr", False),
+        "reports": _any(sp.get("export_results", False), has_access(request.user, "exports", "view")),
+    }
+
+    # ---------------- POST HANDLERS (all inline, stay on this page) ----------------
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "payment" and tab_flags["payments"]:
+            form = FeeForm(request.POST, user=request.user)
+            if form.is_valid():
+                fee = form.save(commit=False)
+                fee.received_by = request.user
+                fee.save()
+                messages.success(request, "Fee payment recorded successfully!")
+                q = f"tab=payments&saved_fee={fee.id}&term={fee.term}"
+                return redirect(f"{reverse('accountant_dashboard')}?{q}")
+            messages.error(request, "Payment could not be recorded. Check the details.")
+
+        elif action == "expense" and tab_flags["expenses"]:
+            ba_id = request.POST.get("bank_account_id")
+            bank_account = None
+            if ba_id:
+                try:
+                    bank_account = BankAccount.objects.get(pk=ba_id, school=school)
+                except BankAccount.DoesNotExist:
+                    pass
+            Expense.objects.create(
+                school=school,
+                category=request.POST.get("category", "other"),
+                amount=float(request.POST.get("amount", 0) or 0),
+                description=request.POST.get("description", "").strip(),
+                vendor=request.POST.get("vendor", "").strip() or None,
+                reference=request.POST.get("reference", "").strip() or None,
+                receipt_number=request.POST.get("receipt_number", "").strip() or None,
+                payment_method=request.POST.get("payment_method", "cash"),
+                bank_account=bank_account,
+                date=request.POST.get("date"),
+                created_by=request.user,
+            )
+            messages.success(request, "Expense recorded successfully.")
+            return redirect(f"{reverse('accountant_dashboard')}?tab=expenses")
+
+        elif action == "bank" and tab_flags["cashbook"]:
+            BankAccount.objects.create(
+                school=school,
+                name=request.POST.get("name", "").strip(),
+                bank_name=request.POST.get("bank_name", "").strip(),
+                account_number=request.POST.get("account_number", "").strip() or None,
+                branch=request.POST.get("branch", "").strip() or None,
+                balance=float(request.POST.get("balance", 0) or 0),
+                is_petty_cash=bool(request.POST.get("is_petty_cash")),
+            )
+            messages.success(request, "Bank account added.")
+            return redirect(f"{reverse('accountant_dashboard')}?tab=cashbook")
+
+        elif action == "cashbook" and tab_flags["cashbook"]:
+            ba_id = request.POST.get("bank_account_id")
+            bank_account = None
+            if ba_id:
+                try:
+                    bank_account = BankAccount.objects.get(pk=ba_id, school=school)
+                except BankAccount.DoesNotExist:
+                    pass
+            CashbookEntry.objects.create(
+                school=school,
+                entry_type=request.POST.get("entry_type", "income"),
+                category=request.POST.get("category", "").strip(),
+                amount=float(request.POST.get("amount", 0) or 0),
+                description=request.POST.get("description", "").strip(),
+                bank_account=bank_account,
+                payment_method=request.POST.get("payment_method", "cash") or None,
+                receipt_number=request.POST.get("receipt_number", "").strip() or None,
+                reference=request.POST.get("reference", "").strip() or None,
+                date=request.POST.get("date"),
+                created_by=request.user,
+            )
+            messages.success(request, "Cashbook entry added.")
+            return redirect(f"{reverse('accountant_dashboard')}?tab=cashbook")
+
+        elif action == "budget" and tab_flags["budgets"]:
+            Budget.objects.create(
+                school=school,
+                title=request.POST.get("title", "").strip(),
+                fiscal_year=int(request.POST.get("fiscal_year", timezone.now().year)),
+                total_income_budget=float(request.POST.get("total_income_budget", 0) or 0),
+                total_expense_budget=float(request.POST.get("total_expense_budget", 0) or 0),
+                notes=request.POST.get("notes", "").strip() or None,
+                created_by=request.user,
+            )
+            messages.success(request, "Budget created.")
+            return redirect(f"{reverse('accountant_dashboard')}?tab=budgets")
+
+        elif action == "approve_budget" and tab_flags["budgets"]:
+            from django.shortcuts import get_object_or_404 as _g404
+            b = _g404(Budget, pk=request.POST.get("budget_id"), school=school)
+            b.status = "approved"
+            b.approved_by = request.user
+            b.save()
+            messages.success(request, f"Budget '{b.title}' approved.")
+            return redirect(f"{reverse('accountant_dashboard')}?tab=budgets")
+
+        return redirect(f"{reverse('accountant_dashboard')}?tab={active_tab}")
+
+    # ---------------- PAYMENT FORM ----------------
+    form = FeeForm(user=request.user)
+
+    # ---------------- KPIs (bulk queries, no N+1) ----------------
+    fee_qs = Fee.objects.filter(student__school=school)
+    inv_qs = Invoice.objects.filter(school=school)
+    if term_filter:
+        fee_qs = fee_qs.filter(term=term_filter)
+        inv_qs = inv_qs.filter(term=term_filter)
+
+    collected = float(fee_qs.aggregate(t=Sum("amount"))["t"] or 0)
+    invoices_count = inv_qs.count()
+    invoices_value = float(inv_qs.aggregate(t=Sum("grand_total"))["t"] or 0)
+    receipts_count = fee_qs.count()
+    receipts_value = collected
+    outstanding = float(inv_qs.aggregate(t=Sum("balance"))["t"] or 0)
+    total_expenses = float(Expense.objects.filter(school=school)
+                           .aggregate(t=Sum("amount"))["t"] or 0)
+    net_position = collected - total_expenses
+
+    # ---------------- RECEIPTS ----------------
+    receipts = (fee_qs.select_related("student", "student__student_class")
+                      .order_by("-date_paid", "-id")[:40])
+
+    # ---------------- DEFAULTERS (per student, bulk) ----------------
+    paid_by_student = dict(
+        Ledger.objects.filter(school=school, transaction_type="PAYMENT")
+        .exclude(student_id__isnull=True)
+        .values("student_id").annotate(t=Sum("amount"))
+        .values_list("student_id", "t")
+    )
+    invoiced_by_student = dict(
+        inv_qs.exclude(student_id__isnull=True)
+        .values("student_id").annotate(t=Sum("grand_total"))
+        .values_list("student_id", "t")
+    )
+    students_qs = Student.objects.filter(school=school).select_related("student_class")
+    defaulters = []
+    for s in students_qs:
+        due = float(invoiced_by_student.get(s.id, 0) or 0)
+        paid = float(paid_by_student.get(s.id, 0) or 0)
+        bal = due - paid
+        if bal > 0:
+            s.due_total = due
+            s.paid_total = paid
+            s.balance_total = bal
+            defaulters.append(s)
+    defaulters.sort(key=lambda x: x.balance_total, reverse=True)
+    top_defaulters = defaulters[:10]
+
+    # ---------------- CLASS SUMMARY (for defaulters chart) ----------------
+    due_by_class = dict(
+        inv_qs.exclude(student__isnull=True)
+        .values("student__student_class__name").annotate(t=Sum("grand_total"))
+        .values_list("student__student_class__name", "t")
+    )
+    paid_by_class = dict(
+        Ledger.objects.filter(school=school, transaction_type="PAYMENT")
+        .exclude(student__isnull=True)
+        .values("student__student_class__name").annotate(t=Sum("amount"))
+        .values_list("student__student_class__name", "t")
+    )
+    class_fee_stats = []
+    for cls_name in Student.objects.filter(school=school).values_list(
+            "student_class__name", flat=True).distinct():
+        d = float(due_by_class.get(cls_name, 0) or 0)
+        p = float(paid_by_class.get(cls_name, 0) or 0)
+        class_fee_stats.append({"name": cls_name, "due": d, "paid": p, "pending": d - p})
+
+    # ---------------- CHART DATA ----------------
+    monthly_map = {}
+    for f in Fee.objects.filter(student__school=school, date_paid__isnull=False):
+        if f.date_paid and f.date_paid.year == year_filter:
+            monthly_map[f.date_paid.strftime("%b")] = (
+                monthly_map.get(f.date_paid.strftime("%b"), 0) + float(f.amount or 0)
+            )
+    months_ordered = [_calendar.month_abbr[i] for i in range(1, 13)]
+    fee_months_json = json.dumps(months_ordered)
+    fee_totals_json = json.dumps([monthly_map.get(m, 0) for m in months_ordered])
+
+    exp_month_map = {}
+    for e in Expense.objects.filter(school=school):
+        if e.date and e.date.year == year_filter:
+            m = e.date.strftime("%b") if hasattr(e.date, "strftime") else e.date
+            exp_month_map[m] = exp_month_map.get(m, 0) + float(e.amount or 0)
+    exp_totals_json = json.dumps([exp_month_map.get(m, 0) for m in months_ordered])
+
+    exp_cat_qs = (Expense.objects.filter(school=school)
+                  .values("category").annotate(t=Sum("amount")).order_by("-t"))
+    exp_cats_json = json.dumps(
+        [e["category"].replace("_", " ").title() for e in exp_cat_qs])
+    exp_amounts_json = json.dumps([float(e["t"] or 0) for e in exp_cat_qs])
+
+    def_class_json = json.dumps([c["name"] or "Unassigned" for c in class_fee_stats])
+    def_pending_json = json.dumps([c["pending"] for c in class_fee_stats])
+
+    # ---------------- RECENT ACTIVITY FEED ----------------
+    activity = []
+    for f in Fee.objects.filter(student__school=school).select_related("student")[:8]:
+        activity.append({
+            "icon": "💳", "title": f"Payment — {f.student.name}",
+            "meta": f"{f.term} · {f.category} · {f.payment_method}",
+            "amount": float(f.amount or 0), "date": f.date_paid,
+            "type": "in", "fee_id": f.id,
+        })
+    for e in Expense.objects.filter(school=school)[:8]:
+        activity.append({
+            "icon": "💸", "title": f"Expense — {e.get_category_display()}",
+            "meta": (e.description or "")[:60],
+            "amount": float(e.amount or 0), "date": e.date,
+            "type": "out",
+        })
+    activity.sort(key=lambda x: x["date"] or timezone.now(), reverse=True)
+    activity = activity[:10]
+
+    # ---------------- TAB DATA (only when granted) ----------------
+    fee_structures = []
+    if tab_flags["fee_structure"]:
+        fee_structures = (FeeStructure.objects.filter(school=school)
+                          .select_related("student_class").prefetch_related("items")
+                          .order_by("-academic_year", "-id")[:30])
+
+    invoices = []
+    if tab_flags["invoices"]:
+        inv_rows = inv_qs.select_related("student").order_by("-id")[:40]
+        for inv in inv_rows:
+            invoices.append({
+                "inv": inv,
+                "paid": float(inv.paid_amount or 0),
+                "balance": float(inv.balance or 0),
+            })
+
+    ledger = []
+    if tab_flags["ledger"]:
+        for p in Fee.objects.filter(student__school=school).select_related("student")[:80]:
+            ledger.append({"date": p.date_paid, "student": p.student.name,
+                           "term": p.term, "type": "PAYMENT",
+                           "amount": float(p.amount), "method": p.payment_method,
+                           "description": f"Fee payment via {p.payment_method}"})
+        for i in inv_qs.select_related("student")[:80]:
+            ledger.append({"date": i.created_at, "student": i.student.name,
+                           "term": i.term, "type": "INVOICE",
+                           "amount": float(i.grand_total or 0), "method": "-",
+                           "description": f"Invoice #{i.invoice_number}"})
+        ledger.sort(key=lambda x: x["date"] or timezone.now(), reverse=True)
+        ledger = ledger[:80]
+
+    cashbook_entries = []
+    bank_accounts = []
+    if tab_flags["cashbook"]:
+        cashbook_entries = (CashbookEntry.objects.filter(school=school)
+                            .select_related("bank_account").order_by("-date")[:40])
+        bank_accounts = BankAccount.objects.filter(school=school, is_active=True)
+        cb_inc = float(CashbookEntry.objects.filter(school=school, entry_type="income")
+                       .aggregate(t=Sum("amount"))["t"] or 0)
+        cb_exp = float(CashbookEntry.objects.filter(school=school, entry_type="expense")
+                       .aggregate(t=Sum("amount"))["t"] or 0)
+    else:
+        cb_inc = cb_exp = 0.0
+    cashbook_balance = cb_inc - cb_exp
+
+    expenses = []
+    if tab_flags["expenses"]:
+        expenses = (Expense.objects.filter(school=school)
+                    .select_related("bank_account").order_by("-date")[:40])
+
+    budgets = []
+    if tab_flags["budgets"]:
+        budgets = Budget.objects.filter(school=school).prefetch_related("line_items")
+
+    payroll_records = []
+    if tab_flags["payroll"]:
+        payroll_records = (PayrollRecord.objects.filter(school=school)
+                           .select_related("user").order_by("-year", "-month")[:40])
+
+    # ---------------- CONTEXT ----------------
+    context = {
+        "school": school,
+        "term_filter": term_filter,
+        "year_filter": year_filter,
+        "active_tab": active_tab,
+        "tab_flags": tab_flags,
+
+        # KPIs
+        "collected": collected,
+        "outstanding": outstanding,
+        "invoices_count": invoices_count,
+        "invoices_value": invoices_value,
+        "receipts_count": receipts_count,
+        "receipts_value": receipts_value,
+        "total_expenses": total_expenses,
+        "net_position": net_position,
+
+        # charts
+        "fee_months_json": fee_months_json,
+        "fee_totals_json": fee_totals_json,
+        "exp_totals_json": exp_totals_json,
+        "exp_cats_json": exp_cats_json,
+        "exp_amounts_json": exp_amounts_json,
+        "def_class_json": def_class_json,
+        "def_pending_json": def_pending_json,
+
+        # overview
+        "activity": activity,
+        "top_defaulters": top_defaulters,
+        "class_fee_stats": class_fee_stats,
+
+        # forms + lists
+        "form": form,
+        "students": Student.objects.filter(school=school).order_by("name"),
+        "receipts": receipts,
+        "saved_fee": None,
+        "fee_structures": fee_structures,
+        "invoices": invoices,
+        "ledger": ledger,
+        "cashbook_entries": cashbook_entries,
+        "cashbook_balance": cashbook_balance,
+        "bank_accounts": bank_accounts,
+        "expenses": expenses,
+        "budgets": budgets,
+        "payroll_records": payroll_records,
+        "available_terms": ["Term 1", "Term 2", "Term 3"],
+        "available_years": list(range(timezone.now().year, timezone.now().year - 6, -1)),
+    }
+
+    saved_fee_id = request.GET.get("saved_fee")
+    if saved_fee_id:
+        context["saved_fee"] = Fee.objects.filter(
+            id=saved_fee_id, student__school=school).first()
+
+    return render(request, "results/accountant_dashboard.html", context)

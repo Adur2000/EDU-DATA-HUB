@@ -1,0 +1,959 @@
+{% extends "base.html" %}
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body{background:#f0f2f5;}
+.wrap{max-width:1600px;margin:0 auto;padding:20px 16px 50px;}
+
+/* HEADER */
+.ac-hdr{background:linear-gradient(135deg,#0f2a5f,#1e4fa0 55%,#2a6bc8);color:#fff;border-radius:16px;
+  padding:24px 28px;margin-bottom:20px;display:flex;align-items:center;
+  justify-content:space-between;flex-wrap:wrap;gap:14px;position:relative;overflow:hidden;}
+.ac-hdr::after{content:"";position:absolute;right:-40px;top:-60px;width:220px;height:220px;
+  border-radius:50%;background:rgba(255,255,255,.07);}
+.ac-hdr::before{content:"";position:absolute;right:60px;bottom:-90px;width:180px;height:180px;
+  border-radius:50%;background:rgba(255,255,255,.05);}
+.ac-hdr h2{margin:0;font-size:20pt;font-weight:800;letter-spacing:.2px;}
+.ac-hdr .sub{opacity:.85;font-size:9.5pt;margin-top:4px;}
+.ac-hdr .hdr-actions{display:flex;gap:8px;flex-wrap:wrap;position:relative;z-index:2;}
+
+/* FILTER BAR */
+.filter-bar{background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);
+  padding:12px 16px;margin-bottom:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.filter-bar label{font-size:9pt;color:#64748b;font-weight:700;text-transform:uppercase;letter-spacing:.04em;}
+.filter-bar select{padding:8px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:10pt;background:#fff;cursor:pointer;}
+.filter-bar .fbtn{padding:8px 14px;border:none;border-radius:8px;background:#1e3c72;color:#fff;
+  font-size:10pt;font-weight:600;cursor:pointer;}
+.filter-bar .fbtn:hover{background:#2a5298;}
+
+/* KPI STRIP */
+.kpi-strip{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px;}
+.kpi{background:#fff;border-radius:12px;padding:16px 18px;flex:1;min-width:150px;
+  box-shadow:0 2px 8px rgba(0,0,0,.07);border-left:5px solid;transition:transform .15s ease,box-shadow .15s ease;}
+.kpi:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.1);}
+.kpi.c1{border-color:#1e3c72;}.kpi.c2{border-color:#16a34a;}.kpi.c3{border-color:#dc2626;}
+.kpi.c4{border-color:#d97706;}.kpi.c5{border-color:#7c3aed;}.kpi.c6{border-color:#0891b2;}
+.kpi .n{font-size:19pt;font-weight:800;color:#0f2a5f;}
+.kpi .l{font-size:8.5pt;color:#888;text-transform:uppercase;letter-spacing:.04em;margin-top:2px;}
+.kpi .ic{float:right;font-size:16pt;opacity:.8;}
+.kpi.surplus .n{color:#16a34a;}.kpi.deficit .n{color:#dc2626;}
+
+/* TABS */
+.tab-nav{display:flex;gap:4px;border-bottom:2px solid #dee2e6;margin-bottom:18px;
+  flex-wrap:wrap;position:sticky;top:0;z-index:20;background:#f0f2f5;padding-top:8px;}
+.tb{padding:9px 16px;border:none;background:none;cursor:pointer;font-size:9.5pt;
+  color:#555;border-bottom:3px solid transparent;margin-bottom:-2px;border-radius:6px 6px 0 0;white-space:nowrap;}
+.tb:hover{background:#e8edf5;color:#1e3c72;}
+.tb.active{color:#1e3c72;border-bottom-color:#1e3c72;font-weight:700;background:#fff;}
+.tp{display:none;}.tp.active{display:block;}
+
+/* CARDS */
+.card{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.07);
+  padding:20px;margin-bottom:20px;}
+.card h4{color:#0f2a5f;margin:0 0 14px;font-size:12pt;}
+.card h3{color:#0f2a5f;margin:0 0 6px;font-size:13pt;}
+.card p.sub{margin:0 0 14px;color:#64748b;font-size:9.5pt;}
+
+/* TOOLBAR */
+.toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
+
+/* BUTTONS */
+.btn{padding:8px 16px;border:none;border-radius:8px;cursor:pointer;font-size:10pt;
+  text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-weight:600;}
+.btn-primary{background:#1e3c72;color:#fff;}.btn-primary:hover{background:#0f2a5f;}
+.btn-success{background:#16a34a;color:#fff;}.btn-success:hover{background:#14532d;}
+.btn-danger{background:#dc2626;color:#fff;}.btn-danger:hover{background:#991b1b;}
+.btn-warning{background:#d97706;color:#fff;}.btn-warning:hover{background:#b45309;}
+.btn-secondary{background:#6b7280;color:#fff;}.btn-secondary:hover{background:#4b5563;}
+.btn-info{background:#0891b2;color:#fff;}.btn-info:hover{background:#0e7490;}
+.btn-sm{padding:4px 10px;font-size:9pt;}
+
+/* TABLE */
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:10pt;}
+th{background:#0f2a5f;color:#fff;padding:10px 12px;white-space:nowrap;text-align:center;}
+td{padding:9px 12px;border-bottom:1px solid #e5e7eb;text-align:center;vertical-align:middle;}
+tr:nth-child(even) td{background:#f9fafb;}tr:hover td{background:#eff6ff;}
+td.left{text-align:left;}
+.status-ok{color:#16a34a;font-weight:700;}.status-warn{color:#d97706;font-weight:700;}
+.status-bad{color:#dc2626;font-weight:700;}.status-info{color:#0891b2;font-weight:700;}
+
+/* BADGE */
+.badge{border-radius:20px;padding:3px 10px;font-size:8pt;font-weight:700;display:inline-block;}
+.b-paid{background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;}
+.b-partial{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;}
+.b-pending{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;}
+.b-income{background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;}
+.b-expense{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;}
+.b-draft{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;}
+.b-approved{background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;}
+.b-locked{background:#e0e7ff;color:#3730a3;border:1px solid #a5b4fc;}
+
+/* MODAL */
+.modal-bd{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;
+  align-items:center;justify-content:center;}
+.modal-bd.open{display:flex;}
+.modal-box{background:#fff;border-radius:14px;padding:26px;width:100%;max-width:560px;
+  box-shadow:0 10px 40px rgba(0,0,0,.25);max-height:90vh;overflow-y:auto;}
+.modal-box h4{margin:0 0 16px;color:#0f2a5f;font-size:13pt;}
+.form-row{margin-bottom:12px;}
+.form-row label{display:block;font-size:9pt;color:#555;font-weight:600;margin-bottom:4px;}
+.form-row input,.form-row select,.form-row textarea{width:100%;padding:8px 11px;
+  border:1px solid #d1d5db;border-radius:7px;font-size:10pt;box-sizing:border-box;}
+.form-row textarea{min-height:70px;resize:vertical;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;}
+
+/* CHARTS */
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;}
+.chart-box{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:18px;}
+.chart-box h5{color:#0f2a5f;margin:0 0 12px;font-size:10.5pt;}
+
+/* ALERTS */
+.alert{padding:10px 16px;border-radius:8px;margin-bottom:14px;font-weight:600;}
+.alert-success{background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;}
+.alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;}
+.alert-warning{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;}
+
+/* QUICK ACTIONS */
+.qa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;}
+.qa{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 10px;
+  border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc;cursor:pointer;
+  text-decoration:none;color:#0f2a5f;font-size:9.5pt;font-weight:700;transition:all .15s ease;text-align:center;}
+.qa:hover{border-color:#1e3c72;background:#eef4ff;transform:translateY(-2px);box-shadow:0 4px 10px rgba(0,0,0,.08);}
+.qa .ic{font-size:17pt;}
+
+/* ACTIVITY FEED */
+.act{display:flex;gap:12px;padding:10px 4px;border-bottom:1px solid #f1f5f9;align-items:center;}
+.act:last-child{border-bottom:none;}
+.act .ai{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:15pt;flex-shrink:0;}
+.act .ai.in{background:#e8f7ee;}.act .ai.out{background:#fee2e2;}
+.act .at{flex:1;min-width:0;}
+.act .at .t{font-weight:700;font-size:10pt;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.act .at .m{font-size:8.5pt;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.act .am{font-weight:800;font-size:10.5pt;}
+.act .am.in{color:#16a34a;}.act .am.out{color:#dc2626;}
+
+/* PAYMENT FORM */
+.pay-form .pf-row{margin-bottom:12px;}
+.pay-form .pf-row label{display:block;font-size:9pt;color:#555;font-weight:600;margin-bottom:4px;}
+.pay-form .pf-row input,.pay-form .pf-row select{width:100%;padding:9px 11px;border:1px solid #d1d5db;
+  border-radius:8px;font-size:10pt;box-sizing:border-box;}
+
+/* PERMISSION BADGE */
+.perm-note{background:#eef4ff;border:1px solid #c7d7f5;border-radius:10px;padding:12px 16px;
+  font-size:9.5pt;color:#1e3c72;margin-bottom:18px;}
+
+@media(max-width:768px){
+  .chart-grid{grid-template-columns:1fr;}
+  .form-grid{grid-template-columns:1fr;}
+  .kpi{min-width:130px;}
+}
+</style>
+
+<div class="wrap">
+
+<div class="ac-hdr">
+  <div>
+    <h2>🧮 Accountant Dashboard</h2>
+    <div class="sub">{{ school.name }}
+      {% if tab_flags.fee_structure %} · Fees{% endif %}
+      {% if tab_flags.invoices %} · Invoices{% endif %}
+      {% if tab_flags.payments %} · Payments{% endif %}
+      {% if tab_flags.cashbook %} · Cashbook{% endif %}
+      {% if tab_flags.budgets %} · Budgets{% endif %}
+      {% if tab_flags.payroll %} · Payroll{% endif %}
+      {% if tab_flags.reports %} · Reports{% endif %}
+    </div>
+  </div>
+  <div class="hdr-actions">
+    {% if tab_flags.payments %}<a href="#payments" onclick="jumpTab('payments')" class="btn btn-info">💳 Payments</a>{% endif %}
+    {% if tab_flags.fee_structure %}<a href="{% url 'fee_structure' %}" class="btn btn-info">💰 Fee Structure</a>{% endif %}
+    {% if tab_flags.ledger %}<a href="{% url 'ledger_view' %}" class="btn btn-info">📒 Ledger</a>{% endif %}
+    {% if tab_flags.expenses %}<a href="#expenses" onclick="jumpTab('expenses')" class="btn btn-info">💸 Expenses</a>{% endif %}
+    {% if tab_flags.payroll %}<a href="#payroll" onclick="jumpTab('payroll')" class="btn btn-info">👥 Payroll</a>{% endif %}
+  </div>
+</div>
+
+{% for message in messages %}
+<div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'warning' %}alert-warning{% else %}alert-success{% endif %}">{{ message }}</div>
+{% endfor %}
+
+<!-- ================= FILTER BAR (TERM + YEAR) ================= -->
+<form method="GET" class="filter-bar">
+  <input type="hidden" name="tab" value="{{ active_tab }}">
+  <label>🗓️ Term</label>
+  <select name="term" onchange="this.form.submit()">
+    <option value="">All Terms</option>
+    {% for t in available_terms %}
+    <option value="{{ t }}" {% if term_filter == t %}selected{% endif %}>{{ t }}</option>
+    {% endfor %}
+  </select>
+  <label>📅 Year</label>
+  <select name="year" onchange="this.form.submit()">
+    {% for y in available_years %}
+    <option value="{{ y }}" {% if year_filter == y %}selected{% endif %}>{{ y }}</option>
+    {% endfor %}
+  </select>
+  <span style="flex:1;"></span>
+  <span style="font-size:9pt;color:#64748b;">Showing: <strong>{{ term_filter|default:"All Terms" }}</strong> · {{ year_filter }}</span>
+</form>
+
+<!-- ================= KPI STRIP ================= -->
+<div class="kpi-strip">
+  <div class="kpi c2"><span class="ic">💵</span>
+    <div class="n">KES {{ collected|floatformat:0 }}</div><div class="l">Collected</div></div>
+  <div class="kpi c3"><span class="ic">⚠️</span>
+    <div class="n">KES {{ outstanding|floatformat:0 }}</div><div class="l">Outstanding</div></div>
+  <div class="kpi c1"><span class="ic">🧾</span>
+    <div class="n">{{ invoices_count }}</div><div class="l">Invoices · KES {{ invoices_value|floatformat:0 }}</div></div>
+  <div class="kpi c4"><span class="ic">📄</span>
+    <div class="n">{{ receipts_count }}</div><div class="l">Receipts · KES {{ receipts_value|floatformat:0 }}</div></div>
+  <div class="kpi c5"><span class="ic">💸</span>
+    <div class="n">KES {{ total_expenses|floatformat:0 }}</div><div class="l">Expenses</div></div>
+  <div class="kpi {% if net_position >= 0 %}c2 surplus{% else %}c3 deficit{% endif %}"><span class="ic">🏦</span>
+    <div class="n">KES {{ net_position|floatformat:0 }}</div>
+    <div class="l">{% if net_position >= 0 %}Net Position{% else %}Deficit{% endif %}</div></div>
+</div>
+
+<!-- ================= TABS ================= -->
+<div class="tab-nav">
+  <button class="tb active" onclick="showTab('overview',this)">📊 Overview</button>
+  {% if tab_flags.fee_structure %}<button class="tb" onclick="showTab('fee_structure',this)">💰 Fee Structure</button>{% endif %}
+  {% if tab_flags.invoices %}<button class="tb" onclick="showTab('invoices',this)">🧾 Invoices</button>{% endif %}
+  {% if tab_flags.payments %}<button class="tb" onclick="showTab('payments',this)">💳 Payments &amp; Receipts</button>{% endif %}
+  {% if tab_flags.defaulters %}<button class="tb" onclick="showTab('defaulters',this)">📋 Defaulters</button>{% endif %}
+  {% if tab_flags.ledger %}<button class="tb" onclick="showTab('ledger',this)">📒 Ledger</button>{% endif %}
+  {% if tab_flags.cashbook %}<button class="tb" onclick="showTab('cashbook',this)">💵 Cashbook &amp; Banks</button>{% endif %}
+  {% if tab_flags.expenses %}<button class="tb" onclick="showTab('expenses',this)">💸 Expenses</button>{% endif %}
+  {% if tab_flags.budgets %}<button class="tb" onclick="showTab('budgets',this)">📋 Budgets</button>{% endif %}
+  {% if tab_flags.payroll %}<button class="tb" onclick="showTab('payroll',this)">🧑‍💼 Payroll</button>{% endif %}
+  {% if tab_flags.reports %}<button class="tb" onclick="showTab('reports',this)">📑 Reports</button>{% endif %}
+</div>
+
+<!-- ─── TAB: OVERVIEW ─────────────────────────────────────── -->
+<div id="tab-overview" class="tp active">
+  <div class="chart-grid">
+    <div class="chart-box">
+      <h5>Fee Collections by Month ({{ year_filter }})</h5>
+      <canvas id="feeChart" height="160"></canvas>
+    </div>
+    <div class="chart-box">
+      <h5>Income vs Expenses ({{ year_filter }})</h5>
+      <canvas id="inOutChart" height="160"></canvas>
+    </div>
+    <div class="chart-box">
+      <h5>Expenses by Category</h5>
+      <canvas id="expenseChart" height="160"></canvas>
+    </div>
+    <div class="chart-box">
+      <h5>Outstanding by Class</h5>
+      <canvas id="defChart" height="160"></canvas>
+    </div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="card">
+      <h4>⚡ Quick Actions</h4>
+      <div class="qa-grid">
+        {% if tab_flags.payments %}<a class="qa" href="#payments" onclick="jumpTab('payments')"><span class="ic">💳</span>Record Payment</a>{% endif %}
+        {% if tab_flags.fee_structure %}<a class="qa" href="{% url 'fee_structure' %}"><span class="ic">💰</span>Fee Structure</a>{% endif %}
+        {% if tab_flags.invoices %}<a class="qa" href="{% url 'generate_invoice' %}"><span class="ic">🧾</span>Generate Invoice</a>{% endif %}
+        {% if tab_flags.expenses %}<a class="qa" href="#expenses" onclick="jumpTab('expenses')"><span class="ic">💸</span>Add Expense</a>{% endif %}
+        {% if tab_flags.budgets %}<a class="qa" href="#budgets" onclick="jumpTab('budgets')"><span class="ic">📋</span>Budgets</a>{% endif %}
+        {% if tab_flags.payroll %}<a class="qa" href="{% url 'hr_dashboard' %}"><span class="ic">🧑‍💼</span>Payroll</a>{% endif %}
+        {% if tab_flags.reports %}<a class="qa" href="#reports" onclick="jumpTab('reports')"><span class="ic">📑</span>Reports</a>{% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <h4>🕒 Recent Activity</h4>
+      {% for a in activity %}
+      <div class="act">
+        <div class="ai {{ a.type }}">{{ a.icon }}</div>
+        <div class="at">
+          <div class="t">{{ a.title }}</div>
+          <div class="m">{{ a.meta }}</div>
+        </div>
+        <div class="am {{ a.type }}">
+          {{ a.type|capfirst }} · KES {{ a.amount|floatformat:0 }}
+          {% if a.fee_id %}<a href="{% url 'download_receipt_pdf' a.fee_id %}" class="btn btn-success btn-sm" style="margin-left:6px;">⬇</a>{% endif %}
+        </div>
+      </div>
+      {% empty %}
+      <p style="color:#94a3b8;padding:14px 0;">No recent activity yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <h4>🚨 Top Defaulters</h4>
+    <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>#</th><th>Student</th><th>Class</th><th>Due</th><th>Paid</th><th>Balance</th></tr></thead>
+      <tbody>
+      {% for s in top_defaulters %}
+      <tr>
+        <td>{{ forloop.counter }}</td>
+        <td class="left">{{ s.name }} <small style="color:#94a3b8;">({{ s.student_id }})</small></td>
+        <td>{{ s.student_class.name|default:"—" }}</td>
+        <td>KES {{ s.due_total|floatformat:0 }}</td>
+        <td>KES {{ s.paid_total|floatformat:0 }}</td>
+        <td><span class="status-bad">KES {{ s.balance_total|floatformat:0 }}</span></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" style="padding:24px;color:#94a3b8;">🎉 No defaulters — everyone is cleared!</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<!-- ─── TAB: FEE STRUCTURE ────────────────────────────────── -->
+{% if tab_flags.fee_structure %}
+<div id="tab-fee_structure" class="tp">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#0f2a5f;">Fee Structures</strong>
+    <a href="{% url 'fee_structure' %}" class="btn btn-primary">✏️ Edit Fee Structure</a>
+  </div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr>
+      <th>Class</th><th>Term</th><th>Year</th><th>Day Scholar</th><th>Boarding</th>
+      <th>Weekly</th><th>Other Fees</th><th>Other Charges</th><th>Status</th>
+    </tr></thead>
+    <tbody>
+    {% for fs in fee_structures %}
+    <tr>
+      <td class="left">{{ fs.student_class.name }}</td>
+      <td>{{ fs.term }}</td>
+      <td>{{ fs.academic_year }}</td>
+      <td>KES {{ fs.tuition_day_scholar|floatformat:0 }}</td>
+      <td>KES {{ fs.tuition_boarding|floatformat:0 }}</td>
+      <td>KES {{ fs.tuition_weekly_boarding|floatformat:0 }}</td>
+      <td>KES {{ fs.other_fees_total|floatformat:0 }}</td>
+      <td>KES {{ fs.other_charges_total|floatformat:0 }}</td>
+      <td>{% if fs.is_active %}<span class="badge b-approved">Active</span>{% else %}<span class="badge b-pending">Inactive</span>{% endif %}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="9" style="padding:24px;color:#94a3b8;">No fee structures yet. Create one from the Fee Structure page.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+{% endif %}
+
+<!-- ─── TAB: INVOICES ─────────────────────────────────────── -->
+{% if tab_flags.invoices %}
+<div id="tab-invoices" class="tp">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#0f2a5f;">Invoices{% if term_filter %} · {{ term_filter }}{% endif %}</strong>
+    <a href="{% url 'generate_invoice' %}" class="btn btn-primary">+ Generate Invoice</a>
+  </div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr>
+      <th>#</th><th>Invoice No.</th><th>Student</th><th>Class</th><th>Term</th>
+      <th>Grand Total</th><th>Paid</th><th>Balance</th><th>Status</th><th>PDF</th>
+    </tr></thead>
+    <tbody>
+    {% for row in invoices %}
+    <tr>
+      <td>{{ forloop.counter }}</td>
+      <td>{{ row.inv.invoice_number }}</td>
+      <td class="left">{{ row.inv.student.name }}</td>
+      <td>{{ row.inv.student.student_class.name|default:"—" }}</td>
+      <td>{{ row.inv.term }}</td>
+      <td>KES {{ row.inv.grand_total|floatformat:0 }}</td>
+      <td>KES {{ row.paid|floatformat:0 }}</td>
+      <td><span class="{% if row.balance <= 0 %}status-ok{% else %}status-warn{% endif %}">KES {{ row.balance|floatformat:0 }}</span></td>
+      <td>
+        {% if row.inv.status == "Paid" %}<span class="badge b-paid">Paid</span>
+        {% elif row.inv.status == "Partially Paid" %}<span class="badge b-partial">Partial</span>
+        {% else %}<span class="badge b-pending">Pending</span>{% endif %}
+      </td>
+      <td><a href="{% url 'generate_invoice_pdf' row.inv.id %}" class="btn btn-info btn-sm">⬇ PDF</a></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="10" style="padding:24px;color:#94a3b8;">No invoices yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+{% endif %}
+
+<!-- ─── TAB: PAYMENTS & RECEIPTS ──────────────────────────── -->
+{% if tab_flags.payments %}
+<div id="tab-payments" class="tp">
+<div class="chart-grid">
+  <div class="card pay-form">
+    <h3>➕ Record Payment</h3>
+    <p class="sub">Save a payment — a receipt is generated automatically.</p>
+    <form method="POST">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="payment">
+      <div class="pf-row"><label>👨‍🎓 Student</label>
+        <select name="student" required>
+          <option value="">— Select Student —</option>
+          {% for s in students %}
+          <option value="{{ s.id }}">{{ s.name }} — {{ s.student_class.name|default:"-" }}</option>
+          {% endfor %}
+        </select></div>
+      <div class="form-grid">
+        <div class="pf-row"><label>💰 Amount (KES)</label><input type="number" name="amount" step="0.01" min="0" required></div>
+        <div class="pf-row"><label>📅 Term</label>
+          <select name="term">
+            {% for t in available_terms %}<option value="{{ t }}" {% if term_filter == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+          </select></div>
+        <div class="pf-row"><label>💳 Method</label>
+          <select name="payment_method">
+            <option>Cash</option><option>M-Pesa</option><option>Bank</option><option>Cheque</option>
+          </select></div>
+        <div class="pf-row"><label>📂 Category</label>
+          <select name="category">
+            <option>Fee</option><option>Transport</option><option>Lunch</option>
+            <option>Books</option><option>Exam</option><option>Other</option>
+          </select></div>
+      </div>
+      <div class="pf-row"><label>📅 Payment Date</label><input type="date" name="date_paid"></div>
+      <button type="submit" class="btn btn-success" style="width:100%;justify-content:center;">✅ Save Payment</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>📄 Receipt History</h3>
+    <p class="sub">Every payment is stored as a receipt — view or download it.</p>
+    <div class="tbl-wrap">
+    <table>
+      <thead><tr>
+        <th>Student</th><th>Class</th><th>Term</th><th>Amount</th><th>Date</th><th>Method</th><th>Action</th>
+      </tr></thead>
+      <tbody>
+      {% for r in receipts %}
+      <tr>
+        <td class="left">{{ r.student.name }}</td>
+        <td>{{ r.student.student_class.name|default:"—" }}</td>
+        <td>{{ r.term }}</td>
+        <td><strong>KES {{ r.amount|floatformat:0 }}</strong></td>
+        <td>{{ r.date_paid|date:"d M Y" }}</td>
+        <td>{{ r.payment_method }}</td>
+        <td>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <a href="{% url 'generate_receipt' r.id %}" class="btn btn-primary btn-sm">👁 View</a>
+            <a href="{% url 'download_receipt_pdf' r.id %}" class="btn btn-success btn-sm">⬇ Download</a>
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" style="padding:24px;color:#94a3b8;">No receipts yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+</div>
+{% endif %}
+
+<!-- ─── TAB: DEFAULTERS ───────────────────────────────────── -->
+{% if tab_flags.defaulters %}
+<div id="tab-defaulters" class="tp">
+<div class="chart-grid">
+  <div class="card">
+    <h4>📋 Defaulters{% if term_filter %} · {{ term_filter }}{% endif %}</h4>
+    <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>#</th><th>Student</th><th>Class</th><th>Due</th><th>Paid</th><th>Balance</th></tr></thead>
+      <tbody>
+      {% for s in defaulters %}
+      <tr>
+        <td>{{ forloop.counter }}</td>
+        <td class="left">{{ s.name }}</td>
+        <td>{{ s.student_class.name|default:"—" }}</td>
+        <td>KES {{ s.due_total|floatformat:0 }}</td>
+        <td>KES {{ s.paid_total|floatformat:0 }}</td>
+        <td><span class="status-bad">KES {{ s.balance_total|floatformat:0 }}</span></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" style="padding:24px;color:#94a3b8;">🎉 No defaulters.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  <div class="card">
+    <h4>📊 Class Summary</h4>
+    <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Class</th><th>Due</th><th>Paid</th><th>Pending</th></tr></thead>
+      <tbody>
+      {% for c in class_fee_stats %}
+      <tr>
+        <td class="left">{{ c.name|default:"Unassigned" }}</td>
+        <td>KES {{ c.due|floatformat:0 }}</td>
+        <td>KES {{ c.paid|floatformat:0 }}</td>
+        <td><span class="{% if c.pending > 0 %}status-warn{% else %}status-ok{% endif %}">KES {{ c.pending|floatformat:0 }}</span></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="4" style="padding:24px;color:#94a3b8;">No class data.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+</div>
+{% endif %}
+
+<!-- ─── TAB: LEDGER ───────────────────────────────────────── -->
+{% if tab_flags.ledger %}
+<div id="tab-ledger" class="tp">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#0f2a5f;">Audit Ledger{% if term_filter %} · {{ term_filter }}{% endif %}</strong>
+    <a href="{% url 'ledger_view' %}" class="btn btn-primary">Open Full Ledger</a>
+  </div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr>
+      <th>Date</th><th>Student</th><th>Term</th><th>Type</th><th>Method</th><th>Description</th><th>Amount</th>
+    </tr></thead>
+    <tbody>
+    {% for l in ledger %}
+    <tr>
+      <td>{{ l.date|date:"d M Y" }}</td>
+      <td class="left">{{ l.student }}</td>
+      <td>{{ l.term }}</td>
+      <td>{% if l.type == "PAYMENT" %}<span class="badge b-income">PAYMENT</span>{% else %}<span class="badge b-expense">INVOICE</span>{% endif %}</td>
+      <td>{{ l.method }}</td>
+      <td class="left">{{ l.description }}</td>
+      <td><strong>KES {{ l.amount|floatformat:0 }}</strong></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="7" style="padding:24px;color:#94a3b8;">No ledger entries yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+{% endif %}
+
+<!-- ─── TAB: CASHBOOK & BANKS ─────────────────────────────── -->
+{% if tab_flags.cashbook %}
+<div id="tab-cashbook" class="tp">
+<div class="chart-grid">
+  <div class="card">
+    <div class="toolbar">
+      <strong style="color:#0f2a5f;">Cashbook</strong>
+      <button class="btn btn-success" onclick="openModal('addCashbookModal')">+ Add Entry</button>
+    </div>
+    <div style="display:flex;gap:14px;margin-bottom:14px;flex-wrap:wrap;">
+      <div style="background:#d1fae5;border-radius:8px;padding:9px 14px;font-weight:700;color:#065f46;">Income: KES {{ cashbook_balance|floatformat:0 }} <small>balance</small></div>
+    </div>
+    <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Description</th><th>Method</th><th>Amount</th></tr></thead>
+      <tbody>
+      {% for c in cashbook_entries %}
+      <tr>
+        <td>{{ c.date|date:"d M Y" }}</td>
+        <td>{% if c.entry_type == "income" %}<span class="badge b-income">INCOME</span>{% else %}<span class="badge b-expense">EXPENSE</span>{% endif %}</td>
+        <td>{{ c.category|default:"—" }}</td>
+        <td class="left">{{ c.description|truncatechars:45 }}</td>
+        <td>{{ c.payment_method|default:"—" }}</td>
+        <td><strong>KES {{ c.amount|floatformat:0 }}</strong></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" style="padding:24px;color:#94a3b8;">No cashbook entries yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <strong style="color:#0f2a5f;">Bank Accounts</strong>
+      <button class="btn btn-success" onclick="openModal('addBankModal')">+ Add Bank</button>
+    </div>
+    <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Bank</th><th>Account No.</th><th>Balance</th></tr></thead>
+      <tbody>
+      {% for b in bank_accounts %}
+      <tr>
+        <td class="left">{{ b.name }}</td>
+        <td>{{ b.bank_name|default:"—" }}</td>
+        <td>{{ b.account_number|default:"—" }}</td>
+        <td><strong>KES {{ b.balance|floatformat:0 }}</strong></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="4" style="padding:24px;color:#94a3b8;">No bank accounts yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+</div>
+{% endif %}
+
+<!-- ─── TAB: EXPENSES ─────────────────────────────────────── -->
+{% if tab_flags.expenses %}
+<div id="tab-expenses" class="tp">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#0f2a5f;">Expense Records · Total KES {{ total_expenses|floatformat:0 }}</strong>
+    <button class="btn btn-success" onclick="openModal('addExpenseModal')">+ Add Expense</button>
+  </div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr>
+      <th>#</th><th>Date</th><th>Category</th><th>Description</th><th>Vendor</th><th>Payment</th><th>Amount</th>
+    </tr></thead>
+    <tbody>
+    {% for e in expenses %}
+    <tr>
+      <td>{{ forloop.counter }}</td>
+      <td>{{ e.date }}</td>
+      <td>{{ e.get_category_display }}</td>
+      <td class="left">{{ e.description|truncatechars:55 }}</td>
+      <td>{{ e.vendor|default:"—" }}</td>
+      <td>{{ e.get_payment_method_display }}</td>
+      <td><strong>KES {{ e.amount|floatformat:2 }}</strong></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="7" style="padding:24px;color:#94a3b8;">No expenses recorded yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+{% endif %}
+
+<!-- ─── TAB: BUDGETS ──────────────────────────────────────── -->
+{% if tab_flags.budgets %}
+<div id="tab-budgets" class="tp">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#0f2a5f;">Budgets</strong>
+    <button class="btn btn-success" onclick="openModal('addBudgetModal')">+ Add Budget</button>
+  </div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr>
+      <th>Title</th><th>Year</th><th>Income Budget</th><th>Expense Budget</th><th>Net</th><th>Status</th><th>Approve</th>
+    </tr></thead>
+    <tbody>
+    {% for b in budgets %}
+    <tr>
+      <td class="left">{{ b.title }}</td>
+      <td>{{ b.fiscal_year }}</td>
+      <td>KES {{ b.total_income_budget|floatformat:0 }}</td>
+      <td>KES {{ b.total_expense_budget|floatformat:0 }}</td>
+      <td><span class="{% if b.net_budget >= 0 %}status-ok{% else %}status-bad{% endif %}">KES {{ b.net_budget|floatformat:0 }}</span></td>
+      <td>
+        {% if b.status == "approved" %}<span class="badge b-approved">Approved</span>
+        {% elif b.status == "locked" %}<span class="badge b-locked">Locked</span>
+        {% else %}<span class="badge b-draft">Draft</span>{% endif %}
+      </td>
+      <td>
+        {% if b.status == "draft" %}
+        <form method="POST" style="display:inline;">
+          {% csrf_token %}<input type="hidden" name="action" value="approve_budget">
+          <input type="hidden" name="budget_id" value="{{ b.id }}">
+          <button class="btn btn-warning btn-sm">✓ Approve</button>
+        </form>
+        {% else %}—{% endif %}
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="7" style="padding:24px;color:#94a3b8;">No budgets yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+{% endif %}
+
+<!-- ─── TAB: PAYROLL ──────────────────────────────────────── -->
+{% if tab_flags.payroll %}
+<div id="tab-payroll" class="tp">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#0f2a5f;">Payroll Records</strong>
+    <a href="{% url 'hr_dashboard' %}" class="btn btn-primary">+ Generate Payslip</a>
+  </div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr>
+      <th>#</th><th>Staff</th><th>Period</th><th>Gross</th><th>Deductions</th><th>Net Pay</th><th>Status</th><th>Payslip</th>
+    </tr></thead>
+    <tbody>
+    {% for pr in payroll_records %}
+    <tr>
+      <td>{{ forloop.counter }}</td>
+      <td class="left">{{ pr.user.get_full_name|default:pr.user.username }}</td>
+      <td>{{ pr.month }}/{{ pr.year }}</td>
+      <td>KES {{ pr.gross_salary|floatformat:0 }}</td>
+      <td>KES {{ pr.total_deductions|floatformat:0 }}</td>
+      <td><strong>KES {{ pr.net_salary|floatformat:0 }}</strong></td>
+      <td>{% if pr.is_paid %}<span class="badge b-paid">✅ Paid</span>{% else %}<span class="badge b-pending">⏳ Pending</span>{% endif %}</td>
+      <td><a href="{% url 'payslip_view' pr.id %}" class="btn btn-info btn-sm" target="_blank">📄 Payslip</a></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="8" style="padding:24px;color:#94a3b8;">No payroll records yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+{% endif %}
+
+<!-- ─── TAB: REPORTS ──────────────────────────────────────── -->
+{% if tab_flags.reports %}
+<div id="tab-reports" class="tp">
+<div class="card">
+  <h4>📑 Finance Reports</h4>
+  <div class="qa-grid" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr));">
+    <a class="qa" href="{% url 'export_finance_pdf' %}"><span class="ic">📤</span>Finance Report (PDF)</a>
+    <a class="qa" href="{% url 'export_finance_excel' %}"><span class="ic">📊</span>Finance Report (Excel)</a>
+    <a class="qa" href="{% url 'fee_report' %}"><span class="ic">💰</span>Fee Report</a>
+    <a class="qa" href="{% url 'receipt_history' %}"><span class="ic">📄</span>Receipt History</a>
+    <a class="qa" href="{% url 'defaulters' %}"><span class="ic">📋</span>Defaulters</a>
+    <a class="qa" href="{% url 'income_analytics' %}"><span class="ic">📈</span>Income Analytics</a>
+    <a class="qa" href="{% url 'daily_collections' %}"><span class="ic">📅</span>Daily Collections</a>
+    <a class="qa" href="{% url 'payment_methods' %}"><span class="ic">💳</span>Payment Methods</a>
+  </div>
+</div>
+</div>
+{% endif %}
+
+</div><!-- /wrap -->
+
+<!-- ================= MODALS ================= -->
+<div class="modal-bd" id="addExpenseModal">
+  <div class="modal-box">
+    <h4>💸 Add Expense</h4>
+    <form method="POST">
+      {% csrf_token %}<input type="hidden" name="action" value="expense">
+      <div class="form-row"><label>Category</label>
+        <select name="category">
+          <option value="salaries">Salaries</option><option value="utilities">Utilities</option>
+          <option value="maintenance">Maintenance</option><option value="transport">Transport</option>
+          <option value="teaching_materials">Teaching Materials</option><option value="food">Food</option>
+          <option value="insurance">Insurance</option><option value="rent">Rent</option>
+          <option value="stationery">Stationery</option><option value="medical">Medical</option>
+          <option value="security">Security</option><option value="cleaning">Cleaning</option>
+          <option value="ict">ICT</option><option value="bank_charges">Bank Charges</option>
+          <option value="scholarships">Scholarships</option><option value="events">Events</option>
+          <option value="other">Other</option>
+        </select></div>
+      <div class="form-row"><label>Amount (KES) *</label><input type="number" name="amount" step="0.01" required></div>
+      <div class="form-row"><label>Description</label><textarea name="description"></textarea></div>
+      <div class="form-grid">
+        <div class="form-row"><label>Vendor</label><input type="text" name="vendor"></div>
+        <div class="form-row"><label>Payment Method</label>
+          <select name="payment_method">
+            <option value="cash">Cash</option><option value="bank">Bank</option>
+            <option value="mpesa">M-Pesa</option><option value="cheque">Cheque</option>
+          </select></div>
+        <div class="form-row"><label>Reference</label><input type="text" name="reference"></div>
+        <div class="form-row"><label>Date</label><input type="date" name="date"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('addExpenseModal')">Cancel</button>
+        <button type="submit" class="btn btn-success">Save Expense</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-bd" id="addCashbookModal">
+  <div class="modal-box">
+    <h4>📒 Add Cashbook Entry</h4>
+    <form method="POST">
+      {% csrf_token %}<input type="hidden" name="action" value="cashbook">
+      <div class="form-grid">
+        <div class="form-row"><label>Type</label>
+          <select name="entry_type"><option value="income">Income</option><option value="expense">Expense</option></select></div>
+        <div class="form-row"><label>Category</label><input type="text" name="category"></div>
+        <div class="form-row"><label>Amount (KES) *</label><input type="number" name="amount" step="0.01" required></div>
+        <div class="form-row"><label>Payment Method</label>
+          <select name="payment_method"><option value="cash">Cash</option><option value="bank">Bank</option>
+            <option value="mpesa">M-Pesa</option><option value="cheque">Cheque</option></select></div>
+        <div class="form-row"><label>Receipt No.</label><input type="text" name="receipt_number"></div>
+        <div class="form-row"><label>Date</label><input type="date" name="date"></div>
+      </div>
+      <div class="form-row"><label>Description</label><textarea name="description"></textarea></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('addCashbookModal')">Cancel</button>
+        <button type="submit" class="btn btn-success">Save Entry</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-bd" id="addBankModal">
+  <div class="modal-box">
+    <h4>🏦 Add Bank Account</h4>
+    <form method="POST">
+      {% csrf_token %}<input type="hidden" name="action" value="bank">
+      <div class="form-grid">
+        <div class="form-row"><label>Account Name *</label><input type="text" name="name" required></div>
+        <div class="form-row"><label>Bank Name</label><input type="text" name="bank_name"></div>
+        <div class="form-row"><label>Account Number</label><input type="text" name="account_number"></div>
+        <div class="form-row"><label>Branch</label><input type="text" name="branch"></div>
+      </div>
+      <div class="form-row"><label>Opening Balance</label><input type="number" name="balance" step="0.01" value="0"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('addBankModal')">Cancel</button>
+        <button type="submit" class="btn btn-success">Add Bank</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal-bd" id="addBudgetModal">
+  <div class="modal-box">
+    <h4>📋 Add Budget</h4>
+    <form method="POST">
+      {% csrf_token %}<input type="hidden" name="action" value="budget">
+      <div class="form-row"><label>Title *</label><input type="text" name="title" required></div>
+      <div class="form-grid">
+        <div class="form-row"><label>Fiscal Year</label><input type="number" name="fiscal_year" value="{{ year_filter }}"></div>
+        <div class="form-row"><label>Income Budget</label><input type="number" name="total_income_budget" step="0.01" value="0"></div>
+      </div>
+      <div class="form-row"><label>Expense Budget</label><input type="number" name="total_expense_budget" step="0.01" value="0"></div>
+      <div class="form-row"><label>Notes</label><textarea name="notes"></textarea></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('addBudgetModal')">Cancel</button>
+        <button type="submit" class="btn btn-success">Create Budget</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ================= RECEIPT DIALOG ================= -->
+{% if saved_fee %}
+<style>
+    .rec-overlay{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.65);
+      backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:16px;}
+    .rec-box{background:#fff;border-radius:16px;max-width:440px;width:100%;padding:28px 26px 22px;
+      text-align:center;box-shadow:0 24px 60px rgba(2,20,60,.35);border-top:5px solid #0b3d91;
+      animation:recPop .25s ease;}
+    @keyframes recPop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
+    .rec-icon{width:62px;height:62px;margin:0 auto 12px;border-radius:50%;background:#e8f7ee;
+      color:#16a34a;font-size:30px;display:flex;align-items:center;justify-content:center;}
+    .rec-box h3{margin:0 0 8px;color:#0b3d91;font-size:20px;}
+    .rec-box p{margin:0 0 18px;color:#475569;font-size:14px;line-height:1.55;}
+    .rec-actions{display:flex;flex-direction:column;gap:10px;}
+    .rec-actions a,.rec-actions button{display:block;width:100%;padding:12px 14px;border-radius:10px;
+      font-size:14px;font-weight:600;text-decoration:none;cursor:pointer;border:none;box-sizing:border-box;}
+    .rec-btn-pdf{background:#16a34a;color:#fff;}
+    .rec-btn-view{background:#0b3d91;color:#fff;}
+    .rec-btn-close{background:#e2e8f0;color:#334155;}
+</style>
+<div class="rec-overlay" id="recOverlay">
+  <div class="rec-box">
+    <div class="rec-icon">✅</div>
+    <h3>Payment Received!</h3>
+    <p>
+      <strong>{{ saved_fee.student.name }}</strong> — {{ saved_fee.term }}<br>
+      · KES {{ saved_fee.amount|floatformat:2 }} ({{ saved_fee.category }})
+    </p>
+    <div class="rec-actions">
+      <a class="rec-btn-pdf" href="{% url 'download_receipt_pdf' saved_fee.id %}">⬇️ Download Receipt (PDF)</a>
+      <a class="rec-btn-view" href="{% url 'generate_receipt' saved_fee.id %}">📄 View Receipt</a>
+      <button class="rec-btn-close" onclick="document.getElementById('recOverlay').style.display='none'">Close</button>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<script>
+function showTab(name, btn){
+  document.querySelectorAll('.tp').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tb').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  // sync URL hash
+  history.replaceState(null, '', '?tab=' + name);
+}
+function jumpTab(name){
+  showTab(name, document.querySelector('.tb[data-tab="' + name + '"]'));
+  var el = document.getElementById('tab-' + name);
+  if (el) el.scrollIntoView({behavior:'smooth', block:'start'});
+}
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+
+// Open the correct tab from ?tab= (from POST redirects)
+(function(){
+  var params = new URLSearchParams(window.location.search);
+  var tab = params.get('tab') || 'overview';
+  var btn = document.querySelector('.tb[data-tab="' + tab + '"]');
+  if (btn) showTab(tab, btn);
+})();
+
+// Charts
+var feeMonths = {{ fee_months_json|safe }};
+var feeTotals = {{ fee_totals_json|safe }};
+var expTotals = {{ exp_totals_json|safe }};
+var expCats = {{ exp_cats_json|safe }};
+var expAmounts = {{ exp_amounts_json|safe }};
+var defClass = {{ def_class_json|safe }};
+var defPending = {{ def_pending_json|safe }};
+
+if (document.getElementById('feeChart')) {
+  new Chart(document.getElementById('feeChart'), {
+    type: 'bar',
+    data: { labels: feeMonths, datasets: [{
+      label: 'Collected (KES)', data: feeTotals,
+      backgroundColor: 'rgba(30,60,114,.75)', borderColor: '#1e3c72', borderWidth: 1, borderRadius: 5 }]},
+    options: { responsive: true, plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true } } }
+  });
+}
+if (document.getElementById('inOutChart')) {
+  new Chart(document.getElementById('inOutChart'), {
+    type: 'line',
+    data: { labels: feeMonths, datasets: [
+      { label: 'Income', data: feeTotals, borderColor: '#16a34a', backgroundColor: 'rgba(22,163,74,.12)', fill: true, tension: .4, pointRadius: 4 },
+      { label: 'Expenses', data: expTotals, borderColor: '#dc2626', backgroundColor: 'rgba(220,38,38,.08)', fill: true, tension: .4, pointRadius: 4 }]},
+    options: { responsive: true, plugins: { legend: { position: 'top' } },
+      scales: { y: { beginAtZero: true } } }
+  });
+}
+if (document.getElementById('expenseChart') && expCats.length) {
+  var palette = ['#ef4444','#f59e0b','#22c55e','#3b82f6','#8b5cf6','#06b6d4','#ec4899','#84cc16','#14b8a6','#f97316'];
+  new Chart(document.getElementById('expenseChart'), {
+    type: 'doughnut',
+    data: { labels: expCats, datasets: [{ data: expAmounts, backgroundColor: palette.slice(0, expCats.length) }] },
+    options: { responsive: true, plugins: { legend: { position: 'right' } } }
+  });
+}
+if (document.getElementById('defChart')) {
+  new Chart(document.getElementById('defChart'), {
+    type: 'bar',
+    data: { labels: defClass, datasets: [{
+      label: 'Pending (KES)', data: defPending,
+      backgroundColor: 'rgba(217,119,6,.75)', borderColor: '#d97706', borderWidth: 1, borderRadius: 5 }]},
+    options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } },
+      scales: { x: { beginAtZero: true } } }
+  });
+}
+</script>
+
+{% endblock %}

@@ -72,6 +72,7 @@
     {% if sidebar_perms.assets %}<li><a href="{% url 'asset_dashboard' %}">🏷️ Asset Management</a></li>{% endif %}
     {% if sidebar_perms.hr %}<li><a href="{% url 'hr_dashboard' %}">👥 HR &amp; Payroll</a></li>{% endif %}
     {% if sidebar_perms.accounting %}<li><a href="{% url 'accounting_dashboard' %}">💰 Accounting &amp; Cashbook</a></li>{% endif %}
+    {% if sidebar_perms.accountant %}<li><a href="{% url 'accountant_dashboard' %}">🧾 Accountant Dashboard</a></li>{% endif %}
     {% if sidebar_perms.transport %}<li><a href="{% url 'module_transport:dashboard' %}">🚌 Transport &amp; Fleet</a></li>{% endif %}
     {% if sidebar_perms.health %}<li><a href="{% url 'module_health:dashboard' %}">🏥 Health &amp; Medical</a></li>{% endif %}
     {% if sidebar_perms.communication %}<li><a href="{% url 'module_communication:dashboard' %}">💬 Communication &amp; Alerts</a></li>{% endif %}
@@ -1423,6 +1424,7 @@ new Chart(document.getElementById('attendanceChart'), {
                     <th>Assets</th>
                     <th>HR</th>
                     <th>Accounting</th>
+                    <th>Accountant</th>
                     <th>Transport</th>
                     <th>Health</th>
                     <th>Comm.</th>
@@ -1471,6 +1473,7 @@ new Chart(document.getElementById('attendanceChart'), {
                     <td><input type="checkbox" name="assets_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_assets %}checked{% endif %}></td>
                     <td><input type="checkbox" name="hr_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_hr %}checked{% endif %}></td>
                     <td><input type="checkbox" name="accounting_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_accounting %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="accountant_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_accountant %}checked{% endif %}></td>
                     <td><input type="checkbox" name="transport_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_transport %}checked{% endif %}></td>
                     <td><input type="checkbox" name="health_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_health %}checked{% endif %}></td>
                     <td><input type="checkbox" name="communication_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_communication %}checked{% endif %}></td>

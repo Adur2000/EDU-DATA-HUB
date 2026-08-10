@@ -1613,3 +1613,67 @@ class PayrollValidationTests(TestCase):
         resp = self.client.get(reverse("hr_dashboard"))
         self.assertEqual(resp.status_code, 200)
         self.assertIn("Pay Staff", resp.content.decode())
+
+
+class AccountantDashboardTests(TestCase):
+    """The merged Accountant Dashboard renders for admins, is permission-gated
+    per tab for staff, and its term/year filter feeds the KPIs."""
+
+    def setUp(self):
+        from results.models import StaffRecord, Term
+        self.school = School.objects.create(name="Acct Academy", code="AA")
+        self.admin = User.objects.create_user(username="acct_admin",
+                                              email="aa@s.test", password="x",
+                                              role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+        self.staff = StaffRecord.objects.create(school=self.school,
+                                                name="Acct Staff",
+                                                role="Accountant",
+                                                email="acc@s.test")
+        Term.objects.get_or_create(school=self.school, name="Term 1")
+
+    def _acct_user(self, granted):
+        from results.models import StaffPermission
+        user = User.objects.create_user(username="acct_user",
+                                        email="acc@s.test", password="x",
+                                        role="staff")
+        user.school = self.school
+        user.save()
+        sp, _ = StaffPermission.objects.get_or_create(staff=self.staff)
+        for key, val in granted.items():
+            setattr(sp, key, val)
+        sp.save()
+        self.client.force_login(user)
+        return user
+
+    def test_admin_sees_dashboard_with_all_tabs(self):
+        resp = self.client.get(reverse("accountant_dashboard"))
+        body = resp.content.decode()
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("Accountant", body)
+        self.assertIn("Collected", body)
+        self.assertIn("Outstanding", body)
+
+    def test_accountant_granted_fees_sees_fee_tabs_only(self):
+        self._acct_user({"can_manage_fees": True, "can_manage_accountant": True})
+        resp = self.client.get(reverse("accountant_dashboard"))
+        body = resp.content.decode()
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("Payments", body)
+        # un-granted features must not render as visible tab buttons
+        self.assertNotIn("showTab('cashbook'", body)
+        self.assertNotIn("showTab('expenses'", body)
+        self.assertNotIn("showTab('payroll'", body)
+
+    def test_accountant_without_accountant_perm_denied(self):
+        self._acct_user({})
+        resp = self.client.get(reverse("accountant_dashboard"))
+        self.assertEqual(resp.status_code, 302)
+
+    def test_payment_tab_respects_term_filter(self):
+        self._acct_user({"can_manage_fees": True, "can_manage_accountant": True})
+        resp = self.client.get(reverse("accountant_dashboard") + "?term=Term%201")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("Term 1", resp.content.decode())
