@@ -211,9 +211,9 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
   <form method="post" action="{% url 'add_contract' %}">
     {% csrf_token %}
     <div class="form-row"><label>Staff Member *</label>
-      <select name="user_id" required>
+      <select name="staff_id" required>
         <option value="">— Select staff —</option>
-        {% for u in staff_users %}<option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+        {% for s in staff_records %}<option value="{{ s.id }}">{{ s.name }} ({{ s.get_role_display }})</option>{% endfor %}
       </select>
     </div>
     <div class="form-grid">
@@ -258,9 +258,9 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
   <form method="post" action="{% url 'add_leave_request' %}">
     {% csrf_token %}
     <div class="form-row"><label>Staff Member *</label>
-      <select name="user_id" required>
+      <select name="staff_id" required>
         <option value="">— Select staff —</option>
-        {% for u in staff_users %}<option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+        {% for s in staff_records %}<option value="{{ s.id }}">{{ s.name }} ({{ s.get_role_display }})</option>{% endfor %}
       </select>
     </div>
     <div class="form-row"><label>Leave Type *</label>
@@ -291,9 +291,9 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
   <form method="post" action="{% url 'generate_payroll' %}">
     {% csrf_token %}
     <div class="form-row"><label>Staff Member *</label>
-      <select name="user_id" required>
+      <select name="staff_id" required>
         <option value="">— Select staff —</option>
-        {% for u in staff_users %}<option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+        {% for s in staff_records %}<option value="{{ s.id }}">{{ s.name }} ({{ s.get_role_display }})</option>{% endfor %}
       </select>
     </div>
     <div class="form-grid">

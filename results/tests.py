@@ -1437,3 +1437,102 @@ class FeeInvoiceLinkTests(TestCase):
         self.assertEqual(
             Ledger.objects.filter(student=self.student,
                                   transaction_type="PAYMENT").count(), 1)
+
+
+class HrStaffDropdownTests(TestCase):
+    """The HR contract / leave / payroll dropdowns list every staff member —
+    manually added staff AND teachers (who become staff automatically)."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from decimal import Decimal
+
+        from results.models import (Contract, SchoolSubscription, StaffRecord,
+                                    Teacher, TeacherPermission)
+
+        self.Decimal = Decimal
+        self.school = School.objects.create(name="HR Academy", code="HR")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "paid",
+                      "end_date": date.today() + timedelta(days=30)},
+        )
+        self.admin = User.objects.create_user(username="hr_admin",
+                                              email="hr@s.test", password="x",
+                                              role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+
+        # A teacher with a login account (becomes staff automatically via the
+        # post_save signal on Teacher).
+        self.teacher_user = User.objects.create_user(username="hr_teacher",
+                                                     email="tch@s.test",
+                                                     password="x")
+        self.teacher = Teacher.objects.create(school=self.school,
+                                              full_name="Teach T. One",
+                                              email="tch@s.test",
+                                              user=self.teacher_user)
+
+        # A manually added staff member with no login account yet.
+        self.staff = StaffRecord.objects.create(
+            school=self.school, name="Jane Secretary",
+            role="Secretary", email="jane@hr.test", phone="0700000000")
+
+    def test_dropdown_shows_manual_staff_and_teachers(self):
+        resp = self.client.get(reverse("hr_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode()
+        self.assertIn("Jane Secretary", html)
+        self.assertIn("Teach T. One", html)
+        self.assertIn('name="staff_id"', html)
+
+    def test_teacher_appears_via_auto_staff_sync(self):
+        from results.models import StaffRecord
+        rec = StaffRecord.objects.get(teacher=self.teacher)
+        self.assertEqual(rec.role, "Teacher")
+        self.assertEqual(rec.name, "Teach T. One")
+
+    def test_add_contract_with_manual_staff_provisions_user(self):
+        from results.models import Contract
+        resp = self.client.post(reverse("add_contract"), {
+            "staff_id": self.staff.id,
+            "contract_type": "permanent",
+            "start_date": "2026-01-05",
+            "basic_salary": "45000",
+            "job_title": "Secretary",
+        })
+        self.assertEqual(resp.status_code, 302)
+        contract = Contract.objects.filter(school=self.school).first()
+        self.assertIsNotNone(contract)
+        self.assertEqual(contract.basic_salary, self.Decimal("45000"))
+        self.assertEqual(contract.user.email, "jane@hr.test")
+        self.assertEqual(contract.user.get_full_name(), "Jane Secretary")
+
+    def test_add_contract_with_teacher_uses_teacher_user(self):
+        from results.models import Contract, StaffRecord
+        rec = StaffRecord.objects.get(teacher=self.teacher)
+        resp = self.client.post(reverse("add_contract"), {
+            "staff_id": rec.id,
+            "contract_type": "contract",
+            "start_date": "2026-02-01",
+            "basic_salary": "60000",
+        })
+        self.assertEqual(resp.status_code, 302)
+        contract = Contract.objects.filter(school=self.school).first()
+        self.assertEqual(contract.user_id, self.teacher_user.id)
+
+    def test_add_leave_request_with_manual_staff(self):
+        from results.models import LeaveRequest
+        resp = self.client.post(reverse("add_leave_request"), {
+            "staff_id": self.staff.id,
+            "leave_type": "annual",
+            "start_date": "2026-03-01",
+            "end_date": "2026-03-05",
+            "reason": "Family event",
+        })
+        self.assertEqual(resp.status_code, 302)
+        leave = LeaveRequest.objects.filter(school=self.school).first()
+        self.assertIsNotNone(leave)
+        self.assertEqual(leave.user.email, "jane@hr.test")
+        self.assertEqual(leave.days_count, 5)

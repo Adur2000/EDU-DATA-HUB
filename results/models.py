@@ -2870,6 +2870,55 @@ def sync_teacher_to_staff_record(sender, instance, created, **kwargs):
 # =========================================================
 # STAFF PERMISSIONS (staff + teachers, enforced by admin)
 # =========================================================
+# =========================================================
+# STAFF -> LOGIN USER RESOLUTION (CONTRACTS / LEAVE / PAYROLL)
+# =========================================================
+def resolve_staff_user(staff):
+    """Return the login User behind a StaffRecord.
+
+    Prefers the teacher's linked account, then an existing account matching
+    the staff email, and finally provisions a minimal account (unusable
+    password) so HR features that key off User (contracts, leave, payroll)
+    work for every staff member, including teachers.
+    """
+    import re as _re
+    from django.contrib.auth import get_user_model as _gum
+    User = _gum()
+
+    # 1) Teacher-linked record -> the teacher's login account
+    if staff.teacher_id:
+        teacher = staff.teacher
+        if teacher is not None and teacher.user_id:
+            return teacher.user
+
+    # 2) Existing account matching the staff email
+    if staff.email:
+        match = User.objects.filter(email__iexact=staff.email).first()
+        if match is not None:
+            return match
+
+    # 3) Provision a minimal account (username from email or name)
+    base = (staff.email or staff.name or "").strip()
+    username = _re.sub(r"[^A-Za-z0-9_.]+", "_", base.split("@")[0]).strip("_")[:30]
+    if not username:
+        username = f"staff{staff.pk}"
+    candidate, n = username, 1
+    while User.objects.filter(username=candidate).exists():
+        n += 1
+        candidate = f"{username[:28]}_{n}"
+    parts = (staff.name or "").strip().split(" ", 1)
+    first = parts[0] if parts else ""
+    last = parts[1] if len(parts) > 1 else ""
+    return User.objects.create_user(
+        username=candidate,
+        password=None,
+        email=staff.email or "",
+        first_name=first or "",
+        last_name=last or "",
+        is_staff=True,
+    )
+
+
 class StaffPermission(models.Model):
     """Permissions for a StaffRecord. Teachers are staff automatically, and
     TeacherPermission continues to drive the teacher dashboard sidebar."""

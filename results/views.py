@@ -9976,7 +9976,16 @@ def hr_dashboard(request):
     )
 
     # Staff users — those with a contract or Teacher/SchoolAdmin in this school
-    from .models import User as _User
+    from .models import User as _User, StaffRecord, sync_teachers_to_staff
+
+    # Teachers are staff automatically: keep the registry in sync so the
+    # contract / leave / payroll dropdowns list every staff member.
+    sync_teachers_to_staff(school)
+
+    staff_records = StaffRecord.objects.filter(
+        school=school
+    ).select_related("teacher__user").order_by("name")
+
     staff_users = _User.objects.filter(
         contracts__school=school
     ).distinct() | _User.objects.filter(
@@ -9990,9 +9999,10 @@ def hr_dashboard(request):
         "contracts":          contracts,
         "leave_requests":     leave_requests,
         "payroll_records":    payroll_records,
-        "total_staff":        staff_users.count(),
+        "total_staff":        staff_records.count(),
         "active_contracts":   contracts.filter(is_active=True).count(),
         "pending_leaves":     leave_requests.filter(status="pending").count(),
+        "staff_records":      staff_records,
         "payroll_this_month": payroll_this_month,
         "staff_users":        staff_users,
         "months":             months,
@@ -10004,9 +10014,11 @@ def hr_dashboard(request):
 def add_contract(request):
     if request.method != "POST":
         return redirect("hr_dashboard")
-    from .models import User as _User
+    from .models import StaffRecord, resolve_staff_user
     school = get_school(request.user)
-    user = get_object_or_404(_User, pk=request.POST.get("user_id"))
+    staff_id = request.POST.get("staff_id") or request.POST.get("user_id")
+    staff = get_object_or_404(StaffRecord, pk=staff_id, school=school)
+    user = resolve_staff_user(staff)
     Contract.objects.create(
         user=user,
         school=school,
@@ -10031,10 +10043,12 @@ def add_contract(request):
 def add_leave_request(request):
     if request.method != "POST":
         return redirect("hr_dashboard")
-    from .models import User as _User
+    from .models import StaffRecord, resolve_staff_user
     import datetime
     school = get_school(request.user)
-    user = get_object_or_404(_User, pk=request.POST.get("user_id"))
+    staff_id = request.POST.get("staff_id") or request.POST.get("user_id")
+    staff = get_object_or_404(StaffRecord, pk=staff_id, school=school)
+    user = resolve_staff_user(staff)
     start = datetime.date.fromisoformat(request.POST.get("start_date"))
     end   = datetime.date.fromisoformat(request.POST.get("end_date"))
     days  = max((end - start).days + 1, 1)
@@ -10086,9 +10100,11 @@ def reject_leave(request, pk):
 def generate_payroll(request):
     if request.method != "POST":
         return redirect("hr_dashboard")
-    from .models import User as _User
+    from .models import StaffRecord, resolve_staff_user
     school = get_school(request.user)
-    user   = get_object_or_404(_User, pk=request.POST.get("user_id"))
+    staff_id = request.POST.get("staff_id") or request.POST.get("user_id")
+    staff = get_object_or_404(StaffRecord, pk=staff_id, school=school)
+    user   = resolve_staff_user(staff)
 
     def _f(key):
         try:
