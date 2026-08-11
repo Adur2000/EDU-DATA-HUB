@@ -9749,6 +9749,18 @@ from results.models import Teacher, AuditLog, UserProfile
 User = get_user_model()
 
 
+_ROLE_LABELS = {
+    "ceo": "CEO",
+    "super_admin": "Super Admin",
+    "superadmin": "Super Admin",
+    "admin": "School Admin",
+    "teacher": "Teacher",
+    "student": "Student",
+    "parent": "Parent",
+    "user": "User",
+}
+
+
 @login_required
 @require_perm("can_manage_accounts")
 def account_management(request):
@@ -9762,6 +9774,12 @@ def account_management(request):
     users_qs = User.objects.filter(
         Q(userprofile__school=school) |
         Q(school=school)
+    )
+    # PRIVACY: CEO / super-admin / global users are group-level accounts.
+    # Their details belong in the Control Tower only, never in a school's
+    # Account Management list (they may share a school FK from legacy data).
+    users_qs = users_qs.exclude(is_superuser=True).exclude(
+        role__in=["ceo", "super_admin", "superadmin", "global"]
     ).distinct()
 
     # =========================================================
@@ -9779,14 +9797,18 @@ def account_management(request):
 
         profile = getattr(u, "userprofile", None)
 
+        # Role comes from the User model — that is the field the whole
+        # permission system reads. UserProfile.role is legacy and drifts
+        # (e.g. every profile shows "student"); only fall back to it when
+        # the User role is truly unset.
         role = "User"
-        if profile and profile.role:
-            role = profile.role
-        elif hasattr(u, "role") and u.role:
+        if hasattr(u, "role") and u.role:
             role = u.role
+        elif profile and profile.role:
+            role = profile.role
 
         # ❌ FILTER OUT CE0 / GLOBAL USERS if needed
-        if role.lower() in ["ceo", "superadmin", "global"]:
+        if role.lower() in ["ceo", "super_admin", "superadmin", "global"]:
             continue
 
         # ❌ ONLY USERS WITH SCHOOL
@@ -9800,6 +9822,7 @@ def account_management(request):
             "username": u.username,
             "email": u.email,
             "role": role,
+            "role_label": _ROLE_LABELS.get(role, role.title()),
             "school_name": user_school.name if user_school else "-",
             "last_login": u.last_login,
         })

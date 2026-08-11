@@ -226,7 +226,7 @@ tbody tr:hover{
 
                         <td>
                             <span class="badge {{ user.role|default:'user'|lower }}">
-                                {{ user.role|default:"User" }}
+                                {{ user.role_label|default:user.role|default:"User" }}
                             </span>
                         </td>
 

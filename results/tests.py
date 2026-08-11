@@ -2009,3 +2009,64 @@ class ControlTowerGovernanceTests(TestCase):
         self.assertNotIn("Weekly Attendance Overview", body)
         # The permissions table and rest of the dashboard remain
         self.assertIn("Staff Permissions", body)
+
+
+class AccountManagementPrivacyTests(TestCase):
+    """Account Management is school-scoped and privacy-safe: global CEO /
+    super-admin accounts never appear in a school's list, and roles come
+    from the User model (canonical) instead of stale UserProfile rows."""
+
+    def setUp(self):
+        from .models import UserProfile
+        self.school = School.objects.create(name="Privacy Academy", code="PA")
+        # CEO / superuser whose legacy data points at this school
+        self.ceo = User.objects.create_superuser(
+            username="priv_ceo", email="ceo@p.test", password="x")
+        self.ceo.school = self.school
+        self.ceo.save()
+        UserProfile.objects.update_or_create(
+            user=self.ceo, defaults={"role": "student", "school": self.school})
+        # School admin whose profile.role is stale ("student")
+        self.admin = User.objects.create_user(
+            username="priv_admin", email="admin@p.test", password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        UserProfile.objects.update_or_create(
+            user=self.admin, defaults={"role": "student", "school": self.school})
+        # Ordinary teacher with the same stale profile
+        self.teacher = User.objects.create_user(
+            username="priv_teach", email="t@p.test", password="x", role="teacher")
+        self.teacher.school = self.school
+        self.teacher.save()
+        UserProfile.objects.update_or_create(
+            user=self.teacher, defaults={"role": "student", "school": self.school})
+
+    def test_ceo_superuser_hidden_from_school_account_management(self):
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("account_management"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertNotIn("priv_ceo", body)
+        self.assertNotIn("ceo@p.test", body)
+        self.assertIn("priv_admin", body)
+
+    def test_role_uses_user_model_not_stale_profile(self):
+        self.client.force_login(self.admin)
+        body = self.client.get(reverse("account_management")).content.decode()
+        # Stale profiles say "student"; canonical User.role must win.
+        self.assertIn("School Admin", body)
+        self.assertIn("Teacher", body)
+        self.assertNotIn("badge student", body)
+        # Role labels appear next to the right usernames
+        idx_admin = body.find("priv_admin")
+        idx_teacher = body.find("priv_teach")
+        self.assertLess(idx_admin, body.find("School Admin", idx_admin))
+        self.assertLess(idx_teacher, body.find("Teacher", idx_teacher))
+
+    def test_ceo_still_visible_in_control_tower(self):
+        from .views import _ROLE_LABELS
+        self.assertEqual(_ROLE_LABELS["admin"], "School Admin")
+        self.assertEqual(_ROLE_LABELS["ceo"], "CEO")
+        self.client.force_login(self.ceo)
+        resp = self.client.get(reverse("ceo_dashboard"))
+        self.assertEqual(resp.status_code, 200)
