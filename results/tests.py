@@ -2070,3 +2070,48 @@ class AccountManagementPrivacyTests(TestCase):
         self.client.force_login(self.ceo)
         resp = self.client.get(reverse("ceo_dashboard"))
         self.assertEqual(resp.status_code, 200)
+
+
+class SubscriptionStatusTests(TestCase):
+    """The school admin dashboard shows a live subscription chip: plan type,
+    days remaining and a color status, while expired schools are bounced to
+    the subscription-expired page before they can see the dashboard."""
+
+    def setUp(self):
+        from datetime import timedelta
+        self.school = School.objects.create(name="Sub Status Academy")
+        self.admin = User.objects.create_user(
+            username="sub_admin", email="sub@s.test", password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+
+    def test_dashboard_shows_plan_and_days_left(self):
+        from datetime import date, timedelta
+        sub = self.school.schoolsubscription
+        sub.plan_type = "paid"
+        sub.end_date = date.today() + timedelta(days=45)
+        sub.save()
+        body = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn("Paid Plan", body)
+        self.assertIn("45 days left", body)
+        self.assertIn("sub-ok", body)
+        self.assertIn("Live countdown", body)
+
+    def test_expiring_subscription_shows_warning(self):
+        from datetime import date, timedelta
+        sub = self.school.schoolsubscription
+        sub.end_date = date.today() + timedelta(days=10)
+        sub.save()
+        body = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn("sub-warn", body)
+        self.assertIn("10 days left", body)
+
+    def test_expired_subscription_redirects_away(self):
+        from datetime import date, timedelta
+        sub = self.school.schoolsubscription
+        sub.end_date = date.today() - timedelta(days=1)
+        sub.save()
+        resp = self.client.get(reverse("dashboard"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.url, reverse("subscription_expired"))

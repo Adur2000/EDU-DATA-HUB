@@ -2814,6 +2814,31 @@ def dashboard(request):
 
         school = user.school
 
+        # Live subscription status shown in the dashboard header
+        subscription = getattr(school, "schoolsubscription", None)
+        subscription_info = None
+        if subscription is not None:
+            _days_left = subscription.days_left()
+            if not subscription.is_active or not subscription.is_valid():
+                _status = "danger"
+            elif _days_left <= 7:
+                _status = "danger"
+            elif _days_left <= 30:
+                _status = "warn"
+            else:
+                _status = "ok"
+            subscription_info = {
+                "plan_label": subscription.get_plan_type_display(),
+                "plan_type": subscription.plan_type,
+                "is_active": subscription.is_active,
+                "is_valid": subscription.is_valid(),
+                "days_left": _days_left,
+                "status": _status,
+                "end_date": subscription.end_date,
+                "end_date_iso": subscription.end_date.isoformat()
+                if subscription.end_date else "",
+            }
+
         teachers = Teacher.objects.filter(school=school)
         # =========================================================
         # STAFF PERMISSIONS TABLE (teachers + staff, effective)
@@ -3088,6 +3113,7 @@ def dashboard(request):
             "fee_labels_json": json.dumps(fee_labels),
             "fee_values_json": json.dumps([float(x) for x in fee_values]),
             "overall_avg": overall_avg,
+            "subscription": subscription_info,
         })
 
     # =========================================================

@@ -17,6 +17,84 @@
         <h2>EduData Hub</h2>
     </div>
 
+    <!-- Live subscription status (below the logo, above the menu) -->
+    {% if subscription %}
+    <div class="side-sub side-sub-{{ subscription.status }}" id="subChip"
+         data-end="{{ subscription.end_date_iso }}">
+        <div class="side-sub-plan">💳 {{ subscription.plan_label }}</div>
+        <div class="side-sub-count" id="subCount">
+            {% if subscription.is_valid %}
+            ⏳ {{ subscription.days_left }} day{{ subscription.days_left|pluralize }} left
+            {% else %}
+            ⛔ Subscription expired
+            {% endif %}
+        </div>
+        {% if subscription.end_date %}
+        <div class="side-sub-end">ends {{ subscription.end_date|date:"d M Y" }}</div>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="side-sub side-sub-muted">
+        <div class="side-sub-plan">💳 No subscription set</div>
+    </div>
+    {% endif %}
+
+    <style>
+    /* Live subscription card (sidebar, under the logo) */
+    .side-sub {
+        margin: 2px 12px 12px;
+        padding: 9px 12px;
+        border-radius: 10px;
+        background: #1e293b;
+        border: 1px solid #334155;
+        border-left: 4px solid #16a34a;
+        color: #e2e8f0;
+        font-size: 12px;
+        line-height: 1.4;
+        flex-shrink: 0;
+    }
+    .side-sub-warn { border-left-color: #f59e0b; }
+    .side-sub-danger { border-left-color: #ef4444; }
+    .side-sub-muted { border-left-color: #64748b; opacity: .8; }
+    .side-sub-plan { font-weight: 700; font-size: 13px; color: #fff; }
+    .side-sub-count { margin-top: 3px; font-weight: 600; }
+    .side-sub-end { margin-top: 2px; font-size: 11px; color: #94a3b8; }
+    </style>
+
+    <script>
+    // Live countdown: ticks down every second until the subscription ends
+    (function () {
+        var chip = document.getElementById('subChip');
+        var out = document.getElementById('subCount');
+        if (!chip || !out || !chip.getAttribute('data-end')) return;
+        var end = new Date(chip.getAttribute('data-end') + 'T23:59:59');
+        if (isNaN(end.getTime())) return;
+        function pad(n) { return (n < 10 ? '0' : '') + n; }
+        function tick() {
+            var diff = end.getTime() - Date.now();
+            if (diff <= 0) {
+                out.textContent = '⛔ Subscription expired';
+                chip.className = 'side-sub side-sub-danger';
+                return;
+            }
+            var d = Math.floor(diff / 86400000);
+            var h = Math.floor(diff % 86400000 / 3600000);
+            var m = Math.floor(diff % 3600000 / 60000);
+            var s = Math.floor(diff % 60000 / 1000);
+            var daysTxt = d + ' day' + (d === 1 ? '' : 's');
+            out.textContent = '⏳ ' + daysTxt + ' left · ' + pad(h) + ':' + pad(m) + ':' + pad(s);
+            if (d <= 7 && !chip.className.includes('sub-danger')) {
+                chip.className = 'side-sub side-sub-danger';
+            } else if (d <= 30 && d > 7 && !chip.className.includes('sub-warn')) {
+                chip.className = 'side-sub side-sub-warn';
+            }
+        }
+        tick();
+        setInterval(tick, 1000);
+    })();
+    </script>
+
+
     <!-- MENU (ONLY THIS SCROLLS) -->
     <ul class="sidebar-menu">
 
@@ -241,6 +319,7 @@ function toggleSubmenu(caret) {
         <p style="margin:0; font-size:18px; color:#555;">
             {{ school.name|default:"EDUDATA HUB" }} ADMIN DASHBOARD
         </p>
+
             <!-- Unified Dashboard Buttons -->
             <style>
                 .dashboard-button {
@@ -1703,6 +1782,7 @@ new Chart(document.getElementById('attendanceChart'), {
     .header p {
         font-size: 13px !important;
     }
+
 
     /* Main action buttons wrap nicely */
     .button-group {
