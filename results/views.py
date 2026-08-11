@@ -34,7 +34,9 @@ from .models import (
     SchoolFeatureAccess,
     FeeStructure,
     FeeItem,
-    Invoice)
+    Invoice,
+    SchoolBillingConfig,
+    SubscriptionPlan)
 from collections import Counter
 import io
 from .forms import ElectionForm
@@ -615,6 +617,19 @@ def add_student(request):
                 return redirect("student_list")
 
             # =====================================
+            # PLAN LIMIT ENFORCEMENT (CEO plans)
+            # =====================================
+            from .plans import plan_limit_reached
+
+            if plan_limit_reached(student.school, "students"):
+                messages.error(
+                    request,
+                    "Student limit reached for this school's subscription "
+                    "plan. Ask the CEO to upgrade the plan."
+                )
+                return redirect("student_list")
+
+            # =====================================
             # OPTIONAL CLEANING
             # =====================================
             student.parent_name = student.parent_name or ""
@@ -1127,6 +1142,18 @@ def add_teacher(request):
             return render(request, "results/add_teacher.html", {"form": form})
 
         teacher.school = school
+
+        # PLAN LIMIT ENFORCEMENT (CEO plans)
+        from .plans import plan_limit_reached
+
+        if plan_limit_reached(school, "teachers"):
+            messages.error(
+                request,
+                "Teacher limit reached for this school's subscription plan. "
+                "Ask the CEO to upgrade the plan."
+            )
+            return redirect("teacher_list")
+
         teacher.save()
 
         # Only needed if M2M exists
@@ -2830,7 +2857,7 @@ def dashboard(request):
             else:
                 _status = "ok"
             subscription_info = {
-                "plan_label": subscription.get_plan_type_display(),
+                "plan_label": (subscription.plan.name if subscription.plan else subscription.get_plan_type_display()),
                 "plan_type": subscription.plan_type,
                 "is_active": subscription.is_active,
                 "is_valid": subscription.is_valid(),
@@ -3920,7 +3947,7 @@ def school_admin_dashboard(request):
     exams = Exam.objects.filter(school=school)
 
     # Build weekdays (Monday–Friday of current week)
-    today = datetime.date.today()
+    today = date.today()
     start_of_week = today - datetime.timedelta(days=today.weekday())  # Monday
     week_days = [start_of_week + datetime.timedelta(days=i) for i in range(5)]
 
@@ -6252,86 +6279,340 @@ def delete_message(request, pk):
 
 
 def reports(request):
-    return render(request, 'results/reports.html')
+    """Control Tower Reports & Analytics — executive view across every school.
+
+    KPIs, trends, per-school leaderboard, subscription mix and the report
+    library. CEO/superusers see all schools (with filters); school admins
+    are scoped to their own school only.
+    """
+    from django.db.models.functions import TruncMonth
+    from django.contrib.sessions.models import Session as _Session
+    from .plans import plan_for_school
+
+    user = request.user
+    is_ceo = user.is_superuser or getattr(user, "role", None) in ("ceo", "super_admin")
+
+    if is_ceo:
+        school_filter = request.GET.get("school") or None
+    else:
+        _sc = getattr(user, "school", None)
+        school_filter = str(_sc.id) if _sc else None
+
+    schools_qs = (School.objects.filter(id=school_filter)
+                  if school_filter else School.objects.all()).order_by("name")
+    period = request.GET.get("period", "all")
+
+    def _scoped(qs):
+        return qs.filter(school_id=school_filter) if school_filter else qs
+
+    _today = timezone.now().date()
+    _start = None
+    if period == "year":
+        _start = _today.replace(month=1, day=1)
+    elif period == "month":
+        _start = _today.replace(day=1)
+
+    # ---- Headline KPIs (live) ----
+    total_schools = schools_qs.count()
+    total_students = _scoped(Student.objects.all()).count()
+    total_teachers = _scoped(Teacher.objects.all()).count()
+    total_results = _scoped(Result.objects.all()).count()
+    total_revenue = float(_scoped(Fee.objects.all())
+                          .aggregate(t=Sum("amount"))["t"] or 0)
+    f_fees = _scoped(Fee.objects.all())
+    if _start:
+        f_fees = f_fees.filter(date_paid__date__gte=_start)
+    revenue_period = float(f_fees.aggregate(t=Sum("amount"))["t"] or 0)
+
+    # ---- Attendance ----
+    attendance_qs = Attendance.objects.all()
+    if school_filter:
+        attendance_qs = attendance_qs.filter(student__school_id=school_filter)
+    _pres = attendance_qs.filter(status="Present").count()
+    _abs = attendance_qs.filter(status="Absent").count()
+    _tot_att = _pres + _abs
+    attendance_rate = round((_pres / _tot_att) * 100, 2) if _tot_att else 0
+
+    # ---- Academics ----
+    results_qs = _scoped(Result.objects.all())
+    average_marks = float(results_qs.aggregate(avg=Avg("marks"))["avg"] or 0)
+    _pass_c = results_qs.filter(marks__gte=50).count()
+    _tot_res = results_qs.count()
+    pass_rate = round((_pass_c / _tot_res) * 100, 2) if _tot_res else 0
+
+    # ---- Subscriptions ----
+    subs = _scoped(SchoolSubscription.objects.all())
+    active_subscriptions = subs.filter(is_active=True).count()
+    expired_subscriptions = subs.filter(is_active=False).count()
+
+    # ---- Active users ----
+    _uid_set = set()
+    for _s in _Session.objects.filter(expire_date__gte=timezone.now()):
+        try:
+            _d = _s.get_decoded()
+        except Exception:
+            continue
+        if _d.get("_auth_user_id"):
+            _uid_set.add(_d.get("_auth_user_id"))
+    _active_qs = User.objects.filter(id__in=_uid_set)
+    if school_filter:
+        _active_qs = _active_qs.filter(school_id=school_filter)
+    active_users = _active_qs.count()
+
+    # ---- Trends ----
+    _trend_students = _scoped(Student.objects.all())
+    _trend_fees = _scoped(Fee.objects.all())
+    if _start:
+        _trend_students = _trend_students.filter(created_at__date__gte=_start)
+        _trend_fees = _trend_fees.filter(date_paid__date__gte=_start)
+    student_trend = (_trend_students
+                     .annotate(month=TruncMonth("created_at"))
+                     .values("month").annotate(total=Count("id")).order_by("month"))
+    student_months = [x["month"].strftime("%b %Y") for x in student_trend if x["month"]]
+    student_counts = [x["total"] for x in student_trend]
+    revenue_trend = (_trend_fees
+                     .annotate(month=TruncMonth("date_paid"))
+                     .values("month").annotate(total=Sum("amount")).order_by("month"))
+    revenue_months = [x["month"].strftime("%b %Y") for x in revenue_trend if x["month"]]
+    revenue_values = [float(x["total"] or 0) for x in revenue_trend]
+
+    # ---- Per-school leaderboard ----
+    school_data = []
+    for school in schools_qs:
+        _st = Student.objects.filter(school=school).count()
+        _tch = Teacher.objects.filter(school=school).count()
+        _rev = float(Fee.objects.filter(school=school)
+                     .aggregate(t=Sum("amount"))["t"] or 0)
+        _res = Result.objects.filter(school=school)
+        _res_count = _res.count()
+        _avg = float(_res.aggregate(avg=Avg("marks"))["avg"] or 0)
+        _att = Attendance.objects.filter(student__school=school)
+        _pr = _att.filter(status="Present").count()
+        _ab = _att.filter(status="Absent").count()
+        _plan, _sub = plan_for_school(school)
+        school_data.append({
+            "school": school,
+            "students": _st,
+            "teachers": _tch,
+            "revenue": _rev,
+            "avg_score": round(_avg, 1),
+            "attendance_rate": round((_pr / (_pr + _ab)) * 100, 1) if (_pr + _ab) else 0,
+            "pass_rate": round((_res.filter(marks__gte=50).count() / _res_count) * 100, 1)
+            if _res_count else 0,
+            "plan": _plan.name if _plan else (_sub.plan_type if _sub else "—"),
+            "sub_active": bool(_sub and _sub.is_active and _sub.is_valid()),
+        })
+    school_data.sort(key=lambda x: x["avg_score"], reverse=True)
+    for idx, item in enumerate(school_data, start=1):
+        item["rank"] = idx
+
+    top_school = max(school_data, key=lambda x: x["avg_score"], default=None)
+    weakest_school = min(school_data, key=lambda x: x["avg_score"], default=None)
+    best_attendance = max(school_data, key=lambda x: x["attendance_rate"], default=None)
+    at_risk = [x for x in school_data if x["avg_score"] and x["avg_score"] < 40]
+
+    # ---- Subscription mix ----
+    plan_counts = {}
+    for item in school_data:
+        key = (item["plan"] or "trial").title()
+        plan_counts[key] = plan_counts.get(key, 0) + 1
+
+    return render(request, "results/reports.html", {
+        "is_ceo": is_ceo,
+        "schools": School.objects.all().order_by("name") if is_ceo else schools_qs,
+        "school_filter": school_filter or "",
+        "period": period,
+        "total_schools": total_schools,
+        "total_students": total_students,
+        "total_teachers": total_teachers,
+        "total_results": total_results,
+        "total_revenue": total_revenue,
+        "revenue_period": revenue_period,
+        "attendance_rate": attendance_rate,
+        "average_marks": round(average_marks, 1),
+        "pass_rate": pass_rate,
+        "active_subscriptions": active_subscriptions,
+        "expired_subscriptions": expired_subscriptions,
+        "active_users": active_users,
+        "student_months": student_months,
+        "student_counts": student_counts,
+        "revenue_months": revenue_months,
+        "revenue_values": revenue_values,
+        "school_data": school_data,
+        "plan_counts": plan_counts,
+        "top_school": top_school,
+        "weakest_school": weakest_school,
+        "best_attendance": best_attendance,
+        "at_risk_count": len(at_risk),
+        "chart_labels": [x["school"].name for x in school_data],
+        "chart_att": [x["attendance_rate"] for x in school_data],
+        "chart_pass": [x["pass_rate"] for x in school_data],
+    })
 
 from django.shortcuts import render, redirect
 from .models import SystemSetting, School, SchoolBillingConfig
 
 
 def settings(request):
+    """CEO System Settings — the plan & pricing control center.
+
+    Three pillars:
+      1. Subscription Plans catalog — define tiers (price, billing cycle,
+         capacity, module preset, support level).
+      2. School Plan Assignments — assign a plan to every school; the plan
+         is applied across the whole system (subscription dates, billing,
+         capacity limits, module visibility).
+      3. Global system rules — system name, currency, access control.
+    """
+    if not (request.user.is_superuser
+            or getattr(request.user, "role", None) in ("ceo", "super_admin")):
+        messages.error(request, "CEO access required.")
+        return redirect("dashboard")
+
+    from .plans import (seed_default_plans, apply_plan_to_school,
+                        plan_for_school, MODULE_CHOICES, DEFAULT_PLANS)
+
+    seed_default_plans()
 
     config = SystemSetting.objects.first()
     if not config:
         config = SystemSetting.objects.create()
 
-    schools = School.objects.all()
+    # ============================================================
+    # POST actions
+    # ============================================================
+    if request.method == "POST":
+        action = request.POST.get("action", "")
 
-    school_id = request.GET.get("school")
-    selected_school = None
-    billing = None
+        # ---- Global settings ------------------------------------
+        if action == "save_global":
+            config.system_name = request.POST.get("system_name", config.system_name)
+            config.currency = request.POST.get("currency", config.currency)
+            config.academic_year = request.POST.get("academic_year", config.academic_year)
+            config.term = request.POST.get("term", config.term)
+            config.timezone = request.POST.get("timezone", config.timezone)
+            config.registration_enabled = "registration_enabled" in request.POST
+            config.default_role = request.POST.get("default_role", config.default_role)
+            config.login_attempt_limit = request.POST.get("login_attempt_limit", config.login_attempt_limit)
+            config.max_students_per_school = request.POST.get("max_students_per_school", config.max_students_per_school)
+            config.attendance_threshold = request.POST.get("attendance_threshold", config.attendance_threshold)
+            config.subscription_price = request.POST.get("subscription_price", config.subscription_price)
+            config.trial_days = request.POST.get("trial_days", config.trial_days)
+            config.pdf_enabled = "pdf_enabled" in request.POST
+            config.excel_enabled = "excel_enabled" in request.POST
+            config.save()
+            messages.success(request, "Global settings saved.")
+            return redirect("settings")
 
-    if school_id:
-        selected_school = School.objects.filter(id=school_id).first()
-        if selected_school:
-            billing, _ = SchoolBillingConfig.objects.get_or_create(
-                school=selected_school
-            )
+        # ---- Create / update a plan -----------------------------
+        if action == "save_plan":
+            plan_type = (request.POST.get("plan_type") or "").strip().lower()
+            plan = SubscriptionPlan.objects.filter(plan_type=plan_type).first()
+            if plan is None:
+                plan = SubscriptionPlan(plan_type=plan_type or "custom")
+            plan.name = request.POST.get("name") or plan.name or (plan_type or "Custom").title()
+            plan.description = request.POST.get("description", "") or ""
+            try:
+                plan.price = request.POST.get("price") or 0
+            except Exception:
+                plan.price = 0
+            plan.billing_cycle = request.POST.get("billing_cycle") or "term"
+            try:
+                plan.trial_days = int(request.POST.get("trial_days") or 0)
+            except Exception:
+                plan.trial_days = 0
+            try:
+                plan.max_students = int(request.POST.get("max_students") or 0)
+            except Exception:
+                plan.max_students = 0
+            try:
+                plan.max_teachers = int(request.POST.get("max_teachers") or 0)
+            except Exception:
+                plan.max_teachers = 0
+            plan.support_level = request.POST.get("support_level") or "basic"
+            plan.pdf_enabled = "pdf_enabled" in request.POST
+            plan.excel_enabled = "excel_enabled" in request.POST
+            plan.is_active = "is_active" in request.POST
+            plan.modules = request.POST.getlist("modules") or plan.modules or []
+            plan.sort_order = int(request.POST.get("sort_order") or 0)
+            plan.save()
+            messages.success(request, f"Plan '{plan.name}' saved.")
+            return redirect("settings")
 
-    # =========================
-    # SAVE GLOBAL SETTINGS
-    # =========================
-    if request.method == "POST" and "system_name" in request.POST:
+        # ---- Toggle a plan's availability -----------------------
+        if action == "toggle_plan":
+            plan = SubscriptionPlan.objects.filter(id=request.POST.get("plan_id")).first()
+            if plan:
+                plan.is_active = not plan.is_active
+                plan.save()
+                messages.success(
+                    request,
+                    f"Plan '{plan.name}' {'enabled' if plan.is_active else 'disabled'}.")
+            return redirect("settings")
 
-        config.system_name = request.POST.get("system_name")
-        config.currency = request.POST.get("currency")
-        config.academic_year = request.POST.get("academic_year")
-        config.term = request.POST.get("term")
-        config.timezone = request.POST.get("timezone")
+        # ---- Assign a plan to a school --------------------------
+        if action == "assign_plan":
+            school = School.objects.filter(id=request.POST.get("school_id")).first()
+            plan = SubscriptionPlan.objects.filter(id=request.POST.get("plan_id")).first()
+            if school and plan:
+                apply_plan_to_school(
+                    plan, school,
+                    start_date=request.POST.get("start_date") or None,
+                    end_date=request.POST.get("end_date") or None)
+                messages.success(
+                    request, f"{plan.name} assigned to {school.name} — "
+                             f"capacity, billing and modules updated.")
+            else:
+                messages.error(request, "Could not assign plan: school or plan missing.")
+            return redirect("settings")
 
-        config.registration_enabled = "registration_enabled" in request.POST
-        config.default_role = request.POST.get("default_role")
-        config.login_attempt_limit = request.POST.get("login_attempt_limit")
+        # ---- Suspend / restore a subscription -------------------
+        if action == "set_subscription_status":
+            school = School.objects.filter(id=request.POST.get("school_id")).first()
+            sub = SchoolSubscription.objects.filter(school=school).first()
+            if sub:
+                sub.is_active = request.POST.get("status") == "active"
+                sub.save()
+                messages.success(
+                    request,
+                    f"Subscription for {school.name} "
+                    f"{'reactivated' if sub.is_active else 'suspended'}.")
+            return redirect("settings")
 
-        config.max_students_per_school = request.POST.get("max_students_per_school")
-        config.attendance_threshold = request.POST.get("attendance_threshold")
+    # ============================================================
+    # Context
+    # ============================================================
+    plans = SubscriptionPlan.objects.filter(is_active=True) \
+        .order_by("sort_order", "id")
+    all_plans = SubscriptionPlan.objects.all().order_by("sort_order", "id")
+    schools = School.objects.all().order_by("name")
 
-        config.subscription_price = request.POST.get("subscription_price")
-        config.trial_days = request.POST.get("trial_days")
-
-        config.pdf_enabled = "pdf_enabled" in request.POST
-        config.excel_enabled = "excel_enabled" in request.POST
-
-        config.save()
-        return redirect("settings")
-
-    # =========================
-    # SAVE SCHOOL BILLING
-    # =========================
-    if request.method == "POST" and "subscription_fee" in request.POST:
-
-        school_id = request.POST.get("school_id")
-        school = School.objects.get(id=school_id)
-
-        billing, _ = SchoolBillingConfig.objects.get_or_create(
-            school=school
-        )
-
-        billing.currency = request.POST.get("currency")
-        billing.subscription_fee = request.POST.get("subscription_fee")
-        billing.trial_days = request.POST.get("trial_days")
-        billing.max_students = request.POST.get("max_students")
-        billing.attendance_threshold = request.POST.get("attendance_threshold")
-        billing.is_active = "is_active" in request.POST
-
-        billing.save()
-
-        return redirect(f"/settings/?school={school.id}")
+    today = date.today()
+    school_rows = []
+    for s in schools:
+        sub = SchoolSubscription.objects.filter(school=s) \
+            .select_related("plan").first()
+        plan, _ = plan_for_school(s)
+        billing, _ = SchoolBillingConfig.objects.get_or_create(school=s)
+        school_rows.append({
+            "school": s,
+            "sub": sub,
+            "plan": plan,
+            "billing": billing,
+            "students": Student.objects.filter(school=s).count(),
+            "teachers": Teacher.objects.filter(school=s).count(),
+            "days_left": max((sub.end_date - today).days, 0) if sub and sub.end_date else None,
+            "status": "expired" if (sub and not sub.is_valid()) else
+                      ("active" if sub and sub.is_active else "none"),
+        })
 
     return render(request, "results/settings.html", {
         "config": config,
-        "schools": schools,
-        "billing": billing,
-        "selected_school": selected_school,
+        "plans": plans,
+        "all_plans": all_plans,
+        "school_rows": school_rows,
+        "module_choices": MODULE_CHOICES,
+        "default_plans": DEFAULT_PLANS,
     })
 
 

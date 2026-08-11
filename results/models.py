@@ -1164,6 +1164,65 @@ class Notification(models.Model):
     
 from datetime import date
 
+
+class SubscriptionPlan(models.Model):
+    """The CEO's plan catalog. Each plan bundles a price, billing cycle,
+    capacity limits and the modules the school may use. Assigning a plan to
+    a school creates/updates its SchoolSubscription and enforces the limits
+    across the whole system (student/teacher caps, module visibility)."""
+
+    PLAN_TYPES = [
+        ("trial", "Free Trial"),
+        ("starter", "Starter"),
+        ("growth", "Growth"),
+        ("enterprise", "Enterprise"),
+        ("custom", "Custom"),
+    ]
+    BILLING_CYCLES = [
+        ("monthly", "Monthly"),
+        ("quarterly", "Quarterly"),
+        ("term", "Per Term"),
+        ("yearly", "Yearly"),
+    ]
+    SUPPORT_LEVELS = [
+        ("basic", "Basic Support"),
+        ("priority", "Priority Support"),
+        ("dedicated", "Dedicated Manager"),
+    ]
+
+    name = models.CharField(max_length=120)
+    plan_type = models.CharField(
+        max_length=20, choices=PLAN_TYPES, default="custom", unique=True)
+    description = models.TextField(blank=True, default="")
+    price = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    billing_cycle = models.CharField(
+        max_length=20, choices=BILLING_CYCLES, default="term")
+    trial_days = models.IntegerField(default=14)
+    max_students = models.IntegerField(default=0, help_text="0 = unlimited")
+    max_teachers = models.IntegerField(default=0, help_text="0 = unlimited")
+    support_level = models.CharField(
+        max_length=20, choices=SUPPORT_LEVELS, default="basic")
+    pdf_enabled = models.BooleanField(default=True)
+    excel_enabled = models.BooleanField(default=True)
+    # Enabled module keys (SchoolFeatureAccess field names). Modules not in
+    # this list are switched off for schools on this plan.
+    modules = models.JSONField(default=list)
+    is_active = models.BooleanField(default=True)
+    sort_order = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def students_display(self):
+        return "Unlimited" if not self.max_students else f"{self.max_students:,}"
+
+    @property
+    def teachers_display(self):
+        return "Unlimited" if not self.max_teachers else f"{self.max_teachers:,}"
+
+
 class SchoolSubscription(models.Model):
     PLAN_TYPES = [
         ("trial", "Free Trial"),
@@ -1173,6 +1232,9 @@ class SchoolSubscription(models.Model):
     ]
 
     school = models.OneToOneField("School", on_delete=models.CASCADE)
+    plan = models.ForeignKey(
+        "SubscriptionPlan", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="schools")
     plan_type = models.CharField(max_length=20, choices=PLAN_TYPES, default="trial")
     start_date = models.DateField(default=date.today)
     end_date = models.DateField(null=True, blank=True)

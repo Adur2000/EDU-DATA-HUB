@@ -2220,6 +2220,142 @@ class DataImportOnboardingTests(TestCase):
         self.assertIn("fmt_fees", body)
 
 
+class ExecutiveReportsTests(TestCase):
+    """Control Tower Reports & Analytics shows live cross-school analytics and
+    keeps school admins scoped to their own school."""
+
+    def setUp(self):
+        self.ceo = User.objects.create_superuser(
+            username="rep_ceo", email="rc@c.test", password="x")
+        self.school_a = School.objects.create(name="Report Academy A")
+        self.school_b = School.objects.create(name="Report Academy B")
+        self.client.force_login(self.ceo)
+
+    def test_ceo_sees_executive_analytics(self):
+        resp = self.client.get(reverse("reports"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("School Leaderboard", body)
+        self.assertIn("Revenue Trend", body)
+        self.assertIn("Report Academy A", body)
+        self.assertIn("Report Academy B", body)
+        self.assertIn("Report Library", body)
+
+    def test_school_admin_scoped_to_own_school(self):
+        admin = User.objects.create_user(
+            username="rep_admin", email="ra@s.test", password="x", role="admin")
+        admin.school = self.school_a
+        admin.save()
+        c2 = Client()
+        c2.force_login(admin)
+        resp = c2.get(reverse("reports"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Report Academy A", body)
+        self.assertNotIn("Report Academy B", body)
+        self.assertNotIn("All schools", body)  # no cross-school filter for admins
+
+
+class SubscriptionPlansTests(TestCase):
+    """CEO System Settings: the plan catalog is assigned per school and the
+    plan is applied across the whole system (subscription, billing, capacity
+    limits and module visibility)."""
+
+    def setUp(self):
+        from results.plans import seed_default_plans
+        seed_default_plans()
+        self.ceo = User.objects.create_superuser(
+            username="plans_ceo", email="pc@c.test", password="x")
+        self.school = School.objects.create(name="Plans Academy")
+        self.client.force_login(self.ceo)
+
+    def test_default_plans_seeded_and_page_renders(self):
+        from results.models import SubscriptionPlan
+        self.assertGreaterEqual(
+            SubscriptionPlan.objects.filter(plan_type="enterprise").count(), 1)
+        resp = self.client.get(reverse("settings"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Plan Catalog", body)
+        self.assertIn("Free Trial", body)
+        self.assertIn("School Assignments", body)
+
+    def test_non_ceo_blocked_from_settings(self):
+        admin = User.objects.create_user(
+            username="plans_admin", email="pa@s.test", password="x",
+            role="admin")
+        c2 = Client()
+        c2.force_login(admin)
+        self.assertEqual(c2.get(reverse("settings")).status_code, 302)
+
+    def test_assign_plan_applies_across_system(self):
+        from results.models import (SubscriptionPlan, SchoolSubscription,
+                                    SchoolBillingConfig, SchoolFeatureAccess)
+        from results.plans import apply_plan_to_school
+        plan = SubscriptionPlan.objects.get(plan_type="growth")
+        apply_plan_to_school(plan, self.school,
+                             start_date="2026-01-01", end_date="2026-12-31")
+        sub = SchoolSubscription.objects.get(school=self.school)
+        self.assertEqual(sub.plan, plan)
+        self.assertEqual(sub.plan_type, "paid")
+        self.assertEqual(str(sub.end_date), "2026-12-31")
+        self.assertTrue(sub.is_active)
+        billing = SchoolBillingConfig.objects.get(school=self.school)
+        self.assertEqual(billing.subscription_fee, plan.price)
+        self.assertEqual(billing.max_students, plan.max_students)
+        access = SchoolFeatureAccess.objects.get(school=self.school)
+        # Modules on the plan are ON; modules outside the plan are OFF.
+        self.assertTrue(access.transport)
+        self.assertFalse(access.sports)
+
+    def test_plan_limit_enforcement(self):
+        from results.models import (SubscriptionPlan, SchoolSubscription,
+                                    Student, Teacher)
+        from results.plans import apply_plan_to_school, plan_limit_reached
+        plan = SubscriptionPlan.objects.get(plan_type="starter")  # 500 students / 40 teachers
+        apply_plan_to_school(plan, self.school,
+                             start_date="2026-01-01", end_date="2026-12-31")
+        self.assertFalse(plan_limit_reached(self.school, "students"))
+        for i in range(plan.max_students):
+            Student.objects.create(
+                school=self.school, name=f"Cap {i}", student_id=f"CAP{i}")
+        self.assertTrue(plan_limit_reached(self.school, "students"))
+        for i in range(plan.max_teachers):
+            Teacher.objects.create(
+                school=self.school, full_name=f"T Cap {i}",
+                email=f"cap{i}@t.test")
+        self.assertTrue(plan_limit_reached(self.school, "teachers"))
+
+    def test_add_student_view_blocks_at_limit(self):
+        from results.models import SubscriptionPlan
+        from results.plans import apply_plan_to_school
+        plan = SubscriptionPlan.objects.get(plan_type="trial")  # 200 students
+        apply_plan_to_school(plan, self.school,
+                             start_date="2026-01-01", end_date="2026-12-31")
+        from results.models import Student
+        for i in range(plan.max_students):
+            Student.objects.create(
+                school=self.school, name=f"Fill {i}", student_id=f"FILL{i}")
+        admin = User.objects.create_user(
+            username="plans_admin2", email="pa2@s.test", password="x",
+            role="admin")
+        admin.school = self.school
+        admin.save()
+        from results.models import SchoolClass
+        klass = SchoolClass.objects.create(
+            name="Form 1", school=self.school)
+        c2 = Client()
+        c2.force_login(admin)
+        resp = c2.post(reverse("add_student"), {
+            "name": "Over Limit", "student_class": klass.pk,
+            "gender": "Male", "student_type": "Day Scholar",
+            "parent_name": "P", "parent_phone": "0700000000",
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(Student.objects.filter(
+            school=self.school, name="Over Limit").exists())
+
+
 class CommunicationRecipientsTests(TestCase):
     """Communication & Alerts: Direct Message lists every staff member and
     lets school admins chat with the Control Tower (CEO)."""

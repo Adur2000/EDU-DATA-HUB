@@ -1,238 +1,446 @@
-{% extends "base.html" %}
-{% block content %}
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System Settings — EduData Hub</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<style>
+  .ct-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0;border-bottom:1px solid #1e2a44;padding-bottom:10px;}
+  .ct-tab{padding:9px 18px;border:none;border-radius:9px;background:#15223c;color:#8ea0bd;cursor:pointer;font-weight:600;font-size:13px;}
+  .ct-tab.active,.ct-tab:hover{background:#1d3a5f;color:#fff;}
+  .ct-pane{display:none;} .ct-pane.active{display:block;}
+  .plan-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;}
+  .plan-card{background:linear-gradient(180deg,#15223c,#101a30);border:1px solid #1e2a44;border-radius:14px;padding:18px;position:relative;transition:.2s;}
+  .plan-card:hover{border-color:#2b4a7a;transform:translateY(-2px);}
+  .plan-card .p-name{font-size:16px;font-weight:800;color:#fff;}
+  .plan-card .p-price{font-size:22px;font-weight:800;color:#f5b942;margin:6px 0 2px;}
+  .plan-card .p-cycle{font-size:11px;color:#8ea0bd;}
+  .plan-card .p-desc{font-size:12px;color:#aab8d0;margin:8px 0 10px;min-height:32px;}
+  .plan-card .p-feat{list-style:none;margin:0;padding:0;font-size:12px;color:#c3cfe4;}
+  .plan-card .p-feat li{padding:3px 0;border-bottom:1px dashed #1e2a44;}
+  .plan-card .p-feat li:last-child{border-bottom:none;}
+  .plan-card .p-actions{margin-top:12px;display:flex;gap:8px;}
+  .p-tag{position:absolute;top:12px;right:12px;font-size:10px;padding:3px 8px;border-radius:20px;background:#0f766e;color:#99f6e4;font-weight:700;}
+  .p-tag.off{background:#374151;color:#9ca3af;}
+  .p-tag.default{background:#7c3aed;color:#ddd6fe;}
+  .usage-wrap{margin-top:8px;}
+  .usage-bar{height:7px;background:#1e2a44;border-radius:20px;overflow:hidden;}
+  .usage-bar>i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#22c55e,#4ade80);}
+  .usage-bar>i.warn{background:linear-gradient(90deg,#f59e0b,#fbbf24);}
+  .usage-bar>i.over{background:linear-gradient(90deg,#ef4444,#f87171);}
+  .usage-lbl{display:flex;justify-content:space-between;font-size:11px;color:#8ea0bd;margin-bottom:3px;}
+  .ct-tbl th,.ct-tbl td{padding:10px 12px;border-bottom:1px solid #1e2a44;font-size:13px;text-align:left;vertical-align:middle;}
+  .ct-tbl th{color:#8ea0bd;font-size:11px;text-transform:uppercase;letter-spacing:.5px;}
+  .st-badge{padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;}
+  .st-active{background:#052e16;color:#4ade80;} .st-expired{background:#450a0a;color:#f87171;} .st-none{background:#1f2937;color:#9ca3af;}
+  .mini-input,.mini-select{background:#0f172a;border:1px solid #2b3a5c;color:#e2e8f0;border-radius:8px;padding:8px 10px;font-size:13px;width:100%;box-sizing:border-box;}
+  .f-row{margin-bottom:12px;}
+  .f-row label{display:block;font-size:11px;color:#8ea0bd;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px;}
+  .mod-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-height:180px;overflow:auto;}
+  .mod-grid label{display:flex;gap:6px;align-items:center;font-size:12px;color:#c3cfe4;background:#0f172a;border:1px solid #1e2a44;border-radius:6px;padding:5px 8px;}
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(2,6,17,.75);z-index:1000;align-items:center;justify-content:center;padding:16px;}
+  .modal-overlay.open{display:flex;}
+  .modal-box{background:#101a30;border:1px solid #2b3a5c;border-radius:14px;padding:22px;width:100%;max-width:560px;max-height:90vh;overflow:auto;}
+  .modal-title{font-size:16px;font-weight:800;color:#fff;margin-bottom:14px;}
+  .ct-kpi{padding:14px;}
+  .plan-compare{font-size:12px;}
+  @media(max-width:640px){.mod-grid{grid-template-columns:repeat(2,1fr);} .ct-tbl-wrap{overflow-x:auto;}}
+</style>
+</head>
+<body class="ct-body">
 
-<div class="container-fluid mt-3">
-
-    <!-- HEADER -->
-    <div class="ceo-header">
-        <h4>⚙️ System Settings Control Panel</h4>
-        <p>Configure global system rules + school billing</p>
-    </div>
-
-    <form method="POST">
-        {% csrf_token %}
-
-        <div class="settings-grid mt-3">
-
-            <!-- ================= GLOBAL SETTINGS ================= -->
-            <div class="section-card">
-                <h5>🏷 General Settings</h5>
-
-                <input name="system_name"
-                       value="{{ config.system_name|default:'' }}"
-                       class="form-control mb-2"
-                       placeholder="System Name">
-
-                <input name="currency"
-                       value="{{ config.currency|default:'' }}"
-                       class="form-control mb-2"
-                       placeholder="Default Currency (KES)">
-
-                <input name="academic_year"
-                       value="{{ config.academic_year|default:'' }}"
-                       class="form-control mb-2"
-                       placeholder="Academic Year">
-
-                <input name="term"
-                       value="{{ config.term|default:'' }}"
-                       class="form-control mb-2"
-                       placeholder="Term">
-
-                <input name="timezone"
-                       value="{{ config.timezone|default:'Africa/Nairobi' }}"
-                       class="form-control"
-                       placeholder="Timezone">
-            </div>
-
-            <!-- ================= ACCESS CONTROL ================= -->
-            <div class="section-card">
-                <h5>👥 Access Control</h5>
-
-                <label class="d-block mb-2">
-                    <input type="checkbox" name="registration_enabled"
-                           {% if config.registration_enabled %}checked{% endif %}>
-                    Enable Registration
-                </label>
-
-                <input name="default_role"
-                       value="{{ config.default_role|default:'' }}"
-                       class="form-control mb-2"
-                       placeholder="Default Role">
-
-                <input name="login_attempt_limit"
-                       value="{{ config.login_attempt_limit|default:5 }}"
-                       class="form-control"
-                       placeholder="Login Attempt Limit">
-            </div>
-
-            <!-- ================= SCHOOL RULES ================= -->
-            <div class="section-card">
-                <h5>🏫 School Rules</h5>
-
-                <input name="max_students_per_school"
-                       value="{{ config.max_students_per_school|default:0 }}"
-                       class="form-control mb-2"
-                       placeholder="Max Students Per School">
-
-                <input name="attendance_threshold"
-                       value="{{ config.attendance_threshold|default:75 }}"
-                       class="form-control"
-                       placeholder="Attendance Threshold %">
-            </div>
-
-            <!-- ================= FINANCE (GLOBAL DEFAULTS) ================= -->
-            <div class="section-card">
-                <h5>💰 Global Finance Defaults</h5>
-
-                <input name="subscription_price"
-                       value="{{ config.subscription_price|default:0 }}"
-                       class="form-control mb-2"
-                       placeholder="Default Subscription Price">
-
-                <input name="trial_days"
-                       value="{{ config.trial_days|default:14 }}"
-                       class="form-control"
-                       placeholder="Default Trial Days">
-            </div>
-
-            <!-- ================= REPORTING ================= -->
-            <div class="section-card">
-                <h5>📊 Reporting</h5>
-
-                <label class="d-block mb-2">
-                    <input type="checkbox" name="pdf_enabled"
-                           {% if config.pdf_enabled %}checked{% endif %}>
-                    Enable PDF Reports
-                </label>
-
-                <label class="d-block mb-2">
-                    <input type="checkbox" name="excel_enabled"
-                           {% if config.excel_enabled %}checked{% endif %}>
-                    Enable Excel Export
-                </label>
-            </div>
-
+<!-- ================= SIDEBAR ================= -->
+<aside class="ct-sidebar">
+    <div class="ct-brand">
+        <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+        <div>
+            <h2>EduData Hub</h2>
+            <small>Control Tower</small>
         </div>
-
-        <!-- SAVE GLOBAL SETTINGS -->
-        <button type="submit" class="btn btn-success mt-3">
-            💾 Save Global Settings
-        </button>
-    </form>
-
-    <!-- ================= SCHOOL BILLING SECTION ================= -->
-    <hr>
-
-    <div class="ceo-header mt-4">
-        <h4>🏫 School Billing Configuration</h4>
-        <p>Set subscription fees per school</p>
     </div>
+    <div class="ct-nav-label">Command Center</div>
+    <nav class="ct-nav">
+        <a href="{% url 'ceo_dashboard' %}"><span class="ic">🌍</span><span>Control Tower</span></a>
+        <a href="{% url 'ceo_school_control' %}"><span class="ic">🛡️</span><span>School Governance</span></a>
+        <a href="{% url 'schools' %}"><span class="ic">🏫</span><span>Schools</span></a>
+        <a href="{% url 'finance' %}"><span class="ic">💰</span><span>Finance</span></a>
+        <a href="{% url 'reports' %}"><span class="ic">📈</span><span>Reports &amp; Analytics</span></a>
+        <a href="{% url 'module_communication:ceo_dashboard' %}"><span class="ic">💬</span><span>Communication</span></a>
+        <a href="{% url 'activity_log' %}"><span class="ic">📜</span><span>Activity Log</span></a>
+        <a href="{% url 'settings' %}" class="active"><span class="ic">⚙️</span><span>System Settings</span></a>
+    </nav>
+    <div class="ct-nav-label">Quick Actions</div>
+    <nav class="ct-nav">
+        <a href="{% url 'add_school' %}"><span class="ic">➕</span><span>Add School</span></a>
+        <a href="{% url 'add_user' %}"><span class="ic">👤</span><span>Add User</span></a>
+        <a href="{% url 'ceo_pdf_report' %}"><span class="ic">📄</span><span>Executive Report</span></a>
+    </nav>
+</aside>
 
-    <!-- SCHOOL SELECTOR -->
-    <div class="section-card mt-3">
-
-        <form method="get">
-            <label>Select School</label>
-            <select name="school" class="form-control" onchange="this.form.submit()">
-                <option value="">-- Choose School --</option>
-                {% for s in schools %}
-                    <option value="{{ s.id }}"
-                        {% if selected_school and selected_school.id == s.id %}selected{% endif %}>
-                        {{ s.name }}
-                    </option>
-                {% endfor %}
-            </select>
-        </form>
-
-    </div>
-
-    {% if billing %}
-
-    <form method="post">
-        {% csrf_token %}
-
-        <input type="hidden" name="school_id" value="{{ selected_school.id }}">
-
-        <div class="section-card mt-3">
-            <h5>💰 Billing for {{ selected_school.name }}</h5>
-
-            <input name="currency"
-                   value="{{ billing.currency }}"
-                   class="form-control mb-2"
-                   placeholder="Currency">
-
-            <input name="subscription_fee"
-                   value="{{ billing.subscription_fee }}"
-                   class="form-control mb-2"
-                   placeholder="Subscription Fee">
-
-            <input name="trial_days"
-                   value="{{ billing.trial_days }}"
-                   class="form-control mb-2"
-                   placeholder="Trial Days">
-
-            <input name="max_students"
-                   value="{{ billing.max_students }}"
-                   class="form-control mb-2"
-                   placeholder="Max Students">
-
-            <input name="attendance_threshold"
-                   value="{{ billing.attendance_threshold }}"
-                   class="form-control mb-2"
-                   placeholder="Attendance Threshold">
-
-            <label class="d-block">
-                <input type="checkbox" name="is_active"
-                       {% if billing.is_active %}checked{% endif %}>
-                Active Subscription
-            </label>
-
-            <button type="submit" class="btn btn-primary mt-2">
-                💾 Save School Billing
-            </button>
+<!-- ================= MAIN ================= -->
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>⚙️ System Settings</h1>
+            <p class="sub">Plans &amp; pricing control center — every plan is applied across the whole system</p>
         </div>
-
-    </form>
-
-    {% else %}
-
-    <div class="alert alert-info mt-3">
-        Select a school to configure billing settings
+        <div class="ct-tools">
+            <span class="ct-live">LIVE</span>
+            <a class="ct-btn gold" href="{% url 'ceo_dashboard' %}">← Control Tower</a>
+        </div>
     </div>
 
+    {% if messages %}
+        {% for m in messages %}
+        <div class="ct-msg {{ m.tags }}">{{ m }}</div>
+        {% endfor %}
     {% endif %}
 
+    <!-- KPIs -->
+    <div class="ct-kpi-grid">
+        <div class="ct-kpi"><div class="k-label">Active Plans</div><div class="k-value">{{ plans|length }}</div></div>
+        <div class="ct-kpi green"><div class="k-label">Schools on a Plan</div><div class="k-value">{{ school_rows|length }}</div></div>
+        <div class="ct-kpi gold"><div class="k-label">Schools with Live Sub</div><div class="k-value">{{ school_rows|length }}</div></div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="ct-tabs">
+        <button class="ct-tab active" onclick="stTab('plans',this)">💳 Subscription Plans</button>
+        <button class="ct-tab" onclick="stTab('schools',this)">🏫 School Assignments</button>
+        <button class="ct-tab" onclick="stTab('global',this)">⚙️ Global System Rules</button>
+    </div>
+
+    <!-- ════════════════ TAB: PLANS ════════════════ -->
+    <div class="ct-pane active" id="pane-plans">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+            <div>
+                <h3 style="margin:0;color:#fff;">💳 Plan Catalog</h3>
+                <p class="p-sub" style="margin:2px 0 0;">Tiers you sell to schools — capacity, modules and support are enforced once assigned.</p>
+            </div>
+            <button class="ct-btn gold" onclick="openModal('planModal')">➕ Add Plan</button>
+        </div>
+
+        <div class="plan-grid">
+            {% for p in all_plans %}
+            <div class="plan-card">
+                {% if not p.is_active %}<span class="p-tag off">DISABLED</span>
+                {% elif p.plan_type == 'trial' %}<span class="p-tag default">TRIAL</span>
+                {% elif p.plan_type == 'enterprise' %}<span class="p-tag">FLAGSHIP</span>{% endif %}
+                <div class="p-name">{{ p.name }}</div>
+                <div class="p-price"><small>KES</small> {{ p.price|floatformat:0 }}</div>
+                <div class="p-cycle">per {{ p.get_billing_cycle_display|lower }}</div>
+                <div class="p-desc">{{ p.description|default:"—" }}</div>
+                <ul class="p-feat">
+                    <li>👨‍🎓 <b>{{ p.students_display }}</b> students</li>
+                    <li>👩‍🏫 <b>{{ p.teachers_display }}</b> teachers</li>
+                    <li>🧩 <b>{{ p.modules|length }}</b> modules</li>
+                    <li>📄 PDF {{ p.pdf_enabled|yesno:"✓,✗" }} · Excel {{ p.excel_enabled|yesno:"✓,✗" }}</li>
+                    <li>🛟 {{ p.get_support_level_display }}</li>
+                </ul>
+                <div class="p-actions">
+                    <button class="ct-btn" onclick="openPlanEdit({{ p.id }})">✏️ Edit</button>
+                    <form method="post" style="margin:0;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="toggle_plan">
+                        <input type="hidden" name="plan_id" value="{{ p.id }}">
+                        <button type="submit" class="ct-btn ghost">{{ p.is_active|yesno:"Disable,Enable" }}</button>
+                    </form>
+                </div>
+            </div>
+            {% empty %}
+            <div class="empty-state"><div class="big">💳</div><h3>No plans yet</h3><p>Add your first subscription plan above.</p></div>
+            {% endfor %}
+        </div>
+
+        <!-- Compare strip -->
+        {% if all_plans|length > 1 %}
+        <div class="ct-panel" style="margin-top:18px;">
+            <h3>📊 Plan Comparison</h3>
+            <div class="ct-tbl-wrap plan-compare">
+                <table class="ct-table ct-tbl">
+                    <thead><tr><th>Feature</th>{% for p in all_plans %}<th>{{ p.name }}</th>{% endfor %}</tr></thead>
+                    <tbody>
+                        <tr><td>Price (KES)</td>{% for p in all_plans %}<td>{{ p.price|floatformat:0 }}</td>{% endfor %}</tr>
+                        <tr><td>Billing cycle</td>{% for p in all_plans %}<td>{{ p.get_billing_cycle_display }}</td>{% endfor %}</tr>
+                        <tr><td>Students</td>{% for p in all_plans %}<td>{{ p.students_display }}</td>{% endfor %}</tr>
+                        <tr><td>Teachers</td>{% for p in all_plans %}<td>{{ p.teachers_display }}</td>{% endfor %}</tr>
+                        <tr><td>Modules</td>{% for p in all_plans %}<td>{{ p.modules|length }}</td>{% endfor %}</tr>
+                        <tr><td>Support</td>{% for p in all_plans %}<td>{{ p.get_support_level_display }}</td>{% endfor %}</tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- ════════════════ TAB: SCHOOL ASSIGNMENTS ════════════════ -->
+    <div class="ct-pane" id="pane-schools">
+        <div class="ct-panel">
+            <h3>🏫 School Plan Assignments</h3>
+            <p class="p-sub">Assign a plan and it is applied instantly: subscription dates, billing, student/teacher caps and module visibility.</p>
+            <div class="ct-tbl-wrap">
+                <table class="ct-table ct-tbl">
+                    <thead>
+                        <tr>
+                            <th>School</th><th>Plan</th><th>Students</th><th>Teachers</th>
+                            <th>Fee (KES)</th><th>Expiry</th><th>Status</th><th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in school_rows %}
+                        <tr>
+                            <td><b style="color:#fff;">{{ row.school.name }}</b><br><small style="color:#8ea0bd;">{{ row.school.code|default:"—" }}</small></td>
+                            <td>
+                                {% if row.plan %}<span class="ct-badge" style="background:#1d3a5f;color:#c7d6f0;">{{ row.plan.name }}</span>
+                                {% else %}<span class="ct-badge" style="background:#1f2937;color:#9ca3af;">No plan</span>{% endif %}
+                            </td>
+                            <td>
+                                <div class="usage-wrap">
+                                    <div class="usage-lbl"><span>{{ row.students }} / {{ row.plan.students_display|default:"∞" }}</span></div>
+                                    <div class="usage-bar">
+                                        {% if row.plan and row.plan.max_students %}
+                                        <i class="{% if row.students >= row.plan.max_students %}over{% endif %}"
+                                           style="width:{% widthratio row.students row.plan.max_students 100 %}%"></i>
+                                        {% else %}<i style="width:100%;background:#1e3a8a;"></i>{% endif %}
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="usage-wrap">
+                                    <div class="usage-lbl"><span>{{ row.teachers }} / {{ row.plan.teachers_display|default:"∞" }}</span></div>
+                                    <div class="usage-bar">
+                                        {% if row.plan and row.plan.max_teachers %}
+                                        <i style="width:{% widthratio row.teachers row.plan.max_teachers 100 %}%"></i>
+                                        {% else %}<i style="width:100%;background:#1e3a8a;"></i>{% endif %}
+                                    </div>
+                                </div>
+                            </td>
+                            <td>{{ row.billing.subscription_fee|floatformat:0|default:"0" }}</td>
+                            <td>{% if row.sub and row.sub.end_date %}{{ row.sub.end_date|date:"d M Y" }}{% else %}—{% endif %}</td>
+                            <td>
+                                {% if row.status == 'active' %}<span class="st-badge st-active">● Active</span>
+                                {% elif row.status == 'expired' %}<span class="st-badge st-expired">● Expired</span>
+                                {% else %}<span class="st-badge st-none">No subscription</span>{% endif %}
+                            </td>
+                            <td>
+                                <button class="ct-btn" onclick="openAssign({{ row.school.id }}, '{{ row.school.name|escapejs }}')">Assign Plan</button>
+                                {% if row.sub %}
+                                <form method="post" style="display:inline;margin-left:4px;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="set_subscription_status">
+                                    <input type="hidden" name="school_id" value="{{ row.school.id }}">
+                                    <input type="hidden" name="status" value="{% if row.sub.is_active %}suspended{% else %}active{% endif %}">
+                                    <button type="submit" class="ct-btn ghost">{{ row.sub.is_active|yesno:"Suspend,Reactivate" }}</button>
+                                </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="8" style="text-align:center;color:#8ea0bd;">No schools yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ════════════════ TAB: GLOBAL ════════════════ -->
+    <div class="ct-pane" id="pane-global">
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="save_global">
+            <div class="ct-chart-grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));">
+                <div class="ct-panel">
+                    <h3>🏷️ General</h3>
+                    <div class="f-row"><label>System Name</label><input name="system_name" class="mini-input" value="{{ config.system_name|default:'' }}"></div>
+                    <div class="f-row"><label>Currency</label><input name="currency" class="mini-input" value="{{ config.currency|default:'KES' }}"></div>
+                    <div class="f-row"><label>Academic Year</label><input name="academic_year" class="mini-input" value="{{ config.academic_year|default:'' }}"></div>
+                    <div class="f-row"><label>Term</label><input name="term" class="mini-input" value="{{ config.term|default:'' }}"></div>
+                    <div class="f-row"><label>Timezone</label><input name="timezone" class="mini-input" value="{{ config.timezone|default:'Africa/Nairobi' }}"></div>
+                </div>
+                <div class="ct-panel">
+                    <h3>👥 Access Control</h3>
+                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:10px;">
+                        <input type="checkbox" name="registration_enabled" {% if config.registration_enabled %}checked{% endif %}> Enable Registration
+                    </label>
+                    <div class="f-row"><label>Default Role</label><input name="default_role" class="mini-input" value="{{ config.default_role|default:'Student' }}"></div>
+                    <div class="f-row"><label>Login Attempt Limit</label><input name="login_attempt_limit" class="mini-input" value="{{ config.login_attempt_limit|default:5 }}"></div>
+                    <div class="f-row"><label>Max Students per School (fallback)</label><input name="max_students_per_school" class="mini-input" value="{{ config.max_students_per_school|default:0 }}"></div>
+                </div>
+                <div class="ct-panel">
+                    <h3>📊 Rules &amp; Reporting</h3>
+                    <div class="f-row"><label>Attendance Threshold %</label><input name="attendance_threshold" class="mini-input" value="{{ config.attendance_threshold|default:75 }}"></div>
+                    <div class="f-row"><label>Trial Days</label><input name="trial_days" class="mini-input" value="{{ config.trial_days|default:14 }}"></div>
+                    <div class="f-row"><label>Default Subscription Price (KES)</label><input name="subscription_price" class="mini-input" value="{{ config.subscription_price|default:0 }}"></div>
+                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:8px;">
+                        <input type="checkbox" name="pdf_enabled" {% if config.pdf_enabled %}checked{% endif %}> Enable PDF Reports
+                    </label>
+                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;">
+                        <input type="checkbox" name="excel_enabled" {% if config.excel_enabled %}checked{% endif %}> Enable Excel Export
+                    </label>
+                </div>
+            </div>
+            <button type="submit" class="ct-btn gold" style="margin-top:14px;">💾 Save Global Settings</button>
+        </form>
+    </div>
+
+</main>
+
+<!-- ════════════════ MODAL: ADD PLAN ════════════════ -->
+<div class="modal-overlay" id="planModal">
+  <div class="modal-box">
+    <div class="modal-title">➕ Create Subscription Plan</div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_plan">
+      <div class="f-row"><label>Plan Type (key)</label>
+        <select name="plan_type" class="mini-select">
+          <option value="">-- custom --</option>
+          <option value="trial">trial</option><option value="starter">starter</option>
+          <option value="growth">growth</option><option value="enterprise">enterprise</option>
+          <option value="custom">custom</option>
+        </select>
+      </div>
+      <div class="f-row"><label>Plan Name *</label><input name="name" class="mini-input" required></div>
+      <div class="f-row"><label>Description</label><textarea name="description" class="mini-input" rows="2"></textarea></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="f-row"><label>Price (KES)</label><input name="price" class="mini-input" value="0"></div>
+        <div class="f-row"><label>Billing Cycle</label>
+          <select name="billing_cycle" class="mini-select">
+            <option value="monthly">Monthly</option><option value="quarterly">Quarterly</option>
+            <option value="term" selected>Per Term</option><option value="yearly">Yearly</option>
+          </select>
+        </div>
+        <div class="f-row"><label>Max Students (0 = unlimited)</label><input name="max_students" class="mini-input" value="0"></div>
+        <div class="f-row"><label>Max Teachers (0 = unlimited)</label><input name="max_teachers" class="mini-input" value="0"></div>
+        <div class="f-row"><label>Trial Days</label><input name="trial_days" class="mini-input" value="0"></div>
+        <div class="f-row"><label>Support Level</label>
+          <select name="support_level" class="mini-select">
+            <option value="basic">Basic</option><option value="priority">Priority</option><option value="dedicated">Dedicated</option>
+          </select>
+        </div>
+      </div>
+      <div class="f-row">
+        <label>Modules included (schools on this plan can only see these)</label>
+        <div class="mod-grid">
+          {% for key, label in module_choices %}
+          <label><input type="checkbox" name="modules" value="{{ key }}"> {{ label }}</label>
+          {% endfor %}
+        </div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:8px;">
+        <input type="checkbox" name="pdf_enabled" checked> PDF Reports
+      </label>
+      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:14px;">
+        <input type="checkbox" name="excel_enabled" checked> Excel Export
+      </label>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="ct-btn ghost" onclick="closeModal('planModal')">Cancel</button>
+        <button type="submit" class="ct-btn gold">Save Plan</button>
+      </div>
+    </form>
+  </div>
 </div>
 
-<style>
+<!-- ════════════════ MODAL: EDIT PLAN ════════════════ -->
+{% for p in all_plans %}
+<div class="modal-overlay" id="planEdit-{{ p.id }}">
+  <div class="modal-box">
+    <div class="modal-title">✏️ Edit {{ p.name }}</div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_plan">
+      <input type="hidden" name="plan_type" value="{{ p.plan_type }}">
+      <div class="f-row"><label>Plan Name *</label><input name="name" class="mini-input" value="{{ p.name }}" required></div>
+      <div class="f-row"><label>Description</label><textarea name="description" class="mini-input" rows="2">{{ p.description }}</textarea></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="f-row"><label>Price (KES)</label><input name="price" class="mini-input" value="{{ p.price }}"></div>
+        <div class="f-row"><label>Billing Cycle</label>
+          <select name="billing_cycle" class="mini-select">
+            {% for value, label in p.BILLING_CYCLES %}<option value="{{ value }}" {% if p.billing_cycle == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="f-row"><label>Max Students</label><input name="max_students" class="mini-input" value="{{ p.max_students }}"></div>
+        <div class="f-row"><label>Max Teachers</label><input name="max_teachers" class="mini-input" value="{{ p.max_teachers }}"></div>
+        <div class="f-row"><label>Trial Days</label><input name="trial_days" class="mini-input" value="{{ p.trial_days }}"></div>
+        <div class="f-row"><label>Support Level</label>
+          <select name="support_level" class="mini-select">
+            {% for value, label in p.SUPPORT_LEVELS %}<option value="{{ value }}" {% if p.support_level == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="f-row">
+        <label>Modules included</label>
+        <div class="mod-grid">
+          {% for key, label in module_choices %}
+          <label><input type="checkbox" name="modules" value="{{ key }}" {% if key in p.modules %}checked{% endif %}> {{ label }}</label>
+          {% endfor %}
+        </div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:8px;">
+        <input type="checkbox" name="pdf_enabled" {% if p.pdf_enabled %}checked{% endif %}> PDF Reports
+      </label>
+      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:8px;">
+        <input type="checkbox" name="excel_enabled" {% if p.excel_enabled %}checked{% endif %}> Excel Export
+      </label>
+      <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:14px;">
+        <input type="checkbox" name="is_active" {% if p.is_active %}checked{% endif %}> Plan Enabled
+      </label>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="ct-btn ghost" onclick="closeModal('planEdit-{{ p.id }}')">Cancel</button>
+        <button type="submit" class="ct-btn gold">Save Plan</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endfor %}
 
-.ceo-header{
-    background:linear-gradient(135deg,#185a9d,#43cea2);
-    color:white;
-    padding:15px;
-    border-radius:12px;
-    margin-bottom:10px;
+<!-- ════════════════ MODAL: ASSIGN PLAN ════════════════ -->
+<div class="modal-overlay" id="assignModal">
+  <div class="modal-box">
+    <div class="modal-title">📋 Assign Plan to <span id="assignSchoolName"></span></div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="assign_plan">
+      <input type="hidden" name="school_id" id="assignSchoolId" value="">
+      <div class="f-row"><label>Plan *</label>
+        <select name="plan_id" class="mini-select" required>
+          {% for p in plans %}<option value="{{ p.id }}">{{ p.name }} — KES {{ p.price|floatformat:0 }} / {{ p.get_billing_cycle_display|lower }} ({{ p.students_display }} students)</option>{% endfor %}
+        </select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="f-row"><label>Start Date</label><input type="date" name="start_date" class="mini-input" value="{% now 'Y-m-d' %}"></div>
+        <div class="f-row"><label>End Date (optional)</label><input type="date" name="end_date" class="mini-input"></div>
+      </div>
+      <p style="font-size:12px;color:#8ea0bd;">Leave end date empty to auto-calculate from the plan's billing cycle. Assigning applies capacity limits and module visibility to this school immediately.</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="ct-btn ghost" onclick="closeModal('assignModal')">Cancel</button>
+        <button type="submit" class="ct-btn gold">Assign Plan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function stTab(name, btn){
+  document.querySelectorAll('.ct-tab').forEach(function(t){t.classList.remove('active');});
+  document.querySelectorAll('.ct-pane').forEach(function(p){p.classList.remove('active');});
+  btn.classList.add('active');
+  document.getElementById('pane-' + name).classList.add('active');
 }
-
-.settings-grid{
-    display:grid;
-    grid-template-columns:repeat(2,1fr);
-    gap:15px;
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+function openPlanEdit(id){ document.getElementById('planEdit-' + id).classList.add('open'); }
+function openAssign(id, name){
+  document.getElementById('assignSchoolId').value = id;
+  document.getElementById('assignSchoolName').textContent = name;
+  document.getElementById('assignModal').classList.add('open');
 }
-
-.section-card{
-    background:#fff;
-    padding:15px;
-    border-radius:12px;
-    box-shadow:0 2px 8px rgba(0,0,0,0.08);
-}
-
-@media(max-width:768px){
-    .settings-grid{
-        grid-template-columns:1fr;
-    }
-}
-
-</style>
-
-{% endblock %}
+document.querySelectorAll('.modal-overlay').forEach(function(o){
+  o.addEventListener('click', function(e){ if(e.target === o) o.classList.remove('open'); });
+});
+</script>
+</body>
+</html>
