@@ -29,11 +29,206 @@ def get_school(request):
     return getattr(request.user, "school", None)
 
 
+# ─── RECIPIENTS (school users + staff + Control Tower) ──────────────────────
+
+_ROLE_LABELS = {
+    "ceo": "CEO",
+    "super_admin": "Super Admin",
+    "admin": "School Admin",
+    "teacher": "Teacher",
+    "student": "Student",
+    "parent": "Parent",
+}
+
+
+def _find_ceo():
+    """The Control Tower account: the first superuser in the system."""
+    return User.objects.filter(is_superuser=True).order_by("id").first()
+
+
+def _display_name(u):
+    return (u.get_full_name() or u.username) if u else "—"
+
+
+def _resolve_recipient_user(target, requester):
+    """Turn a dropdown value ('ceo' | 'u:<pk>' | 's:<pk>' | bare pk) into a
+    User. Staff members without a login account yet are provisioned one here
+    (same helper the HR module uses) so every recipient is reachable."""
+    from results.models import StaffRecord, resolve_staff_user
+    if target == "ceo":
+        return _find_ceo()
+    if target.startswith("u:"):
+        return User.objects.filter(pk=target[2:]).first()
+    if target.startswith("s:"):
+        staff = StaffRecord.objects.filter(pk=target[2:]).first()
+        return resolve_staff_user(staff) if staff else None
+    return User.objects.filter(pk=target).first()
+
+
+def _recipients(user, school):
+    """Deduplicated chat recipients for the Direct/Group pickers.
+
+    - Control Tower (CEO) first, when the user is not the CEO.
+    - School users (admins, teachers, students with accounts).
+    - Staff members (teachers + manual staff). Staff who already have a
+      login account are shown as users; the rest are listed as 's:<pk>' so
+      an account is only provisioned when a chat actually starts.
+    """
+    from results.models import StaffRecord
+    seen = set()
+    out = []
+
+    ceo = _find_ceo()
+    if ceo is not None and ceo.pk != user.pk:
+        out.append({
+            "value": "ceo",
+            "label": f"{ceo.get_full_name() or ceo.username} — Control Tower",
+            "role": "CEO",
+            "school": "",
+            "group": "control",
+        })
+        seen.add(ceo.pk)
+
+    if school:
+        user_qs = User.objects.filter(school=school).exclude(pk=user.pk)
+    else:
+        user_qs = User.objects.exclude(pk=user.pk)
+
+    for u in user_qs.order_by("first_name", "username"):
+        if u.pk in seen:
+            continue
+        seen.add(u.pk)
+        role = _ROLE_LABELS.get(getattr(u, "role", "") or "",
+                               (u.role or "User").title())
+        out.append({
+            "value": f"u:{u.pk}",
+            "label": u.get_full_name() or u.username,
+            "role": role,
+            "school": u.school.name if getattr(u, "school_id", None) else "",
+            "group": "users",
+        })
+
+    staff_qs = StaffRecord.objects.select_related(
+        "teacher", "teacher__user").order_by("name")
+    if school:
+        staff_qs = staff_qs.filter(school=school)
+
+    for rec in staff_qs:
+        linked = None
+        if rec.teacher_id and rec.teacher.user_id:
+            linked = rec.teacher.user
+        elif rec.email:
+            linked = User.objects.filter(email__iexact=rec.email).first()
+        if linked is not None:
+            if linked.pk in seen:
+                continue
+            seen.add(linked.pk)
+            out.append({
+                "value": f"u:{linked.pk}",
+                "label": rec.name,
+                "role": rec.role,
+                "school": rec.school.name if getattr(rec, "school_id", None) else "",
+                "group": "users",
+            })
+        else:
+            out.append({
+                "value": f"s:{rec.pk}",
+                "label": rec.name,
+                "role": rec.role,
+                "school": rec.school.name if getattr(rec, "school_id", None) else "",
+                "group": "staff",
+            })
+
+    return out
+
+
 def _create_notification(school, user, title, body, ntype="info", action_url=""):
     Notification.objects.create(
         school=school, user=user, title=title, body=body,
         notification_type=ntype, action_url=action_url,
     )
+
+
+# ─── CONTROL TOWER (CEO) INBOX ───────────────────────────────────────────────
+
+@login_required
+def ceo_dashboard(request):
+    """Executive communication center for the Control Tower.
+
+    Shows every school's conversations (direct, group, broadcast) grouped
+    by school, with unread counts, search + school filters, KPIs and an
+    inline reply box. Read-only view of history — nothing is deleted; the
+    CEO can also open the full chat (which is the same conversation the
+    school admin sees) and reply there.
+    """
+    from django.db.models import Max, Q as _Q
+    from results.models import School as _School
+
+    user = request.user
+    if not (user.is_superuser or getattr(user, "role", None) in ("ceo", "super_admin")):
+        return redirect("dashboard")
+
+    school_id = request.GET.get("school_id", "")
+    q = request.GET.get("q", "").strip()
+
+    convos = Conversation.objects.filter(is_active=True).select_related("school")
+    if school_id:
+        convos = convos.filter(school_id=school_id)
+    if q:
+        convos = convos.filter(
+            _Q(title__icontains=q) | _Q(messages__content__icontains=q)
+        ).distinct()
+    convos = convos.annotate(
+        last_activity=Max("messages__created_at")
+    ).order_by("-last_activity", "-id")[:200]
+
+    # CEO memberships for unread counts
+    memberships = {
+        m.conversation_id: m
+        for m in ConversationMember.objects.filter(user=user).select_related("conversation")
+    }
+
+    grouped = {}
+    grouped_unread = {}
+    for conv in convos:
+        member = memberships.get(conv.pk)
+        unread = member.unread_count() if member is not None else 0
+        school_name = conv.school.name if conv.school else "Cross-School"
+        grouped.setdefault(school_name, []).append({
+            "conv": conv,
+            "unread": unread,
+            "members": ", ".join(
+                _display_name(m.user)
+                for m in conv.members.select_related("user")[:6]
+            ),
+            "last_message": conv.last_message,
+        })
+        grouped_unread[school_name] = grouped_unread.get(school_name, 0) + unread
+
+    # KPIs
+    total_conversations = Conversation.objects.filter(is_active=True).count()
+    ceo_memberships = ConversationMember.objects.filter(user=user)
+    unread_total = sum(m.unread_count() for m in ceo_memberships)
+    messages_today = Message.objects.filter(
+        is_deleted=False, created_at__date=timezone.now().date()
+    ).count()
+    active_schools = Conversation.objects.filter(
+        is_active=True, messages__isnull=False
+    ).values("school_id").distinct().count()
+
+    schools = _School.objects.all().order_by("name")
+
+    return render(request, "communication/ceo_dashboard.html", {
+        "grouped": grouped,
+        "grouped_unread": grouped_unread,
+        "schools": schools,
+        "school_id": school_id,
+        "q": q,
+        "total_conversations": total_conversations,
+        "unread_total": unread_total,
+        "messages_today": messages_today,
+        "active_schools": active_schools,
+    })
 
 
 # ─── DASHBOARD ───────────────────────────────────────────────────────────────
@@ -51,12 +246,14 @@ def dashboard(request):
         alert_logs_qs = AlertLog.objects.filter(school=school)
         notifications = Notification.objects.filter(school=school, user=user).order_by("-created_at")[:30]
         school_users = User.objects.filter(school=school).exclude(pk=user.pk)
+        recipients = _recipients(user, school)
     else:
         all_conversations = Conversation.objects.filter(is_active=True)
         triggers = AlertTrigger.objects.all()
         alert_logs_qs = AlertLog.objects.all()
         notifications = Notification.objects.filter(user=user).order_by("-created_at")[:30]
         school_users = User.objects.exclude(pk=user.pk)
+        recipients = _recipients(user, None)
 
     # Slice alert_logs AFTER computing derived counts (sliced querysets can't be filtered)
     alert_logs = alert_logs_qs.order_by("-sent_at")[:50]
@@ -120,6 +317,7 @@ def dashboard(request):
         "alert_logs": alert_logs,
         "notifications": notifications,
         "school_users": school_users,
+        "recipients": recipients,
         "unread_count": unread_count,
         "total_messages": total_messages,
         "active_triggers": active_triggers,
@@ -139,9 +337,14 @@ def dashboard(request):
 def conversation_new_direct(request):
     school = get_school(request)
     if request.method == "POST":
-        other_user_id = request.POST.get("user_id")
-        other_user = get_object_or_404(User, pk=other_user_id)
+        other_user = _resolve_recipient_user(
+            request.POST.get("user_id", ""), request.user)
+        if other_user is None or other_user.pk == request.user.pk:
+            messages.error(request, "Please choose a valid recipient.")
+            return redirect("module_communication:dashboard")
         s = school or other_user.school
+        if s is None and other_user.is_superuser and request.user.school:
+            s = request.user.school
 
         # Check if direct conversation already exists
         existing = Conversation.objects.filter(
@@ -154,7 +357,7 @@ def conversation_new_direct(request):
 
         conv = Conversation.objects.create(
             school=s,
-            title=f"{request.user.get_full_name()} & {other_user.get_full_name()}",
+            title=f"{_display_name(request.user)} & {_display_name(other_user)}",
             conversation_type="direct",
             created_by=request.user,
         )
@@ -165,7 +368,7 @@ def conversation_new_direct(request):
         Message.objects.create(
             conversation=conv,
             sender=request.user,
-            content=f"Conversation started by {request.user.get_full_name()}.",
+            content=f"Conversation started by {_display_name(request.user)}.",
             message_type="system",
         )
         return redirect("module_communication:conversation_detail", pk=conv.pk)
@@ -189,15 +392,13 @@ def conversation_new_group(request):
         )
         ConversationMember.objects.create(conversation=conv, user=request.user, is_admin=True)
         for uid in member_ids:
-            try:
-                u = User.objects.get(pk=uid)
+            u = _resolve_recipient_user(uid, request.user)
+            if u is not None:
                 ConversationMember.objects.get_or_create(conversation=conv, user=u)
-            except User.DoesNotExist:
-                pass
 
         Message.objects.create(
             conversation=conv, sender=request.user,
-            content=f"Group '{title}' created by {request.user.get_full_name()}.",
+            content=f"Group '{title}' created by {_display_name(request.user)}.",
             message_type="system",
         )
         messages.success(request, f"Group '{title}' created.")
@@ -284,6 +485,7 @@ def conversation_detail(request, pk):
         "member": member,
         "members": conv.members.select_related("user"),
         "school_users": school_users,
+        "recipients": _recipients(user, get_school(request)),
     }
     return render(request, "communication/conversation.html", context)
 

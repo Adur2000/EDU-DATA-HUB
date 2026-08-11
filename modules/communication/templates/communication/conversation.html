@@ -52,7 +52,7 @@
       </div>
     </div>
     <div style="font-size:.78rem;color:#888;">
-      Members: {% for m in members %}{{ m.user.get_full_name|default:m.user.username }}{% if not forloop.last %}, {% endif %}{% endfor %}
+      Members: {% for m in members %}{{ m.user.get_full_name|default:m.user.username }}{% if m.user.is_superuser %} 🎛️ Control Tower{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
     </div>
   </div>
 

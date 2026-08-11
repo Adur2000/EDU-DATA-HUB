@@ -6,6 +6,9 @@ app_name = "module_communication"
 urlpatterns = [
     # Main tabbed dashboard
     path("", views.dashboard, name="dashboard"),
+    # Control Tower (CEO) executive inbox
+    path("ceo/", views.ceo_dashboard, name="ceo_dashboard"),
+
 
     # ── Conversations ─────────────────────────────────────────────────────
     path("conversation/new/direct/", views.conversation_new_direct, name="conversation_new_direct"),

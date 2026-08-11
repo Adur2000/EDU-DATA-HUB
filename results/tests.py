@@ -3,7 +3,7 @@
 from datetime import date
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from .models import (School, SchoolClass, Stream, Teacher, Student, Term, Exam,
@@ -2218,3 +2218,175 @@ class DataImportOnboardingTests(TestCase):
         self.assertIn("uploadDialog", body)
         self.assertIn("fmt_attendance", body)
         self.assertIn("fmt_fees", body)
+
+
+class CommunicationRecipientsTests(TestCase):
+    """Communication & Alerts: Direct Message lists every staff member and
+    lets school admins chat with the Control Tower (CEO)."""
+
+    def setUp(self):
+        from results.models import StaffRecord
+        self.school = School.objects.create(name="Comm Academy")
+        self.ceo = User.objects.create_superuser(
+            username="comm_ceo", email="ceo@c.test", password="x")
+        self.admin = User.objects.create_user(
+            username="comm_admin", email="ca@s.test", password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.staff = StaffRecord.objects.create(
+            school=self.school, name="Jane Clerk", role="Secretary",
+            email="", phone="0712345678")
+        self.client.force_login(self.admin)
+
+    def test_dashboard_lists_staff_and_ceo_recipients(self):
+        resp = self.client.get(reverse("module_communication:dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Contact Control Tower", body)
+        self.assertIn('value="ceo"', body)
+        self.assertIn(f"s:{self.staff.pk}", body)
+        self.assertIn("Jane Clerk", body)
+        self.assertIn("<optgroup", body)
+
+    def test_recipient_options_show_role_and_school(self):
+        # A second user in the same school so the "School Users" group is non-empty
+        User.objects.create_user(
+            username="comm_teacher", email="ct@s.test", password="x",
+            role="teacher", school=self.school)
+        body = self.client.get(reverse("module_communication:dashboard")).content.decode()
+        # School users appear as Name (Role) — School so the Control Tower can
+        # tell schools apart when the same name exists in many schools.
+        self.assertIn("comm_teacher (Teacher) — Comm Academy", body)
+        # Staff without a login account appear with their role and school too.
+        self.assertIn("Jane Clerk (Secretary) — Comm Academy", body)
+        # The Control Tower entry keeps its own label (no redundant school).
+        self.assertIn("comm_ceo — Control Tower", body)
+
+    def test_direct_message_to_staff_provisions_account(self):
+        from results.models import resolve_staff_user
+        resp = self.client.post(
+            reverse("module_communication:conversation_new_direct"),
+            {"user_id": f"s:{self.staff.pk}"})
+        self.assertIn(resp.status_code, (200, 302))
+        user = resolve_staff_user(self.staff)
+        self.assertIsNotNone(user)
+        from modules.communication.models import ConversationMember
+        conv = ConversationMember.objects.filter(
+            user=user, conversation__school=self.school,
+            conversation__conversation_type="direct").first()
+        self.assertIsNotNone(conv)
+
+    def test_school_admin_can_chat_with_control_tower(self):
+        from modules.communication.models import Conversation, ConversationMember, Message
+        resp = self.client.post(
+            reverse("module_communication:conversation_new_direct"),
+            {"user_id": "ceo"})
+        self.assertIn(resp.status_code, (200, 302))
+        conv = Conversation.objects.filter(
+            school=self.school, conversation_type="direct",
+            members__user=self.ceo).first()
+        self.assertIsNotNone(conv)
+        self.assertEqual(
+            set(conv.members.values_list("user_id", flat=True)),
+            {self.admin.pk, self.ceo.pk})
+        # The CEO sees it and can reply (HTML escapes the & in the title)
+        from django.test import Client as _Client
+        c2 = _Client()
+        c2.force_login(self.ceo)
+        self.assertContains(
+            c2.get(reverse("module_communication:dashboard")),
+            conv.title.replace("&", "&amp;"))
+        reply = c2.post(
+            reverse("module_communication:message_send", args=[conv.pk]),
+            {"content": "Hello from the Control Tower"})
+        self.assertIn(reply.status_code, (200, 302))
+        self.assertTrue(
+            Message.objects.filter(
+                conversation=conv, sender=self.ceo,
+                content="Hello from the Control Tower").exists())
+
+    def test_group_chat_accepts_staff_members(self):
+        from modules.communication.models import Conversation, ConversationMember
+        resp = self.client.post(
+            reverse("module_communication:conversation_new_group"),
+            {"title": "Ops Team", "member_ids": [f"s:{self.staff.pk}"]})
+        self.assertIn(resp.status_code, (200, 302))
+        conv = Conversation.objects.filter(
+            school=self.school, conversation_type="group",
+            title="Ops Team").first()
+        self.assertIsNotNone(conv)
+        self.assertEqual(conv.members.count(), 2)  # admin + staff
+
+
+class ControlTowerCommunicationTests(TestCase):
+    """The Control Tower has an executive Communication Center that shows
+    every school's conversations (grouped by school) and lets the CEO reply
+    without deleting any history."""
+
+    def setUp(self):
+        from results.models import StaffRecord
+        self.school = School.objects.create(name="CT Comm Academy")
+        self.ceo = User.objects.create_superuser(
+            username="ct_comm_ceo", email="cc@c.test", password="x")
+        self.admin = User.objects.create_user(
+            username="ct_comm_admin", email="cma@s.test", password="x",
+            role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.ceo)
+
+    def test_ceo_inbox_shows_school_messages_grouped(self):
+        from modules.communication.models import (Conversation, ConversationMember,
+                                                  Message)
+        # School admin starts a chat with the CEO and sends a message
+        ac = Client()
+        ac.force_login(self.admin)
+        ac.post(reverse("module_communication:conversation_new_direct"),
+                {"user_id": "ceo"})
+        conv = Conversation.objects.filter(
+            school=self.school, members__user=self.ceo,
+            conversation_type="direct").first()
+        self.assertIsNotNone(conv)
+        ac.post(reverse("module_communication:message_send", args=[conv.pk]),
+                {"content": "Need budget approval please"})
+
+        body = self.client.get(reverse("module_communication:ceo_dashboard")).content.decode()
+        self.assertEqual(self.client.get(reverse("module_communication:ceo_dashboard")).status_code, 200)
+        self.assertIn(self.school.name, body)
+        self.assertIn("Need budget approval please", body)
+        self.assertIn("Reply", body)
+        self.assertIn("Unread for You", body)
+
+    def test_ceo_reply_preserves_all_messages(self):
+        from modules.communication.models import (Conversation, ConversationMember,
+                                                  Message)
+        ac = Client()
+        ac.force_login(self.admin)
+        ac.post(reverse("module_communication:conversation_new_direct"),
+                {"user_id": "ceo"})
+        conv = Conversation.objects.filter(
+            school=self.school, members__user=self.ceo,
+            conversation_type="direct").first()
+        ac.post(reverse("module_communication:message_send", args=[conv.pk]),
+                {"content": "Original message from school"})
+        before = Message.objects.filter(conversation=conv).count()
+
+        resp = self.client.post(
+            reverse("module_communication:message_send", args=[conv.pk]),
+            {"content": "Approved from the Control Tower"},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(Message.objects.filter(conversation=conv).count(), before + 1)
+        self.assertTrue(Message.objects.filter(
+            conversation=conv, content="Original message from school").exists())
+
+    def test_non_ceo_blocked_from_ceo_inbox(self):
+        c2 = Client()
+        c2.force_login(self.admin)
+        resp = c2.get(reverse("module_communication:ceo_dashboard"))
+        self.assertEqual(resp.status_code, 302)
+
+    def test_control_tower_sidebar_links_communication(self):
+        body = self.client.get(reverse("ceo_dashboard")).content.decode()
+        self.assertIn("/modules/communication/ceo/", body)
+        self.assertIn("Communication", body)

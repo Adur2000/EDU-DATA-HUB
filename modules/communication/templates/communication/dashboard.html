@@ -69,6 +69,10 @@
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <button class="btn btn-primary btn-sm" onclick="openModal('newDirectModal')">➕ Direct Message</button>
+      <form method="post" action="{% url 'module_communication:conversation_new_direct' %}" style="display:inline;" id="ceoChatForm">
+        {% csrf_token %}<input type="hidden" name="user_id" value="ceo">
+      </form>
+      <button class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="document.getElementById('ceoChatForm').submit()">🎛️ Contact Control Tower</button>
       <button class="btn btn-sm" style="background:#6f42c1;color:#fff;" onclick="openModal('newGroupModal')">👥 New Group</button>
       <button class="btn btn-sm" style="background:#fd7e14;color:#fff;" onclick="openModal('broadcastModal')">📢 Broadcast</button>
       <button class="btn btn-success btn-sm" onclick="openModal('alertSendModal')">🔔 Send Alert</button>
@@ -333,8 +337,26 @@
       <div class="form-group">
         <label>Send to *</label>
         <select name="user_id" class="form-control" required>
-          <option value="">— Select User —</option>
-          {% for u in school_users %}<option value="{{ u.pk }}">{{ u.get_full_name|default:u.username }} ({{ u.role }})</option>{% endfor %}
+          <option value="">— Select Recipient —</option>
+          {% if recipients %}
+          <optgroup label="🎛️ Control Tower">
+            {% for r in recipients %}{% if r.group == 'control' %}
+            <option value="{{ r.value }}">{{ r.label }}</option>
+            {% endif %}{% endfor %}
+          </optgroup>
+          <optgroup label="👥 School Users &amp; Staff Accounts">
+            {% for r in recipients %}{% if r.group == 'users' %}
+            <option value="{{ r.value }}">{{ r.label }} ({{ r.role }}) — {{ r.school }}</option>
+            {% endif %}{% endfor %}
+          </optgroup>
+          <optgroup label="🧑‍💼 Staff (no login yet — account created on first chat)">
+            {% for r in recipients %}{% if r.group == 'staff' %}
+            <option value="{{ r.value }}">{{ r.label }} ({{ r.role }}) — {{ r.school }}</option>
+            {% endif %}{% endfor %}
+          </optgroup>
+          {% else %}
+          {% for u in school_users %}<option value="u:{{ u.pk }}">{{ u.get_full_name|default:u.username }} ({{ u.role }}) — {{ u.school.name }}</option>{% endfor %}
+          {% endif %}
         </select>
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">
@@ -355,7 +377,25 @@
       <div class="form-group">
         <label>Members (hold Ctrl/Cmd to select multiple) *</label>
         <select name="member_ids" class="form-control" multiple size="6" required>
-          {% for u in school_users %}<option value="{{ u.pk }}">{{ u.get_full_name|default:u.username }} ({{ u.role }})</option>{% endfor %}
+          {% if recipients %}
+          <optgroup label="🎛️ Control Tower">
+            {% for r in recipients %}{% if r.group == 'control' %}
+            <option value="{{ r.value }}">{{ r.label }}</option>
+            {% endif %}{% endfor %}
+          </optgroup>
+          <optgroup label="👥 School Users &amp; Staff Accounts">
+            {% for r in recipients %}{% if r.group == 'users' %}
+            <option value="{{ r.value }}">{{ r.label }} ({{ r.role }}) — {{ r.school }}</option>
+            {% endif %}{% endfor %}
+          </optgroup>
+          <optgroup label="🧑‍💼 Staff (no login yet)">
+            {% for r in recipients %}{% if r.group == 'staff' %}
+            <option value="{{ r.value }}">{{ r.label }} ({{ r.role }}) — {{ r.school }}</option>
+            {% endif %}{% endfor %}
+          </optgroup>
+          {% else %}
+          {% for u in school_users %}<option value="u:{{ u.pk }}">{{ u.get_full_name|default:u.username }} ({{ u.role }}) — {{ u.school.name }}</option>{% endfor %}
+          {% endif %}
         </select>
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;">

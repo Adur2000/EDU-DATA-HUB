@@ -2960,11 +2960,17 @@ def resolve_staff_user(staff):
         if match is not None:
             return match
 
-    # 3) Provision a minimal account (username from email or name)
+    # 3) Provision a minimal account (username from email or name).
+    #    Idempotent: if a previous call already provisioned an account for
+    #    this staff member (no email, derived username), reuse it instead of
+    #    creating yet another account on every call.
     base = (staff.email or staff.name or "").strip()
     username = _re.sub(r"[^A-Za-z0-9_.]+", "_", base.split("@")[0]).strip("_")[:30]
     if not username:
         username = f"staff{staff.pk}"
+    prior = User.objects.filter(username__iexact=username).first()
+    if prior is not None and not prior.email:
+        return prior
     candidate, n = username, 1
     while User.objects.filter(username=candidate).exists():
         n += 1

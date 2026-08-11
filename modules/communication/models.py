@@ -63,7 +63,7 @@ class ConversationMember(models.Model):
     def unread_count(self):
         return self.conversation.messages.filter(
             is_deleted=False,
-            created_at__gt=self.last_seen or timezone.datetime.min.replace(tzinfo=timezone.utc)
+            created_at__gt=self.last_seen or timezone.datetime.min.replace(tzinfo=timezone.UTC)
         ).exclude(sender=self.user).count()
 
 
