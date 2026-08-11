@@ -905,7 +905,11 @@ function openAcademicReportExport() {
                 <h4>💰 Fees Collection Overview</h4><canvas id="feesChart"></canvas>
             </div>
             <div class="chart-card">
-                <h4>📅 Attendance Analytics</h4><canvas id="attendanceChart"></canvas>
+                <h4>📅 Attendance Analytics
+                    <span style="font-size:11px;color:#64748b;font-weight:400;">
+                        {{ attendance_period_label|default:"trend" }}
+                    </span>
+                </h4><canvas id="attendanceChart"></canvas>
             </div>
             <div class="chart-card">
                 <h4>👩‍🏫 Teacher Workload</h4>
@@ -963,11 +967,19 @@ function openAcademicReportExport() {
                         </tr>
                         <tr>
                             <td>Present Today</td>
-                            <td>{{ present_today }}</td>
+                            <td style="color:#16a34a;font-weight:700;">{{ present_today }}</td>
                         </tr>
                         <tr>
                             <td>Absent Today</td>
-                            <td>{{ absent_today }}</td>
+                            <td style="color:#dc2626;font-weight:700;">{{ absent_today }}</td>
+                        </tr>
+                        <tr>
+                            <td>Late Today</td>
+                            <td style="color:#d97706;font-weight:700;">{{ late_today|default:0 }}</td>
+                        </tr>
+                        <tr>
+                            <td>Today's Rate</td>
+                            <td style="font-weight:700;">{{ today_rate|default:0 }}%</td>
                         </tr>
                     </tbody>
                 </table>
@@ -1393,28 +1405,52 @@ new Chart(document.getElementById('feesChart'), {
 });
 
 // =========================
-// ATTENDANCE
+// ATTENDANCE — present vs absent trend over the current term / year
 // =========================
-const attendanceData = safeParse('{{ attendance_summary|default:"{}"|escapejs }}', {});
+const attendanceTrendDates = safeParse('{{ attendance_trend_dates_json|default:"[]"|escapejs }}', []);
+const attendanceTrendPresent = safeParse('{{ attendance_trend_present_json|default:"[]"|escapejs }}', []);
+const attendanceTrendAbsent = safeParse('{{ attendance_trend_absent_json|default:"[]"|escapejs }}', []);
 
 new Chart(document.getElementById('attendanceChart'), {
-    type: 'bar',
+    type: 'line',
     data: {
-        labels: ["Present", "Absent"],
-        datasets: [{
-            label: 'Students Attendance',
-            data: [
-                attendanceData.Present || 0,
-                attendanceData.Absent || 0
-            ],
-            backgroundColor: ['#22c55e', '#ef4444']
-        }]
+        labels: attendanceTrendDates,
+        datasets: [
+            {
+                label: 'Present',
+                data: attendanceTrendPresent,
+                borderColor: '#22c55e',
+                backgroundColor: 'rgba(34,197,94,0.10)',
+                fill: true,
+                tension: 0.3,
+                pointRadius: 2,
+                pointHoverRadius: 4,
+                borderWidth: 2
+            },
+            {
+                label: 'Absent',
+                data: attendanceTrendAbsent,
+                borderColor: '#ef4444',
+                backgroundColor: 'rgba(239,68,68,0.08)',
+                fill: true,
+                tension: 0.3,
+                pointRadius: 2,
+                pointHoverRadius: 4,
+                borderWidth: 2
+            }
+        ]
     },
     options: {
         responsive: true,
         plugins: {
             legend: {
-                display: false
+                position: 'top'
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: { precision: 0 }
             }
         }
     }

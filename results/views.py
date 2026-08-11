@@ -2948,13 +2948,82 @@ def dashboard(request):
         pending_fees = total_fees - collected_fees
 
         # =========================================================
-        # ATTENDANCE
+        # ATTENDANCE — daily summary + current term / academic-year trend
         # =========================================================
         attendance_qs = Attendance.objects.filter(student__school=school)
 
-        present_today = attendance_qs.filter(status="Present").count()
-        absent_today = attendance_qs.filter(status="Absent").count()
-        attendance_summary = {"Present": present_today,"Absent": absent_today,}
+        _today = date.today()
+
+        # ---- Daily summary (today's records, not all-time) ----
+        present_today = attendance_qs.filter(date=_today, status="Present").count()
+        absent_today = attendance_qs.filter(date=_today, status="Absent").count()
+        late_today = attendance_qs.filter(date=_today, status="Late").count()
+        _today_total = present_today + absent_today + late_today
+        today_rate = round((present_today / _today_total) * 100, 1) if _today_total else 0
+        attendance_summary = {
+            "Present": present_today,
+            "Absent": absent_today,
+            "Late": late_today,
+            "Rate": today_rate,
+        }
+
+        # ---- Trend window: the term actually in progress, else the next
+        # term's academic year, else the last 30 days ----
+        current_term = None
+        for _t in Term.objects.filter(school=school).order_by("start_date"):
+            if (_t.start_date and _t.end_date
+                    and _t.start_date <= _today <= _t.end_date):
+                current_term = _t
+                break
+        if current_term is None:
+            current_term = (Term.objects.filter(school=school, end_date__gte=_today)
+                            .order_by("start_date").first())
+        if current_term is None:
+            current_term = Term.objects.filter(school=school).order_by("-end_date").first()
+
+        trend_start = None
+        trend_end = _today
+        attendance_period_label = "Last 30 days"
+        if current_term is not None and current_term.start_date and current_term.end_date:
+            if current_term.start_date <= _today:
+                trend_start = current_term.start_date
+                trend_end = min(current_term.end_date, _today)
+                attendance_period_label = f"{current_term.name} · {current_term.end_date.year}"
+            else:
+                # Term hasn't started yet — trend the academic year to date
+                trend_start = date(current_term.end_date.year, 1, 1)
+                attendance_period_label = f"Academic year · {current_term.end_date.year}"
+        elif current_term is not None:
+            _yr = current_term.end_date.year if current_term.end_date else _today.year
+            trend_start = date(_yr, 1, 1)
+            attendance_period_label = f"{current_term.name} · {_yr}"
+        else:
+            trend_start = _today - timedelta(days=30)
+
+        if trend_start and trend_end >= trend_start:
+            _day_counts = {}
+            for _row in (attendance_qs.filter(date__range=(trend_start, trend_end))
+                         .values("date", "status").annotate(c=Count("id"))):
+                _day_counts.setdefault(_row["date"], {})
+                _day_counts[_row["date"]][_row["status"]] = (
+                    _day_counts[_row["date"]].get(_row["status"], 0) + _row["c"]
+                )
+        else:
+            _day_counts = {}
+
+        attendance_trend_dates = []
+        attendance_trend_present = []
+        attendance_trend_absent = []
+        _d = trend_start
+        while _d <= trend_end:
+            _counts = _day_counts.get(_d, {})
+            attendance_trend_dates.append(_d.strftime("%d %b"))
+            attendance_trend_present.append(_counts.get("Present", 0))
+            # "Absent" line includes Late — any student not marked present
+            attendance_trend_absent.append(
+                _counts.get("Absent", 0) + _counts.get("Late", 0)
+            )
+            _d += timedelta(days=1)
         fee_labels = ["Collected", "Pending"]
         fee_values = [collected_fees, pending_fees]
         
@@ -2997,6 +3066,12 @@ def dashboard(request):
 
             "present_today": present_today,
             "absent_today": absent_today,
+            "late_today": late_today,
+            "today_rate": today_rate,
+            "attendance_period_label": attendance_period_label,
+            "attendance_trend_dates_json": json.dumps(attendance_trend_dates),
+            "attendance_trend_present_json": json.dumps(attendance_trend_present),
+            "attendance_trend_absent_json": json.dumps(attendance_trend_absent),
 
             "attendance_lookup": attendance_lookup,
             "week_days_display": week_days,
