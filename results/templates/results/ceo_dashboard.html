@@ -73,18 +73,18 @@
         </div>
         <div class="ct-kpi" style="--ct-accent:#22c55e;">
             <div class="k-label">Students</div>
-            <div class="k-value">{{ students_period|default:total_students }}</div>
+            <div class="k-value">{{ students_period }}</div>
             <div>{% if student_delta is not None %}<span class="k-delta {% if student_delta >= 0 %}up{% else %}down{% endif %}">
                 {{ student_delta|default:0 }} vs prev. period</span>{% else %}<span class="k-delta flat">all time</span>{% endif %}</div>
         </div>
         <div class="ct-kpi" style="--ct-accent:#22d3ee;">
             <div class="k-label">Teachers</div>
-            <div class="k-value">{{ teachers_period|default:total_teachers }}</div>
+            <div class="k-value">{{ teachers_period }}</div>
             <div><span class="k-delta flat">across all schools</span></div>
         </div>
         <div class="ct-kpi" style="--ct-accent:#f5b942;">
             <div class="k-label">Revenue</div>
-            <div class="k-value"><small>KES</small> {{ revenue_period|default:total_revenue|floatformat:0 }}</div>
+            <div class="k-value"><small>KES</small> {{ revenue_period|floatformat:0 }}</div>
             <div>{% if revenue_delta is not None %}<span class="k-delta {% if revenue_delta >= 0 %}up{% else %}down{% endif %}">
                 {{ revenue_delta|floatformat:0 }} vs prev. period</span>{% else %}<span class="k-delta flat">all time</span>{% endif %}</div>
         </div>
@@ -228,7 +228,7 @@
                             <td style="color:#4ade80;">{{ f.collected|floatformat:0 }}</td>
                             <td style="color:#fbbf24;">{{ f.balance|floatformat:0 }}</td>
                             <td>{{ f.expenses|floatformat:0 }}</td>
-                            <td style="color:{% if f.collected >= f.expenses %}#4ade80{% else %}#f87171{% endif %};">{{ f.collected|add:"-"|add:f.expenses }}</td>
+                            <td style="color:{% if f.net >= 0 %}#4ade80{% else %}#f87171{% endif %};">{{ f.net|floatformat:0 }}</td>
                         </tr>
                         {% empty %}
                         <tr><td colspan="6" style="color:var(--ct-muted);padding:24px;">No finance data yet.</td></tr>
@@ -260,7 +260,7 @@
                     <span>📚 Library books overdue: <b style="color:{% if library_overdue %}#fbbf24{% else %}#4ade80{% endif %};">{{ library_overdue }}</b></span>
                     <span>🏥 Health passport coverage: <b>{{ passport_coverage }}%</b></span>
                     <span>🏫 Schools flagged at risk: <b style="color:#f87171;">{{ ai_insights.schools_at_risk }}</b></span>
-                    <span>⛔ Suspended schools: <b style="color:#f87171;">{{ school_data|length }}</b>
+                    <span>⛔ Suspended schools: <b style="color:#f87171;">{{ suspended_count }}</b>
                         {% for s in school_data %}{% if s.suspended %}<span class="ct-badge suspended">{{ s.school.name }}</span>{% endif %}{% endfor %}</span>
                 </div>
             </div>
