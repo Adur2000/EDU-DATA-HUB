@@ -1871,3 +1871,87 @@ class AccountantMergedHubTests(TestCase):
         self._user({})
         resp = self.client.get(reverse("accountant_dashboard"))
         self.assertEqual(resp.status_code, 302)
+
+
+class ControlTowerGovernanceTests(TestCase):
+    """The CEO Control Tower renders group-level KPIs and the CEO governs
+    what every school sees (module matrix) and does (suspension) — the
+    sidebar permission map enforces both."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from results.models import SchoolFeatureAccess, SchoolSubscription
+        self.ceo = User.objects.create_superuser(
+            username="ceo_tower", email="ceo@t.test", password="x")
+        self.school = School.objects.create(name="Governed Academy", code="GA")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "paid", "is_active": True,
+                      "end_date": date.today() + timedelta(days=30)},
+        )
+        SchoolFeatureAccess.objects.get_or_create(school=self.school)
+        self.admin = User.objects.create_user(
+            username="ga_admin", email="ga@s.test", password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+
+    _ALL_MODULES = [
+        "students", "teachers", "attendance", "exams", "results", "classes",
+        "timetable", "library", "events", "alumni", "export_results",
+        "teacher_attendance", "accounts", "documents", "tuition", "assets",
+        "hr", "fees", "accounting", "health", "communication", "erp",
+        "sports", "analytics", "staff", "elections", "approvals",
+    ]
+
+    def test_control_tower_renders_kpis_and_leaderboard(self):
+        self.client.force_login(self.ceo)
+        resp = self.client.get(reverse("ceo_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Control Tower", body)
+        self.assertIn("Total Schools", body)
+        self.assertIn("Governed Academy", body)
+        self.assertIn(reverse("ceo_school_control"), body)
+
+    def test_school_control_page_lists_module_matrix(self):
+        self.client.force_login(self.ceo)
+        resp = self.client.get(reverse("ceo_school_control", args=[self.school.id]))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        for module in ["Transport", "Hr", "Fees", "Results", "Library", "Health"]:
+            self.assertIn(module, body)
+        self.assertIn('name="transport"', body)
+        self.assertIn('name="hr"', body)
+
+    def test_ceo_disabled_module_removes_sidebar_from_school(self):
+        from results.views import _sidebar_perms
+        self.client.force_login(self.ceo)
+        data = {f: "on" for f in self._ALL_MODULES if f != "transport"}
+        data.update({"action": "features", "school_id": str(self.school.id)})
+        resp = self.client.post(reverse("ceo_school_control"), data)
+        self.assertEqual(resp.status_code, 302)
+
+        # Enforced in the sidebar permission map for the school admin
+        perms = _sidebar_perms(self.admin)
+        self.assertTrue(perms["results"])
+        self.assertFalse(perms["transport"])
+
+        # And the admin dashboard no longer renders the Transport sidebar item
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("school_admin_dashboard"))
+        body = page.content.decode()
+        self.assertNotIn("Transport &amp; Fleet", body)
+        self.assertIn("Results", body)
+
+    def test_suspended_school_loses_all_sidebar_access(self):
+        from results.models import SchoolControl
+        from results.views import _sidebar_perms
+        SchoolControl.objects.update_or_create(
+            school=self.school, defaults={"is_suspended": True})
+        perms = _sidebar_perms(self.admin)
+        self.assertTrue(all(v is False for v in perms.values()))
+
+    def test_non_ceo_blocked_from_control_center(self):
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("ceo_school_control"))
+        self.assertEqual(resp.status_code, 302)

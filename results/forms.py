@@ -492,7 +492,14 @@ class UserForm(forms.ModelForm):
 class SchoolFeatureAccessForm(forms.ModelForm):
     class Meta:
         model = SchoolFeatureAccess
-        fields = ["students", "teachers", "attendance", "exams", "finance"]
+        fields = [
+            "students", "teachers", "attendance", "exams", "finance",
+            "results", "classes", "timetable", "library", "events",
+            "alumni", "export_results", "teacher_attendance", "accounts",
+            "documents", "tuition", "assets", "hr", "fees", "accounting",
+            "transport", "health", "communication", "erp", "sports",
+            "analytics", "staff", "elections", "approvals",
+        ]
         
 
 

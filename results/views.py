@@ -188,16 +188,75 @@ def _set_perm_fields(perm, obj_id, post, kind):
         setattr(perm, field, f"{key}_{kind}{obj_id}" in post)
 
 
+# CEO-controlled module matrix: SchoolFeatureAccess field -> sidebar keys it gates.
+_FEATURE_PERM_KEYS = {
+    "students": ["students"],
+    "teachers": ["teachers", "teacher_records"],
+    "attendance": ["attendance", "attendance_records", "log_attendance", "off_duty"],
+    "results": ["results", "upload", "exam_results", "export_results", "upload_summary"],
+    "exams": ["exams"],
+    "classes": ["classes", "subjects", "streams"],
+    "timetable": ["timetable"],
+    "fees": ["fees", "fee_records", "add_fee_payment"],
+    "accounting": ["accounting", "accountant"],
+    "library": ["library"],
+    "events": ["events"],
+    "alumni": ["alumni"],
+    "teacher_attendance": ["teacher_attendance"],
+    "accounts": ["accounts"],
+    "documents": ["documents"],
+    "tuition": ["tuition"],
+    "assets": ["assets"],
+    "hr": ["hr"],
+    "transport": ["transport"],
+    "health": ["health"],
+    "communication": ["communication"],
+    "erp": ["erp"],
+    "sports": ["sports"],
+    "analytics": ["analytics"],
+    "staff": ["staff"],
+    "elections": ["elections"],
+    "approvals": ["approvals"],
+}
+_KEY_TO_FEATURE = {
+    key: feature
+    for feature, keys in _FEATURE_PERM_KEYS.items()
+    for key in keys
+}
+
+
+def _school_feature_access(user):
+    """CEO-controlled per-school module visibility (None when unscoped)."""
+    school = getattr(user, "school", None)
+    if school is None:
+        return None
+    access, _ = SchoolFeatureAccess.objects.get_or_create(school=school)
+    return access
+
+
 def _sidebar_perms(user):
     """Map every sidebar permission key -> bool for the current user.
 
-    Admins get everything; other users see only what the school admin
-    granted them. One teacher/staff lookup for the whole map.
+    Admins get everything by default, then the CEO's per-school module
+    matrix trims what the school may see. Non-admin users see only what
+    their school admin granted them.
     """
     if not user.is_authenticated:
         return {}
     if user.is_superuser or getattr(user, "role", None) in ("ceo", "admin"):
-        return {key: True for key, _ in _PERM_FIELDS}
+        perms = {key: True for key, _ in _PERM_FIELDS}
+        access = _school_feature_access(user)
+        if access is not None:
+            for key in list(perms):
+                feature = _KEY_TO_FEATURE.get(key)
+                if feature and not getattr(access, feature, True):
+                    perms[key] = False
+        school = getattr(user, "school", None)
+        if school is not None:
+            control = SchoolControl.objects.filter(school=school).first()
+            if control is not None and control.is_suspended:
+                return {key: False for key in perms}
+        return perms
     perm = None
     teacher = Teacher.objects.filter(email=user.email).first()
     if teacher is not None:
@@ -210,6 +269,145 @@ def _sidebar_perms(user):
         return {}
     return {key: bool(getattr(perm, field, False)) for key, field in _PERM_FIELDS}
 
+
+# =========================================================
+# CEO SCHOOL CONTROL CENTER — govern every school's access
+# =========================================================
+@login_required
+def ceo_school_control(request, school_id=None):
+    """Control Tower governance hub: the CEO picks a school and controls what
+    its users see (module matrix) and what they can do (plan, suspension,
+    force logout)."""
+    if not (request.user.is_superuser or getattr(request.user, "role", None) == "ceo"):
+        messages.error(request, "CEO access required.")
+        return redirect("login")
+
+    from django.contrib.sessions.models import Session as _Session
+    from django.utils import timezone as _tz
+
+    # ---- POST actions --------------------------------------------------
+    if request.method == "POST":
+        action = request.POST.get("action")
+        target_id = request.POST.get("school_id") or school_id
+        school = get_object_or_404(School, id=target_id) if target_id else None
+
+        if school is None:
+            return redirect("ceo_school_control")
+
+        if action == "features":
+            access, _ = SchoolFeatureAccess.objects.get_or_create(school=school)
+            form = SchoolFeatureAccessForm(request.POST, instance=access)
+            if form.is_valid():
+                form.save()
+                messages.success(request, f"Module access updated for {school.name}.")
+            else:
+                messages.error(request, "Could not save module access.")
+            return redirect("ceo_school_control", school_id=school.id)
+
+        if action == "subscription":
+            sub, _ = SchoolSubscription.objects.get_or_create(school=school)
+            sub.plan_type = request.POST.get("plan_type", "trial")
+            sub.is_active = request.POST.get("is_active") == "on"
+            try:
+                sub.end_date = (request.POST.get("end_date") or None)
+            except Exception:
+                sub.end_date = None
+            sub.save()
+            school.subscription_plan = sub.plan_type
+            school.subscription_expiry = sub.end_date
+            school.save()
+            messages.success(request, f"Subscription updated for {school.name}.")
+            return redirect("ceo_school_control", school_id=school.id)
+
+        if action == "suspend":
+            control, _ = SchoolControl.objects.get_or_create(school=school)
+            control.is_suspended = True
+            control.is_active = False
+            control.suspended_reason = request.POST.get("reason", "Suspended by CEO").strip()
+            control.save()
+            AuditLog.objects.create(user=request.user, school=school,
+                                    action="SUSPEND_SCHOOL", action_type="update",
+                                    model_name="School", object_id=str(school.id),
+                                    action_details=f"{school.name} suspended by CEO")
+            messages.warning(request, f"{school.name} suspended — its users are now locked out.")
+            return redirect("ceo_school_control", school_id=school.id)
+
+        if action == "activate":
+            control, _ = SchoolControl.objects.get_or_create(school=school)
+            control.is_suspended = False
+            control.is_active = True
+            control.suspended_reason = ""
+            control.save()
+            AuditLog.objects.create(user=request.user, school=school,
+                                    action="ACTIVATE_SCHOOL", action_type="update",
+                                    model_name="School", object_id=str(school.id),
+                                    action_details=f"{school.name} reactivated by CEO")
+            messages.success(request, f"{school.name} is active again.")
+            return redirect("ceo_school_control", school_id=school.id)
+
+        if action == "logout_all":
+            # Scoped: only log out sessions belonging to this school's users.
+            killed = 0
+            for sess in _Session.objects.all():
+                try:
+                    data = sess.get_decoded()
+                except Exception:
+                    continue
+                uid = data.get("_auth_user_id")
+                if not uid:
+                    continue
+                try:
+                    u = User.objects.get(pk=uid)
+                except User.DoesNotExist:
+                    continue
+                if getattr(u, "school_id", None) == school.id:
+                    sess.delete()
+                    killed += 1
+            SystemEvent.objects.create(school=school, user=request.user,
+                                       event_type="logout_all",
+                                       message=f"All {school.name} users logged out by CEO")
+            messages.success(request, f"Logged out {killed} active session(s) for {school.name}.")
+            return redirect("ceo_school_control", school_id=school.id)
+
+        return redirect("ceo_school_control", school_id=school.id)
+
+    # ---- GET -----------------------------------------------------------
+    schools_qs = School.objects.all().order_by("name")
+    school = None
+    if school_id:
+        school = get_object_or_404(School, id=school_id)
+        access, _ = SchoolFeatureAccess.objects.get_or_create(school=school)
+        form = SchoolFeatureAccessForm(instance=access)
+        control, _ = SchoolControl.objects.get_or_create(school=school)
+        sub = getattr(school, "schoolsubscription", None)
+    else:
+        form = None
+        control = None
+        sub = None
+
+    # Per-school summary rows for the picker table
+    rows = []
+    for s in schools_qs:
+        a, _ = SchoolFeatureAccess.objects.get_or_create(school=s)
+        c, _ = SchoolControl.objects.get_or_create(school=s)
+        sub2 = getattr(s, "schoolsubscription", None)
+        rows.append({
+            "school": s,
+            "enabled": len(a.enabled_modules()),
+            "total": 29,
+            "plan": sub2.plan_type if sub2 else "trial",
+            "active": sub2.is_active if sub2 else False,
+            "suspended": c.is_suspended,
+        })
+
+    return render(request, "results/ceo_school_control.html", {
+        "rows": rows,
+        "school": school,
+        "form": form,
+        "control": control,
+        "subscription": sub,
+        "today": _tz.localdate(),
+    })
 
 
 
@@ -2314,6 +2512,126 @@ def dashboard(request):
 
         }
 
+        # =============================================================
+        # CONTROL TOWER - filters, finance, compliance, activity feed
+        # =============================================================
+        from .models import Ledger, Expense, SchoolControl
+
+        period = request.GET.get("period", "all")
+        school_filter = request.GET.get("school") or None
+        _today = timezone.localdate()
+        if period == "year":
+            _start = _today.replace(month=1, day=1)
+            _prev_start = _start.replace(year=_start.year - 1)
+        elif period == "month":
+            _start = _today.replace(day=1)
+            _prev_start = _start.replace(year=_start.year - 1, month=12) if _start.month == 1 else _start.replace(month=_start.month - 1)
+        else:
+            _start = None
+            _prev_start = None
+
+        def _scoped(qs):
+            return qs.filter(school_id=school_filter) if school_filter else qs
+
+        f_students_qs = _scoped(Student.objects.all())
+        f_teachers_qs = _scoped(Teacher.objects.all())
+        f_fees_qs = _scoped(Fee.objects.all())
+        if _start:
+            f_students_qs = f_students_qs.filter(created_at__date__gte=_start)
+            f_fees_qs = f_fees_qs.filter(date_paid__date__gte=_start)
+        _students_period = f_students_qs.count()
+        _teachers_period = f_teachers_qs.count()
+        _revenue_period = float(f_fees_qs.aggregate(t=Sum("amount"))["t"] or 0)
+
+        _student_delta = None
+        _revenue_delta = None
+        if _prev_start and _start:
+            prev_students = _scoped(Student.objects.filter(created_at__date__gte=_prev_start, created_at__date__lt=_start))
+            prev_fees = _scoped(Fee.objects.filter(date_paid__date__gte=_prev_start, date_paid__date__lt=_start))
+            _student_delta = _students_period - prev_students.count()
+            _revenue_delta = _revenue_period - float(prev_fees.aggregate(t=Sum("amount"))["t"] or 0)
+
+        # ---- Subscription runway ----
+        expiring_30, expiring_60 = [], []
+        for s in School.objects.all():
+            sub2 = getattr(s, "schoolsubscription", None)
+            if sub2 and sub2.end_date:
+                days = (sub2.end_date - _today).days
+                if 0 <= days <= 30:
+                    expiring_30.append((s, days))
+                elif days <= 60:
+                    expiring_60.append((s, days))
+        expiring_30.sort(key=lambda x: x[1])
+        expiring_60.sort(key=lambda x: x[1])
+
+        # ---- Finance per school ----
+        finance_rows = []
+        for s in School.objects.all():
+            inv = float(Invoice.objects.filter(school=s).aggregate(t=Sum("grand_total"))["t"] or 0)
+            col = float(Fee.objects.filter(school=s).aggregate(t=Sum("amount"))["t"] or 0)
+            exp = float(Expense.objects.filter(school=s).aggregate(t=Sum("amount"))["t"] or 0)
+            finance_rows.append({
+                "school": s, "invoiced": inv, "collected": col,
+                "balance": inv - col, "expenses": exp,
+            })
+        finance_rows.sort(key=lambda x: x["collected"], reverse=True)
+
+        # ---- Compliance signals from the modules ----
+        vehicle_risk = 0
+        library_overdue = 0
+        health_passports = 0
+        try:
+            from modules.transport.models import Vehicle as _Vehicle
+            vehicle_risk = _Vehicle.objects.filter(status="active", insurance_expiry__lt=_today + timezone.timedelta(days=30)).count()
+        except Exception:
+            pass
+        try:
+            from modules.library.models import BookLoan as _BookLoan
+            library_overdue = _BookLoan.objects.filter(status="borrowed", due_date__lt=_today).count()
+        except Exception:
+            pass
+        try:
+            from modules.health.models import HealthPassport as _HP
+            health_passports = _HP.objects.count()
+        except Exception:
+            pass
+        total_students_all = Student.objects.count()
+        passport_coverage = round((health_passports / total_students_all) * 100, 1) if total_students_all else 0
+
+        # ---- Activity feed ----
+        activity_rows = [
+            {
+                "user": (a.user.get_full_name() or a.user.username) if a.user else "System",
+                "school": a.school.name if a.school else "System",
+                "action": a.action,
+                "details": a.action_details or a.action,
+                "time": a.timestamp,
+            }
+            for a in AuditLog.objects.select_related("user", "school").order_by("-timestamp")[:12]
+        ]
+
+        # ---- Enrich leaderboard with rates, finance, badges ----
+        for item in school_data:
+            _pres = item["present"]
+            _abs = item["absent"]
+            item["attendance_rate"] = round((_pres / (_pres + _abs)) * 100, 1) if (_pres + _abs) else 0
+            _res = Result.objects.filter(school=item["school"])
+            _tot = _res.count()
+            _pass = _res.filter(marks__gte=50).count()
+            item["pass_rate"] = round((_pass / _tot) * 100, 1) if _tot else 0
+            _fin = next((f for f in finance_rows if f["school"].id == item["school"].id), None)
+            item["invoiced"] = _fin["invoiced"] if _fin else 0
+            item["collected"] = _fin["collected"] if _fin else 0
+            item["balance"] = _fin["balance"] if _fin else 0
+            _sub = getattr(item["school"], "schoolsubscription", None)
+            item["plan"] = _sub.plan_type if _sub else "trial"
+            item["sub_active"] = bool(_sub and _sub.is_active)
+            _ctrl = SchoolControl.objects.filter(school=item["school"]).first()
+            item["suspended"] = bool(_ctrl and _ctrl.is_suspended)
+        school_data.sort(key=lambda x: x["avg_score"], reverse=True)
+        for idx, item in enumerate(school_data, start=1):
+            item["rank"] = idx
+
         return render(
             request,
             "results/ceo_dashboard.html",
@@ -2362,6 +2680,23 @@ def dashboard(request):
 
                 "revenue_values_json":
                     json.dumps(revenue_values),
+
+                # Control Tower extras
+                "period": period,
+                "school_filter": school_filter,
+                "schools_all": School.objects.all().order_by("name"),
+                "students_period": _students_period,
+                "teachers_period": _teachers_period,
+                "revenue_period": _revenue_period,
+                "student_delta": _student_delta,
+                "revenue_delta": _revenue_delta,
+                "expiring_30": expiring_30,
+                "expiring_60": expiring_60,
+                "finance_rows": finance_rows,
+                "vehicle_risk": vehicle_risk,
+                "library_overdue": library_overdue,
+                "passport_coverage": passport_coverage,
+                "activity_rows": activity_rows,
             }
         )
     # =========================================================

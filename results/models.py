@@ -1265,15 +1265,72 @@ class ResultApproval(models.Model):
     
 
 class SchoolFeatureAccess(models.Model):
+    """CEO-controlled visibility matrix: which modules each school's users can
+    see and use. Every toggle defaults to True so existing schools keep full
+    access until the CEO explicitly switches a module off."""
+
     school = models.OneToOneField(School, on_delete=models.CASCADE)
+
     students = models.BooleanField(default=True)
     teachers = models.BooleanField(default=True)
     attendance = models.BooleanField(default=True)
     exams = models.BooleanField(default=True)
     finance = models.BooleanField(default=False)
 
+    # -- Extended module matrix (what the school sees / does) --
+    results = models.BooleanField(default=True)
+    classes = models.BooleanField(default=True)
+    timetable = models.BooleanField(default=True)
+    library = models.BooleanField(default=True)
+    events = models.BooleanField(default=True)
+    alumni = models.BooleanField(default=True)
+    export_results = models.BooleanField(default=True)
+    teacher_attendance = models.BooleanField(default=True)
+    accounts = models.BooleanField(default=True)
+    documents = models.BooleanField(default=True)
+    tuition = models.BooleanField(default=True)
+    assets = models.BooleanField(default=True)
+    hr = models.BooleanField(default=True)
+    fees = models.BooleanField(default=True)
+    accounting = models.BooleanField(default=True)
+    transport = models.BooleanField(default=True)
+    health = models.BooleanField(default=True)
+    communication = models.BooleanField(default=True)
+    erp = models.BooleanField(default=True)
+    sports = models.BooleanField(default=True)
+    analytics = models.BooleanField(default=True)
+    staff = models.BooleanField(default=True)
+    elections = models.BooleanField(default=True)
+    approvals = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "School Feature Access"
+        verbose_name_plural = "School Feature Access"
+
     def __str__(self):
         return f"Features for {self.school.name}"
+
+    def enabled_modules(self):
+        """Names of the modules currently switched on for this school."""
+        names = {
+            "students": "Students", "teachers": "Teachers",
+            "attendance": "Attendance", "exams": "Exams",
+            "finance": "Finance", "results": "Results",
+            "classes": "Classes", "timetable": "Timetable",
+            "library": "Library", "events": "Events",
+            "alumni": "Alumni", "export_results": "Export Results",
+            "teacher_attendance": "Teacher Attendance",
+            "accounts": "Accounts", "documents": "Documents",
+            "tuition": "Tuition", "assets": "Assets", "hr": "HR & Payroll",
+            "fees": "Fees", "accounting": "Accounting",
+            "transport": "Transport", "health": "Health",
+            "communication": "Communication", "erp": "ERP",
+            "sports": "Sports", "analytics": "Analytics",
+            "staff": "Staff", "elections": "Elections",
+            "approvals": "Approvals",
+        }
+        return [names[f] for f, on in
+                ((f, getattr(self, f)) for f in names) if on]
     
 
     
@@ -1571,6 +1628,11 @@ class SchoolControl(models.Model):
     can_add_results = models.BooleanField(default=True)
     can_view_finance = models.BooleanField(default=True)
     is_active = models.BooleanField(default=True)
+    is_suspended = models.BooleanField(
+        default=False,
+        help_text="CEO suspension: when True the whole school loses sidebar "
+                  "access until lifted.",
+    )
 
     def __str__(self):
         return f"{self.school.name} Control"
