@@ -1,6 +1,8 @@
 
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
+from django.http import Http404
+from .importers import IMPORT_FORMATS, import_workbook, make_template
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
 from django.contrib.auth import login, logout, authenticate
@@ -3114,6 +3116,7 @@ def dashboard(request):
             "fee_values_json": json.dumps([float(x) for x in fee_values]),
             "overall_avg": overall_avg,
             "subscription": subscription_info,
+            "import_formats": IMPORT_FORMATS,
         })
 
     # =========================================================
@@ -9875,6 +9878,59 @@ def account_management(request):
         "users": all_users,
         "logs": logs,
     })
+
+
+@login_required
+def data_import(request):
+    """Handle an uploaded Excel file for one data type (school onboarding)."""
+    if not (request.user.is_superuser or getattr(request.user, "role", None) == "admin"):
+        return redirect("dashboard")
+    if request.method != "POST":
+        return redirect("dashboard")
+
+    data_type = request.POST.get("data_type", "")
+    file_obj = request.FILES.get("file")
+
+    if data_type not in IMPORT_FORMATS:
+        messages.error(request, "Unknown data type selected.")
+        return redirect("dashboard")
+    if not file_obj:
+        messages.error(request, "Please choose an Excel (.xlsx) file to upload.")
+        return redirect("dashboard")
+    if not file_obj.name.lower().endswith(".xlsx"):
+        messages.error(request, "Only .xlsx files are supported — download a template first.")
+        return redirect("dashboard")
+    if request.user.school is None:
+        messages.error(request, "Your account is not linked to a school.")
+        return redirect("dashboard")
+
+    try:
+        result = import_workbook(request.user.school, request.user, data_type, file_obj)
+    except Exception as exc:
+        messages.error(request, f"Could not read the file: {exc}")
+        return redirect("dashboard")
+
+    return render(request, "results/data_import_result.html", {
+        "result": result,
+        "formats": IMPORT_FORMATS,
+    })
+
+
+@login_required
+def data_import_template(request, data_type):
+    """Download a ready-to-fill .xlsx template for one data type."""
+    if data_type not in IMPORT_FORMATS:
+        raise Http404("Unknown data type")
+    wb = make_template(data_type)
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    resp = HttpResponse(
+        buf.getvalue(),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    resp["Content-Disposition"] = f'attachment; filename="template_{data_type}.xlsx"'
+    return resp
 
 
 @login_required

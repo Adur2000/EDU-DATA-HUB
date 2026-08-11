@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+.wrapper {
+    padding: 24px;
+    max-width: 860px;
+    margin: 0 auto;
+}
+.page-title {
+    color: #1e3c72;
+    margin-bottom: 8px;
+}
+.page-sub {
+    color: #64748b;
+    margin: 0 0 20px;
+}
+.stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
+}
+.stat-card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 18px;
+    text-align: center;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, .08);
+}
+.stat-card h3 {
+    margin: 0 0 6px;
+    font-size: 13px;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: .6px;
+}
+.stat-card p {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 800;
+}
+.stat-ok p { color: #16a34a; }
+.stat-err p { color: #dc2626; }
+.stat-type p { color: #1e3c72; font-size: 18px; font-weight: 700; }
+.errors-card, .info-card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, .08);
+    margin-bottom: 20px;
+}
+.errors-card h4, .info-card h4 {
+    margin: 0 0 12px;
+    color: #1e3c72;
+}
+.errors-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.errors-table th {
+    text-align: left;
+    padding: 8px;
+    background: #fef2f2;
+    color: #b91c1c;
+    border-bottom: 2px solid #fecaca;
+}
+.errors-table td {
+    padding: 8px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #334155;
+}
+.actions {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.btn {
+    display: inline-block;
+    padding: 11px 18px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 14px;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+}
+.btn-primary {
+    background: #1e3c72;
+    color: #fff;
+}
+.btn-secondary {
+    background: #eef2ff;
+    color: #4338ca;
+}
+.btn:hover { opacity: .88; }
+</style>
+
+<div class="wrapper">
+    <h2 class="page-title">⬆️ Upload Complete</h2>
+    <p class="page-sub">
+        Import finished for <b>{{ result.label }}</b> in
+        {{ request.user.school.name }}.
+    </p>
+
+    <div class="stats">
+        <div class="stat-card stat-type">
+            <h3>Data Type</h3>
+            <p>{{ result.label }}</p>
+        </div>
+        <div class="stat-card stat-ok">
+            <h3>Rows Imported</h3>
+            <p>{{ result.imported }}</p>
+        </div>
+        <div class="stat-card {% if result.errors %}stat-err{% else %}stat-ok{% endif %}">
+            <h3>Rows With Errors</h3>
+            <p>{{ result.errors|length }}</p>
+        </div>
+    </div>
+
+    {% if result.errors %}
+    <div class="errors-card">
+        <h4>⚠️ Fix these rows and re-upload the file</h4>
+        <table class="errors-table">
+            <thead>
+                <tr><th style="width:80px;">Row #</th><th>Message</th></tr>
+            </thead>
+            <tbody>
+                {% for row_no, msg in result.errors %}
+                <tr>
+                    <td>{{ row_no }}</td>
+                    <td>{{ msg }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <div class="info-card">
+        <h4>💡 Next steps</h4>
+        <ul style="margin:0; padding-left:20px; color:#334155; font-size:13.5px;">
+            <li>Re-upload the same file after fixing the errors above — the importer updates existing rows instead of duplicating them.</li>
+            <li>Upload order that works best: Classes &amp; Streams → Subjects → Students → Teachers → Exams → Results → Attendance → Fees.</li>
+            <li>Need the right format? Download a template from the <b>Upload Data</b> dialog in the dashboard.</li>
+        </ul>
+    </div>
+
+    <div class="actions">
+        <a href="{% url 'dashboard' %}" class="btn btn-primary">← Back to Dashboard</a>
+        <a href="{% url 'data_import_template' result.key %}" class="btn btn-secondary">⬇️ Download {{ result.label }} template</a>
+    </div>
+</div>
+
+{% endblock %}

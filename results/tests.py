@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .models import (School, SchoolClass, Stream, Teacher, Student, Term, Exam,
-                     Subject, Result)
+                     Subject, Result, Attendance)
 
 User = get_user_model()
 
@@ -2115,3 +2115,106 @@ class SubscriptionStatusTests(TestCase):
         resp = self.client.get(reverse("dashboard"))
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(resp.url, reverse("subscription_expired"))
+
+
+class DataImportOnboardingTests(TestCase):
+    """Upload Data: new schools import their existing records from Excel
+    (.xlsx) files prepared with the per-type templates."""
+
+    def setUp(self):
+        import io as _io
+        from openpyxl import Workbook
+        self._io = _io
+        self._Workbook = Workbook
+        self.school = School.objects.create(name="Import Academy")
+        self.admin = User.objects.create_user(
+            username="import_admin", email="ia@s.test", password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+
+    def _xlsx(self, rows):
+        wb = self._Workbook()
+        ws = wb.active
+        for row in rows:
+            ws.append(row)
+        buf = self._io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        buf.name = "upload.xlsx"
+        return buf
+
+    def _post(self, data_type, rows):
+        return self.client.post(
+            reverse("data_import"),
+            {"data_type": data_type, "file": self._xlsx(rows)})
+
+    def test_students_import_creates_class_and_updates_on_rerun(self):
+        resp = self._post("students", [
+            ["Student ID", "Name", "Gender", "Date of Birth", "Class", "Parent Name", "Parent Phone", "Student Type"],
+            ["S001", "Alice", "Female", "2010-05-14", "Grade 4", "Mr Test", "0711", "Day Scholar"],
+        ])
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(Student.objects.filter(school=self.school).count(), 1)
+        self.assertTrue(SchoolClass.objects.filter(school=self.school, name="Grade 4").exists())
+        self._post("students", [
+            ["Student ID", "Name", "Gender", "Date of Birth", "Class", "Parent Name", "Parent Phone", "Student Type"],
+            ["S001", "Alice B", "Female", "2010-05-14", "Grade 4", "Mr Test", "0711", "Day Scholar"],
+        ])
+        self.assertEqual(Student.objects.filter(school=self.school).count(), 1)
+        self.assertEqual(Student.objects.get(school=self.school, student_id="S001").name, "Alice B")
+
+    def test_attendance_import_keeps_imported_date(self):
+        self._post("students", [["Student ID", "Name"], ["S1", "A"]])
+        resp = self._post("attendance", [
+            ["Student ID", "Date", "Status"],
+            ["S1", "2026-08-09", "Present"],
+        ])
+        self.assertEqual(resp.status_code, 200)
+        rec = Attendance.objects.get(student__school=self.school)
+        self.assertEqual(rec.date.isoformat(), "2026-08-09")
+        self.assertEqual(rec.status, "Present")
+
+    def test_missing_required_column_reported(self):
+        resp = self._post("attendance", [["Student ID", "Status"], ["S1", "Present"]])
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Missing required column(s)")
+        self.assertEqual(Attendance.objects.filter(student__school=self.school).count(), 0)
+
+    def test_unknown_student_row_reported(self):
+        resp = self._post("attendance", [
+            ["Student ID", "Date", "Status"],
+            ["X1", "2026-08-09", "Present"],
+        ])
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "not found")
+
+    def test_template_download_and_bad_type_404(self):
+        resp = self.client.get(reverse("data_import_template", args=["students"]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            resp["Content-Type"],
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        self.assertEqual(
+            self.client.get(reverse("data_import_template", args=["bogus"])).status_code,
+            404)
+
+    def test_non_admin_blocked_from_import(self):
+        from django.test import Client as _Client
+        t = User.objects.create_user(
+            username="import_teach", email="it@s.test", password="x",
+            role="teacher", school=self.school)
+        c2 = _Client()
+        c2.force_login(t)
+        resp = c2.post(reverse("data_import"), {
+            "data_type": "students",
+            "file": self._xlsx([["Student ID", "Name"], ["S1", "x"]]),
+        })
+        self.assertEqual(resp.status_code, 302)
+
+    def test_dashboard_renders_upload_dialog(self):
+        body = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn("Upload Data (New School)", body)
+        self.assertIn("uploadDialog", body)
+        self.assertIn("fmt_attendance", body)
+        self.assertIn("fmt_fees", body)

@@ -362,6 +362,8 @@ urlpatterns = [
     path("staff/<int:pk>/edit/",            views.edit_staff,       name="edit_staff"),
     path("staff/<int:pk>/delete/",          views.delete_staff,     name="delete_staff"),
 
+    path("import/data/", views.data_import, name="data_import"),
+    path("import/template/<str:data_type>/", views.data_import_template, name="data_import_template"),
     # PASSWORD RESET
     path("password-reset/", auth_views.PasswordResetView.as_view(), name="password_reset"),
     path("password-reset/done/", auth_views.PasswordResetDoneView.as_view(), name="password_reset_done"),

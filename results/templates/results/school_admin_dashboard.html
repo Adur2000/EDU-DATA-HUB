@@ -448,6 +448,13 @@ function toggleSubmenu(caret) {
         {% empty %}
         <div class="reports-empty">No reports available.</div>
         {% endfor %}
+
+        <!-- Onboarding: import existing school data -->
+        <div class="reports-divider"></div>
+        <button type="button" class="reports-item upload-item" id="uploadDataBtn">
+            <span class="reports-item-icon">⬆️</span>
+            <span class="reports-item-label">Upload Data (New School)</span>
+        </button>
     </div>
 </div>
 
@@ -485,6 +492,288 @@ function toggleSubmenu(caret) {
         </div>
     </div>
 </div>
+
+<!-- Upload Data dialog (school onboarding) -->
+<div class="report-dialog-overlay" id="uploadDialog" hidden>
+    <div class="report-dialog upload-dialog" role="dialog" aria-modal="true">
+        <button type="button" class="report-dialog-close" id="uploadDialogClose" aria-label="Close">✕</button>
+        <div class="report-dialog-icon">⬆️</div>
+        <h3 class="report-dialog-title">Upload School Data</h3>
+        <p class="report-dialog-sub">
+            New to the system? Import your existing records so you can start
+            working immediately. Choose what you want to upload, then prepare
+            your Excel file using the format below.
+        </p>
+
+        <!-- Step 1: choose the data type -->
+        <div class="upload-types">
+            {% for key, fmt in import_formats.items %}
+            <button type="button" class="upload-type-btn" data-key="{{ key }}" data-label="{{ fmt.label }}">
+                <span class="upload-type-icon">{{ fmt.icon }}</span>
+                <span class="upload-type-label">{{ fmt.label }}</span>
+            </button>
+            {% endfor %}
+        </div>
+
+        <!-- Step 2: format guide for the chosen type -->
+        <div class="upload-guide" id="uploadGuide" hidden>
+            <div class="upload-guide-head">
+                <b id="uploadGuideLabel">—</b>
+                <a href="#" id="uploadTemplateLink" class="upload-template-link">
+                    ⬇️ Download template
+                </a>
+            </div>
+            {% for key, fmt in import_formats.items %}
+            <div class="upload-fmt" id="fmt_{{ key }}" hidden>
+                <table class="upload-cols">
+                    <thead>
+                        <tr><th>Column (exact header)</th><th>Required</th><th>What to enter</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for col in fmt.columns %}
+                        <tr>
+                            <td><code>{{ col.name }}</code></td>
+                            <td>{% if col.required %}✔ Required{% else %}Optional{% endif %}</td>
+                            <td>{{ col.desc }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% if fmt.notes %}
+                <p class="upload-notes">💡 {{ fmt.notes }}</p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Step 3: pick the file and import -->
+        <form method="post" enctype="multipart/form-data"
+              action="{% url 'data_import' %}" class="upload-form">
+            {% csrf_token %}
+            <input type="hidden" name="data_type" id="uploadDataType" value="">
+            <label class="upload-file-label" for="uploadFile">
+                <span class="upload-file-icon">📁</span>
+                <span id="uploadFileName">Choose your .xlsx file…</span>
+            </label>
+            <input type="file" name="file" id="uploadFile" accept=".xlsx" required hidden>
+            <button type="submit" class="upload-submit" id="uploadSubmit" disabled>⬆️ Upload &amp; Import</button>
+        </form>
+    </div>
+</div>
+
+<style>
+/* Upload Data dialog */
+.upload-dialog {
+    max-width: 560px;
+    width: calc(100vw - 40px);
+}
+.upload-types {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 8px;
+    margin: 0 0 14px;
+}
+.upload-type-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color .12s ease, background .12s ease, transform .12s ease;
+}
+.upload-type-btn:hover {
+    border-color: #6366f1;
+    transform: translateY(-1px);
+}
+.upload-type-btn.active {
+    border-color: #6366f1;
+    background: #eef2ff;
+    box-shadow: 0 2px 8px rgba(99, 102, 241, .2);
+}
+.upload-type-icon { font-size: 17px; }
+.upload-guide {
+    text-align: left;
+    margin: 4px 0 14px;
+    padding: 12px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 12px;
+    background: #f8fafc;
+    max-height: 240px;
+    overflow-y: auto;
+}
+.upload-guide-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 14px;
+    color: #0f172a;
+}
+.upload-template-link {
+    color: #4f46e5;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.upload-template-link:hover { text-decoration: underline; }
+.upload-cols {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+.upload-cols th {
+    text-align: left;
+    background: #eef2ff;
+    color: #3730a3;
+    padding: 6px 8px;
+    border-bottom: 2px solid #c7d2fe;
+}
+.upload-cols td {
+    padding: 6px 8px;
+    border-bottom: 1px solid #e2e8f0;
+    color: #334155;
+    vertical-align: top;
+}
+.upload-cols code {
+    background: #eef2ff;
+    color: #4338ca;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 11.5px;
+}
+.upload-notes {
+    margin: 8px 2px 0;
+    font-size: 12px;
+    color: #b45309;
+}
+.upload-form {
+    text-align: left;
+}
+.upload-file-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1.5px dashed #94a3b8;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 13px;
+    cursor: pointer;
+    margin-bottom: 12px;
+}
+.upload-file-label:hover { border-color: #6366f1; color: #4338ca; }
+.upload-file-icon { font-size: 18px; }
+.upload-submit {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #16a34a, #15803d);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(22, 163, 74, .3);
+}
+.upload-submit:disabled {
+    background: #94a3b8;
+    box-shadow: none;
+    cursor: not-allowed;
+}
+.reports-divider {
+    height: 1px;
+    background: #e2e8f0;
+    margin: 6px 4px;
+}
+.upload-item {
+    color: #15803d !important;
+}
+body.dark-mode .upload-type-btn { background: #1e293b; border-color: #334155; color: #e2e8f0; }
+body.dark-mode .upload-type-btn.active { background: #312e81; border-color: #6366f1; }
+body.dark-mode .upload-guide { background: #0f172a; border-color: #334155; }
+body.dark-mode .upload-guide-head { color: #f1f5f9; }
+body.dark-mode .upload-cols th { background: #312e81; color: #c7d2fe; }
+body.dark-mode .upload-cols td { border-color: #334155; color: #cbd5e1; }
+body.dark-mode .upload-cols code { background: #312e81; color: #c7d2fe; }
+body.dark-mode .upload-notes { color: #fbbf24; }
+body.dark-mode .upload-file-label { background: #0f172a; border-color: #475569; color: #cbd5e1; }
+body.dark-mode .reports-divider { background: #334155; }
+</style>
+
+<script>
+// Upload Data dialog wiring
+(function () {
+    var uploadBtn = document.getElementById('uploadDataBtn');
+    var uploadDialog = document.getElementById('uploadDialog');
+    if (!uploadBtn || !uploadDialog) return;
+
+    function openUpload() {
+        var wrap = document.querySelector('.reports-wrap');
+        if (wrap) wrap.classList.remove('open');
+        uploadDialog.hidden = false;
+        document.body.style.overflow = 'hidden';
+    }
+    function closeUpload() {
+        uploadDialog.hidden = true;
+        document.body.style.overflow = '';
+    }
+
+    uploadBtn.addEventListener('click', openUpload);
+    document.getElementById('uploadDialogClose').addEventListener('click', closeUpload);
+    uploadDialog.addEventListener('click', function (e) {
+        if (e.target === uploadDialog) closeUpload();
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && uploadDialog && !uploadDialog.hidden) closeUpload();
+    });
+
+    var typeBtns = document.querySelectorAll('.upload-type-btn');
+    var dataTypeInput = document.getElementById('uploadDataType');
+    var guide = document.getElementById('uploadGuide');
+    var guideLabel = document.getElementById('uploadGuideLabel');
+    var templateLink = document.getElementById('uploadTemplateLink');
+    var fileInput = document.getElementById('uploadFile');
+    var fileName = document.getElementById('uploadFileName');
+    var submit = document.getElementById('uploadSubmit');
+
+    typeBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var key = btn.getAttribute('data-key');
+            typeBtns.forEach(function (b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            dataTypeInput.value = key;
+            guideLabel.textContent = btn.getAttribute('data-label');
+            templateLink.href = "{% url 'data_import_template' 'PLACEHOLDER' %}".replace('PLACEHOLDER', key);
+            document.querySelectorAll('.upload-fmt').forEach(function (f) { f.hidden = true; });
+            var fmt = document.getElementById('fmt_' + key);
+            if (fmt) fmt.hidden = false;
+            guide.hidden = false;
+            updateSubmit();
+        });
+    });
+
+    fileInput.addEventListener('change', function () {
+        fileName.textContent = fileInput.files.length
+            ? fileInput.files[0].name
+            : 'Choose your .xlsx file…';
+        updateSubmit();
+    });
+
+    function updateSubmit() {
+        submit.disabled = !dataTypeInput.value || !fileInput.files.length;
+    }
+})();
+</script>
 
 <style>
 /* Quick Report Export — dropdown + dialog
