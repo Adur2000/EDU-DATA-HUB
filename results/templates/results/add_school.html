@@ -1,41 +1,163 @@
-{% extends "base.html" %}
-{% block content %}
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add School — EduData Hub</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<style>
+  .as-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:16px;margin-top:16px;}
+  .as-form{background:#101a30;border:1px solid #1e2a44;border-radius:14px;padding:22px;}
+  .as-side{display:flex;flex-direction:column;gap:12px;}
+  .plan-opt{position:relative;border:1px solid #1e2a44;border-radius:12px;padding:14px;cursor:pointer;transition:.15s;background:#0f172a;margin-bottom:10px;}
+  .plan-opt:hover{border-color:#2b4a7a;}
+  .plan-opt.sel{border-color:#f5b942;background:#15223c;box-shadow:0 0 0 1px #f5b942 inset;}
+  .plan-opt input{position:absolute;opacity:0;}
+  .plan-opt .p-top{display:flex;justify-content:space-between;align-items:center;}
+  .plan-opt .p-name{font-weight:800;color:#fff;font-size:14px;}
+  .plan-opt .p-price{font-weight:800;color:#f5b942;font-size:15px;}
+  .plan-opt .p-desc{font-size:11.5px;color:#8ea0bd;margin-top:4px;}
+  .plan-opt .p-feat{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+  .plan-opt .p-feat span{font-size:10px;background:#15223c;border:1px solid #1e2a44;color:#aab8d0;padding:2px 8px;border-radius:20px;}
+  .f-row{margin-bottom:14px;}
+  .f-row label{display:block;font-size:11px;color:#8ea0bd;font-weight:700;margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px;}
+  .ct-input,.ct-select{background:#0f172a;border:1px solid #2b3a5c;color:#e2e8f0;border-radius:8px;padding:10px 12px;font-size:13.5px;width:100%;box-sizing:border-box;}
+  .ct-input:focus,.ct-select:focus{outline:none;border-color:#f5b942;}
+  .err-list{color:#f87171;font-size:12px;margin:8px 0;padding:0;list-style:none;}
+  .stat-card{background:#101a30;border:1px solid #1e2a44;border-radius:12px;padding:14px;display:flex;justify-content:space-between;align-items:center;}
+  .stat-card .s-num{font-size:20px;font-weight:800;color:#fff;}
+  .stat-card .s-lbl{font-size:11px;color:#8ea0bd;text-transform:uppercase;letter-spacing:.5px;}
+  .tip{background:#15223c;border:1px solid #1e2a44;border-radius:12px;padding:14px;font-size:12px;color:#aab8d0;line-height:1.6;}
+  .plan-tag{position:absolute;top:12px;right:12px;font-size:9.5px;padding:2px 8px;border-radius:20px;background:#7c3aed;color:#ddd6fe;font-weight:700;}
+  @media(max-width:760px){.as-grid{grid-template-columns:1fr;}}
+</style>
+</head>
+<body class="ct-body">
 
-<div class="container mt-4">
-    <h4>➕ Add New School</h4>
-    <hr>
+<!-- ================= SIDEBAR ================= -->
+<aside class="ct-sidebar">
+    <div class="ct-brand">
+        <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+        <div>
+            <h2>EduData Hub</h2>
+            <small>Control Tower</small>
+        </div>
+    </div>
+    <div class="ct-nav-label">Command Center</div>
+    <nav class="ct-nav">
+        <a href="{% url 'ceo_dashboard' %}"><span class="ic">🌍</span><span>Control Tower</span></a>
+        <a href="{% url 'ceo_school_control' %}"><span class="ic">🛡️</span><span>School Governance</span></a>
+        <a href="{% url 'schools' %}"><span class="ic">🏫</span><span>Schools</span></a>
+        <a href="{% url 'finance' %}"><span class="ic">💰</span><span>Finance</span></a>
+        <a href="{% url 'reports' %}"><span class="ic">📈</span><span>Reports &amp; Analytics</span></a>
+        <a href="{% url 'module_communication:ceo_dashboard' %}"><span class="ic">💬</span><span>Communication</span></a>
+        <a href="{% url 'activity_log' %}"><span class="ic">📜</span><span>Activity Log</span></a>
+        <a href="{% url 'settings' %}"><span class="ic">⚙️</span><span>System Settings</span></a>
+    </nav>
+    <div class="ct-nav-label">Quick Actions</div>
+    <nav class="ct-nav">
+        <a href="{% url 'add_school' %}" class="active"><span class="ic">➕</span><span>Add School</span></a>
+        <a href="{% url 'add_user' %}"><span class="ic">👤</span><span>Add User</span></a>
+        <a href="{% url 'ceo_pdf_report' %}"><span class="ic">📄</span><span>Executive Report</span></a>
+    </nav>
+</aside>
 
-    <form method="post" enctype="multipart/form-data" class="mt-3">
-        {% csrf_token %}
+<!-- ================= MAIN ================= -->
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>➕ Add School</h1>
+            <p class="sub">Onboard a new school — pick a plan and it is live across the whole system instantly</p>
+        </div>
+        <div class="ct-tools">
+            <span class="ct-live">LIVE</span>
+            <a class="ct-btn ghost" href="{% url 'schools' %}">🏫 All Schools</a>
+        </div>
+    </div>
 
-        <div class="form-group mb-3">
-            <label for="id_name">School Name</label>
-            {{ form.name }}
+    {% if messages %}
+        {% for m in messages %}
+        <div class="ct-msg {{ m.tags }}">{{ m }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="as-grid">
+        <!-- PLAN PICKER -->
+        <div class="as-side">
+            <div class="stat-card"><div><div class="s-lbl">Schools in System</div><div class="s-num">{{ total_schools }}</div></div><span style="font-size:22px;">🏫</span></div>
+
+            <div style="background:#101a30;border:1px solid #1e2a44;border-radius:14px;padding:18px;">
+                <h3 style="margin:0 0 4px;color:#fff;">💳 Subscription Plan</h3>
+                <p class="p-sub" style="margin:0 0 12px;">The plan is applied immediately: capacity, modules and billing.</p>
+                <div id="planList">
+                    {% for p in plans %}
+                    <label class="plan-opt {% if forloop.first %}sel{% endif %}">
+                        <input type="radio" name="plan_id" value="{{ p.id }}" {% if forloop.first %}checked{% endif %}>
+                        {% if p.plan_type == 'trial' %}<span class="plan-tag">TRIAL</span>
+                        {% elif p.plan_type == 'enterprise' %}<span class="plan-tag">FLAGSHIP</span>{% endif %}
+                        <div class="p-top">
+                            <span class="p-name">{{ p.name }}</span>
+                            <span class="p-price">KES {{ p.price|floatformat:0 }}<small style="font-size:10px;color:#8ea0bd;"> /{{ p.get_billing_cycle_display|lower }}</small></span>
+                        </div>
+                        <div class="p-desc">{{ p.description }}</div>
+                        <div class="p-feat">
+                            <span>👨‍🎓 {{ p.students_display }}</span>
+                            <span>👩‍🏫 {{ p.teachers_display }}</span>
+                            <span>🧩 {{ p.modules|length }} modules</span>
+                        </div>
+                    </label>
+                    {% empty %}
+                    <div class="tip">No plans yet — create plans in System Settings first.</div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="tip">
+                <b style="color:#f5b942;">⚡ What happens next</b><br>
+                1. The school gets its <b style="color:#fff;">subscription dates</b> and the sidebar countdown.<br>
+                2. <b style="color:#fff;">Billing</b> is set from the plan's price.<br>
+                3. <b style="color:#fff;">Modules</b> the plan includes are switched on for the school's users.<br>
+                4. Capacity <b style="color:#fff;">limits</b> (students/teachers) start being enforced.
+            </div>
         </div>
 
-        <div class="form-group mb-3">
-            <label for="id_logo">School Logo</label>
-            {{ form.logo }}
+        <!-- SCHOOL FORM -->
+        <div class="as-form">
+            <h3 style="margin:0 0 4px;color:#fff;">School Details</h3>
+            <p class="p-sub" style="margin:0 0 16px;">The basics — a school code (e.g. SCH0007) is generated automatically.</p>
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                {% if form.errors %}
+                <ul class="err-list">
+                    {% for field, errs in form.errors.items %}{% for e in errs %}<li>⚠ {{ field|title }}: {{ e }}</li>{% endfor %}{% endfor %}
+                </ul>
+                {% endif %}
+
+                <div class="f-row"><label>School Name *</label>{{ form.name }}</div>
+                <div class="f-row"><label>School Logo</label>{{ form.logo }}<div class="p-sub" style="margin-top:4px;">Optional — shown in the school's branding.</div></div>
+                <div class="f-row"><label>Address</label>{{ form.address }}</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div class="f-row"><label>Phone Number</label>{{ form.phone }}</div>
+                    <div class="f-row"><label>Email Address</label>{{ form.email }}</div>
+                </div>
+
+                <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;">
+                    <a href="{% url 'schools' %}" class="ct-btn ghost">Cancel</a>
+                    <button type="submit" class="ct-btn gold">🏫 Create School</button>
+                </div>
+            </form>
         </div>
+    </div>
+</main>
 
-        <div class="form-group mb-3">
-            <label for="id_address">Address</label>
-            {{ form.address }}
-        </div>
-
-        <div class="form-group mb-3">
-            <label for="id_phone">Phone Number</label>
-            {{ form.phone }}
-        </div>
-
-        <div class="form-group mb-3">
-            <label for="id_email">Email Address</label>
-            {{ form.email }}
-        </div>
-
-        <button type="submit" class="btn btn-primary">Save School</button>
-        <a href="{% url 'dashboard' %}" class="btn btn-secondary">Cancel</a>
-    </form>
-</div>
-
-{% endblock %}
+<script>
+document.querySelectorAll('.plan-opt input').forEach(function (r) {
+    r.addEventListener('change', function () {
+        document.querySelectorAll('.plan-opt').forEach(function (c) { c.classList.remove('sel'); });
+        r.closest('.plan-opt').classList.add('sel');
+    });
+});
+</script>
+</body>
+</html>

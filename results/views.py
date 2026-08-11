@@ -5730,31 +5730,73 @@ def force_logout_all(request, school_id):
 
 @login_required
 def add_school(request):
+    """CEO Add School — SaaS onboarding: create the school, auto-provision its
+    subscription (trial by default or a chosen plan), billing config and
+    module access, then log the event."""
+    from .plans import seed_default_plans, apply_plan_to_school, DEFAULT_PLANS
+
     if not request.user.is_superuser:
         return redirect("dashboard")
+
+    seed_default_plans()
+    plans = SubscriptionPlan.objects.filter(is_active=True).order_by("sort_order", "id")
+    total_schools = School.objects.count()
 
     if request.method == "POST":
         form = SchoolForm(request.POST, request.FILES)
         if form.is_valid():
             school = form.save()
 
-            # Log the system event with optional fields
+            # Auto-generate a short unique school code (SCH0001, SCH0002, ...)
+            if not school.code:
+                seq = total_schools + 1
+                while School.objects.filter(code=f"SCH{seq:04d}").exists():
+                    seq += 1
+                school.code = f"SCH{seq:04d}"
+                school.save(update_fields=["code"])
+
+            # Auto-provision: trial subscription + billing + module access
+            from .plans import apply_plan_to_school
+            plan_id = request.POST.get("plan_id")
+            plan = SubscriptionPlan.objects.filter(id=plan_id).first() if plan_id else None
+            if plan is None:
+                plan = SubscriptionPlan.objects.filter(plan_type="trial").first()
+            if plan is not None:
+                apply_plan_to_school(plan, school)
+            else:
+                from datetime import timedelta as _td
+                SchoolSubscription.objects.update_or_create(
+                    school=school,
+                    defaults={"plan_type": "trial", "is_active": True,
+                              "end_date": timezone.now().date() + _td(days=14)})
+                SchoolBillingConfig.objects.get_or_create(school=school)
+                SchoolFeatureAccess.objects.get_or_create(school=school)
+
             SystemEvent.objects.create(
                 school=school,
                 user=request.user,
                 event_type="update",
                 message=f"School '{school.name}' added",
                 model_name="School",
-                description="New school created",
+                description=f"New school created on plan {plan.name if plan else 'Trial'}",
                 ip_address=request.META.get("REMOTE_ADDR")
             )
+            AuditLog.objects.create(
+                user=request.user, school=school, action="Added school",
+                action_type="create", action_details=f"School: {school.name}",
+                model_name="School",
+                ip_address=request.META.get("REMOTE_ADDR"))
 
-            # Redirect to feature access setup page
-            return redirect("school_feature_access", school_id=school.id)
+            messages.success(
+                request,
+                f"{school.name} created with the {plan.name if plan else 'Trial'} plan. "
+                f"Assign modules and governance from School Governance anytime.")
+            return redirect("schools")
     else:
         form = SchoolForm()
 
-    return render(request, "results/add_school.html", {"form": form})
+    return render(request, "results/add_school.html", {
+        "form": form, "plans": plans, "total_schools": total_schools})
 
 
 
@@ -5775,18 +5817,44 @@ def school_feature_access(request, school_id):
 
 @login_required
 def add_user(request):
+    """CEO Add User — SaaS account provisioning for any school."""
     if not request.user.is_superuser:  # CEO only
         return redirect("dashboard")
 
     if request.method == "POST":
-        form = CustomUserCreationForm(request.POST)  # <-- now recognized
+        form = CustomUserCreationForm(request.POST)
         if form.is_valid():
-            form.save()
+            user = form.save()
+            role = form.cleaned_data.get("role", "student")
+            school = form.cleaned_data.get("school")
+            SystemEvent.objects.create(
+                school=school, user=request.user, event_type="update",
+                message=f"User '{user.username}' created ({role})",
+                model_name="User", description="Account provisioned",
+                ip_address=request.META.get("REMOTE_ADDR"))
+            AuditLog.objects.create(
+                user=request.user, school=school, action="Added user",
+                action_type="create", action_details=f"User: {user.username} ({role})",
+                model_name="User",
+                ip_address=request.META.get("REMOTE_ADDR"))
+            messages.success(
+                request, f"Account created for {user.username} "
+                         f"({role.title()}){' at ' + school.name if school else ''}.")
             return redirect("user_list")
     else:
         form = CustomUserCreationForm()
 
-    return render(request, "results/add_user.html", {"form": form})
+    role_stats = {
+        "admins": User.objects.filter(role="admin").count(),
+        "teachers": User.objects.filter(role="teacher").count(),
+        "students": User.objects.filter(role="student").count(),
+        "total": User.objects.count(),
+    }
+    return render(request, "results/add_user.html", {
+        "form": form,
+        "schools": School.objects.all().order_by("name"),
+        "role_stats": role_stats,
+    })
 
 @login_required
 def user_list(request):
@@ -6617,11 +6685,47 @@ def settings(request):
 
 
 def activity_log(request):
-    logs = AuditLog.objects.select_related("user").order_by("-timestamp")[:50]  # latest 50
-    context = {
-        "logs": logs
-    }
-    return render(request, "results/activity_log.html", context)
+    """Control Tower Activity Log — audit trail with filters, KPIs and paging."""
+    from django.db.models import Q as _Q
+
+    _today = timezone.now().date()
+    a_type = request.GET.get("type", "")
+    a_school = request.GET.get("school", "")
+    a_q = request.GET.get("q", "").strip()
+
+    qs = AuditLog.objects.select_related("user", "school").order_by("-timestamp")
+    if a_type:
+        qs = qs.filter(action_type=a_type)
+    if a_school:
+        qs = qs.filter(school_id=a_school)
+    if a_q:
+        qs = qs.filter(_Q(action__icontains=a_q)
+                       | _Q(action_details__icontains=a_q)
+                       | _Q(user__username__icontains=a_q))
+
+    total = qs.count()
+    today = qs.filter(timestamp__date=_today).count()
+    creates = qs.filter(action_type="create").count()
+    updates = qs.filter(action_type="update").count()
+    deletes = qs.filter(action_type="delete").count()
+    actors = qs.values("user_id").distinct().count()
+
+    paginator = Paginator(qs, 50)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    return render(request, "results/activity_log.html", {
+        "logs": page_obj,
+        "schools": School.objects.all().order_by("name"),
+        "f_type": a_type,
+        "f_school": a_school,
+        "f_q": a_q,
+        "total": total,
+        "today": today,
+        "creates": creates,
+        "updates": updates,
+        "deletes": deletes,
+        "actors": actors,
+    })
 
 
 

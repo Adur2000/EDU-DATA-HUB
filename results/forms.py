@@ -37,16 +37,24 @@ class CustomUserCreationForm(UserCreationForm):
 
         role = self.cleaned_data.get("role")
 
+        # Keep the canonical User.role in sync — the whole permission system
+        # authorises on User.role, while UserProfile.role is legacy display.
+        user.role = role.lower() if role else "student"
+        # Same for the school link: the permission system reads user.school.
+        user.school = self.cleaned_data.get("school")
+
         if role == "School Admin":
             user.is_staff = True
 
         if commit:
             user.save()
 
-            profile = UserProfile.objects.create(
+            profile, _ = UserProfile.objects.update_or_create(
                 user=user,
-                role=role,
-                school=self.cleaned_data.get("school"),
+                defaults={
+                    "role": role,
+                    "school": self.cleaned_data.get("school"),
+                },
             )
 
             if role == "School Admin":

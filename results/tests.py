@@ -2220,6 +2220,73 @@ class DataImportOnboardingTests(TestCase):
         self.assertIn("fmt_fees", body)
 
 
+class ControlTowerActionPagesTests(TestCase):
+    """Advanced SaaS pages for the Control Tower: Activity Log, Add User and
+    Add School (with auto-provisioning)."""
+
+    def setUp(self):
+        from results.plans import seed_default_plans
+        seed_default_plans()
+        self.ceo = User.objects.create_superuser(
+            username="ct_actions_ceo", email="ca@c.test", password="x")
+        self.school = School.objects.create(name="Actions Academy")
+        self.client.force_login(self.ceo)
+
+    def test_activity_log_renders_with_kpis(self):
+        resp = self.client.get(reverse("activity_log"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Total Events", body)
+        self.assertIn("Actors", body)
+        self.assertIn("Filter", body)
+
+    def test_add_user_renders_and_creates_account(self):
+        resp = self.client.get(reverse("add_user"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("Create Account", resp.content.decode())
+        resp = self.client.post(reverse("add_user"), {
+            "username": "new_teacher_act", "email": "nt@act.test",
+            "password1": "Str0ngPass!x", "password2": "Str0ngPass!x",
+            "role": "teacher", "school": self.school.id,
+        })
+        self.assertEqual(resp.status_code, 302)
+        from django.contrib.auth import get_user_model as _gum
+        u = _gum().objects.get(username="new_teacher_act")
+        self.assertEqual(u.role, "teacher")  # canonical role kept in sync
+        self.assertEqual(u.school, self.school)
+        from results.models import UserProfile
+        self.assertEqual(UserProfile.objects.get(user=u).role, "teacher")
+
+    def test_add_school_auto_provisions_plan(self):
+        from results.models import (SchoolSubscription, SchoolBillingConfig,
+                                    SchoolFeatureAccess, SubscriptionPlan)
+        resp = self.client.post(reverse("add_school"), {
+            "name": "Auto Provision Academy", "address": "1 Main St",
+            "phone": "0700000000", "email": "apa@t.test",
+            "plan_id": SubscriptionPlan.objects.get(plan_type="starter").id,
+        }, follow=True)
+        self.assertEqual(resp.status_code, 200)
+        school = School.objects.get(name="Auto Provision Academy")
+        self.assertTrue(school.code and school.code.startswith("SCH"))
+        sub = SchoolSubscription.objects.get(school=school)
+        self.assertEqual(sub.plan.plan_type, "starter")
+        self.assertTrue(sub.is_active)
+        billing = SchoolBillingConfig.objects.get(school=school)
+        self.assertEqual(billing.subscription_fee, sub.plan.price)
+        access = SchoolFeatureAccess.objects.get(school=school)
+        self.assertTrue(access.transport)   # Starter includes transport
+        self.assertFalse(access.sports)     # Starter does not include sports
+
+    def test_non_ceo_blocked_from_add_pages(self):
+        admin = User.objects.create_user(
+            username="ct_actions_admin", email="ca2@s.test", password="x",
+            role="admin")
+        c2 = Client()
+        c2.force_login(admin)
+        self.assertEqual(c2.get(reverse("add_school")).status_code, 302)
+        self.assertEqual(c2.get(reverse("add_user")).status_code, 302)
+
+
 class ExecutiveReportsTests(TestCase):
     """Control Tower Reports & Analytics shows live cross-school analytics and
     keeps school admins scoped to their own school."""

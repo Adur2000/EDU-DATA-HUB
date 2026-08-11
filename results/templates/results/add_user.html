@@ -1,53 +1,176 @@
-{% extends "base.html" %}
-{% block content %}
-<div class="container mt-4">
-  <!-- Header -->
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="fw-bold text-primary">➕ Add New User</h3>
-    <!-- Back button -->
-    <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm">← Back to Dashboard</a>
-  </div>
-  <hr />
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add User — EduData Hub</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<style>
+  .au-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-top:16px;}
+  .au-form{background:#101a30;border:1px solid #1e2a44;border-radius:14px;padding:22px;}
+  .au-side{display:flex;flex-direction:column;gap:12px;}
+  .role-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px;}
+  .role-card{position:relative;border:1px solid #1e2a44;border-radius:12px;padding:14px;cursor:pointer;transition:.15s;background:#0f172a;}
+  .role-card:hover{border-color:#2b4a7a;}
+  .role-card.sel{border-color:#f5b942;background:#15223c;box-shadow:0 0 0 1px #f5b942 inset;}
+  .role-card input{position:absolute;opacity:0;}
+  .role-card .r-ic{font-size:20px;}
+  .role-card .r-name{font-weight:800;color:#fff;font-size:13.5px;margin-top:6px;}
+  .role-card .r-desc{font-size:11px;color:#8ea0bd;margin-top:2px;}
+  .f-row{margin-bottom:14px;}
+  .f-row label{display:block;font-size:11px;color:#8ea0bd;font-weight:700;margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px;}
+  .ct-input,.ct-select{background:#0f172a;border:1px solid #2b3a5c;color:#e2e8f0;border-radius:8px;padding:10px 12px;font-size:13.5px;width:100%;box-sizing:border-box;}
+  .ct-input:focus,.ct-select:focus{outline:none;border-color:#f5b942;}
+  .err-list{color:#f87171;font-size:12px;margin:8px 0;padding:0;list-style:none;}
+  .help{font-size:11px;color:#5d7295;margin-top:4px;}
+  .stat-card{background:#101a30;border:1px solid #1e2a44;border-radius:12px;padding:14px;display:flex;justify-content:space-between;align-items:center;}
+  .stat-card .s-num{font-size:20px;font-weight:800;color:#fff;}
+  .stat-card .s-lbl{font-size:11px;color:#8ea0bd;text-transform:uppercase;letter-spacing:.5px;}
+  .tip{background:#15223c;border:1px solid #1e2a44;border-radius:12px;padding:14px;font-size:12px;color:#aab8d0;line-height:1.6;}
+  @media(max-width:760px){.au-grid{grid-template-columns:1fr;} .role-grid{grid-template-columns:1fr 1fr;}}
+</style>
+</head>
+<body class="ct-body">
 
-  <!-- User Creation Form -->
-  <form method="post" class="card shadow-sm p-4">
-    {% csrf_token %}
+<!-- ================= SIDEBAR ================= -->
+<aside class="ct-sidebar">
+    <div class="ct-brand">
+        <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+        <div>
+            <h2>EduData Hub</h2>
+            <small>Control Tower</small>
+        </div>
+    </div>
+    <div class="ct-nav-label">Command Center</div>
+    <nav class="ct-nav">
+        <a href="{% url 'ceo_dashboard' %}"><span class="ic">🌍</span><span>Control Tower</span></a>
+        <a href="{% url 'ceo_school_control' %}"><span class="ic">🛡️</span><span>School Governance</span></a>
+        <a href="{% url 'schools' %}"><span class="ic">🏫</span><span>Schools</span></a>
+        <a href="{% url 'finance' %}"><span class="ic">💰</span><span>Finance</span></a>
+        <a href="{% url 'reports' %}"><span class="ic">📈</span><span>Reports &amp; Analytics</span></a>
+        <a href="{% url 'module_communication:ceo_dashboard' %}"><span class="ic">💬</span><span>Communication</span></a>
+        <a href="{% url 'activity_log' %}"><span class="ic">📜</span><span>Activity Log</span></a>
+        <a href="{% url 'settings' %}"><span class="ic">⚙️</span><span>System Settings</span></a>
+    </nav>
+    <div class="ct-nav-label">Quick Actions</div>
+    <nav class="ct-nav">
+        <a href="{% url 'add_school' %}"><span class="ic">➕</span><span>Add School</span></a>
+        <a href="{% url 'add_user' %}" class="active"><span class="ic">👤</span><span>Add User</span></a>
+        <a href="{% url 'ceo_pdf_report' %}"><span class="ic">📄</span><span>Executive Report</span></a>
+    </nav>
+</aside>
 
-    <div class="mb-3">
-      {{ form.username.label_tag }} 
-      {{ form.username }}
+<!-- ================= MAIN ================= -->
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>👤 Add User</h1>
+            <p class="sub">Provision a new account for any school — the role decides what they see and can do</p>
+        </div>
+        <div class="ct-tools">
+            <span class="ct-live">LIVE</span>
+            <a class="ct-btn ghost" href="{% url 'user_list' %}">👥 Manage Users</a>
+        </div>
     </div>
 
-    <div class="mb-3">
-      {{ form.email.label_tag }} 
-      {{ form.email }}
-    </div>
+    {% if messages %}
+        {% for m in messages %}
+        <div class="ct-msg {{ m.tags }}">{{ m }}</div>
+        {% endfor %}
+    {% endif %}
 
-    <div class="mb-3">
-      {{ form.password1.label_tag }} 
-      {{ form.password1 }}
-    </div>
+    <div class="au-grid">
+        <!-- FORM -->
+        <div class="au-form">
+            <h3 style="margin:0 0 4px;color:#fff;">Account Details</h3>
+            <p class="p-sub" style="margin:0 0 16px;">Fill in the basics — the new user can log in right away.</p>
+            <form method="post">
+                {% csrf_token %}
+                {% if form.errors %}
+                <ul class="err-list">
+                    {% for field, errs in form.errors.items %}{% for e in errs %}<li>⚠ {{ field|title }}: {{ e }}</li>{% endfor %}{% endfor %}
+                </ul>
+                {% endif %}
 
-    <div class="mb-3">
-      {{ form.password2.label_tag }} 
-      {{ form.password2 }}
-    </div>
+                <div class="f-row">
+                    <label>Role</label>
+                    <div class="role-grid" id="roleGrid">
+                        <label class="role-card">
+                            <input type="radio" name="role" value="admin">
+                            <div class="r-ic">🏫</div><div class="r-name">School Admin</div>
+                            <div class="r-desc">Runs one school's dashboard</div>
+                        </label>
+                        <label class="role-card">
+                            <input type="radio" name="role" value="teacher">
+                            <div class="r-ic">👩‍🏫</div><div class="r-name">Teacher</div>
+                            <div class="r-desc">Marks, classes, results</div>
+                        </label>
+                        <label class="role-card">
+                            <input type="radio" name="role" value="student">
+                            <div class="r-ic">🎓</div><div class="r-name">Student</div>
+                            <div class="r-desc">Own results &amp; reports</div>
+                        </label>
+                        <label class="role-card">
+                            <input type="radio" name="role" value="ceo">
+                            <div class="r-ic">🎛️</div><div class="r-name">Control Tower</div>
+                            <div class="r-desc">Executive, all schools</div>
+                        </label>
+                    </div>
+                </div>
 
-    <div class="mb-3">
-      {{ form.role.label_tag }} 
-      {{ form.role }}
-    </div>
+                <div class="f-row"><label>Username *</label>{{ form.username }}<div class="help">How they sign in — lowercase, no spaces.</div></div>
+                <div class="f-row"><label>Email *</label>{{ form.email }}<div class="help">Used for notifications and password reset.</div></div>
+                <div class="f-row"><label>Password *</label>{{ form.password1 }}</div>
+                <div class="f-row"><label>Confirm Password *</label>{{ form.password2 }}</div>
 
-    <div class="mb-3">
-      {{ form.school.label_tag }} 
-      {{ form.school }}
-    </div>
+                <div class="f-row">
+                    <label>School (for School Admin / Teacher / Student)</label>
+                    <select name="school" class="ct-select">
+                        <option value="">— No school —</option>
+                        {% for s in schools %}<option value="{{ s.id }}" {% if form.school.value|stringformat:"s" == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+                    </select>
+                </div>
 
-    <!-- Action Buttons -->
-    <div class="d-flex justify-content-between mt-4">
-      <button type="submit" class="btn btn-primary">Create User</button>
-      <a href="{% url 'user_list' %}" class="btn btn-secondary">Cancel</a>
+                <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;">
+                    <a href="{% url 'user_list' %}" class="ct-btn ghost">Cancel</a>
+                    <button type="submit" class="ct-btn gold">Create Account</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- SIDEBAR -->
+        <div class="au-side">
+            <div class="stat-card"><div><div class="s-lbl">Total Accounts</div><div class="s-num">{{ role_stats.total }}</div></div><span style="font-size:22px;">👥</span></div>
+            <div class="stat-card"><div><div class="s-lbl">School Admins</div><div class="s-num">{{ role_stats.admins }}</div></div><span style="font-size:22px;">🏫</span></div>
+            <div class="stat-card"><div><div class="s-lbl">Teachers</div><div class="s-num">{{ role_stats.teachers }}</div></div><span style="font-size:22px;">👩‍🏫</span></div>
+            <div class="stat-card"><div><div class="s-lbl">Students</div><div class="s-num">{{ role_stats.students }}</div></div><span style="font-size:22px;">🎓</span></div>
+            <div class="tip">
+                <b style="color:#f5b942;">💡 Pro tip</b><br>
+                A <b style="color:#fff;">School Admin</b> controls one school and its staff. A
+                <b style="color:#fff;">Control Tower</b> account sees every school and is
+                reserved for executives. You can always change a user's role later
+                from Account Management.
+            </div>
+        </div>
     </div>
-  </form>
-</div>
-{% endblock %}
+</main>
+
+<script>
+// Highlight the selected role card
+document.querySelectorAll('.role-card input').forEach(function (r) {
+    r.addEventListener('change', function () {
+        document.querySelectorAll('.role-card').forEach(function (c) { c.classList.remove('sel'); });
+        r.closest('.role-card').classList.add('sel');
+    });
+});
+// Preselect the role from the form's current value (after a validation error)
+var presel = '{{ form.role.value|default:"" }}';
+if (presel) {
+    document.querySelectorAll('.role-card input').forEach(function (r) {
+        if (r.value === presel) { r.checked = true; r.closest('.role-card').classList.add('sel'); }
+    });
+}
+</script>
+</body>
+</html>
