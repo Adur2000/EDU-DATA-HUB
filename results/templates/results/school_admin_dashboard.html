@@ -42,14 +42,19 @@
             </ul>
         </li>{% endif %}
 
-        {% if sidebar_perms.results %}<li><a href="{% url 'result_list' %}">📊 Results</a></li>{% endif %}
+        {% if sidebar_perms.results %}<li class="has-submenu">
+            <div class="submenu-toggle">
+                <a href="{% url 'result_list' %}">📊 Results</a>
+                <button type="button" class="submenu-caret" onclick="toggleSubmenu(this)" aria-label="Toggle Results submenu">▾</button>
+            </div>
+            <ul class="submenu">
+                <li><a href="{% url 'result_list' %}">📋 View Results</a></li>
+                {% if sidebar_perms.upload %}<li><a href="{% url 'upload_marks' %}">📂 Upload Marks</a></li>{% endif %}
+                {% if sidebar_perms.export_results %}<li><a href="#" onclick="openAcademicReportExport(); return false;">📄 Export Results</a></li>{% endif %}
+            </ul>
+        </li>{% endif %}
         {% if sidebar_perms.events %}<li><a href="{% url 'module_sports:events' %}">📅 School Events Calendar</a></li>{% endif %}
         {% if sidebar_perms.alumni %}<li><a href="{% url 'module_alumni:dashboard' %}">🎓 Alumni &amp; Fundraising</a></li>{% endif %}
-
-        {% if sidebar_perms.fees %}<li><a href="{% url 'defaulters' %}">💰 Fees Dashboard</a></li>{% endif %}
-
-        {% if sidebar_perms.upload %}<li><a href="{% url 'upload_marks' %}">📂 Upload Marks</a></li>{% endif %}
-        {% if sidebar_perms.export_results %}<li><a href="{% url 'export_results_pdf' %}">📄 Export Results</a></li>{% endif %}
 
         {% if sidebar_perms.attendance %}<li><a href="{% url 'mark_attendance' %}">📋 Students Attendance</a></li>{% endif %}
 
@@ -71,8 +76,7 @@
     </li>{% endif %}
     {% if sidebar_perms.assets %}<li><a href="{% url 'asset_dashboard' %}">🏷️ Asset Management</a></li>{% endif %}
     {% if sidebar_perms.hr %}<li><a href="{% url 'hr_dashboard' %}">👥 HR &amp; Payroll</a></li>{% endif %}
-    {% if sidebar_perms.accounting %}<li><a href="{% url 'accounting_dashboard' %}">💰 Accounting &amp; Cashbook</a></li>{% endif %}
-    {% if sidebar_perms.accountant %}<li><a href="{% url 'accountant_dashboard' %}">🧾 Accountant Dashboard</a></li>{% endif %}
+    {% if sidebar_perms.accountant or sidebar_perms.fees or sidebar_perms.accounting %}<li><a href="{% url 'accountant_dashboard' %}">🧾 Accountant Dashboard</a></li>{% endif %}
     {% if sidebar_perms.transport %}<li><a href="{% url 'module_transport:dashboard' %}">🚌 Transport &amp; Fleet</a></li>{% endif %}
     {% if sidebar_perms.health %}<li><a href="{% url 'module_health:dashboard' %}">🏥 Health &amp; Medical</a></li>{% endif %}
     {% if sidebar_perms.communication %}<li><a href="{% url 'module_communication:dashboard' %}">💬 Communication &amp; Alerts</a></li>{% endif %}
@@ -345,6 +349,7 @@ function toggleSubmenu(caret) {
         <div class="reports-menu-head">📊 Quick Report Export</div>
         {% for r in reports_menu %}
         <button type="button" class="reports-item"
+                data-key="{{ r.key }}"
                 data-label="{{ r.label }}"
                 data-icon="{{ r.icon }}"
                 {% if r.needs_exam %}data-exam="1"{% endif %}
@@ -703,6 +708,13 @@ body.dark-mode .report-exam-row select { background: #1e293b; color: #f1f5f9; bo
         if (e.key === 'Escape') { closeDialog(); toggle(false); }
     });
 })();
+
+// Sidebar "Export Results" reuses the Reports dropdown's Academic Performance
+// export — same exam filter and Excel/PDF format choice, same calculations.
+function openAcademicReportExport() {
+    var item = document.querySelector('.reports-item[data-key="academic"]');
+    if (item) { item.click(); }
+}
 </script>
 
            <div class="button-group">
@@ -1408,7 +1420,7 @@ new Chart(document.getElementById('attendanceChart'), {
                     <th>Apply Off Duty</th>
                     <th>Staff</th>
                     <th>Teachers</th>
-                    <th>Fees Dashboard</th>
+                    <th>Fees</th>
                     <th>Library</th>
                     <th>Timetable</th>
                     <th>Classes</th>
@@ -1503,19 +1515,6 @@ new Chart(document.getElementById('attendanceChart'), {
 </style>
 
 
-
-        <h2>Export Results</h2>
-
-        <form method="post" action="{% url 'export_results_pdf' %}">
-            {% csrf_token %}
-            <button type="submit">Export PDF</button>
-        </form>
-
-        <form method="post" action="{% url 'export_results_excel' %}">
-            {% csrf_token %}
-            <button type="submit">Export Excel</button>
-        </form>
-        
 
         <h3>Recent Activity</h3>
         <table class="table table-striped">

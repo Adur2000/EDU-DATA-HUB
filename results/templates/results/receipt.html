@@ -469,7 +469,7 @@
         <h3>Payment Recorded</h3>
         <p>Receipt {{ receipt_no }} is ready. Download it or continue to the fees dashboard.</p>
         <a href="{% url 'download_receipt_pdf' fee.id %}" class="dl-btn primary">⬇️ Download Receipt (PDF)</a>
-        <a href="{% url 'defaulters' %}" class="dl-btn secondary">🏫 Back to Fees Dashboard</a>
+        <a href="{% url 'accountant_dashboard' %}" class="dl-btn secondary">🏫 Back to Accountant Dashboard</a>
         <button type="button" class="dl-btn link" onclick="document.getElementById('dlOverlay').classList.remove('open')">✕ Close</button>
     </div>
 </div>

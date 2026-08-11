@@ -472,6 +472,105 @@ class AcademicReportCBCFormatTests(TestCase):
         self.assertIn('data-exam="1"', body)
 
 
+class ResultsSidebarExportTests(TestCase):
+    """Upload Marks and Export Results must live inside the collapsible Results
+    sidebar group, and both Export Results entry points (PDF + Excel) must
+    produce the Academic Performance report format with the exam filter."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Export Hub Academy", code="EH")
+        self.user = User.objects.create_user(username="export_hub", email="eh@s.test",
+                                             password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+        self.cls = SchoolClass.objects.create(name="Form 1", school=self.school)
+        self.term = Term.objects.create(name="Term 1", school=self.school)
+        self.exam = Exam.objects.create(name="Midterm", year=2025, term=self.term,
+                                        school=self.school, max_score=100)
+        Subject.objects.create(school=self.school, name="Mathematics")
+        Subject.objects.create(school=self.school, name="English")
+
+        self.top = Student.objects.create(school=self.school, student_id="EH/001",
+                                          name="Brian Top", student_class=self.cls)
+        self.low = Student.objects.create(school=self.school, student_id="EH/002",
+                                          name="Amy Low", student_class=self.cls)
+        Result.objects.create(student=self.top, subject=Subject.objects.get(name="Mathematics"),
+                              exam=self.exam, marks=95, school=self.school)
+        Result.objects.create(student=self.top, subject=Subject.objects.get(name="English"),
+                              exam=self.exam, marks=92, school=self.school)
+        Result.objects.create(student=self.low, subject=Subject.objects.get(name="Mathematics"),
+                              exam=self.exam, marks=30, school=self.school)
+        Result.objects.create(student=self.low, subject=Subject.objects.get(name="English"),
+                              exam=self.exam, marks=28, school=self.school)
+
+    def _excel_grid(self, resp):
+        import io
+        from openpyxl import load_workbook
+        wb = load_workbook(io.BytesIO(resp.content))
+        ws = wb.active
+        return [[c.value for c in row] for row in ws.iter_rows()]
+
+    def test_results_sidebar_groups_upload_and_export(self):
+        resp = self.client.get(reverse("school_admin_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+
+        # The Results button is now a collapsible group
+        self.assertContains(resp, 'aria-label="Toggle Results submenu"')
+        self.assertContains(resp, reverse("result_list"))
+
+        # Upload Marks and Export Results are nested inside the Results group
+        start = body.find('aria-label="Toggle Results submenu"')
+        self.assertGreater(start, -1, "Results submenu group not found in sidebar")
+        block = body[start:start + 1200]
+        self.assertIn(reverse("upload_marks"), block)
+        self.assertIn("View Results", block)
+        self.assertIn("Export Results", block)
+        # Export Results opens the Academic Performance export dialog
+        self.assertIn("openAcademicReportExport", block)
+
+        # The dialog helper and exam filter are wired up on the page
+        self.assertIn("openAcademicReportExport", body)
+        self.assertIn('data-key="academic"', body)
+
+    def test_export_results_pdf_uses_academic_format(self):
+        resp = self.client.get(reverse("export_results_pdf"), {"exam": self.exam.id})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+
+    def test_export_results_pdf_requires_exam_filter(self):
+        resp = self.client.get(reverse("export_results_pdf"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(reverse("export_selection_page"), resp.url)
+
+    def test_export_results_excel_uses_academic_format_and_ranking(self):
+        resp = self.client.post(reverse("export_results_excel"), {"exam": self.exam.id})
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("spreadsheetml", resp["Content-Type"])
+
+        grid = self._excel_grid(resp)
+        headers = [c for c in grid[3] if c is not None]
+        self.assertIn("S/No", headers)
+        self.assertIn("Student Name", headers)
+        self.assertIn("Mathematics", headers)
+        self.assertIn("PL Mathematics", headers)
+        self.assertIn("Total Marks", headers)
+        self.assertIn("Total Points", headers)
+        self.assertIn("Grand PL", headers)
+
+        # Higher Total Points rank first (same as the Academic Performance report)
+        names = [row[1] for row in grid[4:] if row and row[1]]
+        self.assertEqual(names, ["Brian Top", "Amy Low"])
+
+    def test_export_results_excel_requires_exam_filter(self):
+        resp = self.client.get(reverse("export_results_excel"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(reverse("export_selection_page"), resp.url)
+
+
 class DefaultersDashboardTests(TestCase):
     """The Fee/Defaulters dashboard must stay fast on large schools: totals
     come from bulk aggregates (a handful of queries), not an N+1 loop that
@@ -1677,3 +1776,98 @@ class AccountantDashboardTests(TestCase):
         resp = self.client.get(reverse("accountant_dashboard") + "?term=Term%201")
         self.assertEqual(resp.status_code, 200)
         self.assertIn("Term 1", resp.content.decode())
+
+
+class AccountantMergedHubTests(TestCase):
+    """The Accountant Dashboard is the single central hub for every money
+    feature: the moved Fees-Dashboard tabs render, receipt history downloads
+    as PDF, the permissions tab is admin-only, and the old sidebar buttons
+    (Fees Dashboard / Accounting & Cashbook) are gone."""
+
+    def setUp(self):
+        from decimal import Decimal
+        from results.models import StaffRecord, Term, SchoolClass, Student, Fee
+        self.school = School.objects.create(name="Merged Hub Academy", code="MH")
+        self.admin = User.objects.create_user(username="mh_admin",
+                                              email="mh@s.test", password="x",
+                                              role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+        self.staff = StaffRecord.objects.create(school=self.school,
+                                                name="Merged Accountant",
+                                                role="Accountant",
+                                                email="mhacc@s.test")
+        self.cls = SchoolClass.objects.create(name="Form 1", school=self.school)
+        self.student = Student.objects.create(school=self.school,
+                                              student_id="MH/001",
+                                              name="Hub Student",
+                                              student_class=self.cls)
+        Fee.objects.create(school=self.school, student=self.student,
+                           amount=Decimal("12000.00"), term="Term 1",
+                           category="Fee", payment_method="Cash",
+                           received_by=self.admin)
+        Term.objects.get_or_create(school=self.school, name="Term 1")
+
+    def _user(self, granted):
+        from results.models import StaffPermission
+        user = User.objects.create_user(username="mh_user",
+                                        email="mhacc@s.test", password="x",
+                                        role="staff")
+        user.school = self.school
+        user.save()
+        sp, _ = StaffPermission.objects.get_or_create(staff=self.staff)
+        for key, val in granted.items():
+            setattr(sp, key, val)
+        sp.save()
+        self.client.force_login(user)
+        return user
+
+    def test_fees_user_sees_all_moved_tabs(self):
+        self._user({"can_manage_fees": True, "can_manage_accountant": True})
+        resp = self.client.get(reverse("accountant_dashboard"))
+        body = resp.content.decode()
+        self.assertEqual(resp.status_code, 200)
+        for tab in ["students", "statements", "trends", "receipt_history",
+                    "income", "daily", "methods", "store"]:
+            self.assertIn(f"showTab('{tab}'", body)
+        # student finance records render with the seeded payment
+        self.assertIn("Hub Student", body)
+        self.assertIn("KES 12000.00", body)
+
+    def test_permissions_tab_is_admin_only(self):
+        self._user({"can_manage_fees": True, "can_manage_accountant": True})
+        resp = self.client.get(reverse("accountant_dashboard"))
+        self.assertNotIn("showTab('permissions'", resp.content.decode())
+        # admin sees it
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("accountant_dashboard"))
+        self.assertIn("showTab('permissions'", resp.content.decode())
+
+    def test_accountant_with_only_accounting_perm_can_access(self):
+        # Accounting-only users still reach the hub (cashbook etc.)
+        self._user({"can_manage_accounting": True, "can_manage_accountant": True})
+        resp = self.client.get(reverse("accountant_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("showTab('cashbook'", resp.content.decode())
+
+    def test_receipt_history_pdf_downloads_on_hub(self):
+        self._user({"can_manage_fees": True, "can_manage_accountant": True})
+        resp = self.client.get(reverse("accountant_dashboard"), {"download": "1"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+
+    def test_old_sidebar_buttons_removed_hub_kept(self):
+        resp = self.client.get(reverse("school_admin_dashboard"))
+        body = resp.content.decode()
+        # old standalone buttons are gone
+        self.assertNotIn("Fees Dashboard", body)
+        self.assertNotIn("Accounting &amp; Cashbook", body)
+        # the single central hub button remains
+        self.assertIn(reverse("accountant_dashboard"), body)
+
+    def test_no_money_permission_still_denied(self):
+        self._user({})
+        resp = self.client.get(reverse("accountant_dashboard"))
+        self.assertEqual(resp.status_code, 302)

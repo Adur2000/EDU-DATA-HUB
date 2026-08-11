@@ -3290,177 +3290,35 @@ from openpyxl.styles import Font
 
 @login_required
 def export_results_excel(request):
+    """Export Results now uses the Academic Performance report format (the
+    report in the top Reports dropdown): every school subject with its
+    performance level, Total Marks, Total Points and Grand PL, students
+    ranked by Total Points. Same calculations, same exam filter."""
+    if request.method != "POST":
+        return redirect("export_selection_page")
 
-    if request.method == "POST":
+    exam_id = request.POST.get("exam")
+    if not exam_id:
+        return redirect("export_selection_page")
 
-        exam_id = request.POST.get("exam")
+    # Resolve the caller's school (teachers are linked via email)
+    if request.user.role == "teacher":
+        teacher = get_object_or_404(Teacher, email=request.user.email)
+        school = teacher.school
+    else:
+        school = request.user.school
 
-        exam = get_object_or_404(Exam, id=exam_id)
+    exam = get_object_or_404(Exam, id=exam_id, school=school)
 
-        # =========================
-        # GET SCHOOL SAFELY
-        # =========================
-        if request.user.role == "teacher":
+    from .report_exports import _collect_academic, _excel_response
+    title, headers, rows, extra = _collect_academic(school, exam)
+    return _excel_response(
+        title, headers, rows,
+        f"{exam.name}_results",
+        school=school,
+        subtitle=extra.get("exam_name", ""),
+    )
 
-            teacher = get_object_or_404(
-                Teacher,
-                email=request.user.email
-            )
-
-            school = teacher.school
-
-        else:
-            school = request.user.school
-
-        # =========================
-        # RESULTS QUERYSET
-        # =========================
-        queryset = Result.objects.filter(
-            exam=exam,
-            school=school
-        )
-
-        # =========================
-        # CREATE WORKBOOK
-        # =========================
-        wb = openpyxl.Workbook()
-
-        ws = wb.active
-        ws.title = "Results"
-
-        # =========================
-        # TITLE
-        # =========================
-        ws.merge_cells('A1:H1')
-
-        ws['A1'] = f"{school.name} - {exam.name} RESULTS"
-
-        # =========================
-        # SUBJECTS
-        # =========================
-        subjects = list(
-            Subject.objects.filter(school=school)
-            .values_list("name", flat=True)
-        )
-
-        # =========================
-        # HEADERS
-        # =========================
-        headers = ["S/No", "Student Name"]
-
-        for subj in subjects:
-            headers.append(subj)
-            headers.append(f"PL_{subj}")
-
-        headers.extend([
-            "Total Marks",
-            "Total Points",
-            "Grand PL"
-        ])
-
-        ws.append(headers)
-
-        # =========================
-        # STUDENTS
-        # =========================
-        students = Student.objects.filter(
-            school=school
-        ).order_by("name")
-
-        for idx, student in enumerate(students, start=1):
-
-            row = [idx, student.name]
-
-            total_marks = 0
-            total_points = 0
-
-            for subj in subjects:
-
-                res = queryset.filter(
-                    student=student,
-                    subject__name__iexact=subj
-                ).first()
-
-                if res:
-                    marks = res.marks
-                    pl = performance_level(marks)
-
-                else:
-                    marks = 0
-                    pl = ""
-
-                row.append(marks)
-                row.append(pl)
-
-                total_marks += marks
-                total_points += POINTS_MAP.get(pl, 0)
-
-            # =========================
-            # GRAND PERFORMANCE LEVEL
-            # =========================
-            if len(subjects) > 0:
-                average_points = total_points // len(subjects)
-                grand_pl = performance_level(average_points)
-            else:
-                grand_pl = ""
-
-            row.extend([
-                total_marks,
-                total_points,
-                grand_pl
-            ])
-
-            ws.append(row)
-
-        # =========================
-        # AUTO COLUMN WIDTH (FIXED)
-        # =========================
-        from openpyxl.utils import get_column_letter
-
-        for column in ws.columns:
-
-            max_length = 0
-
-            try:
-                column_letter = get_column_letter(column[0].column)
-            except:
-                continue
-
-            for cell in column:
-                try:
-                    if cell.value:
-                        max_length = max(
-                            max_length,
-                            len(str(cell.value))
-                        )
-                except:
-                    pass
-
-            adjusted_width = max_length + 5
-
-            ws.column_dimensions[column_letter].width = adjusted_width
-
-        # =========================
-        # DOWNLOAD RESPONSE
-        # =========================
-        output = BytesIO()
-
-        wb.save(output)
-
-        output.seek(0)
-
-        response = HttpResponse(
-            output.read(),
-            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        )
-
-        response["Content-Disposition"] = (
-            f'attachment; filename="{exam.name}_results.xlsx"'
-        )
-
-        return response
-
-    return redirect("result_list")
 
 
 @login_required
@@ -3486,58 +3344,23 @@ def export_selection_page(request):
 @login_required
 @require_perm("can_export_results")
 def export_results_pdf(request):
+    """Export Results now uses the Academic Performance report format - the
+    same report available in the top Reports dropdown (exam filter + PDF)."""
     exam_id = request.POST.get("exam") or request.GET.get("exam")
     if not exam_id:
         return redirect("export_selection_page")
 
     exam = get_object_or_404(Exam, id=exam_id)
     school = get_object_or_404(School, id=request.user.school.id)
-    queryset = Result.objects.filter(exam=exam, student__school=school)
 
-    rows = []
-    students = Student.objects.filter(school=school)
-
-    for idx, student in enumerate(students, start=1):
-        subject_data = []
-        total_marks = 0
-        total_points = 0
-
-        for subj in SUBJECT_HEADERS:
-            res = queryset.filter(student=student, subject__name=subj).first()
-            if res:
-                marks = res.marks
-                pl = performance_level(marks)
-            else:
-                marks = 0
-                pl = ""
-            subject_data.append({"subject": subj, "marks": marks, "pl": pl})
-            total_marks += marks
-            total_points += POINTS_MAP.get(pl, 0)
-
-        grand_pl = performance_level(total_marks // len(SUBJECT_HEADERS)) if SUBJECT_HEADERS else ""
-
-        rows.append({
-            "sno": idx,
-            "student": student.name,
-            "subjects": subject_data,
-            "total_marks": total_marks,
-            "total_points": total_points,
-            "grand_pl": grand_pl,
-        })
-
-    html = render_to_string("results/pdf_template.html", {
-        "exam": exam,
-        "school": school,
-        "rows": rows,
-    })
-
-    response = HttpResponse(content_type="application/pdf")
-    response["Content-Disposition"] = f'attachment; filename={exam.name}_results.pdf'
-    pisa_status = pisa.CreatePDF(html, dest=response)
-
-    if pisa_status.err:
-        return HttpResponse("PDF export failed", content_type="text/plain")
-    return response
+    from .report_exports import _collect_academic, _pdf_response
+    title, headers, rows, extra = _collect_academic(school, exam)
+    return _pdf_response(
+        request, title, headers, rows,
+        f"{exam.name}_results",
+        school=school,
+        subtitle=extra.get("exam_name", ""),
+    )
 
 
 
@@ -4523,7 +4346,9 @@ def add_fee(request):
 
             messages.success(request, "Payment recorded successfully!")
 
-            return redirect(f"{reverse('defaulters')}?saved_fee={fee.id}&term={term}")
+            return redirect(
+                f"{reverse('accountant_dashboard')}?tab=payments&saved_fee={fee.id}&term={term}"
+            )
 
         except Exception as e:
             print("PAYMENT ERROR:", e)
@@ -9393,7 +9218,7 @@ def receipt_history(request):
     if request.GET.get("class"):
         params.append(("class", request.GET["class"]))
     query = "&".join(f"{k}={v}" for k, v in params)
-    return redirect(f"{reverse('defaulters')}?{query}")
+    return redirect(f"{reverse('accountant_dashboard')}?{query}")
 
 
 from django.contrib.auth.decorators import login_required
@@ -10514,12 +10339,27 @@ def delete_staff(request, pk):
 # One page, every tab gated by what the admin granted.
 # =========================================================
 @login_required
-@require_perm("can_manage_accountant")
 def accountant_dashboard(request):
     from .models import (
         BankAccount, Budget, CashbookEntry, Expense, FeeStructure, PayrollRecord,
     )
     import calendar as _calendar
+
+    # Central finance hub: any money permission grants access; the tabs
+    # themselves stay permission-gated below so each user only sees what
+    # the school admin allowed (data privacy).
+    _sp0 = _sidebar_perms(request.user)
+    if not (request.user.is_superuser
+            or getattr(request.user, "role", None) in ("ceo", "admin")
+            or _sp0.get("accountant") or _sp0.get("fees") or _sp0.get("accounting")):
+        messages.error(
+            request,
+            "You do not have permission to access this page. "
+            "Ask your school admin to enable it for you.",
+        )
+        if getattr(request.user, "role", None) == "teacher":
+            return redirect("teacher_dashboard")
+        return redirect("login")
 
     # ---- Resolve school (staff are linked via StaffRecord email) ----
     school = getattr(request.user, "school", None)
@@ -10547,16 +10387,29 @@ def accountant_dashboard(request):
     def _any(*flags):
         return any(flags)
 
+    _fees_ok = sp.get("fees", False)
+    _acct_ok = sp.get("accounting", False)
+    _is_admin = (request.user.is_superuser
+                 or getattr(request.user, "role", None) in ("ceo", "admin"))
     tab_flags = {
         "overview": True,
-        "fee_structure": _any(sp.get("fees", False), has_access(request.user, "fee_structure", "view")),
-        "invoices": _any(sp.get("fees", False), has_access(request.user, "invoices", "view")),
-        "payments": _any(sp.get("fees", False), has_access(request.user, "payments", "view")),
-        "defaulters": _any(sp.get("fees", False), has_access(request.user, "summary", "view")),
-        "ledger": _any(sp.get("accounting", False), has_access(request.user, "ledger", "view")),
-        "cashbook": sp.get("accounting", False),
-        "expenses": sp.get("accounting", False),
-        "budgets": sp.get("accounting", False),
+        "fee_structure": _any(_fees_ok, has_access(request.user, "fee_structure", "view")),
+        "invoices": _any(_fees_ok, has_access(request.user, "invoices", "view")),
+        "payments": _any(_fees_ok, has_access(request.user, "payments", "view")),
+        "students": _any(_fees_ok, has_access(request.user, "students", "view")),
+        "statements": _any(_fees_ok, has_access(request.user, "fee_statement", "view")),
+        "trends": _any(_fees_ok, has_access(request.user, "trend", "view")),
+        "receipt_history": _any(_fees_ok, has_access(request.user, "payments", "view")),
+        "income": _any(_fees_ok, has_access(request.user, "summary", "view")),
+        "daily": _any(_fees_ok, has_access(request.user, "daily", "view")),
+        "methods": _any(_fees_ok, has_access(request.user, "methods", "view")),
+        "store": _any(_fees_ok, has_access(request.user, "store", "view")),
+        "permissions": _is_admin,
+        "defaulters": _any(_fees_ok, has_access(request.user, "summary", "view")),
+        "ledger": _any(_acct_ok, has_access(request.user, "ledger", "view")),
+        "cashbook": _acct_ok,
+        "expenses": _acct_ok,
+        "budgets": _acct_ok,
         "payroll": sp.get("hr", False),
         "reports": _any(sp.get("export_results", False), has_access(request.user, "exports", "view")),
     }
@@ -10681,9 +10534,27 @@ def accountant_dashboard(request):
                            .aggregate(t=Sum("amount"))["t"] or 0)
     net_position = collected - total_expenses
 
-    # ---------------- RECEIPTS ----------------
-    receipts = (fee_qs.select_related("student", "student__student_class")
-                      .order_by("-date_paid", "-id")[:40])
+    # ---------------- RECEIPTS (with student/class filters + PDF) ----------------
+    student_filter = request.GET.get("student")
+    class_filter = request.GET.get("class")
+    receipts_qs = (fee_qs.select_related("student", "student__student_class")
+                          .order_by("-date_paid", "-id"))
+    if student_filter:
+        receipts_qs = receipts_qs.filter(student_id=student_filter)
+    if class_filter:
+        receipts_qs = receipts_qs.filter(student__student_class__name=class_filter)
+    receipts = receipts_qs[:40]
+
+    if request.GET.get("download") and tab_flags["payments"]:
+        html_string = render_to_string("results/receipt_history_pdf.html", {
+            "school": school,
+            "receipts": receipts_qs,
+        })
+        result = io.BytesIO()
+        pisa.CreatePDF(html_string, dest=result)
+        response = HttpResponse(result.getvalue(), content_type="application/pdf")
+        response["Content-Disposition"] = 'attachment; filename="receipt_history.pdf"'
+        return response
 
     # ---------------- DEFAULTERS (per student, bulk) ----------------
     paid_by_student = dict(
@@ -10885,6 +10756,194 @@ def accountant_dashboard(request):
         "available_terms": ["Term 1", "Term 2", "Term 3"],
         "available_years": list(range(timezone.now().year, timezone.now().year - 6, -1)),
     }
+
+    # ---------------- STUDENT FINANCE RECORDS (Fees Dashboard) ----------------
+    from collections import defaultdict as _dd2
+    from django.db.models import Count as _Count
+    from django.contrib.auth import get_user_model as _gum
+
+    all_students = []
+    for s in Student.objects.filter(school=school).select_related("student_class"):
+        due = float(invoiced_by_student.get(s.id, 0) or 0)
+        paid = float(paid_by_student.get(s.id, 0) or 0)
+        balance = due - paid
+        s.fee_due_calc = due
+        s.fee_paid_calc = paid
+        s.balance_value = balance
+        if due == 0:
+            s.status_calc = "No Invoice"
+        elif balance <= 0:
+            s.status_calc = "Cleared"
+        elif paid > 0:
+            s.status_calc = "Partial"
+        else:
+            s.status_calc = "Pending"
+        all_students.append(s)
+
+    total_students = len(all_students)
+    cleared_students = sum(1 for s in all_students if s.status_calc == "Cleared")
+    pending_students = sum(1 for s in all_students if s.status_calc == "Pending")
+    partial_students = sum(1 for s in all_students if s.status_calc == "Partial")
+    total_balance = sum(float(s.balance_value or 0) for s in all_students)
+    total_paid_amount = float(
+        Ledger.objects.filter(school=school, transaction_type="PAYMENT")
+        .aggregate(t=Sum("amount"))["t"] or 0)
+    today_total = float(
+        Ledger.objects.filter(school=school, transaction_type="PAYMENT",
+                              date__date=timezone.now().date())
+        .aggregate(t=Sum("amount"))["t"] or 0)
+
+    # Per-class summary table (same shape as the old Fees Dashboard summary)
+    summary_class_stats = []
+    for cls_name in Student.objects.filter(school=school).values_list(
+            "student_class__name", flat=True).distinct():
+        d = float(due_by_class.get(cls_name, 0) or 0)
+        p = float(paid_by_class.get(cls_name, 0) or 0)
+        summary_class_stats.append({
+            "student_class__name": cls_name or "Unassigned",
+            "total_due": d, "total_paid": p, "pending": d - p,
+        })
+
+    # ---------------- INCOME ANALYTICS ----------------
+    total_income = float(
+        Fee.objects.filter(student__school=school)
+        .aggregate(t=Sum("amount"))["t"] or 0)
+    income_months, income_totals = [], []
+    _mi = _dd2(float)
+    for f in Fee.objects.filter(student__school=school, date_paid__isnull=False):
+        if f.date_paid:
+            _mi[f.date_paid.strftime("%Y-%m")] += float(f.amount or 0)
+    income_months = list(_mi.keys())
+    income_totals = list(_mi.values())
+    income_methods = []
+    income_method_totals = []
+    for md in (Fee.objects.filter(student__school=school)
+               .values("payment_method").annotate(total=Sum("amount"))):
+        income_methods.append(md["payment_method"] or "Unknown")
+        income_method_totals.append(float(md["total"] or 0))
+    income_class_labels = []
+    income_class_totals = []
+    for cd in (Fee.objects.filter(student__school=school)
+               .values("student__student_class__name")
+               .annotate(total=Sum("amount")).order_by("-total")):
+        income_class_labels.append(cd["student__student_class__name"] or "Unknown")
+        income_class_totals.append(float(cd["total"] or 0))
+    forecast = (sum(income_totals[-3:]) / 3 if len(income_totals) >= 3
+                else total_income)
+
+    # ---------------- DAILY COLLECTIONS ----------------
+    _today = timezone.now().date()
+    _yesterday = _today - timezone.timedelta(days=1)
+    day_qs = Fee.objects.filter(student__school=school, date_paid__date=_today)
+    total_today = float(day_qs.aggregate(t=Sum("amount"))["t"] or 0)
+    total_yesterday = float(
+        Fee.objects.filter(student__school=school, date_paid__date=_yesterday)
+        .aggregate(t=Sum("amount"))["t"] or 0)
+    cash_total = float(day_qs.filter(payment_method__iexact="cash")
+                       .aggregate(t=Sum("amount"))["t"] or 0)
+    mpesa_total = float(day_qs.filter(payment_method__iexact="mpesa")
+                        .aggregate(t=Sum("amount"))["t"] or 0)
+    bank_total = float(day_qs.filter(payment_method__iexact="bank")
+                       .aggregate(t=Sum("amount"))["t"] or 0)
+    week_data = []
+    for i in range(6, -1, -1):
+        day = _today - timezone.timedelta(days=i)
+        week_data.append({
+            "date": day.strftime("%a"),
+            "total": float(
+                Fee.objects.filter(student__school=school, date_paid__date=day)
+                .aggregate(t=Sum("amount"))["t"] or 0),
+        })
+
+    # ---------------- PAYMENT METHODS ----------------
+    methods_data = (Fee.objects.filter(student__school=school)
+                    .values("payment_method")
+                    .annotate(total_amount=Sum("amount"),
+                              total_transactions=_Count("id")))
+    today_methods = (day_qs.values("payment_method")
+                     .annotate(total=Sum("amount")))
+    method_week_data = []
+    for i in range(6, -1, -1):
+        day = _today - timezone.timedelta(days=i)
+        day_data = (Fee.objects.filter(student__school=school, date_paid__date=day)
+                    .values("payment_method").annotate(total=Sum("amount")))
+        mc = mm = mb = 0.0
+        for x in day_data:
+            mth = (x["payment_method"] or "").strip().lower()
+            if mth == "cash":
+                mc += float(x["total"] or 0)
+            elif mth in ("mpesa", "m-pesa"):
+                mm += float(x["total"] or 0)
+            elif mth == "bank":
+                mb += float(x["total"] or 0)
+        method_week_data.append({"date": day.strftime("%a"),
+                                 "cash": mc, "mpesa": mm, "bank": mb})
+    m_cash = sum(float(m["total_amount"] or 0) for m in methods_data
+                 if (m["payment_method"] or "").strip().lower() == "cash")
+    m_mpesa = sum(float(m["total_amount"] or 0) for m in methods_data
+                  if (m["payment_method"] or "").strip().lower() in ("mpesa", "m-pesa"))
+    m_bank = sum(float(m["total_amount"] or 0) for m in methods_data
+                 if (m["payment_method"] or "").strip().lower() == "bank")
+    m_all = m_cash + m_mpesa + m_bank
+
+    # ---------------- PERMISSIONS (admin only) ----------------
+    all_users = _gum().objects.filter(school=school)
+    module_list = ModulePermission.MODULES
+    classes = (Student.objects.filter(school=school)
+               .values("student_class__id", "student_class__name").distinct())
+
+    week_labels = json.dumps([w["date"] for w in week_data])
+    week_totals = json.dumps([w["total"] for w in week_data])
+    method_week_labels = json.dumps([w["date"] for w in method_week_data])
+    method_cash = json.dumps([w["cash"] for w in method_week_data])
+    method_mpesa = json.dumps([w["mpesa"] for w in method_week_data])
+    method_bank = json.dumps([w["bank"] for w in method_week_data])
+
+    context.update({
+        "all_students": all_students,
+        "today": timezone.now().date(),
+        "week_labels": week_labels,
+        "week_totals": week_totals,
+        "method_week_labels": method_week_labels,
+        "method_cash": method_cash,
+        "method_mpesa": method_mpesa,
+        "method_bank": method_bank,
+        "total_students": total_students,
+        "cleared_students": cleared_students,
+        "pending_students": pending_students,
+        "partial_students": partial_students,
+        "total_balance": total_balance,
+        "total_paid_amount": total_paid_amount,
+        "today_total": today_total,
+        "summary_class_stats": summary_class_stats,
+        "student_filter": student_filter,
+        "class_filter": class_filter,
+        "classes": classes,
+        "total_income": total_income,
+        "income_months": income_months,
+        "income_totals": income_totals,
+        "income_methods": income_methods,
+        "income_method_totals": income_method_totals,
+        "income_class_labels": income_class_labels,
+        "income_class_totals": income_class_totals,
+        "forecast": forecast,
+        "total_today": total_today,
+        "total_yesterday": total_yesterday,
+        "cash_total": cash_total,
+        "mpesa_total": mpesa_total,
+        "bank_total": bank_total,
+        "week_data": week_data,
+        "methods_data": methods_data,
+        "today_methods": today_methods,
+        "method_week_data": method_week_data,
+        "m_cash": m_cash,
+        "m_mpesa": m_mpesa,
+        "m_bank": m_bank,
+        "m_all": m_all,
+        "all_users": all_users,
+        "module_list": module_list,
+        "is_admin_user": _is_admin,
+    })
 
     saved_fee_id = request.GET.get("saved_fee")
     if saved_fee_id:

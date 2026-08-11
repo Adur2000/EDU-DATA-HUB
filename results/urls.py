@@ -323,7 +323,10 @@ urlpatterns = [
     ),
 
     # ── MODULE 2: ACCOUNTING & CASHBOOK ─────────────────────────────────
-    path("accounting/",                          views.accounting_dashboard, name="accounting_dashboard"),
+    # The legacy /accounting/ page (Account & Cashbook) is merged into the
+    # Accountant Dashboard — the central finance hub. The URL/name is kept
+    # so old links and the accounting CRUD redirects land on the hub.
+    path("accounting/",                          views.accountant_dashboard, name="accounting_dashboard"),
     path("accountant/",                          views.accountant_dashboard, name="accountant_dashboard"),
     path("accounting/expense/add/",              views.add_expense,          name="add_expense"),
     path("accounting/expense/<int:pk>/delete/",  views.delete_expense,       name="delete_expense"),

@@ -223,6 +223,15 @@ td.left{text-align:left;}
   {% if tab_flags.invoices %}<button class="tb" onclick="showTab('invoices',this)">🧾 Invoices</button>{% endif %}
   {% if tab_flags.payments %}<button class="tb" onclick="showTab('payments',this)">💳 Payments &amp; Receipts</button>{% endif %}
   {% if tab_flags.defaulters %}<button class="tb" onclick="showTab('defaulters',this)">📋 Defaulters</button>{% endif %}
+  {% if tab_flags.students %}<button class="tb" onclick="showTab('students',this)">👨‍🎓 Students</button>{% endif %}
+  {% if tab_flags.statements %}<button class="tb" onclick="showTab('statements',this)">📄 Statements</button>{% endif %}
+  {% if tab_flags.trends %}<button class="tb" onclick="showTab('trends',this)">📈 Trends</button>{% endif %}
+  {% if tab_flags.receipt_history %}<button class="tb" onclick="showTab('receipt_history',this)">🧾 Receipt History</button>{% endif %}
+  {% if tab_flags.income %}<button class="tb" onclick="showTab('income',this)">📊 Income Analytics</button>{% endif %}
+  {% if tab_flags.daily %}<button class="tb" onclick="showTab('daily',this)">📅 Daily Collections</button>{% endif %}
+  {% if tab_flags.methods %}<button class="tb" onclick="showTab('methods',this)">💳 Payment Methods</button>{% endif %}
+  {% if tab_flags.store %}<button class="tb" onclick="showTab('store',this)">🏫 Store</button>{% endif %}
+  {% if tab_flags.permissions %}<button class="tb" onclick="showTab('permissions',this)">🔐 Permissions</button>{% endif %}
   {% if tab_flags.ledger %}<button class="tb" onclick="showTab('ledger',this)">📒 Ledger</button>{% endif %}
   {% if tab_flags.cashbook %}<button class="tb" onclick="showTab('cashbook',this)">💵 Cashbook &amp; Banks</button>{% endif %}
   {% if tab_flags.expenses %}<button class="tb" onclick="showTab('expenses',this)">💸 Expenses</button>{% endif %}
@@ -283,6 +292,39 @@ td.left{text-align:left;}
       {% empty %}
       <p style="color:#94a3b8;padding:14px 0;">No recent activity yet.</p>
       {% endfor %}
+    </div>
+  </div>
+
+  <div class="kpi-strip">
+    <div class="kpi c1"><span class="ic">👨‍🎓</span><div class="n">{{ total_students }}</div><div class="l">Total Students</div></div>
+    <div class="kpi c2"><span class="ic">💵</span><div class="n">KES {{ total_paid_amount|floatformat:0 }}</div><div class="l">Total Paid</div></div>
+    <div class="kpi c3"><span class="ic">⚠️</span><div class="n">KES {{ total_balance|floatformat:0 }}</div><div class="l">Total Pending</div></div>
+    <div class="kpi c4"><span class="ic">📅</span><div class="n">KES {{ today_total|floatformat:0 }}</div><div class="l">Today</div></div>
+    <div class="kpi c5"><span class="ic">✅</span><div class="n">{{ cleared_students }} / {{ partial_students }} / {{ pending_students }}</div><div class="l">Cleared / Partial / Pending</div></div>
+  </div>
+
+  <div class="card">
+    <h4>📊 Fee Summary Per Class</h4>
+    <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Class</th><th>Total Due</th><th>Total Paid</th><th>Balance</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for c in summary_class_stats %}
+      <tr>
+        <td class="left">{{ c.student_class__name }}</td>
+        <td>KES {{ c.total_due|floatformat:0 }}</td>
+        <td>KES {{ c.total_paid|floatformat:0 }}</td>
+        <td>KES {{ c.pending|floatformat:0 }}</td>
+        <td>
+          {% if c.pending > 0 %}<span class="badge b-pending">Outstanding</span>
+          {% else %}<span class="badge b-paid">Cleared</span>{% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" style="padding:24px;color:#94a3b8;">No class data.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
     </div>
   </div>
 
@@ -512,6 +554,303 @@ td.left{text-align:left;}
 </div>
 {% endif %}
 
+<!-- ─── TAB: STUDENTS ─────────────────────────────────────── -->
+{% if tab_flags.students %}
+<div id="tab-students" class="tp">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#0f2a5f;">👨‍🎓 Student Finance Records{% if term_filter %} · {{ term_filter }}{% endif %}</strong>
+    <a href="{% url 'export_defaulters_pdf' %}" class="btn btn-primary">⬇ Fee Defaulters PDF</a>
+  </div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr>
+      <th>Student</th><th>Gender</th><th>Class</th><th>Term</th>
+      <th>Total Due</th><th>Total Paid</th><th>Balance</th><th>Status</th><th>Statement</th>
+    </tr></thead>
+    <tbody>
+    {% for s in all_students %}
+    <tr>
+      <td class="left">{{ s.name }}</td>
+      <td>{{ s.gender|default:"—" }}</td>
+      <td>{{ s.student_class.name|default:"—" }}</td>
+      <td>{{ s.term|default:"Term 1" }}</td>
+      <td>KES {{ s.fee_due_calc|floatformat:2 }}</td>
+      <td>KES {{ s.fee_paid_calc|floatformat:2 }}</td>
+      <td><strong>KES {{ s.balance_value|floatformat:2 }}</strong></td>
+      <td>
+        {% if s.status_calc == "Cleared" %}<span class="badge b-paid">Cleared</span>
+        {% elif s.status_calc == "Partial" %}<span class="badge b-partial">Partial</span>
+        {% elif s.status_calc == "No Invoice" %}<span class="badge b-draft">No Invoice</span>
+        {% else %}<span class="badge b-pending">Pending</span>{% endif %}
+      </td>
+      <td><a href="{% url 'student_statement' s.id %}" class="btn btn-info btn-sm">View</a></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="9" style="padding:24px;color:#94a3b8;">No students found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+{% endif %}
+
+<!-- ─── TAB: STATEMENTS ───────────────────────────────────── -->
+{% if tab_flags.statements %}
+<div id="tab-statements" class="tp">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#0f2a5f;">📄 Student Statements</strong>
+  </div>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr>
+      <th>Admission No</th><th>Student Name</th><th>Gender</th><th>Class</th>
+      <th>Term</th><th>Total Due</th><th>Total Paid</th><th>Balance</th><th>Status</th><th>Statement</th>
+    </tr></thead>
+    <tbody>
+    {% for student in all_students %}
+    <tr>
+      <td>{{ student.student_id }}</td>
+      <td class="left">{{ student.name }}</td>
+      <td>{{ student.gender|default:"—" }}</td>
+      <td>{{ student.student_class.name|default:"—" }}</td>
+      <td>{{ student.term|default:"Term 1" }}</td>
+      <td>KES {{ student.fee_due_calc|floatformat:2 }}</td>
+      <td>KES {{ student.fee_paid_calc|floatformat:2 }}</td>
+      <td>KES {{ student.balance_value|floatformat:2 }}</td>
+      <td>
+        {% if student.status_calc == "Cleared" %}<span class="badge b-paid">Cleared</span>
+        {% elif student.status_calc == "Partial" %}<span class="badge b-partial">Partial</span>
+        {% else %}<span class="badge b-pending">Pending</span>{% endif %}
+      </td>
+      <td><a href="{% url 'student_statement' student.id %}" class="btn btn-primary btn-sm">View</a></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="10" style="padding:24px;color:#94a3b8;">No students found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+{% endif %}
+
+<!-- ─── TAB: TRENDS ───────────────────────────────────────── -->
+{% if tab_flags.trends %}
+<div id="tab-trends" class="tp">
+<div class="card">
+  <h4>📈 Monthly Fee Collection Trend{% if year_filter %} ({{ year_filter }}){% endif %}</h4>
+  <div style="height:300px;"><canvas id="feeTrendChart"></canvas></div>
+</div>
+</div>
+{% endif %}
+
+<!-- ─── TAB: RECEIPT HISTORY ──────────────────────────────── -->
+{% if tab_flags.receipt_history %}
+<div id="tab-receipt_history" class="tp">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#0f2a5f;">🧾 Receipt History</strong>
+    <a href="?tab=receipt_history&download=1{% if student_filter %}&student={{ student_filter }}{% endif %}{% if class_filter %}&class={{ class_filter }}{% endif %}{% if term_filter %}&term={{ term_filter }}{% endif %}" class="btn btn-primary">⬇ Download PDF</a>
+  </div>
+  <form method="GET" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+    <input type="hidden" name="tab" value="receipt_history">
+    <select name="student" style="padding:8px;border:1px solid #d1d5db;border-radius:8px;min-width:220px;">
+      <option value="">All Students</option>
+      {% for s in students %}
+      <option value="{{ s.id }}" {% if student_filter == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
+      {% endfor %}
+    </select>
+    <select name="class" style="padding:8px;border:1px solid #d1d5db;border-radius:8px;min-width:180px;">
+      <option value="">All Classes</option>
+      {% for c in classes %}
+      <option value="{{ c.student_class__name }}" {% if class_filter == c.student_class__name %}selected{% endif %}>{{ c.student_class__name }}</option>
+      {% endfor %}
+    </select>
+    <select name="term" style="padding:8px;border:1px solid #d1d5db;border-radius:8px;min-width:140px;">
+      <option value="">All Terms</option>
+      {% for t in available_terms %}
+      <option value="{{ t }}" {% if term_filter == t %}selected{% endif %}>{{ t }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-info">🔍 Filter</button>
+  </form>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr>
+      <th>Student</th><th>Class</th><th>Term</th><th>Category</th>
+      <th>Amount</th><th>Date</th><th>Method</th><th>Action</th>
+    </tr></thead>
+    <tbody>
+    {% for r in receipts %}
+    <tr>
+      <td class="left">{{ r.student.name }}</td>
+      <td>{{ r.student.student_class.name|default:"—" }}</td>
+      <td>{{ r.term }}</td>
+      <td>{{ r.category }}</td>
+      <td><strong>KES {{ r.amount|floatformat:2 }}</strong></td>
+      <td>{{ r.date_paid|date:"d M Y" }}</td>
+      <td>{{ r.payment_method }}</td>
+      <td>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <a href="{% url 'generate_receipt' r.id %}" class="btn btn-primary btn-sm">👁 View</a>
+          <a href="{% url 'download_receipt_pdf' r.id %}" class="btn btn-success btn-sm">⬇ Download</a>
+        </div>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="8" style="padding:24px;color:#94a3b8;">No receipts found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+{% endif %}
+
+<!-- ─── TAB: INCOME ANALYTICS ─────────────────────────────── -->
+{% if tab_flags.income %}
+<div id="tab-income" class="tp">
+<div class="chart-grid">
+  <div class="card">
+    <h4>📊 Income Analytics</h4>
+    <div class="kpi-strip" style="margin-bottom:0;">
+      <div class="kpi c2"><span class="ic">💰</span><div class="n">KES {{ total_income|floatformat:0 }}</div><div class="l">Total Income</div></div>
+      <div class="kpi c1"><span class="ic">🔮</span><div class="n">KES {{ forecast|floatformat:0 }}</div><div class="l">Forecast</div></div>
+    </div>
+    <div style="height:240px;"><canvas id="incomeChart"></canvas></div>
+  </div>
+  <div class="card">
+    <h4>💳 Income by Payment Method</h4>
+    <div style="height:240px;"><canvas id="incomeMethodChart"></canvas></div>
+  </div>
+</div>
+<div class="card">
+  <h4>🏫 Class Performance</h4>
+  <div style="height:220px;"><canvas id="incomeClassChart"></canvas></div>
+</div>
+</div>
+{% endif %}
+
+<!-- ─── TAB: DAILY COLLECTIONS ────────────────────────────── -->
+{% if tab_flags.daily %}
+<div id="tab-daily" class="tp">
+<div class="kpi-strip">
+  <div class="kpi c2"><span class="ic">📅</span><div class="n">KES {{ total_today|floatformat:0 }}</div><div class="l">Today</div></div>
+  <div class="kpi c1"><span class="ic">⏪</span><div class="n">KES {{ total_yesterday|floatformat:0 }}</div><div class="l">Yesterday</div></div>
+  <div class="kpi c4"><span class="ic">💵</span><div class="n">KES {{ cash_total|floatformat:0 }}</div><div class="l">Cash</div></div>
+  <div class="kpi c6"><span class="ic">📱</span><div class="n">KES {{ mpesa_total|floatformat:0 }}</div><div class="l">M-Pesa</div></div>
+  <div class="kpi c1"><span class="ic">🏦</span><div class="n">KES {{ bank_total|floatformat:0 }}</div><div class="l">Bank</div></div>
+</div>
+<div class="card">
+  <h4>📊 Last 7 Days</h4>
+  <div style="height:240px;"><canvas id="dailyChart"></canvas></div>
+</div>
+<div class="card">
+  <h4>🧾 Today's Transactions</h4>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Student</th><th>Amount</th><th>Method</th><th>Category</th><th>Time</th></tr></thead>
+    <tbody>
+    {% for c in receipts %}
+    {% if c.date_paid|date:"Y-m-d" == today|date:"Y-m-d" %}
+    <tr>
+      <td class="left">{{ c.student.name }}</td>
+      <td><strong>KES {{ c.amount|floatformat:2 }}</strong></td>
+      <td>{{ c.payment_method }}</td>
+      <td>{{ c.category }}</td>
+      <td>{{ c.date_paid|date:"H:i" }}</td>
+    </tr>
+    {% endif %}
+    {% empty %}
+    <tr><td colspan="5" style="padding:24px;color:#94a3b8;">No transactions today.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+{% endif %}
+
+<!-- ─── TAB: PAYMENT METHODS ──────────────────────────────── -->
+{% if tab_flags.methods %}
+<div id="tab-methods" class="tp">
+<div class="kpi-strip">
+  <div class="kpi c4"><span class="ic">💵</span><div class="n">KES {{ m_cash|floatformat:0 }}</div><div class="l">Cash</div></div>
+  <div class="kpi c6"><span class="ic">📱</span><div class="n">KES {{ m_mpesa|floatformat:0 }}</div><div class="l">M-Pesa</div></div>
+  <div class="kpi c1"><span class="ic">🏦</span><div class="n">KES {{ m_bank|floatformat:0 }}</div><div class="l">Bank</div></div>
+  <div class="kpi c2"><span class="ic">💰</span><div class="n">KES {{ m_all|floatformat:0 }}</div><div class="l">Total All</div></div>
+</div>
+<div class="card">
+  <h4>💳 Weekly Method Trend</h4>
+  <div style="height:240px;"><canvas id="methodChart"></canvas></div>
+</div>
+<div class="card">
+  <h4>📊 Method Breakdown</h4>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Method</th><th>Total Amount</th><th>Transactions</th></tr></thead>
+    <tbody>
+    {% for m in methods_data %}
+    <tr>
+      <td class="left">{{ m.payment_method|default:"Unknown" }}</td>
+      <td><strong>KES {{ m.total_amount|floatformat:2 }}</strong></td>
+      <td>{{ m.total_transactions }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="3" style="padding:24px;color:#94a3b8;">No payment data.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+{% endif %}
+
+<!-- ─── TAB: STORE ────────────────────────────────────────── -->
+{% if tab_flags.store %}
+<div id="tab-store" class="tp">
+<div class="card">
+  <h4>🏫 Store Dashboard</h4>
+  <p class="sub">Inventory, sales and stock tracking live in the Store module.</p>
+  <a href="{% url 'store_dashboard' %}" class="btn btn-primary">➕ Open Store Dashboard</a>
+</div>
+</div>
+{% endif %}
+
+<!-- ─── TAB: PERMISSIONS ──────────────────────────────────── -->
+{% if tab_flags.permissions %}
+<div id="tab-permissions" class="tp">
+<div class="card">
+  <div class="perm-note">🔐 Admins only — grant or revoke module access for users. Saved changes take effect immediately.</div>
+  <h4>User Permission Manager</h4>
+  <form method="POST" action="{% url 'save_permissions' %}">
+    {% csrf_token %}
+    <div class="pf-row"><label>Select User</label>
+      <select name="user_id" style="width:100%;padding:9px 11px;border:1px solid #d1d5db;border-radius:8px;">
+        {% for u in all_users %}
+        <option value="{{ u.id }}">{{ u.username }} ({{ u.role }})</option>
+        {% endfor %}
+      </select></div>
+    <hr>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+      {% for code, label in module_list %}
+      <div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;">
+        <strong style="font-size:9.5pt;color:#0f2a5f;">{{ label }}</strong><br>
+        <label style="font-size:9pt;"><input type="checkbox" name="{{ code }}_view"> View</label> &nbsp;
+        <label style="font-size:9pt;"><input type="checkbox" name="{{ code }}_edit"> Edit</label>
+      </div>
+      {% endfor %}
+    </div>
+    <br>
+    <button type="submit" class="btn btn-primary">💾 Save Permissions</button>
+  </form>
+</div>
+</div>
+{% endif %}
+
 <!-- ─── TAB: LEDGER ───────────────────────────────────────── -->
 {% if tab_flags.ledger %}
 <div id="tab-ledger" class="tp">
@@ -730,11 +1069,11 @@ td.left{text-align:left;}
     <a class="qa" href="{% url 'export_finance_pdf' %}"><span class="ic">📤</span>Finance Report (PDF)</a>
     <a class="qa" href="{% url 'export_finance_excel' %}"><span class="ic">📊</span>Finance Report (Excel)</a>
     <a class="qa" href="{% url 'fee_report' %}"><span class="ic">💰</span>Fee Report</a>
-    <a class="qa" href="{% url 'receipt_history' %}"><span class="ic">📄</span>Receipt History</a>
-    <a class="qa" href="{% url 'defaulters' %}"><span class="ic">📋</span>Defaulters</a>
-    <a class="qa" href="{% url 'income_analytics' %}"><span class="ic">📈</span>Income Analytics</a>
-    <a class="qa" href="{% url 'daily_collections' %}"><span class="ic">📅</span>Daily Collections</a>
-    <a class="qa" href="{% url 'payment_methods' %}"><span class="ic">💳</span>Payment Methods</a>
+    {% if tab_flags.receipt_history %}<a class="qa" href="#receipt_history" onclick="jumpTab('receipt_history')"><span class="ic">📄</span>Receipt History</a>{% endif %}
+    {% if tab_flags.defaulters %}<a class="qa" href="#defaulters" onclick="jumpTab('defaulters')"><span class="ic">📋</span>Defaulters</a>{% endif %}
+    {% if tab_flags.income %}<a class="qa" href="#income" onclick="jumpTab('income')"><span class="ic">📈</span>Income Analytics</a>{% endif %}
+    {% if tab_flags.daily %}<a class="qa" href="#daily" onclick="jumpTab('daily')"><span class="ic">📅</span>Daily Collections</a>{% endif %}
+    {% if tab_flags.methods %}<a class="qa" href="#methods" onclick="jumpTab('methods')"><span class="ic">💳</span>Payment Methods</a>{% endif %}
   </div>
 </div>
 </div>
@@ -942,6 +1281,63 @@ if (document.getElementById('expenseChart') && expCats.length) {
     type: 'doughnut',
     data: { labels: expCats, datasets: [{ data: expAmounts, backgroundColor: palette.slice(0, expCats.length) }] },
     options: { responsive: true, plugins: { legend: { position: 'right' } } }
+  });
+}
+if (document.getElementById('feeTrendChart')) {
+  new Chart(document.getElementById('feeTrendChart'), {
+    type: 'line',
+    data: { labels: feeMonths, datasets: [{
+      label: 'Fees Collected', data: feeTotals,
+      borderColor: '#1e3c72', backgroundColor: 'rgba(30,60,114,.1)', tension: .4, fill: true }]},
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+  });
+}
+if (document.getElementById('incomeChart')) {
+  new Chart(document.getElementById('incomeChart'), {
+    type: 'line',
+    data: { labels: {{ income_months|safe }}, datasets: [{
+      label: 'Income (KES)', data: {{ income_totals|safe }},
+      borderColor: '#16a34a', backgroundColor: 'rgba(22,163,74,.12)', tension: .4, fill: true }]},
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+  });
+}
+if (document.getElementById('incomeMethodChart')) {
+  var palette = ['#16a34a','#0891b2','#d97706','#7c3aed','#dc2626','#0f2a5f'];
+  new Chart(document.getElementById('incomeMethodChart'), {
+    type: 'doughnut',
+    data: { labels: {{ income_methods|safe }}, datasets: [{ data: {{ income_method_totals|safe }}, backgroundColor: palette }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
+  });
+}
+if (document.getElementById('incomeClassChart')) {
+  new Chart(document.getElementById('incomeClassChart'), {
+    type: 'bar',
+    data: { labels: {{ income_class_labels|safe }}, datasets: [{
+      label: 'Collected (KES)', data: {{ income_class_totals|safe }},
+      backgroundColor: 'rgba(30,60,114,.75)', borderColor: '#1e3c72', borderWidth: 1, borderRadius: 5 }]},
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { x: { beginAtZero: true } } }
+  });
+}
+if (document.getElementById('dailyChart')) {
+  new Chart(document.getElementById('dailyChart'), {
+    type: 'bar',
+    data: { labels: {{ week_labels|safe }}, datasets: [{
+      label: 'Daily Collections (KES)', data: {{ week_totals|safe }},
+      backgroundColor: 'rgba(8,145,178,.7)', borderColor: '#0891b2', borderWidth: 1, borderRadius: 5 }]},
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true } } }
+  });
+}
+if (document.getElementById('methodChart')) {
+  new Chart(document.getElementById('methodChart'), {
+    type: 'bar',
+    data: { labels: {{ method_week_labels|safe }}, datasets: [
+      { label: 'Cash', data: {{ method_cash|safe }}, backgroundColor: '#22c55e' },
+      { label: 'M-Pesa', data: {{ method_mpesa|safe }}, backgroundColor: '#06b6d4' },
+      { label: 'Bank', data: {{ method_bank|safe }}, backgroundColor: '#6366f1' }]},
+    options: { responsive: true, maintainAspectRatio: false,
+      scales: { y: { beginAtZero: true, stacked: true }, x: { stacked: true } } }
   });
 }
 if (document.getElementById('defChart')) {

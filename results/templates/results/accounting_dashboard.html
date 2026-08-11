@@ -112,7 +112,7 @@ td.left{text-align:left;}
     <div class="sub">Cashbook · Expenses · Budgets · Financial Reports</div>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;">
-    <a href="{% url 'defaulters' %}" class="btn btn-info">🎓 Fees Dashboard</a>
+    <a href="{% url 'accountant_dashboard' %}" class="btn btn-info">🧾 Accountant Dashboard</a>
     <a href="{% url 'income_analytics' %}" class="btn btn-info">📊 Income Analytics</a>
     <a href="{% url 'ledger_view' %}" class="btn btn-info">📒 Ledger</a>
   </div>
@@ -418,7 +418,7 @@ td.left{text-align:left;}
 <div class="card">
   <h4>📂 More Reports</h4>
   <div style="display:flex;gap:10px;flex-wrap:wrap;">
-    <a href="{% url 'defaulters' %}" class="btn btn-primary">Fee Defaulters</a>
+    <a href="{% url 'accountant_dashboard' %}" class="btn btn-primary">🧾 Accountant Dashboard</a>
     <a href="{% url 'income_analytics' %}" class="btn btn-primary">Income Analytics</a>
     <a href="{% url 'ledger_view' %}" class="btn btn-primary">General Ledger</a>
     <a href="{% url 'daily_collections' %}" class="btn btn-primary">Daily Collections</a>
