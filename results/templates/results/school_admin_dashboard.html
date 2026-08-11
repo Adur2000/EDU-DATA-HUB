@@ -408,11 +408,16 @@ function toggleSubmenu(caret) {
 </div>
 
 <style>
-/* Quick Report Export — dropdown + dialog */
+/* Quick Report Export — dropdown + dialog
+   Anchored to the top-right corner of the page, directly right of the
+   welcome message and just above the main action buttons. */
 .reports-wrap {
-    position: relative;
+    position: absolute;
+    top: 14px;
+    right: 24px;
     display: inline-block;
-    margin-bottom: 12px;
+    margin-bottom: 0;
+    z-index: 1050;
 }
 .reports-trigger {
     background: linear-gradient(135deg, #6366f1, #4f46e5);
@@ -1778,9 +1783,13 @@ new Chart(document.getElementById('attendanceChart'), {
         font-size: 12px;
     }
 
-    /* Reports dropdown: keep within the screen */
+    /* Reports button: back into flow, right-aligned, sitting just above
+       the main action buttons (Exam Approval row) on phones */
     .reports-wrap {
-        margin-bottom: 8px;
+        position: relative;
+        display: flex;
+        justify-content: flex-end;
+        margin: 6px 0 10px;
         max-width: 100%;
     }
 
