@@ -139,7 +139,7 @@
             <div>
                 <div class="ct-panel">
                     <h3>🧩 What {{ school.name }} sees</h3>
-                    <p class="p-sub">Toggle the modules this school's users can access. Turned-off modules disappear from their dashboard sidebar.</p>
+                    <p class="p-sub">Toggle the modules this school's users can access. Turned-off modules disappear from their dashboard <b>sidebar</b>, the <b>main action buttons</b> and <b>report generation</b> (Reports ▾ menu).</p>
                     <form method="POST">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="features">

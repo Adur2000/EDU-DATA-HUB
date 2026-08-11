@@ -1955,3 +1955,57 @@ class ControlTowerGovernanceTests(TestCase):
         self.client.force_login(self.admin)
         resp = self.client.get(reverse("ceo_school_control"))
         self.assertEqual(resp.status_code, 302)
+
+    def test_ceo_disabled_module_hides_main_buttons_and_reports(self):
+        from results.models import SchoolFeatureAccess
+        self.client.force_login(self.ceo)
+        acc, _ = SchoolFeatureAccess.objects.get_or_create(school=self.school)
+        acc.results = False
+        acc.save()
+
+        self.client.force_login(self.admin)
+        body = self.client.get(reverse("school_admin_dashboard")).content.decode()
+        # Main action buttons gated by the results module disappear
+        # (button classes are unique to the main button-group, unlike the
+        # Staff Permissions table headers which reuse the same labels)
+        # (CSS rules reuse the bare class names, so assert the full markup)
+        self.assertNotIn('class="dashboard-button btn-teal"', body)   # Exam Results
+        self.assertNotIn('class="dashboard-button btn-green"', body)  # Upload Summary
+        # Results KPI card hidden, Students KPI still visible
+        self.assertNotIn("<p>Results</p>", body)
+        self.assertIn("<p>Students</p>", body)
+        # Reports dropdown no longer offers Academic Performance
+        # (data-key also appears in the JS helper, so check the export URL)
+        self.assertNotIn('/reports/export/academic/', body)
+        self.assertIn('/reports/export/fee/', body)
+
+    def test_reports_menu_filters_by_module(self):
+        from results.models import SchoolFeatureAccess
+        self.client.force_login(self.ceo)
+        acc, _ = SchoolFeatureAccess.objects.get_or_create(school=self.school)
+        acc.library = False
+        acc.save()
+
+        self.client.force_login(self.admin)
+        body = self.client.get(reverse("school_admin_dashboard")).content.decode()
+        self.assertNotIn('data-key="library_borrowings"', body)
+        self.assertNotIn('data-key="library_overdue"', body)
+        self.assertIn('data-key="academic"', body)
+        self.assertIn('data-key="sports_participation"', body)
+
+    def test_analytics_filter_and_report_cards_gated_by_module(self):
+        from results.models import SchoolFeatureAccess
+        self.client.force_login(self.ceo)
+        acc, _ = SchoolFeatureAccess.objects.get_or_create(school=self.school)
+        acc.analytics = False
+        acc.save()
+
+        self.client.force_login(self.admin)
+        body = self.client.get(reverse("school_admin_dashboard")).content.decode()
+        # Student/class filters and the per-student report cards disappear
+        self.assertNotIn('name="student_id"', body)
+        self.assertNotIn('name="class_id"', body)
+        self.assertNotIn("Subject Performance", body)
+        self.assertNotIn("Weekly Attendance Overview", body)
+        # The permissions table and rest of the dashboard remain
+        self.assertIn("Staff Permissions", body)

@@ -30,14 +30,17 @@ from .utils.school import get_school
 # Report registry — add a new report here and it appears in the dropdown.
 # ---------------------------------------------------------------------------
 REPORTS = [
-    {"key": "academic", "label": "Academic Performance", "icon": "📘", "needs_exam": True},
-    {"key": "fee", "label": "Fee Report", "icon": "💰"},
-    {"key": "attendance", "label": "Attendance Report", "icon": "📅"},
-    {"key": "teacher_attendance", "label": "Teacher Attendance", "icon": "🧑‍🏫"},
-    {"key": "library_borrowings", "label": "Library Borrowings", "icon": "📚"},
-    {"key": "library_overdue", "label": "Library Overdue", "icon": "⏰"},
-    {"key": "sports_participation", "label": "Sports Participation", "icon": "🏆"},
-    {"key": "students", "label": "Student Directory", "icon": "🎓"},
+    # ``module`` maps each report to a sidebar permission key so the CEO's
+    # School Governance module matrix also controls which reports a school's
+    # users can generate (reports_menu is filtered by sidebar_perms).
+    {"key": "academic", "label": "Academic Performance", "icon": "📘", "needs_exam": True, "module": "results"},
+    {"key": "fee", "label": "Fee Report", "icon": "💰", "module": "fees"},
+    {"key": "attendance", "label": "Attendance Report", "icon": "📅", "module": "attendance"},
+    {"key": "teacher_attendance", "label": "Teacher Attendance", "icon": "🧑‍🏫", "module": "teacher_attendance"},
+    {"key": "library_borrowings", "label": "Library Borrowings", "icon": "📚", "module": "library"},
+    {"key": "library_overdue", "label": "Library Overdue", "icon": "⏰", "module": "library"},
+    {"key": "sports_participation", "label": "Sports Participation", "icon": "🏆", "module": "sports"},
+    {"key": "students", "label": "Student Directory", "icon": "🎓", "module": "students"},
 ]
 
 REPORT_KEYS = {r["key"] for r in REPORTS}

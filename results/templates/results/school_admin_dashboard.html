@@ -90,6 +90,9 @@
 
 </div>
 
+<!-- Mobile sidebar backdrop -->
+<div class="sidebar-backdrop" onclick="toggleMobileSidebar(false)"></div>
+
 <script>
 function toggleSubmenu(caret) {
     var li = caret.closest('li');
@@ -224,6 +227,11 @@ function toggleSubmenu(caret) {
 
     <!-- Header -->
     <div class="header text-center" style="position:relative; margin-bottom:40px;">
+
+        <!-- Mobile menu toggle (hidden on desktop) -->
+        <button type="button" class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="Open menu">
+            &#9776;
+        </button>
 
         <h1 style="margin:0; font-size:28px; font-weight:bold;">
             WELCOME,
@@ -718,40 +726,53 @@ function openAcademicReportExport() {
 </script>
 
            <div class="button-group">
-    <!-- 🔁 Analytics takes Fee Records position -->
-    <a href="{% url 'analytics_dashboard' %}" class="dashboard-button btn-indigo">
-        📊 Analytics
-    </a>
+    <!-- Main action buttons follow the same permission map as the sidebar,
+         so the CEO's School Governance module matrix hides them too. -->
+    {% if sidebar_perms.analytics %}
+    <a href="{% url 'analytics_dashboard' %}" class="dashboard-button btn-indigo">📊 Analytics</a>
+    {% endif %}
+    {% if sidebar_perms.exam_results %}
     <a href="{% url 'exam_history' %}" class="dashboard-button btn-teal">Exam Results</a>
+    {% endif %}
+    {% if sidebar_perms.teacher_records %}
     <a href="{% url 'teacher_history' %}" class="dashboard-button btn-red">Teacher Records</a>
+    {% endif %}
+    {% if sidebar_perms.attendance_records %}
     <a href="{% url 'attendance_list' %}" class="dashboard-button btn-purple">Attendance Records</a>
+    {% endif %}
+    {% if sidebar_perms.elections %}
     <a href="{% url 'election_list' %}" class="dashboard-button btn-blue">Elections</a>
+    {% endif %}
+    {% if sidebar_perms.upload_summary %}
     <a href="{% url 'upload_summary' %}" class="dashboard-button btn-green">Upload Summary</a>
-
-    <!-- ✅ NEW BUTTON -->
-    <a href="{% url 'approval_dashboard' %}" class="dashboard-button btn-blue">
-        ✔ Exam Approval
-    </a>
-    <!-- Asset Management → Sports & Clubs buttons removed from the main area:
-         they are already in the sidebar (duplicates). They remain reachable
-         via the sidebar menu. -->
+    {% endif %}
+    {% if sidebar_perms.approvals %}
+    <a href="{% url 'approval_dashboard' %}" class="dashboard-button btn-blue">✔ Exam Approval</a>
+    {% endif %}
 </div>
 
 
-        <!-- KPI Section -->
+        <!-- KPI Section (gated by the same module matrix as the sidebar) -->
         <div class="kpi-grid">
+            {% if sidebar_perms.teachers %}
             <div class="kpi-card blue">
                 <h3>{{ teachers.count }}</h3>
                 <p>Teachers</p>
             </div>
+            {% endif %}
+            {% if sidebar_perms.students %}
             <div class="kpi-card green">
                 <h3>{{ students.count }}</h3>
                 <p>Students</p>
             </div>
+            {% endif %}
+            {% if sidebar_perms.exams %}
             <div class="kpi-card orange">
                 <h3>{{ exams.count }}</h3>
                 <p>Exams</p>
             </div>
+            {% endif %}
+            {% if sidebar_perms.results %}
             <div class="kpi-card red">
                 <h3>{{ results.count }}</h3>
                 <p>Results</p>
@@ -760,7 +781,12 @@ function openAcademicReportExport() {
                 <h3>{{ overall_avg|floatformat:2 }}</h3>
                 <p>Avg Score</p>
             </div>
+            {% endif %}
         </div>
+<!-- Filters + report cards: gated by the CEO's analytics module so the
+     student/class/exam filters and the per-student report cards only appear
+     when the school has been granted access. -->
+{% if sidebar_perms.analytics %}
 <!-- Filters -->
 <div class="filters">
   <form method="get">
@@ -1026,6 +1052,7 @@ function openAcademicReportExport() {
         </tbody>
     </table>
 </div>
+{% endif %}
 
         <!-- CSS -->
         <style>
@@ -1540,4 +1567,258 @@ new Chart(document.getElementById('attendanceChart'), {
      
                     
             
+
+<style>
+/* ================= MOBILE RESPONSIVE ================= */
+.mobile-menu-btn {
+    display: none;
+    position: absolute;
+    left: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: #185a9d;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 20px;
+    line-height: 1;
+    padding: 8px 12px;
+    cursor: pointer;
+    z-index: 60;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
+}
+
+.sidebar-backdrop {
+    display: none;
+}
+
+/* Tablets & phones: off-canvas sidebar + compact cards */
+@media (max-width: 768px) {
+    .mobile-menu-btn {
+        display: block;
+    }
+
+    .sidebar {
+        transform: translateX(-100%);
+        transition: transform .22s ease;
+        z-index: 100;
+        width: 250px;
+        box-shadow: none;
+    }
+
+    .sidebar.open {
+        transform: translateX(0);
+        box-shadow: 4px 0 24px rgba(0, 0, 0, .35);
+    }
+
+    .sidebar-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, .55);
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity .22s ease;
+        z-index: 90;
+    }
+
+    .sidebar-backdrop.show {
+        opacity: 1;
+        visibility: visible;
+    }
+
+    .main {
+        margin-left: 0;
+        width: 100%;
+        padding: 12px;
+    }
+
+    /* Smaller KPI cards */
+    .kpi-grid {
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: 8px;
+    }
+
+    .kpi-card {
+        padding: 8px 6px;
+        border-radius: 8px;
+    }
+
+    .kpi-card h3 {
+        font-size: 16px;
+        margin: 0;
+    }
+
+    .kpi-card p {
+        font-size: 11px;
+        margin: 0;
+    }
+
+    /* Compact header */
+    .header h1 {
+        font-size: 19px !important;
+    }
+
+    .header p {
+        font-size: 13px !important;
+    }
+
+    /* Main action buttons wrap nicely */
+    .button-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 16px;
+        margin-bottom: 18px;
+    }
+
+    .dashboard-button {
+        flex: 1 1 calc(50% - 12px);
+        margin: 0 !important;
+        padding: 9px 8px !important;
+        font-size: 12px;
+        text-align: center;
+        white-space: nowrap;
+        box-sizing: border-box;
+    }
+
+    /* Filters stack full-width */
+    .filters {
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 12px 0;
+    }
+
+    .filters select {
+        flex: 1 1 45%;
+        min-width: 0;
+        font-size: 13px;
+        padding: 7px 6px;
+        box-sizing: border-box;
+    }
+
+    .filters .export-btn,
+    .filters span {
+        flex: 1 1 100%;
+        text-align: center;
+        font-size: 12px;
+    }
+
+    /* Charts: single column, shorter canvases */
+    .charts {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .chart-card {
+        padding: 10px;
+        border-radius: 8px;
+    }
+
+    .chart-card h4 {
+        font-size: 13px;
+        margin: 0 0 8px;
+    }
+
+    canvas {
+        height: 180px !important;
+    }
+
+    /* Tables scroll horizontally instead of breaking the layout */
+    .table-card {
+        padding: 8px;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .table-card table,
+    .permissions-table {
+        min-width: 640px;
+    }
+
+    th,
+    td {
+        padding: 6px;
+        font-size: 12px;
+    }
+
+    /* Reports dropdown: keep within the screen */
+    .reports-wrap {
+        margin-bottom: 8px;
+        max-width: 100%;
+    }
+
+    .reports-menu {
+        right: 0;
+        left: 0;
+        min-width: 0;
+        width: calc(100vw - 24px);
+    }
+
+    /* Staff permissions table wrapper scrolls too */
+    .permissions-table-wrap {
+        overflow-x: auto;
+    }
+}
+
+/* Small phones */
+@media (max-width: 480px) {
+    .main {
+        padding: 8px;
+    }
+
+    .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+    }
+
+    .kpi-card h3 {
+        font-size: 14px;
+    }
+
+    .kpi-card p {
+        font-size: 10px;
+    }
+
+    .dashboard-button {
+        flex: 1 1 100%;
+    }
+
+    .filters select {
+        flex: 1 1 100%;
+    }
+
+    .header {
+        margin-bottom: 20px !important;
+    }
+
+    .logo-section h2 {
+        font-size: 14px;
+    }
+
+    .sidebar-menu li a {
+        font-size: 12px;
+        padding: 6px 8px;
+    }
+}
+</style>
+
+<script>
+// Mobile: open / close the off-canvas sidebar
+function toggleMobileSidebar(force) {
+    var sb = document.querySelector('.sidebar');
+    var bd = document.querySelector('.sidebar-backdrop');
+    if (!sb) return;
+    var open = (typeof force === 'boolean') ? force : !sb.classList.contains('open');
+    sb.classList.toggle('open', open);
+    if (bd) bd.classList.toggle('show', open);
+}
+
+// Close the sidebar when a menu link is tapped on mobile
+document.addEventListener('click', function (e) {
+    if (window.innerWidth > 768) return;
+    var link = e.target.closest ? e.target.closest('.sidebar-menu a, .sidebar-menu .submenu-toggle a') : null;
+    if (link) toggleMobileSidebar(false);
+});
+</script>
  {% endblock %}    
