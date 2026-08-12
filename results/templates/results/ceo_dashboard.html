@@ -363,9 +363,6 @@ new Chart(document.getElementById('planChart'), {
     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
 });
 
-var schoolNames = {{ school_names_json|default:"[]"|safe }};
-var attendanceRates = {{ attendance_rates_json|default:"[]"|safe }};
-var passRates = {{ pass_rates_json|default:"[]"|safe }};
 </script>
 
 <script>
@@ -374,7 +371,7 @@ var names = [];
 var att = [];
 var pas = [];
 {% for s in school_data %}
-names.push({{ s.school.name|escapejs }});
+names.push("{{ s.school.name|escapejs }}");
 att.push({{ s.attendance_rate }});
 pas.push({{ s.pass_rate }});
 {% endfor %}

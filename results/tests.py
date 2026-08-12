@@ -2593,3 +2593,57 @@ class ControlTowerCommunicationTests(TestCase):
         body = self.client.get(reverse("ceo_dashboard")).content.decode()
         self.assertIn("/modules/communication/ceo/", body)
         self.assertIn("Communication", body)
+
+
+class ControlTowerSchoolsDirectoryTests(TestCase):
+    """The Control Tower Schools page is a full executive directory with live
+    per-school usage, plan, subscription runway and governance actions; the
+    main dashboard's Attendance/Pass-by-School charts render real data."""
+
+    def setUp(self):
+        self.ceo = User.objects.create_superuser(
+            username="ct_dir_ceo", email="dir@c.test", password="x")
+        self.school = School.objects.create(
+            name="Directory Academy", code="DIR001")
+        self.admin = User.objects.create_user(
+            username="dir_admin", email="da@s.test", password="x",
+            role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+
+    def test_schools_page_renders_executive_directory_for_ceo(self):
+        self.client.force_login(self.ceo)
+        resp = self.client.get(reverse("schools"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Schools Directory", body)
+        self.assertIn("Directory Academy", body)
+        self.assertIn("Total Schools", body)
+        # Control-tower sidebar present with Schools marked active
+        self.assertIn(reverse("schools"), body)
+        self.assertIn(reverse("add_school"), body)
+
+    def test_schools_page_scopes_and_searches(self):
+        self.client.force_login(self.ceo)
+        resp = self.client.get(reverse("schools"), {"q": "Directory"})
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Directory Academy", body)
+        resp2 = self.client.get(reverse("schools"), {"q": "NoSuchSchool"})
+        self.assertIn("No schools found", resp2.content.decode())
+
+    def test_schools_page_blocks_non_ceo(self):
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("schools"))
+        self.assertEqual(resp.status_code, 302)
+
+    def test_dashboard_attendance_pass_charts_push_quoted_names(self):
+        """Regression: unquoted school names caused a JS ReferenceError that
+        killed the Attendance/Pass-by-School charts on the main dashboard."""
+        self.client.force_login(self.ceo)
+        body = self.client.get(reverse("ceo_dashboard")).content.decode()
+        self.assertIn('names.push("Directory Academy")', body)
+        self.assertNotIn("names.push(Directory", body)
+        # Both chart canvases present with their builders
+        self.assertIn("attendanceChart", body)
+        self.assertIn("passChart", body)

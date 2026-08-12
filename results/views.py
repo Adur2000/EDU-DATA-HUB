@@ -5931,38 +5931,117 @@ from django.shortcuts import render
 from .models import School, Student
 
 
+@login_required
 def schools(request):
+    """Control Tower Schools — executive directory of every school with live
+    usage, plan, subscription runway and governance actions."""
+    from .plans import plan_for_school
 
-    schools_qs = School.objects.annotate(
-        teacher_count=Count("teacher", distinct=True),
-        student_count=Count("student", distinct=True),
-    )
+    if not request.user.is_superuser:  # Control Tower only
+        return redirect("dashboard")
 
-    schools = []
+    q = request.GET.get("q", "").strip()
+    st = request.GET.get("status", "")
 
-    for s in schools_qs:
+    school_qs = School.objects.all()
+    if q:
+        school_qs = school_qs.filter(name__icontains=q)
+    school_qs = school_qs.order_by("name")
 
-        students = Student.objects.filter(school=s)
-
-        total_invoiced = sum(st.total_invoiced for st in students)
-        total_paid = sum(st.total_paid for st in students)
-
-        s.total_fees = total_invoiced
-        s.total_paid = total_paid
-        s.due_balance = total_invoiced - total_paid
-
-        # status logic
-        if s.due_balance <= 0:
-            s.status = "Cleared"
-        elif total_paid > 0:
-            s.status = "Partial"
+    rows = []
+    total_students = total_teachers = total_revenue = 0
+    on_plan = active_sub = 0
+    for school in school_qs:
+        _students = Student.objects.filter(school=school).count()
+        _teachers = Teacher.objects.filter(school=school).count()
+        _revenue = float(Fee.objects.filter(school=school)
+                         .aggregate(t=Sum("amount"))["t"] or 0)
+        _res = Result.objects.filter(school=school)
+        _res_count = _res.count()
+        _avg = float(_res.aggregate(avg=Avg("marks"))["avg"] or 0)
+        _att = Attendance.objects.filter(student__school=school)
+        _pres = _att.filter(status="Present").count()
+        _abs = _att.filter(status="Absent").count()
+        plan, sub = plan_for_school(school)
+        _ctrl = SchoolControl.objects.filter(school=school).first()
+        _access = SchoolFeatureAccess.objects.filter(school=school).first()
+        _mods_on = 0
+        if _access is not None:
+            _mods_on = sum(
+                1 for f in _access._meta.fields
+                if f.name not in ("id", "school")
+                and f.get_internal_type() == "BooleanField"
+                and getattr(_access, f.name)
+            )
+        days_left = sub.days_left() if sub and sub.end_date else 0
+        sub_active = bool(sub and sub.is_active and sub.is_valid())
+        suspended = bool(_ctrl and _ctrl.is_suspended)
+        if plan is not None:
+            plan_label = plan.name
+        elif sub is not None:
+            plan_label = sub.get_plan_type_display()
         else:
-            s.status = "Pending"
+            plan_label = "Free Trial"
+        row_status = "suspended" if suspended else (
+            "active" if sub_active else "inactive")
+        if st and row_status != st:
+            continue
+        def _usage(cur, cap):
+            if not cap:
+                return 100 if cur else 0, ""
+            pct = min(round((cur / cap) * 100), 100)
+            cls = "hot" if pct >= 100 else ("warn" if pct >= 80 else "")
+            return pct, cls
 
-        schools.append(s)
+        stud_pct, stud_cls = _usage(_students, plan.max_students if plan else None)
+        teach_pct, teach_cls = _usage(_teachers, plan.max_teachers if plan else None)
+
+        rows.append({
+            "school": school,
+            "students": _students,
+            "teachers": _teachers,
+            "revenue": _revenue,
+            "avg_score": round(_avg, 1),
+            "attendance_rate":
+                round((_pres / (_pres + _abs)) * 100, 1) if (_pres + _abs) else 0,
+            "pass_rate":
+                round((_res.filter(marks__gte=50).count() / _res_count) * 100, 1)
+                if _res_count else 0,
+            "plan": plan_label,
+            "plan_cap": plan.max_students if plan else None,
+            "teacher_cap": plan.max_teachers if plan else None,
+            "sub_active": sub_active,
+            "days_left": days_left,
+            "end_date": sub.end_date if sub else None,
+            "suspended": suspended,
+            "modules_on": _mods_on,
+            "status": row_status,
+            "stud_pct": stud_pct,
+            "stud_class": stud_cls,
+            "teach_pct": teach_pct,
+            "teach_class": teach_cls,
+        })
+        total_students += _students
+        total_teachers += _teachers
+        total_revenue += _revenue
+        if sub_active:
+            active_sub += 1
+        if plan is not None:
+            on_plan += 1
+
+    rows.sort(key=lambda x: x["students"], reverse=True)
 
     return render(request, "results/schools.html", {
-        "schools": schools
+        "schools": rows,
+        "total_schools": len(rows),
+        "total_students": total_students,
+        "total_teachers": total_teachers,
+        "total_revenue": total_revenue,
+        "active_subscriptions": active_sub,
+        "on_plan": on_plan,
+        "q": q,
+        "status": st,
+        "schools_all": School.objects.all().order_by("name"),
     })
 
 
