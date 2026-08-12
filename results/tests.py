@@ -2647,3 +2647,134 @@ class ControlTowerSchoolsDirectoryTests(TestCase):
         # Both chart canvases present with their builders
         self.assertIn("attendanceChart", body)
         self.assertIn("passChart", body)
+
+
+class BoardroomMeetingsTests(TestCase):
+    """Boardroom & Meetings: scheduling, live Jitsi rooms, secretary
+    assignment, minutes and role-based scoping for admins and the CEO."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from results.models import StaffRecord
+        self.ceo = User.objects.create_superuser(
+            username="br_ceo", email="br@c.test", password="x")
+        self.school = School.objects.create(name="Board Academy", code="BRD")
+        self.admin = User.objects.create_user(
+            username="br_admin", email="ba@s.test", password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.staff = StaffRecord.objects.create(
+            school=self.school, name="Jane Minute", role="Secretary")
+
+    def _create(self, client, title="Board Meeting", days=2, school_id=None,
+                attendees=None):
+        from datetime import timedelta
+        from django.utils import timezone
+        data = {
+            "title": title, "agenda": "Term review",
+            "date": (timezone.now() + timedelta(days=days)).strftime("%Y-%m-%d"),
+            "time": "10:00", "duration": "60", "video": "on",
+        }
+        if school_id:
+            data["scope"] = str(school_id)
+        if attendees:
+            data["attendees"] = attendees
+        return client.post(reverse("module_boardroom:meeting_create"), data)
+
+    def test_admin_creates_school_meeting_and_scope_holds(self):
+        from modules.boardroom.models import BoardroomMeeting
+        self.client.force_login(self.admin)
+        resp = self._create(self.client, school_id=self.school.id)
+        self.assertIn(resp.status_code, (200, 302))
+        m = BoardroomMeeting.objects.filter(title="Board Meeting").first()
+        self.assertIsNotNone(m)
+        self.assertEqual(m.school_id, self.school.id)
+        self.assertTrue(m.room_name.startswith("edudata-"))
+        self.assertEqual(m.attendees.filter(user=self.admin, role="chair").count(), 1)
+        # Admin list shows own meeting only
+        body = self.client.get(reverse("module_boardroom:meetings")).content.decode()
+        self.assertIn("Board Meeting", body)
+
+    def test_ceo_creates_control_tower_meeting_and_sees_everything(self):
+        from modules.boardroom.models import BoardroomMeeting
+        self.client.force_login(self.ceo)
+        resp = self._create(self.client, title="CEO Summit", school_id="ct")
+        self.assertIn(resp.status_code, (200, 302))
+        m = BoardroomMeeting.objects.filter(title="CEO Summit").first()
+        self.assertIsNotNone(m)
+        self.assertIsNone(m.school)  # control-tower scope
+        body = self.client.get(reverse("module_boardroom:meetings")).content.decode()
+        self.assertIn("CEO Summit", body)
+
+    def test_room_page_embeds_jitsi_and_marks_live_attended(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from modules.boardroom.models import BoardroomMeeting, BoardroomAttendee
+        self.client.force_login(self.admin)
+        resp = self._create(self.client, school_id=self.school.id)
+        self.assertIn(resp.status_code, (200, 302))
+        m = BoardroomMeeting.objects.get(title="Board Meeting")
+        room = self.client.get(reverse("module_boardroom:meeting_room", args=[m.pk]))
+        self.assertEqual(room.status_code, 200)
+        body = room.content.decode()
+        self.assertIn("meet.jit.si/" + m.room_name, body)
+        m.refresh_from_db()
+        self.assertEqual(m.status, "live")
+        att = BoardroomAttendee.objects.get(meeting=m, user=self.admin)
+        self.assertEqual(att.status, "attended")
+
+    def test_secretary_assignment_and_minutes(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from modules.boardroom.models import (BoardroomMeeting,
+                                              BoardroomAttendee, MinutesItem)
+        self.client.force_login(self.admin)
+        resp = self._create(self.client, school_id=self.school.id,
+                            attendees=[f"s:{self.staff.pk}"])
+        self.assertIn(resp.status_code, (200, 302))
+        m = BoardroomMeeting.objects.get(title="Board Meeting")
+        # staff attendee (invited by name)
+        staff_att = m.attendees.filter(name="Jane Minute").first()
+        self.assertIsNotNone(staff_att)
+        # assign secretary
+        resp = self.client.post(
+            reverse("module_boardroom:meeting_set_secretary", args=[m.pk]),
+            {"attendee_id": staff_att.pk})
+        self.assertIn(resp.status_code, (200, 302))
+        staff_att.refresh_from_db()
+        self.assertEqual(staff_att.role, "secretary")
+        # minutes
+        resp = self.client.post(
+            reverse("module_boardroom:meeting_minutes_add", args=[m.pk]),
+            {"topic": "Approve budget", "decision": "Approved",
+             "action_owner": "Jane", "status": "open"})
+        self.assertIn(resp.status_code, (200, 302))
+        item = MinutesItem.objects.get(meeting=m, topic="Approve budget")
+        self.assertEqual(item.decision, "Approved")
+        body = self.client.get(
+            reverse("module_boardroom:meeting_detail", args=[m.pk])).content.decode()
+        self.assertIn("Approve budget", body)
+        self.assertIn("Secretary", body)
+
+    def test_admin_cannot_see_other_school_meetings(self):
+        from modules.boardroom.models import BoardroomMeeting
+        other = School.objects.create(name="Other School", code="OTH")
+        from datetime import timedelta
+        from django.utils import timezone
+        m = BoardroomMeeting.objects.create(
+            school=other, title="Other's Meeting", room_name="edudata-other-1",
+            host=self.ceo, start=timezone.now() + timedelta(days=1))
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("module_boardroom:meeting_detail", args=[m.pk]))
+        self.assertEqual(resp.status_code, 302)  # redirected away
+        body = self.client.get(reverse("module_boardroom:meetings")).content.decode()
+        self.assertNotIn("Other's Meeting", body)
+
+    def test_sidebar_links_boardroom_for_admin_and_ceo(self):
+        self.client.force_login(self.ceo)
+        body = self.client.get(reverse("ceo_dashboard")).content.decode()
+        self.assertIn("Boardroom", body)
+        self.assertIn(reverse("module_boardroom:meetings"), body)
+        self.client.force_login(self.admin)
+        body = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn("Boardroom &amp; Meetings", body)

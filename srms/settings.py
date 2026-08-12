@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     'modules.transport.apps.TransportConfig',
     'modules.health.apps.HealthConfig',
     'modules.communication.apps.CommunicationConfig',
+    'modules.boardroom.apps.BoardroomConfig',
     'modules.erp.apps.ErpConfig',
     'modules.library.apps.LibraryConfig',
     'modules.sports.apps.SportsConfig',

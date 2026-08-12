@@ -158,6 +158,7 @@
     {% if sidebar_perms.transport %}<li><a href="{% url 'module_transport:dashboard' %}">🚌 Transport &amp; Fleet</a></li>{% endif %}
     {% if sidebar_perms.health %}<li><a href="{% url 'module_health:dashboard' %}">🏥 Health &amp; Medical</a></li>{% endif %}
     {% if sidebar_perms.communication %}<li><a href="{% url 'module_communication:dashboard' %}">💬 Communication &amp; Alerts</a></li>{% endif %}
+    <li><a href="{% url 'module_boardroom:meetings' %}">🎥 Boardroom &amp; Meetings</a></li>
     {% if sidebar_perms.erp %}<li><a href="{% url 'module_erp:dashboard' %}">🏭 ERP &amp; Operations</a></li>{% endif %}
     {% if sidebar_perms.sports %}<li><a href="{% url 'module_sports:dashboard' %}">⚽ Sports &amp; Clubs</a></li>{% endif %}
 

@@ -1,0 +1,222 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boardroom &amp; Meetings — EduData Hub</title>
+<style>
+:root{
+  --bg:#0a0f1e; --panel:#101a30; --panel2:#0d1526; --line:#1e2a44;
+  --txt:#e2e8f0; --mut:#8ea0bd; --ind:#6366f1; --gold:#f5b942;
+  --grn:#22c55e; --red:#ef4444; --cyn:#22d3ee;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:14px;display:flex;min-height:100vh;}
+a{color:inherit;text-decoration:none}
+/* ── Sidebar ── */
+.side{width:236px;flex:none;background:linear-gradient(180deg,#0d1526,#0a0f1e);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;}
+.brand{display:flex;gap:10px;align-items:center;padding:18px 16px;border-bottom:1px solid var(--line);}
+.brand img{width:36px;height:36px;border-radius:9px;object-fit:cover;}
+.brand h2{font-size:15px;color:#fff;line-height:1.1;}
+.brand small{color:var(--mut);font-size:10.5px;}
+.nav-lbl{font-size:10px;letter-spacing:1.4px;color:#5b6b8c;text-transform:uppercase;padding:16px 16px 6px;}
+.nav a{display:flex;align-items:center;gap:10px;padding:10px 16px;font-size:13px;color:#b7c4dd;transition:.15s;border-left:3px solid transparent;}
+.nav a:hover{background:#15223c;color:#fff;}
+.nav a.active{background:#15223c;color:#fff;border-left-color:var(--ind);}
+.nav .ic{width:20px;text-align:center;font-size:15px;}
+.side-foot{margin-top:auto;padding:14px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--mut);}
+/* ── Main ── */
+.main{flex:1;padding:22px 26px;max-width:1200px;}
+.top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px;}
+.top h1{font-size:22px;color:#fff;}
+.top .sub{color:var(--mut);font-size:12.5px;margin-top:3px;}
+.live-pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#4ade80;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.35);padding:4px 11px;border-radius:99px;}
+.live-pill::before{content:"";width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e;animation:pulse 1.4s infinite;}
+@keyframes pulse{50%{opacity:.35}}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--txt);font-size:13px;font-weight:600;cursor:pointer;transition:.15s;}
+.btn:hover{border-color:var(--ind);transform:translateY(-1px);}
+.btn.gold{background:linear-gradient(135deg,#f5b942,#e89b0c);border:none;color:#1a1206;}
+.btn.green{background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.45);color:#4ade80;}
+.btn.red{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.45);color:#fca5a5;}
+.btn.ghost{background:transparent;}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:22px;}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;}
+.kpi .l{font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px;}
+.kpi .v{font-size:26px;font-weight:800;color:#fff;margin-top:4px;}
+.kpi .d{font-size:11px;color:var(--mut);margin-top:2px;}
+.kpi .v.g{color:#4ade80}.kpi .v.y{color:var(--gold)}.kpi .v.c{color:var(--cyn)}.kpi .v.i{color:#a5b4fc}
+.section-title{font-size:15px;color:#fff;font-weight:700;margin:22px 0 10px;display:flex;align-items:center;gap:8px;}
+.section-title .count{font-size:11px;background:#15223c;border:1px solid var(--line);color:var(--mut);padding:2px 9px;border-radius:99px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px;}
+.mcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:11px;transition:.15s;}
+.mcard:hover{border-color:#2b4a7a;transform:translateY(-2px);}
+.mcard.live{border-color:rgba(34,197,94,.5);box-shadow:0 0 0 1px rgba(34,197,94,.25) inset;}
+.mcard .m-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+.mcard h3{font-size:14.5px;color:#fff;line-height:1.35;}
+.badge{font-size:10px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap;}
+.badge.live{background:rgba(34,197,94,.15);color:#4ade80;border:1px solid rgba(34,197,94,.4);}
+.badge.scheduled{background:rgba(99,102,241,.15);color:#a5b4fc;border:1px solid rgba(99,102,241,.4);}
+.badge.ended{background:rgba(142,160,189,.12);color:#cbd5e1;border:1px solid rgba(142,160,189,.3);}
+.badge.cancelled{background:rgba(239,68,68,.12);color:#f87171;border:1px solid rgba(239,68,68,.4);}
+.m-meta{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:4px;}
+.m-meta b{color:#c9d6ee;font-weight:600;}
+.agenda{font-size:12px;color:#9fb0cc;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.m-acts{display:flex;gap:8px;margin-top:auto;}
+.m-acts .btn{flex:1;justify-content:center;font-size:12px;padding:8px 10px;}
+.avatars{display:flex;align-items:center;}
+.avatars .av{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#2a4a8a,#1d3a5f);border:2px solid var(--panel);display:flex;align-items:center;justify-content:center;font-size:10px;color:#cfe0ff;font-weight:700;margin-left:-8px;}
+.avatars .av:first-child{margin-left:0;}
+.avatars .more{font-size:10.5px;color:var(--mut);margin-left:6px;}
+.empty{grid-column:1/-1;text-align:center;color:var(--mut);padding:40px 20px;border:1px dashed #2b3a5c;border-radius:14px;background:var(--panel2);}
+.msg{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.35);color:#4ade80;padding:11px 16px;border-radius:10px;margin-bottom:16px;font-size:13px;}
+@media(max-width:860px){.side{position:fixed;left:-260px;z-index:50;transition:.25s;}.main{padding:16px;}.burger{display:flex !important;}}
+.burger{display:none;background:var(--panel);border:1px solid var(--line);border-radius:9px;color:#fff;padding:8px 12px;font-size:15px;cursor:pointer;}
+.backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:40;}
+</style>
+</head>
+<body>
+<div class="backdrop" onclick="document.querySelector('.side').style.left='-260px';this.style.display='none'"></div>
+
+<!-- ─── Sidebar ─── -->
+<aside class="side">
+    <div class="brand">
+        <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+        <div><h2>EduData Hub</h2><small>Boardroom &amp; Meetings</small></div>
+    </div>
+    <div class="nav-lbl">Navigate</div>
+    <nav class="nav">
+        {% if is_ceo %}
+        <a href="{% url 'ceo_dashboard' %}"><span class="ic">🌍</span><span>Control Tower</span></a>
+        <a href="{% url 'reports' %}"><span class="ic">📈</span><span>Reports &amp; Analytics</span></a>
+        {% else %}
+        <a href="{% url 'dashboard' %}"><span class="ic">🏠</span><span>Dashboard</span></a>
+        {% endif %}
+        <a href="{% url 'module_communication:dashboard' %}"><span class="ic">💬</span><span>Communication</span></a>
+        <a href="{% url 'module_boardroom:meetings' %}" class="active"><span class="ic">🎥</span><span>Boardroom &amp; Meetings</span></a>
+    </nav>
+    <div class="nav-lbl">Meetings</div>
+    <nav class="nav">
+        <a href="{% url 'module_boardroom:meeting_create' %}"><span class="ic">➕</span><span>Schedule Meeting</span></a>
+        {% if is_ceo %}<a href="{% url 'settings' %}"><span class="ic">⚙️</span><span>System Settings</span></a>{% endif %}
+    </nav>
+    <div class="side-foot">Signed in as <b style="color:#c9d6ee;">{{ request.user.username }}</b></div>
+</aside>
+
+<!-- ─── Main ─── -->
+<main class="main">
+    <div class="top">
+        <div style="display:flex;align-items:center;gap:12px;">
+            <button class="burger" onclick="document.querySelector('.side').style.left='0';document.querySelector('.backdrop').style.display='block'">☰</button>
+            <div>
+                <h1>🎥 Boardroom &amp; Meetings</h1>
+                <p class="sub">Live conferences, minutes &amp; action items — just like Zoom and Google Meet</p>
+            </div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <span class="live-pill">Live</span>
+            <a class="btn gold" href="{% url 'module_boardroom:meeting_create' %}">➕ Schedule Meeting</a>
+        </div>
+    </div>
+
+    {% if messages %}{% for m in messages %}<div class="msg">{{ m }}</div>{% endfor %}{% endif %}
+
+    {% if is_ceo %}
+    <form method="GET" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px;">
+        <select name="school" class="btn ghost" onchange="this.form.submit()" style="padding:8px 12px;">
+            <option value="">All schools + Control Tower</option>
+            <option value="ct" {% if school_filter == "ct" %}selected{% endif %}>🎛️ Control Tower</option>
+            {% for s in schools_all %}<option value="{{ s.id }}" {% if school_filter == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+        </select>
+        {% if school_filter %}<a class="btn ghost" href="{% url 'module_boardroom:meetings' %}">Reset</a>{% endif %}
+    </form>
+    {% endif %}
+
+    <div class="kpis">
+        <div class="kpi"><div class="l">Total Meetings</div><div class="v">{{ total_meetings }}</div><div class="d">scheduled to date</div></div>
+        <div class="kpi"><div class="l">Live Now</div><div class="v g">{{ live_count }}</div><div class="d">in session</div></div>
+        <div class="kpi"><div class="l">Upcoming</div><div class="v y">{{ upcoming_count }}</div><div class="d">on the calendar</div></div>
+        <div class="kpi"><div class="l">Completed</div><div class="v c">{{ past_count }}</div><div class="d">minutes saved</div></div>
+        <div class="kpi"><div class="l">Invites Sent</div><div class="v i">{{ total_invited }}</div><div class="d">across all meetings</div></div>
+    </div>
+
+    {% if live %}
+    <div class="section-title">🔴 Live Now <span class="count">{{ live|length }}</span></div>
+    <div class="grid">
+        {% for m in live %}
+        <div class="mcard live">
+            <div class="m-top"><h3>{{ m.title }}</h3><span class="badge live">● LIVE</span></div>
+            <div class="m-meta">
+                <span>🕐 {{ m.start|date:"D, M j · H:i" }}</span>
+                <span>🏫 <b>{{ m.meeting_scope_label }}</b> · Hosted by <b>{{ m.host.username }}</b></span>
+            </div>
+            {% if m.agenda %}<p class="agenda">{{ m.agenda }}</p>{% endif %}
+            <div class="avatars">
+                {% for a in m.attendees.all|slice:":4" %}<span class="av">{{ a.display_name|first|upper }}</span>{% endfor %}
+                {% if m.attendees.count > 4 %}<span class="more">+{{ m.attendees.count|add:"-4" }}</span>{% endif %}
+            </div>
+            <div class="m-acts">
+                <a class="btn green" href="{% url 'module_boardroom:meeting_room' m.pk %}">🎥 Join Now</a>
+                <a class="btn ghost" href="{% url 'module_boardroom:meeting_detail' m.pk %}">Details</a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="section-title">📅 Upcoming <span class="count">{{ upcoming|length }}</span></div>
+    {% if upcoming %}
+    <div class="grid">
+        {% for m in upcoming %}
+        <div class="mcard">
+            <div class="m-top"><h3>{{ m.title }}</h3><span class="badge scheduled">{{ m.get_status_display|upper }}</span></div>
+            <div class="m-meta">
+                <span>🕐 {{ m.start|date:"D, M j · H:i" }} · {{ m.duration_minutes }} min</span>
+                <span>🏫 <b>{{ m.meeting_scope_label }}</b> · Host: <b>{{ m.host.username }}</b></span>
+            </div>
+            {% if m.agenda %}<p class="agenda">{{ m.agenda }}</p>{% endif %}
+            <div class="avatars">
+                {% for a in m.attendees.all|slice:":4" %}<span class="av">{{ a.display_name|first|upper }}</span>{% endfor %}
+                {% if m.attendees.count > 4 %}<span class="more">+{{ m.attendees.count|add:"-4" }}</span>{% endif %}
+            </div>
+            <div class="m-acts">
+                <a class="btn" href="{% url 'module_boardroom:meeting_room' m.pk %}">🎥 Start / Join</a>
+                <a class="btn ghost" href="{% url 'module_boardroom:meeting_detail' m.pk %}">Details</a>
+            </div>
+        </div>
+        {% empty %}{% endfor %}
+    </div>
+    {% else %}<div class="empty">No upcoming meetings — <a href="{% url 'module_boardroom:meeting_create' %}" style="color:var(--gold);">schedule one</a>.</div>{% endif %}
+
+    {% if past %}
+    <div class="section-title">📁 Completed <span class="count">{{ past|length }}</span></div>
+    <div class="grid">
+        {% for m in past %}
+        <div class="mcard">
+            <div class="m-top"><h3>{{ m.title }}</h3><span class="badge ended">ENDED</span></div>
+            <div class="m-meta">
+                <span>🕐 {{ m.start|date:"D, M j · H:i" }}</span>
+                <span>🏫 <b>{{ m.meeting_scope_label }}</b></span>
+            </div>
+            <div class="m-acts">
+                <a class="btn" href="{% url 'module_boardroom:meeting_detail' m.pk %}">📝 View Minutes</a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if cancelled %}
+    <div class="section-title">🚫 Cancelled <span class="count">{{ cancelled|length }}</span></div>
+    <div class="grid">
+        {% for m in cancelled %}
+        <div class="mcard">
+            <div class="m-top"><h3>{{ m.title }}</h3><span class="badge cancelled">CANCELLED</span></div>
+            <div class="m-meta"><span>🕐 {{ m.start|date:"D, M j · H:i" }}</span></div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</main>
+</body>
+</html>

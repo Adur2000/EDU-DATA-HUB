@@ -1,0 +1,214 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ meeting.title }} — Boardroom · EduData Hub</title>
+<style>
+:root{--bg:#0a0f1e;--panel:#101a30;--panel2:#0d1526;--line:#1e2a44;--txt:#e2e8f0;--mut:#8ea0bd;--ind:#6366f1;--gold:#f5b942;--grn:#22c55e;--red:#ef4444;--cyn:#22d3ee;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:'Inter',system-ui,sans-serif;font-size:14px;display:flex;min-height:100vh;}
+a{color:inherit;text-decoration:none}
+.side{width:236px;flex:none;background:linear-gradient(180deg,#0d1526,#0a0f1e);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;}
+.brand{display:flex;gap:10px;align-items:center;padding:18px 16px;border-bottom:1px solid var(--line);}
+.brand img{width:36px;height:36px;border-radius:9px;object-fit:cover;}
+.brand h2{font-size:15px;color:#fff;line-height:1.1;}
+.brand small{color:var(--mut);font-size:10.5px;}
+.nav-lbl{font-size:10px;letter-spacing:1.4px;color:#5b6b8c;text-transform:uppercase;padding:16px 16px 6px;}
+.nav a{display:flex;align-items:center;gap:10px;padding:10px 16px;font-size:13px;color:#b7c4dd;transition:.15s;border-left:3px solid transparent;}
+.nav a:hover{background:#15223c;color:#fff;}
+.nav a.active{background:#15223c;color:#fff;border-left-color:var(--ind);}
+.nav .ic{width:20px;text-align:center;font-size:15px;}
+.side-foot{margin-top:auto;padding:14px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--mut);}
+.main{flex:1;padding:22px 26px;max-width:1080px;}
+.top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px;}
+.top h1{font-size:21px;color:#fff;}
+.top .sub{color:var(--mut);font-size:12.5px;margin-top:3px;}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--txt);font-size:13px;font-weight:600;cursor:pointer;transition:.15s;text-decoration:none;}
+.btn:hover{border-color:var(--ind);transform:translateY(-1px);}
+.btn.gold{background:linear-gradient(135deg,#f5b942,#e89b0c);border:none;color:#1a1206;}
+.btn.green{background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.45);color:#4ade80;}
+.btn.red{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.45);color:#fca5a5;}
+.btn.ghost{background:transparent;}
+.badge{font-size:10.5px;font-weight:700;padding:3px 10px;border-radius:99px;}
+.badge.live{background:rgba(34,197,94,.15);color:#4ade80;border:1px solid rgba(34,197,94,.4);}
+.badge.scheduled{background:rgba(99,102,241,.15);color:#a5b4fc;border:1px solid rgba(99,102,241,.4);}
+.badge.ended{background:rgba(142,160,189,.12);color:#cbd5e1;border:1px solid rgba(142,160,189,.3);}
+.badge.cancelled{background:rgba(239,68,68,.12);color:#f87171;border:1px solid rgba(239,68,68,.4);}
+.hero{background:linear-gradient(135deg,#101a30,#15223c);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:16px;display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:center;}
+.hero h2{color:#fff;font-size:19px;margin-bottom:8px;}
+.hero .meta{font-size:12.5px;color:var(--mut);display:flex;flex-wrap:wrap;gap:14px;}
+.hero .meta b{color:#c9d6ee;}
+.hero .meta span{display:inline-flex;align-items:center;gap:5px;}
+.grid2{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;align-items:start;}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;}
+.card h3{font-size:14.5px;color:#fff;margin-bottom:4px;}
+.card .sub{color:var(--mut);font-size:12px;margin-bottom:14px;}
+.agenda-txt{font-size:13px;color:#b7c4dd;line-height:1.65;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:16px;}
+.att{display:flex;align-items:center;gap:10px;padding:9px 11px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;margin-bottom:7px;font-size:12.5px;}
+.att .av{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#2a4a8a,#1d3a5f);display:flex;align-items:center;justify-content:center;font-size:11px;color:#cfe0ff;font-weight:700;flex:none;}
+.att .a-name{color:#e2e8f0;font-weight:600;}
+.att .a-meta{font-size:10.5px;color:var(--mut);}
+.att .a-right{margin-left:auto;display:flex;align-items:center;gap:7px;}
+.role-chip{font-size:9.5px;font-weight:700;padding:2px 8px;border-radius:99px;}
+.role-chip.secretary{background:rgba(245,185,66,.15);color:#fbbf24;border:1px solid rgba(245,185,66,.4);}
+.role-chip.chair{background:rgba(99,102,241,.15);color:#a5b4fc;border:1px solid rgba(99,102,241,.4);}
+.role-chip.member{background:rgba(142,160,189,.12);color:#cbd5e1;border:1px solid rgba(142,160,189,.3);}
+.mini-form{display:flex;gap:6px;}
+.mini-form select{background:var(--panel2);border:1px solid #2b3a5c;color:var(--txt);border-radius:8px;padding:5px 8px;font-size:11px;}
+.mini-form button{background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:5px 10px;font-size:11px;cursor:pointer;}
+.min-item{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:13px;margin-bottom:10px;}
+.min-item .t{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px;}
+.min-item .t b{color:#fff;font-size:13.5px;}
+.min-item .lbl{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px;margin-top:7px;}
+.min-item .val{font-size:12.5px;color:#c9d6ee;line-height:1.55;}
+.msg{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.35);color:#4ade80;padding:11px 16px;border-radius:10px;margin-bottom:14px;font-size:13px;}
+.msg.err{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.35);color:#fca5a5;}
+.inp,.sel{background:var(--panel2);border:1px solid #2b3a5c;color:var(--txt);border-radius:9px;padding:9px 11px;font-size:13px;width:100%;box-sizing:border-box;}
+.inp:focus,.sel:focus{outline:none;border-color:var(--gold);}
+textarea.inp{min-height:56px;resize:vertical;}
+.f-row{margin-bottom:11px;}
+.f-row label{display:block;font-size:10.5px;color:var(--mut);font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;}
+.f-row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+@media(max-width:900px){.grid2{grid-template-columns:1fr;}.side{position:fixed;left:-260px;}.main{padding:16px;}}
+</style>
+</head>
+<body>
+<aside class="side">
+    <div class="brand">
+        <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+        <div><h2>EduData Hub</h2><small>Boardroom &amp; Meetings</small></div>
+    </div>
+    <div class="nav-lbl">Navigate</div>
+    <nav class="nav">
+        {% if is_ceo %}
+        <a href="{% url 'ceo_dashboard' %}"><span class="ic">🌍</span><span>Control Tower</span></a>
+        <a href="{% url 'reports' %}"><span class="ic">📈</span><span>Reports &amp; Analytics</span></a>
+        {% else %}
+        <a href="{% url 'dashboard' %}"><span class="ic">🏠</span><span>Dashboard</span></a>
+        {% endif %}
+        <a href="{% url 'module_communication:dashboard' %}"><span class="ic">💬</span><span>Communication</span></a>
+        <a href="{% url 'module_boardroom:meetings' %}" class="active"><span class="ic">🎥</span><span>Boardroom &amp; Meetings</span></a>
+    </nav>
+    <div class="nav-lbl">Meetings</div>
+    <nav class="nav">
+        <a href="{% url 'module_boardroom:meeting_create' %}"><span class="ic">➕</span><span>Schedule Meeting</span></a>
+    </nav>
+    <div class="side-foot">Signed in as <b style="color:#c9d6ee;">{{ request.user.username }}</b></div>
+</aside>
+
+<main class="main">
+    <div class="top">
+        <div>
+            <h1>{{ meeting.title }}</h1>
+            <p class="sub">🏫 {{ meeting.meeting_scope_label }} · Host: {{ meeting.host.username }}</p>
+        </div>
+        <div style="display:flex;gap:9px;flex-wrap:wrap;">
+            <a class="btn ghost" href="{% url 'module_boardroom:meetings' %}">← Boardroom</a>
+            {% if can_manage and meeting.status != "ended" and meeting.status != "cancelled" %}
+            <form method="POST" action="{% url 'module_boardroom:meeting_end' meeting.pk %}">{% csrf_token %}<button class="btn red" type="submit">⏹ End Meeting</button></form>
+            {% endif %}
+            {% if can_manage and meeting.status != "cancelled" and meeting.status != "ended" %}
+            <form method="POST" action="{% url 'module_boardroom:meeting_cancel' meeting.pk %}">{% csrf_token %}<button class="btn ghost" type="submit">✖ Cancel</button></form>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if messages %}{% for m in messages %}<div class="msg">{{ m }}</div>{% endfor %}{% endif %}
+
+    <div class="hero">
+        <div>
+            <h2>{% if is_live %}🔴 Live Now{% else %}{{ meeting.get_status_display }}{% endif %}</h2>
+            <div class="meta">
+                <span>🕐 <b>{{ meeting.start|date:"D, M j, Y · H:i" }}</b></span>
+                <span>⏱ <b>{{ meeting.duration_minutes }} min</b></span>
+                <span>🎥 <b>{% if meeting.video_enabled %}Video enabled{% else %}Audio only{% endif %}</b></span>
+                {% if meeting.status == "live" or meeting.status == "scheduled" %}
+                <span>🔗 Room: <b style="color:var(--cyn);">{{ meeting.room_name }}</b></span>
+                {% endif %}
+            </div>
+            {% if meeting.agenda %}<div class="agenda-txt" style="margin:14px 0 0;">{{ meeting.agenda }}</div>{% endif %}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:9px;">
+            {% if meeting.status != "ended" and meeting.status != "cancelled" %}
+            <a class="btn green" href="{% url 'module_boardroom:meeting_room' meeting.pk %}" style="padding:13px 22px;font-size:14px;">🎥 Join Live Meeting</a>
+            {% endif %}
+            <button class="btn ghost" onclick="navigator.clipboard.writeText(location.origin + '{% url 'module_boardroom:meeting_room' meeting.pk %}'); this.textContent='✓ Link copied'; this.style.borderColor='var(--grn)';">🔗 Copy Invite Link</button>
+        </div>
+    </div>
+
+    <div class="grid2">
+        <!-- Attendees + secretary -->
+        <div class="card">
+            <h3>👥 Attendees</h3>
+            <p class="sub">The secretary is the minutes taker — choose them from the people called to this meeting</p>
+            {% for a in attendees %}
+            <div class="att">
+                <span class="av">{{ a.display_name|first|upper }}</span>
+                <div>
+                    <div class="a-name">{{ a.display_name }}</div>
+                    <div class="a-meta">{{ a.get_status_display }}{% if a.joined_at %} · joined {{ a.joined_at|timesince }} ago{% endif %}</div>
+                </div>
+                <div class="a-right">
+                    <span class="role-chip {{ a.role }}">{{ a.get_role_display }}</span>
+                    {% if can_manage and a.role != "chair" and meeting.status != "ended" %}
+                    <form method="POST" action="{% url 'module_boardroom:meeting_set_secretary' meeting.pk %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="attendee_id" value="{{ a.pk }}">
+                        <button class="btn ghost" type="submit" style="padding:5px 10px;font-size:11px;">📝 Make Secretary</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}<div style="color:var(--mut);font-size:12.5px;">No attendees yet.</div>{% endfor %}
+        </div>
+
+        <!-- Minutes -->
+        <div class="card">
+            <h3>📝 Minutes &amp; Action Items</h3>
+            <p class="sub">{% if secretary %}Secretary: <b style="color:var(--gold);">{{ secretary.display_name }}</b>{% else %}No secretary assigned yet{% endif %}</p>
+
+            {% if can_manage %}
+            <form method="POST" action="{% url 'module_boardroom:meeting_minutes_add' meeting.pk %}" style="background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:13px;margin-bottom:14px;">
+                {% csrf_token %}
+                <div class="f-row"><label>Agenda Topic *</label><input class="inp" type="text" name="topic" required placeholder="e.g. Term 2 budget approval"></div>
+                <div class="f-row"><label>Discussion</label><textarea class="inp" name="discussion" placeholder="What was discussed…"></textarea></div>
+                <div class="f-row"><label>Decision / Resolution</label><textarea class="inp" name="decision" placeholder="What was decided…"></textarea></div>
+                <div class="f-row f-row2">
+                    <div><label>Action Owner</label><input class="inp" type="text" name="action_owner" placeholder="Who follows up"></div>
+                    <div><label>Due Date</label><input class="inp" type="date" name="due_date"></div>
+                </div>
+                <button class="btn gold" type="submit" style="width:100%;justify-content:center;">➕ Add Minutes Entry</button>
+            </form>
+            {% endif %}
+
+            {% for item in minutes_items %}
+            <div class="min-item">
+                <div class="t">
+                    <b>{% if item.status == "done" %}✅{% elif item.status == "in_progress" %}🔄{% else %}⬜{% endif %} {{ item.topic }}</b>
+                    {% if can_manage %}
+                    <form method="POST" action="{% url 'module_boardroom:meeting_minutes_status' meeting.pk item.pk %}" class="mini-form">
+                        {% csrf_token %}
+                        <select name="status" onchange="this.form.submit()">
+                            {% for value, label in item.STATUS_CHOICES %}
+                            <option value="{{ value }}" {% if item.status == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                    {% endif %}
+                </div>
+                {% if item.discussion %}<div class="lbl">Discussion</div><div class="val">{{ item.discussion }}</div>{% endif %}
+                {% if item.decision %}<div class="lbl">Decision</div><div class="val">{{ item.decision }}</div>{% endif %}
+                {% if item.action_owner or item.due_date %}<div class="lbl">Action</div><div class="val">{% if item.action_owner %}👤 {{ item.action_owner }}{% endif %}{% if item.action_owner and item.due_date %} · {% endif %}{% if item.due_date %}📅 {{ item.due_date }}{% endif %}</div>{% endif %}
+            </div>
+            {% empty %}
+            <div style="color:var(--mut);font-size:12.5px;text-align:center;padding:26px 10px;border:1px dashed #2b3a5c;border-radius:11px;">
+                No minutes yet{% if can_manage %} — add the first entry above{% endif %}.
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</main>
+</body>
+</html>

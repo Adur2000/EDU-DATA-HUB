@@ -1,0 +1,180 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schedule Meeting — Boardroom · EduData Hub</title>
+<style>
+:root{--bg:#0a0f1e;--panel:#101a30;--panel2:#0d1526;--line:#1e2a44;--txt:#e2e8f0;--mut:#8ea0bd;--ind:#6366f1;--gold:#f5b942;--grn:#22c55e;--red:#ef4444;--cyn:#22d3ee;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:'Inter',system-ui,sans-serif;font-size:14px;display:flex;min-height:100vh;}
+a{color:inherit;text-decoration:none}
+.side{width:236px;flex:none;background:linear-gradient(180deg,#0d1526,#0a0f1e);border-right:1px solid var(--line);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;}
+.brand{display:flex;gap:10px;align-items:center;padding:18px 16px;border-bottom:1px solid var(--line);}
+.brand img{width:36px;height:36px;border-radius:9px;object-fit:cover;}
+.brand h2{font-size:15px;color:#fff;line-height:1.1;}
+.brand small{color:var(--mut);font-size:10.5px;}
+.nav-lbl{font-size:10px;letter-spacing:1.4px;color:#5b6b8c;text-transform:uppercase;padding:16px 16px 6px;}
+.nav a{display:flex;align-items:center;gap:10px;padding:10px 16px;font-size:13px;color:#b7c4dd;transition:.15s;border-left:3px solid transparent;}
+.nav a:hover{background:#15223c;color:#fff;}
+.nav a.active{background:#15223c;color:#fff;border-left-color:var(--ind);}
+.nav .ic{width:20px;text-align:center;font-size:15px;}
+.side-foot{margin-top:auto;padding:14px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--mut);}
+.main{flex:1;padding:22px 26px;max-width:1000px;}
+.top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px;}
+.top h1{font-size:22px;color:#fff;}
+.top .sub{color:var(--mut);font-size:12.5px;margin-top:3px;}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--txt);font-size:13px;font-weight:600;cursor:pointer;transition:.15s;text-decoration:none;}
+.btn:hover{border-color:var(--ind);transform:translateY(-1px);}
+.btn.gold{background:linear-gradient(135deg,#f5b942,#e89b0c);border:none;color:#1a1206;}
+.btn.ghost{background:transparent;}
+.grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;align-items:start;}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;}
+.card h3{font-size:15px;color:#fff;margin-bottom:4px;}
+.card .sub{color:var(--mut);font-size:12px;margin-bottom:16px;}
+.f-row{margin-bottom:14px;}
+.f-row label{display:block;font-size:11px;color:var(--mut);font-weight:700;margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px;}
+.inp,.sel{background:var(--panel2);border:1px solid #2b3a5c;color:var(--txt);border-radius:9px;padding:10px 12px;font-size:13.5px;width:100%;box-sizing:border-box;}
+.inp:focus,.sel:focus{outline:none;border-color:var(--gold);}
+textarea.inp{min-height:80px;resize:vertical;}
+.f-row2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+.toggle-row{display:flex;align-items:center;gap:10px;padding:11px 13px;background:var(--panel2);border:1px solid var(--line);border-radius:11px;font-size:13px;cursor:pointer;}
+.switch{position:relative;width:42px;height:23px;flex:none;}
+.switch input{opacity:0;width:0;height:0;}
+.switch .sl{position:absolute;inset:0;background:#27365c;border-radius:99px;cursor:pointer;transition:.2s;}
+.switch .sl::before{content:"";position:absolute;width:17px;height:17px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;}
+.switch input:checked + .sl{background:var(--ind);}
+.switch input:checked + .sl::before{transform:translateX(19px);}
+.cands{display:flex;flex-direction:column;gap:7px;max-height:330px;overflow-y:auto;padding-right:4px;}
+.cand{display:flex;align-items:center;gap:10px;padding:9px 11px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;font-size:12.5px;cursor:pointer;transition:.15s;}
+.cand:hover{border-color:#2b4a7a;}
+.cand input{accent-color:var(--ind);width:15px;height:15px;}
+.cand .c-name{color:#e2e8f0;font-weight:600;}
+.cand .c-tag{font-size:10px;color:var(--mut);margin-left:auto;white-space:nowrap;}
+.msg{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);color:#fca5a5;padding:11px 16px;border-radius:10px;margin-bottom:16px;font-size:13px;}
+.hint{font-size:11.5px;color:var(--mut);line-height:1.6;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px;}
+@media(max-width:900px){.grid2{grid-template-columns:1fr;}.side{position:fixed;left:-260px;}.main{padding:16px;}}
+</style>
+</head>
+<body>
+<aside class="side">
+    <div class="brand">
+        <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+        <div><h2>EduData Hub</h2><small>Boardroom &amp; Meetings</small></div>
+    </div>
+    <div class="nav-lbl">Navigate</div>
+    <nav class="nav">
+        {% if is_ceo %}
+        <a href="{% url 'ceo_dashboard' %}"><span class="ic">🌍</span><span>Control Tower</span></a>
+        <a href="{% url 'reports' %}"><span class="ic">📈</span><span>Reports &amp; Analytics</span></a>
+        {% else %}
+        <a href="{% url 'dashboard' %}"><span class="ic">🏠</span><span>Dashboard</span></a>
+        {% endif %}
+        <a href="{% url 'module_communication:dashboard' %}"><span class="ic">💬</span><span>Communication</span></a>
+        <a href="{% url 'module_boardroom:meetings' %}"><span class="ic">🎥</span><span>Boardroom &amp; Meetings</span></a>
+    </nav>
+    <div class="nav-lbl">Meetings</div>
+    <nav class="nav">
+        <a href="{% url 'module_boardroom:meeting_create' %}" class="active"><span class="ic">➕</span><span>Schedule Meeting</span></a>
+    </nav>
+    <div class="side-foot">Signed in as <b style="color:#c9d6ee;">{{ request.user.username }}</b></div>
+</aside>
+
+<main class="main">
+    <div class="top">
+        <div>
+            <h1>➕ Schedule a Meeting</h1>
+            <p class="sub">Set the agenda, invite the board and staff — the live room opens automatically</p>
+        </div>
+        <a class="btn ghost" href="{% url 'module_boardroom:meetings' %}">← Back to Boardroom</a>
+    </div>
+
+    {% if messages %}{% for m in messages %}<div class="msg">{{ m }}</div>{% endfor %}{% endif %}
+
+    <form method="POST">
+        {% csrf_token %}
+        <div class="grid2">
+            <div class="card">
+                <h3>Meeting Details</h3>
+                <p class="sub">Everything the board needs to know before joining</p>
+
+                <div class="f-row">
+                    <label>Meeting Title *</label>
+                    <input class="inp" type="text" name="title" required maxlength="200"
+                           placeholder="e.g. Board Strategy Review — Term 2" value="{{ request.POST.title }}">
+                </div>
+                <div class="f-row">
+                    <label>Agenda / Description</label>
+                    <textarea class="inp" name="agenda" placeholder="What will be discussed? Decisions needed, reports to review…">{{ request.POST.agenda }}</textarea>
+                </div>
+                <div class="f-row f-row2">
+                    <div>
+                        <label>Date *</label>
+                        <input class="inp" type="date" name="date" required value="{{ request.POST.date|default:default_date }}">
+                    </div>
+                    <div>
+                        <label>Time</label>
+                        <input class="inp" type="time" name="time" value="{{ request.POST.time|default:default_time }}">
+                    </div>
+                    <div>
+                        <label>Duration</label>
+                        <select class="sel" name="duration">
+                            <option value="30">30 min</option>
+                            <option value="60" selected>1 hour</option>
+                            <option value="90">1.5 hours</option>
+                            <option value="120">2 hours</option>
+                            <option value="180">3 hours</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="f-row">
+                    <label>Live Video Room</label>
+                    <label class="toggle-row">
+                        <span class="switch"><input type="checkbox" name="video" checked><span class="sl"></span></span>
+                        <span><b style="color:#fff;">Enable live audio &amp; video conference</b><br>
+                        <small style="color:var(--mut);">Jitsi-powered room with screen sharing, chat &amp; recording</small></span>
+                    </label>
+                </div>
+
+                {% if is_ceo %}
+                <div class="f-row">
+                    <label>Scope (who is this meeting for?)</label>
+                    <select class="sel" name="scope" onchange="location.href = (this.value === 'ct' ? '{% url 'module_boardroom:meeting_create' %}' : '{% url 'module_boardroom:meeting_create' %}?school=' + this.value)">
+                        <option value="ct" {% if not scope_school %}selected{% endif %}>🎛️ Control Tower (CEO-level)</option>
+                        {% for s in schools_all %}
+                        <option value="{{ s.id }}" {% if scope_school and scope_school.id == s.id %}selected{% endif %}>{{ s.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+
+                <div class="f-row" style="margin-top:20px;">
+                    <button class="btn gold" type="submit" style="width:100%;justify-content:center;padding:12px;">✅ Schedule Meeting</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>👥 Invite Attendees</h3>
+                <p class="sub">Tick who should be called to the meeting — the secretary is chosen from these after scheduling</p>
+                {% if candidates %}
+                <div class="cands">
+                    {% for pid, label, is_user in candidates %}
+                    <label class="cand">
+                        <input type="checkbox" name="attendees" value="{{ pid }}">
+                        <span class="c-name">{{ label }}</span>
+                        <span class="c-tag">{% if is_user %}Account{% else %}Staff record{% endif %}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="hint">No invitees available{% if not is_ceo %} for your school yet — staff are added in the Staff module{% endif %}.</div>
+                {% endif %}
+                <div class="hint">💡 <b style="color:#c9d6ee;">Secretary flow:</b> after scheduling, open the meeting and assign any attendee as <b>Secretary</b>. They (and the host) can then record minutes and action items during the live session.</div>
+            </div>
+        </div>
+    </form>
+</main>
+</body>
+</html>

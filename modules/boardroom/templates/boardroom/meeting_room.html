@@ -1,0 +1,62 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ meeting.title }} — Live · EduData Hub</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0f1e;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+.bar{background:#0d1526;border-bottom:1px solid #1e2a44;padding:10px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+.bar .brand{display:flex;align-items:center;gap:9px;font-weight:800;color:#fff;font-size:14px;}
+.bar .brand img{width:28px;height:28px;border-radius:8px;}
+.bar .t{flex:1;min-width:160px;}
+.bar .t b{color:#fff;font-size:14px;display:block;}
+.bar .t small{color:#8ea0bd;font-size:11px;}
+.live-dot{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#4ade80;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.35);padding:4px 11px;border-radius:99px;}
+.live-dot::before{content:"";width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e;animation:pulse 1.4s infinite;}
+@keyframes pulse{50%{opacity:.35}}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:8px 15px;border-radius:10px;border:1px solid #1e2a44;background:#101a30;color:#e2e8f0;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:none;transition:.15s;}
+.btn:hover{border-color:#6366f1;}
+.btn.red{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.5);color:#fca5a5;}
+.stage{flex:1;position:relative;background:#05070f;}
+.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;}
+.foot{background:#0d1526;border-top:1px solid #1e2a44;padding:8px 18px;font-size:11px;color:#8ea0bd;display:flex;gap:16px;align-items:center;flex-wrap:wrap;}
+.foot b{color:#c9d6ee;}
+.tip{margin-left:auto;font-size:10.5px;}
+</style>
+</head>
+<body>
+<div class="bar">
+    <div class="brand"><img src="{% static 'images/EduData Hub logo design.png' %}" alt="">EduData Hub</div>
+    <div class="t">
+        <b>{{ meeting.title }}</b>
+        <small>{{ meeting.meeting_scope_label }} · Joined as {{ display_name }}</small>
+    </div>
+    <span class="live-dot">LIVE</span>
+    <a class="btn" href="{% url 'module_boardroom:meeting_detail' meeting.pk %}">📝 Minutes</a>
+    <a class="btn red" href="{% url 'module_boardroom:meeting_detail' meeting.pk %}">✖ Leave Meeting</a>
+</div>
+
+<div class="stage">
+    {% if meeting.video_enabled %}
+    <iframe
+        src="{{ jitsi_url }}"
+        allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write; speaker"
+        allowfullscreen></iframe>
+    {% else %}
+    <div style="height:100%;display:flex;align-items:center;justify-content:center;color:#8ea0bd;font-size:15px;">
+        🎙️ This meeting is audio-only — video was disabled by the host.
+    </div>
+    {% endif %}
+</div>
+
+<div class="foot">
+    <span>🎥 <b>Audio &amp; video</b> — Jitsi powered</span>
+    <span>🖥️ <b>Screen sharing</b> available in the room toolbar</span>
+    <span>💬 <b>Chat &amp; raise hand</b> inside the room</span>
+    <span class="tip">Meeting room: {{ meeting.room_name }}</span>
+</div>
+</body>
+</html>
