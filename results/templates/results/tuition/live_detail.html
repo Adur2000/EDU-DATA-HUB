@@ -1,0 +1,98 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — {{ cls.title }}{% endblock %}
+{% block topbar_title %}{{ cls.title }}{% endblock %}
+{% block topbar_sub %}Live class details{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="tr-card">
+      <div class="tr-card-header">
+        <i class="bi bi-camera-video"></i> Class Information
+        <span class="ms-auto">
+          {% if cls.is_live %}<span class="badge-live">● LIVE</span>
+          {% elif cls.status == "cancelled" %}<span class="badge-inactive">Cancelled</span>
+          {% else %}<span class="badge-done">Ended</span>{% endif %}
+        </span>
+      </div>
+      <div class="p-4">
+        <h5 class="fw-bold mb-1">{{ cls.title }}</h5>
+        {% if cls.description %}<p class="text-muted mb-4" style="font-size:.9rem;">{{ cls.description }}</p>{% endif %}
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-md-3">
+            <div class="rounded-3 p-3" style="background:#f1f5f9;">
+              <div style="font-size:.7rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.05em;">Subject</div>
+              <div class="fw-bold mt-1" style="font-size:.95rem;">{{ cls.subject|default:"—" }}</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="rounded-3 p-3" style="background:#f1f5f9;">
+              <div style="font-size:.7rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.05em;">Teacher</div>
+              <div class="fw-bold mt-1" style="font-size:.95rem;">{{ cls.teacher|default:"—" }}</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="rounded-3 p-3" style="background:#f1f5f9;">
+              <div style="font-size:.7rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.05em;">Date</div>
+              <div class="fw-bold mt-1" style="font-size:.95rem;">{{ cls.date }}</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="rounded-3 p-3" style="background:#f1f5f9;">
+              <div style="font-size:.7rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.05em;">Time</div>
+              <div class="fw-bold mt-1" style="font-size:.95rem;">{{ cls.start_time|time:"H:i" }} – {{ cls.end_time|time:"H:i" }}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+          {% if cls.is_live %}
+          <a href="{% url 'tuition_live_room' cls.pk %}" class="btn btn-tr-success" style="padding:10px 22px;">
+            <i class="bi bi-camera-video me-1"></i>Join Live Room
+          </a>
+          {% elif cls.status == "scheduled" %}
+          <a href="{% url 'tuition_live_room' cls.pk %}" class="btn btn-tr-success" style="padding:10px 22px;">
+            <i class="bi bi-play-circle me-1"></i>Start Class Now
+          </a>
+          {% endif %}
+          {% if cls.status != "ended" and cls.status != "cancelled" %}
+          <form method="post" action="{% url 'tuition_live_end' cls.pk %}" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-tr-primary" style="padding:10px 22px;"><i class="bi bi-stop-circle me-1"></i>End Class</button>
+          </form>
+          <form method="post" action="{% url 'tuition_live_cancel' cls.pk %}" onsubmit="return confirm('Cancel this live class?');" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-tr-danger" style="padding:10px 22px;"><i class="bi bi-x-circle me-1"></i>Cancel</button>
+          </form>
+          {% endif %}
+          <a href="{% url 'tuition_live' %}" class="btn btn-light" style="padding:10px 22px;"><i class="bi bi-arrow-left me-1"></i>Back</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="tr-card">
+      <div class="tr-card-header"><i class="bi bi-people"></i> Invited Students <span class="badge bg-white text-primary ms-2" style="font-size:.8rem;">{{ students|length }}</span></div>
+      <div class="p-3">
+        {% for s in students %}
+        <div class="d-flex align-items-center gap-2 py-2 border-bottom" style="border-color:#eef2f9 !important;">
+          <div style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#22d3ee);color:#fff;display:flex;align-items:center;justify-content:center;font-size:.78rem;font-weight:700;flex-shrink:0;">
+            {{ s.name|slice:":2"|upper }}
+          </div>
+          <div>
+            <div style="font-size:.88rem;font-weight:600;">{{ s.name }}</div>
+            {% if s.grade_level %}<div style="font-size:.75rem;color:#64748b;">{{ s.grade_level }}</div>{% endif %}
+          </div>
+        </div>
+        {% empty %}
+        <div class="text-center text-muted py-4" style="font-size:.85rem;">
+          <i class="bi bi-people" style="font-size:1.6rem;"></i>
+          <div class="mt-2">No students invited yet.</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

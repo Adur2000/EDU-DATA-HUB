@@ -47,4 +47,12 @@ urlpatterns = [
 
     # analytics
     path('analytics/', tv.tuition_analytics, name='tuition_analytics'),
+
+    # ── live classes (Jitsi video rooms) ─────────────────────────────────
+    path('live/', tv.tuition_live, name='tuition_live'),
+    path('live/new/', tv.tuition_live_create, name='tuition_live_create'),
+    path('live/<int:pk>/', tv.tuition_live_detail, name='tuition_live_detail'),
+    path('live/<int:pk>/room/', tv.tuition_live_room, name='tuition_live_room'),
+    path('live/<int:pk>/end/', tv.tuition_live_end, name='tuition_live_end'),
+    path('live/<int:pk>/cancel/', tv.tuition_live_cancel, name='tuition_live_cancel'),
 ]

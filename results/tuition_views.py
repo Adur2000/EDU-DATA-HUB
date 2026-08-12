@@ -27,6 +27,7 @@ from .models import (
     TuitionRoomFeeStructure,
     TuitionRoomPayment,
     TuitionTeacherAccess,
+    TuitionLiveClass,
     SchoolSubscription,
 )
 
@@ -771,3 +772,147 @@ def tuition_analytics(request):
         'month_data':       json.dumps(month_data),
         'school':           school,
     })
+# ─── live classes ────────────────────────────────────────────────────────────
+# Live (synchronous) tuition classes with a Jitsi video room: tutors and
+# students meet in real time with audio, video, screen sharing and chat.
+
+def _live_room_name(title):
+    import secrets
+    base = "".join(c if c.isalnum() else "-" for c in title.lower()).strip("-")[:40]
+    base = base or "tuition"
+    return f"tuition-{base}-{secrets.token_hex(3)}"
+
+
+@login_required
+def tuition_live(request):
+    school = _school(request.user)
+    today = timezone.now().date()
+
+    qs = TuitionLiveClass.objects.filter(school=school).select_related(
+        "subject", "teacher")
+    live = [c for c in qs if c.is_live]
+    upcoming = [c for c in qs if c.status == "scheduled" and not c.is_live
+                and c.date >= today]
+    past = [c for c in qs if c.status == "ended"]
+    cancelled = [c for c in qs if c.status == "cancelled"]
+
+    context = {
+        'section':          'live',
+        'school':           school,
+        'live':             live,
+        'upcoming':         upcoming,
+        'past':             past,
+        'cancelled':        cancelled,
+        'total_classes':    qs.count(),
+        'live_count':       len(live),
+        'upcoming_count':   len(upcoming),
+        'past_count':       len(past),
+        'total_students':   TuitionRoomStudent.objects.filter(school=school).count(),
+        'subjects':         TuitionRoomSubject.objects.filter(school=school),
+        'teachers':         TuitionRoomTeacher.objects.filter(school=school),
+        'students':         TuitionRoomStudent.objects.filter(school=school),
+    }
+    return render(request, "results/tuition/live.html", context)
+
+
+@login_required
+def tuition_live_create(request):
+    school = _school(request.user)
+    if request.method == "POST":
+        title = (request.POST.get("title") or "").strip()
+        date = request.POST.get("date") or ""
+        start_time = request.POST.get("time") or "09:00"
+        duration = int(request.POST.get("duration") or 60)
+        if not title or not date:
+            messages.error(request, "Title and date are required.")
+            return redirect("tuition_live_create")
+        subject = _get_school_obj(TuitionRoomSubject, request.POST.get("subject"), school)
+        teacher = _get_school_obj(TuitionRoomTeacher, request.POST.get("teacher"), school)
+        try:
+            timezone.datetime.strptime(f"{date} {start_time}", "%Y-%m-%d %H:%M")
+        except ValueError:
+            messages.error(request, "Invalid class time.")
+            return redirect("tuition_live_create")
+
+        cls = TuitionLiveClass.objects.create(
+            school=school,
+            subject=subject,
+            teacher=teacher,
+            title=title,
+            description=(request.POST.get("description") or "").strip(),
+            date=date,
+            start_time=start_time,
+            duration_minutes=max(duration, 15),
+            room_name=_live_room_name(title),
+        )
+        student_ids = request.POST.getlist("students")
+        if student_ids:
+            cls.students.add(*TuitionRoomStudent.objects.filter(
+                school=school, id__in=student_ids))
+        messages.success(request, f"Live class “{title}” scheduled.")
+        return redirect("tuition_live")
+
+    context = {
+        'section':   'live',
+        'school':    school,
+        'subjects':  TuitionRoomSubject.objects.filter(school=school),
+        'teachers':  TuitionRoomTeacher.objects.filter(school=school),
+        'students':  TuitionRoomStudent.objects.filter(school=school).order_by("name"),
+        'today':     timezone.now().strftime("%Y-%m-%d"),
+        'next_time': (timezone.now() + timezone.timedelta(hours=1)).strftime("%H:%M"),
+    }
+    return render(request, "results/tuition/live_form.html", context)
+
+
+@login_required
+def tuition_live_detail(request, pk):
+    school = _school(request.user)
+    cls = get_object_or_404(TuitionLiveClass, pk=pk, school=school)
+    context = {
+        'section': 'live',
+        'school':  school,
+        'cls':     cls,
+        'students': cls.students.all().order_by("name"),
+    }
+    return render(request, "results/tuition/live_detail.html", context)
+
+
+@login_required
+def tuition_live_room(request, pk):
+    school = _school(request.user)
+    cls = get_object_or_404(TuitionLiveClass, pk=pk, school=school)
+    if cls.status == "scheduled":
+        cls.status = "live"
+        cls.save(update_fields=["status"])
+    display_name = (request.user.get_full_name() or request.user.username)
+    jitsi_url = (
+        f"https://meet.jit.si/{cls.room_name}"
+        f"?userInfo.displayName={display_name.replace(' ', '%20')}"
+        f"#config.prejoinPageEnabled=false&config.startWithAudioMuted=false"
+    )
+    context = {
+        'cls':         cls,
+        'jitsi_url':   jitsi_url,
+        'display_name': display_name,
+    }
+    return render(request, "results/tuition/live_room.html", context)
+
+
+@login_required
+def tuition_live_end(request, pk):
+    school = _school(request.user)
+    cls = get_object_or_404(TuitionLiveClass, pk=pk, school=school)
+    cls.status = "ended"
+    cls.save(update_fields=["status"])
+    messages.success(request, "Live class ended.")
+    return redirect("tuition_live_detail", pk=pk)
+
+
+@login_required
+def tuition_live_cancel(request, pk):
+    school = _school(request.user)
+    cls = get_object_or_404(TuitionLiveClass, pk=pk, school=school)
+    cls.status = "cancelled"
+    cls.save(update_fields=["status"])
+    messages.success(request, "Live class cancelled.")
+    return redirect("tuition_live")

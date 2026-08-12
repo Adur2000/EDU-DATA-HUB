@@ -1077,6 +1077,34 @@ class Election(models.Model):
     def __str__(self):
         return f"{self.title} ({self.election_type})"
 
+    @property
+    def status(self):
+        """Computed status: upcoming / live / ended (no DB column needed)."""
+        now = timezone.now()
+        if now < self.start_date:
+            return "upcoming"
+        if now > self.end_date:
+            return "ended"
+        return "live"
+
+    @property
+    def voter_count(self):
+        """Registered voters for this election: students or teachers in the school."""
+        if self.election_type == "staff":
+            return Teacher.objects.filter(school=self.school).count()
+        return Student.objects.filter(school=self.school).count()
+
+    @property
+    def votes_cast(self):
+        return self.votes.count()
+
+    @property
+    def turnout_percent(self):
+        voters = self.voter_count
+        if voters <= 0:
+            return 0
+        return round(min(self.votes_cast / voters * 100, 100.0), 1)
+
 
 class Candidate(models.Model):
 
@@ -2749,6 +2777,73 @@ class TuitionRoomAssessment(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class TuitionLiveClass(models.Model):
+    """A live (synchronous) tuition class.
+
+    Every class gets a unique Jitsi room so tutors can hold real-time video
+    classes with students — audio, video, screen sharing and chat — straight
+    from the tuition room.
+    """
+
+    STATUS_CHOICES = [
+        ("scheduled", "Scheduled"),
+        ("live", "Live"),
+        ("ended", "Ended"),
+        ("cancelled", "Cancelled"),
+    ]
+
+    school = models.ForeignKey(
+        School, on_delete=models.CASCADE, related_name="tuition_live_classes")
+    subject = models.ForeignKey(
+        "TuitionRoomSubject", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="live_classes")
+    teacher = models.ForeignKey(
+        "TuitionRoomTeacher", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="live_classes")
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    date = models.DateField()
+    start_time = models.TimeField()
+    duration_minutes = models.PositiveIntegerField(default=60)
+    room_name = models.SlugField(max_length=120, unique=True)
+    status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default="scheduled")
+    students = models.ManyToManyField(
+        "TuitionRoomStudent", blank=True, related_name="live_classes")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-start_time"]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def end_time(self):
+        from datetime import datetime, timedelta
+        start = datetime.combine(self.date, self.start_time)
+        return (start + timedelta(minutes=self.duration_minutes)).time()
+
+    @property
+    def is_live(self):
+        from datetime import datetime
+        now = datetime.now()
+        start = datetime.combine(self.date, self.start_time)
+        end = datetime.combine(self.date, self.end_time)
+        return self.status == "live" or (
+            self.status == "scheduled" and start <= now <= end)
+
+    @property
+    def status_display(self):
+        if self.is_live:
+            return "Live"
+        if self.status == "cancelled":
+            return "Cancelled"
+        if self.status == "ended":
+            return "Ended"
+        return "Scheduled"
 
 
 class TuitionRoomQuestion(models.Model):

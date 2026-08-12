@@ -4645,11 +4645,21 @@ def election_list(request):
     if school_id:
         elections = elections.filter(school_id=school_id)
 
+    # Analytics across the (filtered) set
+    kpis = {
+        "total": elections.count(),
+        "live": sum(1 for e in elections if e.status == "live"),
+        "upcoming": sum(1 for e in elections if e.status == "upcoming"),
+        "ended": sum(1 for e in elections if e.status == "ended"),
+        "total_votes": sum(e.votes_cast for e in elections),
+    }
+
     context = {
         "elections": elections,
         "election_name": election_name,
         "school_id": school_id,
         "schools": School.objects.all(),  # for CEO dropdown
+        "kpis": kpis,
     }
     return render(request, "results/election_list.html", context)
 
@@ -4661,16 +4671,26 @@ def election_detail(request, election_id):
     if request.user.role == "ceo" or request.user.is_superuser:
         election = get_object_or_404(Election, id=election_id)
     else:
-        school = None
-        if hasattr(request.user, "schooladmin"):
+        school = getattr(request.user, "school", None)
+        if school is None and hasattr(request.user, "schooladmin"):
             school = request.user.schooladmin.school
-        elif hasattr(request.user, "teacher"):
+        elif school is None and hasattr(request.user, "teacher"):
             school = request.user.teacher.school
         election = get_object_or_404(Election, id=election_id, school=school)
 
-    candidates = election.candidates.all()
+    candidates = election.candidates.all().order_by("position", "name")
+
+    # Has this user already voted?
+    existing = Vote.objects.filter(
+        election=election, voter=request.user
+    ).select_related("candidate").first()
+    has_voted = existing is not None
+    voted_candidate = existing.candidate if existing else None
 
     if request.method == "POST":
+        if election.status != "live":
+            messages.error(request, "Voting is closed for this election.")
+            return redirect("election_results", election_id=election.id)
         candidate_id = request.POST.get("candidate_id")
         candidate = get_object_or_404(Candidate, id=candidate_id, election=election)
         Vote.objects.update_or_create(
@@ -4678,11 +4698,14 @@ def election_detail(request, election_id):
             voter=request.user,
             defaults={"candidate": candidate}
         )
+        messages.success(request, f"Your vote for {candidate.name} has been recorded.")
         return redirect("election_results", election_id=election.id)
 
     return render(request, "results/election_detail.html", {
         "election": election,
-        "candidates": candidates
+        "candidates": candidates,
+        "has_voted": has_voted,
+        "voted_candidate": voted_candidate,
     })
 
 
@@ -4692,43 +4715,53 @@ def election_results(request, election_id):
     if request.user.role == "ceo" or request.user.is_superuser:
         election = get_object_or_404(Election, id=election_id)
     else:
-        school = None
-        if hasattr(request.user, "schooladmin"):
+        school = getattr(request.user, "school", None)
+        if school is None and hasattr(request.user, "schooladmin"):
             school = request.user.schooladmin.school
-        elif hasattr(request.user, "teacher"):
+        elif school is None and hasattr(request.user, "teacher"):
             school = request.user.teacher.school
         election = get_object_or_404(Election, id=election_id, school=school)
 
-    candidates = election.candidates.all()
+    candidates = election.candidates.all().order_by("position", "name")
 
-    # Registered voters: teachers if staff election, students if student election
-    if election.election_type == "staff":
-        registered_voters = Teacher.objects.filter(school=election.school).count()
-    else:
-        registered_voters = Student.objects.filter(school=election.school).count()
-
-    total_votes = election.votes.count()
-    spoiled_votes = registered_voters - total_votes
+    registered_voters = election.voter_count
+    total_votes = election.votes_cast
+    abstained = max(registered_voters - total_votes, 0)
+    turnout = election.turnout_percent
 
     max_votes = max([c.votes.count() for c in candidates], default=0)
 
+    palette = ["#6366f1", "#22d3ee", "#f59e0b", "#10b981", "#f43f5e", "#8b5cf6", "#0ea5e9", "#84cc16"]
     candidate_data = []
-    for candidate in candidates:
+    chart_labels, chart_counts, chart_pcts = [], [], []
+    for i, candidate in enumerate(candidates):
         count = candidate.votes.count()
         percentage = (count / total_votes * 100) if total_votes > 0 else 0
         candidate_data.append({
             "name": candidate.name,
+            "position": candidate.position,
             "count": count,
             "percentage": percentage,
             "is_winner": (count == max_votes and max_votes > 0),
+            "color": palette[i % len(palette)],
         })
+        chart_labels.append(candidate.name)
+        chart_counts.append(count)
+        chart_pcts.append(round(percentage, 1))
+
+    winners = [c for c in candidate_data if c["is_winner"]]
 
     context = {
         "election": election,
         "candidates": candidate_data,
+        "winners": winners,
         "registered_voters": registered_voters,
         "total_votes": total_votes,
-        "spoiled_votes": spoiled_votes,
+        "abstained": abstained,
+        "turnout": turnout,
+        "chart_labels": json.dumps(chart_labels),
+        "chart_counts": json.dumps(chart_counts),
+        "chart_pcts": json.dumps(chart_pcts),
     }
     return render(request, "results/election_results.html", context)
 
@@ -4739,12 +4772,12 @@ def create_candidate(request, election_id):
     if request.user.role == "ceo" or request.user.is_superuser:
         election = get_object_or_404(Election, id=election_id)
     else:
-        school = None
-        if hasattr(request.user, "schooladmin"):
+        school = getattr(request.user, "school", None)
+        if school is None and hasattr(request.user, "schooladmin"):
             school = request.user.schooladmin.school
-        elif hasattr(request.user, "teacher"):
+        if school is None and hasattr(request.user, "teacher"):
             school = request.user.teacher.school
-        else:
+        if school is None:
             messages.error(request, "Invalid role.")
             return redirect("dashboard")
 
@@ -4778,6 +4811,7 @@ def create_candidate(request, election_id):
 def create_election(request):
     if request.method == "POST":
         form = ElectionForm(request.POST)
+        form.fields["school"].required = False  # admins get their school assigned below
         if form.is_valid():
             election = form.save(commit=False)
 
@@ -4785,15 +4819,29 @@ def create_election(request):
             if request.user.role == "ceo" or request.user.is_superuser:
                 # CEO must pick a school from the form
                 election.school = form.cleaned_data.get("school")
+            elif getattr(request.user, "school", None):
+                election.school = request.user.school
             elif hasattr(request.user, "schooladmin"):
                 election.school = request.user.schooladmin.school
             elif hasattr(request.user, "teacher"):
                 election.school = request.user.teacher.school
 
+            if not election.school_id:
+                messages.error(request, "Please select a school for this election.")
+                return render(request, "results/create_election.html", {"form": form})
+
+            if election.end_date <= election.start_date:
+                messages.error(
+                    request, "End date must be after the start date.")
+                return render(request, "results/create_election.html", {"form": form})
+
             election.save()
+            messages.success(
+                request, f"Election “{election.title}” created — now add candidates.")
             return redirect("create_candidate", election_id=election.id)
     else:
         form = ElectionForm()
+        form.fields["school"].required = False
 
     return render(request, "results/create_election.html", {"form": form})
 

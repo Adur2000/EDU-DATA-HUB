@@ -336,10 +336,11 @@ class StudentForm(forms.ModelForm):
 class ElectionForm(forms.ModelForm):
     class Meta:
         model = Election
-        fields = ["title", "election_type", "start_date", "end_date"]
+        fields = ["title", "election_type", "school", "start_date", "end_date"]
         widgets = {
-            "title": forms.TextInput(attrs={"class": "form-control"}),
+            "title": forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. Head Prefect Elections 2026"}),
             "election_type": forms.Select(attrs={"class": "form-control"}),
+            "school": forms.Select(attrs={"class": "form-control"}),
             "start_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local"}),
             "end_date": forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local"}),
         }
@@ -351,10 +352,11 @@ class ElectionForm(forms.ModelForm):
 class CandidateForm(forms.ModelForm):
     class Meta:
         model = Candidate
-        fields = ["name", "election"]
+        fields = ["name", "position", "manifesto"]
         widgets = {
-            "name": forms.TextInput(attrs={"class": "form-control"}),
-            "election": forms.Select(attrs={"class": "form-control"}),
+            "name": forms.TextInput(attrs={"class": "form-control", "placeholder": "Candidate full name"}),
+            "position": forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. Head Prefect, Class Rep, Sports Captain"}),
+            "manifesto": forms.Textarea(attrs={"class": "form-control", "rows": 4, "placeholder": "What does this candidate stand for?"}),
         }
 
 from django import forms

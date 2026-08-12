@@ -2778,3 +2778,115 @@ class BoardroomMeetingsTests(TestCase):
         self.client.force_login(self.admin)
         body = self.client.get(reverse("dashboard")).content.decode()
         self.assertIn("Boardroom &amp; Meetings", body)
+
+
+class ElectionTests(TestCase):
+    """World-class elections: per-school scoping, voting booth, analytics."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from results.models import Election, Candidate, Student
+        self.now = timezone.now()
+        self.td = timedelta
+        self.ceo = User.objects.create_superuser(
+            username="el_ceo", email="el@c.test", password="x")
+        self.school = School.objects.create(name="Election Academy", code="ELC")
+        self.other = School.objects.create(name="Other Academy", code="OTH2")
+        self.admin = User.objects.create_user(
+            username="el_admin", email="ea@s.test", password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        Student.objects.create(
+            school=self.school, student_id="EL001", name="Voter One")
+        Student.objects.create(
+            school=self.school, student_id="EL002", name="Voter Two")
+
+    def _election(self, school, title="Head Prefect Elections",
+                  start_delta=-1, end_delta=2, etype="student"):
+        from results.models import Election
+        e = Election.objects.create(
+            title=title, election_type=etype, school=school,
+            start_date=self.now + self.td(hours=start_delta),
+            end_date=self.now + self.td(days=end_delta))
+        return e
+
+    def test_admin_sees_own_school_elections_and_creates_one(self):
+        e = self._election(self.school)
+        self._election(self.other, title="Other School Election")
+        self.client.force_login(self.admin)
+        body = self.client.get(reverse("election_list")).content.decode()
+        self.assertIn("Head Prefect Elections", body)
+        self.assertNotIn("Other School Election", body)
+        self.assertEqual(e.status, "live")
+        self.assertEqual(e.voter_count, 2)
+
+    def test_create_election_assigns_school_and_rejects_bad_dates(self):
+        from results.models import Election
+        self.client.force_login(self.admin)
+        resp = self.client.post(reverse("create_election"), {
+            "title": "Green Council",
+            "election_type": "student",
+            "start_date": (self.now - self.td(hours=1)).strftime("%Y-%m-%dT%H:%M"),
+            "end_date": (self.now + self.td(days=2)).strftime("%Y-%m-%dT%H:%M"),
+        })
+        self.assertEqual(resp.status_code, 302)
+        e = Election.objects.get(title="Green Council")
+        self.assertEqual(e.school, self.school)
+        # invalid window is rejected and nothing is saved
+        resp = self.client.post(reverse("create_election"), {
+            "title": "Bad Window",
+            "election_type": "student",
+            "start_date": (self.now + self.td(days=3)).strftime("%Y-%m-%dT%H:%M"),
+            "end_date": (self.now + self.td(days=1)).strftime("%Y-%m-%dT%H:%M"),
+        })
+        self.assertFalse(Election.objects.filter(title="Bad Window").exists())
+
+    def test_voting_flow_and_results_analytics(self):
+        e = self._election(self.school)
+        self.client.force_login(self.admin)
+        self.client.post(
+            reverse("create_candidate", args=[e.pk]),
+            {"name": "Alice", "position": "Head Prefect", "manifesto": "Lead well"})
+        self.client.post(
+            reverse("create_candidate", args=[e.pk]),
+            {"name": "Brian", "position": "Head Prefect", "manifesto": "Sport first"})
+        cand = e.candidates.first()
+        # vote
+        self.client.post(reverse("election_detail", args=[e.pk]),
+                         {"candidate_id": cand.pk})
+        self.assertEqual(e.votes_cast, 1)
+        # results page shows analytics + winner
+        body = self.client.get(
+            reverse("election_results", args=[e.pk])).content.decode()
+        self.assertIn("shareChart", body)
+        self.assertIn("Voter Turnout", body)
+        self.assertIn("Winner", body)
+        # re-voting updates, does not double count
+        other = e.candidates.exclude(pk=cand.pk).first()
+        self.client.post(reverse("election_detail", args=[e.pk]),
+                         {"candidate_id": other.pk})
+        self.assertEqual(e.votes_cast, 1)
+        self.assertEqual(other.votes.count(), 1)
+
+    def test_voting_blocked_when_not_live(self):
+        from results.models import Candidate
+        e = self._election(self.school, start_delta=-3, end_delta=-1)  # ended
+        c = Candidate.objects.create(election=e, name="Late", position="Rep")
+        self.client.force_login(self.admin)
+        resp = self.client.post(
+            reverse("election_detail", args=[e.pk]),
+            {"candidate_id": c.pk})
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(e.votes_cast, 0)
+
+    def test_ceo_sees_all_schools_and_school_field_on_create(self):
+        self._election(self.school)
+        self._election(self.other, title="Other School Election")
+        self.client.force_login(self.ceo)
+        body = self.client.get(reverse("election_list")).content.decode()
+        self.assertIn("Head Prefect Elections", body)
+        self.assertIn("Other School Election", body)
+        self.assertIn("All Schools", body)
+        body = self.client.get(reverse("create_election")).content.decode()
+        self.assertIn('name="school"', body)

@@ -1,0 +1,172 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Live Classes{% endblock %}
+{% block topbar_title %}Live Classes{% endblock %}
+{% block topbar_sub %}Real-time video tuition{% endblock %}
+
+{% block content %}
+<!-- Hero -->
+<div class="tr-hero mb-4">
+  <div>
+    <h1>🎥 Live Classes</h1>
+    <p>Host real-time video tuition with audio, video, screen sharing and chat — straight from the tuition room.</p>
+  </div>
+  <a href="{% url 'tuition_live_create' %}" class="btn btn-tr-success" style="padding:10px 22px;">
+    <i class="bi bi-plus-lg me-1"></i>Schedule Live Class
+  </a>
+  <div class="hero-ic"><i class="bi bi-camera-video"></i></div>
+</div>
+
+<!-- KPI cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#16a34a,#22c55e);">
+      <div class="kpi-icon"><i class="bi bi-broadcast"></i></div>
+      <div class="kpi-label">Live Now</div>
+      <div class="kpi-value">{{ live_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#1d4ed8,#3b82f6);">
+      <div class="kpi-icon"><i class="bi bi-calendar-plus"></i></div>
+      <div class="kpi-label">Upcoming</div>
+      <div class="kpi-value">{{ upcoming_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#6b21a8,#a855f7);">
+      <div class="kpi-icon"><i class="bi bi-clock-history"></i></div>
+      <div class="kpi-label">Completed</div>
+      <div class="kpi-value">{{ past_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#0f766e,#14b8a6);">
+      <div class="kpi-icon"><i class="bi bi-people"></i></div>
+      <div class="kpi-label">Students</div>
+      <div class="kpi-value">{{ total_students }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#9a3412,#f97316);">
+      <div class="kpi-icon"><i class="bi bi-collection"></i></div>
+      <div class="kpi-label">Total Classes</div>
+      <div class="kpi-value">{{ total_classes }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- LIVE NOW -->
+{% if live %}
+<div class="tr-card mb-4">
+  <div class="tr-card-header" style="background:linear-gradient(135deg,#14532d,#16a34a);">
+    <i class="bi bi-broadcast"></i> Live Now
+    <span class="badge-live ms-auto" style="background:#fff;color:#16a34a;">{{ live|length }} LIVE</span>
+  </div>
+  <div class="p-3">
+    <div class="row g-3">
+      {% for c in live %}
+      <div class="col-md-6 col-lg-4">
+        <div class="tr-card p-3 h-100" style="border:2px solid rgba(34,197,94,.4);">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <span class="badge-live">● LIVE</span>
+            <span style="font-size:.75rem;color:#64748b;"><i class="bi bi-clock me-1"></i>{{ c.start_time|time:"H:i" }} – {{ c.end_time|time:"H:i" }}</span>
+          </div>
+          <h6 class="fw-bold mb-1" style="font-size:.98rem;">{{ c.title }}</h6>
+          <div style="font-size:.8rem;color:#475569;" class="mb-2">
+            <i class="bi bi-book me-1" style="color:#6366f1;"></i>{{ c.subject|default:"General" }}
+            <span class="mx-1">•</span>
+            <i class="bi bi-person-video3 me-1" style="color:#0ea5e9;"></i>{{ c.teacher|default:"—" }}
+          </div>
+          <div style="font-size:.78rem;color:#64748b;" class="mb-3"><i class="bi bi-people me-1"></i>{{ c.students.count }} invited student{{ c.students.count|pluralize }}</div>
+          <a href="{% url 'tuition_live_room' c.pk %}" class="btn btn-tr-success w-100">
+            <i class="bi bi-camera-video me-1"></i>Join Room
+          </a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- UPCOMING -->
+<div class="tr-card mb-4">
+  <div class="tr-card-header"><i class="bi bi-calendar-event"></i> Upcoming Classes <span class="badge bg-white text-primary ms-2" style="font-size:.8rem;">{{ upcoming|length }}</span></div>
+  <div class="table-responsive">
+    <table class="table tr-table mb-0">
+      <thead><tr><th>Class</th><th>Subject</th><th>Teacher</th><th>Date</th><th>Time</th><th>Duration</th><th>Students</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for c in upcoming %}
+        <tr>
+          <td><strong>{{ c.title }}</strong>{% if c.description %}<div style="font-size:.74rem;color:#64748b;" class="mt-1">{{ c.description|truncatechars:60 }}</div>{% endif %}</td>
+          <td>{{ c.subject|default:"—" }}</td>
+          <td>{{ c.teacher|default:"—" }}</td>
+          <td>{{ c.date }}</td>
+          <td><span style="font-size:.82rem;color:#475569;">{{ c.start_time|time:"H:i" }} – {{ c.end_time|time:"H:i" }}</span></td>
+          <td>{{ c.duration_minutes }} min</td>
+          <td>{{ c.students.count }}</td>
+          <td>
+            <div class="d-flex gap-2">
+              <a href="{% url 'tuition_live_room' c.pk %}" class="btn btn-tr-success" style="padding:5px 12px;font-size:.78rem;"><i class="bi bi-camera-video me-1"></i>Start</a>
+              <a href="{% url 'tuition_live_detail' c.pk %}" class="btn btn-tr-ghost" style="padding:5px 12px;font-size:.78rem;">View</a>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted py-4">
+          No upcoming classes. <a href="{% url 'tuition_live_create' %}">Schedule one →</a>
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- COMPLETED -->
+<div class="tr-card mb-4">
+  <div class="tr-card-header"><i class="bi bi-clock-history"></i> Completed Classes <span class="badge bg-white text-primary ms-2" style="font-size:.8rem;">{{ past|length }}</span></div>
+  <div class="table-responsive">
+    <table class="table tr-table mb-0">
+      <thead><tr><th>Class</th><th>Subject</th><th>Teacher</th><th>Date</th><th>Time</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for c in past %}
+        <tr>
+          <td><strong>{{ c.title }}</strong></td>
+          <td>{{ c.subject|default:"—" }}</td>
+          <td>{{ c.teacher|default:"—" }}</td>
+          <td>{{ c.date }}</td>
+          <td><span style="font-size:.82rem;color:#475569;">{{ c.start_time|time:"H:i" }} – {{ c.end_time|time:"H:i" }}</span></td>
+          <td><span class="badge-done">Ended</span></td>
+          <td><a href="{% url 'tuition_live_detail' c.pk %}" class="btn btn-tr-ghost" style="padding:5px 12px;font-size:.78rem;">View</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No completed classes yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- CANCELLED -->
+{% if cancelled %}
+<div class="tr-card">
+  <div class="tr-card-header" style="background:linear-gradient(135deg,#7f1d1d,#dc2626);"><i class="bi bi-x-circle"></i> Cancelled Classes <span class="badge bg-white text-danger ms-2" style="font-size:.8rem;">{{ cancelled|length }}</span></div>
+  <div class="table-responsive">
+    <table class="table tr-table mb-0">
+      <thead><tr><th>Class</th><th>Subject</th><th>Teacher</th><th>Date</th><th>Time</th></tr></thead>
+      <tbody>
+        {% for c in cancelled %}
+        <tr>
+          <td><strong>{{ c.title }}</strong></td>
+          <td>{{ c.subject|default:"—" }}</td>
+          <td>{{ c.teacher|default:"—" }}</td>
+          <td>{{ c.date }}</td>
+          <td>{{ c.start_time|time:"H:i" }} – {{ c.end_time|time:"H:i" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

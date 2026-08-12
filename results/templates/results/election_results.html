@@ -1,88 +1,205 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <title>{{ election.title }} Results</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 20px; }
-        h2 { color: #185a9d; margin-bottom: 15px; text-align: center; }
-        table { border-collapse: collapse; width: 80%; margin: auto; font-size: 13px; }
-        th, td { border: 1px solid #2b6cb0; padding: 6px; text-align: center; }
-        thead tr { background: #2b6cb0; color: white; }
-        tbody tr:nth-child(even) { background: #edf2f7; }
-        .progress-container {
-            background:#edf2f7; 
-            width:100%; 
-            border-radius:4px;
-        }
-        .progress-bar {
-            background:#2b6cb0; 
-            height:14px; 
-            border-radius:4px;
-        }
-        .summary-table {
-            border-collapse: collapse; 
-            width: 60%; 
-            margin: 20px auto; 
-            font-size: 13px;
-        }
-        .summary-table th, .summary-table td {
-            border: 1px solid #2b6cb0; 
-            padding: 6px; 
-            text-align: left;
-        }
-        .summary-table th {
-            background:#2b6cb0; 
-            color:white;
-        }
-        .winner {
-            background: #ffd700; /* gold highlight */
-            font-weight: bold;
-        }
-    </style>
-</head>
-<body>
-    <h2>{{ election.title }} Results</h2>
-    <table>
-        <thead>
-            <tr>
-                <th>Candidate</th>
-                <th>Votes</th>
-                <th>Percentage</th>
-                <th>Visual</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for candidate in candidates %}
-            <tr {% if candidate.is_winner %}class="winner"{% endif %}>
-                <td>{{ candidate.name }}</td>
-                <td>{{ candidate.count }}</td>
-                <td>{{ candidate.percentage|floatformat:2 }}%</td>
-                <td>
-                    <div class="progress-container">
-                        <div class="progress-bar" style="width:{{ candidate.percentage }}%;"></div>
-                    </div>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+{% extends "results/election_base.html" %}
+{% block page_title %} — {{ election.title }} Results{% endblock %}
+{% block brand_sub %}Results · {{ election.title }}{% endblock %}
 
-    <!-- Election Summary -->
-    <h3 style="text-align:center; margin-top:20px;">Election Summary</h3>
-    <table class="summary-table">
+{% block content %}
+<div class="el-page-head">
+  <div>
+    <h1>📊 {{ election.title }}</h1>
+    <div class="sub">
+      {{ election.school.name }} ·
+      {% if election.election_type == "staff" %}Staff Election{% else %}Student Election{% endif %} ·
+      <span class="text-muted">{{ election.start_date|date:"M j, Y H:i" }} — {{ election.end_date|date:"M j, Y H:i" }}</span>
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    {% if election.status == "live" %}<span class="el-badge b-live" style="font-size:.85rem;padding:6px 16px;">Live Results</span>
+    {% elif election.status == "upcoming" %}<span class="el-badge b-upcoming" style="font-size:.85rem;padding:6px 16px;">Not started</span>
+    {% else %}<span class="el-badge b-ended" style="font-size:.85rem;padding:6px 16px;"><i class="bi bi-trophy"></i> Final Results</span>{% endif %}
+    <a href="{% url 'election_detail' election.id %}" class="el-btn el-btn-primary"><i class="bi bi-check2-square me-1"></i>Vote</a>
+    <a href="{% url 'election_list' %}" class="el-btn el-btn-light"><i class="bi bi-arrow-left me-1"></i>Back</a>
+  </div>
+</div>
+
+<!-- Winner banner -->
+{% if winners %}
+<div class="el-winner mb-4">
+  <div class="crown">👑</div>
+  <div>
+    <div class="w-sub" style="text-transform:uppercase;letter-spacing:.1em;font-size:.72rem;">{% if election.status == "live" %}Leading{% else %}Winner{% endif %}</div>
+    <div class="w-name">{{ winners.0.name }}</div>
+    {% if winners.0.position %}<div class="w-sub">{{ winners.0.position }}</div>{% endif %}
+  </div>
+  <div class="ms-auto text-end">
+    <div style="font-size:2rem;font-weight:800;" class="d-none d-md-block">{{ winners.0.count }} <span style="font-size:1rem;opacity:.7;">votes</span></div>
+    <div class="w-sub">{{ winners.0.percentage|floatformat:1 }}% of votes</div>
+  </div>
+</div>
+{% endif %}
+
+<!-- KPI stats -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="el-stat-box">
+      <div class="v">{{ registered_voters }}</div>
+      <div class="l"><i class="bi bi-people me-1"></i>Registered Voters</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="el-stat-box">
+      <div class="v">{{ total_votes }}</div>
+      <div class="l"><i class="bi bi-check2-circle me-1"></i>Votes Cast</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="el-stat-box">
+      <div class="v" style="color:{% if turnout >= 70 %}#16a34a{% elif turnout >= 40 %}#d97706{% else %}#dc2626{% endif %};">{{ turnout }}%</div>
+      <div class="l"><i class="bi bi-speedometer2 me-1"></i>Voter Turnout</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="el-stat-box">
+      <div class="v">{{ abstained }}</div>
+      <div class="l"><i class="bi bi-person-dash me-1"></i>Did Not Vote</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <!-- Donut -->
+  <div class="col-lg-5">
+    <div class="el-card h-100">
+      <div class="el-card-header"><i class="bi bi-pie-chart"></i> Vote Share</div>
+      <div class="p-3 d-flex align-items-center justify-content-center" style="min-height:300px;">
+        {% if total_votes > 0 %}
+        <div style="width:100%;max-width:280px;">
+          <canvas id="shareChart" height="280"></canvas>
+        </div>
+        {% else %}
+        <div class="text-center text-muted py-5">
+          <div style="font-size:2.4rem;" class="mb-2">🗳️</div>
+          No votes have been cast yet.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <!-- Bar -->
+  <div class="col-lg-7">
+    <div class="el-card h-100">
+      <div class="el-card-header"><i class="bi bi-bar-chart"></i> Votes per Candidate</div>
+      <div class="p-3" style="min-height:300px;">
+        {% if total_votes > 0 %}
+        <canvas id="barChart" height="120"></canvas>
+        {% else %}
+        <div class="text-center text-muted py-5" style="font-size:.9rem;">
+          Vote counts will appear here as ballots are cast.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Ranked results table -->
+<div class="el-card">
+  <div class="el-card-header"><i class="bi bi-trophy"></i> Results Breakdown</div>
+  <div class="table-responsive">
+    <table class="table el-table mb-0">
+      <thead>
         <tr>
-            <th>Total Registered Voters</th>
-            <td>{{ registered_voters }}</td>
+          <th>#</th>
+          <th>Candidate</th>
+          <th>Position</th>
+          <th>Votes</th>
+          <th style="width:34%;">Share of Vote</th>
+          <th class="text-end">Result</th>
         </tr>
+      </thead>
+      <tbody>
+        {% for candidate in candidates %}
+        <tr {% if candidate.is_winner %}style="background:#f5f3ff;"{% endif %}>
+          <td class="text-muted" style="font-weight:800;">{{ forloop.counter }}</td>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              {% if candidate.is_winner %}<span style="font-size:1.1rem;">👑</span>{% endif %}
+              <strong>{{ candidate.name }}</strong>
+            </div>
+          </td>
+          <td><span style="font-size:.82rem;color:#64748b;">{{ candidate.position|default:"—" }}</span></td>
+          <td><span class="el-badge b-count">{{ candidate.count }}</span></td>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <div style="flex:1;height:10px;background:#eef2f9;border-radius:5px;overflow:hidden;">
+                <div style="height:100%;border-radius:5px;background:{{ candidate.color }};width:{{ candidate.percentage }}%;transition:width 1s;"></div>
+              </div>
+              <strong style="font-size:.84rem;min-width:44px;text-align:right;">{{ candidate.percentage|floatformat:1 }}%</strong>
+            </div>
+          </td>
+          <td class="text-end">
+            {% if candidate.is_winner %}
+              <span class="el-badge" style="background:linear-gradient(135deg,#f59e0b,#fbbf24);color:#451a03;">Winner</span>
+            {% else %}
+              <span style="font-size:.78rem;color:#94a3b8;">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
         <tr>
-            <th>Votes Cast</th>
-            <td>{{ total_votes }}</td>
+          <td colspan="6" class="text-center py-5 text-muted" style="font-size:.9rem;">
+            No candidates registered for this election yet.
+            <a href="{% url 'create_candidate' election.id %}" class="el-btn el-btn-primary mt-2 d-inline-flex" style="padding:8px 16px;">Add Candidate</a>
+          </td>
         </tr>
-        <tr>
-            <th>Spoiled Votes</th>
-            <td>{{ spoiled_votes }}</td>
-        </tr>
+        {% endfor %}
+      </tbody>
     </table>
-</body>
-</html>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if total_votes > 0 %}
+<script>
+const labels = {{ chart_labels|safe }};
+const counts = {{ chart_counts|safe }};
+const pcts   = {{ chart_pcts|safe }};
+const palette = ["#6366f1","#22d3ee","#f59e0b","#10b981","#f43f5e","#8b5cf6","#0ea5e9","#84cc16"];
+
+new Chart(document.getElementById("shareChart"), {
+  type: "doughnut",
+  data: {
+    labels: labels.map((l, i) => l + " — " + pcts[i] + "%"),
+    datasets: [{ data: counts, backgroundColor: palette, borderWidth: 3, borderColor: "#fff", hoverOffset: 8 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } },
+      tooltip: { callbacks: { label: c => " " + c.label } }
+    }
+  }
+});
+
+new Chart(document.getElementById("barChart"), {
+  type: "bar",
+  data: {
+    labels: labels,
+    datasets: [{
+      label: "Votes", data: counts, backgroundColor: palette, borderRadius: 8,
+      barThickness: 34
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    indexAxis: "y",
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: "#eef2f9" }, ticks: { precision: 0 } },
+      y: { grid: { display: false }, ticks: { font: { size: 12, weight: 600 } } }
+    }
+  }
+});
+</script>
+{% endif %}
+{% endblock %}
