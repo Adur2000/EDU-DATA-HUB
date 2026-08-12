@@ -3,5 +3,10 @@ __pycache__/
 .venv/
 .env
 .env.*
+!.env.example
 media/
+staticfiles/
 *.sqlite3.bak
+*.sqlite3
+.venv*/
+

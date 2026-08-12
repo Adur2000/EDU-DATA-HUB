@@ -11,6 +11,7 @@ import datetime
 import os
 
 from django.conf import settings
+from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponse
 from django.template.loader import render_to_string
 from openpyxl import Workbook
@@ -347,6 +348,7 @@ def _pdf_response(request, title, headers, rows, filename, school=None, subtitle
 # ---------------------------------------------------------------------------
 # Dispatcher view — /reports/export/<key>/<excel|pdf>/
 # ---------------------------------------------------------------------------
+@login_required
 def report_export(request, report_key, fmt):
     if report_key not in _COLLECTORS:
         raise Http404("Unknown report")

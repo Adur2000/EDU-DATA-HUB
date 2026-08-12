@@ -4326,6 +4326,7 @@ def attendance_list(request):
     return render(request, "results/attendance_list.html", context)
 
 
+@login_required
 def attendance_list_excel(request):
     """Export attendance records (with applied filters) as .xlsx"""
     is_ceo = request.user.role == "ceo" or request.user.is_superuser
@@ -4413,6 +4414,7 @@ def attendance_list_excel(request):
     return response
 
 
+@login_required
 def attendance_list_pdf(request):
     """Export attendance records (with applied filters) as PDF with school header."""
     from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image as RLImage
@@ -4583,6 +4585,7 @@ def attendance_list_pdf(request):
     return response
 
 
+@login_required
 def fee_defaulters_pdf(request):
     # Base queryset: students who owe fees
     defaulters = Student.objects.filter(fee_due__gt=F("fee_paid"))
@@ -5232,6 +5235,7 @@ def teacher_attendance_report(request):
 # --- Export Attendance Report as PDF ---
 
 
+@login_required
 def export_teacher_attendance_pdf(request):
     start_date = request.GET.get("start_date")
     end_date = request.GET.get("end_date")
@@ -5326,6 +5330,7 @@ def admin_attendance_report(request):
     return render(request, "results/admin_attendance_report.html", context)
 
 
+@login_required
 def ceo_send_message(request):
     # implement your logic here
     return render(request, "results/ceo_send_message.html")
@@ -5428,6 +5433,7 @@ def _receipt_context(fee):
     }
 
 
+@login_required
 def generate_receipt(request, fee_id):
 
     fee = get_object_or_404(Fee, id=fee_id)
@@ -5475,6 +5481,7 @@ def upload_material(request):
 # -----------------------
 # TEACHER VIEW MATERIALS
 # -----------------------
+@login_required
 def teacher_materials(request):
     materials = LearningMaterial.objects.filter(
         school=request.user.school
@@ -5688,6 +5695,7 @@ def download_school_report(request, school_id):
 
 
 
+@login_required
 def ceo_pdf_report(request):
     buffer = BytesIO()
 
@@ -5932,6 +5940,7 @@ def delete_user(request, user_id):
     return render(request, "results/delete_user.html", {"user": user})
 
 
+@login_required
 def overview(request):
     total_schools = School.objects.count()
     total_students = Student.objects.count()
@@ -6097,6 +6106,7 @@ from django.shortcuts import render
 from .models import School, Student
 
 
+@login_required
 def students(request):
 
     school_id = request.GET.get("school")
@@ -6115,6 +6125,7 @@ def students(request):
     })
 
 
+@login_required
 def teachers(request):
     school_id = request.GET.get("school")
     teachers = Teacher.objects.select_related("school").all()
@@ -6132,6 +6143,7 @@ def teachers(request):
     return render(request, "results/teachers.html", context)
 
 
+@login_required
 def academics(request):
     school_id = request.GET.get("school")
     exam_id = request.GET.get("exam")
@@ -6204,6 +6216,7 @@ from django.shortcuts import render
 from datetime import date
 from .models import SchoolSubscription
 
+@login_required
 def finance(request):
 
     subscriptions = SchoolSubscription.objects.select_related("school").all()
@@ -6249,6 +6262,7 @@ def finance(request):
     return render(request, "results/finance.html", context)
 
 
+@login_required
 def attendance(request):
     school_id = request.GET.get("school")
     student_id = request.GET.get("student")
@@ -6304,6 +6318,7 @@ def attendance(request):
     return render(request, "results/attendance.html", context)
 
 
+@login_required
 def examinations(request):
     total_schools = School.objects.count()
     total_students = Student.objects.count()
@@ -6473,6 +6488,7 @@ def delete_message(request, pk):
     return redirect("communication")
 
 
+@login_required
 def reports(request):
     """Control Tower Reports & Analytics — executive view across every school.
 
@@ -6648,6 +6664,7 @@ from django.shortcuts import render, redirect
 from .models import SystemSetting, School, SchoolBillingConfig
 
 
+@login_required
 def settings(request):
     """CEO System Settings — the plan & pricing control center.
 
@@ -6811,6 +6828,7 @@ def settings(request):
     })
 
 
+@login_required
 def activity_log(request):
     """Control Tower Activity Log — audit trail with filters, KPIs and paging."""
     from django.db.models import Q as _Q
@@ -6856,41 +6874,49 @@ def activity_log(request):
 
 
 
+@login_required
 def help_support(request):
     return render(request, 'results/help_support.html')
 
 
 from django.http import HttpResponse
 
+@login_required
 def export_pdf(request):
     # your PDF generation logic here
     return HttpResponse("PDF export coming soon")
 
+@login_required
 def export_excel(request):
     # your Excel generation logic here
     return HttpResponse("Excel export coming soon")
 
+@login_required
 def ai_summary(request):
     # your AI summary logic here
     return HttpResponse("AI summary coming soon")
 from django.shortcuts import render
 
+@login_required
 def academic_reports(request):
     # Later you can query exam results, performance data, etc.
     return render(request, "academic_reports.html")
 from django.shortcuts import render
 
+@login_required
 def report_forms(request):
     # Later you can query student report forms from the DB
     return render(request, "results/report_forms.html")
 
 
 
+@login_required
 def finance_reports(request):
     # Later you can query fee payments, balances, revenue analytics
     return render(request, "results/finance_reports.html")
 
 # in results/views.py
+@login_required
 def attendance_reports(request):
     return render(request, "results/attendance_reports.html")
 
@@ -6920,6 +6946,7 @@ def edit_profile(request):
 
     return render(request, "results/edit_profile.html", {"form": form})
 
+@login_required
 def download_weekly_overview(request):
 
     start_date = request.GET.get("start_date")
@@ -7023,6 +7050,7 @@ def download_weekly_overview(request):
 
     return response
 
+@login_required
 def student_detail(request, pk):
     student = get_object_or_404(Student, id=pk)
 
@@ -9550,6 +9578,7 @@ from .forms import TimetableForm
 from .utils import get_school
 
 
+@login_required
 def add_timetable(request):
 
     school = get_school(request.user)
@@ -9609,6 +9638,7 @@ def timetable_grid(request):
         "conflicts": conflicts,
     })
 
+@login_required
 @csrf_exempt
 def move_timetable(request):
 
@@ -9635,6 +9665,7 @@ def move_timetable(request):
     return JsonResponse({"status": "ok"})
 
 
+@login_required
 def auto_schedule(request):
 
     school = get_school(request.user)
@@ -9781,6 +9812,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from .models import Timetable
 from .forms import TimetableForm
 
+@login_required
 def edit_timetable(request, id):
     timetable = get_object_or_404(Timetable, id=id)
 
@@ -9802,6 +9834,7 @@ from reportlab.lib import colors
 
 from .models import Timetable, TimeSlot
 
+@login_required
 def download_teacher_timetable(request):
 
     teacher_id = request.GET.get("teacher")
@@ -9856,6 +9889,7 @@ def download_teacher_timetable(request):
 
     return response
 
+@login_required
 def download_master_timetable(request):
 
     response = HttpResponse(content_type='application/pdf')
@@ -10183,6 +10217,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.contrib import messages
 from .models import StoreItem
 
+@login_required
 def delete_store_item(request, item_id):
     item = get_object_or_404(StoreItem, id=item_id)
 
