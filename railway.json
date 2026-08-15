@@ -1,0 +1,4 @@
+{
+  "startCommand": "python manage.py migrate && gunicorn srms.wsgi"
+}
+
