@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+body {
+    background: linear-gradient(135deg, #43cea2, #185a9d);
+    min-height: 100vh;
+}
+
+.dashboard-wrapper {
+    padding: 20px;
+    max-width: 1200px;
+    margin: auto;
+    color: white;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+}
+
+.add-btn {
+    background: #10b981;
+    padding: 7px 12px;
+    border-radius: 8px;
+    color: white;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.card {
+    background: white;
+    border-radius: 12px;
+    overflow-x: auto;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 900px;
+}
+
+thead {
+    background: #185a9d;
+    color: white;
+}
+
+th {
+    padding: 10px;
+    text-align: left;
+    color: white;   /* ✅ HEADER WHITE */
+}
+
+td {
+    padding: 10px;
+    color: #185a9d;
+    font-weight: 500;
+}
+
+tbody tr {
+    border-bottom: 1px solid #eee;
+}
+
+tbody tr:hover {
+    background: #f5f5f5;
+}
+
+.btn {
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    text-decoration: none;
+}
+
+.edit {
+    background: #10b981;
+    color: white;
+}
+</style>
+
+<div class="dashboard-wrapper">
+
+    <!-- HEADER -->
+    <div class="header">
+        <h2>🏫 School Classes</h2>
+        <a href="{% url 'add_class' %}" class="add-btn">➕ Add Class</a>
+    </div>
+
+    <!-- TABLE -->
+    <div class="card">
+
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Class Name</th>
+                    <th>📘 Stream</th>
+                    <th>Teacher</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for c in classes %}
+                <tr>
+
+                    <td>{{ forloop.counter }}</td>
+
+                    <!-- CLASS NAME -->
+                    <td>{{ c.name }}</td>
+
+                    <!-- STREAM -->
+                    <td>
+                        {% if c.stream %}
+                            {{ c.stream.name }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <!-- TEACHER -->
+                    <td>
+                        {% if c.teacher %}
+                            {{ c.teacher.full_name }}
+                        {% else %}
+                            Not Assigned
+                        {% endif %}
+                    </td>
+
+                    <!-- ACTION -->
+                    <td>
+                        <a href="{% url 'edit_class' c.id %}" class="btn edit">Edit</a>
+                    </td>
+
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" style="text-align:center; padding:20px;">
+                        No classes found
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+{% endblock %}

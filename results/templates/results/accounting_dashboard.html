@@ -1,0 +1,686 @@
+{% extends "base.html" %}
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body{background:#f0f2f5;}
+.wrap{max-width:1600px;margin:0 auto;padding:20px 16px 50px;}
+
+/* HEADER */
+.ac-hdr{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;border-radius:14px;
+  padding:22px 28px;margin-bottom:20px;display:flex;align-items:center;
+  justify-content:space-between;flex-wrap:wrap;gap:12px;}
+.ac-hdr h2{margin:0;font-size:19pt;font-weight:800;}
+.ac-hdr .sub{opacity:.8;font-size:9.5pt;margin-top:4px;}
+
+/* KPI STRIP */
+.kpi-strip{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px;}
+.kpi{background:#fff;border-radius:10px;padding:16px 20px;flex:1;min-width:150px;
+  box-shadow:0 2px 8px rgba(0,0,0,.07);border-left:5px solid;}
+.kpi.c1{border-color:#2a5298;}.kpi.c2{border-color:#22c55e;}.kpi.c3{border-color:#ef4444;}
+.kpi.c4{border-color:#f59e0b;}.kpi.c5{border-color:#8b5cf6;}.kpi.c6{border-color:#06b6d4;}
+.kpi .n{font-size:20pt;font-weight:800;color:#1e3c72;}
+.kpi .l{font-size:8.5pt;color:#888;text-transform:uppercase;letter-spacing:.04em;margin-top:2px;}
+.kpi.surplus .n{color:#22c55e;}.kpi.deficit .n{color:#ef4444;}
+
+/* TABS */
+.tab-nav{display:flex;gap:4px;border-bottom:2px solid #dee2e6;margin-bottom:18px;
+  flex-wrap:wrap;position:sticky;top:0;z-index:20;background:#f0f2f5;padding-top:8px;}
+.tb{padding:9px 18px;border:none;background:none;cursor:pointer;font-size:10pt;
+  color:#555;border-bottom:3px solid transparent;margin-bottom:-2px;border-radius:6px 6px 0 0;white-space:nowrap;}
+.tb:hover{background:#e8edf5;color:#2a5298;}
+.tb.active{color:#2a5298;border-bottom-color:#2a5298;font-weight:700;background:#fff;}
+.tp{display:none;}.tp.active{display:block;}
+
+/* CARDS */
+.card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);
+  padding:20px;margin-bottom:20px;}
+.card h4{color:#1e3c72;margin:0 0 14px;font-size:12pt;}
+
+/* TOOLBAR */
+.toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
+
+/* BUTTONS */
+.btn{padding:8px 16px;border:none;border-radius:7px;cursor:pointer;font-size:10pt;
+  text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-weight:600;}
+.btn-primary{background:#2a5298;color:#fff;}.btn-primary:hover{background:#1e3c72;}
+.btn-success{background:#16a34a;color:#fff;}.btn-success:hover{background:#14532d;}
+.btn-danger{background:#dc2626;color:#fff;}.btn-danger:hover{background:#991b1b;}
+.btn-warning{background:#d97706;color:#fff;}.btn-warning:hover{background:#b45309;}
+.btn-secondary{background:#6b7280;color:#fff;}.btn-secondary:hover{background:#4b5563;}
+.btn-info{background:#0891b2;color:#fff;}.btn-info:hover{background:#0e7490;}
+.btn-sm{padding:4px 10px;font-size:9pt;}
+
+/* TABLE */
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:10pt;}
+th{background:#1e3c72;color:#fff;padding:10px 12px;white-space:nowrap;text-align:center;}
+td{padding:9px 12px;border-bottom:1px solid #e5e7eb;text-align:center;vertical-align:middle;}
+tr:nth-child(even) td{background:#f9fafb;}tr:hover td{background:#eff6ff;}
+td.left{text-align:left;}
+
+/* BADGE */
+.badge{border-radius:20px;padding:3px 10px;font-size:8pt;font-weight:700;}
+.b-income{background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;}
+.b-expense{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;}
+.b-draft{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;}
+.b-approved{background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;}
+.b-locked{background:#e0e7ff;color:#3730a3;border:1px solid #a5b4fc;}
+
+/* MODAL */
+.modal-bd{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;
+  align-items:center;justify-content:center;}
+.modal-bd.open{display:flex;}
+.modal-box{background:#fff;border-radius:14px;padding:26px;width:100%;max-width:560px;
+  box-shadow:0 10px 40px rgba(0,0,0,.25);max-height:90vh;overflow-y:auto;}
+.modal-box h4{margin:0 0 16px;color:#1e3c72;font-size:13pt;}
+.form-row{margin-bottom:12px;}
+.form-row label{display:block;font-size:9pt;color:#555;font-weight:600;margin-bottom:4px;}
+.form-row input,.form-row select,.form-row textarea{width:100%;padding:8px 11px;
+  border:1px solid #d1d5db;border-radius:7px;font-size:10pt;box-sizing:border-box;}
+.form-row textarea{min-height:70px;resize:vertical;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;}
+
+/* CHARTS */
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;}
+.chart-box{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);
+  padding:18px;}
+.chart-box h5{color:#1e3c72;margin:0 0 12px;font-size:10.5pt;}
+
+/* ALERTS */
+.alert{padding:10px 16px;border-radius:8px;margin-bottom:14px;font-weight:600;}
+.alert-success{background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;}
+.alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;}
+.alert-warning{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;}
+
+/* INCOME STMT */
+.stmt-section{margin-bottom:16px;}
+.stmt-section h5{background:#1e3c72;color:#fff;padding:8px 14px;border-radius:6px;margin:0 0 8px;}
+.stmt-row{display:flex;justify-content:space-between;padding:7px 14px;border-bottom:1px solid #e5e7eb;}
+.stmt-row.total{background:#f0f7ff;font-weight:700;border-radius:0 0 6px 6px;}
+.stmt-row.net-positive{background:#d1fae5;font-weight:800;font-size:12pt;}
+.stmt-row.net-negative{background:#fee2e2;font-weight:800;font-size:12pt;}
+
+@media(max-width:768px){.chart-grid{grid-template-columns:1fr;}.form-grid{grid-template-columns:1fr;}}
+</style>
+
+<div class="wrap">
+
+<div class="ac-hdr">
+  <div>
+    <h2>💰 Accounting & Finance</h2>
+    <div class="sub">Cashbook · Expenses · Budgets · Financial Reports</div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="{% url 'accountant_dashboard' %}" class="btn btn-info">🧾 Accountant Dashboard</a>
+    <a href="{% url 'income_analytics' %}" class="btn btn-info">📊 Income Analytics</a>
+    <a href="{% url 'ledger_view' %}" class="btn btn-info">📒 Ledger</a>
+  </div>
+</div>
+
+{% for message in messages %}
+<div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'warning' %}alert-warning{% else %}alert-success{% endif %}">{{ message }}</div>
+{% endfor %}
+
+<!-- KPI STRIP -->
+<div class="kpi-strip">
+  <div class="kpi c2"><div class="n">KES {{ total_fee_income|floatformat:0 }}</div><div class="l">Total Fee Income</div></div>
+  <div class="kpi c6"><div class="n">KES {{ other_income|floatformat:0 }}</div><div class="l">Other Income</div></div>
+  <div class="kpi c3"><div class="n">KES {{ total_expenses|floatformat:0 }}</div><div class="l">Total Expenses</div></div>
+  <div class="kpi {% if net_surplus >= 0 %}c2 surplus{% else %}c3 deficit{% endif %}">
+    <div class="n">KES {{ net_surplus|floatformat:0 }}</div>
+    <div class="l">{% if net_surplus >= 0 %}Surplus{% else %}Deficit{% endif %}</div>
+  </div>
+  <div class="kpi c4"><div class="n">{{ expense_count }}</div><div class="l">Expense Entries</div></div>
+  <div class="kpi c5"><div class="n">{{ bank_accounts.count }}</div><div class="l">Bank Accounts</div></div>
+</div>
+
+<!-- TABS -->
+<div class="tab-nav">
+  <button class="tb active" onclick="showTab('overview',this)">📊 Overview</button>
+  <button class="tb" onclick="showTab('expenses',this)">💸 Expenses</button>
+  <button class="tb" onclick="showTab('cashbook',this)">📒 Cashbook</button>
+  <button class="tb" onclick="showTab('banks',this)">🏦 Bank Accounts</button>
+  <button class="tb" onclick="showTab('budget',this)">📋 Budget</button>
+  <button class="tb" onclick="showTab('reports',this)">📑 Reports</button>
+</div>
+
+<!-- ─── TAB: OVERVIEW ─────────────────────────────────────── -->
+<div id="tab-overview" class="tp active">
+  <div class="chart-grid">
+    <div class="chart-box">
+      <h5>Monthly Fee Collections ({{ current_year }})</h5>
+      <canvas id="feeChart" height="160"></canvas>
+    </div>
+    <div class="chart-box">
+      <h5>Expenses by Category</h5>
+      <canvas id="expenseChart" height="160"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <h4>Recent Expenses</h4>
+    <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Vendor</th><th>Payment</th><th>Amount</th></tr></thead>
+      <tbody>
+      {% for e in recent_expenses %}
+      <tr>
+        <td>{{ e.date }}</td>
+        <td>{{ e.get_category_display }}</td>
+        <td class="left">{{ e.description|truncatechars:50 }}</td>
+        <td>{{ e.vendor|default:"—" }}</td>
+        <td>{{ e.get_payment_method_display }}</td>
+        <td><strong>KES {{ e.amount|floatformat:0 }}</strong></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" style="padding:20px;color:#888;">No expenses yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<!-- ─── TAB: EXPENSES ─────────────────────────────────────── -->
+<div id="tab-expenses" class="tp">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#1e3c72;">Expense Records</strong>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <select id="expCatFilter" onchange="filterExpenses()" style="padding:7px 10px;border:1px solid #d1d5db;border-radius:7px;font-size:10pt;">
+        <option value="">All Categories</option>
+        <option value="salaries">Salaries</option><option value="utilities">Utilities</option>
+        <option value="maintenance">Maintenance</option><option value="transport">Transport</option>
+        <option value="teaching_materials">Teaching Materials</option><option value="food">Food</option>
+        <option value="insurance">Insurance</option><option value="rent">Rent</option>
+        <option value="stationery">Stationery</option><option value="medical">Medical</option>
+        <option value="security">Security</option><option value="cleaning">Cleaning</option>
+        <option value="ict">ICT</option><option value="bank_charges">Bank Charges</option>
+        <option value="scholarships">Scholarships</option><option value="events">Events</option>
+        <option value="other">Other</option>
+      </select>
+      <input type="text" id="expSearch" placeholder="Search…" oninput="filterTable('expTable',this.value)"
+             style="padding:7px 10px;border:1px solid #d1d5db;border-radius:7px;font-size:10pt;">
+      <button class="btn btn-success" onclick="openModal('addExpenseModal')">+ Add Expense</button>
+    </div>
+  </div>
+  <div class="tbl-wrap">
+  <table id="expTable">
+    <thead><tr>
+      <th>#</th><th>Date</th><th>Category</th><th>Description</th><th>Vendor</th>
+      <th>Ref / Receipt</th><th>Payment</th><th>Amount</th><th>Del</th>
+    </tr></thead>
+    <tbody>
+    {% for e in all_expenses %}
+    <tr data-cat="{{ e.category }}">
+      <td>{{ forloop.counter }}</td>
+      <td>{{ e.date }}</td>
+      <td>{{ e.get_category_display }}</td>
+      <td class="left">{{ e.description|truncatechars:60 }}</td>
+      <td>{{ e.vendor|default:"—" }}</td>
+      <td>{{ e.reference|default:e.receipt_number|default:"—" }}</td>
+      <td>{{ e.get_payment_method_display }}</td>
+      <td><strong>KES {{ e.amount|floatformat:2 }}</strong></td>
+      <td>
+        <form method="post" action="{% url 'delete_expense' e.id %}" style="display:inline;"
+              onsubmit="return confirm('Delete this expense?')">
+          {% csrf_token %}<button class="btn btn-danger btn-sm">✕</button>
+        </form>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="9" style="padding:30px;color:#888;">No expenses recorded yet. Add your first expense above.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if all_expenses %}
+  <div style="text-align:right;margin-top:10px;font-weight:700;color:#1e3c72;">
+    Total: KES {{ total_expenses|floatformat:2 }}
+  </div>
+  {% endif %}
+</div>
+</div>
+
+<!-- ─── TAB: CASHBOOK ─────────────────────────────────────── -->
+<div id="tab-cashbook" class="tp">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#1e3c72;">Cashbook Entries</strong>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <input type="text" id="cbSearch" placeholder="Search…" oninput="filterTable('cbTable',this.value)"
+             style="padding:7px 10px;border:1px solid #d1d5db;border-radius:7px;font-size:10pt;">
+      <button class="btn btn-success" onclick="openModal('addCashbookModal')">+ Add Entry</button>
+    </div>
+  </div>
+
+  <!-- Running balance display -->
+  <div style="display:flex;gap:16px;margin-bottom:14px;flex-wrap:wrap;">
+    <div style="background:#d1fae5;border-radius:8px;padding:10px 16px;font-weight:700;color:#065f46;">
+      ↑ Income: KES {{ cashbook_income|floatformat:0 }}
+    </div>
+    <div style="background:#fee2e2;border-radius:8px;padding:10px 16px;font-weight:700;color:#991b1b;">
+      ↓ Expenses: KES {{ cashbook_expense|floatformat:0 }}
+    </div>
+    <div style="background:#eff6ff;border-radius:8px;padding:10px 16px;font-weight:700;color:#1e40af;">
+      = Balance: KES {{ cashbook_balance|floatformat:0 }}
+    </div>
+  </div>
+
+  <div class="tbl-wrap">
+  <table id="cbTable">
+    <thead><tr>
+      <th>#</th><th>Date</th><th>Type</th><th>Category</th><th>Description</th>
+      <th>Receipt #</th><th>Payment Method</th><th>Bank Account</th><th>Amount</th>
+    </tr></thead>
+    <tbody>
+    {% for cb in cashbook_entries %}
+    <tr>
+      <td>{{ forloop.counter }}</td>
+      <td>{{ cb.date }}</td>
+      <td>
+        {% if cb.entry_type == 'income' %}
+          <span class="badge b-income">↑ Income</span>
+        {% else %}
+          <span class="badge b-expense">↓ Expense</span>
+        {% endif %}
+      </td>
+      <td>{{ cb.category }}</td>
+      <td class="left">{{ cb.description|truncatechars:50 }}</td>
+      <td>{{ cb.receipt_number|default:"—" }}</td>
+      <td>{{ cb.payment_method|default:"—" }}</td>
+      <td>{{ cb.bank_account.name|default:"—" }}</td>
+      <td style="font-weight:700;{% if cb.entry_type == 'income' %}color:#065f46;{% else %}color:#991b1b;{% endif %}">
+        {% if cb.entry_type == 'income' %}+{% else %}−{% endif %}KES {{ cb.amount|floatformat:2 }}
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="9" style="padding:30px;color:#888;">No cashbook entries yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+
+<!-- ─── TAB: BANK ACCOUNTS ───────────────────────────────── -->
+<div id="tab-banks" class="tp">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#1e3c72;">Bank Accounts</strong>
+    <button class="btn btn-success" onclick="openModal('addBankModal')">+ Add Bank Account</button>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:10px;">
+    {% for ba in bank_accounts %}
+    <div style="background:{% if ba.is_petty_cash %}#fef3c7{% else %}#eff6ff{% endif %};border-radius:10px;padding:18px;border:1px solid {% if ba.is_petty_cash %}#fcd34d{% else %}#bfdbfe{% endif %};">
+      <div style="font-size:11pt;font-weight:800;color:#1e3c72;">
+        {% if ba.is_petty_cash %}💵{% else %}🏦{% endif %} {{ ba.name }}
+      </div>
+      <div style="color:#555;font-size:9pt;margin:4px 0;">{{ ba.bank_name }}{% if ba.account_number %} · {{ ba.account_number }}{% endif %}</div>
+      {% if ba.branch %}<div style="color:#888;font-size:9pt;">{{ ba.branch }}</div>{% endif %}
+      <div style="font-size:18pt;font-weight:800;color:#1e3c72;margin-top:10px;">KES {{ ba.balance|floatformat:0 }}</div>
+      <div style="font-size:8.5pt;color:#888;">Current Balance</div>
+      {% if not ba.is_active %}<span class="badge" style="background:#f3f4f6;color:#6b7280;margin-top:6px;">Inactive</span>{% endif %}
+    </div>
+    {% empty %}
+    <div style="color:#888;padding:30px;">No bank accounts yet. Add your first account.</div>
+    {% endfor %}
+  </div>
+</div>
+</div>
+
+<!-- ─── TAB: BUDGET ───────────────────────────────────────── -->
+<div id="tab-budget" class="tp">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#1e3c72;">Annual Budgets</strong>
+    <button class="btn btn-success" onclick="openModal('addBudgetModal')">+ New Budget</button>
+  </div>
+  {% for b in budgets %}
+  <div style="border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin-bottom:14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+      <div>
+        <div style="font-size:12pt;font-weight:800;color:#1e3c72;">{{ b.title }} ({{ b.fiscal_year }})</div>
+        <div style="font-size:9pt;color:#888;margin-top:2px;">
+          Income Budget: KES {{ b.total_income_budget|floatformat:0 }} &nbsp;|&nbsp;
+          Expense Budget: KES {{ b.total_expense_budget|floatformat:0 }} &nbsp;|&nbsp;
+          Net: KES {{ b.net_budget|floatformat:0 }}
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span class="badge {% if b.status == 'approved' %}b-approved{% elif b.status == 'locked' %}b-locked{% else %}b-draft{% endif %}">
+          {{ b.get_status_display }}
+        </span>
+        {% if b.status == 'draft' %}
+        <form method="post" action="{% url 'approve_budget' b.id %}" style="display:inline;">
+          {% csrf_token %}<button class="btn btn-success btn-sm">Approve</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    <!-- Budget line items -->
+    {% if b.line_items.all %}
+    <div style="margin-top:12px;overflow-x:auto;">
+    <table style="font-size:9.5pt;">
+      <thead><tr><th>Type</th><th>Item</th><th>Category</th><th>Budgeted</th><th>Notes</th></tr></thead>
+      <tbody>
+      {% for li in b.line_items.all %}
+      <tr>
+        <td>{% if li.item_type == 'income' %}<span class="badge b-income">Income</span>{% else %}<span class="badge b-expense">Expense</span>{% endif %}</td>
+        <td class="left">{{ li.item_name }}</td>
+        <td>{{ li.category|default:"—" }}</td>
+        <td><strong>KES {{ li.budgeted_amount|floatformat:0 }}</strong></td>
+        <td class="left">{{ li.notes|default:"—"|truncatechars:40 }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% endif %}
+    {% if b.notes %}<div style="margin-top:8px;font-size:9pt;color:#666;font-style:italic;">{{ b.notes }}</div>{% endif %}
+  </div>
+  {% empty %}
+  <div style="color:#888;padding:24px;text-align:center;">No budgets created yet. Create your first annual budget above.</div>
+  {% endfor %}
+</div>
+</div>
+
+<!-- ─── TAB: REPORTS ─────────────────────────────────────── -->
+<div id="tab-reports" class="tp">
+
+<!-- INCOME STATEMENT -->
+<div class="card">
+  <h4>📑 Income Statement (P&amp;L) — {{ current_year }}</h4>
+
+  <div class="stmt-section">
+    <h5>Income</h5>
+    <div class="stmt-row"><span>School Fees Collected</span><span>KES {{ total_fee_income|floatformat:2 }}</span></div>
+    <div class="stmt-row"><span>Other Income (Cashbook)</span><span>KES {{ other_income|floatformat:2 }}</span></div>
+    <div class="stmt-row total"><span>Total Income</span><span>KES {{ gross_income|floatformat:2 }}</span></div>
+  </div>
+
+  <div class="stmt-section">
+    <h5>Expenditure</h5>
+    {% for cat, amt in expense_by_category.items %}
+    <div class="stmt-row"><span>{{ cat }}</span><span>KES {{ amt|floatformat:2 }}</span></div>
+    {% endfor %}
+    <div class="stmt-row total"><span>Total Expenses</span><span>KES {{ total_expenses|floatformat:2 }}</span></div>
+  </div>
+
+  <div class="stmt-row {% if net_surplus >= 0 %}net-positive{% else %}net-negative{% endif %}">
+    <span>{% if net_surplus >= 0 %}NET SURPLUS{% else %}NET DEFICIT{% endif %}</span>
+    <span>KES {{ net_surplus|floatformat:2 }}</span>
+  </div>
+</div>
+
+<!-- QUICK LINKS TO EXISTING REPORTS -->
+<div class="card">
+  <h4>📂 More Reports</h4>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+    <a href="{% url 'accountant_dashboard' %}" class="btn btn-primary">🧾 Accountant Dashboard</a>
+    <a href="{% url 'income_analytics' %}" class="btn btn-primary">Income Analytics</a>
+    <a href="{% url 'ledger_view' %}" class="btn btn-primary">General Ledger</a>
+    <a href="{% url 'daily_collections' %}" class="btn btn-primary">Daily Collections</a>
+    <a href="{% url 'payment_methods' %}" class="btn btn-primary">Payment Methods</a>
+    <a href="{% url 'fee_structure' %}" class="btn btn-primary">Fee Structure</a>
+    <a href="{% url 'receipt_history' %}" class="btn btn-primary">Receipt History</a>
+    <a href="{% url 'generate_invoice' %}" class="btn btn-primary">Invoices</a>
+    <a href="{% url 'export_finance_pdf' %}" class="btn btn-warning">Export Finance PDF</a>
+    <a href="{% url 'export_finance_excel' %}" class="btn btn-success">Export Finance Excel</a>
+  </div>
+</div>
+</div>
+
+<a href="{% url 'school_admin_dashboard' %}" class="btn btn-secondary">← Dashboard</a>
+</div>
+
+<!-- ─── MODALS ─────────────────────────────────────────────── -->
+
+<!-- Add Expense -->
+<div class="modal-bd" id="addExpenseModal">
+<div class="modal-box">
+  <h4>💸 Add Expense</h4>
+  <form method="post" action="{% url 'add_expense' %}">
+    {% csrf_token %}
+    <div class="form-grid">
+      <div class="form-row"><label>Category *</label>
+        <select name="category" required>
+          <option value="">— Select —</option>
+          <option value="salaries">Salaries & Wages</option>
+          <option value="utilities">Utilities</option>
+          <option value="maintenance">Maintenance & Repairs</option>
+          <option value="transport">Transport</option>
+          <option value="teaching_materials">Teaching Materials</option>
+          <option value="food">Food & Catering</option>
+          <option value="insurance">Insurance</option>
+          <option value="rent">Rent</option>
+          <option value="stationery">Stationery & Office</option>
+          <option value="medical">Medical</option>
+          <option value="security">Security</option>
+          <option value="cleaning">Cleaning & Sanitation</option>
+          <option value="ict">ICT & Technology</option>
+          <option value="bank_charges">Bank Charges</option>
+          <option value="scholarships">Scholarships & Waivers</option>
+          <option value="events">Events & Activities</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="form-row"><label>Amount (KES) *</label>
+        <input name="amount" type="number" step="0.01" min="0" required>
+      </div>
+    </div>
+    <div class="form-row"><label>Description *</label>
+      <textarea name="description" required placeholder="What was this expense for?"></textarea>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>Vendor / Payee</label><input name="vendor" placeholder="Who was paid?"></div>
+      <div class="form-row"><label>Date *</label><input name="date" type="date" required></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>Payment Method</label>
+        <select name="payment_method">
+          <option value="cash">Cash</option>
+          <option value="mpesa">M-Pesa</option>
+          <option value="bank_transfer">Bank Transfer</option>
+          <option value="cheque">Cheque</option>
+        </select>
+      </div>
+      <div class="form-row"><label>Bank Account</label>
+        <select name="bank_account_id">
+          <option value="">— None —</option>
+          {% for ba in bank_accounts %}<option value="{{ ba.id }}">{{ ba.name }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>Reference No.</label><input name="reference"></div>
+      <div class="form-row"><label>Receipt No.</label><input name="receipt_number"></div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('addExpenseModal')">Cancel</button>
+      <button type="submit" class="btn btn-success">Save Expense</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<!-- Add Cashbook Entry -->
+<div class="modal-bd" id="addCashbookModal">
+<div class="modal-box">
+  <h4>📒 Add Cashbook Entry</h4>
+  <form method="post" action="{% url 'add_cashbook_entry' %}">
+    {% csrf_token %}
+    <div class="form-grid">
+      <div class="form-row"><label>Type *</label>
+        <select name="entry_type" required onchange="toggleCbCategory(this.value)">
+          <option value="income">Income</option>
+          <option value="expense">Expense</option>
+        </select>
+      </div>
+      <div class="form-row"><label>Amount (KES) *</label>
+        <input name="amount" type="number" step="0.01" min="0" required>
+      </div>
+    </div>
+    <div class="form-row"><label>Category *</label>
+      <input name="category" id="cbCatInput" required placeholder="e.g. School Fees, Salaries, Donations…">
+    </div>
+    <div class="form-row"><label>Description *</label>
+      <textarea name="description" required></textarea>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>Date *</label><input name="date" type="date" required></div>
+      <div class="form-row"><label>Payment Method</label>
+        <select name="payment_method">
+          <option value="cash">Cash</option>
+          <option value="mpesa">M-Pesa</option>
+          <option value="bank_transfer">Bank Transfer</option>
+          <option value="cheque">Cheque</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>Bank Account</label>
+        <select name="bank_account_id">
+          <option value="">— None —</option>
+          {% for ba in bank_accounts %}<option value="{{ ba.id }}">{{ ba.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-row"><label>Receipt Number</label><input name="receipt_number"></div>
+    </div>
+    <div class="form-row"><label>Reference</label><input name="reference"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('addCashbookModal')">Cancel</button>
+      <button type="submit" class="btn btn-success">Save Entry</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<!-- Add Bank Account -->
+<div class="modal-bd" id="addBankModal">
+<div class="modal-box">
+  <h4>🏦 Add Bank Account</h4>
+  <form method="post" action="{% url 'add_bank_account' %}">
+    {% csrf_token %}
+    <div class="form-row"><label>Account Name *</label>
+      <input name="name" required placeholder="e.g. Main Account, Petty Cash, Fee Collection"></div>
+    <div class="form-row"><label>Bank Name *</label>
+      <input name="bank_name" required placeholder="e.g. Equity Bank, KCB, Co-op Bank"></div>
+    <div class="form-grid">
+      <div class="form-row"><label>Account Number</label><input name="account_number"></div>
+      <div class="form-row"><label>Branch</label><input name="branch"></div>
+    </div>
+    <div class="form-row"><label>Opening Balance (KES)</label>
+      <input name="balance" type="number" step="0.01" value="0"></div>
+    <div class="form-row">
+      <label><input type="checkbox" name="is_petty_cash" value="1" style="width:auto;margin-right:6px;">This is a Petty Cash account</label>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('addBankModal')">Cancel</button>
+      <button type="submit" class="btn btn-success">Save Account</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<!-- Add Budget -->
+<div class="modal-bd" id="addBudgetModal">
+<div class="modal-box" style="max-width:640px;">
+  <h4>📋 Create Annual Budget</h4>
+  <form method="post" action="{% url 'add_budget' %}">
+    {% csrf_token %}
+    <div class="form-grid">
+      <div class="form-row"><label>Budget Title *</label>
+        <input name="title" required placeholder="e.g. 2026 Annual Budget"></div>
+      <div class="form-row"><label>Fiscal Year *</label>
+        <input name="fiscal_year" type="number" value="{{ current_year }}" required></div>
+    </div>
+    <div class="form-grid">
+      <div class="form-row"><label>Total Income Budget (KES)</label>
+        <input name="total_income_budget" type="number" step="0.01" value="0"></div>
+      <div class="form-row"><label>Total Expense Budget (KES)</label>
+        <input name="total_expense_budget" type="number" step="0.01" value="0"></div>
+    </div>
+    <div class="form-row"><label>Notes</label>
+      <textarea name="notes" placeholder="Budget notes or assumptions…"></textarea></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('addBudgetModal')">Cancel</button>
+      <button type="submit" class="btn btn-success">Create Budget</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<!-- CHART DATA (inline JSON for Chart.js) -->
+<script>
+const feeMonths  = {{ fee_months_json|safe }};
+const feeTotals  = {{ fee_totals_json|safe }};
+const expCats    = {{ exp_cats_json|safe }};
+const expAmounts = {{ exp_amounts_json|safe }};
+</script>
+
+<script>
+// ── Tab switching ──────────────────────────────────────────────
+function showTab(name, btn) {
+  document.querySelectorAll('.tp').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tb').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ── Modal helpers ─────────────────────────────────────────────
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-bd').forEach(m => {
+  m.addEventListener('click', function(e) { if (e.target === this) this.classList.remove('open'); });
+});
+
+// ── Table search ──────────────────────────────────────────────
+function filterTable(tableId, q) {
+  q = q.toLowerCase();
+  document.querySelectorAll('#'+tableId+' tbody tr').forEach(r => {
+    r.style.display = r.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+// ── Expense category filter ───────────────────────────────────
+function filterExpenses() {
+  const cat = document.getElementById('expCatFilter').value;
+  document.querySelectorAll('#expTable tbody tr').forEach(r => {
+    r.style.display = (!cat || r.dataset.cat === cat) ? '' : 'none';
+  });
+}
+
+// ── Charts ────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  // Fee collections bar chart
+  if (feeMonths.length) {
+    new Chart(document.getElementById('feeChart'), {
+      type: 'bar',
+      data: {
+        labels: feeMonths,
+        datasets: [{ label: 'Fees Collected (KES)', data: feeTotals,
+          backgroundColor: 'rgba(42,82,152,.7)', borderColor: '#2a5298', borderWidth: 1 }]
+      },
+      options: { responsive: true, plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } } }
+    });
+  }
+
+  // Expenses doughnut chart
+  if (expCats.length) {
+    const palette = ['#ef4444','#f59e0b','#22c55e','#3b82f6','#8b5cf6',
+                     '#06b6d4','#ec4899','#84cc16','#14b8a6','#f97316'];
+    new Chart(document.getElementById('expenseChart'), {
+      type: 'doughnut',
+      data: {
+        labels: expCats,
+        datasets: [{ data: expAmounts, backgroundColor: palette.slice(0, expCats.length) }]
+      },
+      options: { responsive: true, plugins: { legend: { position: 'right' } } }
+    });
+  }
+});
+</script>
+{% endblock %}

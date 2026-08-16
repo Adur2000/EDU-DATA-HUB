@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<style>
+
+/* ================= PAGE ================= */
+.container {
+    width: 95%;
+    margin: 20px auto;
+    font-family: Arial, sans-serif;
+}
+
+/* ================= HEADER ================= */
+.header {
+    background: linear-gradient(135deg, #6a11cb, #2575fc);
+    color: white;
+    padding: 22px;
+    border-radius: 14px;
+    margin-bottom: 20px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+}
+
+.header h2 {
+    margin: 0;
+    font-size: 26px;
+}
+
+.header p {
+    margin: 5px 0 0;
+    opacity: 0.9;
+}
+
+/* ================= BACK BUTTON ================= */
+.back-btn {
+    display: inline-block;
+    margin-bottom: 15px;
+    padding: 8px 14px;
+    background: #6c757d;
+    color: white;
+    text-decoration: none;
+    border-radius: 6px;
+    font-weight: bold;
+}
+
+.back-btn:hover {
+    opacity: 0.85;
+}
+
+/* ================= KPI CARDS ================= */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.kpi-card {
+    background: white;
+    padding: 18px;
+    border-radius: 14px;
+    text-align: center;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+    transition: 0.3s;
+}
+
+.kpi-card:hover {
+    transform: translateY(-5px);
+}
+
+.kpi-card h3 {
+    font-size: 28px;
+    color: #2575fc;
+    margin: 0;
+}
+
+.kpi-card p {
+    margin: 5px 0 0;
+    color: #666;
+}
+
+/* ================= SECTIONS ================= */
+.section {
+    background: white;
+    padding: 18px;
+    border-radius: 14px;
+    margin-bottom: 20px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+}
+
+.section h3 {
+    margin-top: 0;
+}
+
+/* ================= TABLE ================= */
+.table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.table thead {
+    background: linear-gradient(45deg, #185a9d, #43cea2);
+    color: white;
+}
+
+.table th, .table td {
+    padding: 10px;
+    border-bottom: 1px solid #eee;
+}
+
+.table tbody tr:hover {
+    background: #f1f7ff;
+}
+
+/* ================= TEACHER LINK ================= */
+.teacher-link {
+    color: #2575fc;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.teacher-link:hover {
+    text-decoration: underline;
+}
+
+</style>
+
+<div class="container">
+
+    <!-- BACK BUTTON -->
+    <a href="{% url 'ceo_dashboard' %}" class="back-btn">⬅ Back to CEO Dashboard</a>
+
+    <!-- HEADER -->
+    <div class="header">
+        <h2>🏫 {{ school.name }} Control Center</h2>
+        <p>School-level management dashboard (Level 2)</p>
+    </div>
+
+    <!-- KPI CARDS -->
+    <div class="kpi-grid">
+
+        <div class="kpi-card">
+            <h3>{{ total_students }}</h3>
+            <p>Students</p>
+        </div>
+
+        <div class="kpi-card">
+            <h3>{{ total_teachers }}</h3>
+            <p>Teachers</p>
+        </div>
+
+        <div class="kpi-card">
+            <h3>{{ total_results }}</h3>
+            <p>Results</p>
+        </div>
+
+        <div class="kpi-card">
+            <h3>{{ total_materials }}</h3>
+            <p>Materials</p>
+        </div>
+
+    </div>
+
+    <!-- TEACHERS -->
+    <div class="section">
+        <h3>👨‍🏫 Teachers</h3>
+
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for t in teachers %}
+                <tr>
+
+                    <!-- DRILL-DOWN LINK ADDED HERE -->
+                    <td>
+                        <a class="teacher-link" href="{% url 'teacher_detail' t.id %}">
+                            {{ t.full_name }}
+                        </a>
+                    </td>
+
+                    <td>{{ t.email }}</td>
+
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="2">No teachers</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- STUDENTS -->
+    <div class="section">
+        <h3>👨‍🎓 Students</h3>
+
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>ID</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for s in students %}
+                <tr>
+                    <td>{{ s.name }}</td>
+                    <td>{{ s.student_id }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="2">No students</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+{% endblock %}

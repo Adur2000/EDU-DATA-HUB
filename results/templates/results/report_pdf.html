@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>{{ title }}</title>
+    <style>
+        @page {
+            size: A4 landscape;
+            margin: 1.4cm;
+        }
+        body {
+            font-family: Helvetica, Arial, sans-serif;
+            color: #1e293b;
+            font-size: 10px;
+        }
+        .school-banner {
+            text-align: center;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 3px solid #163a5f;
+        }
+        .school-banner img.school-logo {
+            height: 44px;
+            margin-bottom: 2px;
+        }
+        .school-banner .school-name {
+            font-size: 18px;
+            font-weight: bold;
+            color: #163a5f;
+            margin: 0;
+        }
+        .school-banner .report-title {
+            font-size: 13px;
+            color: #334155;
+            margin: 2px 0 0;
+        }
+        .school-banner .meta {
+            color: #64748b;
+            font-size: 9px;
+            margin-top: 2px;
+        }
+        .watermark {
+            position: absolute;
+            left: 200px;
+            top: 235px;
+            font-size: 42px;
+            font-weight: bold;
+            color: #dfe7f0;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th {
+            background: #163a5f;
+            color: #ffffff;
+            padding: 5px 6px;
+            text-align: left;
+            font-size: 8.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.2px;
+        }
+        td {
+            border: 1px solid #e2e8f0;
+            padding: 4px 6px;
+            font-size: 8.5px;
+        }
+        tr:nth-child(even) td {
+            background: #f8fafc;
+        }
+        .empty {
+            text-align: center;
+            color: #94a3b8;
+            padding: 24px;
+            font-size: 12px;
+        }
+        .report-footer {
+            margin-top: 16px;
+            color: #94a3b8;
+            font-size: 9px;
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+    <div class="school-banner">
+        {% if school_logo_url %}<img class="school-logo" src="{{ school_logo_url }}" alt="{{ school_name }}">{% endif %}
+        <p class="school-name">{{ school_name }}</p>
+        <p class="report-title">{{ title }}{% if subtitle %} — {{ subtitle }}{% endif %}</p>
+        <div class="meta">Generated on {{ today|date:"F j, Y" }}</div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                {% for h in headers %}
+                <th>{{ h }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+            <tr>
+                {% for cell in row %}
+                <td>{{ cell }}</td>
+                {% endfor %}
+            </tr>
+            {% empty %}
+            <tr><td colspan="{{ headers|length }}" class="empty">No data available for this report.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {% if watermark %}
+    <div class="watermark">{{ watermark }}</div>
+    {% endif %}
+
+    <div class="report-footer">{{ school_name|default:"Student Result Management System" }} · EduData Hub · Quick Report Export</div>
+</body>
+</html>

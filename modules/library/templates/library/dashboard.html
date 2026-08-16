@@ -1,0 +1,82 @@
+{% extends "library/base_library.html" %}
+
+{% block library_actions %}
+  <a class="library-btn primary" href="{% url 'module_library:catalog' %}">🔎 Browse catalog</a>
+  <a class="library-btn secondary" href="{% url 'module_library:checkout' %}">🔄 Checkout / scan</a>
+  <a class="library-btn success" href="{% url 'module_library:digital_library' %}">💻 Digital library</a>
+{% endblock %}
+
+{% block library_content %}
+<div class="library-kpis">
+  <div class="library-kpi"><strong>{{ total_titles }}</strong><span>Catalog titles</span><a href="{% url 'module_library:catalog' %}">View catalog →</a></div>
+  <div class="library-kpi green"><strong>{{ total_copies }}</strong><span>Physical copies</span></div>
+  <div class="library-kpi green"><strong>{{ available_copies }}</strong><span>Available now</span></div>
+  <div class="library-kpi yellow"><strong>{{ borrowed_copies }}</strong><span>Borrowed</span><a href="{% url 'module_library:loans' %}">All loans →</a></div>
+  <div class="library-kpi purple"><strong>{{ lost_copies }}</strong><span>Lost copies</span></div>
+  <div class="library-kpi red"><strong>{{ overdue_count }}</strong><span>Overdue loans</span><a href="{% url 'module_library:loans' %}?tab=overdue">Review →</a></div>
+  <div class="library-kpi yellow"><strong>{{ unpaid_fines_count }}</strong><span>Unpaid fines · {{ settings.currency }} {{ total_fines|floatformat:2 }}</span><a href="{% url 'module_library:fines' %}">Fines →</a></div>
+  <div class="library-kpi"><strong>{{ reservations_waiting }}</strong><span>Active reservations</span><a href="{% url 'module_library:reservations' %}">Reservations →</a></div>
+  <div class="library-kpi purple"><strong>{{ ebook_count }}</strong><span>Digital resources</span><a href="{% url 'module_library:digital_library' %}">Browse →</a></div>
+</div>
+
+<div class="library-grid">
+  <div>
+    <div class="library-card">
+      <h2>📋 Active loans</h2>
+      <div style="overflow:auto">
+        <table class="library-table">
+          <thead><tr><th>Book / copy</th><th>Borrower</th><th>Type</th><th>Borrowed</th><th>Due</th><th></th></tr></thead>
+          <tbody>
+          {% for loan in recent_loans %}
+            <tr>
+              <td><strong>{{ loan.copy.book.title }}</strong><div class="book-meta">{{ loan.copy.barcode }}</div></td>
+              <td>{{ loan.borrower_display }}</td>
+              <td><span class="pill">{{ loan.get_loan_type_display }}</span></td>
+              <td>{{ loan.borrowed_at|date:"d M Y" }}</td>
+              <td>
+                {% if loan.is_overdue %}<span class="status overdue">Overdue {{ loan.days_overdue }}d</span>
+                {% else %}{{ loan.due_date|date:"d M Y"|default:"—" }}{% endif %}
+              </td>
+              <td>
+                <a class="library-btn secondary" style="padding:5px 8px;font-size:.74rem" href="{% url 'module_library:loans' %}">Manage</a>
+              </td>
+            </tr>
+          {% empty %}<tr><td colspan="6" style="text-align:center;padding:24px">No active loans. Use <b>Checkout</b> to issue the first book.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="library-card">
+      <h2>🆕 New arrivals</h2>
+      <ul class="library-mini-list">
+        {% for book in recent_books %}
+          <li><a href="{% url 'module_library:book_detail' book.id %}" style="text-decoration:none;color:inherit"><strong>{{ book.title }}</strong><br><small>{{ book.get_category_display }} · {{ book.available_copies }} available</small></a><small>{{ book.created_at|date:"d M Y" }}</small></li>
+        {% empty %}<li>No books added yet — start with the catalog.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div>
+    <div class="library-card">
+      <h2>✨ Popular & recommended</h2>
+      <p class="hint">Titles with the most borrow activity right now.</p>
+      <ul class="library-mini-list">
+        {% for book in popular_books %}
+          <li><a href="{% url 'module_library:book_detail' book.id %}" style="text-decoration:none;color:inherit"><strong>{{ book.title }}</strong><br><small>{{ book.borrow_count }} borrow{{ book.borrow_count|pluralize }}</small></a><span>⭐</span></li>
+        {% empty %}<li>Borrowing activity will appear here.</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="library-card">
+      <h2>⚡ Quick actions</h2>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <a class="library-btn primary" href="{% url 'module_library:checkout' %}">🔄 Scan &amp; checkout</a>
+        <a class="library-btn secondary" href="{% url 'module_library:returns' %}">↩️ Scan &amp; return</a>
+        <a class="library-btn secondary" href="{% url 'module_library:kiosk' %}">🖥️ Student kiosk</a>
+        <a class="library-btn secondary" href="{% url 'module_library:reports' %}">🗂️ Reports &amp; exports</a>
+        <a class="library-btn ghost" href="{% url 'module_library:settings' %}">⚙️ Library rules (fines, loan periods)</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

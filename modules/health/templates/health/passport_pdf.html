@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Health Passport – {{ passport.student.name }}</title>
+    <style>
+        body { font-family: Arial, sans-serif; font-size: 11pt; margin: 20px; color: #222; }
+        h1 { font-size: 18pt; color: #1a4fa0; margin: 0 0 4px; }
+        h2 { font-size: 13pt; color: #1a4fa0; margin: 18px 0 6px; border-bottom: 2px solid #1a4fa0; padding-bottom: 3px; }
+        .header { text-align: center; border-bottom: 3px solid #1a4fa0; padding-bottom: 12px; margin-bottom: 16px; }
+        .header p { margin: 2px 0; font-size: 10pt; color: #555; }
+        .alert-box { background: #f8d7da; border: 2px solid #dc3545; border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; color: #721c24; font-weight: bold; font-size: 11pt; }
+        .info-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+        .info-table td { padding: 5px 8px; vertical-align: top; }
+        .info-table td:first-child { font-weight: bold; width: 38%; color: #444; }
+        table.data { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 10pt; }
+        table.data th { background: #e8edf8; padding: 6px 8px; text-align: left; font-weight: bold; border: 1px solid #bbb; }
+        table.data td { padding: 5px 8px; border: 1px solid #ccc; vertical-align: top; }
+        table.data tr:nth-child(even) { background: #f7f9ff; }
+        .badge { display: inline; padding: 2px 7px; border-radius: 10px; font-size: 9pt; font-weight: bold; }
+        .badge-danger  { background: #f8d7da; color: #721c24; }
+        .badge-warning { background: #fff3cd; color: #856404; }
+        .badge-success { background: #d1e7dd; color: #0f5132; }
+        .badge-info    { background: #cff4fc; color: #055160; }
+        .footer { margin-top: 28px; border-top: 1px solid #ccc; padding-top: 8px; font-size: 9pt; color: #888; text-align: center; }
+        .no-data { color: #888; font-style: italic; font-size: 10pt; }
+        .section-note { font-size: 9pt; color: #666; margin-bottom: 6px; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    {% if passport.school.logo %}
+    <img src="{{ passport.school.logo.path }}" style="height:50px;margin-bottom:6px;" alt="School Logo">
+    {% endif %}
+    <h1>{{ passport.school.name }}</h1>
+    <p>Student Health Passport</p>
+    <p>Generated: {{ generated_date }}</p>
+</div>
+
+{% if passport.has_severe_allergy %}
+<div class="alert-box">
+    🚨 SEVERE ALLERGY ALERT — This student has one or more severe/anaphylactic allergies. See allergy section below.
+</div>
+{% endif %}
+
+<!-- Student Information -->
+<h2>Student Information</h2>
+<table class="info-table">
+    <tr><td>Full Name</td><td><strong>{{ passport.student.name }}</strong></td></tr>
+    <tr><td>Student ID</td><td>{{ passport.student.student_id }}</td></tr>
+    <tr><td>Class</td><td>{{ passport.student.student_class }}</td></tr>
+    <tr><td>Gender</td><td>{{ passport.student.get_gender_display|default:passport.student.gender }}</td></tr>
+    <tr><td>Date of Birth</td><td>{{ passport.student.date_of_birth|default:"—" }}</td></tr>
+    <tr><td>Blood Type</td><td><strong>{{ passport.blood_type }}</strong></td></tr>
+    <tr><td>Parent / Guardian</td><td>{{ passport.student.parent_name|default:"—" }}</td></tr>
+    <tr><td>Parent Phone</td><td>{{ passport.student.parent_phone|default:"—" }}</td></tr>
+</table>
+
+<!-- Emergency Contact -->
+<h2>Emergency Medical Contact</h2>
+<table class="info-table">
+    <tr><td>Name</td><td>{{ passport.emergency_contact_name|default:"—" }}</td></tr>
+    <tr><td>Phone</td><td>{{ passport.emergency_contact_phone|default:"—" }}</td></tr>
+    <tr><td>Relationship</td><td>{{ passport.emergency_contact_relationship|default:"—" }}</td></tr>
+</table>
+{% if passport.general_notes %}
+<p><strong>General Notes:</strong> {{ passport.general_notes }}</p>
+{% endif %}
+
+<!-- Allergies -->
+<h2>Allergies ({{ allergies.count }})</h2>
+{% if allergies %}
+<table class="data">
+    <thead>
+        <tr><th>Type</th><th>Description</th><th>Severity</th><th>Reactions</th><th>Emergency Protocol</th></tr>
+    </thead>
+    <tbody>
+        {% for a in allergies %}
+        <tr>
+            <td>{{ a.get_allergy_type_display }}</td>
+            <td><strong>{{ a.description }}</strong></td>
+            <td>
+                {% if a.severity == "severe" %}SEVERE / ANAPHYLACTIC
+                {% elif a.severity == "moderate" %}Moderate
+                {% else %}Mild{% endif %}
+            </td>
+            <td>{{ a.reactions|default:"—" }}</td>
+            <td>{{ a.emergency_protocol|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="no-data">No allergies recorded.</p>
+{% endif %}
+
+<!-- Chronic Conditions -->
+<h2>Chronic Conditions ({{ conditions.count }})</h2>
+{% if conditions %}
+<table class="data">
+    <thead>
+        <tr><th>Condition</th><th>Management Plan</th><th>Current Medication</th><th>Doctor</th></tr>
+    </thead>
+    <tbody>
+        {% for c in conditions %}
+        <tr>
+            <td><strong>{{ c.get_condition_type_display }}</strong>{% if c.condition_name %}<br>{{ c.condition_name }}{% endif %}</td>
+            <td>{{ c.management_plan|default:"—" }}</td>
+            <td>{{ c.current_medication|default:"—" }}</td>
+            <td>{{ c.doctor_name|default:"—" }}{% if c.doctor_contact %}<br>{{ c.doctor_contact }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="no-data">No chronic conditions recorded.</p>
+{% endif %}
+
+<!-- Immunizations -->
+<h2>Immunization Records ({{ immunizations.count }})</h2>
+{% if immunizations %}
+<table class="data">
+    <thead>
+        <tr><th>Vaccine</th><th>Date Given</th><th>Next Due</th><th>Batch No.</th><th>Administered By</th></tr>
+    </thead>
+    <tbody>
+        {% for i in immunizations %}
+        <tr>
+            <td><strong>{{ i.vaccine_name }}</strong></td>
+            <td>{{ i.date_administered }}</td>
+            <td>{% if i.next_due_date %}{{ i.next_due_date }}{% if i.is_overdue %} ⚠ OVERDUE{% endif %}{% else %}—{% endif %}</td>
+            <td>{{ i.batch_number|default:"—" }}</td>
+            <td>{{ i.administered_by|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="no-data">No immunization records.</p>
+{% endif %}
+
+<!-- Growth Metrics -->
+<h2>Growth &amp; Development ({{ growth_metrics.count }} records)</h2>
+{% if growth_metrics %}
+<table class="data">
+    <thead>
+        <tr><th>Date</th><th>Height (cm)</th><th>Weight (kg)</th><th>BMI</th><th>Notes</th></tr>
+    </thead>
+    <tbody>
+        {% for g in growth_metrics %}
+        <tr>
+            <td>{{ g.date_recorded }}</td>
+            <td>{{ g.height_cm|default:"—" }}</td>
+            <td>{{ g.weight_kg|default:"—" }}</td>
+            <td>{{ g.bmi|default:"—" }}</td>
+            <td>{{ g.percentile_notes|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="no-data">No growth records.</p>
+{% endif %}
+
+<!-- Recent Clinic Visits -->
+<h2>Recent Clinic Visits ({{ visits.count }})</h2>
+{% if visits %}
+<table class="data">
+    <thead>
+        <tr><th>Date / Time</th><th>Symptoms</th><th>Urgency</th><th>Diagnosis</th><th>Treatment</th></tr>
+    </thead>
+    <tbody>
+        {% for v in visits %}
+        <tr>
+            <td>{{ v.visit_datetime|date:"d M Y H:i" }}</td>
+            <td>{{ v.symptoms }}</td>
+            <td>{{ v.get_urgency_display }}</td>
+            <td>{{ v.diagnosis|default:"—" }}</td>
+            <td>{{ v.treatment_given|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="no-data">No clinic visits recorded.</p>
+{% endif %}
+
+<!-- Current Prescriptions (from latest visit with prescriptions) -->
+{% if recent_prescriptions %}
+<h2>Recent Prescriptions</h2>
+<table class="data">
+    <thead>
+        <tr><th>Medication</th><th>Dosage</th><th>Frequency</th><th>Duration</th><th>Visit Date</th></tr>
+    </thead>
+    <tbody>
+        {% for p in recent_prescriptions %}
+        <tr>
+            <td><strong>{{ p.medication_name }}</strong></td>
+            <td>{{ p.dosage|default:"—" }}</td>
+            <td>{{ p.frequency|default:"—" }}</td>
+            <td>{% if p.duration_days %}{{ p.duration_days }} days{% else %}—{% endif %}</td>
+            <td>{{ p.visit.visit_datetime|date:"d M Y" }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
+<div class="footer">
+    This document is confidential and intended solely for the recipient. Generated by EduDataHub — {{ passport.school.name }}.
+    Passport last updated: {{ passport.updated_at|date:"d F Y H:i" }}.
+</div>
+
+</body>
+</html>

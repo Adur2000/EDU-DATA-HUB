@@ -1,0 +1,27 @@
+{% if subject_stats %}
+<div style="display:flex; flex-wrap:wrap; gap:20px; justify-content:space-between;">
+    <canvas id="barChart" style="flex:1; min-width:300px; max-height:300px;"></canvas>
+    <canvas id="pieChart" style="flex:1; min-width:300px; max-height:300px;"></canvas>
+</div>
+
+<script>
+const subjects = [{% for stat in subject_stats %}'{{ stat.subject__name }}'{% if not forloop.last %},{% endif %}{% endfor %}];
+const marks = [{% for stat in subject_stats %}{{ stat.avg_marks|floatformat:0 }}{% if not forloop.last %},{% endif %}{% endfor %}];
+
+if (subjects.length > 0) {
+    new Chart(document.getElementById("barChart"), {
+        type: 'bar',
+        data: { labels: subjects, datasets: [{ label: 'Average Marks', data: marks, backgroundColor: '#3b82f6' }] },
+        options: { responsive: true }
+    });
+
+    new Chart(document.getElementById("pieChart"), {
+        type: 'pie',
+        data: { labels: subjects, datasets: [{ data: marks, backgroundColor: ['#3b82f6','#22c55e','#f59e0b','#ef4444'] }] },
+        options: { responsive: true }
+    });
+}
+</script>
+{% else %}
+<p style="color:red;">No analytics available for this selection.</p>
+{% endif %}

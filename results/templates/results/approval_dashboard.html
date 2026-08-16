@@ -1,0 +1,639 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+body { background: #f0f2f5; }
+
+.ad-wrap {
+    max-width: 1500px;
+    margin: 24px auto;
+    padding: 0 16px 40px;
+}
+
+/* ── Page header ── */
+.ad-header {
+    background: linear-gradient(135deg, #1e3a5f, #185a9d);
+    color: #fff;
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.ad-header h2 { margin: 0; font-size: 18pt; }
+.kpi-strip { display: flex; gap: 16px; flex-wrap: wrap; }
+.kpi { background: rgba(255,255,255,.15); border-radius: 8px; padding: 6px 16px; text-align: center; }
+.kpi .n { font-size: 16pt; font-weight: 700; }
+.kpi .l { font-size: 8pt; opacity: .8; text-transform: uppercase; }
+
+/* ── Tabs ── */
+.tab-nav {
+    display: flex;
+    gap: 4px;
+    border-bottom: 2px solid #dee2e6;
+    margin-bottom: 18px;
+}
+.tab-btn {
+    padding: 9px 20px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-size: 10.5pt;
+    color: #555;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    border-radius: 6px 6px 0 0;
+    transition: all .2s;
+}
+.tab-btn:hover { background: #f0f2f5; color: #185a9d; }
+.tab-btn.active { color: #185a9d; border-bottom-color: #185a9d; font-weight: 700; background: #fff; }
+
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* ── Card ── */
+.card {
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.07);
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+/* ── Filter bar ── */
+.filter-bar {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    align-items: flex-end; margin-bottom: 4px;
+}
+.filter-bar input, .filter-bar select {
+    padding: 8px 10px; border: 1px solid #ccc;
+    border-radius: 6px; font-size: 10pt; min-width: 150px;
+}
+.filter-bar input:focus, .filter-bar select:focus { outline: none; border-color: #185a9d; }
+.btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 10pt; text-decoration: none; display: inline-block; white-space: nowrap; }
+.btn-primary { background: #185a9d; color: #fff; }
+.btn-primary:hover { background: #15487d; }
+.btn-secondary { background: #6c757d; color: #fff; }
+.btn-secondary:hover { background: #5a6268; color: #fff; }
+.btn-success { background: #22863a; color: #fff; }
+.btn-success:hover { background: #1a6b2e; color: #fff; }
+.btn-danger { background: #dc3545; color: #fff; }
+.btn-danger:hover { background: #b02a37; }
+.btn-warning { background: #e6a817; color: #fff; }
+.btn-warning:hover { background: #c9930f; }
+.btn-sm { padding: 4px 10px; font-size: 9pt; }
+
+/* ── Tables ── */
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 10pt; }
+th {
+    background: #1e3a5f; color: #fff;
+    padding: 11px 10px; white-space: nowrap; text-align: center;
+}
+td { padding: 9px 10px; border-bottom: 1px solid #e9ecef; text-align: center; vertical-align: middle; }
+tr:nth-child(even) td { background: #f8f9fa; }
+tr:hover td { background: #eef4fd; }
+
+/* Status badges */
+.badge { border-radius: 10px; padding: 3px 10px; font-size: 8.5pt; font-weight: 700; }
+.b-pending  { background: #fff3cd; color: #856404; border: 1px solid #ffc107; }
+.b-checked  { background: #cce5ff; color: #004085; border: 1px solid #b8daff; }
+.b-approved { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+.b-rejected { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+
+/* Progress bar (for summary tables) */
+.prog-wrap { background: #e9ecef; border-radius: 10px; height: 8px; min-width: 80px; }
+.prog-bar  { border-radius: 10px; height: 8px; }
+.prog-green { background: #22c55e; }
+.prog-blue  { background: #185a9d; }
+
+/* Expandable detail row */
+.detail-row { display: none; background: #f8f9fa; }
+.detail-row td { text-align: left; padding: 12px 20px; }
+.detail-grid { display: flex; gap: 20px; flex-wrap: wrap; font-size: 9.5pt; color: #444; }
+.detail-item strong { display: block; color: #888; font-size: 8.5pt; text-transform: uppercase; margin-bottom: 2px; }
+.toggle-btn { background: none; border: none; cursor: pointer; font-size: 10pt; color: #185a9d; }
+
+/* ── Pagination ── */
+.pagination {
+    display: flex; justify-content: center;
+    gap: 5px; margin-top: 16px; flex-wrap: wrap;
+}
+.pagination a, .pagination span {
+    padding: 6px 11px; border: 1px solid #dee2e6;
+    border-radius: 5px; text-decoration: none; font-size: 10pt; color: #185a9d;
+}
+.pagination .current { background: #185a9d; color: #fff; border-color: #185a9d; }
+.pagination a:hover { background: #e9ecef; }
+
+/* ── Reject modal ── */
+.modal-backdrop {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.5); z-index: 1000;
+    align-items: center; justify-content: center;
+}
+.modal-backdrop.open { display: flex; }
+.modal-box {
+    background: #fff; border-radius: 12px;
+    padding: 24px; width: 100%; max-width: 480px;
+    box-shadow: 0 8px 30px rgba(0,0,0,.25);
+}
+.modal-box h4 { margin: 0 0 14px; color: #dc3545; }
+.modal-box textarea {
+    width: 100%; padding: 10px; border: 1px solid #ccc;
+    border-radius: 6px; font-size: 10pt; resize: vertical;
+    min-height: 90px; box-sizing: border-box; margin-bottom: 14px;
+}
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+@media (max-width: 768px) {
+    td, th { padding: 7px 6px; font-size: 9pt; }
+    .filter-bar input, .filter-bar select { min-width: 130px; }
+    .kpi-strip { gap: 8px; }
+}
+</style>
+
+<div class="ad-wrap">
+
+    <!-- ── Header ── -->
+    <div class="ad-header">
+        <div>
+            <h2>📋 Results Approval Dashboard</h2>
+            <div style="opacity:.8; font-size:9.5pt; margin-top:4px;">
+                Review, approve or reject submitted exam results
+            </div>
+        </div>
+        <div class="kpi-strip">
+            <div class="kpi">
+                <div class="n">{{ total_count }}</div>
+                <div class="l">Total Records</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Django messages -->
+    {% for message in messages %}
+    <div style="padding:10px 16px; border-radius:8px; margin-bottom:12px; font-weight:600;
+        {% if message.tags == 'error' %}background:#f8d7da; color:#721c24; border:1px solid #f5c6cb;
+        {% elif message.tags == 'warning' %}background:#fff3cd; color:#856404; border:1px solid #ffc107;
+        {% else %}background:#d4edda; color:#155724; border:1px solid #c3e6cb;{% endif %}">
+        {{ message }}
+    </div>
+    {% endfor %}
+
+    <!-- ── Tabs ── -->
+    <div class="tab-nav">
+        <button class="tab-btn active" onclick="showTab('results', this)">
+            📄 Results List
+            <span style="background:#185a9d;color:#fff;border-radius:10px;padding:1px 8px;font-size:8pt;margin-left:6px;">
+                {{ total_count }}
+            </span>
+        </button>
+        <button class="tab-btn" onclick="showTab('class-summary', this)">📊 Class Summary</button>
+        <button class="tab-btn" onclick="showTab('subject-summary', this)">📚 Subject Summary</button>
+    </div>
+
+    <!-- ════════════════════════════════════════════════
+         TAB 1 — RESULTS LIST
+    ════════════════════════════════════════════════ -->
+    <div id="tab-results" class="tab-panel active">
+
+        <div class="card">
+            <!-- Filters -->
+            <form method="get" class="filter-bar" id="filterForm">
+                <select name="class_id">
+                    <option value="">All Classes</option>
+                    {% for c in classes %}
+                        <option value="{{ c.id }}" {% if c.id|stringformat:"s" == selected_class %}selected{% endif %}>
+                            {{ c.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+
+                <select name="stream_id">
+                    <option value="">All Streams</option>
+                    {% for st in streams %}
+                        <option value="{{ st.id }}" {% if st.id|stringformat:"s" == selected_stream %}selected{% endif %}>
+                            {{ st.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+
+                <select name="exam_id">
+                    <option value="">All Exams</option>
+                    {% for e in exams %}
+                        <option value="{{ e.id }}" {% if e.id|stringformat:"s" == selected_exam %}selected{% endif %}>
+                            {{ e.name }} {{ e.year }}{% if e.term %} &mdash; {{ e.term }}{% endif %}
+                        </option>
+                    {% endfor %}
+                </select>
+
+                <select name="subject_id">
+                    <option value="">All Subjects</option>
+                    {% for subj in subjects %}
+                        <option value="{{ subj.id }}" {% if subj.id|stringformat:"s" == selected_subject %}selected{% endif %}>
+                            {{ subj.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+
+                <select name="status">
+                    <option value="all"      {% if selected_status == "all"      %}selected{% endif %}>All Status</option>
+                    <option value="pending"  {% if selected_status == "pending"  %}selected{% endif %}>Pending</option>
+                    <option value="checked"  {% if selected_status == "checked"  %}selected{% endif %}>Checked</option>
+                    <option value="approved" {% if selected_status == "approved" %}selected{% endif %}>Approved</option>
+                    <option value="rejected" {% if selected_status == "rejected" %}selected{% endif %}>Rejected</option>
+                </select>
+
+                <button type="submit" class="btn btn-primary">🔍 Filter</button>
+                <a href="{% url 'approval_dashboard' %}" class="btn btn-secondary">✕ Clear</a>
+            </form>
+
+            <div style="font-size:9.5pt; color:#888; margin-bottom:10px;">
+                Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ total_count }} record{{ total_count|pluralize }}
+                &nbsp;·&nbsp; Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+            </div>
+
+            <!-- Main results table -->
+            <div class="tbl-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width:32px;"></th>
+                        <th>#</th>
+                        <th>Student</th>
+                        <th>Class</th>
+                        <th>Stream</th>
+                        <th>Subject</th>
+                        <th>Marks</th>
+                        <th>Exam</th>
+                        <th>Submitted By</th>
+                        <th>Status</th>
+                        <th>Approved By</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for a in approvals %}
+                    <!-- Main row -->
+                    <tr id="row-{{ a.id }}">
+                        <td>
+                            <button class="toggle-btn" onclick="toggleDetail({{ a.id }})" title="Show details">
+                                ▶
+                            </button>
+                        </td>
+                        <td>{{ page_obj.start_index|add:forloop.counter0 }}</td>
+                        <td style="text-align:left; font-weight:600;">
+                            {{ a.result.student.name }}
+                        </td>
+                        <td>{{ a.result.student.student_class.name|default:"—" }}</td>
+                        <td>
+                            {% if a.result.student.student_class.stream %}
+                                <span style="background:#e8f0fe;color:#1a56db;border-radius:10px;padding:2px 8px;font-size:9pt;font-weight:600;">
+                                    {{ a.result.student.student_class.stream.name }}
+                                </span>
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>{{ a.result.subject.name }}</td>
+                        <td><strong>{{ a.result.marks }}</strong></td>
+                        <td>{{ a.result.exam.name }} {{ a.result.exam.year }}</td>
+                        <td class="submitter" style="font-size:9pt;">
+                            {% if a.submitted_by %}
+                                {{ a.submitted_by.get_full_name|default:a.submitted_by.username }}
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>
+                            {% if a.status == "approved" %}
+                                <span class="badge b-approved">✅ Approved</span>
+                            {% elif a.status == "rejected" %}
+                                <span class="badge b-rejected">✖ Rejected</span>
+                            {% elif a.status == "checked" %}
+                                <span class="badge b-checked">👁 Checked</span>
+                            {% else %}
+                                <span class="badge b-pending">⏳ Pending</span>
+                            {% endif %}
+                        </td>
+                        <td style="font-size:9pt;">
+                            {% if a.approved_by %}
+                                {{ a.approved_by.get_full_name|default:a.approved_by.username }}
+                                {% if a.approved_at %}
+                                    <br><span style="color:#aaa;font-size:8pt;">{{ a.approved_at|date:"d M Y H:i" }}</span>
+                                {% endif %}
+                            {% else %}—{% endif %}
+                        </td>
+                        <td>
+                            {% if a.status != "approved" and a.status != "rejected" %}
+                                <!-- Approve -->
+                                <form method="post" action="{% url 'approve_result' a.id %}" style="display:inline;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="filter_qs" value="{{ filter_qs }}">
+                                    <button type="submit" class="btn btn-success btn-sm" title="Approve">✔ Approve</button>
+                                </form>
+                                <!-- Reject (opens modal) -->
+                                <button class="btn btn-danger btn-sm" style="margin-left:4px;"
+                                    onclick="openReject({{ a.id }}, '{{ filter_qs|escapejs }}')"
+                                    title="Reject with reason">✖ Reject</button>
+                            {% elif a.status == "rejected" %}
+                                <!-- Re-approve after rejection -->
+                                <form method="post" action="{% url 'approve_result' a.id %}" style="display:inline;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="filter_qs" value="{{ filter_qs }}">
+                                    <button type="submit" class="btn btn-warning btn-sm">↩ Re-approve</button>
+                                </form>
+                            {% else %}
+                                <span style="color:#aaa; font-size:9pt;">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+
+                    <!-- Expandable detail row -->
+                    <tr class="detail-row" id="detail-{{ a.id }}">
+                        <td colspan="13">
+                            <div class="detail-grid">
+                                <div class="detail-item">
+                                    <strong>Submitted</strong>
+                                    {{ a.created_at|date:"d M Y H:i" }}
+                                </div>
+                                <div class="detail-item">
+                                    <strong>Last Updated</strong>
+                                    {{ a.updated_at|date:"d M Y H:i" }}
+                                </div>
+                                {% if a.checked_by %}
+                                <div class="detail-item">
+                                    <strong>Checked By</strong>
+                                    {{ a.checked_by.get_full_name|default:a.checked_by.username }}
+                                </div>
+                                {% endif %}
+                                {% if a.approved_at %}
+                                <div class="detail-item">
+                                    <strong>Decision At</strong>
+                                    {{ a.approved_at|date:"d M Y H:i" }}
+                                </div>
+                                {% endif %}
+                                {% if a.remarks %}
+                                <div class="detail-item" style="flex:1;">
+                                    <strong>Remarks / Rejection Reason</strong>
+                                    <span style="color:#dc3545;">{{ a.remarks }}</span>
+                                </div>
+                                {% endif %}
+                                <div class="detail-item">
+                                    <strong>Exam Term</strong>
+                                    {{ a.result.exam.term|default:"—" }}
+                                </div>
+                                <div class="detail-item">
+                                    <strong>Exam Year</strong>
+                                    {{ a.result.exam.year }}
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="13" style="padding:30px; color:#888; text-align:center;">
+                            No approval records match your filters.
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+
+            <!-- Pagination -->
+            {% if page_obj.paginator.num_pages > 1 %}
+            <div class="pagination">
+                {% if page_obj.has_previous %}
+                    <a href="?{% if filter_qs %}{{ filter_qs }}&{% endif %}page=1">« First</a>
+                    <a href="?{% if filter_qs %}{{ filter_qs }}&{% endif %}page={{ page_obj.previous_page_number }}">‹ Prev</a>
+                {% endif %}
+                {% for num in page_obj.paginator.page_range %}
+                    {% if page_obj.number == num %}
+                        <span class="current">{{ num }}</span>
+                    {% elif num >= page_obj.number|add:"-3" and num <= page_obj.number|add:"3" %}
+                        <a href="?{% if filter_qs %}{{ filter_qs }}&{% endif %}page={{ num }}">{{ num }}</a>
+                    {% endif %}
+                {% endfor %}
+                {% if page_obj.has_next %}
+                    <a href="?{% if filter_qs %}{{ filter_qs }}&{% endif %}page={{ page_obj.next_page_number }}">Next ›</a>
+                    <a href="?{% if filter_qs %}{{ filter_qs }}&{% endif %}page={{ page_obj.paginator.num_pages }}">Last »</a>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════
+         TAB 2 — CLASS SUMMARY
+    ════════════════════════════════════════════════ -->
+    <div id="tab-class-summary" class="tab-panel">
+        <div class="card">
+            <h3 style="margin:0 0 16px; color:#1e3a5f;">📊 Class Submission Summary</h3>
+            <div class="tbl-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Class</th>
+                        <th>Stream</th>
+                        <th>Total Students</th>
+                        <th>Submitted</th>
+                        <th>Not Submitted</th>
+                        <th>Approved</th>
+                        <th>Pending</th>
+                        <th>Rejected</th>
+                        <th>Progress</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for c in class_summary %}
+                    <tr>
+                        <td style="font-weight:700; text-align:left;">{{ c.name }}</td>
+                        <td>
+                            {% if c.stream %}
+                                <span style="background:#e8f0fe;color:#1a56db;border-radius:10px;padding:2px 8px;font-size:9pt;font-weight:600;">
+                                    {{ c.stream.name }}
+                                </span>
+                            {% else %}<span style="color:#bbb;">—</span>{% endif %}
+                        </td>
+                        <td>{{ c.total_students }}</td>
+                        <td>{{ c.submitted_results }}</td>
+                        <td>
+                            {% if c.not_submitted > 0 %}
+                                <span style="color:#dc3545; font-weight:700;">{{ c.not_submitted }}</span>
+                            {% else %}
+                                <span style="color:#22c55e;">0</span>
+                            {% endif %}
+                        </td>
+                        <td><span class="badge b-approved">{{ c.approved_results }}</span></td>
+                        <td><span class="badge b-pending">{{ c.pending_results }}</span></td>
+                        <td><span class="badge b-rejected">{{ c.rejected_results }}</span></td>
+                        <td style="min-width:100px;">
+                            {% if c.submitted_results > 0 %}
+                                {% widthratio c.approved_results c.submitted_results 100 as pct %}
+                                <div class="prog-wrap">
+                                    <div class="prog-bar prog-green" style="width:{{ pct }}%;"></div>
+                                </div>
+                                <div style="font-size:8pt; color:#555; margin-top:2px;">{{ pct }}% approved</div>
+                            {% else %}
+                                <span style="color:#bbb; font-size:9pt;">No submissions</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <form method="post" action="{% url 'approve_all_class' c.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-success btn-sm"
+                                    onclick="return confirm('Approve all pending results for {{ c.name }}?')">
+                                    ✔ Approve All
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="10" style="padding:24px; color:#888; text-align:center;">
+                            No class data available.
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════
+         TAB 3 — SUBJECT SUMMARY
+    ════════════════════════════════════════════════ -->
+    <div id="tab-subject-summary" class="tab-panel">
+        <div class="card">
+            <h3 style="margin:0 0 16px; color:#1e3a5f;">📚 Subject Submission Summary</h3>
+            <div class="tbl-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Subject</th>
+                        <th>Submitted</th>
+                        <th>Approved</th>
+                        <th>Pending</th>
+                        <th>Rejected</th>
+                        <th>Approval Rate</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for subj in subject_summary %}
+                    <tr>
+                        <td style="font-weight:700; text-align:left;">{{ subj.name }}</td>
+                        <td>{{ subj.total_submitted }}</td>
+                        <td><span class="badge b-approved">{{ subj.total_approved }}</span></td>
+                        <td><span class="badge b-pending">{{ subj.total_pending }}</span></td>
+                        <td><span class="badge b-rejected">{{ subj.total_rejected }}</span></td>
+                        <td style="min-width:120px;">
+                            {% if subj.total_submitted > 0 %}
+                                {% widthratio subj.total_approved subj.total_submitted 100 as spct %}
+                                <div class="prog-wrap">
+                                    <div class="prog-bar prog-blue" style="width:{{ spct }}%;"></div>
+                                </div>
+                                <div style="font-size:8pt; color:#555; margin-top:2px;">{{ spct }}%</div>
+                            {% else %}
+                                <span style="color:#bbb; font-size:9pt;">—</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if subj.total_submitted == 0 %}
+                                <span class="badge" style="background:#f0f2f5;color:#888;border:1px solid #ddd;">No Data</span>
+                            {% elif subj.total_pending > 0 %}
+                                <span class="badge b-pending">Has Pending</span>
+                            {% elif subj.total_rejected > 0 %}
+                                <span class="badge b-rejected">Has Rejected</span>
+                            {% else %}
+                                <span class="badge b-approved">All Approved</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="7" style="padding:24px; color:#888; text-align:center;">
+                            No subject data available.
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Back -->
+    <a href="{% url 'school_admin_dashboard' %}" class="btn btn-secondary">
+        ← Back to Dashboard
+    </a>
+
+</div>
+
+<!-- ════════════════════════════════════════════════
+     REJECT MODAL
+════════════════════════════════════════════════ -->
+<div class="modal-backdrop" id="rejectModal">
+    <div class="modal-box">
+        <h4>✖ Reject Result</h4>
+        <p style="color:#555; font-size:10pt; margin-bottom:12px;">
+            Please provide a reason for rejection. This will be visible in the record's history.
+        </p>
+        <form method="post" id="rejectForm">
+            {% csrf_token %}
+            <input type="hidden" name="filter_qs" id="rejectFilterQs">
+            <textarea name="remarks" id="rejectRemarks"
+                placeholder="Enter rejection reason…" required></textarea>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary"
+                    onclick="closeReject()">Cancel</button>
+                <button type="submit" class="btn btn-danger">✖ Confirm Reject</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// ── Tab switching ──
+function showTab(name, btn) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    btn.classList.add('active');
+}
+
+// ── Expandable rows ──
+function toggleDetail(id) {
+    const row = document.getElementById('detail-' + id);
+    const btn = document.querySelector('#row-' + id + ' .toggle-btn');
+    if (row.style.display === 'table-row') {
+        row.style.display = 'none';
+        btn.textContent = '▶';
+    } else {
+        row.style.display = 'table-row';
+        btn.textContent = '▼';
+    }
+}
+
+// ── Reject modal ──
+function openReject(pk, filterQs) {
+    const modal = document.getElementById('rejectModal');
+    const form  = document.getElementById('rejectForm');
+    form.action = '/results/reject/' + pk + '/';
+    document.getElementById('rejectFilterQs').value = filterQs;
+    document.getElementById('rejectRemarks').value  = '';
+    modal.classList.add('open');
+}
+function closeReject() {
+    document.getElementById('rejectModal').classList.remove('open');
+}
+// Close on backdrop click
+document.getElementById('rejectModal').addEventListener('click', function(e) {
+    if (e.target === this) closeReject();
+});
+</script>
+
+{% endblock %}

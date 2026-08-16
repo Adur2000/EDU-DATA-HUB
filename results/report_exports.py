@@ -11,6 +11,7 @@ import datetime
 import os
 
 from django.conf import settings
+from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponse
 from django.template.loader import render_to_string
 from openpyxl import Workbook
@@ -25,7 +26,6 @@ except Exception:  # pragma: no cover
 from .models import Attendance, Exam, Result, Student, TeacherAttendance
 from .utils.performance import POINTS_MAP, performance_level
 from .utils.school import get_school
-from .utils.storage import resolve_local_path, media_url_to_local_path
 
 # ---------------------------------------------------------------------------
 # Report registry — add a new report here and it appears in the dropdown.
@@ -265,12 +265,10 @@ def _excel_response(title, headers, rows, filename, school=None, subtitle=""):
             mid_col = max(2, (n_cols // 2) - 1)
             # Row 1: school logo (top centre)
             if XLImage is not None and getattr(school, "logo", None):
-                with resolve_local_path(school.logo) as logo_path:
-                    if logo_path and os.path.exists(logo_path):
-                        img = XLImage(logo_path)
-                        img.width = 52
-                        img.height = 52
-                        ws.add_image(img, f"{chr(64 + mid_col)}1")
+                img = XLImage(school.logo.path)
+                img.width = 52
+                img.height = 52
+                ws.add_image(img, f"{chr(64 + mid_col)}1")
             ws.row_dimensions[1].height = 56
             # Row 2: school name
             ws.merge_cells(f"A2:{last_col}2")
@@ -321,7 +319,9 @@ def _excel_response(title, headers, rows, filename, school=None, subtitle=""):
 def _link_callback(uri, rel):
     """Resolve /media/... URLs to real file paths so xhtml2pdf can embed the
     school logo in generated PDFs."""
-    return media_url_to_local_path(uri)
+    if uri.startswith(settings.MEDIA_URL):
+        return os.path.join(settings.MEDIA_ROOT, uri[len(settings.MEDIA_URL):])
+    return uri
 
 
 def _pdf_response(request, title, headers, rows, filename, school=None, subtitle=""):
@@ -348,6 +348,7 @@ def _pdf_response(request, title, headers, rows, filename, school=None, subtitle
 # ---------------------------------------------------------------------------
 # Dispatcher view — /reports/export/<key>/<excel|pdf>/
 # ---------------------------------------------------------------------------
+@login_required
 def report_export(request, report_key, fmt):
     if report_key not in _COLLECTORS:
         raise Http404("Unknown report")

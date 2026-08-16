@@ -1,0 +1,45 @@
+{% extends "library/base_library.html" %}
+
+{% block library_content %}
+<div class="library-card">
+  <h2>🗂️ Reports &amp; exports</h2>
+  <form method="get" class="library-search" style="grid-template-columns:auto auto auto auto;align-items:end">
+    <label style="font-size:.78rem;font-weight:700;color:#4b5563">From<input type="date" name="from" value="{{ from_date }}"></label>
+    <label style="font-size:.78rem;font-weight:700;color:#4b5563">To<input type="date" name="to" value="{{ to_date }}"></label>
+    <button class="library-btn secondary">Apply filter</button>
+    <a class="library-btn success" href="{% url 'module_library:borrowings_excel' %}?from={{ from_date }}&to={{ to_date }}">⬇️ Excel (borrowings)</a>
+  </form>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+    <a class="library-btn danger" href="{% url 'module_library:overdue_pdf' %}">⬇️ PDF — overdue report</a>
+    <a class="library-btn danger" href="{% url 'module_library:annual_pdf' %}">⬇️ PDF — annual report</a>
+  </div>
+</div>
+
+<div class="library-kpis">
+  <div class="library-kpi"><strong>{{ summary.total }}</strong><span>Loans in range</span></div>
+  <div class="library-kpi yellow"><strong>{{ summary.active }}</strong><span>Still active</span></div>
+  <div class="library-kpi green"><strong>{{ summary.returned }}</strong><span>Returned</span></div>
+  <div class="library-kpi red"><strong>{{ summary.lost }}</strong><span>Lost</span></div>
+  <div class="library-kpi red"><strong>{{ school.name|default:"All schools" }}</strong><span>Library fines total · {{ summary.fines|floatformat:2 }}</span></div>
+</div>
+
+<div class="library-card">
+  <h2>📋 Borrowings (latest 300 in range)</h2>
+  <div style="overflow:auto"><table class="library-table">
+    <thead><tr><th>Book</th><th>Borrower</th><th>Type</th><th>Borrowed</th><th>Due</th><th>Returned</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for loan in loans %}
+      <tr>
+        <td>{{ loan.copy.book.title }} <small class="book-meta">({{ loan.copy.barcode }})</small></td>
+        <td>{{ loan.borrower_display }}</td>
+        <td>{{ loan.get_loan_type_display }}</td>
+        <td>{{ loan.borrowed_at|date:"d M Y" }}</td>
+        <td>{{ loan.due_date|date:"d M Y"|default:"—" }}</td>
+        <td>{{ loan.returned_at|date:"d M Y"|default:"—" }}</td>
+        <td><span class="status {% if loan.status == 'returned' %}available{% elif loan.status == 'lost' %}lost{% else %}borrowed{% endif %}">{{ loan.get_status_display }}</span></td>
+      </tr>
+    {% empty %}<tr><td colspan="7" style="text-align:center;padding:24px">No loans in the selected range.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

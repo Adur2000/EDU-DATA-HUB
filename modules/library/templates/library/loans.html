@@ -1,0 +1,60 @@
+{% extends "library/base_library.html" %}
+
+{% block library_actions %}
+  <a class="library-btn primary" href="{% url 'module_library:checkout' %}">🔄 New checkout</a>
+  <a class="library-btn secondary" href="{% url 'module_library:returns' %}">↩️ Returns</a>
+{% endblock %}
+
+{% block library_content %}
+<div class="tabs">
+  <a class="tab {% if tab == 'active' %}active{% endif %}" href="?tab=active">Active</a>
+  <a class="tab {% if tab == 'overdue' %}active{% endif %}" href="?tab=overdue">Overdue</a>
+  <a class="tab {% if tab == 'history' %}active{% endif %}" href="?tab=history">History</a>
+  <a class="tab {% if tab == 'all' %}active{% endif %}" href="?tab=all">All</a>
+</div>
+
+<div class="library-card">
+  <h2>📋 Loans</h2>
+  <div style="overflow:auto">
+    <table class="library-table">
+      <thead><tr><th>Book / copy</th><th>Borrower</th><th>Type</th><th>Borrowed</th><th>Due</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for loan in loans %}
+        <tr>
+          <td><a href="{% url 'module_library:book_detail' loan.copy.book.id %}" style="text-decoration:none;color:inherit"><strong>{{ loan.copy.book.title }}</strong></a><div class="book-meta">{{ loan.copy.barcode }} · {{ loan.copy.section }}{% if loan.copy.shelf %}/{{ loan.copy.shelf }}{% endif %}</div></td>
+          <td>{{ loan.borrower_display }}</td>
+          <td><span class="pill">{{ loan.get_loan_type_display }}</span></td>
+          <td>{{ loan.borrowed_at|date:"d M Y" }}</td>
+          <td>
+            {% if loan.is_overdue %}<span class="status overdue">Overdue {{ loan.days_overdue }}d</span>
+            {% else %}{{ loan.due_date|date:"d M Y"|default:"—" }}{% endif %}
+            {% if loan.renewal_count %}<div class="book-meta">renewed ×{{ loan.renewal_count }}</div>{% endif %}
+          </td>
+          <td>
+            {% if loan.status == "borrowed" %}<span class="status borrowed">Borrowed</span>
+            {% elif loan.status == "lost" %}<span class="status lost">Lost</span>
+            {% else %}<span class="status available">Returned</span>{% endif %}
+          </td>
+          <td>
+            {% if loan.status == "borrowed" %}
+              <div style="display:flex;gap:4px;flex-wrap:wrap">
+                <form method="post" action="{% url 'module_library:return_loan' loan.id %}">{% csrf_token %}<button class="library-btn success" style="padding:5px 9px;font-size:.74rem">Return</button></form>
+                <form method="post" action="{% url 'module_library:renew_loan' loan.id %}">{% csrf_token %}<button class="library-btn secondary" style="padding:5px 9px;font-size:.74rem" {% if loan.renewal_count >= max_renewals or loan.is_overdue %}disabled title="Renewals exhausted or overdue"{% endif %}>Renew ({{ loan.renewal_count }}/{{ max_renewals }})</button></form>
+                <form method="post" action="{% url 'module_library:mark_lost' loan.id %}" onsubmit="return confirm('Mark this copy as lost and record a replacement fine?')">{% csrf_token %}<input type="hidden" name="replacement_cost" value=""><button class="library-btn danger" style="padding:5px 9px;font-size:.74rem">Lost</button></form>
+              </div>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="7" style="text-align:center;padding:24px">No loans in this view.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page_obj.has_other_pages %}
+  <div style="display:flex;gap:6px;justify-content:center;margin-top:14px">
+    {% if page_obj.has_previous %}<a class="library-btn ghost" href="?tab={{ tab }}&page={{ page_obj.previous_page_number }}">← Prev</a>{% endif %}
+    <span class="pill">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a class="library-btn ghost" href="?tab={{ tab }}&page={{ page_obj.next_page_number }}">Next →</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

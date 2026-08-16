@@ -1,0 +1,44 @@
+MODULE 1: Advanced School ERP (Operations & Inventory)
+I want to build Module 1: Advanced School ERP (Operations & Inventory Management). Please implement:
+1. Asset Management System
+- Create database tables: assets, asset_assignments, maintenance_schedules
+- Each asset should have: unique ID, name, category (laptop/desk/projector/vehicle/furniture), serial number, purchase date, purchase cost, current value, location, status (available/assigned/under_maintenance/retired)
+- Asset assignment feature: assign to staff/classroom with date assigned and expected return date
+- Maintenance scheduling: set maintenance intervals, send email alerts 7 days before due
+- Depreciation tracking: calculate straight-line depreciation annually
+- QR code generation: generate scannable codes for each asset for quick lookup
+- Dashboard widgets: total assets, assigned assets, maintenance due, total value
+
+2. Store/Inventory Management
+- Tables: inventory_items, inventory_transactions, stock_alerts, suppliers
+- Categories: kitchen (food items), bookstore (uniforms/books), lab equipment, office supplies
+- Each item: name, SKU, category, quantity, reorder_level, unit_price, supplier, expiry_date (for food)
+- Transaction system: purchase orders, receiving, issuing (with quantity and purpose)
+- Automated low-stock alerts: send notifications when quantity falls below reorder_level
+- Reports: daily consumption, monthly usage trends, stock valuation
+- Barcode scanning: support for barcode/QR code scanning for quick check-in/out
+- Recipe management for kitchen: track ingredients needed for each meal and auto-calculate required quantities
+
+3. Staff HR & Payroll
+- Tables: staff, contracts, leave_requests, payroll_records, deductions
+- Staff fields: employee_id, name, role (teacher/admin/support), department, contact, emergency_contact, bank_details, KRA_PIN, NHIF, NSSF numbers
+- Contract management: start_date, end_date, contract_type (permanent/temporary/contract), probation period, salary scale
+- Leave management: annual leave, sick leave, study leave, compassionate leave
+  - Leave balance tracking, approval workflow (staff → HOD → Principal)
+  - Auto-calculate leave days and send expiration alerts
+- Payroll automation:
+  - Input basic salary, allowances (house, transport, medical)
+  - Calculate deductions (NHIF, NSSF, PAYE, SACCO loans)
+  - Generate payslips (PDF) with breakdown
+  - Bulk email payslips to staff
+  - P9 form generation at year-end
+  - Integration with bank for payroll processing (generate bank files)
+- Staff performance evaluation: store performance reviews with rating and comments
+- Exit management: resignation/termination workflow, exit interview, clearance process
+
+4. Dashboard & Analytics for Module 1
+- Real-time dashboard showing: total assets value, inventory turnover, staff count, pending leave requests
+- Charts: asset value over time, inventory consumption patterns, payroll trend
+- Export reports to Excel/PDF
+
+Please implement this with proper authentication (Admin, Store Manager, HR, Staff) with appropriate permissions. Use the existing tech stack and follow best practices for code organization, error handling, and create necessary API endpoints and UI components.

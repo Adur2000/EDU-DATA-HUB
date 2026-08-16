@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+body{
+    background: linear-gradient(135deg,#43cea2,#185a9d);
+    min-height:100vh;
+}
+
+.profile-card{
+    max-width:700px;
+    margin:auto;
+    margin-top:40px;
+    background:white;
+    border-radius:20px;
+    padding:30px;
+    box-shadow:0 10px 25px rgba(0,0,0,0.2);
+}
+
+.profile-header{
+    text-align:center;
+    margin-bottom:25px;
+}
+
+.profile-avatar{
+    width:90px;
+    height:90px;
+    border-radius:50%;
+    background:#185a9d;
+    color:white;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:35px;
+    margin:auto;
+    margin-bottom:10px;
+}
+
+.profile-header h2{
+    color:#185a9d;
+    margin-bottom:5px;
+}
+
+.profile-header p{
+    color:gray;
+}
+
+.info{
+    display:flex;
+    justify-content:space-between;
+    padding:12px 0;
+    border-bottom:1px solid #eee;
+}
+
+.label{
+    font-weight:bold;
+    color:#333;
+}
+
+.value{
+    color:#185a9d;
+    font-weight:500;
+}
+
+.gender-badge{
+    padding:4px 10px;
+    border-radius:20px;
+    color:white;
+    font-size:12px;
+    font-weight:bold;
+}
+
+.male{
+    background:#2563eb;
+}
+
+.female{
+    background:#ec4899;
+}
+
+.prefect{
+    background:#10b981;
+    color:white;
+    padding:4px 10px;
+    border-radius:20px;
+    font-size:12px;
+}
+
+.normal{
+    background:#6b7280;
+    color:white;
+    padding:4px 10px;
+    border-radius:20px;
+    font-size:12px;
+}
+
+.action-buttons{
+    text-align:center;
+    margin-top:25px;
+}
+
+.back-btn{
+    background:#185a9d;
+    color:white;
+    padding:10px 15px;
+    border-radius:8px;
+    text-decoration:none;
+    margin-right:10px;
+}
+
+.edit-btn{
+    background:#f59e0b;
+    color:white;
+    padding:10px 15px;
+    border-radius:8px;
+    text-decoration:none;
+}
+</style>
+
+<div class="profile-card">
+
+    <div class="profile-header">
+
+        <div class="profile-avatar">
+            👨‍🎓
+        </div>
+
+        <h2>{{ student.name }}</h2>
+
+        <p>Student Profile Information</p>
+
+    </div>
+
+    {% with hp=student.health_passport %}
+    {% if hp %}
+        {% if hp.has_severe_allergy %}
+        <div style="background:#f8d7da;border:2px solid #dc3545;border-radius:8px;padding:10px 14px;margin:10px 0;color:#721c24;font-weight:700;font-size:.88rem;">
+            🚨 SEVERE ALLERGY ALERT — Review health passport before any medication or treatment.
+            {% for a in hp.allergies.all %}{% if a.severity == "severe" %} &nbsp;|&nbsp; {{ a.description }}{% endif %}{% endfor %}
+        </div>
+        {% endif %}
+        {% with conditions=hp.chronic_conditions.all %}
+        {% if conditions %}
+        <div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:8px 14px;margin:8px 0;color:#856404;font-size:.85rem;font-weight:600;">
+            🏥 Chronic Conditions:
+            {% for c in conditions %}{{ c.get_condition_type_display }}{% if not forloop.last %}, {% endif %}{% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+    {% endif %}
+    {% endwith %}
+
+    <div class="info">
+        <span class="label">🆔 Student ID</span>
+        <span class="value">{{ student.student_id }}</span>
+    </div>
+
+    <div class="info">
+        <span class="label">👤 Full Name</span>
+        <span class="value">{{ student.name }}</span>
+    </div>
+
+    <div class="info">
+        <span class="label">⚧ Gender</span>
+
+        <span class="value">
+            {% if student.gender == "Male" %}
+                <span class="gender-badge male">Male</span>
+            {% elif student.gender == "Female" %}
+                <span class="gender-badge female">Female</span>
+            {% else %}
+                -
+            {% endif %}
+        </span>
+    </div>
+
+    <div class="info">
+        <span class="label">🏫 Class</span>
+
+        <span class="value">
+            {% if student.student_class %}
+                {{ student.student_class.name }}
+            {% else %}
+                -
+            {% endif %}
+        </span>
+    </div>
+
+    <div class="info">
+        <span class="label">📘 Stream</span>
+
+        <span class="value">
+            {% if student.student_class.stream %}
+                {{ student.student_class.stream.name }}
+            {% else %}
+                -
+            {% endif %}
+        </span>
+    </div>
+
+    <div class="info">
+        <span class="label">🎂 Date of Birth</span>
+        <span class="value">
+            {{ student.date_of_birth|date:"M d, Y" }}
+        </span>
+    </div>
+
+    <div class="info">
+        <span class="label">👨 Parent / Guardian</span>
+        <span class="value">
+            {{ student.parent_name|default:"-" }}
+        </span>
+    </div>
+
+    <div class="info">
+        <span class="label">📞 Parent Phone</span>
+        <span class="value">
+            {{ student.parent_phone|default:"-" }}
+        </span>
+    </div>
+
+    <div class="info">
+        <span class="label">⭐ Class Status</span>
+
+        <span class="value">
+
+            {% if student.prefect_of_class %}
+                <span class="prefect">Prefect</span>
+            {% else %}
+                <span class="normal">Student</span>
+            {% endif %}
+
+        </span>
+    </div>
+
+    <div class="info">
+        <span class="label">📅 Date Joined</span>
+        <span class="value">
+            {{ student.date_joined|date:"M d, Y" }}
+        </span>
+    </div>
+
+    <div class="info">
+        <span class="label">🏫 School</span>
+        <span class="value">
+            {{ student.school.name }}
+        </span>
+    </div>
+
+    <div class="action-buttons">
+
+        <a href="{% url 'student_list' %}" class="back-btn">
+            ← Back to Students
+        </a>
+
+        <a href="{% url 'edit_student' student.id %}" class="edit-btn">
+            ✏ Edit Student
+        </a>
+
+        {% if student.health_passport %}
+        <a href="{% url 'module_health:passport_detail' student.health_passport.pk %}"
+           style="display:inline-block;padding:9px 18px;background:#2575fc;color:#fff;border-radius:6px;text-decoration:none;font-weight:700;font-size:.85rem;">
+            🏥 View Health Passport
+        </a>
+        <a href="{% url 'module_health:passport_pdf' student.health_passport.pk %}"
+           style="display:inline-block;padding:9px 18px;background:#28a745;color:#fff;border-radius:6px;text-decoration:none;font-weight:700;font-size:.85rem;">
+            📄 Download Health PDF
+        </a>
+        {% else %}
+        <form method="post" action="{% url 'module_health:passport_create' student.pk %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit"
+                    style="padding:9px 18px;background:#6c757d;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:700;font-size:.85rem;">
+                ➕ Create Health Passport
+            </button>
+        </form>
+        {% endif %}
+
+    </div>
+
+</div>
+
+{% endblock %}

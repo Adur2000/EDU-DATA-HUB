@@ -1,0 +1,484 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+.receipt-wrapper{
+    max-width:860px;
+    margin:24px auto;
+    background:#fff;
+    border:1px solid #e2e8f0;
+    border-radius:14px;
+    overflow:hidden;
+    box-shadow:0 14px 40px rgba(15,23,42,.12);
+    font-family:Arial, Helvetica, sans-serif;
+    color:#1e293b;
+    position:relative;
+}
+
+/* ================= HEADER ================= */
+.receipt-top{
+    display:table;
+    width:100%;
+    padding:22px 26px 18px;
+    border-bottom:3px solid #163a5f;
+}
+.receipt-top-left{
+    display:table-cell;
+    vertical-align:top;
+    width:60%;
+}
+.school-brand{
+    display:table;
+}
+.brand-logo{
+    display:table-cell;
+    vertical-align:middle;
+    width:72px;
+}
+.brand-logo img{
+    width:66px;
+    height:66px;
+    object-fit:contain;
+    border-radius:8px;
+}
+.brand-logo .crest-fallback{
+    width:64px;
+    height:64px;
+    border-radius:50%;
+    background:linear-gradient(135deg,#163a5f,#2a5298);
+    color:#fff;
+    font-size:22px;
+    font-weight:bold;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+}
+.brand-text{
+    display:table-cell;
+    vertical-align:middle;
+    padding-left:12px;
+}
+.brand-text .school-name{
+    margin:0;
+    font-size:21px;
+    font-weight:bold;
+    color:#163a5f;
+    letter-spacing:.3px;
+}
+.brand-text .contact-line{
+    font-size:11.5px;
+    color:#475569;
+    margin:2px 0;
+}
+.receipt-top-right{
+    display:table-cell;
+    vertical-align:top;
+    text-align:right;
+}
+.receipt-banner{
+    display:inline-block;
+    background:#163a5f;
+    color:#fff;
+    font-size:15px;
+    font-weight:bold;
+    letter-spacing:1px;
+    padding:9px 18px;
+    border-radius:9px;
+    margin-bottom:10px;
+}
+.receipt-meta{
+    font-size:12px;
+    text-align:right;
+    line-height:1.7;
+}
+.receipt-meta b{ color:#334155; }
+.receipt-meta .rcp-no{ color:#dc2626; font-weight:bold; font-size:12.5px; }
+
+/* ================= SECTION TABS ================= */
+.sec-tab{
+    display:inline-block;
+    background:#163a5f;
+    color:#fff;
+    font-size:12px;
+    font-weight:bold;
+    letter-spacing:.8px;
+    padding:7px 16px;
+    border-radius:9px 9px 0 0;
+    margin:26px 0 0 26px;
+}
+.sec-box{
+    margin:0 26px;
+    border:1.5px solid #bfd3ea;
+    border-top:none;
+    border-radius:0 0 10px 10px;
+    padding:16px 18px;
+}
+.info-grid{
+    display:table;
+    width:100%;
+}
+.info-col{
+    display:table-cell;
+    vertical-align:top;
+    width:50%;
+    padding-right:16px;
+}
+.avatar{
+    width:64px;
+    height:64px;
+    border-radius:50%;
+    background:#e8eef8;
+    color:#163a5f;
+    font-size:24px;
+    font-weight:bold;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    float:left;
+    margin-right:14px;
+    border:2px solid #bfd3ea;
+}
+.info-line{
+    font-size:13px;
+    margin:3px 0;
+    color:#334155;
+}
+.info-line b{ color:#1e293b; }
+
+/* ================= PAYMENT TABLE ================= */
+.pay-wrap{
+    position:relative;
+}
+.pay-watermark{
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%) rotate(-24deg);
+    font-size:42px;
+    font-weight:bold;
+    color:rgba(22,58,95,.06);
+    white-space:nowrap;
+    letter-spacing:3px;
+    pointer-events:none;
+}
+.pay-table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:12.5px;
+}
+.pay-table th{
+    background:#e8eef8;
+    color:#163a5f;
+    text-align:left;
+    padding:9px 12px;
+    font-size:11.5px;
+    text-transform:uppercase;
+    letter-spacing:.5px;
+    border:1px solid #c7d6ea;
+}
+.pay-table td{
+    padding:8px 12px;
+    border:1px solid #e2e8f0;
+}
+.pay-table .amt{ text-align:right; }
+.pay-table .sub-row td{
+    font-weight:bold;
+    background:#f8fafc;
+}
+.pay-table .grand-row td{
+    font-weight:bold;
+    color:#163a5f;
+    background:#e8eef8;
+    font-size:13.5px;
+}
+.pay-table .disc-row td{ color:#475569; }
+
+/* ================= STAMP + WORDS ================= */
+.words-stamp{
+    display:table;
+    width:100%;
+    padding:24px 26px;
+}
+.words-col{
+    display:table-cell;
+    vertical-align:middle;
+    width:60%;
+}
+.words-col .words-label{
+    font-weight:bold;
+    font-size:13px;
+    color:#1e293b;
+}
+.words-col .words-value{
+    font-size:13px;
+    font-style:italic;
+    color:#334155;
+    margin-top:4px;
+}
+.stamp-col{
+    display:table-cell;
+    vertical-align:middle;
+    text-align:right;
+}
+.stamp-circle{
+    display:inline-block;
+    width:150px;
+    height:150px;
+    border-radius:50%;
+    border:4px solid #16a34a;
+    color:#16a34a;
+    font-weight:bold;
+    text-align:center;
+    line-height:1.25;
+    padding-top:56px;
+    box-sizing:border-box;
+    font-size:15px;
+    letter-spacing:1px;
+    background:rgba(22,163,74,.04);
+}
+.stamp-circle.partial{
+    border-color:#d97706;
+    color:#d97706;
+    background:rgba(217,119,6,.05);
+    padding-top:50px;
+    font-size:14px;
+}
+
+/* ================= SIGNATURES ================= */
+.sign-row{
+    display:table;
+    width:100%;
+    padding:6px 26px 28px;
+}
+.sign-col{
+    display:table-cell;
+    vertical-align:bottom;
+    width:50%;
+    text-align:center;
+}
+.sign-line{
+    border-top:1.5px dashed #94a3b8;
+    width:70%;
+    margin:26px auto 6px;
+    padding-top:6px;
+}
+.sign-name{ font-size:13px; font-weight:bold; color:#1e293b; }
+.sign-title{ font-size:11.5px; color:#64748b; }
+.sign-logo img{ width:52px; height:52px; object-fit:contain; }
+
+/* ================= FOOTER ================= */
+.receipt-footer{
+    background:#163a5f;
+    color:#fff;
+    text-align:center;
+    padding:16px 22px;
+    font-size:11.5px;
+}
+.receipt-footer .mission{ font-weight:bold; margin-bottom:4px; }
+.receipt-footer .note{ opacity:.85; font-size:10.5px; }
+
+/* ================= DOWNLOAD DIALOG ================= */
+.dl-overlay{
+    display:none;
+    position:fixed;
+    inset:0;
+    background:rgba(15,23,42,.55);
+    z-index:9999;
+    align-items:center;
+    justify-content:center;
+    padding:16px;
+}
+.dl-overlay.open{ display:flex; }
+.dl-box{
+    background:#fff;
+    border-radius:16px;
+    max-width:420px;
+    width:100%;
+    padding:2rem 1.75rem;
+    text-align:center;
+    box-shadow:0 20px 60px rgba(0,0,0,.35);
+    animation:pop .25s ease;
+}
+@keyframes pop{
+    from{ transform:scale(.92); opacity:0; }
+    to{ transform:scale(1); opacity:1; }
+}
+.dl-box .dl-icon{ font-size:2.6rem; }
+.dl-box h3{ margin:.5rem 0 .3rem; color:#163a5f; }
+.dl-box p{ color:#64748b; font-size:.92rem; margin:0 0 1.2rem; }
+.dl-btn{
+    display:block;
+    width:100%;
+    padding:12px;
+    border-radius:10px;
+    font-weight:600;
+    font-size:14px;
+    text-decoration:none;
+    margin-bottom:10px;
+    border:none;
+    cursor:pointer;
+}
+.dl-btn.primary{ background:#163a5f; color:#fff; }
+.dl-btn.secondary{ background:#e2e8f0; color:#334155; }
+.dl-btn.link{ background:none; color:#64748b; box-shadow:none; }
+
+.print-hint{ text-align:center; color:#94a3b8; font-size:12px; margin:14px 0 40px; }
+</style>
+
+<div class="receipt-wrapper">
+
+    <!-- ================= HEADER ================= -->
+    <div class="receipt-top">
+        <div class="receipt-top-left">
+            <div class="school-brand">
+                <div class="brand-logo">
+                    {% if school.logo %}
+                        <img src="{{ school.logo.url }}" alt="{{ school.name }}">
+                    {% else %}
+                        <div class="crest-fallback">{{ school.name|slice:":2"|upper }}</div>
+                    {% endif %}
+                </div>
+                <div class="brand-text">
+                    <p class="school-name">{{ school.name }}</p>
+                    {% if school.address %}<p class="contact-line">📍 {{ school.address }}</p>{% endif %}
+                    {% if school.phone %}<p class="contact-line">☎ {{ school.phone }}</p>{% endif %}
+                    {% if school.email %}<p class="contact-line">✉ {{ school.email }}</p>{% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="receipt-top-right">
+            <span class="receipt-banner">FEE PAYMENT RECEIPT</span>
+            <div class="receipt-meta">
+                <div>RECEIPT NO: <span class="rcp-no">{{ receipt_no }}</span></div>
+                <div>DATE: <b>{{ receipt_date|date:"jS F, Y" }}</b></div>
+                <div>TIME: <b>{{ receipt_date|date:"h:i A" }}</b></div>
+                <div>ACADEMIC YEAR: <b>{{ academic_year }}</b></div>
+                <div>TERM: <b>{{ term }}</b></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= STUDENT INFORMATION ================= -->
+    <div class="sec-tab">STUDENT INFORMATION</div>
+    <div class="sec-box">
+        <div class="info-grid">
+            <div class="info-col">
+                <div class="avatar">{{ student.name|slice:":1"|upper }}</div>
+                <div class="info-line"><b>Student Name :</b> {{ student.name }}</div>
+                <div class="info-line"><b>Admission No. :</b> {{ student.student_id }}</div>
+                <div class="info-line"><b>Class :</b> {{ student.student_class.name|default:"-" }}</div>
+            </div>
+            <div class="info-col">
+                <div class="info-line"><b>Parent / Guardian :</b> {{ student.parent_name|default:"-" }}</div>
+                <div class="info-line"><b>Phone :</b> {{ student.parent_phone|default:"-" }}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= PAYMENT DETAILS ================= -->
+    <div class="sec-tab">PAYMENT DETAILS</div>
+    <div class="sec-box pay-wrap">
+        <div class="pay-watermark">{{ school.name }}</div>
+        <table class="pay-table">
+            <thead>
+                <tr>
+                    <th>Description</th>
+                    <th>Invoice No.</th>
+                    <th style="text-align:right;">Amount (KES)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td>{{ row.0 }}</td>
+                    <td>{{ row.1 }}</td>
+                    <td class="amt">{{ row.2|floatformat:2 }}</td>
+                </tr>
+                {% endfor %}
+                <tr class="sub-row">
+                    <td colspan="2">SUBTOTAL</td>
+                    <td class="amt">{{ subtotal|floatformat:2 }}</td>
+                </tr>
+                <tr class="disc-row">
+                    <td colspan="2">DISCOUNT</td>
+                    <td class="amt">{{ discount|floatformat:2 }}</td>
+                </tr>
+                <tr class="grand-row">
+                    <td colspan="2">TOTAL PAID (KES)</td>
+                    <td class="amt">{{ total_paid|floatformat:2 }}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- ================= PAYMENT METHOD ================= -->
+    <div class="sec-tab">PAYMENT METHOD</div>
+    <div class="sec-box">
+        <div class="info-grid">
+            <div class="info-col">
+                <div class="info-line"><b>Payment Method :</b> {{ fee.payment_method|default:"-" }}</div>
+                <div class="info-line"><b>Transaction Code :</b> {{ fee.transaction_code|default:"-" }}</div>
+            </div>
+            <div class="info-col">
+                <div class="info-line"><b>Payment Date :</b> {{ receipt_date|date:"jS F, Y h:i A" }}</div>
+                <div class="info-line"><b>Received By :</b> {{ received_by }}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= AMOUNT IN WORDS + STAMP ================= -->
+    <div class="words-stamp">
+        <div class="words-col">
+            <div class="words-label">✔ AMOUNT IN WORDS:</div>
+            <div class="words-value">{{ amount_in_words }} Kenya Shillings Only.</div>
+        </div>
+        <div class="stamp-col">
+            <div class="stamp-circle {% if stamp == 'PARTIAL' %}partial{% endif %}">{{ stamp }}</div>
+        </div>
+    </div>
+
+    <!-- ================= SIGNATURES ================= -->
+    <div class="sign-row">
+        <div class="sign-col">
+            <div class="sign-line"></div>
+            <div class="sign-name">{{ received_by }}</div>
+            <div class="sign-title">Accounts Officer</div>
+        </div>
+        <div class="sign-col">
+            {% if school.logo %}
+                <div class="sign-logo"><img src="{{ school.logo.url }}" alt=""></div>
+            {% endif %}
+            <div class="sign-name">{{ school.name }}</div>
+        </div>
+    </div>
+
+    <!-- ================= FOOTER ================= -->
+    <div class="receipt-footer">
+        <div class="mission">Our Mission: To nurture responsible, innovative and confident learners for a better tomorrow.</div>
+        <div class="note">This is a computer generated receipt and does not require a signature.</div>
+    </div>
+
+</div>
+
+<div class="print-hint">Thank you for choosing {{ school.name }}.</div>
+
+<!-- ================= DOWNLOAD DIALOG ================= -->
+<div class="dl-overlay" id="dlOverlay">
+    <div class="dl-box">
+        <div class="dl-icon">✅</div>
+        <h3>Payment Recorded</h3>
+        <p>Receipt {{ receipt_no }} is ready. Download it or continue to the fees dashboard.</p>
+        <a href="{% url 'download_receipt_pdf' fee.id %}" class="dl-btn primary">⬇️ Download Receipt (PDF)</a>
+        <a href="{% url 'accountant_dashboard' %}" class="dl-btn secondary">🏫 Back to Accountant Dashboard</a>
+        <button type="button" class="dl-btn link" onclick="document.getElementById('dlOverlay').classList.remove('open')">✕ Close</button>
+    </div>
+</div>
+
+<script>
+(function () {
+    var ov = document.getElementById('dlOverlay');
+    if (ov) { ov.classList.add('open'); }
+})();
+</script>
+
+{% endblock %}

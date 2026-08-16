@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>Student Result Management System</title>
+
+    {% load static %}
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            transition: 0.3s;
+        }
+
+        /* ================= DARK MODE ================= */
+        body.dark-mode {
+            background: #121212;
+            color: #eaeaea;
+        }
+
+        body.dark-mode .user-bar,
+        body.dark-mode .page-container {
+            background: #1e1e1e !important;
+            color: #eaeaea;
+        }
+
+        body.dark-mode table {
+            background: #1e1e1e;
+            color: #eaeaea;
+        }
+
+        body.dark-mode th {
+            background: #333 !important;
+        }
+
+        /* ================= TOP NAV ================= */
+        nav {
+            background: linear-gradient(135deg, #6a11cb, #2575fc);
+            padding: 4px 10px;
+            min-height: 35px;
+            overflow: hidden;
+        }
+
+        .marquee {
+            width: 100%;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+        .nav-title {
+            display: inline-block;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+            padding-left: 100%;
+            animation: scroll-left 18s linear infinite;
+        }
+
+        @keyframes scroll-left {
+            0% { transform: translateX(0%); }
+            100% { transform: translateX(-100%); }
+        }
+
+        /* ================= USER BAR ================= */
+        .user-bar {
+            background: white;
+            padding: 10px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .left-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .home-btn {
+            background: #185a9d;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .home-btn:hover {
+            background: #0f3f73;
+        }
+
+        /* ================= PROFILE ================= */
+        .profile {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+        }
+
+        .profile img {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            border: 2px solid #2575fc;
+            object-fit: cover;
+        }
+
+        .profile-details {
+            display: none;
+            position: absolute;
+            top: 55px;
+            right: 0;
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            min-width: 260px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            z-index: 999;
+        }
+
+        .profile.active .profile-details {
+            display: block;
+        }
+
+        .profile-details p {
+            margin: 8px 0;
+            font-size: 14px;
+        }
+
+        .edit-profile-btn {
+            display: block;
+            text-decoration: none;
+            background: #2575fc;
+            color: white;
+            padding: 10px;
+            border-radius: 6px;
+            text-align: center;
+            margin-top: 12px;
+        }
+
+        .logout-btn {
+            background: #ff4d4d;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        /* ================= THEME BUTTON ================= */
+        .theme-mini-btn {
+            background: #374151;
+            color: white;
+            border: none;
+            padding: 5px 8px;
+            font-size: 11px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .theme-mini-btn:hover {
+            background: #1f2937;
+        }
+
+        hr {
+            margin: 0;
+            border: none;
+            height: 2px;
+            background: #2575fc;
+        }
+
+        .page-container {
+            padding: 20px;
+        }
+
+        /* ================= TABLE FIX (IMPORTANT) ================= */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            color: #111;
+        }
+
+        table th, table td {
+            padding: 10px;
+            border: 1px solid #ddd;
+        }
+
+        table th {
+            background: #2575fc;
+            color: white;
+        }
+
+        body.dark-mode table td {
+            border: 1px solid #444;
+        }
+
+    </style>
+
+    <script>
+        function toggleProfile() {
+            document.querySelector('.profile').classList.toggle('active');
+        }
+
+        document.addEventListener("click", function(event) {
+            const profile = document.querySelector(".profile");
+            if (profile && !profile.contains(event.target)) {
+                profile.classList.remove("active");
+            }
+        });
+
+        function toggleTheme() {
+            document.body.classList.toggle("dark-mode");
+
+            if (document.body.classList.contains("dark-mode")) {
+                localStorage.setItem("theme", "dark");
+            } else {
+                localStorage.setItem("theme", "light");
+            }
+        }
+
+        window.onload = function () {
+            if (localStorage.getItem("theme") === "dark") {
+                document.body.classList.add("dark-mode");
+            }
+        };
+    </script>
+
+</head>
+
+<body>
+
+<!-- ================= TOP NAV ================= -->
+<nav>
+    <div class="marquee">
+        <span class="nav-title">
+            STUDENT RESULT MANAGEMENT SYSTEM |
+            EMAIL: EDUDATA@GMAIL.COM |
+            CALL: +254745300566 |
+            WHATSAPP: +254745300566
+        </span>
+    </div>
+</nav>
+
+{% if user.is_authenticated %}
+
+<div class="user-bar">
+
+    <div class="left-bar">
+        {% with url_name=request.resolver_match.url_name %}
+            {% if url_name != "school_admin_dashboard" and url_name != "ceo_dashboard" and url_name != "teacher_dashboard" %}
+                <a href="{% url 'school_admin_dashboard' %}" class="home-btn">
+                    🏠 Home
+                </a>
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <div style="display:flex; align-items:center; gap:10px;">
+
+        <button onclick="toggleTheme()" class="theme-mini-btn">🌙</button>
+
+        <div class="profile" onclick="toggleProfile()">
+
+            {% if user.image %}
+                <img src="{{ user.image.url }}">
+            {% else %}
+                <img src="{% static 'images/default-avatar.png' %}">
+            {% endif %}
+
+            <div class="profile-details">
+
+                <p><strong>Name:</strong> {{ user.get_full_name|default:user.username }}</p>
+                <p><strong>Role:</strong> {{ user.role|default:"Not set" }}</p>
+
+                <p>
+                    <strong>School:</strong>
+                    {% if user.role == "ceo" %}
+                        Head Office
+                    {% else %}
+                        {{ user.school|default:"Not set" }}
+                    {% endif %}
+                </p>
+
+                <hr>
+
+                <a href="{% url 'edit_profile' %}" class="edit-profile-btn">
+                    ✏️ Edit Profile
+                </a>
+
+            </div>
+
+        </div>
+
+        <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button class="logout-btn">Logout</button>
+        </form>
+
+    </div>
+
+</div>
+
+{% endif %}
+
+<hr>
+
+<div class="page-container">
+    {% block content %}{% endblock %}
+</div>
+
+</body>
+</html>

@@ -1,0 +1,90 @@
+{% extends "sports/base_sports.html" %}
+
+{% block sport_actions %}
+  <a class="sport-btn secondary" href="{% url 'module_sports:participation_excel' %}">📊 Export participation (Excel)</a>
+  <button class="sport-btn primary" onclick="openSportModal('certModal')">📜 Issue certificate</button>
+{% endblock %}
+
+{% block sport_content %}
+<div class="sport-kpis">
+  <div class="sport-kpi"><strong>{{ participation }}%</strong><span>Students involved in co-curriculars</span></div>
+  <div class="sport-kpi green"><strong>{{ involved }}</strong><span>Active participants / {{ students_total }} students</span></div>
+  <div class="sport-kpi blue"><strong>{{ certificates|length }}</strong><span>Certificates issued</span></div>
+  <div class="sport-kpi yellow"><strong>{{ achievements|length }}</strong><span>Achievements</span></div>
+</div>
+
+<div class="sport-grid">
+  <div class="sport-card">
+    <h2>🏃 Teams by roster size</h2>
+    <div style="overflow:auto"><table class="sport-table">
+      <thead><tr><th>Team</th><th>Members</th></tr></thead>
+      <tbody>
+      {% for t in team_counts %}<tr><td>{{ t.name }}</td><td>{{ t.n }}</td></tr>{% empty %}<tr><td colspan="2" style="text-align:center;padding:16px">No teams.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+  <div class="sport-card">
+    <h2>🎭 Clubs by membership</h2>
+    <div style="overflow:auto"><table class="sport-table">
+      <thead><tr><th>Club</th><th>Members</th></tr></thead>
+      <tbody>
+      {% for c in club_counts %}<tr><td>{{ c.name }}</td><td>{{ c.n }}</td></tr>{% empty %}<tr><td colspan="2" style="text-align:center;padding:16px">No clubs.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</div>
+
+<div class="sport-grid">
+  <div class="sport-card">
+    <h2>🥅 Top scorers</h2>
+    <div style="overflow:auto"><table class="sport-table">
+      <thead><tr><th>Player</th><th>Team</th><th>Goals</th></tr></thead>
+      <tbody>
+      {% for p in top_scorers %}<tr><td>{{ p.student.name }}</td><td>{{ p.team.name }}</td><td><span class="badge b-green">{{ p.goals }}</span></td></tr>{% empty %}<tr><td colspan="3" style="text-align:center;padding:16px">No goals recorded yet.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+  <div class="sport-card">
+    <h2>🏅 Recent achievements</h2>
+    <ul class="mini-list">
+      {% for a in achievements %}
+        <li><div><strong>{{ a.tournament.name }}</strong><br><span class="muted-sm">{% if a.student %}{{ a.student.name }}{% elif a.team %}{{ a.team.name }}{% else %}—{% endif %} · {{ a.get_placement_display }}</span></div></li>
+      {% empty %}<li class="muted" style="justify-content:center">No achievements yet.</li>{% endfor %}
+    </ul>
+    <h2 style="margin-top:16px">🎉 Club achievements</h2>
+    <ul class="mini-list">
+      {% for ca in club_achievements %}
+        <li><div><strong>{{ ca.title }}</strong><br><span class="muted-sm">{{ ca.club.name }} · {{ ca.outcome }}</span></div></li>
+      {% empty %}<li class="muted" style="justify-content:center">No club achievements logged.</li>{% endfor %}
+    </ul>
+  </div>
+</div>
+
+<div class="sport-card">
+  <h2>📜 Certificates</h2>
+  <div style="overflow:auto"><table class="sport-table">
+    <thead><tr><th>Student</th><th>Title</th><th>Type</th><th>Date</th><th></th></tr></thead>
+    <tbody>
+    {% for c in certificates %}
+      <tr>
+        <td>{{ c.student.name }}</td>
+        <td>{{ c.title }}{% if c.detail %} <span class="muted-sm">· {{ c.detail }}</span>{% endif %}</td>
+        <td><span class="badge b-blue">{{ c.get_certificate_type_display }}</span></td>
+        <td>{{ c.date }}</td>
+        <td><a class="sport-btn secondary" style="padding:4px 8px;font-size:.72rem" href="{% url 'module_sports:certificate_pdf' c.id %}" target="_blank">PDF</a></td>
+      </tr>
+    {% empty %}<tr><td colspan="5" style="text-align:center;padding:16px">No certificates yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+<div id="certModal" class="modal"><div class="modal-box"><h3>Issue a certificate</h3>
+<form class="sport-form" method="post" action="{% url 'module_sports:issue_certificate' %}">{% csrf_token %}
+  <label class="full">Student *<select name="student_id" required>{% for s in students %}<option value="{{ s.id }}">{{ s.name }} ({{ s.student_id }})</option>{% endfor %}</select></label>
+  <label>Type<select name="certificate_type"><option value="participation">Participation</option><option value="award">Award</option></select></label>
+  <label>Date<input type="date" name="date"></label>
+  <label class="full">Title *<input name="title" required placeholder="e.g. Inter-House Football Cup 2026"></label>
+  <label class="full">Detail<textarea name="detail" rows="2" placeholder="e.g. Champion / Most valuable player"></textarea></label>
+  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Issue certificate</button></div>
+</form></div></div>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Edit Profile</h2>
+
+<!-- Current Profile Picture -->
+{% if user.image %}
+    <img src="{{ user.image.url }}" width="120" 
+         style="border-radius:50%; margin-bottom:15px;">
+{% endif %}
+
+<form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+
+    {{ form.as_p }}
+
+    <button type="submit">Save</button>
+</form>
+
+{% endblock %}

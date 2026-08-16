@@ -1,0 +1,76 @@
+{% extends "library/base_library.html" %}
+
+{% block library_content %}
+<div class="library-card" style="text-align:center;max-width:760px;margin:0 auto 18px">
+  <h2>🖥️ Self-service kiosk</h2>
+  <p class="hint">Students can check their borrowed books, outstanding fines and reservations. Scan your student ID/QR or type it below.</p>
+  <form method="get" class="library-search" style="max-width:520px;margin:12px auto 0;grid-template-columns:1fr auto">
+    <input name="student" value="{{ search }}" placeholder="Student ID (e.g. STU-0042) or scan QR" id="studentInput" autofocus>
+    <button class="library-btn primary">Look up</button>
+  </form>
+</div>
+
+{% if student %}
+<div class="library-kpis">
+  <div class="library-kpi green"><strong>{{ loans|length }}</strong><span>Books currently borrowed</span></div>
+  <div class="library-kpi red"><strong>{{ settings.currency }} {{ total_fines|floatformat:2 }}</strong><span>Outstanding fines</span></div>
+  <div class="library-kpi yellow"><strong>{{ reservations|length }}</strong><span>Active reservations</span></div>
+</div>
+
+<div class="library-grid">
+  <div>
+    <div class="library-card">
+      <h2>📖 Borrowed by {{ student.name }} ({{ student.student_id }})</h2>
+      <div style="overflow:auto"><table class="library-table">
+        <thead><tr><th>Book</th><th>Barcode</th><th>Due</th><th></th></tr></thead>
+        <tbody>
+        {% for loan in loans %}
+          <tr>
+            <td><strong>{{ loan.copy.book.title }}</strong></td>
+            <td>{{ loan.copy.barcode }}</td>
+            <td>{% if loan.is_overdue %}<span class="status overdue">Overdue {{ loan.days_overdue }}d</span>{% else %}{{ loan.due_date|date:"d M Y" }}{% endif %}</td>
+            <td>
+              {% if not loan.is_overdue %}
+                <form method="post" action="{% url 'module_library:renew_loan' loan.id %}">{% csrf_token %}<button class="library-btn secondary" style="padding:4px 8px;font-size:.72rem" {% if loan.renewal_count >= settings.max_renewals %}disabled{% endif %}>Renew</button></form>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}<tr><td colspan="4" style="text-align:center;padding:18px">No borrowed books — great!</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+    <div class="library-card">
+      <h2>⏳ Reservations</h2>
+      <ul class="library-mini-list">
+        {% for reservation in reservations %}
+          <li><span><strong>{{ reservation.book.title }}</strong><br><small>{{ reservation.get_status_display }}</small></span>
+            <form method="post" action="{% url 'module_library:cancel_reservation' reservation.id %}">{% csrf_token %}<button class="library-btn danger" style="padding:4px 8px;font-size:.72rem">Cancel</button></form></li>
+        {% empty %}<li>No active reservations.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div>
+    <div class="library-card">
+      <h2>💳 Fines</h2>
+      <div style="overflow:auto"><table class="library-table">
+        <thead><tr><th>Reason</th><th>Days</th><th>Amount</th><th></th></tr></thead>
+        <tbody>
+        {% for fine in fines %}
+          <tr><td>{{ fine.get_reason_display }}</td><td>{{ fine.days_overdue }}</td><td><strong>{{ settings.currency }} {{ fine.amount|floatformat:2 }}</strong></td>
+            <td><form method="post" action="{% url 'module_library:pay_fine' fine.id %}">{% csrf_token %}<select name="payment_method" style="padding:3px;font-size:.72rem"><option>Cash</option><option>M-Pesa</option></select><button class="library-btn success" style="padding:4px 8px;font-size:.72rem">Pay</button></form></td>
+          </tr>
+        {% empty %}<tr><td colspan="4" style="text-align:center;padding:18px">No outstanding fines.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+    <div class="library-card">
+      <h2>🧭 Need a book?</h2>
+      <p class="hint">Browse the catalog to reserve a book, then pick it up at the library desk.</p>
+      <a class="library-btn primary" href="{% url 'module_library:catalog' %}">🔎 Browse catalog</a>
+    </div>
+  </div>
+</div>
+{% else %}
+  {% if search %}<div class="flash error" style="text-align:center">No student found for "{{ search }}". Check the ID or scan the QR again.</div>{% endif %}
+{% endif %}
+{% endblock %}

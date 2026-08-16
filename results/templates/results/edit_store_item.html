@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+
+body{
+    background:#f4f7fb;
+}
+
+.card{
+    background:white;
+    padding:25px;
+    border-radius:16px;
+    max-width:900px;
+    margin:auto;
+    margin-top:30px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.08);
+}
+
+.form-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+    gap:15px;
+}
+
+.custom-input{
+    width:100%;
+    padding:12px;
+    border-radius:10px;
+    border:1px solid #ddd;
+    margin-top:5px;
+}
+
+.btn{
+    padding:12px 18px;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+    font-weight:600;
+}
+
+.btn-success{
+    background:#27ae60;
+    color:white;
+}
+
+</style>
+
+<div class="card">
+
+    <h2>✏ Edit Inventory Item</h2>
+
+    <br>
+
+    <form method="POST">
+
+        {% csrf_token %}
+
+        <div class="form-grid">
+
+            <div>
+                <label>Item Name</label>
+                <input type="text"
+                       name="name"
+                       value="{{ item.name }}"
+                       class="custom-input">
+            </div>
+
+            <div>
+                <label>Category</label>
+                <input type="text"
+                       name="category"
+                       value="{{ item.category }}"
+                       class="custom-input">
+            </div>
+
+            <div>
+                <label>Quantity</label>
+                <input type="number"
+                       step="0.01"
+                       name="quantity"
+                       value="{{ item.quantity }}"
+                       class="custom-input">
+            </div>
+
+            <div>
+                <label>Unit Value</label>
+                <input type="number"
+                       step="0.01"
+                       name="unit_value"
+                       value="{{ item.unit_value }}"
+                       class="custom-input">
+            </div>
+
+            <div>
+                <label>Condition</label>
+
+                <select name="condition"
+                        class="custom-input">
+
+                    <option value="GOOD"
+                    {% if item.condition == "GOOD" %}
+                    selected
+                    {% endif %}>
+                    Good
+                    </option>
+
+                    <option value="DAMAGED"
+                    {% if item.condition == "DAMAGED" %}
+                    selected
+                    {% endif %}>
+                    Damaged
+                    </option>
+
+                    <option value="LOST"
+                    {% if item.condition == "LOST" %}
+                    selected
+                    {% endif %}>
+                    Lost
+                    </option>
+
+                </select>
+
+            </div>
+
+            <div>
+
+                <label>Consumable?</label>
+
+                <select name="is_consumable"
+                        class="custom-input">
+
+                    <option value="True"
+                    {% if item.is_consumable %}
+                    selected
+                    {% endif %}>
+                    Yes
+                    </option>
+
+                    <option value="False"
+                    {% if not item.is_consumable %}
+                    selected
+                    {% endif %}>
+                    No
+                    </option>
+
+                </select>
+
+            </div>
+
+        </div>
+
+        <br>
+
+        <button type="submit"
+                class="btn btn-success">
+
+            💾 Update Item
+
+        </button>
+
+    </form>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,653 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+
+body{
+    background:#f4f7fb;
+    font-family:Arial, sans-serif;
+}
+
+/* ================= WRAPPER ================= */
+
+.store-wrapper{
+    padding:20px;
+}
+
+/* ================= HEADER ================= */
+
+.store-header{
+    background:linear-gradient(135deg,#1e3c72,#2a5298);
+    color:white;
+    padding:25px;
+    border-radius:18px;
+    margin-bottom:20px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.08);
+}
+
+.store-header h2{ margin:0; }
+.store-header p{ margin-top:8px; opacity:0.9; }
+
+/* ================= SUMMARY ================= */
+
+.summary-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:18px;
+    margin-bottom:20px;
+}
+
+.summary-card{
+    background:white;
+    padding:22px;
+    border-radius:16px;
+    box-shadow:0 4px 12px rgba(0,0,0,0.06);
+}
+
+.summary-card h4{ margin:0; color:#666; font-size:15px; }
+
+.summary-card h2{
+    margin-top:10px;
+    font-size:28px;
+    color:#1e3c72;
+}
+
+/* ================= TABS ================= */
+
+.tabs{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-bottom:20px;
+}
+
+.tab-btn{
+    padding:12px 18px;
+    border:none;
+    border-radius:10px;
+    background:white;
+    cursor:pointer;
+    font-weight:600;
+    box-shadow:0 2px 10px rgba(0,0,0,0.08);
+    transition:0.3s;
+}
+
+.tab-btn.active{
+    background:#1e3c72;
+    color:white;
+}
+
+/* ================= TAB CONTENT ================= */
+
+.tab{ display:none; }
+.tab.active{ display:block; }
+
+/* ================= CARD ================= */
+
+.card{
+    background:white;
+    border-radius:16px;
+    padding:25px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.08);
+    margin-bottom:20px;
+}
+
+/* ================= TABLE ================= */
+
+.table-container{ overflow-x:auto; }
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    min-width:1200px;
+}
+
+th{
+    background:#1e3c72;
+    color:white;
+    padding:14px;
+    text-align:left;
+}
+
+td{
+    padding:13px;
+    border-bottom:1px solid #eee;
+}
+
+tr:hover{ background:#f8fbff; }
+
+/* ================= BUTTONS ================= */
+
+.btn{
+    padding:10px 16px;
+    border:none;
+    border-radius:10px;
+    text-decoration:none;
+    cursor:pointer;
+    display:inline-block;
+    font-weight:600;
+    transition:0.3s;
+}
+
+.btn:hover{ transform:translateY(-2px); }
+
+.btn-primary{ background:#1e3c72; color:white; }
+.btn-success{ background:#27ae60; color:white; }
+.btn-warning{ background:#f39c12; color:white; }
+.btn-danger{ background:#e74c3c; color:white; }
+
+/* ================= BADGES ================= */
+
+.badge{
+    padding:6px 12px;
+    border-radius:20px;
+    color:white;
+    font-size:12px;
+    font-weight:600;
+}
+
+.badge-success{ background:#2ecc71; }
+.badge-warning{ background:#f39c12; }
+.badge-danger{ background:#e74c3c; }
+
+/* ================= FORM ================= */
+
+.form-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+    gap:15px;
+}
+
+.custom-input{
+    width:100%;
+    padding:12px;
+    border-radius:10px;
+    border:1px solid #ddd;
+    margin-top:5px;
+}
+
+label{ font-weight:600; color:#444; }
+
+/* ================= ACTION BAR ================= */
+
+.action-bar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:15px;
+    flex-wrap:wrap;
+    margin-bottom:20px;
+}
+
+/* ================= RESPONSIVE ================= */
+
+@media(max-width:768px){
+    .summary-grid{ grid-template-columns:1fr; }
+    .action-bar{
+        flex-direction:column;
+        align-items:flex-start;
+    }
+}
+
+</style>
+
+<div class="store-wrapper">
+
+    <!-- HEADER -->
+    <div class="store-header">
+        <h2>🏫 School Store Management</h2>
+        <p>Inventory, purchases, consumption and asset tracking</p>
+    </div>
+
+    <!-- SUMMARY -->
+    <div class="summary-grid">
+        <div class="summary-card">
+            <h4>Total Items</h4>
+            <h2>{{ total_items }}</h2>
+        </div>
+
+        <div class="summary-card">
+            <h4>Total Store Value</h4>
+            <h2>KES {{ total_value }}</h2>
+        </div>
+
+        <div class="summary-card">
+            <h4>Good Items</h4>
+            <h2>{{ good_items }}</h2>
+        </div>
+
+        <div class="summary-card">
+            <h4>Damaged Items</h4>
+            <h2>{{ damaged_items }}</h2>
+        </div>
+    </div>
+
+    <!-- TABS -->
+    <div class="tabs">
+        <button class="tab-btn active" onclick="openTab(event,'inventory')">📦 Inventory</button>
+        <button class="tab-btn" onclick="openTab(event,'purchases')">🧾 Purchases</button>
+        <button class="tab-btn" onclick="openTab(event,'consumption')">🍽 Consumption</button>
+        <button class="tab-btn" onclick="openTab(event,'assets')">🏫 Asset Tracking</button>
+    </div>
+
+    <!-- INVENTORY TAB -->
+    <div id="inventory" class="tab active">
+
+        <div class="card">
+
+            <div class="action-bar">
+                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                    <button onclick="toggleInventoryForm()" class="btn btn-success">➕ Add Inventory Item</button>
+                    <a href="{% url 'export_store_pdf' %}" class="btn btn-primary">⬇ Download PDF</a>
+                    <button onclick="toggleHistory()" class="btn btn-warning">🕘 History</button>
+                </div>
+
+                <input type="text" class="custom-input" placeholder="🔍 Search inventory..." style="max-width:300px;">
+            </div>
+
+            <!-- FORM -->
+            <div id="inventoryForm" style="display:none;margin-top:20px;">
+                <form method="POST" action="{% url 'add_store_item' %}">
+                    {% csrf_token %}
+
+                    <div class="form-grid">
+                        <div>
+                            <label>Item Name</label>
+                            <input type="text" name="name" class="custom-input" required>
+                        </div>
+
+                        <div>
+                            <label>Category</label>
+                            <select name="category" class="custom-input">
+                                <option value="Furniture">Furniture</option>
+                                <option value="Food">Food</option>
+                                <option value="Electronics">Electronics</option>
+                                <option value="Books">Books</option>
+                                <option value="Cleaning">Cleaning</option>
+                                <option value="Sports">Sports</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label>Quantity</label>
+                            <input type="number" step="0.01" name="quantity" class="custom-input" required>
+                        </div>
+
+                        <div>
+                            <label>Unit Value</label>
+                            <input type="number" step="0.01" name="unit_value" class="custom-input" required>
+                        </div>
+
+                        <div>
+                            <label>Condition</label>
+                            <select name="condition" class="custom-input">
+                                <option value="GOOD">Good</option>
+                                <option value="DAMAGED">Damaged</option>
+                                <option value="LOST">Lost</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label>Consumable?</label>
+                            <select name="is_consumable" class="custom-input">
+                                <option value="True">Yes</option>
+                                <option value="False">No</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <br>
+                    <button type="submit" class="btn btn-success">💾 Save Inventory Item</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- INVENTORY TABLE -->
+        <div class="card">
+            <h3>📦 Inventory Records</h3>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Item</th>
+                            <th>Category</th>
+                            <th>Available Qty</th>
+                            <th>Unit Value</th>
+                            <th>Total Value</th>
+                            <th>Consumable</th>
+                            <th>Condition</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for i in store_data %}
+                        <tr>
+                            <td>{{ i.name }}</td>
+                            <td>{{ i.category }}</td>
+                            <td>{{ i.available }}</td>
+                            <td>KES {{ i.unit_value }}</td>
+
+                            <td><strong>KES {{ i.available|floatformat:2 }}</strong></td>
+
+                            <td>
+                                {% if i.is_consumable %}
+                                    <span class="badge badge-warning">Yes</span>
+                                {% else %}
+                                    <span class="badge badge-success">No</span>
+                                {% endif %}
+                            </td>
+
+                            <td>{{ i.condition }}</td>
+
+                            <td>
+                                {% if i.available <= 0 %}
+                                    <span class="badge badge-danger">Out of Stock</span>
+                                {% elif i.available < 5 %}
+                                    <span class="badge badge-warning">Low Stock</span>
+                                {% else %}
+                                    <span class="badge badge-success">Available</span>
+                                {% endif %}
+                            </td>
+
+                            <!-- FIXED ONLY HERE -->
+                            <td>
+
+                                <a href="{% url 'edit_store_item' i.id %}" class="btn btn-warning">
+                                    ✏ Edit
+                                </a>
+
+                                <form method="POST"
+                                      action="{% url 'delete_store_item' i.id %}"
+                                      style="display:inline;">
+
+                                    {% csrf_token %}
+
+                                    <button type="submit"
+                                            class="btn btn-danger"
+                                            onclick="return confirm('Delete this item?')">
+                                        🗑 Delete
+                                    </button>
+
+                                </form>
+
+                            </td>
+
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9">No inventory items found</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ================= PURCHASES TAB ================= -->
+<div id="purchases" class="tab">
+
+    <div class="card">
+
+        <div class="action-bar">
+            <h3>🧾 Purchase Records</h3>
+
+            <button type="button" onclick="togglePurchaseForm()" class="btn btn-primary">
+                ➕ Add Purchase
+            </button>
+        </div>
+
+        <!-- PURCHASE FORM -->
+        <div id="purchaseForm" style="display:none; margin-bottom:20px;">
+
+            <form method="POST" action="{% url 'add_purchase' %}">
+                {% csrf_token %}
+
+                <div class="form-grid">
+
+                    <div>
+                        <label>Item</label>
+                        <select name="item" class="custom-input" required>
+                            <option value="">-- Select Item --</option>
+                            {% for item in items %}
+                                <option value="{{ item.id }}">{{ item.name }}</option>
+                            {% empty %}
+                                <option disabled>No items available</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label>Quantity</label>
+                        <input type="number" step="0.01" name="quantity" class="custom-input" required>
+                    </div>
+
+                    <div>
+                        <label>Total Value</label>
+                        <input type="number" step="0.01" name="unit_cost" class="custom-input" required>
+                    </div>
+
+                    <div>
+                        <label>Supplier</label>
+                        <input type="text" name="supplier" class="custom-input">
+                    </div>
+
+                </div>
+
+                <br>
+                <button type="submit" class="btn btn-success">💾 Save Purchase</button>
+
+            </form>
+
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th>Quantity</th>
+                        <th>Unit Cost</th>
+                        <th>Total Cost</th>
+                        <th>Supplier</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for p in purchases %}
+                    <tr>
+                        <td>{{ p.item.name }}</td>
+                        <td>{{ p.quantity }}</td>
+                        <td>KES {{ p.unit_cost }}</td>
+                        <td>KES {{ p.quantity|floatformat:2|add:"0"|floatformat:2 }}</td>
+                        <td>{{ p.supplier }}</td>
+                        <td>{{ p.date }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6">No purchase records found</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+
+</div>
+<!-- ================= CONSUMPTION TAB ================= -->
+<div id="consumption" class="tab">
+
+    <div class="card">
+
+        <div class="action-bar">
+            <h3>🍽 Consumption Records</h3>
+
+            <button type="button" onclick="toggleConsumptionForm()" class="btn btn-success">
+                ➕ Add Consumption
+            </button>
+        </div>
+
+        <!-- CONSUMPTION FORM -->
+        <div id="consumptionForm" style="display:none; margin-bottom:20px;">
+
+            <form method="POST" action="{% url 'add_consumption' %}">
+                {% csrf_token %}
+
+                <div class="form-grid">
+
+                    <div>
+                        <label>Item</label>
+                        <select name="item" class="custom-input" required>
+                            <option value="">-- Select Item --</option>
+                            {% for item in items %}
+                                <option value="{{ item.id }}">{{ item.name }}</option>
+                            {% empty %}
+                                <option disabled>No items available</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label>Quantity</label>
+                        <input type="number" step="0.01" name="quantity" class="custom-input" required>
+                    </div>
+
+                    <div>
+                        <label>Used For</label>
+                        <input type="text" name="used_for" class="custom-input">
+                    </div>
+
+                    <div>
+                        <label>Notes</label>
+                        <textarea name="notes" class="custom-input" rows="3"></textarea>
+                    </div>
+
+                </div>
+
+                <br>
+                <button type="submit" class="btn btn-success">💾 Save Consumption</button>
+
+            </form>
+
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th>Quantity</th>
+                        <th>Used For</th>
+                        <th>Notes</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for c in consumptions %}
+                    <tr>
+                        <td>{{ c.item.name }}</td>
+                        <td>{{ c.quantity }}</td>
+                        <td>{{ c.used_for }}</td>
+                        <td>{{ c.notes }}</td>
+                        <td>{{ c.date }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5">No consumption records found</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+
+</div>
+<!-- ================= ASSETS TAB ================= -->
+<div id="assets" class="tab">
+
+    <div class="card">
+        <h3>🏫 Asset Tracking</h3>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Asset</th>
+                        <th>Category</th>
+                        <th>Condition</th>
+                        <th>Quantity</th>
+                        <th>Value</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for i in store_data %}
+                        {% if not i.is_consumable %}
+                        <tr>
+                            <td>{{ i.name }}</td>
+                            <td>{{ i.category }}</td>
+                            <td>{{ i.condition }}</td>
+                            <td>{{ i.available }}</td>
+                            <td>KES {{ i.total_value }}</td>
+                        </tr>
+                        {% endif %}
+                    {% empty %}
+                        <tr>
+                            <td colspan="5">No assets found</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+
+function openTab(evt, tabId){
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+
+    document.getElementById(tabId).classList.add("active");
+    evt.currentTarget.classList.add("active");
+}
+
+function toggleInventoryForm(){
+    let form = document.getElementById("inventoryForm");
+    form.style.display = (form.style.display === "block") ? "none" : "block";
+}
+
+function togglePurchaseForm(){
+    let form = document.getElementById("purchaseForm");
+    if (!form) return;
+    form.style.display = (form.style.display === "block") ? "none" : "block";
+}
+
+function toggleConsumptionForm(){
+    let form = document.getElementById("consumptionForm");
+    if (!form) return;
+    form.style.display = (form.style.display === "block") ? "none" : "block";
+}
+
+function toggleHistory(){
+    let box = document.getElementById("historyBox");
+    if (!box) return;
+    box.style.display = (box.style.display === "block") ? "none" : "block";
+}
+
+</script>
+{% endblock %}

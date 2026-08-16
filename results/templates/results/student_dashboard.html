@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container mt-5">
+    <h2>Student Dashboard</h2>
+    <p>Welcome, {{ request.user.username }}!</p>
+
+    <!-- Exam Results -->
+    <div class="card mb-4">
+        <div class="card-header bg-primary text-white">
+            Exam Results
+        </div>
+        <div class="card-body">
+            {% if results %}
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Exam</th>
+                            <th>Subject</th>
+                            <th>Marks</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for result in results %}
+                        <tr>
+                            <td>{{ result.exam.name }}</td>
+                            <td>{{ result.subject.name }}</td>
+                            <td>{{ result.marks }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p>No exam results available.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Attendance -->
+    <div class="card mb-4">
+        <div class="card-header bg-success text-white">
+            Attendance Summary
+        </div>
+        <div class="card-body">
+            <p>Total Days Present: {{ weekly_present }}</p>
+            <p>Total Days Absent: {{ weekly_absent }}</p>
+            <p>Today Present: {{ present_today }}</p>
+            <p>Today Absent: {{ absent_today }}</p>
+        </div>
+    </div>
+
+    <!-- Fees -->
+    <div class="card mb-4">
+        <div class="card-header bg-warning text-dark">
+            Fees Overview
+        </div>
+        <div class="card-body">
+            <p>Total Fees: {{ total_fees }}</p>
+            <p>Collected Fees: {{ collected_fees }}</p>
+            <p>Pending Fees: {{ pending_fees }}</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

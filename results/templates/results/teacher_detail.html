@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<style>
+
+.container {
+    width: 95%;
+    margin: 20px auto;
+}
+
+.header {
+    background: linear-gradient(135deg, #ff416c, #ff4b2b);
+    color: white;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+}
+
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.kpi-card {
+    background: white;
+    padding: 18px;
+    border-radius: 12px;
+    text-align: center;
+    box-shadow: 0 6px 15px rgba(0,0,0,0.08);
+}
+
+.kpi-card h3 {
+    color: #ff4b2b;
+    margin: 0;
+}
+
+.section {
+    background: white;
+    padding: 15px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    box-shadow: 0 6px 15px rgba(0,0,0,0.08);
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.table thead {
+    background: #ff4b2b;
+    color: white;
+}
+
+.table th, .table td {
+    padding: 10px;
+    border-bottom: 1px solid #eee;
+}
+
+.back-btn {
+    display: inline-block;
+    padding: 8px 12px;
+    background: #6c757d;
+    color: white;
+    text-decoration: none;
+    border-radius: 6px;
+    margin-bottom: 15px;
+}
+
+.back-btn:hover {
+    opacity: 0.85;
+}
+
+</style>
+
+<div class="container">
+
+    <!-- BACK -->
+    <a href="{% url 'school_dashboard' school.id %}" class="back-btn">⬅ Back</a>
+
+    <!-- HEADER -->
+    <div class="header">
+        <h2>👨‍🏫 {{ teacher.full_name }}</h2>
+        <p>{{ school.name }} • Teacher Performance View</p>
+    </div>
+
+    <!-- KPI -->
+    <div class="kpi-grid">
+
+        <div class="kpi-card">
+            <h3>{{ total_results }}</h3>
+            <p>Results Uploaded</p>
+        </div>
+
+        <div class="kpi-card">
+            <h3>{{ total_materials }}</h3>
+            <p>Materials Uploaded</p>
+        </div>
+
+        <div class="kpi-card">
+            <h3>{{ subjects|length }}</h3>
+            <p>Subjects</p>
+        </div>
+
+    </div>
+
+    <!-- SUBJECTS -->
+    <div class="section">
+        <h3>📚 Subjects</h3>
+        <ul>
+            {% for s in subjects %}
+                <li>{{ s.name }}</li>
+            {% empty %}
+                <li>No subjects assigned</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <!-- RESULTS -->
+    <div class="section">
+        <h3>📊 Results Entered</h3>
+
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Student</th>
+                    <th>Subject</th>
+                    <th>Marks</th>
+                    <th>Exam</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for r in results %}
+                <tr>
+                    <td>{{ r.student.name }}</td>
+                    <td>{{ r.subject.name }}</td>
+                    <td>{{ r.marks }}</td>
+                    <td>{{ r.exam.name }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4">No results</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- MATERIALS -->
+    <div class="section">
+        <h3>📚 Materials Uploaded</h3>
+
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Type</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for m in materials %}
+                <tr>
+                    <td>{{ m.title }}</td>
+                    <td>{{ m.material_type }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="2">No materials</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+{% endblock %}

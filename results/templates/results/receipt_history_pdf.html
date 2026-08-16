@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+
+body{
+    font-family:Arial;
+}
+
+h2{
+    text-align:center;
+    color:#4e54c8;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:10px;
+}
+
+th{
+    background:#4e54c8;
+    color:white;
+    padding:8px;
+}
+
+td{
+    padding:8px;
+    border-bottom:1px solid #ddd;
+    text-align:center;
+}
+
+</style>
+</head>
+
+<body>
+
+<h2>{{ school.name }} - Receipt Report</h2>
+
+<table>
+    <tr>
+        <th>Student</th>
+        <th>Class</th>
+        <th>Amount</th>
+        <th>Date</th>
+    </tr>
+
+    {% for r in receipts %}
+    <tr>
+        <td>{{ r.student.name }}</td>
+        <td>{{ r.student.student_class.name }}</td>
+        <td>KES {{ r.amount }}</td>
+        <td>{{ r.date_paid }}</td>
+    </tr>
+    {% endfor %}
+
+</table>
+
+</body>
+</html>

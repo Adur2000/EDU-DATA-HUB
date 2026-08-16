@@ -1,0 +1,48 @@
+{% extends "library/base_library.html" %}
+
+{% block library_actions %}
+  <button class="library-btn primary" onclick="openLibraryModal('uploadModal')">⬆️ Upload resource</button>
+{% endblock %}
+
+{% block library_content %}
+<div class="library-kpis">
+  <div class="library-kpi purple"><strong>{{ ebooks.count }}</strong><span>Digital resources</span></div>
+  <div class="library-kpi green"><strong>{{ total_downloads }}</strong><span>Total downloads</span></div>
+</div>
+
+<div class="library-card">
+  <h2>💻 Digital library</h2>
+  <p class="hint">E-books, videos and audio — downloadable only by enrolled students &amp; staff of this school (superusers bypass).</p>
+  <div style="overflow:auto"><table class="library-table">
+    <thead><tr><th>Title</th><th>Type</th><th>Subject</th><th>Access</th><th>Downloads</th><th>Uploaded</th><th></th></tr></thead>
+    <tbody>
+    {% for ebook in ebooks %}
+      <tr>
+        <td><strong>{{ ebook.title }}</strong>{% if ebook.description %}<div class="book-meta">{{ ebook.description|truncatewords:20 }}</div>{% endif %}</td>
+        <td><span class="pill">{{ ebook.get_resource_type_display }}</span></td>
+        <td>{{ ebook.subject|default:"—" }}</td>
+        <td><span class="status {% if ebook.access == 'public' %}available{% else %}reserved{% endif %}">{{ ebook.get_access_display }}</span></td>
+        <td>{{ ebook.download_count }}</td>
+        <td>{{ ebook.created_at|date:"d M Y" }}</td>
+        <td>
+          <div style="display:flex;gap:4px">
+            <a class="library-btn secondary" style="padding:5px 9px;font-size:.74rem" href="{% url 'module_library:read_ebook' ebook.id %}">Read</a>
+            <a class="library-btn primary" style="padding:5px 9px;font-size:.74rem" href="{% url 'module_library:download_ebook' ebook.id %}">Download</a>
+          </div>
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="7" style="text-align:center;padding:24px">No digital resources yet — upload the first e-book or video.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+<div id="uploadModal" class="modal"><div class="modal-box"><h3>Upload digital resource</h3><form class="library-form" method="post" action="{% url 'module_library:upload_ebook' %}" enctype="multipart/form-data">{% csrf_token %}
+  <label class="full">Title *<input name="title" required></label>
+  <label>Type<select name="resource_type"><option value="ebook">E-book (PDF)</option><option value="video">Educational video</option><option value="audio">Audio book</option></select></label>
+  <label>Subject<input name="subject"></label>
+  <label class="full">File *<input type="file" name="file" required></label>
+  <label class="full">Access<select name="access"><option value="enrolled">Enrolled students &amp; staff only</option><option value="public">Any signed-in user</option></select></label>
+  <label class="full">Description<textarea name="description" rows="3"></textarea></label>
+  <div class="modal-actions full"><button type="button" class="library-btn secondary" onclick="closeLibraryModals()">Cancel</button><button class="library-btn primary">Upload</button></div>
+</form></div></div>
+{% endblock %}

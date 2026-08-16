@@ -1,0 +1,78 @@
+{% extends "results/election_base.html" %}
+{% block page_title %} — Create Election{% endblock %}
+{% block brand_sub %}Create Election{% endblock %}
+
+{% block content %}
+<div class="el-page-head">
+  <div>
+    <h1>🗳️ Create Election</h1>
+    <div class="sub">Set up a secure, time-boxed election for your students or staff.</div>
+  </div>
+  <a href="{% url 'election_list' %}" class="el-btn el-btn-light"><i class="bi bi-arrow-left me-1"></i>Back to Elections</a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="el-card">
+      <div class="el-card-header"><i class="bi bi-clipboard-check"></i> Election Details</div>
+      <form method="post" class="p-4">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger py-2" style="font-size:.85rem;">{{ form.non_field_errors }}</div>
+        {% endif %}
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label fw-semibold" style="font-size:.85rem;">Election Title *</label>
+            {{ form.title }}
+            {% if form.title.errors %}<div class="text-danger" style="font-size:.78rem;">{{ form.title.errors }}</div>{% endif %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold" style="font-size:.85rem;">Election Type *</label>
+            {{ form.election_type }}
+            {% if form.election_type.errors %}<div class="text-danger" style="font-size:.78rem;">{{ form.election_type.errors }}</div>{% endif %}
+          </div>
+          {% if request.user.role == "ceo" or request.user.is_superuser %}
+          <div class="col-md-6">
+            <label class="form-label fw-semibold" style="font-size:.85rem;">School *</label>
+            {{ form.school }}
+            {% if form.school.errors %}<div class="text-danger" style="font-size:.78rem;">{{ form.school.errors }}</div>{% endif %}
+          </div>
+          {% endif %}
+          <div class="col-md-6">
+            <label class="form-label fw-semibold" style="font-size:.85rem;">Voting Starts *</label>
+            {{ form.start_date }}
+            {% if form.start_date.errors %}<div class="text-danger" style="font-size:.78rem;">{{ form.start_date.errors }}</div>{% endif %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold" style="font-size:.85rem;">Voting Ends *</label>
+            {{ form.end_date }}
+            {% if form.end_date.errors %}<div class="text-danger" style="font-size:.78rem;">{{ form.end_date.errors }}</div>{% endif %}
+          </div>
+        </div>
+        <div class="mt-4 d-flex gap-2">
+          <button type="submit" class="el-btn el-btn-primary" style="padding:11px 26px;">
+            <i class="bi bi-rocket-takeoff me-1"></i>Create Election
+          </button>
+          <a href="{% url 'election_list' %}" class="el-btn el-btn-light">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="el-card p-4">
+      <h6 class="fw-bold mb-3" style="font-size:.9rem;"><i class="bi bi-lightbulb me-1" style="color:#f59e0b;"></i>How it works</h6>
+      <ul class="mb-0" style="font-size:.83rem;color:#475569;line-height:2;padding-left:1.1rem;">
+        <li><b>1. Create</b> — name the election and set the voting window.</li>
+        <li><b>2. Nominate</b> — add candidates with positions and manifestos.</li>
+        <li><b>3. Vote</b> — voters pick their candidate while the election is live.</li>
+        <li><b>4. Results</b> — live analytics, turnout and the winner are published automatically.</li>
+      </ul>
+    </div>
+    <div class="el-card p-4 mt-3" style="background:linear-gradient(135deg,#1e1b4b,#312e81);color:#fff;border:none;">
+      <h6 class="fw-bold mb-2" style="font-size:.9rem;"><i class="bi bi-shield-lock me-1"></i>Fair by design</h6>
+      <p class="mb-0" style="font-size:.8rem;opacity:.85;">One voter, one vote. Voting is locked outside the scheduled window and each account can only vote once.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

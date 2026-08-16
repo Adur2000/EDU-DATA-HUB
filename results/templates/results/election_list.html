@@ -1,0 +1,160 @@
+{% extends "results/election_base.html" %}
+{% block page_title %} — All Elections{% endblock %}
+{% block brand_sub %}All Elections{% endblock %}
+
+{% block content %}
+<div class="el-page-head">
+  <div>
+    <h1>🗳️ Elections</h1>
+    <div class="sub">Run free, fair and transparent elections — students &amp; staff vote in real time.</div>
+  </div>
+  <a href="{% url 'create_election' %}" class="el-btn el-btn-primary">
+    <i class="bi bi-plus-lg"></i> Create Election
+  </a>
+</div>
+
+<!-- KPI strip -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md col-xl">
+    <div class="el-kpi" style="background:linear-gradient(135deg,#1e1b4b,#4f46e5);">
+      <div class="ic"><i class="bi bi-collection"></i></div>
+      <div class="lbl">Total Elections</div>
+      <div class="val">{{ kpis.total }}</div>
+      <div class="hint">{{ kpis.total_votes }} votes cast</div>
+    </div>
+  </div>
+  <div class="col-6 col-md col-xl">
+    <div class="el-kpi" style="background:linear-gradient(135deg,#15803d,#22c55e);">
+      <div class="ic"><i class="bi bi-broadcast"></i></div>
+      <div class="lbl">Live Now</div>
+      <div class="val">{{ kpis.live }}</div>
+      <div class="hint">Voting in progress</div>
+    </div>
+  </div>
+  <div class="col-6 col-md col-xl">
+    <div class="el-kpi" style="background:linear-gradient(135deg,#b45309,#f59e0b);">
+      <div class="ic"><i class="bi bi-calendar-plus"></i></div>
+      <div class="lbl">Upcoming</div>
+      <div class="val">{{ kpis.upcoming }}</div>
+      <div class="hint">Not yet open</div>
+    </div>
+  </div>
+  <div class="col-6 col-md col-xl">
+    <div class="el-kpi" style="background:linear-gradient(135deg,#6b21a8,#a855f7);">
+      <div class="ic"><i class="bi bi-flag-checkered"></i></div>
+      <div class="lbl">Completed</div>
+      <div class="val">{{ kpis.ended }}</div>
+      <div class="hint">Results published</div>
+    </div>
+  </div>
+</div>
+
+<!-- Filters -->
+<form method="get" class="el-filter mb-4">
+  <div style="flex:1;min-width:220px;">
+    <div class="form-label">Search</div>
+    <input type="text" name="election_name" class="form-control" placeholder="Search by election name…" value="{{ election_name }}">
+  </div>
+  {% if request.user.role == "ceo" or request.user.is_superuser %}
+  <div style="min-width:220px;">
+    <div class="form-label">School</div>
+    <select name="school_id" class="form-select">
+      <option value="">All Schools</option>
+      {% for school in schools %}
+      <option value="{{ school.id }}" {% if school.id|stringformat:"s" == school_id %}selected{% endif %}>{{ school.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  <div class="d-flex gap-2">
+    <button type="submit" class="el-btn el-btn-primary" style="height:38px;">Filter</button>
+    <a href="{% url 'election_list' %}" class="el-btn el-btn-light" style="height:38px;">Reset</a>
+  </div>
+</form>
+
+<!-- Elections table -->
+<div class="el-card">
+  <div class="el-card-header">
+    <i class="bi bi-list-check"></i> Election Directory
+    <span class="badge bg-white text-primary ms-2" style="font-size:.76rem;">{{ kpis.total }} record{{ kpis.total|pluralize }}</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table el-table mb-0">
+      <thead>
+        <tr>
+          <th>Election</th>
+          {% if request.user.role == "ceo" or request.user.is_superuser %}<th>School</th>{% endif %}
+          <th>Type</th>
+          <th>Voting Window</th>
+          <th>Status</th>
+          <th>Votes</th>
+          <th>Turnout</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for election in elections %}
+        <tr>
+          <td>
+            <strong style="font-size:.9rem;">{{ election.title }}</strong>
+            <div style="font-size:.74rem;color:#64748b;" class="mt-1">{{ election.candidates.count }} candidate{{ election.candidates.count|pluralize }}</div>
+          </td>
+          {% if request.user.role == "ceo" or request.user.is_superuser %}
+          <td><span style="font-size:.82rem;">{{ election.school.name }}</span></td>
+          {% endif %}
+          <td>
+            {% if election.election_type == "staff" %}
+              <span class="el-badge b-type-staff"><i class="bi bi-person-badge"></i>Staff</span>
+            {% else %}
+              <span class="el-badge b-type-student"><i class="bi bi-mortarboard"></i>Student</span>
+            {% endif %}
+          </td>
+          <td>
+            <div style="font-size:.8rem;font-weight:600;">{{ election.start_date|date:"M j, Y H:i" }}</div>
+            <div style="font-size:.74rem;color:#64748b;"><i class="bi bi-arrow-down me-1"></i>{{ election.end_date|date:"M j, Y H:i" }}</div>
+          </td>
+          <td>
+            {% if election.status == "live" %}<span class="el-badge b-live">Live</span>
+            {% elif election.status == "upcoming" %}<span class="el-badge b-upcoming"><i class="bi bi-clock"></i>Upcoming</span>
+            {% else %}<span class="el-badge b-ended"><i class="bi bi-check2-circle"></i>Ended</span>{% endif %}
+          </td>
+          <td><span class="el-badge b-count">{{ election.votes_cast }}</span></td>
+          <td>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="flex:1;min-width:70px;max-width:120px;height:7px;background:#eef2f9;border-radius:4px;overflow:hidden;">
+                <div style="height:100%;border-radius:4px;background:{% if election.turnout_percent >= 70 %}#22c55e{% elif election.turnout_percent >= 40 %}#f59e0b{% else %}#f43f5e{% endif %};width:{{ election.turnout_percent }}%;"></div>
+              </div>
+              <span style="font-size:.78rem;font-weight:700;">{{ election.turnout_percent }}%</span>
+            </div>
+          </td>
+          <td class="text-end">
+            <div class="d-inline-flex gap-2">
+              <a href="{% url 'election_detail' election.id %}" class="el-btn el-btn-success" style="padding:6px 13px;font-size:.76rem;">
+                <i class="bi bi-check2-square"></i>{% if election.status == "live" %} Vote{% else %} View{% endif %}
+              </a>
+              <a href="{% url 'election_results' election.id %}" class="el-btn el-btn-ghost" style="padding:6px 13px;font-size:.76rem;">
+                <i class="bi bi-bar-chart"></i> Results
+              </a>
+              <a href="{% url 'create_candidate' election.id %}" class="el-btn el-btn-light" style="padding:6px 13px;font-size:.76rem;" title="Add candidate">
+                <i class="bi bi-person-plus"></i>
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="{% if request.user.role == 'ceo' or request.user.is_superuser %}8{% else %}7{% endif %}" class="text-center py-5">
+            <div style="font-size:2.6rem;" class="mb-2">🗳️</div>
+            <div class="fw-bold mb-1">No elections yet</div>
+            <div class="text-muted" style="font-size:.85rem;">
+              Create your first election — students and staff will vote securely from their dashboards.
+            </div>
+            <a href="{% url 'create_election' %}" class="el-btn el-btn-primary mt-3"><i class="bi bi-plus-lg"></i> Create Election</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

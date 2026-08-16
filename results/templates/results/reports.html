@@ -1,0 +1,289 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports &amp; Analytics — EduData Hub</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  .ex-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-top:16px;}
+  .ex-card{background:linear-gradient(180deg,#15223c,#101a30);border:1px solid #1e2a44;border-radius:14px;padding:18px;transition:.2s;}
+  .ex-card:hover{border-color:#2b4a7a;transform:translateY(-2px);}
+  .ex-card .e-ic{font-size:22px;}
+  .ex-card .e-name{font-size:11px;color:#8ea0bd;text-transform:uppercase;letter-spacing:.6px;margin-top:8px;}
+  .ex-card .e-val{font-size:24px;font-weight:800;color:#fff;margin-top:2px;}
+  .ex-card .e-sub{font-size:11px;color:#5d7295;margin-top:2px;}
+  .ex-card.gold{border-top:3px solid #f5b942;} .ex-card.green{border-top:3px solid #22c55e;}
+  .ex-card.cyan{border-top:3px solid #22d3ee;} .ex-card.red{border-top:3px solid #ef4444;}
+  .ex-card.blue{border-top:3px solid #6366f1;} .ex-card.pink{border-top:3px solid #ec4899;}
+  .insight-strip{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0;}
+  .ct-insight{background:#15223c;border:1px solid #1e2a44;border-radius:20px;padding:7px 14px;font-size:12.5px;color:#c3cfe4;}
+  .ct-insight b{color:#fff;}
+  .rank{display:inline-flex;width:26px;height:26px;border-radius:8px;align-items:center;justify-content:center;font-weight:800;font-size:12px;background:#1e2a44;color:#8ea0bd;}
+  .rank.r1{background:#f5b942;color:#101a30;} .rank.r2{background:#cbd5e1;color:#101a30;} .rank.r3{background:#d97706;color:#fff;}
+  .lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:12px;}
+  .lib-card{background:#101a30;border:1px solid #1e2a44;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:6px;transition:.2s;}
+  .lib-card:hover{border-color:#2b4a7a;}
+  .lib-card .l-ic{font-size:26px;}
+  .lib-card .l-name{font-weight:700;color:#fff;font-size:13.5px;}
+  .lib-card .l-desc{font-size:11.5px;color:#8ea0bd;flex:1;}
+  .ct-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  @media(max-width:640px){.ct-tbl-wrap{overflow-x:auto;}}
+</style>
+</head>
+<body class="ct-body">
+
+<!-- ================= SIDEBAR ================= -->
+<aside class="ct-sidebar">
+    <div class="ct-brand">
+        <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+        <div>
+            <h2>EduData Hub</h2>
+            <small>Control Tower</small>
+        </div>
+    </div>
+    <div class="ct-nav-label">Command Center</div>
+    <nav class="ct-nav">
+        <a href="{% url 'ceo_dashboard' %}"><span class="ic">🌍</span><span>Control Tower</span></a>
+        <a href="{% url 'ceo_school_control' %}"><span class="ic">🛡️</span><span>School Governance</span></a>
+        <a href="{% url 'schools' %}"><span class="ic">🏫</span><span>Schools</span></a>
+        <a href="{% url 'finance' %}"><span class="ic">💰</span><span>Finance</span></a>
+        <a href="{% url 'reports' %}" class="active"><span class="ic">📈</span><span>Reports &amp; Analytics</span></a>
+        {% if is_ceo %}<a href="{% url 'module_communication:ceo_dashboard' %}"><span class="ic">💬</span><span>Communication</span></a>
+        <a href="{% url 'module_boardroom:meetings' %}"><span class="ic">🎥</span><span>Boardroom &amp; Meetings</span></a>{% endif %}
+        <a href="{% url 'activity_log' %}"><span class="ic">📜</span><span>Activity Log</span></a>
+        <a href="{% url 'settings' %}"><span class="ic">⚙️</span><span>System Settings</span></a>
+    </nav>
+    <div class="ct-nav-label">Quick Actions</div>
+    <nav class="ct-nav">
+        {% if is_ceo %}<a href="{% url 'add_school' %}"><span class="ic">➕</span><span>Add School</span></a>{% endif %}
+        {% if is_ceo %}<a href="{% url 'add_user' %}"><span class="ic">👤</span><span>Add User</span></a>{% endif %}
+        <a href="{% url 'ceo_pdf_report' %}"><span class="ic">📄</span><span>Executive Report</span></a>
+    </nav>
+</aside>
+
+<!-- ================= MAIN ================= -->
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>📈 Reports &amp; Analytics</h1>
+            <p class="sub">Executive analytics across every school in the system — live numbers, real trends</p>
+        </div>
+        <div class="ct-toolbar">
+            <span class="ct-live">LIVE</span>
+            {% if is_ceo %}
+            <form method="GET" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <select name="period" class="ct-select" onchange="this.form.submit()">
+                    <option value="all" {% if period == 'all' %}selected{% endif %}>All time</option>
+                    <option value="year" {% if period == 'year' %}selected{% endif %}>This year</option>
+                    <option value="month" {% if period == 'month' %}selected{% endif %}>This month</option>
+                </select>
+                <select name="school" class="ct-select" onchange="this.form.submit()">
+                    <option value="">All schools</option>
+                    {% for s in schools %}
+                    <option value="{{ s.id }}" {% if school_filter == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+            {% endif %}
+            <a class="ct-btn gold" href="{% url 'ceo_pdf_report' %}">📄 Executive Report</a>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for m in messages %}
+        <div class="ct-msg {{ m.tags }}">{{ m }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- ═══════ KPI STRIP ═══════ -->
+    <div class="ct-kpi-grid">
+        <div class="ct-kpi blue"><div class="k-label">Total Schools</div><div class="k-value">{{ total_schools }}</div>
+            <div><span class="k-delta flat">{{ active_subscriptions }} active subs</span></div></div>
+        <div class="ct-kpi green"><div class="k-label">Students</div><div class="k-value">{{ total_students }}</div>
+            <div><span class="k-delta flat">across all schools</span></div></div>
+        <div class="ct-kpi cyan"><div class="k-label">Teachers</div><div class="k-value">{{ total_teachers }}</div>
+            <div><span class="k-delta flat">staff strength</span></div></div>
+        <div class="ct-kpi gold"><div class="k-label">Revenue (KES)</div><div class="k-value"><small>KES</small> {{ total_revenue|floatformat:0 }}</div>
+            <div><span class="k-delta flat">{{ revenue_period|floatformat:0 }} in period</span></div></div>
+        <div class="ct-kpi green"><div class="k-label">Attendance Rate</div><div class="k-value">{{ attendance_rate }}%</div>
+            <div><span class="k-delta flat">present vs absent</span></div></div>
+        <div class="ct-kpi blue"><div class="k-label">Pass Rate</div><div class="k-value">{{ pass_rate }}%</div>
+            <div><span class="k-delta flat">avg marks {{ average_marks }}</span></div></div>
+        <div class="ct-kpi pink"><div class="k-label">Results Recorded</div><div class="k-value">{{ total_results }}</div>
+            <div><span class="k-delta flat">marks entered</span></div></div>
+        <div class="ct-kpi cyan"><div class="k-label">Online Now</div><div class="k-value">{{ active_users }}</div>
+            <div><span class="k-delta flat">active users</span></div></div>
+    </div>
+
+    <!-- ═══════ INSIGHTS ═══════ -->
+    <div class="insight-strip">
+        {% if top_school %}<span class="ct-insight"><span class="dot gold"></span>🏆 Top performer: <b>{{ top_school.school.name }}</b> ({{ top_school.avg_score }} avg)</span>{% endif %}
+        {% if weakest_school and weakest_school.avg_score %}<span class="ct-insight"><span class="dot red"></span>📉 Needs support: <b>{{ weakest_school.school.name }}</b></span>{% endif %}
+        {% if best_attendance %}<span class="ct-insight"><span class="dot emerald"></span>✅ Best attendance: <b>{{ best_attendance.school.name }}</b> ({{ best_attendance.attendance_rate }}%)</span>{% endif %}
+        <span class="ct-insight"><span class="dot amber"></span>⚠️ At risk: <b>{{ at_risk_count }}</b> school{{ at_risk_count|pluralize }}</span>
+        <span class="ct-insight"><span class="dot red"></span>⏳ Expired subs: <b>{{ expired_subscriptions }}</b></span>
+    </div>
+
+    <!-- ═══════ CHARTS ═══════ -->
+    <div class="ct-chart-grid">
+        <div class="ct-panel">
+            <h3>💰 Revenue Trend</h3>
+            <p class="p-sub">KES collected per month</p>
+            <div class="ct-chart"><canvas id="revenueChart"></canvas></div>
+        </div>
+        <div class="ct-panel">
+            <h3>👨‍🎓 Student Growth</h3>
+            <p class="p-sub">Students added per month</p>
+            <div class="ct-chart"><canvas id="studentChart"></canvas></div>
+        </div>
+        <div class="ct-panel">
+            <h3>📊 Subscription Mix</h3>
+            <p class="p-sub">Plans across all schools</p>
+            <div class="ct-chart"><canvas id="planChart"></canvas></div>
+        </div>
+        <div class="ct-panel">
+            <h3>📅 Attendance by School</h3>
+            <p class="p-sub">% present</p>
+            <div class="ct-chart"><canvas id="attendanceChart"></canvas></div>
+        </div>
+        <div class="ct-panel">
+            <h3>🎓 Pass Rate by School</h3>
+            <p class="p-sub">% marks ≥ 50</p>
+            <div class="ct-chart"><canvas id="passChart"></canvas></div>
+        </div>
+    </div>
+
+    <!-- ═══════ LEADERBOARD ═══════ -->
+    <div class="ct-panel">
+        <h3>🏆 School Leaderboard</h3>
+        <p class="p-sub">Ranked by average academic score — drill into any school to govern it.</p>
+        <div class="ct-tbl-wrap">
+            <table class="ct-table ct-tbl">
+                <thead>
+                    <tr>
+                        <th>#</th><th>School</th><th>Students</th><th>Teachers</th>
+                        <th>Revenue (KES)</th><th>Attendance</th><th>Pass Rate</th>
+                        <th>Plan</th><th>Status</th><th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in school_data %}
+                    <tr>
+                        <td><span class="rank {% if item.rank == 1 %}r1{% elif item.rank == 2 %}r2{% elif item.rank == 3 %}r3{% endif %}">{{ item.rank }}</span></td>
+                        <td><b style="color:#fff;">{{ item.school.name }}</b><br><small style="color:#8ea0bd;">{{ item.school.code|default:"—" }}</small></td>
+                        <td>{{ item.students }}</td>
+                        <td>{{ item.teachers }}</td>
+                        <td>{{ item.revenue|floatformat:0 }}</td>
+                        <td>{{ item.attendance_rate }}%</td>
+                        <td>{{ item.pass_rate }}%</td>
+                        <td><span class="ct-badge {% if item.plan == 'Enterprise' %}gold{% elif item.plan == 'Free Trial' %}trial{% endif %}">{{ item.plan }}</span></td>
+                        <td>{% if item.sub_active %}<span class="ct-badge active">● Active</span>{% else %}<span class="ct-badge" style="background:#374151;color:#9ca3af;">—</span>{% endif %}</td>
+                        <td>{% if is_ceo %}<a class="ct-btn" href="{% url 'ceo_school_control' item.school.id %}">Govern →</a>{% endif %}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="10" style="text-align:center;color:#8ea0bd;">No school data yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ═══════ REPORT LIBRARY ═══════ -->
+    <div class="ct-panel">
+        <h3>📚 Report Library</h3>
+        <p class="p-sub">Every detailed report in one place — drill into academics, finance, attendance and more.</p>
+        <div class="lib-grid">
+            <a class="lib-card" href="{% url 'academic_reports' %}"><span class="l-ic">📘</span><span class="l-name">Academic Reports</span><span class="l-desc">Exam results, subject analytics, performance trends.</span></a>
+            <a class="lib-card" href="{% url 'report_forms' %}"><span class="l-ic">📝</span><span class="l-name">Report Forms</span><span class="l-desc">Student report cards and forms generated by schools.</span></a>
+            <a class="lib-card" href="{% url 'finance_reports' %}"><span class="l-ic">💰</span><span class="l-name">Finance Reports</span><span class="l-desc">Fees collected, balances and revenue analytics.</span></a>
+            <a class="lib-card" href="{% url 'attendance_reports' %}"><span class="l-ic">📅</span><span class="l-name">Attendance Reports</span><span class="l-desc">Daily attendance, absentee trends, teacher logs.</span></a>
+            <a class="lib-card" href="{% url 'fee_report' %}"><span class="l-ic">🧾</span><span class="l-name">Fee Report</span><span class="l-desc">Per-student fee status and outstanding balances.</span></a>
+            <a class="lib-card" href="{% url 'activity_log' %}"><span class="l-ic">📜</span><span class="l-name">Activity Log</span><span class="l-desc">System actions, user activity and audit trail.</span></a>
+            <a class="lib-card" href="{% url 'ceo_pdf_report' %}"><span class="l-ic">📄</span><span class="l-name">Executive Report</span><span class="l-desc">Download the board-ready PDF for the whole system.</span></a>
+        </div>
+    </div>
+
+</main>
+
+<script>
+Chart.defaults.color = '#8ea0bd';
+Chart.defaults.borderColor = 'rgba(30,42,68,0.8)';
+Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+
+new Chart(document.getElementById('revenueChart'), {
+    type: 'line',
+    data: {
+        labels: {{ revenue_months|safe }},
+        datasets: [{
+            label: 'Revenue (KES)',
+            data: {{ revenue_values|safe }},
+            borderColor: '#f5b942',
+            backgroundColor: 'rgba(245,185,66,0.15)',
+            fill: true, tension: 0.35, pointRadius: 3,
+        }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+});
+
+new Chart(document.getElementById('studentChart'), {
+    type: 'line',
+    data: {
+        labels: {{ student_months|safe }},
+        datasets: [{
+            label: 'Students',
+            data: {{ student_counts|safe }},
+            borderColor: '#22c55e',
+            backgroundColor: 'rgba(34,197,94,0.15)',
+            fill: true, tension: 0.35, pointRadius: 3,
+        }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+});
+
+var planCounts = {{ plan_counts|safe }};
+new Chart(document.getElementById('planChart'), {
+    type: 'doughnut',
+    data: {
+        labels: Object.keys(planCounts),
+        datasets: [{
+            data: Object.values(planCounts),
+            backgroundColor: ['#22c55e', '#f5b942', '#6366f1', '#22d3ee', '#ef4444', '#ec4899'],
+            borderColor: '#101a30', borderWidth: 3,
+        }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+});
+
+var names = {{ chart_labels|safe }};
+var att = {{ chart_att|safe }};
+var pas = {{ chart_pass|safe }};
+
+new Chart(document.getElementById('attendanceChart'), {
+    type: 'bar',
+    data: {
+        labels: names,
+        datasets: [{ label: 'Attendance %', data: att, backgroundColor: 'rgba(34,211,238,0.65)', borderRadius: 6 }]
+    },
+    options: {
+        indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } }, scales: { x: { max: 100 } }
+    }
+});
+
+new Chart(document.getElementById('passChart'), {
+    type: 'bar',
+    data: {
+        labels: names,
+        datasets: [{ label: 'Pass rate %', data: pas, backgroundColor: 'rgba(99,102,241,0.7)', borderRadius: 6 }]
+    },
+    options: {
+        indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } }, scales: { x: { max: 100 } }
+    }
+});
+</script>
+</body>
+</html>

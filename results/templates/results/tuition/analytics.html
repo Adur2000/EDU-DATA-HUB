@@ -1,0 +1,300 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Analytics{% endblock %}
+{% block topbar_title %}Data Analytics Room{% endblock %}
+{% block topbar_sub %}Insights & Performance{% endblock %}
+
+{% block content %}
+<h5 class="fw-bold mb-3">Data Analytics Room</h5>
+
+<ul class="nav nav-tabs mb-4" id="analyticsTabs" role="tablist">
+  <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tab-finance"><i class="bi bi-cash-coin me-1"></i>Finance Analytics</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-results"><i class="bi bi-graph-up me-1"></i>Tuition Results</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-subs"><i class="bi bi-card-checklist me-1"></i>Subscription Plans</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-attendance"><i class="bi bi-check2-square me-1"></i>Attendance Analytics</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-teachers"><i class="bi bi-person-video3 me-1"></i>Teacher Impact</a></li>
+</ul>
+
+<div class="tab-content">
+
+  <!-- ── Finance Analytics ── -->
+  <div class="tab-pane fade show active" id="tab-finance">
+    <!-- KPI -->
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="tr-kpi" style="background:linear-gradient(135deg,#15803d,#22c55e);">
+          <div class="kpi-icon"><i class="bi bi-cash-coin"></i></div>
+          <div class="kpi-label">Total Revenue</div>
+          <div class="kpi-value" style="font-size:1.8rem;">KES {{ total_revenue|floatformat:0 }}</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="tr-kpi" style="background:linear-gradient(135deg,#1d4ed8,#3b82f6);">
+          <div class="kpi-icon"><i class="bi bi-receipt"></i></div>
+          <div class="kpi-label">Total Transactions</div>
+          <div class="kpi-value">{{ recent_payments|length }}</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="tr-kpi" style="background:linear-gradient(135deg,#6b21a8,#a855f7);">
+          <div class="kpi-icon"><i class="bi bi-people"></i></div>
+          <div class="kpi-label">Paying Students</div>
+          <div class="kpi-value">{{ revenue_gender|length }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+      <div class="col-md-6">
+        <div class="tr-card h-100">
+          <div class="tr-card-header"><i class="bi bi-bar-chart"></i> Revenue by Gender</div>
+          <div class="p-3" style="height:260px;">
+            <canvas id="genderChart"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="tr-card h-100">
+          <div class="tr-card-header"><i class="bi bi-graph-up"></i> Monthly Revenue Trend</div>
+          <div class="p-3" style="height:260px;">
+            <canvas id="monthlyChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tr-card">
+      <div class="tr-card-header"><i class="bi bi-table"></i> Recent Payments</div>
+      <div class="table-responsive">
+        <table class="table tr-table mb-0">
+          <thead><tr><th>#</th><th>Student</th><th>Session</th><th>Gender</th><th>Amount (KES)</th><th>Date</th></tr></thead>
+          <tbody>
+            {% for p in recent_payments %}
+            <tr>
+              <td>{{ forloop.counter }}</td>
+              <td>{{ p.student.name }}</td>
+              <td style="font-size:.82rem;">{{ p.session }}</td>
+              <td>{{ p.student.gender|default:"—" }}</td>
+              <td><strong style="color:#15803d;">{{ p.amount }}</strong></td>
+              <td>{{ p.date_paid }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-4">No payments recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Results Analytics ── -->
+  <div class="tab-pane fade" id="tab-results">
+    <div class="row g-4">
+      <div class="col-12">
+        <div class="tr-card">
+          <div class="tr-card-header"><i class="bi bi-calendar-check"></i> Session Performance</div>
+          <div class="table-responsive">
+            <table class="table tr-table mb-0">
+              <thead><tr><th>#</th><th>Session</th><th>Subject</th><th>Date</th><th>Students Enrolled</th><th>Status</th></tr></thead>
+              <tbody>
+                {% for s in sessions %}
+                <tr>
+                  <td>{{ forloop.counter }}</td>
+                  <td>{{ s.get_session_type_display }}</td>
+                  <td>{{ s.subject|default:"—" }}</td>
+                  <td>{{ s.date }}</td>
+                  <td>{{ s.enrolled_students.count }}</td>
+                  <td>{% if s.is_active %}<span class="badge-active">Active</span>{% else %}<span class="badge-inactive">Past</span>{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No sessions yet.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="col-12">
+        <div class="tr-card">
+          <div class="tr-card-header"><i class="bi bi-clipboard2-data"></i> Assessment Performance</div>
+          <div class="table-responsive">
+            <table class="table tr-table mb-0">
+              <thead><tr><th>#</th><th>Assessment</th><th>Subject</th><th>Students</th><th>Status</th><th>Date</th><th>View</th></tr></thead>
+              <tbody>
+                {% for a in assessments %}
+                <tr>
+                  <td>{{ forloop.counter }}</td>
+                  <td><strong>{{ a.name }}</strong></td>
+                  <td>{{ a.subject|default:"—" }}</td>
+                  <td>{{ a.student_count }}</td>
+                  <td>{% if a.status == 'Done' %}<span class="badge-done">Done</span>{% else %}<span class="badge-due">Due</span>{% endif %}</td>
+                  <td>{{ a.date }}</td>
+                  <td><a href="{% url 'tuition_assessment_detail' a.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye"></i></a></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No assessments yet.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Subscription Analytics ── -->
+  <div class="tab-pane fade" id="tab-subs">
+    <div class="tr-card mb-4">
+      <div class="tr-card-header"><i class="bi bi-card-checklist"></i> School Subscription History</div>
+      <div class="table-responsive">
+        <table class="table tr-table mb-0">
+          <thead><tr><th>#</th><th>Plan</th><th>Start Date</th><th>End Date</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for sub in subscriptions %}
+            <tr>
+              <td>{{ forloop.counter }}</td>
+              <td><span class="badge bg-primary bg-opacity-10 text-primary">{{ sub.plan_type|default:sub }}</span></td>
+              <td>{{ sub.start_date }}</td>
+              <td>{{ sub.end_date }}</td>
+              <td>{% if sub.is_active %}<span class="badge-active">Active</span>{% else %}<span class="badge-inactive">Expired</span>{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No subscription records found.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Attendance Analytics ── -->
+  <div class="tab-pane fade" id="tab-attendance">
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="tr-kpi" style="background:linear-gradient(135deg,{% if overall_rate >= 80 %}#15803d,#22c55e{% elif overall_rate >= 60 %}#b45309,#f59e0b{% else %}#9a3412,#f97316{% endif %});">
+          <div class="kpi-icon"><i class="bi bi-percent"></i></div>
+          <div class="kpi-label">Overall Attendance Rate</div>
+          <div class="kpi-value">{{ overall_rate }}%</div>
+        </div>
+      </div>
+    </div>
+
+    {% if low_att_students %}
+    <div class="tr-card mb-4">
+      <div class="tr-card-header" style="background:linear-gradient(135deg,#9a3412,#f97316);"><i class="bi bi-exclamation-triangle me-1"></i> Low Attendance Alert (&lt; 80%)</div>
+      <div class="table-responsive">
+        <table class="table tr-table mb-0">
+          <thead><tr><th>Student</th><th>Total Sessions</th><th>Present</th><th>Attendance Rate</th></tr></thead>
+          <tbody>
+            {% for s in low_att_students %}
+            <tr>
+              <td><strong>{{ s.name }}</strong></td>
+              <td>{{ s.tot }}</td>
+              <td>{{ s.pres }}</td>
+              <td>
+                {% widthratio s.pres s.tot 100 as rate %}
+                <span style="color:#dc2626;font-weight:700;">{{ rate }}%</span>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="tr-card">
+      <div class="tr-card-header"><i class="bi bi-info-circle"></i> Attendance Summary</div>
+      <div class="p-4 text-center text-muted" style="font-size:.9rem;">
+        Overall attendance rate is <strong>{{ overall_rate }}%</strong>.
+        {% if overall_rate >= 80 %}🎉 Great overall attendance!{% elif overall_rate >= 60 %}⚠️ Attendance could be improved.{% else %}🚨 Attendance needs urgent attention.{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Teacher Impact ── -->
+  <div class="tab-pane fade" id="tab-teachers">
+    <div class="tr-card">
+      <div class="tr-card-header"><i class="bi bi-person-video3"></i> Teacher Impact Analysis</div>
+      <div class="table-responsive">
+        <table class="table tr-table mb-0">
+          <thead><tr><th>#</th><th>Teacher</th><th>Subjects</th><th>Students Taught</th><th>Avg Student Score</th></tr></thead>
+          <tbody>
+            {% for ti in teacher_impact %}
+            <tr>
+              <td>{{ forloop.counter }}</td>
+              <td><strong>{{ ti.teacher.name }}</strong></td>
+              <td style="font-size:.82rem;">{{ ti.subjects|default:"—" }}</td>
+              <td>{{ ti.students }}</td>
+              <td>
+                {% if ti.avg_score > 0 %}
+                <span style="font-weight:700;color:{% if ti.avg_score >= 70 %}#15803d{% elif ti.avg_score >= 50 %}#b45309{% else %}#dc2626{% endif %};">
+                  {{ ti.avg_score }}
+                </span>
+                {% else %}
+                <span class="text-muted">No results</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No teachers registered yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Revenue by Gender bar chart
+const genderCtx = document.getElementById('genderChart');
+if (genderCtx) {
+  new Chart(genderCtx, {
+    type: 'bar',
+    data: {
+      labels: {{ gender_labels|safe }},
+      datasets: [{
+        label: 'Revenue (KES)',
+        data: {{ gender_data|safe }},
+        backgroundColor: ['#3b82f6','#ec4899','#8b5cf6','#14b8a6'],
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, ticks: { callback: v => 'KES ' + v.toLocaleString() } } }
+    }
+  });
+}
+
+// Monthly revenue line chart
+const monthCtx = document.getElementById('monthlyChart');
+if (monthCtx) {
+  new Chart(monthCtx, {
+    type: 'line',
+    data: {
+      labels: {{ month_labels|safe }},
+      datasets: [{
+        label: 'Monthly Revenue (KES)',
+        data: {{ month_data|safe }},
+        borderColor: '#3b82f6',
+        backgroundColor: 'rgba(59,130,246,.1)',
+        fill: true,
+        tension: 0.4,
+        pointRadius: 5,
+        pointBackgroundColor: '#3b82f6',
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, ticks: { callback: v => 'KES ' + v.toLocaleString() } } }
+    }
+  });
+}
+</script>
+{% endblock %}

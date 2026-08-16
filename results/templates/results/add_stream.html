@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div style="padding:20px; max-width:600px; margin:auto;">
+
+    <h2>📘 Add Stream</h2>
+
+    <form method="POST">
+        {% csrf_token %}
+
+        <div style="margin-bottom:10px;">
+            <label>Stream Name</label>
+            {{ form.name }}
+        </div>
+
+        <button type="submit"
+                style="background:#10b981;color:white;padding:10px 15px;border:none;border-radius:6px;">
+            Save Stream
+        </button>
+
+    </form>
+
+</div>
+
+{% endblock %}

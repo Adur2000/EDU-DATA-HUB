@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div style="padding:20px; max-width:500px; margin:auto;">
+
+    <h2 style="margin-bottom:20px;">➕ Add New Class</h2>
+
+    <form method="POST"
+          style="background:#fff; padding:20px; border-radius:10px; box-shadow:0 2px 10px rgba(0,0,0,0.1);">
+
+        {% csrf_token %}
+
+        <!-- CLASS NAME -->
+        <label style="font-weight:bold;">Class Name</label>
+        <div style="margin-bottom:15px;">
+            {{ form.name }}
+        </div>
+
+        <!-- STREAM -->
+        <label style="font-weight:bold;">Stream</label>
+        <div style="margin-bottom:15px;">
+            {{ form.stream }}
+        </div>
+
+        <!-- TEACHER -->
+        <label style="font-weight:bold;">Assign Teacher</label>
+        <div style="margin-bottom:15px;">
+            {{ form.teacher }}
+        </div>
+
+        <button type="submit"
+                style="background:#1e3c72; color:white; padding:10px 15px; border:none; border-radius:5px; width:100%;">
+            Save Class
+        </button>
+
+    </form>
+
+</div>
+
+{% endblock %}

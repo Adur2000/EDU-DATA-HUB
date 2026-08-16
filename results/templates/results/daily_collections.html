@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+
+/* ================= WRAPPER ================= */
+.page{
+    padding:15px;
+    font-size:13px;
+}
+
+/* ================= HEADER ================= */
+.header{
+    background:linear-gradient(135deg,#667eea,#764ba2);
+    color:white;
+    padding:15px;
+    border-radius:10px;
+}
+
+.header h2{
+    font-size:18px;
+    margin:0;
+}
+
+.header p{
+    font-size:12px;
+    opacity:0.9;
+    margin:4px 0 0;
+}
+
+/* ================= BUTTON ================= */
+.download-btn{
+    background:#1e3c72;
+    color:white;
+    padding:6px 10px;
+    border-radius:6px;
+    text-decoration:none;
+    font-size:12px;
+}
+
+/* ================= GRID ================= */
+.grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+    gap:10px;
+    margin-top:10px;
+}
+
+/* ================= BOX ================= */
+.box{
+    background:white;
+    padding:10px;
+    border-radius:10px;
+    text-align:center;
+    box-shadow:0 1px 4px rgba(0,0,0,0.06);
+}
+
+.box h4{
+    font-size:12px;
+    margin:0;
+}
+
+.box h2{
+    font-size:16px;
+    margin:5px 0 0;
+}
+
+/* ================= CARD ================= */
+.card{
+    background:white;
+    padding:12px;
+    margin-top:12px;
+    border-radius:10px;
+    box-shadow:0 1px 5px rgba(0,0,0,0.06);
+}
+
+/* ================= TABLE ================= */
+table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:12px;
+}
+
+th{
+    background:#667eea;
+    color:white;
+    padding:8px;
+    font-size:12px;
+}
+
+td{
+    padding:6px;
+    border-bottom:1px solid #eee;
+}
+
+/* ================= CHART ================= */
+canvas{
+    height:200px !important;
+}
+
+</style>
+
+<div class="page">
+
+<!-- HEADER -->
+<div class="header">
+    <h2>📅 Daily Collections</h2>
+    <p>{{ today }}</p>
+</div>
+
+<!-- BUTTON -->
+<div style="margin-top:8px;">
+    <a href="?export=pdf" class="download-btn">⬇ PDF</a>
+</div>
+
+<!-- TODAY VS YESTERDAY -->
+<div class="grid">
+
+    <div class="box">
+        <h4>Today</h4>
+        <h2>KES {{ total_today }}</h2>
+    </div>
+
+    <div class="box">
+        <h4>Yesterday</h4>
+        <h2>KES {{ total_yesterday }}</h2>
+    </div>
+
+    <div class="box">
+        <h4>Growth</h4>
+        <h2>
+            {% if total_yesterday > 0 %}
+                {{ total_today }} vs {{ total_yesterday }}
+            {% else %}
+                N/A
+            {% endif %}
+        </h2>
+    </div>
+
+</div>
+
+<!-- PAYMENT BREAKDOWN -->
+<div class="grid">
+
+    <div class="box">
+        <h4>Cash</h4>
+        <h2>KES {{ cash_total }}</h2>
+    </div>
+
+    <div class="box">
+        <h4>M-Pesa</h4>
+        <h2>KES {{ mpesa_total }}</h2>
+    </div>
+
+    <div class="box">
+        <h4>Bank</h4>
+        <h2>KES {{ bank_total }}</h2>
+    </div>
+
+</div>
+
+<!-- CHART -->
+<div class="card">
+    <h3 style="font-size:14px;">📊 Weekly Trend</h3>
+    <canvas id="weeklyChart"></canvas>
+</div>
+
+<!-- TABLE -->
+<div class="card">
+    <h3 style="font-size:14px;">📋 Transactions</h3>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Student</th>
+                <th>Amount</th>
+                <th>Method</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for c in collections %}
+            <tr>
+                <td>{{ c.student.name }}</td>
+                <td>KES {{ c.amount }}</td>
+                <td>{{ c.payment_method }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+</div>
+
+<!-- CHART JS -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+const data = {{ week_data|safe }};
+
+new Chart(document.getElementById('weeklyChart'), {
+    type: 'line',
+    data: {
+        labels: data.map(x => x.date),
+        datasets: [{
+            label: 'Collections',
+            data: data.map(x => x.total),
+            borderColor: '#667eea',
+            fill: true
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false
+    }
+});
+</script>
+
+{% endblock %}

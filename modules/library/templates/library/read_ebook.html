@@ -1,0 +1,21 @@
+{% extends "library/base_library.html" %}
+
+{% block library_actions %}
+  <a class="library-btn primary" href="{% url 'module_library:download_ebook' ebook.id %}">⬇️ Download</a>
+  <a class="library-btn ghost" href="{% url 'module_library:digital_library' %}">← Digital library</a>
+{% endblock %}
+
+{% block library_content %}
+<div class="library-card">
+  <h2>{{ ebook.title }}</h2>
+  <p class="hint">{{ ebook.get_resource_type_display }}{% if ebook.subject %} · {{ ebook.subject }}{% endif %} · {{ ebook.download_count }} download{{ ebook.download_count|pluralize }}</p>
+  {% if ebook.resource_type == "video" %}
+    <video controls style="width:100%;max-height:560px;border-radius:8px;background:#000">
+      <source src="{{ ebook.file.url }}" type="video/mp4">
+      Your browser does not support video playback.
+    </video>
+  {% else %}
+    <iframe src="{{ ebook.file.url }}" style="width:100%;height:70vh;border:1px solid #e2e8f0;border-radius:8px"></iframe>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends "library/base_library.html" %}
+
+{% block library_actions %}
+  <button class="library-btn primary" onclick="openLibraryModal('resourceModal')">＋ Add resource</button>
+  <button class="library-btn secondary" onclick="openLibraryModal('reserveModal')">📌 Classroom reserve</button>
+{% endblock %}
+
+{% block library_content %}
+<div class="library-card">
+  <h2>🧰 Periodicals, audio-visual &amp; equipment</h2>
+  <p class="hint">Magazine/newspaper subscriptions, DVDs/CDs/audio books and in-library equipment (projectors, laptops).</p>
+  <div style="overflow:auto"><table class="library-table">
+    <thead><tr><th>Type</th><th>Title</th><th>Details</th><th>Status</th><th>Borrowed to</th><th>Expected return</th><th></th></tr></thead>
+    <tbody>
+    {% for resource in resources %}
+      <tr>
+        <td><span class="pill">{{ resource.get_resource_type_display }}</span></td>
+        <td><strong>{{ resource.title }}</strong></td>
+        <td class="book-meta">{{ resource.details|default:"—" }}</td>
+        <td><span class="status {{ resource.status }}">{{ resource.get_status_display }}</span></td>
+        <td>{{ resource.borrowed_to|default:"—" }}</td>
+        <td>{{ resource.expected_return|date:"d M Y"|default:"—" }}</td>
+        <td>
+          <form method="post" action="{% url 'module_library:toggle_resource' resource.id %}" style="display:flex;gap:4px">
+            {% csrf_token %}
+            {% if resource.status == "available" %}
+              <input name="borrowed_to" placeholder="Borrower" style="padding:4px;font-size:.74rem;width:110px">
+              <input type="date" name="expected_return" style="padding:4px;font-size:.74rem">
+              <button class="library-btn success" style="padding:5px 9px;font-size:.74rem">Borrow</button>
+            {% else %}
+              <button class="library-btn secondary" style="padding:5px 9px;font-size:.74rem">Return</button>
+            {% endif %}
+          </form>
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="7" style="text-align:center;padding:24px">No resources yet — add periodicals, AV materials or equipment.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+<div class="library-card">
+  <h2>📌 Classroom reserves</h2>
+  <p class="hint">Books set aside for a specific class (e.g. set books for a term).</p>
+  <div style="overflow:auto"><table class="library-table">
+    <thead><tr><th>Book</th><th>Class</th><th>From</th><th>To</th><th>Notes</th></tr></thead>
+    <tbody>
+    {% for reserve in reserves %}
+      <tr><td>{{ reserve.book.title }}</td><td>{{ reserve.student_class.name }}</td><td>{{ reserve.reserved_from|date:"d M Y" }}</td><td>{{ reserve.reserved_to|date:"d M Y"|default:"—" }}</td><td class="book-meta">{{ reserve.notes|default:"—" }}</td></tr>
+    {% empty %}<tr><td colspan="5" style="text-align:center;padding:20px">No classroom reserves yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+<div id="resourceModal" class="modal"><div class="modal-box"><h3>Add library resource</h3><form class="library-form" method="post" action="{% url 'module_library:resources' %}">{% csrf_token %}
+  <label class="full">Type<select name="resource_type"><option value="periodical">Periodical (magazine/newspaper)</option><option value="audio_visual">Audio-visual (DVD/CD/audio)</option><option value="equipment">Equipment (projector/laptop)</option></select></label>
+  <label class="full">Title *<input name="title" required></label>
+  <label class="full">Details<input name="details" placeholder="Publisher, serial no, model…"></label>
+  <label class="full">Notes<textarea name="notes" rows="2"></textarea></label>
+  <div class="modal-actions full"><button type="button" class="library-btn secondary" onclick="closeLibraryModals()">Cancel</button><button class="library-btn primary">Add resource</button></div>
+</form></div></div>
+
+<div id="reserveModal" class="modal"><div class="modal-box"><h3>Classroom reserve</h3><form class="library-form" method="post" action="{% url 'module_library:add_classroom_reserve' %}">{% csrf_token %}
+  <label>Book<select name="book_id" required>{% for book in books %}<option value="{{ book.id }}">{{ book.title }}</option>{% endfor %}</select></label>
+  <label>Class<select name="class_id" required>{% for c in classes %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+  <label>From<input type="date" name="reserved_from" value="{{ today|date:'Y-m-d' }}"></label>
+  <label>To<input type="date" name="reserved_to"></label>
+  <label class="full">Notes<textarea name="notes" rows="2"></textarea></label>
+  <div class="modal-actions full"><button type="button" class="library-btn secondary" onclick="closeLibraryModals()">Cancel</button><button class="library-btn primary">Save reserve</button></div>
+</form></div></div>
+{% endblock %}

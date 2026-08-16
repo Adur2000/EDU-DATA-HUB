@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h2>📘 Tuition Teacher Dashboard</h2>
+
+<table border="1" cellpadding="10" width="100%">
+    <tr>
+        <th>Subject</th>
+        <th>School</th>
+        <th>Programme</th>
+        <th>Department</th>
+        <th>Date</th>
+        <th>Time</th>
+        <th>Platform</th>
+        <th>Link</th>
+    </tr>
+
+    {% for a in assignments %}
+    <tr>
+        <td>{{ a.subject }}</td>
+        <td>{{ a.school }}</td>
+        <td>{{ a.programme }}</td>
+        <td>{{ a.department }}</td>
+        <td>{{ a.date }}</td>
+        <td>{{ a.time }}</td>
+        <td>{{ a.platform }}</td>
+        <td>
+            {% if a.meeting_link %}
+                <a href="{{ a.meeting_link }}" target="_blank">Join</a>
+            {% else %}
+                Not set
+            {% endif %}
+        </td>
+    </tr>
+    {% endfor %}
+
+</table>
+
+{% endblock %}

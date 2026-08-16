@@ -1,0 +1,47 @@
+{% extends "alumni/base_alumni.html" %}
+{% block alum_content %}
+
+<div class="alum-card" style="max-width:720px">
+  <h2>✅ Verify identity — {{ alumni.name }}</h2>
+  <p class="muted">Only verified alumni can access the full directory, mentorship and donation features. Confirm their identity using their old student ID or a teacher.</p>
+
+  <form method="post" class="alum-form">
+    {% csrf_token %}
+    <div>
+      <label>Verification method</label>
+      <select name="method" id="verify-method">
+        <option value="student_id">Old student ID (matches current register)</option>
+        <option value="teacher">Teacher verification</option>
+      </select>
+    </div>
+    <div id="row-student-id">
+      <label>Former student ID to match</label>
+      <input name="former_student_id" value="{{ alumni.former_student_id }}">
+    </div>
+    <div id="row-teacher" style="display:none">
+      <label>Verifying teacher</label>
+      <select name="verified_by">
+        <option value="">— choose teacher —</option>
+        {% for t in teachers %}<option value="{{ t.id }}">{{ t.full_name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="full">
+      <label>Verification notes</label>
+      <textarea name="verification_notes" rows="2" placeholder="e.g. Confirmed in the 2015 register">{{ alumni.verification_notes }}</textarea>
+    </div>
+    <div class="full modal-actions">
+      <a class="alum-btn ghost" href="{% url 'module_alumni:alumni_detail' alumni.id %}">Cancel</a>
+      <button class="alum-btn primary" type="submit">Mark as verified</button>
+    </div>
+  </form>
+</div>
+
+<script>
+const method = document.getElementById('verify-method');
+const sidRow = document.getElementById('row-student-id');
+const teaRow = document.getElementById('row-teacher');
+function syncVerify(){const v=method.value;sidRow.style.display=v==='student_id'?'':'none';teaRow.style.display=v==='teacher'?'':'none'}
+method.addEventListener('change',syncVerify);syncVerify();
+</script>
+
+{% endblock %}

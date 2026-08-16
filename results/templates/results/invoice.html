@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+.page-wrapper{
+    padding:20px;
+    background:#f4f7fb;
+    min-height:100vh;
+}
+
+.header{
+    background:linear-gradient(135deg,#1e3c72,#2a5298);
+    color:white;
+    padding:25px;
+    border-radius:16px;
+    margin-bottom:20px;
+}
+
+.grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:20px;
+}
+
+@media(max-width:900px){
+    .grid{
+        grid-template-columns:1fr;
+    }
+}
+
+.card{
+    background:#fff;
+    padding:22px;
+    border-radius:18px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.08);
+    margin-bottom:20px;
+}
+
+.input{
+    width:100%;
+    padding:12px;
+    border-radius:10px;
+    border:1px solid #ddd;
+    margin:6px 0 14px;
+}
+
+.btn{
+    background:#1e3c72;
+    color:white;
+    border:none;
+    padding:12px 18px;
+    border-radius:10px;
+    cursor:pointer;
+    width:100%;
+    font-weight:600;
+}
+
+.table-wrapper{overflow-x:auto;}
+
+.table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+.table th{
+    background:#1e3c72;
+    color:white;
+    padding:12px;
+    text-align:left;
+}
+
+.table td{
+    padding:12px;
+    border-bottom:1px solid #eee;
+}
+
+.badge{
+    padding:6px 12px;
+    border-radius:30px;
+    color:white;
+    font-size:12px;
+}
+
+.badge-paid{background:#16a34a;}
+.badge-partial{background:#f59e0b;}
+.badge-pending{background:#dc2626;}
+
+.summary-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:20px;
+    margin-bottom:20px;
+}
+
+.summary-box{
+    background:#fff;
+    padding:20px;
+    border-radius:16px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.08);
+}
+
+.summary-box h2{color:#1e3c72;}
+
+.action-btn{
+    display:inline-block;
+    padding:8px 12px;
+    border-radius:8px;
+    color:white;
+    font-size:13px;
+    text-decoration:none;
+}
+
+.view-btn{background:#2563eb;}
+.pdf-btn{background:#16a34a;}
+</style>
+
+<div class="page-wrapper">
+
+    <!-- HEADER -->
+    <div class="header">
+        <h2>🧾 Invoice Management Center</h2>
+        <p>Create invoices, manage balances and track student billing</p>
+    </div>
+
+    <!-- SUMMARY -->
+    <div class="summary-grid">
+        <div class="summary-box">
+            <h4>Total Invoices</h4>
+            <h2>{{ invoices|length }}</h2>
+        </div>
+
+        <div class="summary-box">
+            <h4>Total Billed</h4>
+            <h2>KES {{ total_billed }}</h2>
+        </div>
+
+        <div class="summary-box">
+            <h4>Total Paid</h4>
+            <h2>KES {{ total_paid }}</h2>
+        </div>
+
+        <div class="summary-box">
+            <h4>Total Balance</h4>
+            <h2>KES {{ total_balance }}</h2>
+        </div>
+    </div>
+
+    <div class="grid">
+
+        <!-- CREATE INVOICE -->
+        <div class="card">
+            <h3>➕ Generate Invoice</h3>
+
+            <form method="POST">
+                {% csrf_token %}
+
+                <label>Student</label>
+                <select name="student" class="input" required>
+                    <option value="">Select Student</option>
+                    {% for s in all_students %}
+                        <option value="{{ s.id }}">
+                            {{ s.name }} - {{ s.student_class.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+
+                <!-- ✅ NEW: TERM FIELD -->
+                <label>Term</label>
+                <select name="term" class="input" required>
+                    <option value="Term 1">Term 1</option>
+                    <option value="Term 2">Term 2</option>
+                    <option value="Term 3">Term 3</option>
+                </select>
+
+                <label>Due Date</label>
+                <input type="date" name="due_date" class="input" required>
+
+                <label>Tuition</label>
+                <input type="number" step="0.01" name="tuition" class="input" value="0">
+
+                <label>Transport</label>
+                <input type="number" step="0.01" name="transport" class="input" value="0">
+
+                <label>Other Fees</label>
+                <input type="number" step="0.01" name="other_fees" class="input" value="0">
+
+                <button class="btn">Generate Invoice</button>
+            </form>
+        </div>
+
+        <!-- QUICK GUIDE -->
+        <div class="card">
+            <h3>📌 Finance Flow</h3>
+            <p>1️⃣ Create invoice</p>
+            <p>2️⃣ Invoice increases balance</p>
+            <p>3️⃣ Record payment (Ledger)</p>
+            <p>4️⃣ Payment reduces balance</p>
+            <p>5️⃣ Statement updates automatically</p>
+        </div>
+
+    </div>
+
+    <!-- INVOICES -->
+    <div class="card">
+
+        <h3>📄 Recent Invoices</h3>
+
+        <div class="table-wrapper">
+
+            <table class="table">
+
+                <thead>
+                    <tr>
+                        <th>Invoice #</th>
+                        <th>Student</th>
+                        <th>Class</th>
+                        <th>Term / Year</th>  <!-- ✅ NEW COLUMN -->
+                        <th>Total</th>
+                        <th>Paid</th>
+                        <th>Balance</th>
+                        <th>Status</th>
+                        <th>Due Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                {% for item in invoices %}
+
+                    <tr>
+
+                        <td>{{ item.invoice.invoice_number }}</td>
+
+                        <td>{{ item.invoice.student.name }}</td>
+
+                        <td>{{ item.invoice.student.student_class.name }}</td>
+
+                        <!-- ✅ NEW TERM COLUMN -->
+                        <td>{{ item.invoice.term }}{% if item.invoice.academic_year %} {{ item.invoice.academic_year }}{% endif %}</td>
+
+                        <td>
+                            {% if item.invoice.balance_brought_forward %}
+                                <small style="color:#b45309;">B/F: KES {{ item.invoice.balance_brought_forward }}</small><br>
+                            {% endif %}
+                            KES {{ item.invoice.grand_total }}
+                        </td>
+
+                        <td>KES {{ item.student_paid|default:"0.00" }}</td>
+
+                        <td>
+                            <strong>KES {{ item.balance|default:"0.00" }}</strong>
+                        </td>
+
+                        <td>
+                            {% if item.balance <= 0 %}
+                                <span class="badge badge-paid">Paid</span>
+
+                            {% elif item.student_paid > 0 %}
+                                <span class="badge badge-partial">Partial</span>
+
+                            {% else %}
+                                <span class="badge badge-pending">Pending</span>
+                            {% endif %}
+                        </td>
+
+                        <td>{{ item.invoice.due_date }}</td>
+
+                        <td>
+
+                            {% if item.invoice.student %}
+                                <a href="{% url 'student_statement' item.invoice.student.id %}"
+                                   class="action-btn view-btn">
+                                    📄 Statement
+                                </a>
+                            {% endif %}
+
+                            <br>
+
+                            {% if item.invoice.id %}
+                                <a href="{% url 'generate_invoice_pdf' item.invoice.id %}"
+                                   class="action-btn pdf-btn">
+                                    ⬇ PDF
+                                </a>
+                            {% endif %}
+
+                        </td>
+
+                    </tr>
+
+                {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

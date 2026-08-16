@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+<h3 class="mb-3 text-primary">👨‍🏫 Teachers Overview</h3>
+
+<!-- Back Button at Top Left -->
+<div style="margin-bottom:15px; text-align:left;">
+    <a href="{% url 'school_admin_dashboard' %}" 
+       style="background:#374151; color:white; padding:8px 16px; text-decoration:none; border-radius:6px; font-weight:bold;">
+       ← Back to Dashboard
+    </a>
+</div>
+
+<!-- Filter Form -->
+<form method="get" style="margin-bottom:20px; text-align:center;">
+    <label for="school">Filter by School:</label>
+    <select name="school" id="school" onchange="this.form.submit()" style="padding:6px; border-radius:4px;">
+        <option value="">-- All Schools --</option>
+        {% for school in schools %}
+            <option value="{{ school.id }}" {% if selected_school == school.id|stringformat:"s" %}selected{% endif %}>
+                {{ school.name }}
+            </option>
+        {% endfor %}
+    </select>
+</form>
+
+<div class="section-card" style="width:100%; padding:20px; border-radius:12px;">
+    <h5 class="mb-3">📌 Teachers Information</h5>
+    <table class="table text-dark" 
+           style="width:95%; margin:auto; border-collapse:collapse; border:1px solid #ccc;">
+        <thead style="background:#e5e7eb; font-weight:bold;">
+            <tr>
+                <th style="border:1px solid #ccc; padding:8px;">Teacher Name</th>
+                <th style="border:1px solid #ccc; padding:8px;">School</th>
+                <th style="border:1px solid #ccc; padding:8px;">Date Joined</th>
+                <th style="border:1px solid #ccc; padding:8px;">Date Left</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for teacher in teachers %}
+            <tr>
+                <td style="border:1px solid #ccc; padding:8px;">{{ teacher.full_name }}</td>
+                <td style="border:1px solid #ccc; padding:8px;">{{ teacher.school.name }}</td>
+                <td style="border:1px solid #ccc; padding:8px;">{{ teacher.created_at|date:"Y-m-d" }}</td>
+                <td style="border:1px solid #ccc; padding:8px;">
+                    {% if teacher.date_left %}
+                        {{ teacher.date_left|date:"Y-m-d" }}
+                    {% else %}
+                        Still Active
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="4" style="text-align:center; padding:10px;">No teachers found.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

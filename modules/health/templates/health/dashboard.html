@@ -1,0 +1,1006 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<style>
+  .health-container { max-width: 1400px; margin: 0 auto; padding: 18px; }
+
+  /* ── KPI Cards ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  .kpi-card {
+    background: #fff;
+    border-radius: 10px;
+    padding: 16px 14px;
+    text-align: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,.07);
+    border-left: 4px solid #2575fc;
+  }
+  .kpi-card.danger  { border-left-color: #dc3545; }
+  .kpi-card.warning { border-left-color: #ffc107; }
+  .kpi-card.success { border-left-color: #28a745; }
+  .kpi-card.purple  { border-left-color: #6f42c1; }
+  .kpi-number { font-size: 2rem; font-weight: 800; color: #333; line-height: 1; }
+  .kpi-label  { font-size: 0.72rem; color: #666; margin-top: 4px; }
+  body.dark-mode .kpi-card  { background: #2a2a2a; }
+  body.dark-mode .kpi-number{ color: #eee; }
+
+  /* ── Tabs ── */
+  .tab-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 18px;
+    border-bottom: 2px solid #dee2e6;
+    padding-bottom: 6px;
+  }
+  .tab-btn {
+    padding: 7px 16px;
+    border: none;
+    background: #e9ecef;
+    border-radius: 6px 6px 0 0;
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #495057;
+    transition: .2s;
+  }
+  .tab-btn.active, .tab-btn:hover { background: #2575fc; color: #fff; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Badges ── */
+  .badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 12px;
+    font-size: .72rem;
+    font-weight: 600;
+  }
+  .badge-danger   { background: #f8d7da; color: #721c24; }
+  .badge-warning  { background: #fff3cd; color: #856404; }
+  .badge-success  { background: #d1e7dd; color: #0f5132; }
+  .badge-info     { background: #cff4fc; color: #055160; }
+  .badge-purple   { background: #e2d9f3; color: #4a2b8f; }
+  .badge-secondary{ background: #e2e3e5; color: #41464b; }
+
+  /* ── Tables ── */
+  .data-table { width: 100%; border-collapse: collapse; font-size: .83rem; }
+  .data-table th { background: #f0f4ff; padding: 9px 10px; text-align: left; font-weight: 700; border-bottom: 2px solid #dee2e6; }
+  .data-table td { padding: 8px 10px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+  .data-table tr:hover { background: #f8f9ff; }
+  body.dark-mode .data-table th { background: #333; }
+  body.dark-mode .data-table td { border-color: #444; }
+  body.dark-mode .data-table tr:hover { background: #2a2a2a; }
+
+  /* ── Cards ── */
+  .section-card {
+    background: #fff;
+    border-radius: 10px;
+    padding: 18px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.06);
+    margin-bottom: 18px;
+  }
+  body.dark-mode .section-card { background: #2a2a2a; }
+  .section-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #2575fc;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* ── Alert bar ── */
+  .alert-bar {
+    background: #fff3cd;
+    border: 1px solid #ffc107;
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin-bottom: 14px;
+    font-size: .84rem;
+    font-weight: 600;
+    color: #856404;
+  }
+  .alert-bar.danger { background: #f8d7da; border-color: #dc3545; color: #721c24; }
+
+  /* ── Modals ── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.5);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-box {
+    background: #fff;
+    border-radius: 12px;
+    padding: 26px;
+    width: 100%;
+    max-width: 540px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 8px 32px rgba(0,0,0,.18);
+  }
+  body.dark-mode .modal-box { background: #2a2a2a; color: #eee; }
+  .modal-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #2575fc;
+    margin-bottom: 18px;
+  }
+  .form-group { margin-bottom: 13px; }
+  .form-group label { display: block; font-size: .8rem; font-weight: 600; color: #555; margin-bottom: 4px; }
+  body.dark-mode .form-group label { color: #bbb; }
+  .form-control {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #ced4da;
+    border-radius: 6px;
+    font-size: .85rem;
+    box-sizing: border-box;
+  }
+  body.dark-mode .form-control { background: #333; color: #eee; border-color: #555; }
+  .btn { padding: 8px 18px; border-radius: 6px; border: none; cursor: pointer; font-size: .84rem; font-weight: 600; }
+  .btn-primary { background: #2575fc; color: #fff; }
+  .btn-danger  { background: #dc3545; color: #fff; }
+  .btn-success { background: #28a745; color: #fff; }
+  .btn-warning { background: #ffc107; color: #333; }
+  .btn-sm { padding: 4px 10px; font-size: .75rem; }
+
+  /* ── Urgency colors ── */
+  .urgency-non_urgent { color: #28a745; }
+  .urgency-urgent     { color: #ffc107; }
+  .urgency-emergency  { color: #dc3545; font-weight: 800; }
+
+  /* ── Wellness risk ── */
+  .risk-high   { color: #dc3545; font-weight: 700; }
+  .risk-medium { color: #ffc107; font-weight: 600; }
+  .risk-low    { color: #28a745; }
+
+  @media(max-width:600px){
+    .kpi-grid { grid-template-columns: repeat(2,1fr); }
+    .tab-btn { font-size:.75rem; padding:6px 10px; }
+  }
+</style>
+
+<div class="health-container">
+
+  <!-- ── Header ── -->
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+    <div>
+      <h2 style="margin:0;font-size:1.4rem;color:#2575fc;">🏥 Health &amp; Medical Records</h2>
+      <p style="margin:2px 0 0;font-size:.82rem;color:#888;">{{ today|date:"l, j F Y" }}</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-primary btn-sm" onclick="openModal('addVisitModal')">➕ Log Clinic Visit</button>
+      <button class="btn btn-success btn-sm" onclick="openModal('addMedModal')">💊 Add Medication</button>
+      <button class="btn btn-warning btn-sm" onclick="openModal('addWellnessModal')">🧠 Wellness Check-in</button>
+      <button class="btn btn-sm" style="background:#6f42c1;color:#fff;" onclick="openModal('anonReportModal')">📩 Anonymous Report</button>
+    </div>
+  </div>
+
+  <!-- ── Alert Banners ── -->
+  {% if overdue_followups %}
+  <div class="alert-bar danger">⚠ {{ overdue_followups }} overdue follow-up visit{{ overdue_followups|pluralize }} need attention.</div>
+  {% endif %}
+  {% if low_stock_count or expiring_soon_count %}
+  <div class="alert-bar">💊 {{ low_stock_count }} medication{{ low_stock_count|pluralize }} low on stock — {{ expiring_soon_count }} expiring within 30 days.</div>
+  {% endif %}
+  {% if flagged_checkins %}
+  <div class="alert-bar danger">🚩 {{ flagged_checkins }} wellness check-in{{ flagged_checkins|pluralize }} flagged for counselor follow-up.</div>
+  {% endif %}
+
+  <!-- ── KPIs ── -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-number">{{ total_passports }}</div>
+      <div class="kpi-label">Health Passports</div>
+    </div>
+    <div class="kpi-card {% if today_visits > 0 %}warning{% else %}success{% endif %}">
+      <div class="kpi-number">{{ today_visits }}</div>
+      <div class="kpi-label">Today's Clinic Visits</div>
+    </div>
+    <div class="kpi-card {% if overdue_followups %}danger{% else %}success{% endif %}">
+      <div class="kpi-number">{{ overdue_followups }}</div>
+      <div class="kpi-label">Overdue Follow-ups</div>
+    </div>
+    <div class="kpi-card {% if low_stock_count %}danger{% else %}success{% endif %}">
+      <div class="kpi-number">{{ low_stock_count }}</div>
+      <div class="kpi-label">Low Stock Meds</div>
+    </div>
+    <div class="kpi-card {% if expiring_soon_count %}warning{% else %}success{% endif %}">
+      <div class="kpi-number">{{ expiring_soon_count }}</div>
+      <div class="kpi-label">Expiring Soon</div>
+    </div>
+    <div class="kpi-card {% if flagged_checkins %}danger{% else %}success{% endif %}">
+      <div class="kpi-number">{{ flagged_checkins }}</div>
+      <div class="kpi-label">Flagged Wellness</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-number">{{ upcoming_appointments }}</div>
+      <div class="kpi-label">Upcoming Appointments</div>
+    </div>
+    <div class="kpi-card {% if new_reports %}danger{% else %}success{% endif %}">
+      <div class="kpi-number">{{ new_reports }}</div>
+      <div class="kpi-label">Anonymous Reports</div>
+    </div>
+  </div>
+
+  <!-- ── Tabs ── -->
+  <div class="tab-nav">
+    <button class="tab-btn active" onclick="switchTab('tab-passports', this)">📋 Health Passports</button>
+    <button class="tab-btn" onclick="switchTab('tab-clinic', this)">🏥 Clinic Visits</button>
+    <button class="tab-btn" onclick="switchTab('tab-medication', this)">💊 Medication</button>
+    <button class="tab-btn" onclick="switchTab('tab-wellness', this)">🧠 Mental Health</button>
+    <button class="tab-btn" onclick="switchTab('tab-analytics', this)">📊 Analytics</button>
+    <button class="tab-btn" onclick="switchTab('tab-consents', this)">📄 Consent Forms</button>
+  </div>
+
+  <!-- ══════════════════════ TAB: HEALTH PASSPORTS ══════════════════════ -->
+  <div id="tab-passports" class="tab-panel active">
+
+    {% if students_without_passport %}
+    <div class="alert-bar">
+      ℹ {{ students_without_passport.count }} student{{ students_without_passport.count|pluralize }} have no health passport yet.
+    </div>
+    {% endif %}
+
+    <div class="section-card">
+      <div class="section-title">📋 Health Passports</div>
+      {% if passports %}
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Blood Type</th>
+              <th>Allergies</th>
+              <th>Conditions</th>
+              <th>Last Updated</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in passports %}
+            <tr>
+              <td><strong>{{ p.student.name }}</strong><br><small style="color:#888;">{{ p.student.student_class }}</small></td>
+              <td>
+                <span class="badge badge-info">{{ p.blood_type }}</span>
+                {% if p.has_severe_allergy %}<br><span class="badge badge-danger">🚨 Severe Allergy</span>{% endif %}
+              </td>
+              <td>{{ p.allergies.count }}</td>
+              <td>{{ p.chronic_conditions.count }}</td>
+              <td style="font-size:.75rem;color:#888;">{{ p.updated_at|date:"d M Y" }}</td>
+              <td>
+                <a href="{% url 'module_health:passport_detail' p.pk %}" class="btn btn-primary btn-sm">View</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p style="color:#888;text-align:center;padding:20px 0;">No health passports yet. Create one by selecting a student below.</p>
+      {% endif %}
+    </div>
+
+    {% if students_without_passport %}
+    <div class="section-card">
+      <div class="section-title">➕ Create Passport for Student</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        {% for s in students_without_passport|slice:":30" %}
+        <form method="post" action="{% url 'module_health:passport_create' s.pk %}" style="display:inline;">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm" style="background:#e9ecef;color:#333;">{{ s.name }}</button>
+        </form>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+  </div><!-- /tab-passports -->
+
+  <!-- ══════════════════════ TAB: CLINIC VISITS ══════════════════════ -->
+  <div id="tab-clinic" class="tab-panel">
+
+    {% if urgency_visits %}
+    <div class="section-card" style="border-left:4px solid #dc3545;">
+      <div class="section-title" style="color:#dc3545;">🚨 Urgent / Emergency Visits</div>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>Student</th><th>Date/Time</th><th>Urgency</th><th>Symptoms</th><th>Actions</th></tr></thead>
+          <tbody>
+            {% for v in urgency_visits %}
+            <tr>
+              <td><strong>{{ v.student.name }}</strong></td>
+              <td style="font-size:.78rem;">{{ v.visit_datetime|date:"d M Y H:i" }}</td>
+              <td><span class="urgency-{{ v.urgency }}">{{ v.get_urgency_display }}</span></td>
+              <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ v.symptoms }}</td>
+              <td><a href="{% url 'module_health:visit_detail' v.pk %}" class="btn btn-sm btn-primary">View</a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="section-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <div class="section-title" style="margin:0;">🏥 Recent Clinic Visits</div>
+        <button class="btn btn-primary btn-sm" onclick="openModal('addVisitModal')">➕ Log Visit</button>
+      </div>
+      {% if recent_visits %}
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Date/Time</th>
+              <th>Symptoms</th>
+              <th>Urgency</th>
+              <th>Diagnosis</th>
+              <th>Follow-up</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for v in recent_visits %}
+            <tr>
+              <td><strong>{{ v.student.name }}</strong></td>
+              <td style="font-size:.78rem;">{{ v.visit_datetime|date:"d M Y H:i" }}</td>
+              <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ v.symptoms|truncatechars:50 }}</td>
+              <td><span class="urgency-{{ v.urgency }}">{{ v.get_urgency_display }}</span></td>
+              <td style="max-width:140px;">{{ v.diagnosis|truncatechars:40|default:"—" }}</td>
+              <td>
+                {% if v.follow_up_date %}
+                  {% if v.follow_up_done %}
+                    <span class="badge badge-success">Done</span>
+                  {% elif v.follow_up_date < today %}
+                    <span class="badge badge-danger">Overdue {{ v.follow_up_date }}</span>
+                  {% else %}
+                    <span class="badge badge-warning">{{ v.follow_up_date }}</span>
+                  {% endif %}
+                {% else %}—{% endif %}
+              </td>
+              <td>
+                <a href="{% url 'module_health:visit_detail' v.pk %}" class="btn btn-sm btn-primary">View</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p style="color:#888;text-align:center;padding:20px 0;">No clinic visits recorded yet.</p>
+      {% endif %}
+    </div>
+  </div><!-- /tab-clinic -->
+
+  <!-- ══════════════════════ TAB: MEDICATION ══════════════════════ -->
+  <div id="tab-medication" class="tab-panel">
+
+    {% if low_stock_meds %}
+    <div class="section-card" style="border-left:4px solid #ffc107;">
+      <div class="section-title" style="color:#856404;">⚠ Medication Alerts</div>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>Medication</th><th>Stock</th><th>Reorder Level</th><th>Expiry</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for m in low_stock_meds %}
+            <tr>
+              <td><strong>{{ m.name }}</strong></td>
+              <td>{{ m.quantity }} {{ m.unit }}</td>
+              <td>{{ m.reorder_level }}</td>
+              <td>{{ m.expiry_date|default:"—" }}</td>
+              <td>
+                {% if m.is_expired %}<span class="badge badge-danger">Expired</span>
+                {% elif m.expiry_soon %}<span class="badge badge-warning">Expiring Soon</span>{% endif %}
+                {% if m.is_low_stock %}<span class="badge badge-danger">Low Stock</span>{% endif %}
+              </td>
+              <td>
+                <button class="btn btn-success btn-sm" onclick="openRestockModal({{ m.pk }}, '{{ m.name }}')">Restock</button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="section-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <div class="section-title" style="margin:0;">💊 Full Medication Inventory</div>
+        <button class="btn btn-success btn-sm" onclick="openModal('addMedModal')">➕ Add Medication</button>
+      </div>
+      {% if medication %}
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead>
+            <tr><th>Name</th><th>Stock</th><th>Unit</th><th>Expiry</th><th>Manufacturer</th><th>Location</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody>
+            {% for m in medication %}
+            <tr>
+              <td><strong>{{ m.name }}</strong></td>
+              <td>{{ m.quantity }}</td>
+              <td>{{ m.unit }}</td>
+              <td>{{ m.expiry_date|default:"—" }}</td>
+              <td>{{ m.manufacturer|default:"—" }}</td>
+              <td>{{ m.location|default:"—" }}</td>
+              <td>
+                {% if m.is_expired %}<span class="badge badge-danger">Expired</span>
+                {% elif m.expiry_soon %}<span class="badge badge-warning">Expiring Soon</span>
+                {% elif m.is_low_stock %}<span class="badge badge-warning">Low Stock</span>
+                {% else %}<span class="badge badge-success">OK</span>{% endif %}
+              </td>
+              <td style="white-space:nowrap;">
+                <button class="btn btn-success btn-sm" onclick="openRestockModal({{ m.pk }}, '{{ m.name }}')">+Stock</button>
+                <button class="btn btn-warning btn-sm" onclick="openEditMedModal({{ m.pk }}, '{{ m.name }}', {{ m.quantity }}, '{{ m.unit }}', '{{ m.expiry_date|default:'' }}', '{{ m.manufacturer }}', {{ m.reorder_level }}, '{{ m.location }}')">Edit</button>
+                <form method="post" action="{% url 'module_health:medication_delete' m.pk %}" style="display:inline;" onsubmit="return confirm('Delete {{ m.name }}?')">
+                  {% csrf_token %}<button class="btn btn-danger btn-sm">Del</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p style="color:#888;text-align:center;padding:20px 0;">No medications in inventory.</p>
+      {% endif %}
+    </div>
+  </div><!-- /tab-medication -->
+
+  <!-- ══════════════════════ TAB: MENTAL HEALTH ══════════════════════ -->
+  <div id="tab-wellness" class="tab-panel">
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+
+      <!-- Flagged Wellness -->
+      <div class="section-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div class="section-title" style="margin:0;">🚩 Flagged Check-ins</div>
+          <button class="btn btn-warning btn-sm" onclick="openModal('addWellnessModal')">➕ Check-in</button>
+        </div>
+        {% if flagged_wellness %}
+        <table class="data-table">
+          <thead><tr><th>Student</th><th>Date</th><th>Mood</th><th>PHQ-2</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for c in flagged_wellness %}
+            <tr>
+              <td>{{ c.student.name }}</td>
+              <td style="font-size:.78rem;">{{ c.date }}</td>
+              <td>{{ c.get_mood_display }}</td>
+              <td><span class="risk-{{ c.risk_level }}">{{ c.phq2_score }}/6</span></td>
+              <td>
+                <form method="post" action="{% url 'module_health:wellness_review' c.pk %}">
+                  {% csrf_token %}<button class="btn btn-success btn-sm">✓ Reviewed</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+          <p style="color:#888;text-align:center;padding:16px 0;">No flagged check-ins. ✅</p>
+        {% endif %}
+      </div>
+
+      <!-- Upcoming Appointments -->
+      <div class="section-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div class="section-title" style="margin:0;">📅 Upcoming Appointments</div>
+          <button class="btn btn-sm" style="background:#6f42c1;color:#fff;" onclick="openModal('addApptModal')">➕ Schedule</button>
+        </div>
+        {% if pending_appointments %}
+        <table class="data-table">
+          <thead><tr><th>Student</th><th>DateTime</th><th>Counselor</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for a in pending_appointments %}
+            <tr>
+              <td>{{ a.student.name }}</td>
+              <td style="font-size:.78rem;">{{ a.appointment_datetime|date:"d M H:i" }}</td>
+              <td>{{ a.counselor.get_full_name|default:"—" }}</td>
+              <td>
+                <button class="btn btn-success btn-sm" onclick="openCompleteApptModal({{ a.pk }})">Complete</button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+          <p style="color:#888;text-align:center;padding:16px 0;">No upcoming appointments.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Anonymous Reports -->
+    <div class="section-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div class="section-title" style="margin:0;">📩 Anonymous Reports</div>
+        <button class="btn btn-sm" style="background:#6f42c1;color:#fff;" onclick="openModal('anonReportModal')">Submit Report</button>
+      </div>
+      {% if new_anonymous %}
+      <table class="data-table">
+        <thead><tr><th>Category</th><th>Submitted</th><th>Content Preview</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>
+          {% for r in new_anonymous %}
+          <tr>
+            <td><span class="badge badge-purple">{{ r.get_category_display }}</span></td>
+            <td style="font-size:.78rem;">{{ r.date_submitted|date:"d M Y H:i" }}</td>
+            <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ r.content|truncatechars:60 }}</td>
+            <td><span class="badge badge-warning">{{ r.get_status_display }}</span></td>
+            <td>
+              <button class="btn btn-primary btn-sm" onclick="openReviewReportModal({{ r.pk }})">Review</button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <p style="color:#888;text-align:center;padding:16px 0;">No new anonymous reports.</p>
+      {% endif %}
+    </div>
+  </div><!-- /tab-wellness -->
+
+  <!-- ══════════════════════ TAB: ANALYTICS ══════════════════════ -->
+  <div id="tab-analytics" class="tab-panel">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+
+      <div class="section-card">
+        <div class="section-title">📈 Top Diagnoses (Last 30 Days)</div>
+        {% if recent_diagnoses %}
+        <table class="data-table">
+          <thead><tr><th>Diagnosis</th><th>Cases</th></tr></thead>
+          <tbody>
+            {% for d in recent_diagnoses %}
+            <tr>
+              <td>{{ d.diagnosis|truncatechars:60 }}</td>
+              <td>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <div style="background:#2575fc;height:10px;border-radius:4px;width:{{ d.count|add:0 }}0px;min-width:10px;"></div>
+                  <strong>{{ d.count }}</strong>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+          <p style="color:#888;">No diagnosis data yet.</p>
+        {% endif %}
+      </div>
+
+      <div class="section-card">
+        <div class="section-title">📊 Health Overview</div>
+        <table class="data-table">
+          <tbody>
+            <tr><td>Total Health Passports</td><td><strong>{{ total_passports }}</strong></td></tr>
+            <tr><td>Students without Passport</td><td><strong>{{ students_without_passport.count }}</strong></td></tr>
+            <tr><td>Total Clinic Visits</td><td><strong>{{ recent_visits|length }}</strong></td></tr>
+            <tr><td>Medications in Stock</td><td><strong>{{ medication.count }}</strong></td></tr>
+            <tr><td>Low Stock Medications</td><td><strong style="color:#dc3545;">{{ low_stock_count }}</strong></td></tr>
+            <tr><td>Wellness Check-ins Flagged</td><td><strong style="color:{% if flagged_checkins %}#dc3545{% else %}#28a745{% endif %};">{{ flagged_checkins }}</strong></td></tr>
+            <tr><td>Counselor Appointments (upcoming)</td><td><strong>{{ upcoming_appointments }}</strong></td></tr>
+            <tr><td>Anonymous Reports (new)</td><td><strong style="color:{% if new_reports %}#dc3545{% else %}#28a745{% endif %};">{{ new_reports }}</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+  </div><!-- /tab-analytics -->
+
+  <!-- ══════════════════════ TAB: CONSENT FORMS ══════════════════════ -->
+  <div id="tab-consents" class="tab-panel">
+    <div class="section-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <div class="section-title" style="margin:0;">📄 Consent Forms</div>
+        <button class="btn btn-primary btn-sm" onclick="openModal('addConsentModal')">➕ Add Consent</button>
+      </div>
+      {% if consents %}
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>Student</th><th>Type</th><th>Date Signed</th><th>Signed By</th><th>Relationship</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for c in consents %}
+            <tr>
+              <td><strong>{{ c.student.name }}</strong></td>
+              <td><span class="badge badge-info">{{ c.get_form_type_display }}</span></td>
+              <td>{{ c.date_signed }}</td>
+              <td>{{ c.signed_by }}</td>
+              <td>{{ c.relationship|default:"—" }}</td>
+              <td>
+                <form method="post" action="{% url 'module_health:consent_delete' c.pk %}" style="display:inline;" onsubmit="return confirm('Delete this consent form?')">
+                  {% csrf_token %}<button class="btn btn-danger btn-sm">Del</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p style="color:#888;text-align:center;padding:20px 0;">No consent forms recorded yet.</p>
+      {% endif %}
+    </div>
+  </div><!-- /tab-consents -->
+
+</div><!-- /health-container -->
+
+<!-- ════════════════════════════════════════════════════════════════ -->
+<!-- MODALS                                                           -->
+<!-- ════════════════════════════════════════════════════════════════ -->
+
+<!-- Log Clinic Visit -->
+<div class="modal-overlay" id="addVisitModal">
+  <div class="modal-box">
+    <div class="modal-title">🏥 Log Clinic Visit</div>
+    <form method="post" action="{% url 'module_health:visit_add' %}">
+      {% csrf_token %}
+      <div class="form-group">
+        <label>Student *</label>
+        <select name="student_id" class="form-control" required>
+          <option value="">— Select Student —</option>
+          {% for s in students %}<option value="{{ s.pk }}">{{ s.name }} ({{ s.student_class }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Date &amp; Time</label>
+        <input type="datetime-local" name="visit_datetime" class="form-control">
+      </div>
+      <div class="form-group">
+        <label>Presenting Symptoms *</label>
+        <textarea name="symptoms" class="form-control" rows="2" required></textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+        <div class="form-group">
+          <label>Temp (°C)</label>
+          <input type="number" name="temperature_celsius" class="form-control" step="0.1" placeholder="37.0">
+        </div>
+        <div class="form-group">
+          <label>Pulse (bpm)</label>
+          <input type="number" name="pulse_bpm" class="form-control" placeholder="72">
+        </div>
+        <div class="form-group">
+          <label>Blood Pressure</label>
+          <input type="text" name="blood_pressure" class="form-control" placeholder="120/80">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Urgency *</label>
+        <select name="urgency" class="form-control" required>
+          <option value="non_urgent">🟢 Non-Urgent</option>
+          <option value="urgent">🟡 Urgent</option>
+          <option value="emergency">🔴 Emergency</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Diagnosis</label>
+        <input type="text" name="diagnosis" class="form-control">
+      </div>
+      <div class="form-group">
+        <label>Treatment Given</label>
+        <textarea name="treatment_given" class="form-control" rows="2"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Doctor / Nurse Notes</label>
+        <textarea name="doctor_notes" class="form-control" rows="2"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Follow-up Date (optional)</label>
+        <input type="date" name="follow_up_date" class="form-control">
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addVisitModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Visit</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Medication -->
+<div class="modal-overlay" id="addMedModal">
+  <div class="modal-box">
+    <div class="modal-title">💊 Add Medication to Inventory</div>
+    <form method="post" action="{% url 'module_health:medication_add' %}">
+      {% csrf_token %}
+      <div class="form-group"><label>Medication Name *</label><input type="text" name="name" class="form-control" required></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="form-group"><label>Quantity *</label><input type="number" name="quantity" class="form-control" required min="0"></div>
+        <div class="form-group"><label>Unit</label><input type="text" name="unit" class="form-control" value="tablets" placeholder="tablets / ml / sachets"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="form-group"><label>Expiry Date</label><input type="date" name="expiry_date" class="form-control"></div>
+        <div class="form-group"><label>Reorder Level</label><input type="number" name="reorder_level" class="form-control" value="10" min="0"></div>
+      </div>
+      <div class="form-group"><label>Manufacturer</label><input type="text" name="manufacturer" class="form-control"></div>
+      <div class="form-group"><label>Storage Location</label><input type="text" name="location" class="form-control" placeholder="e.g. Cabinet A, Fridge"></div>
+      <div class="form-group"><label>Notes</label><textarea name="notes" class="form-control" rows="2"></textarea></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addMedModal')">Cancel</button>
+        <button type="submit" class="btn btn-success">Add Medication</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Medication -->
+<div class="modal-overlay" id="editMedModal">
+  <div class="modal-box">
+    <div class="modal-title">✏️ Edit Medication</div>
+    <form method="post" id="editMedForm" action="">
+      {% csrf_token %}
+      <div class="form-group"><label>Medication Name *</label><input type="text" id="editMedName" name="name" class="form-control" required></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="form-group"><label>Quantity</label><input type="number" id="editMedQty" name="quantity" class="form-control" min="0"></div>
+        <div class="form-group"><label>Unit</label><input type="text" id="editMedUnit" name="unit" class="form-control"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="form-group"><label>Expiry Date</label><input type="date" id="editMedExpiry" name="expiry_date" class="form-control"></div>
+        <div class="form-group"><label>Reorder Level</label><input type="number" id="editMedReorder" name="reorder_level" class="form-control"></div>
+      </div>
+      <div class="form-group"><label>Manufacturer</label><input type="text" id="editMedMfr" name="manufacturer" class="form-control"></div>
+      <div class="form-group"><label>Storage Location</label><input type="text" id="editMedLoc" name="location" class="form-control"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('editMedModal')">Cancel</button>
+        <button type="submit" class="btn btn-warning">Update</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Restock Modal -->
+<div class="modal-overlay" id="restockModal">
+  <div class="modal-box">
+    <div class="modal-title" id="restockTitle">Restock Medication</div>
+    <form method="post" id="restockForm" action="">
+      {% csrf_token %}
+      <div class="form-group"><label>Quantity to Add *</label><input type="number" name="quantity" class="form-control" required min="1"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('restockModal')">Cancel</button>
+        <button type="submit" class="btn btn-success">Restock</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Wellness Check-in -->
+<div class="modal-overlay" id="addWellnessModal">
+  <div class="modal-box">
+    <div class="modal-title">🧠 Wellness Check-in</div>
+    <form method="post" action="{% url 'module_health:wellness_add' %}">
+      {% csrf_token %}
+      <div class="form-group">
+        <label>Student *</label>
+        <select name="student_id" class="form-control" required>
+          <option value="">— Select Student —</option>
+          {% for s in students %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group"><label>Date</label><input type="date" name="date" class="form-control"></div>
+      <div class="form-group">
+        <label>How are you feeling today?</label>
+        <select name="mood" class="form-control">
+          <option value="great">Great 😊</option>
+          <option value="okay" selected>Okay 🙂</option>
+          <option value="sad">Sad 😔</option>
+          <option value="anxious">Anxious 😰</option>
+          <option value="angry">Angry 😠</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Little interest/pleasure in doing things (0–3)?</label>
+        <select name="phq2_q1" class="form-control">
+          <option value="0">0 — Not at all</option>
+          <option value="1">1 — Several days</option>
+          <option value="2">2 — More than half the days</option>
+          <option value="3">3 — Nearly every day</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Feeling down, depressed, or hopeless (0–3)?</label>
+        <select name="phq2_q2" class="form-control">
+          <option value="0">0 — Not at all</option>
+          <option value="1">1 — Several days</option>
+          <option value="2">2 — More than half the days</option>
+          <option value="3">3 — Nearly every day</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Energy level (1–10)</label>
+        <input type="range" name="energy_level" min="1" max="10" value="5" class="form-control" oninput="document.getElementById('energyVal').textContent=this.value">
+        Energy: <strong id="energyVal">5</strong>
+      </div>
+      <div class="form-group"><label>Additional notes</label><textarea name="notes" class="form-control" rows="2"></textarea></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addWellnessModal')">Cancel</button>
+        <button type="submit" class="btn btn-warning">Submit Check-in</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Schedule Counselor Appointment -->
+<div class="modal-overlay" id="addApptModal">
+  <div class="modal-box">
+    <div class="modal-title">📅 Schedule Counselor Appointment</div>
+    <form method="post" action="{% url 'module_health:appointment_add' %}">
+      {% csrf_token %}
+      <div class="form-group">
+        <label>Student *</label>
+        <select name="student_id" class="form-control" required>
+          <option value="">— Select Student —</option>
+          {% for s in students %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group"><label>Appointment Date &amp; Time *</label><input type="datetime-local" name="appointment_datetime" class="form-control" required></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addApptModal')">Cancel</button>
+        <button type="submit" class="btn btn-sm" style="background:#6f42c1;color:#fff;">Schedule</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Complete Appointment -->
+<div class="modal-overlay" id="completeApptModal">
+  <div class="modal-box">
+    <div class="modal-title">✅ Complete Appointment</div>
+    <form method="post" id="completeApptForm" action="">
+      {% csrf_token %}
+      <div class="form-group"><label>Session Notes (private)</label><textarea name="session_notes" class="form-control" rows="3"></textarea></div>
+      <div class="form-group"><label>Action Plan</label><textarea name="action_plan" class="form-control" rows="3"></textarea></div>
+      <div class="form-group">
+        <label><input type="checkbox" name="follow_up_required"> Follow-up required?</label>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('completeApptModal')">Cancel</button>
+        <button type="submit" class="btn btn-success">Mark Complete</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Anonymous Report -->
+<div class="modal-overlay" id="anonReportModal">
+  <div class="modal-box">
+    <div class="modal-title">📩 Submit Anonymous Report</div>
+    <p style="font-size:.82rem;color:#888;">Your identity will not be recorded.</p>
+    <form method="post" action="{% url 'module_health:anonymous_report_add' %}">
+      {% csrf_token %}
+      <div class="form-group">
+        <label>Category *</label>
+        <select name="category" class="form-control" required>
+          <option value="bullying">Bullying</option>
+          <option value="abuse">Abuse / Neglect</option>
+          <option value="mental_health">Mental Health Concern</option>
+          <option value="substance">Substance Use</option>
+          <option value="safety">Safety Concern</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Describe the concern *</label><textarea name="content" class="form-control" rows="4" required></textarea></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('anonReportModal')">Cancel</button>
+        <button type="submit" class="btn btn-sm" style="background:#6f42c1;color:#fff;">Submit Anonymously</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Review Anonymous Report -->
+<div class="modal-overlay" id="reviewReportModal">
+  <div class="modal-box">
+    <div class="modal-title">🔍 Review Anonymous Report</div>
+    <form method="post" id="reviewReportForm" action="">
+      {% csrf_token %}
+      <div class="form-group">
+        <label>Status</label>
+        <select name="status" class="form-control">
+          <option value="under_review">Under Review</option>
+          <option value="resolved">Resolved</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Admin Notes</label><textarea name="admin_notes" class="form-control" rows="3"></textarea></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('reviewReportModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Review</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Consent Form -->
+<div class="modal-overlay" id="addConsentModal">
+  <div class="modal-box">
+    <div class="modal-title">📄 Record Consent Form</div>
+    <form method="post" action="{% url 'module_health:consent_add' %}">
+      {% csrf_token %}
+      <div class="form-group">
+        <label>Student *</label>
+        <select name="student_id" class="form-control" required>
+          <option value="">— Select Student —</option>
+          {% for s in students %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Form Type *</label>
+        <select name="form_type" class="form-control" required>
+          <option value="general_treatment">General Medical Treatment</option>
+          <option value="surgery">Surgical Procedure</option>
+          <option value="vaccination">Vaccination</option>
+          <option value="field_trip">Field Trip Health Clearance</option>
+          <option value="sports">Sports Participation</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Date Signed *</label><input type="date" name="date_signed" class="form-control" required></div>
+      <div class="form-group"><label>Signed By (Parent/Guardian) *</label><input type="text" name="signed_by" class="form-control" required></div>
+      <div class="form-group"><label>Relationship</label><input type="text" name="relationship" class="form-control" placeholder="e.g. Mother, Father"></div>
+      <div class="form-group"><label>Notes</label><textarea name="notes" class="form-control" rows="2"></textarea></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addConsentModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Consent</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function switchTab(id, btn) {
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+    btn.classList.add("active");
+  }
+  function openModal(id) { document.getElementById(id).classList.add("open"); }
+  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+  // Close modal on overlay click
+  document.querySelectorAll(".modal-overlay").forEach(overlay => {
+    overlay.addEventListener("click", function(e) {
+      if (e.target === this) this.classList.remove("open");
+    });
+  });
+
+  function openRestockModal(pk, name) {
+    document.getElementById("restockTitle").textContent = "Restock: " + name;
+    document.getElementById("restockForm").action = "/modules/health/medication/" + pk + "/restock/";
+    openModal("restockModal");
+  }
+
+  function openEditMedModal(pk, name, qty, unit, expiry, mfr, reorder, location) {
+    document.getElementById("editMedForm").action = "/modules/health/medication/" + pk + "/edit/";
+    document.getElementById("editMedName").value = name;
+    document.getElementById("editMedQty").value = qty;
+    document.getElementById("editMedUnit").value = unit;
+    document.getElementById("editMedExpiry").value = expiry;
+    document.getElementById("editMedMfr").value = mfr;
+    document.getElementById("editMedReorder").value = reorder;
+    document.getElementById("editMedLoc").value = location;
+    openModal("editMedModal");
+  }
+
+  function openCompleteApptModal(pk) {
+    document.getElementById("completeApptForm").action = "/modules/health/counselor/appointment/" + pk + "/complete/";
+    openModal("completeApptModal");
+  }
+
+  function openReviewReportModal(pk) {
+    document.getElementById("reviewReportForm").action = "/modules/health/anonymous/report/" + pk + "/review/";
+    openModal("reviewReportModal");
+  }
+</script>
+{% endblock %}

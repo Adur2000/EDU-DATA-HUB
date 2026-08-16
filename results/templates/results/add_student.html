@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+
+body{
+    background: linear-gradient(135deg,#4facfe,#00f2fe);
+    min-height:100vh;
+}
+
+.student-card{
+    max-width:1100px;
+    margin:auto;
+    background:white;
+    border-radius:18px;
+    padding:35px;
+    box-shadow:0 10px 30px rgba(0,0,0,0.15);
+}
+
+.page-title{
+    text-align:center;
+    margin-bottom:30px;
+    font-weight:700;
+    color:#1e3c72;
+}
+
+.section-title{
+    margin-bottom:15px;
+    color:#1e3c72;
+    font-size:18px;
+    font-weight:600;
+    border-left:5px solid #4facfe;
+    padding-left:10px;
+}
+
+.form-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:20px;
+    margin-bottom:20px;
+}
+
+.form-group{
+    display:flex;
+    flex-direction:column;
+}
+
+.form-group label{
+    font-weight:600;
+    margin-bottom:6px;
+    color:#333;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea{
+    padding:10px;
+    border-radius:8px;
+    border:1px solid #ccc;
+    width:100%;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus{
+    border-color:#4facfe;
+    outline:none;
+    box-shadow:0 0 5px rgba(79,172,254,0.3);
+}
+
+.errorlist{
+    color:red;
+    list-style:none;
+    padding:0;
+    margin-top:5px;
+    font-size:12px;
+}
+
+.checkbox-group{
+    margin-top:20px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+}
+
+.button-area{
+    display:flex;
+    justify-content:center;
+    gap:15px;
+    margin-top:30px;
+}
+
+.save-btn{
+    background:#1e3c72;
+    color:white;
+    padding:12px 30px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    font-weight:bold;
+}
+
+.save-btn:hover{
+    background:#16325c;
+}
+
+.cancel-btn{
+    background:#dc3545;
+    color:white;
+    padding:12px 30px;
+    border-radius:8px;
+    text-decoration:none;
+    font-weight:bold;
+}
+
+.cancel-btn:hover{
+    background:#bb2d3b;
+}
+
+.required{
+    color:red;
+}
+
+@media(max-width:768px){
+
+    .form-grid{
+        grid-template-columns:1fr;
+    }
+
+    .button-area{
+        flex-direction:column;
+    }
+
+    .save-btn,
+    .cancel-btn{
+        width:100%;
+        text-align:center;
+    }
+}
+
+</style>
+
+<div class="student-card">
+
+    <h2 class="page-title">➕ Add Student</h2>
+
+    <form method="POST">
+        {% csrf_token %}
+
+        <h4 class="section-title">Student Information</h4>
+
+        <div class="form-grid">
+
+            <!-- Student Name -->
+            <div class="form-group">
+                {{ form.name.label_tag }}
+                {{ form.name }}
+                {{ form.name.errors }}
+            </div>
+
+            <!-- Gender -->
+            <div class="form-group">
+                {{ form.gender.label_tag }}
+                {{ form.gender }}
+                {{ form.gender.errors }}
+            </div>
+
+            <!-- Student Type -->
+            <div class="form-group">
+                {{ form.student_type.label_tag }}
+                {{ form.student_type }}
+                {{ form.student_type.errors }}
+            </div>
+
+            <!-- Class -->
+            <div class="form-group">
+                {{ form.student_class.label_tag }}
+                {{ form.student_class }}
+                {{ form.student_class.errors }}
+            </div>
+
+            <!-- DOB -->
+            <div class="form-group">
+                {{ form.date_of_birth.label_tag }}
+                {{ form.date_of_birth }}
+                {{ form.date_of_birth.errors }}
+            </div>
+
+        </div>
+
+        <h4 class="section-title">Parent Information</h4>
+
+        <div class="form-grid">
+
+            <!-- Parent Name -->
+            <div class="form-group">
+                {{ form.parent_name.label_tag }}
+                {{ form.parent_name }}
+                {{ form.parent_name.errors }}
+            </div>
+
+            <!-- Parent Phone -->
+            <div class="form-group">
+                {{ form.parent_phone.label_tag }}
+                {{ form.parent_phone }}
+                {{ form.parent_phone.errors }}
+            </div>
+
+        </div>
+
+        <!-- Prefect -->
+        <div class="checkbox-group">
+            {{ form.prefect_of_class }}
+            {{ form.prefect_of_class.label_tag }}
+        </div>
+
+        <!-- Buttons -->
+        <div class="button-area">
+
+            <button type="submit" class="save-btn">
+                💾 Save Student
+            </button>
+
+            <a href="{% url 'student_list' %}" class="cancel-btn">
+                ❌ Cancel
+            </a>
+
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

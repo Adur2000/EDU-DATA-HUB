@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block content %}
+<h3 class="mb-3 text-primary">🕒 Attendance Overview</h3>
+
+<!-- Filters -->
+<form method="get" style="margin-bottom:20px; text-align:center;">
+    <label>School:</label>
+    <select name="school" onchange="this.form.submit()">
+        <option value="">-- All Schools --</option>
+        {% for school in schools %}
+            <option value="{{ school.id }}" {% if selected_school == school.id|stringformat:"s" %}selected{% endif %}>
+                {{ school.name }}
+            </option>
+        {% endfor %}
+    </select>
+
+    <label>Teacher:</label>
+    <select name="teacher" onchange="this.form.submit()">
+        <option value="">-- All Teachers --</option>
+        {% for t in teachers %}
+            <option value="{{ t.id }}" {% if selected_teacher == t.id|stringformat:"s" %}selected{% endif %}>
+                {{ t.full_name }}
+            </option>
+        {% endfor %}
+    </select>
+
+    <label>Student:</label>
+    <select name="student" onchange="this.form.submit()">
+        <option value="">-- All Students --</option>
+        {% for s in students %}
+            <option value="{{ s.id }}" {% if selected_student == s.id|stringformat:"s" %}selected{% endif %}>
+                {{ s.full_name }}
+            </option>
+        {% endfor %}
+    </select>
+</form>
+
+<!-- Teacher Attendance Table -->
+<h5 class="mb-3">👩‍🏫 Teacher Attendance</h5>
+<table class="table text-dark" style="width:95%; margin:auto; border:1px solid #ccc;">
+    <thead style="background:#f3f4f6;">
+        <tr>
+            <th>Teacher</th><th>Class</th><th>Login</th><th>Logout</th><th>Status</th><th>Reason</th><th>Date</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for t in teacher_data %}
+        <tr>
+            <td>{{ t.name }}</td><td>{{ t.class }}</td><td>{{ t.login }}</td><td>{{ t.logout }}</td>
+            <td>{{ t.status }}</td><td>{{ t.reason }}</td><td>{{ t.date }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" style="text-align:center;">No teacher records found.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<!-- Student Attendance Table -->
+<h5 class="mb-3 mt-4">👨‍🎓 Student Attendance</h5>
+<table class="table text-dark" style="width:95%; margin:auto; border:1px solid #ccc;">
+    <thead style="background:#f3f4f6;">
+        <tr>
+            <th>Student</th><th>School</th><th>Present Date</th><th>Absent Date</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for s in student_data %}
+        <tr>
+            <td>{{ s.name }}</td><td>{{ s.school }}</td><td>{{ s.present_date }}</td><td>{{ s.absent_date }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" style="text-align:center;">No student records found.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

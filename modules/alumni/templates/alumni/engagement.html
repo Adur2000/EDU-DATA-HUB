@@ -1,0 +1,211 @@
+{% extends "alumni/base_alumni.html" %}
+{% block alum_content %}
+
+<div class="tabs" id="eng-tabs">
+  <button class="tab active" data-tab="newsletters">📬 Newsletters</button>
+  <button class="tab" data-tab="reunions">🎉 Reunions</button>
+  <button class="tab" data-tab="surveys">📝 Surveys</button>
+  <button class="tab" data-tab="stories">✨ Stories</button>
+  <button class="tab" data-tab="jobs">💼 Jobs</button>
+</div>
+
+<!-- NEWSLETTERS -->
+<div class="eng-panel" id="panel-newsletters">
+  <div class="alum-card">
+    <h2>📬 Newsletters</h2>
+    <form method="post" action="{% url 'module_alumni:newsletter_create' %}" class="alum-form">
+      {% csrf_token %}
+      <div><label>Title</label><input name="title" required placeholder="e.g. Alumni News — August 2026"></div>
+      <div><label>Email subject</label><input name="subject" required placeholder="Subject line"></div>
+      <div class="full"><label>Body <span class="muted-sm">(sent to all alumni who opted in)</span></label><textarea name="body" rows="5" required></textarea></div>
+      <div class="full"><button class="alum-btn primary" type="submit">📝 Draft newsletter</button></div>
+    </form>
+    <ul class="mini-list" style="margin-top:12px">
+      {% for n in newsletters %}
+        <li>
+          <div><strong>{{ n.title }}</strong><div class="muted-sm">{{ n.subject }} · {{ n.recipient_count }} recipients · {{ n.open_count }} opened</div></div>
+          <div>
+            {% if n.sent_at %}<span class="badge b-green">Sent {{ n.sent_at|date:"M j" }}</span>
+            {% else %}<span class="badge b-yellow">Draft</span>
+              <form method="post" action="{% url 'module_alumni:newsletter_send' n.id %}" style="display:inline">
+                {% csrf_token %}<button class="alum-btn success" type="submit" style="padding:5px 10px">Send now</button>
+              </form>
+            {% endif %}
+          </div>
+        </li>
+      {% empty %}
+        <li class="muted">No newsletters yet.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+
+<!-- REUNIONS -->
+<div class="eng-panel" id="panel-reunions" style="display:none">
+  <div class="alum-card">
+    <h2>🎉 Reunions</h2>
+    <form method="post" action="{% url 'module_alumni:reunion_create' %}" class="alum-form">
+      {% csrf_token %}
+      <div><label>Title</label><input name="title" required placeholder="e.g. 2015 Cohort Reunion"></div>
+      <div><label>Date</label><input type="date" name="date" required></div>
+      <div><label>Venue</label><input name="venue" placeholder="e.g. School Hall"></div>
+      <div><label>Capacity</label><input type="number" name="capacity" value="100"></div>
+      <div class="full"><label>Description</label><textarea name="description" rows="2"></textarea></div>
+      <div class="full"><button class="alum-btn primary" type="submit">Create reunion</button></div>
+    </form>
+    {% for r in reunions %}
+      <h3 style="margin-top:20px">{{ r.title }} <span class="muted-sm">{{ r.date }} · {{ r.venue }} · {{ r.rsvp_count }}/{{ r.capacity }} RSVPs</span></h3>
+      <table class="alum-table">
+        <thead><tr><th>Alumni</th><th>Attending</th><th>Guests</th><th>Note</th><th></th></tr></thead>
+        <tbody>
+          {% for rsvp in r.rsvps.all %}
+            <tr>
+              <td>{{ rsvp.alumni.name }}</td>
+              <td>{% if rsvp.attending %}<span class="badge b-green">Yes</span>{% else %}<span class="badge b-red">No</span>{% endif %}</td>
+              <td>{{ rsvp.guests }}</td>
+              <td class="muted-sm">{{ rsvp.note }}</td>
+              <td>
+                <form method="post" action="{% url 'module_alumni:rsvp_toggle' rsvp.id %}" style="display:inline">
+                  {% csrf_token %}<button class="alum-btn ghost" type="submit" style="padding:4px 9px">Toggle</button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="muted">No RSVPs yet — invite alumni to respond.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% empty %}
+      <p class="muted" style="margin-top:14px">No reunions scheduled.</p>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- SURVEYS -->
+<div class="eng-panel" id="panel-surveys" style="display:none">
+  <div class="alum-card">
+    <h2>📝 Surveys &amp; feedback</h2>
+    <form method="post" action="{% url 'module_alumni:survey_create' %}" class="alum-form">
+      {% csrf_token %}
+      <div><label>Title</label><input name="title" required placeholder="e.g. Career insights survey"></div>
+      <div><label>Description</label><input name="description" placeholder="Optional context"></div>
+      <div class="full"><label>Questions <span class="muted-sm">(one per line)</span></label><textarea name="questions" rows="4" required placeholder="What career path did you take after Form 4?&#10;What advice would you give current students?"></textarea></div>
+      <div class="full"><button class="alum-btn primary" type="submit">Create survey</button></div>
+    </form>
+    {% for s in surveys %}
+      <h3 style="margin-top:20px">{{ s.title }} <span class="muted-sm">{{ s.response_count }} responses</span>
+        {% if s.is_published %}<span class="badge b-green">Published</span>{% else %}<span class="badge b-gray">Draft</span>{% endif %}
+        <form method="post" action="{% url 'module_alumni:survey_publish' s.id %}" style="display:inline;margin-left:8px">
+          {% csrf_token %}<button class="alum-btn secondary" type="submit" style="padding:4px 9px">{{ s.is_published|yesno:"Unpublish,Publish" }}</button>
+        </form>
+      </h3>
+      {% if s.is_published %}
+        <form method="post" action="{% url 'module_alumni:survey_submit' s.id %}" class="alum-form" style="background:#fafbfe;padding:14px;border-radius:8px">
+          {% csrf_token %}
+          <div>
+            <label>Respondent</label>
+            <select name="alumni_id">
+              <option value="">— anonymous —</option>
+              {% for a in alumni_list %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}
+            </select>
+          </div>
+          {% for q in s.questions %}
+            <div class="full"><label>Q{{ forloop.counter }}: {{ q }}</label><textarea name="q{{ forloop.counter0 }}" rows="2"></textarea></div>
+          {% endfor %}
+          <div class="full"><button class="alum-btn success" type="submit">Record response</button></div>
+        </form>
+      {% endif %}
+    {% empty %}
+      <p class="muted" style="margin-top:14px">No surveys yet.</p>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- STORIES -->
+<div class="eng-panel" id="panel-stories" style="display:none">
+  <div class="alum-card">
+    <h2>✨ Stories &amp; spotlights</h2>
+    <form method="post" action="{% url 'module_alumni:story_create' %}" enctype="multipart/form-data" class="alum-form">
+      {% csrf_token %}
+      <div>
+        <label>Alumni</label>
+        <select name="alumni_id" required>
+          {% for a in alumni_list %}<option value="{{ a.id }}">{{ a.name }} ({{ a.graduation_year }})</option>{% endfor %}
+        </select>
+      </div>
+      <div><label>Title</label><input name="title" required placeholder="e.g. From Form 4 to CEO"></div>
+      <div class="full"><label>Story</label><textarea name="content" rows="5" required></textarea></div>
+      <div class="full"><label>Photo</label><input type="file" name="image"></div>
+      <div class="full"><button class="alum-btn primary" type="submit">Publish story</button></div>
+    </form>
+    <ul class="mini-list" style="margin-top:12px">
+      {% for s in stories %}
+        <li>
+          <div><strong>{{ s.title }}</strong><div class="muted-sm">{{ s.alumni.name }} · {{ s.created_at|date:"M j, Y" }}</div></div>
+          <div>
+            {% if s.is_featured %}<span class="badge b-gold">Featured</span>{% endif %}
+            <form method="post" action="{% url 'module_alumni:story_feature' s.id %}" style="display:inline">
+              {% csrf_token %}<button class="alum-btn ghost" type="submit" style="padding:4px 9px">{% if s.is_featured %}Unfeature{% else %}Feature{% endif %}</button>
+            </form>
+          </div>
+        </li>
+      {% empty %}
+        <li class="muted">No stories yet.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+
+<!-- JOBS -->
+<div class="eng-panel" id="panel-jobs" style="display:none">
+  <div class="alum-card">
+    <h2>💼 Jobs &amp; opportunities</h2>
+    <form method="post" action="{% url 'module_alumni:job_create' %}" class="alum-form">
+      {% csrf_token %}
+      <div>
+        <label>Posted by (alumni)</label>
+        <select name="alumni_id">
+          <option value="">— school admin —</option>
+          {% for a in alumni_list %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div><label>Job title</label><input name="title" required placeholder="e.g. Graduate Trainee Engineer"></div>
+      <div><label>Company</label><input name="company" required></div>
+      <div><label>Type</label><select name="job_type"><option value="full_time">Full-time</option><option value="part_time">Part-time</option><option value="internship">Internship</option><option value="contract">Contract</option></select></div>
+      <div><label>Location</label><input name="location" placeholder="City / Remote"></div>
+      <div><label>Apply link</label><input name="apply_link" placeholder="https://…"></div>
+      <div class="full"><label>Description</label><textarea name="description" rows="3" required></textarea></div>
+      <div class="full"><button class="alum-btn primary" type="submit">Post job</button></div>
+    </form>
+    <ul class="mini-list" style="margin-top:12px">
+      {% for j in jobs %}
+        <li>
+          <div>
+            <strong>{{ j.title }}</strong> @ {{ j.company }}
+            <span class="badge b-blue">{{ j.get_job_type_display }}</span>
+            {% if j.is_active %}<span class="badge b-green">Open</span>{% else %}<span class="badge b-gray">Closed</span>{% endif %}
+            <div class="muted-sm">{{ j.location|default:"Anywhere" }} · posted {{ j.created_at|date:"M j, Y" }}{% if j.posted_by %} by {{ j.posted_by.name }}{% endif %}</div>
+          </div>
+          <form method="post" action="{% url 'module_alumni:job_toggle' j.id %}">
+            {% csrf_token %}<button class="alum-btn ghost" type="submit" style="padding:4px 9px">{{ j.is_active|yesno:"Close,Re-open" }}</button>
+          </form>
+        </li>
+      {% empty %}
+        <li class="muted">No jobs posted yet.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('#eng-tabs .tab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('#eng-tabs .tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.eng-panel').forEach(p=>p.style.display='none');
+    tab.classList.add('active');
+    document.getElementById('panel-'+tab.dataset.tab).style.display='';
+  });
+});
+</script>
+
+{% endblock %}

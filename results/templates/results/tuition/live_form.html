@@ -1,0 +1,105 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Schedule Live Class{% endblock %}
+{% block topbar_title %}Schedule Live Class{% endblock %}
+{% block topbar_sub %}New live tuition session{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="tr-card">
+      <div class="tr-card-header"><i class="bi bi-camera-video"></i> Class Details</div>
+      <form method="post" action="{% url 'tuition_live_create' %}" class="p-4">
+        {% csrf_token %}
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label fw-semibold" style="font-size:.85rem;">Class Title *</label>
+            <input type="text" name="title" class="form-control" placeholder="e.g. Mathematics Revision — Form 2" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold" style="font-size:.85rem;">Subject</label>
+            <select name="subject" class="form-select">
+              <option value="">— Select subject —</option>
+              {% for s in subjects %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold" style="font-size:.85rem;">Teacher</label>
+            <select name="teacher" class="form-select">
+              <option value="">— Select teacher —</option>
+              {% for t in teachers %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold" style="font-size:.85rem;">Date *</label>
+            <input type="date" name="date" class="form-control" value="{{ today }}" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold" style="font-size:.85rem;">Start Time</label>
+            <input type="time" name="time" class="form-control" value="{{ next_time }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold" style="font-size:.85rem;">Duration (minutes)</label>
+            <select name="duration" class="form-select">
+              <option value="30">30 min</option>
+              <option value="45">45 min</option>
+              <option value="60" selected>1 hour</option>
+              <option value="90">1 hr 30 min</option>
+              <option value="120">2 hours</option>
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold" style="font-size:.85rem;">Description</label>
+            <textarea name="description" rows="3" class="form-control" placeholder="Topics to cover, materials needed, agenda…"></textarea>
+          </div>
+        </div>
+
+        <hr class="my-4">
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h6 class="fw-bold mb-0" style="font-size:.9rem;"><i class="bi bi-people me-1" style="color:#6366f1;"></i>Invite Students</h6>
+          <span class="badge bg-light text-secondary">{{ students|length }} student{{ students|length|pluralize }}</span>
+        </div>
+        <div class="row g-2">
+          {% for s in students %}
+          <div class="col-md-6">
+            <div class="form-check border rounded-3 px-3 py-2" style="border-color:#e5eaf3 !important;">
+              <input class="form-check-input" type="checkbox" name="students" value="{{ s.pk }}" id="stu{{ s.pk }}">
+              <label class="form-check-label w-100" for="stu{{ s.pk }}" style="font-size:.85rem;">
+                <strong>{{ s.name }}</strong>
+                {% if s.grade_level %}<span class="text-muted" style="font-size:.76rem;"> — {{ s.grade_level }}</span>{% endif %}
+              </label>
+            </div>
+          </div>
+          {% empty %}
+          <div class="col-12 text-muted" style="font-size:.85rem;">No students registered yet. <a href="{% url 'tuition_students' %}">Add students →</a></div>
+          {% endfor %}
+        </div>
+
+        <div class="mt-4 d-flex gap-2">
+          <button type="submit" class="btn btn-tr-success" style="padding:10px 24px;">
+            <i class="bi bi-calendar-plus me-1"></i>Schedule Class
+          </button>
+          <a href="{% url 'tuition_live' %}" class="btn btn-light">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="tr-card p-4">
+      <h6 class="fw-bold mb-3" style="font-size:.9rem;"><i class="bi bi-lightbulb me-1" style="color:#f59e0b;"></i>How live classes work</h6>
+      <ul class="mb-0" style="font-size:.83rem;color:#475569;line-height:1.9;padding-left:1.1rem;">
+        <li>Each class gets its <b>own private video room</b>.</li>
+        <li>Students and teachers join with <b>audio, video and screen sharing</b> — like Zoom or Google Meet.</li>
+        <li>In-room <b>chat, raise-hand and recording</b> are built in.</li>
+        <li>Share the class link with invited students anytime.</li>
+        <li>Hit <b>Start</b> when the class begins to open the live room.</li>
+      </ul>
+    </div>
+    <div class="tr-card p-4 mt-3" style="background:linear-gradient(135deg,#1e1b4b,#312e81);color:#fff;border:none;">
+      <h6 class="fw-bold mb-2" style="font-size:.9rem;"><i class="bi bi-shield-check me-1"></i>Secure &amp; private</h6>
+      <p class="mb-0" style="font-size:.8rem;opacity:.85;">Only invited students from {{ school.name|default:"your school" }} can join — rooms are scoped to your school.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

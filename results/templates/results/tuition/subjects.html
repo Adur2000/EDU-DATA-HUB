@@ -1,0 +1,88 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Subjects{% endblock %}
+{% block topbar_title %}Subjects{% endblock %}
+{% block topbar_sub %}Manage Tuition Subjects{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h5 class="fw-bold mb-0">Subjects</h5>
+  <button class="btn btn-tr-primary" data-bs-toggle="modal" data-bs-target="#addSubjectModal">
+    <i class="bi bi-plus-lg me-1"></i>Add Subject
+  </button>
+</div>
+
+<div class="tr-card">
+  <div class="tr-card-header"><i class="bi bi-book"></i> Subject List</div>
+  <div class="table-responsive">
+    <table class="table tr-table mb-0">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Subject Name</th>
+          <th>Teachers Responsible</th>
+          <th>Sessions</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for subj in subjects %}
+        <tr>
+          <td class="text-muted">{{ forloop.counter }}</td>
+          <td><strong>{{ subj.name }}</strong></td>
+          <td>
+            {% for t in subj.tuition_teachers.all %}
+              <span class="badge bg-primary bg-opacity-10 text-primary me-1" style="font-size:.78rem;">{{ t.name }}</span>
+            {% empty %}<span class="text-muted">—</span>{% endfor %}
+          </td>
+          <td><span class="badge bg-secondary bg-opacity-10 text-secondary" style="font-size:.78rem;">{{ subj.sessions.count }} sessions</span></td>
+          <td>
+            <form method="post" action="{% url 'tuition_delete_subject' subj.pk %}" onsubmit="return confirm('Delete subject {{ subj.name }}?');" class="d-inline">
+              {% csrf_token %}
+              <button class="btn btn-tr-danger btn-sm"><i class="bi bi-trash3"></i></button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-5">
+          <i class="bi bi-book" style="font-size:2rem;display:block;margin-bottom:8px;"></i>
+          No subjects yet. Click <strong>Add Subject</strong> to get started.
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Subject Modal -->
+<div class="modal fade" id="addSubjectModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#1e3a8a;color:#fff;">
+        <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Add Subject</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Subject Name <span class="text-danger">*</span></label>
+            <input type="text" name="name" class="form-control" placeholder="e.g. Mathematics, Physics…" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Assign Teachers <small class="text-muted">(hold Ctrl/Cmd to select multiple)</small></label>
+            <select name="teacher_ids" multiple class="form-select" style="height:120px;">
+              {% for t in teachers %}
+              <option value="{{ t.pk }}">{{ t.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-tr-primary"><i class="bi bi-check-lg me-1"></i>Save Subject</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

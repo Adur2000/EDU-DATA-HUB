@@ -1,0 +1,60 @@
+{% extends "library/base_library.html" %}
+
+{% block library_content %}
+<div class="library-grid">
+  <div>
+    <div class="library-card">
+      <h2>✅ Ready for pickup</h2>
+      <div style="overflow:auto"><table class="library-table">
+        <thead><tr><th>Book</th><th>Student</th><th>Queued</th><th>Issue</th></tr></thead>
+        <tbody>
+        {% for reservation in ready %}
+          <tr>
+            <td><strong>{{ reservation.book.title }}</strong></td>
+            <td>{{ reservation.student.name }}</td>
+            <td>{{ reservation.created_at|date:"d M Y" }}</td>
+            <td>
+              <form method="post" action="{% url 'module_library:fulfill_reservation' reservation.id %}" style="display:flex;gap:4px">
+                {% csrf_token %}
+                <select name="copy_id" required>
+                  <option value="">Copy…</option>
+                  {% for copy in reservation.book.copies.all %}{% if copy.status == "available" %}<option value="{{ copy.id }}">{{ copy.barcode }}</option>{% endif %}{% endfor %}
+                </select>
+                <button class="library-btn success" style="padding:5px 9px;font-size:.74rem">Issue</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}<tr><td colspan="4" style="text-align:center;padding:20px">No reservations ready — they appear here automatically when a copy is returned.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="library-card">
+      <h2>⏳ Waiting queue</h2>
+      <div style="overflow:auto"><table class="library-table">
+        <thead><tr><th>Book</th><th>Student</th><th>Queued</th><th></th></tr></thead>
+        <tbody>
+        {% for reservation in waiting %}
+          <tr>
+            <td><a href="{% url 'module_library:book_detail' reservation.book.id %}" style="text-decoration:none;color:inherit"><strong>{{ reservation.book.title }}</strong></a></td>
+            <td>{{ reservation.student.name }}</td>
+            <td>{{ reservation.created_at|date:"d M Y H:i" }}</td>
+            <td><form method="post" action="{% url 'module_library:cancel_reservation' reservation.id %}">{% csrf_token %}<button class="library-btn danger" style="padding:4px 8px;font-size:.72rem">Cancel</button></form></td>
+          </tr>
+        {% empty %}<tr><td colspan="4" style="text-align:center;padding:20px">No waiting reservations.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+  <div>
+    <div class="library-card">
+      <h2>📜 Recent activity</h2>
+      <ul class="library-mini-list">
+        {% for reservation in fulfilled %}
+          <li><span><strong>{{ reservation.book.title }}</strong><br><small>{{ reservation.student.name }} · {{ reservation.get_status_display }}</small></span><small>{{ reservation.created_at|date:"d M" }}</small></li>
+        {% empty %}<li>No fulfilled/cancelled reservations yet.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

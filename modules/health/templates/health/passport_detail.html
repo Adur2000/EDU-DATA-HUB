@@ -1,0 +1,332 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<style>
+  .passport-container { max-width: 1100px; margin: 0 auto; padding: 18px; }
+  .card { background:#fff; border-radius:10px; padding:18px; box-shadow:0 2px 8px rgba(0,0,0,.07); margin-bottom:16px; }
+  body.dark-mode .card { background:#2a2a2a; }
+  .card-title { font-size:1rem; font-weight:700; color:#2575fc; margin-bottom:12px; }
+  .info-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:10px; }
+  .info-item label { font-size:.74rem; color:#888; display:block; }
+  .info-item span  { font-size:.92rem; font-weight:600; }
+  .badge { display:inline-block; padding:3px 9px; border-radius:12px; font-size:.72rem; font-weight:600; }
+  .badge-danger  { background:#f8d7da; color:#721c24; }
+  .badge-warning { background:#fff3cd; color:#856404; }
+  .badge-success { background:#d1e7dd; color:#0f5132; }
+  .badge-info    { background:#cff4fc; color:#055160; }
+  .data-table { width:100%; border-collapse:collapse; font-size:.83rem; }
+  .data-table th { background:#f0f4ff; padding:8px 10px; text-align:left; font-weight:700; border-bottom:2px solid #dee2e6; }
+  .data-table td { padding:7px 10px; border-bottom:1px solid #f0f0f0; vertical-align:middle; }
+  body.dark-mode .data-table th { background:#333; }
+  .alert-row { background:#fff3cd; }
+  .btn { padding:6px 14px; border-radius:6px; border:none; cursor:pointer; font-size:.82rem; font-weight:600; }
+  .btn-primary { background:#2575fc; color:#fff; }
+  .btn-danger  { background:#dc3545; color:#fff; }
+  .btn-sm { padding:3px 9px; font-size:.75rem; }
+  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:1000; align-items:center; justify-content:center; padding:20px; }
+  .modal-overlay.open { display:flex; }
+  .modal-box { background:#fff; border-radius:12px; padding:24px; width:100%; max-width:500px; max-height:90vh; overflow-y:auto; }
+  body.dark-mode .modal-box { background:#2a2a2a; color:#eee; }
+  .modal-title { font-size:1rem; font-weight:700; color:#2575fc; margin-bottom:14px; }
+  .form-group { margin-bottom:11px; }
+  .form-group label { font-size:.8rem; font-weight:600; color:#555; display:block; margin-bottom:3px; }
+  body.dark-mode .form-group label { color:#bbb; }
+  .form-control { width:100%; padding:7px 9px; border:1px solid #ced4da; border-radius:6px; font-size:.84rem; box-sizing:border-box; }
+  body.dark-mode .form-control { background:#333; color:#eee; border-color:#555; }
+  .alert-banner { background:#f8d7da; border:1px solid #f5c2c7; border-radius:8px; padding:10px 14px; margin-bottom:14px; color:#721c24; font-weight:600; font-size:.85rem; }
+</style>
+
+<div class="passport-container">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+    <div>
+      <h2 style="margin:0;color:#2575fc;">🏥 Health Passport</h2>
+      <p style="margin:2px 0 0;font-size:.82rem;color:#888;">{{ passport.student.name }} · {{ passport.student.student_class }}</p>
+    </div>
+    <a href="{% url 'module_health:dashboard' %}" class="btn btn-primary">← Back to Dashboard</a>
+  </div>
+
+  {% if passport.has_severe_allergy %}
+  <div class="alert-banner">🚨 SEVERE ALLERGY ALERT — Check allergy section before any medication or treatment.</div>
+  {% endif %}
+
+  <!-- ── Basic Info ── -->
+  <div class="card">
+    <div class="card-title">📋 Passport Details</div>
+    <div class="info-grid">
+      <div class="info-item"><label>Student ID</label><span>{{ passport.student.student_id }}</span></div>
+      <div class="info-item"><label>Blood Type</label><span><span class="badge badge-info">{{ passport.blood_type }}</span></span></div>
+      <div class="info-item"><label>Emergency Contact</label><span>{{ passport.emergency_contact_name|default:"—" }}</span></div>
+      <div class="info-item"><label>Emergency Phone</label><span>{{ passport.emergency_contact_phone|default:"—" }}</span></div>
+      <div class="info-item"><label>Relationship</label><span>{{ passport.emergency_contact_relationship|default:"—" }}</span></div>
+      <div class="info-item"><label>Last Updated</label><span>{{ passport.updated_at|date:"d M Y H:i" }}</span></div>
+    </div>
+    {% if passport.general_notes %}
+    <div style="margin-top:10px;padding:10px;background:#f8f9fa;border-radius:6px;font-size:.84rem;">
+      <strong>Notes:</strong> {{ passport.general_notes }}
+    </div>
+    {% endif %}
+    <div style="margin-top:10px;">
+      <button class="btn btn-primary btn-sm" onclick="openModal('editPassportModal')">✏️ Edit Passport</button>
+    </div>
+  </div>
+
+  <!-- ── Allergies ── -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div class="card-title" style="margin:0;">⚠️ Allergies ({{ allergies.count }})</div>
+      <button class="btn btn-primary btn-sm" onclick="openModal('addAllergyModal')">➕ Add</button>
+    </div>
+    {% if allergies %}
+    <table class="data-table">
+      <thead><tr><th>Type</th><th>Description</th><th>Severity</th><th>Reactions</th><th>Emergency Protocol</th><th></th></tr></thead>
+      <tbody>
+        {% for a in allergies %}
+        <tr {% if a.severity == "severe" %}class="alert-row"{% endif %}>
+          <td>{{ a.get_allergy_type_display }}</td>
+          <td><strong>{{ a.description }}</strong></td>
+          <td>
+            <span class="badge {% if a.severity == 'severe' %}badge-danger{% elif a.severity == 'moderate' %}badge-warning{% else %}badge-success{% endif %}">
+              {{ a.get_severity_display }}
+            </span>
+          </td>
+          <td style="max-width:160px;">{{ a.reactions|truncatechars:60|default:"—" }}</td>
+          <td style="max-width:160px;">{{ a.emergency_protocol|truncatechars:60|default:"—" }}</td>
+          <td>
+            <form method="post" action="{% url 'module_health:allergy_delete' a.pk %}" onsubmit="return confirm('Remove this allergy record?')">
+              {% csrf_token %}<button class="btn btn-danger btn-sm">Del</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p style="color:#888;font-size:.85rem;">No allergies recorded.</p>{% endif %}
+  </div>
+
+  <!-- ── Chronic Conditions ── -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div class="card-title" style="margin:0;">🏥 Chronic Conditions ({{ conditions.count }})</div>
+      <button class="btn btn-primary btn-sm" onclick="openModal('addConditionModal')">➕ Add</button>
+    </div>
+    {% if conditions %}
+    <table class="data-table">
+      <thead><tr><th>Condition</th><th>Management Plan</th><th>Medication</th><th>Doctor</th><th></th></tr></thead>
+      <tbody>
+        {% for c in conditions %}
+        <tr>
+          <td><strong>{{ c.get_condition_type_display }}</strong>{% if c.condition_name %}<br><small>{{ c.condition_name }}</small>{% endif %}</td>
+          <td style="max-width:160px;">{{ c.management_plan|truncatechars:80|default:"—" }}</td>
+          <td>{{ c.current_medication|truncatechars:60|default:"—" }}</td>
+          <td>{{ c.doctor_name|default:"—" }}{% if c.doctor_contact %}<br><small>{{ c.doctor_contact }}</small>{% endif %}</td>
+          <td>
+            <form method="post" action="{% url 'module_health:condition_delete' c.pk %}" onsubmit="return confirm('Remove this condition?')">
+              {% csrf_token %}<button class="btn btn-danger btn-sm">Del</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p style="color:#888;font-size:.85rem;">No chronic conditions recorded.</p>{% endif %}
+  </div>
+
+  <!-- ── Immunizations ── -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div class="card-title" style="margin:0;">💉 Immunizations ({{ immunizations.count }})</div>
+      <button class="btn btn-primary btn-sm" onclick="openModal('addImmunizationModal')">➕ Add</button>
+    </div>
+    {% if immunizations %}
+    <table class="data-table">
+      <thead><tr><th>Vaccine</th><th>Date Given</th><th>Next Due</th><th>Batch No.</th><th>Given By</th><th></th></tr></thead>
+      <tbody>
+        {% for i in immunizations %}
+        <tr>
+          <td><strong>{{ i.vaccine_name }}</strong></td>
+          <td>{{ i.date_administered }}</td>
+          <td>
+            {% if i.next_due_date %}
+              {% if i.is_overdue %}<span class="badge badge-danger">Overdue: {{ i.next_due_date }}</span>
+              {% else %}<span class="badge badge-success">{{ i.next_due_date }}</span>{% endif %}
+            {% else %}—{% endif %}
+          </td>
+          <td>{{ i.batch_number|default:"—" }}</td>
+          <td>{{ i.administered_by|default:"—" }}</td>
+          <td>
+            <form method="post" action="{% url 'module_health:immunization_delete' i.pk %}" onsubmit="return confirm('Remove this immunization?')">
+              {% csrf_token %}<button class="btn btn-danger btn-sm">Del</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p style="color:#888;font-size:.85rem;">No immunizations recorded.</p>{% endif %}
+  </div>
+
+  <!-- ── Growth Metrics ── -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div class="card-title" style="margin:0;">📏 Growth Metrics ({{ growth_metrics.count }})</div>
+      <button class="btn btn-primary btn-sm" onclick="openModal('addGrowthModal')">➕ Record</button>
+    </div>
+    {% if growth_metrics %}
+    <table class="data-table">
+      <thead><tr><th>Date</th><th>Height (cm)</th><th>Weight (kg)</th><th>BMI</th><th>Notes</th><th></th></tr></thead>
+      <tbody>
+        {% for g in growth_metrics %}
+        <tr>
+          <td>{{ g.date_recorded }}</td>
+          <td>{{ g.height_cm|default:"—" }}</td>
+          <td>{{ g.weight_kg|default:"—" }}</td>
+          <td>{{ g.bmi|default:"—" }}</td>
+          <td>{{ g.percentile_notes|default:"—" }}</td>
+          <td>
+            <form method="post" action="{% url 'module_health:growth_delete' g.pk %}" onsubmit="return confirm('Remove this growth record?')">
+              {% csrf_token %}<button class="btn btn-danger btn-sm">Del</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p style="color:#888;font-size:.85rem;">No growth records yet.</p>{% endif %}
+  </div>
+
+  <!-- ── Recent Clinic Visits ── -->
+  {% if visits %}
+  <div class="card">
+    <div class="card-title">🏥 Recent Clinic Visits</div>
+    <table class="data-table">
+      <thead><tr><th>Date</th><th>Symptoms</th><th>Urgency</th><th>Diagnosis</th><th></th></tr></thead>
+      <tbody>
+        {% for v in visits %}
+        <tr>
+          <td style="font-size:.78rem;">{{ v.visit_datetime|date:"d M Y H:i" }}</td>
+          <td>{{ v.symptoms|truncatechars:60 }}</td>
+          <td>{{ v.get_urgency_display }}</td>
+          <td>{{ v.diagnosis|truncatechars:60|default:"—" }}</td>
+          <td><a href="{% url 'module_health:visit_detail' v.pk %}" class="btn btn-primary btn-sm">View</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Edit Passport Modal -->
+<div class="modal-overlay" id="editPassportModal">
+  <div class="modal-box">
+    <div class="modal-title">✏️ Edit Health Passport</div>
+    <form method="post" action="{% url 'module_health:passport_edit' passport.pk %}">
+      {% csrf_token %}
+      <div class="form-group">
+        <label>Blood Type</label>
+        <select name="blood_type" class="form-control">
+          {% for v, l in passport.BLOOD_TYPE_CHOICES %}<option value="{{ v }}" {% if passport.blood_type == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group"><label>Emergency Contact Name</label><input type="text" name="emergency_contact_name" class="form-control" value="{{ passport.emergency_contact_name }}"></div>
+      <div class="form-group"><label>Emergency Phone</label><input type="text" name="emergency_contact_phone" class="form-control" value="{{ passport.emergency_contact_phone }}"></div>
+      <div class="form-group"><label>Relationship</label><input type="text" name="emergency_contact_relationship" class="form-control" value="{{ passport.emergency_contact_relationship }}"></div>
+      <div class="form-group"><label>General Notes</label><textarea name="general_notes" class="form-control" rows="3">{{ passport.general_notes }}</textarea></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('editPassportModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Allergy Modal -->
+<div class="modal-overlay" id="addAllergyModal">
+  <div class="modal-box">
+    <div class="modal-title">⚠️ Add Allergy</div>
+    <form method="post" action="{% url 'module_health:allergy_add' passport.pk %}">
+      {% csrf_token %}
+      <div class="form-group"><label>Allergy Type</label><select name="allergy_type" class="form-control"><option value="food">Food</option><option value="drug">Drug/Medication</option><option value="environmental">Environmental</option><option value="insect">Insect</option><option value="other">Other</option></select></div>
+      <div class="form-group"><label>Description (e.g. Peanuts) *</label><input type="text" name="description" class="form-control" required></div>
+      <div class="form-group"><label>Severity</label><select name="severity" class="form-control"><option value="mild">Mild</option><option value="moderate">Moderate</option><option value="severe">Severe / Anaphylactic</option></select></div>
+      <div class="form-group"><label>Reactions</label><textarea name="reactions" class="form-control" rows="2"></textarea></div>
+      <div class="form-group"><label>Emergency Protocol</label><textarea name="emergency_protocol" class="form-control" rows="2"></textarea></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addAllergyModal')">Cancel</button>
+        <button type="submit" class="btn btn-danger">Add Allergy</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Condition Modal -->
+<div class="modal-overlay" id="addConditionModal">
+  <div class="modal-box">
+    <div class="modal-title">🏥 Add Chronic Condition</div>
+    <form method="post" action="{% url 'module_health:condition_add' passport.pk %}">
+      {% csrf_token %}
+      <div class="form-group"><label>Condition Type *</label><select name="condition_type" class="form-control" required><option value="asthma">Asthma</option><option value="diabetes">Diabetes</option><option value="epilepsy">Epilepsy/Seizures</option><option value="heart_condition">Heart Condition</option><option value="sickle_cell">Sickle Cell Disease</option><option value="hypertension">Hypertension</option><option value="other">Other</option></select></div>
+      <div class="form-group"><label>Specific Name (if Other)</label><input type="text" name="condition_name" class="form-control"></div>
+      <div class="form-group"><label>Management Plan</label><textarea name="management_plan" class="form-control" rows="2"></textarea></div>
+      <div class="form-group"><label>Current Medication</label><textarea name="current_medication" class="form-control" rows="2"></textarea></div>
+      <div class="form-group"><label>Doctor Name</label><input type="text" name="doctor_name" class="form-control"></div>
+      <div class="form-group"><label>Doctor Contact</label><input type="text" name="doctor_contact" class="form-control"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addConditionModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Condition</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Immunization Modal -->
+<div class="modal-overlay" id="addImmunizationModal">
+  <div class="modal-box">
+    <div class="modal-title">💉 Add Immunization</div>
+    <form method="post" action="{% url 'module_health:immunization_add' passport.pk %}">
+      {% csrf_token %}
+      <div class="form-group"><label>Vaccine Name *</label><input type="text" name="vaccine_name" class="form-control" required></div>
+      <div class="form-group"><label>Date Administered *</label><input type="date" name="date_administered" class="form-control" required></div>
+      <div class="form-group"><label>Next Due Date</label><input type="date" name="next_due_date" class="form-control"></div>
+      <div class="form-group"><label>Batch Number</label><input type="text" name="batch_number" class="form-control"></div>
+      <div class="form-group"><label>Administered By</label><input type="text" name="administered_by" class="form-control"></div>
+      <div class="form-group"><label>Venue</label><input type="text" name="venue" class="form-control"></div>
+      <div class="form-group"><label>Notes</label><textarea name="notes" class="form-control" rows="2"></textarea></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addImmunizationModal')">Cancel</button>
+        <button type="submit" class="btn btn-success">Add Immunization</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Growth Modal -->
+<div class="modal-overlay" id="addGrowthModal">
+  <div class="modal-box">
+    <div class="modal-title">📏 Record Growth Metric</div>
+    <form method="post" action="{% url 'module_health:growth_add' passport.pk %}">
+      {% csrf_token %}
+      <div class="form-group"><label>Date *</label><input type="date" name="date_recorded" class="form-control" required></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="form-group"><label>Height (cm)</label><input type="number" name="height_cm" class="form-control" step="0.1" min="0"></div>
+        <div class="form-group"><label>Weight (kg)</label><input type="number" name="weight_kg" class="form-control" step="0.1" min="0"></div>
+      </div>
+      <p style="font-size:.78rem;color:#888;">BMI will be calculated automatically.</p>
+      <div class="form-group"><label>Percentile Notes</label><input type="text" name="percentile_notes" class="form-control" placeholder="e.g. 75th percentile for age"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addGrowthModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openModal(id) { document.getElementById(id).classList.add("open"); }
+  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+  document.querySelectorAll(".modal-overlay").forEach(o => {
+    o.addEventListener("click", e => { if (e.target === o) o.classList.remove("open"); });
+  });
+</script>
+{% endblock %}

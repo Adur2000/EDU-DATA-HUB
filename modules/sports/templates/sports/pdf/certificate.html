@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Certificate — {{ certificate.student.name }}</title>
+<style>
+  @page { size: A4 landscape; margin: 24px; }
+  body { font-family: "DejaVu Sans", Helvetica, Arial, sans-serif; color: #172033; margin: 0; }
+  .frame { border: 6px double #15803d; border-radius: 18px; padding: 34px 44px; text-align: center; height: 88%; box-sizing: border-box; }
+  .top { color: #15803d; font-size: 15px; letter-spacing: 3px; text-transform: uppercase; }
+  .school { font-size: 26px; font-weight: bold; color: #14532d; margin: 8px 0 2px; }
+  h1 { font-size: 38px; margin: 26px 0 6px; color: #14532d; font-weight: bold; }
+  .sub { color: #6b7280; font-size: 15px; }
+  .name { font-size: 34px; font-weight: bold; color: #15803d; margin: 20px 0 4px; text-decoration: underline; }
+  .body-text { font-size: 16px; line-height: 1.6; color: #374151; margin-top: 14px; }
+  .detail { font-size: 19px; font-weight: bold; color: #172033; margin: 10px 0; }
+  .foot { margin-top: 40px; display: flex; justify-content: space-between; font-size: 13px; color: #6b7280; }
+  .foot .sig { border-top: 1px solid #9ca3af; padding-top: 6px; width: 220px; }
+</style>
+</head>
+<body>
+  <div class="frame">
+    <div class="top">{{ school.name|default:"EduDataHub School" }}</div>
+    <div class="school">Co-Curricular &amp; Sports Department</div>
+    <h1>Certificate of {{ certificate.get_certificate_type_display }}</h1>
+    <div class="sub">This certificate is proudly presented to</div>
+    <div class="name">{{ certificate.student.name }}</div>
+    <div class="body-text">in recognition of {{ certificate.get_certificate_type_display|lower }} in</div>
+    <div class="detail">{{ certificate.title }}</div>
+    {% if certificate.detail %}<div class="body-text">{{ certificate.detail }}</div>{% endif %}
+    <div class="body-text">Awarded this {{ certificate.date|date:"jS F Y" }}</div>
+    <div class="foot">
+      <div class="sig">Issued by: {{ issued_by.get_full_name|default:issued_by.username|default:"—" }}</div>
+      <div class="sig">Head of Co-Curricular Activities</div>
+    </div>
+  </div>
+</body>
+</html>

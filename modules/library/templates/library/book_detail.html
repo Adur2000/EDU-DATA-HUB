@@ -1,0 +1,118 @@
+{% extends "library/base_library.html" %}
+
+{% block library_actions %}
+  <button class="library-btn primary" onclick="openLibraryModal('copyModal')">＋ Add copy</button>
+  <button class="library-btn secondary" onclick="openLibraryModal('reserveModal')">⏳ Reserve</button>
+  <a class="library-btn ghost" href="{% url 'module_library:catalog' %}">← Back to catalog</a>
+{% endblock %}
+
+{% block library_content %}
+<div class="library-grid">
+  <div>
+    <div class="library-card">
+      <h2>{% if book.cover_url %}<img src="{{ book.cover_url }}" style="width:90px;height:120px;object-fit:cover;border-radius:6px;float:left;margin-right:14px">{% else %}<div class="cover-placeholder" style="width:90px;height:120px;font-size:2.4rem;float:left;margin-right:14px">📖</div>{% endif %}{{ book.title }}</h2>
+      <p style="margin:0 0 6px">
+        {% if book.author %}<span class="pill">✍️ {{ book.author }}</span>{% endif %}
+        {% if book.publisher %}<span class="pill">🏢 {{ book.publisher }}</span>{% endif %}
+        {% if book.publication_year %}<span class="pill">📅 {{ book.publication_year }}</span>{% endif %}
+        <span class="pill">{{ book.get_category_display }}</span>
+        {% if book.language %}<span class="pill">🌐 {{ book.language }}</span>{% endif %}
+        {% if book.isbn %}<span class="pill">🔖 ISBN {{ book.isbn }}</span>{% endif %}
+      </p>
+      {% if book.subject %}<p class="hint">Subject: {{ book.subject }}</p>{% endif %}
+      {% if book.description %}<p style="font-size:.9rem;color:#374151">{{ book.description|truncatewords:80 }}</p>{% endif %}
+      <div class="kpi-row" style="margin-top:10px">
+        <span class="pill" style="background:#d1e7dd;color:#0f5132">{{ book.available_copies }} available</span>
+        <span class="pill" style="background:#fff3cd;color:#856404">{{ book.borrowed_copies }} borrowed</span>
+        <span class="pill">{{ book.total_copies }} total copies</span>
+        {% if book.average_rating %}<span class="pill" style="background:#fff8e1">⭐ {{ book.average_rating|floatformat:1 }}/5</span>{% endif %}
+      </div>
+      {% if book.preview_url %}<p style="margin-top:10px"><a href="{{ book.preview_url }}" target="_blank" rel="noopener" class="library-btn secondary">👁️ Preview online</a></p>{% endif %}
+    </div>
+
+    <div class="library-card">
+      <h2>🗺️ Copies &amp; library map</h2>
+      <div style="overflow:auto">
+        <table class="library-table">
+          <thead><tr><th>Barcode</th><th>Status</th><th>Location</th><th>QR</th><th>Actions</th></tr></thead>
+          <tbody>
+          {% for copy in copies %}
+            <tr>
+              <td><strong>{{ copy.barcode }}</strong></td>
+              <td><span class="status {{ copy.status }}">{{ copy.get_status_display }}</span></td>
+              <td>{{ copy.section|default:"—" }}{% if copy.shelf %} · shelf {{ copy.shelf }}{% endif %}</td>
+              <td><a class="library-btn ghost" style="padding:4px 8px;font-size:.72rem" href="{% url 'module_library:copy_qr' copy.id %}" target="_blank">QR</a></td>
+              <td>
+                {% if copy.status == "available" %}
+                  <button class="library-btn success" style="padding:4px 8px;font-size:.72rem" onclick="openIssueModal('{{ copy.id }}','{{ book.title|escapejs }} · {{ copy.barcode|escapejs }}')">Issue</button>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}<tr><td colspan="5" style="text-align:center;padding:20px">No copies yet — add one with a unique barcode.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="library-card">
+      <h2>💬 Reviews</h2>
+      {% if reviews %}
+        <ul class="library-mini-list">
+          {% for review in reviews %}
+            <li><span><strong>{{ review.student.name }}</strong> · <span style="color:#f0ad00">{% for i in "12345" %}{% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}{% endfor %}</span><br><small>{{ review.review }}</small></span><small>{{ review.created_at|date:"d M Y" }}</small></li>
+          {% endfor %}
+        </ul>
+      {% else %}<p class="hint">No reviews yet.</p>{% endif %}
+      <button class="library-btn secondary" style="margin-top:8px" onclick="openLibraryModal('reviewModal')">✍️ Add a review</button>
+    </div>
+
+    <div class="library-card">
+      <h2>🤝 Also borrowed by readers of this book</h2>
+      <ul class="library-mini-list">
+        {% for other in also_borrowed %}
+          <li><a href="{% url 'module_library:book_detail' other.id %}" style="text-decoration:none;color:inherit"><strong>{{ other.title }}</strong><br><small>{{ other.get_category_display }}</small></a><span>📖</span></li>
+        {% empty %}<li>Recommendations will appear once students borrow this book.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div>
+    <div class="library-card">
+      <h2>👩‍🏫 Teacher recommendations</h2>
+      <ul class="library-mini-list">
+        {% for rec in recommendations %}
+          <li><span><strong>{{ rec.teacher|default:"A teacher" }}</strong><br><small>{% if rec.student_class %}For {{ rec.student_class.name }} · {% endif %}{{ rec.message|default:"Recommended reading" }}</small></span><small>{{ rec.created_at|date:"d M Y" }}</small></li>
+        {% empty %}<li>No teacher recommendations yet.</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="library-card">
+      <h2>⏳ Reserve this book</h2>
+      <p class="hint">Reservations queue in order — when a copy is returned, the first reader is notified.</p>
+      <form method="post" action="{% url 'module_library:reserve_book' book.id %}">{% csrf_token %}
+        <div class="library-form"><label class="full">Student<select name="student_id" required>{% for student in students %}<option value="{{ student.id }}">{{ student.name }} ({{ student.student_id }})</option>{% endfor %}</select></label></div>
+        <div class="modal-actions"><button class="library-btn primary">Reserve book</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Copy modal -->
+<div id="copyModal" class="modal"><div class="modal-box"><h3>Add physical copy — {{ book.title }}</h3><form class="library-form" method="post" action="{% url 'module_library:add_copy' book.id %}">{% csrf_token %}<label>Unique barcode *<input name="barcode" required></label><label>Section<input name="section" placeholder="e.g. Fiction"></label><label>Shelf<input name="shelf" placeholder="e.g. A-12"></label><label>Acquired on<input type="date" name="acquired_on"></label><div class="modal-actions full"><button type="button" class="library-btn secondary" onclick="closeLibraryModals()">Cancel</button><button class="library-btn primary">Add copy</button></div></form></div></div>
+
+<div id="issueModal" class="modal"><div class="modal-box"><h3>Issue a book</h3><p id="issueBookName" class="hint"></p><form class="library-form" method="post" id="issueForm">{% csrf_token %}
+  <label class="full">Student<select name="student_id" required>{% for student in students %}<option value="{{ student.id }}">{{ student.name }} ({{ student.student_id }})</option>{% endfor %}</select></label>
+  <label>Due date<input type="date" name="due_date"></label><label>Notes<input name="notes"></label>
+  <div class="modal-actions full"><button type="button" class="library-btn secondary" onclick="closeLibraryModals()">Cancel</button><button class="library-btn success">Issue book</button></div>
+</form></div></div>
+
+<div id="reviewModal" class="modal"><div class="modal-box"><h3>Review — {{ book.title }}</h3><form class="library-form" method="post" action="{% url 'module_library:add_review' book.id %}">{% csrf_token %}
+  <label class="full">Student<select name="student_id" required>{% for student in students %}<option value="{{ student.id }}">{{ student.name }}</option>{% endfor %}</select></label>
+  <label>Rating<select name="rating"><option value="5">5 ★</option><option value="4">4 ★</option><option value="3">3 ★</option><option value="2">2 ★</option><option value="1">1 ★</option></select></label>
+  <label class="full">Review<textarea name="review" rows="3"></textarea></label>
+  <div class="modal-actions full"><button type="button" class="library-btn secondary" onclick="closeLibraryModals()">Cancel</button><button class="library-btn primary">Save review</button></div>
+</form></div></div>
+
+<script>
+function openIssueModal(id,title){document.getElementById('issueBookName').textContent=title;document.getElementById('issueForm').action=`/modules/library/copy/${id}/issue/`;openLibraryModal('issueModal')}
+</script>
+{% endblock %}

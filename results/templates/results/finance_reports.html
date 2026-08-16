@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container mt-4">
+  <h3 class="text-primary">💰 Finance Reports</h3>
+  <p class="text-muted">Fee collections, balances, and revenue analytics.</p>
+
+  <div class="card shadow-sm">
+    <div class="card-body">
+      <table class="table table-bordered table-hover align-middle text-center">
+        <thead class="table-dark">
+          <tr>
+            <th>#</th>
+            <th>Student Name</th>
+            <th>School</th>
+            <th>Grade</th>
+            <th>Fees Paid</th>
+            <th>Balance</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for record in finance_records %}
+          <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ record.student.name }}</td>
+            <td>{{ record.school.name }}</td>
+            <td>{{ record.grade }}</td>
+            <td>{{ record.fees_paid }}</td>
+            <td>{{ record.balance }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" class="text-muted">No finance reports available.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

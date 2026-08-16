@@ -1,0 +1,727 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+
+<style>
+
+/* ================= GLOBAL ================= */
+*{ box-sizing:border-box; }
+body{
+    background:#eef2f7;
+    font-family:'Segoe UI', Arial, sans-serif;
+}
+
+.page-wrapper{
+    max-width:1100px;
+    margin:0 auto;
+    padding:25px 15px;
+}
+
+.section-banner{
+    background:#1e3c72;
+    color:#fff;
+    padding:11px 18px;
+    font-weight:700;
+    font-size:15px;
+    letter-spacing:0.4px;
+    border-radius:6px 6px 0 0;
+    margin-top:28px;
+}
+
+.section-body{
+    background:#fff;
+    border:1px solid #dbe4f0;
+    border-top:none;
+    border-radius:0 0 6px 6px;
+    padding:18px;
+    box-shadow:0 2px 10px rgba(30,60,114,0.06);
+}
+
+/* ================= DOCUMENT HEADER ================= */
+.doc-header{
+    background:#fff;
+    border:1px solid #dbe4f0;
+    border-radius:10px;
+    padding:24px 26px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:20px;
+    flex-wrap:wrap;
+    box-shadow:0 3px 14px rgba(30,60,114,0.08);
+}
+
+.school-identity{
+    display:flex;
+    align-items:center;
+    gap:16px;
+}
+
+.school-logo{
+    width:86px;
+    height:86px;
+    border-radius:50%;
+    object-fit:cover;
+    border:3px solid #1e3c72;
+    background:#fff;
+    padding:3px;
+}
+
+.school-name{
+    font-size:24px;
+    font-weight:800;
+    color:#1e3c72;
+    margin:0;
+}
+
+.school-meta{
+    margin:4px 0 0;
+    color:#556;
+    font-size:13px;
+    line-height:1.7;
+}
+
+.doc-title-block{
+    text-align:right;
+}
+
+.doc-title{
+    font-size:26px;
+    font-weight:800;
+    color:#1e3c72;
+    margin:0;
+    letter-spacing:1px;
+}
+
+.doc-subtitle{
+    color:#667;
+    font-size:13px;
+    margin:4px 0 12px;
+}
+
+.info-card{
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    border:1px solid #c7d6ec;
+    background:#f5f9ff;
+    border-radius:8px;
+    padding:8px 14px;
+    margin-left:8px;
+    font-size:13px;
+}
+
+.info-card b{ color:#1e3c72; }
+
+/* ================= FORM CONTROLS ================= */
+.input{
+    width:100%;
+    padding:11px 12px;
+    border-radius:8px;
+    border:1px solid #cbd6e6;
+    background:#f8fafc;
+    font-size:14px;
+    transition:0.2s;
+}
+
+.input:focus{
+    outline:none;
+    border-color:#2563eb;
+    background:#fff;
+    box-shadow:0 0 0 3px rgba(37,99,235,0.12);
+}
+
+label{
+    font-weight:600;
+    color:#334155;
+    font-size:13px;
+    display:block;
+    margin-bottom:5px;
+}
+
+/* ================= TABLES ================= */
+.fs-table{
+    width:100%;
+    border-collapse:collapse;
+    background:#fff;
+}
+
+.fs-table th{
+    background:#eef4fc;
+    color:#1e3c72;
+    font-size:13px;
+    text-align:left;
+    padding:11px 12px;
+    border:1px solid #d5e0ef;
+}
+
+.fs-table td{
+    padding:9px 12px;
+    border:1px solid #e2e9f4;
+    font-size:14px;
+}
+
+.fs-table td input{
+    width:100%;
+    padding:9px 10px;
+    border:1px solid #ccd8e8;
+    border-radius:7px;
+    font-size:14px;
+}
+
+.fs-table tr:hover td{ background:#f8fbfe; }
+
+.add-row-btn{
+    background:#16a34a;
+    color:#fff;
+    border:none;
+    border-radius:7px;
+    padding:9px 16px;
+    font-weight:600;
+    cursor:pointer;
+    font-size:13px;
+    margin-top:12px;
+    transition:0.2s;
+}
+
+.add-row-btn:hover{ background:#15803d; }
+
+.remove-btn{
+    background:#ef4444;
+    color:#fff;
+    border:none;
+    border-radius:7px;
+    padding:8px 12px;
+    cursor:pointer;
+    font-size:13px;
+}
+
+.remove-btn:hover{ background:#dc2626; }
+
+/* ================= TOTAL ================= */
+.total-box{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    background:linear-gradient(135deg,#1e3c72,#2a5298);
+    color:#fff;
+    padding:15px 20px;
+    border-radius:8px;
+    margin-top:18px;
+    font-size:17px;
+    font-weight:700;
+}
+
+/* ================= NOTES ================= */
+.notes-box{
+    background:#f5f9ff;
+    border:1px solid #c7d6ec;
+    border-radius:8px;
+    padding:16px 20px;
+    margin-top:16px;
+    font-size:13.5px;
+    color:#334;
+}
+
+.notes-box h4{
+    margin:0 0 8px;
+    color:#1e3c72;
+}
+
+.notes-box ul{ margin:0; padding-left:20px; }
+.notes-box li{ margin-bottom:4px; }
+
+/* ================= SAVE BAR ================= */
+.save-bar{
+    display:flex;
+    gap:12px;
+    flex-wrap:wrap;
+    margin-top:24px;
+    align-items:center;
+}
+
+.btn-save{
+    background:linear-gradient(135deg,#1e3c72,#2563eb);
+    color:#fff;
+    border:none;
+    padding:14px 26px;
+    border-radius:9px;
+    font-weight:700;
+    font-size:15px;
+    cursor:pointer;
+    transition:0.25s;
+}
+
+.btn-save:hover{ transform:translateY(-2px); box-shadow:0 8px 18px rgba(37,99,235,0.3); }
+
+.btn-pdf{
+    background:#dc2626;
+    color:#fff;
+    padding:14px 22px;
+    border-radius:9px;
+    text-decoration:none;
+    font-weight:600;
+    font-size:14px;
+}
+
+.btn-pdf:hover{ background:#b91c1c; }
+
+/* ================= FOOTER CARDS ================= */
+.footer-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+    gap:16px;
+    margin-top:28px;
+}
+
+.footer-card{
+    background:#fff;
+    border:1px solid #c7d6ec;
+    border-radius:10px;
+    padding:18px;
+    text-align:center;
+}
+
+.footer-icon{
+    width:52px;
+    height:52px;
+    border-radius:50%;
+    background:#1e3c72;
+    color:#fff;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    font-size:22px;
+    margin-bottom:10px;
+}
+
+.footer-card h4{
+    margin:0 0 8px;
+    color:#1e3c72;
+    font-size:14px;
+    letter-spacing:0.5px;
+}
+
+.footer-card p{ margin:3px 0; font-size:13px; color:#445; }
+
+.slogan-bar{
+    background:#1e3c72;
+    color:#fff;
+    text-align:center;
+    padding:13px;
+    border-radius:8px;
+    margin-top:22px;
+    font-style:italic;
+    font-size:14px;
+    letter-spacing:0.4px;
+}
+
+/* ================= SAVED STRUCTURES ================= */
+.structure-card{
+    background:#fff;
+    border:1px solid #dbe4f0;
+    border-radius:10px;
+    margin-top:30px;
+    overflow:hidden;
+    box-shadow:0 3px 14px rgba(30,60,114,0.08);
+}
+
+.structure-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:16px 22px;
+    background:#f5f9ff;
+    border-bottom:1px solid #dbe4f0;
+    flex-wrap:wrap;
+    gap:10px;
+}
+
+.badge{
+    display:inline-block;
+    background:#dbeafe;
+    color:#1d4ed8;
+    padding:5px 12px;
+    border-radius:30px;
+    font-size:12.5px;
+    font-weight:600;
+}
+
+/* ================= RESPONSIVE ================= */
+@media(max-width:720px){
+    .doc-header{ flex-direction:column; text-align:center; }
+    .doc-title-block{ text-align:center; }
+    .school-identity{ flex-direction:column; }
+    .info-card{ margin:6px 4px 0; }
+}
+
+@media print{
+    body{ background:#fff; }
+    .print-hidden{ display:none !important; }
+    .page-wrapper{ padding:0; }
+    .doc-header,.section-body,.structure-card,.footer-card,.notes-box{
+        box-shadow:none;
+    }
+}
+
+</style>
+
+<div class="page-wrapper">
+
+    <!-- ================= DOCUMENT HEADER ================= -->
+    <div class="doc-header">
+        <div class="school-identity">
+            {% if request.user.school.logo %}
+                <img src="{{ request.user.school.logo.url }}" class="school-logo" alt="School Logo">
+            {% else %}
+                <img src="{% static 'images/default-school.png' %}" class="school-logo" alt="School Logo">
+            {% endif %}
+            <div>
+                <h1 class="school-name">{{ request.user.school.name }}</h1>
+                <p class="school-meta">
+                    {% if request.user.school.address %}📍 {{ request.user.school.address }}<br>{% endif %}
+                    {% if request.user.school.phone %}📞 {{ request.user.school.phone }}<br>{% endif %}
+                    {% if request.user.school.email %}✉️ {{ request.user.school.email }}{% endif %}
+                </p>
+            </div>
+        </div>
+        <div class="doc-title-block">
+            <h2 class="doc-title">FEE STRUCTURE</h2>
+            <p class="doc-subtitle">Per-Term Fees for the Academic Year</p>
+            <div>
+                <span class="info-card">🎓 ACADEMIC YEAR: <b id="year-badge">{{ request.POST.academic_year|default:2026 }}</b></span>
+                <span class="info-card">📅 EFFECTIVE FROM: <b id="effective-badge">—</b></span>
+            </div>
+        </div>
+    </div>
+
+    <form method="POST" id="fs-form">
+        {% csrf_token %}
+
+        <!-- ================= CLASS / TERM ================= -->
+        <div class="section-banner">📋 CLASS &amp; TERM DETAILS</div>
+        <div class="section-body">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:16px;">
+                <div>
+                    <label>Class / Form *</label>
+                    <select name="student_class" class="input" required>
+                        <option value="">Select Class</option>
+                        {% for c in classes %}
+                        <option value="{{ c.id }}">{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label>Term *</label>
+                    <select name="term" class="input" required>
+                        <option>Term 1</option>
+                        <option>Term 2</option>
+                        <option>Term 3</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Academic Year *</label>
+                    <input type="number" name="academic_year" class="input" value="2026" min="2000" max="2100" required
+                           oninput="document.getElementById('year-badge').textContent = this.value || '—';">
+                </div>
+                <div>
+                    <label>Effective From</label>
+                    <input type="date" name="effective_from" class="input"
+                           oninput="document.getElementById('effective-badge').textContent = this.value ? new Date(this.value).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}) : '—';">
+                </div>
+                <div>
+                    <label>Tuition Rate for Invoices</label>
+                    <select name="tuition_rate" class="input">
+                        <option value="day">Day Scholar</option>
+                        <option value="boarding">Boarding</option>
+                        <option value="weekly">Weekly Boarding</option>
+                    </select>
+                    <small style="display:block;font-size:11.5px;color:#667;margin-top:4px;">
+                        Each student is charged the column matching their <b>Student
+                        Type</b> (set in Admissions). This select is only a fallback
+                        for legacy students with no type.
+                    </small>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= SECTION 1: TUITION FEES ================= -->
+        <div class="section-banner">1️⃣ TUITION FEES (PER TERM)</div>
+        <div class="section-body">
+            <table class="fs-table">
+                <thead>
+                    <tr>
+                        <th style="width:34%;">CLASS / FORM</th>
+                        <th>DAY SCHOLAR (KES)</th>
+                        <th>BOARDING (KES)</th>
+                        <th>WEEKLY BOARDING (KES)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>
+                            <select name="student_class_tuition" class="input" style="margin:0;">
+                                <option value="">Selected class above</option>
+                            </select>
+                        </td>
+                        <td><input type="number" step="0.01" min="0" name="tuition_day_scholar" class="input tuition-input" placeholder="e.g. 24000" oninput="calcTotal()"></td>
+                        <td><input type="number" step="0.01" min="0" name="tuition_boarding" class="input tuition-input" placeholder="e.g. 85000" oninput="calcTotal()"></td>
+                        <td><input type="number" step="0.01" min="0" name="tuition_weekly_boarding" class="input tuition-input" placeholder="e.g. 48000" oninput="calcTotal()"></td>
+                    </tr>
+                </tbody>
+            </table>
+            <p style="font-size:12.5px; color:#667; margin:10px 2px 0;">
+                💡 The <b>Tuition Rate for Invoices</b> above decides which column is charged per student when invoices are generated.
+            </p>
+        </div>
+
+        <!-- ================= SECTION 2: OTHER FEES ================= -->
+        <div class="section-banner">2️⃣ OTHER FEES (PER TERM)</div>
+        <div class="section-body">
+            <table class="fs-table">
+                <thead>
+                    <tr>
+                        <th style="width:34%;">FEE TYPE</th>
+                        <th style="width:18%;">AMOUNT (KES)</th>
+                        <th>REMARKS</th>
+                        <th style="width:60px;"></th>
+                    </tr>
+                </thead>
+                <tbody id="other-fees-body">
+                    <tr class="fee-row">
+                        <td><input type="text" name="other_name[]" placeholder="e.g. Examination Fee"></td>
+                        <td><input type="number" step="0.01" min="0" name="other_amount[]" class="amount-input" placeholder="e.g. 2500" oninput="calcTotal()"></td>
+                        <td><input type="text" name="other_remarks[]" placeholder="e.g. Internal examinations"></td>
+                        <td style="text-align:center;"><button type="button" class="remove-btn" onclick="removeRow(this)">✖</button></td>
+                    </tr>
+                </tbody>
+            </table>
+            <button type="button" class="add-row-btn" onclick="addRow('other')">➕ Add Other Fee</button>
+        </div>
+
+        <!-- ================= SECTION 3: OTHER CHARGES (OPTIONAL) ================= -->
+        <div class="section-banner">3️⃣ OTHER CHARGES (OPTIONAL)</div>
+        <div class="section-body">
+            <table class="fs-table">
+                <thead>
+                    <tr>
+                        <th style="width:34%;">ITEM</th>
+                        <th style="width:18%;">AMOUNT (KES)</th>
+                        <th>REMARKS</th>
+                        <th style="width:60px;"></th>
+                    </tr>
+                </thead>
+                <tbody id="charges-body">
+                    <tr class="fee-row">
+                        <td><input type="text" name="charge_name[]" placeholder="e.g. Transport (Per Term)"></td>
+                        <td><input type="number" step="0.01" min="0" name="charge_amount[]" class="amount-input" placeholder="e.g. 6000" oninput="calcTotal()"></td>
+                        <td><input type="text" name="charge_remarks[]" placeholder="e.g. Depending on distance"></td>
+                        <td style="text-align:center;"><button type="button" class="remove-btn" onclick="removeRow(this)">✖</button></td>
+                    </tr>
+                </tbody>
+            </table>
+            <button type="button" class="add-row-btn" onclick="addRow('charge')">➕ Add Other Charge</button>
+        </div>
+
+        <!-- ================= TOTAL ================= -->
+        <div class="total-box">
+            <span>🧾 TOTAL PER STUDENT (Tuition + Other Fees + Charges)</span>
+            <span>KES <span id="grand-total">0</span></span>
+        </div>
+
+        <!-- ================= NOTES ================= -->
+        <div class="notes-box">
+            <h4>📝 NOTES:</h4>
+            <ul>
+                <li>All fees are payable per term in advance.</li>
+                <li>A late payment penalty of KES 500 will be charged after the due date.</li>
+                <li>Fees once paid are non-refundable except in case of withdrawal.</li>
+                <li>The school reserves the right to review the fee structure.</li>
+                <li>Saving this structure <b>automatically creates an invoice for every student in the selected class</b> — the total is tuition + other fees + other charges, plus any balance carried forward from previous terms.</li>
+            </ul>
+        </div>
+
+        <!-- ================= SAVE ================= -->
+        <div class="save-bar">
+            <button class="btn-save" type="submit">💾 Save Fee Structure &amp; Generate Invoices</button>
+            <a href="{% url 'fee_structure_pdf' %}" class="btn-pdf">⬇ Download Fee Structure PDF</a>
+        </div>
+
+    </form>
+
+    <!-- ================= FOOTER ================= -->
+    <div class="footer-grid">
+        <div class="footer-card">
+            <div class="footer-icon">💳</div>
+            <h4>PAYMENT MODE</h4>
+            <p>Fees can be paid via:</p>
+            <p>• Bank Transfer • M-Pesa Paybill</p>
+            <p>• School Bank Account • Cash / Cheque</p>
+        </div>
+        <div class="footer-card">
+            <div class="footer-icon">🏷️</div>
+            <h4>EARLY PAYMENT DISCOUNT</h4>
+            <p>Pay before the due date and enjoy a</p>
+            <p><b>5% discount on Tuition Fees.</b></p>
+        </div>
+        <div class="footer-card">
+            <div class="footer-icon">📞</div>
+            <h4>FOR ENQUIRIES</h4>
+            <p>Contact the Bursar's Office</p>
+            {% if request.user.school.phone %}<p>Phone: {{ request.user.school.phone }}</p>{% endif %}
+            {% if request.user.school.email %}<p>Email: {{ request.user.school.email }}</p>{% endif %}
+        </div>
+    </div>
+
+    <div class="slogan-bar">
+        ✨ Thank you for choosing {{ request.user.school.name }} — Nurturing Excellence, Inspiring Tomorrow ✨
+    </div>
+
+    <!-- ================= SAVED STRUCTURES ================= -->
+    <h3 style="margin:36px 4px 6px; color:#1e3c72;">📂 Saved Fee Structures</h3>
+
+    {% for structure in structures %}
+    <div class="structure-card">
+        <div class="structure-head">
+            <div>
+                <h3 style="margin:0; color:#1e3c72;">{{ structure.student_class.name }}</h3>
+                <div class="badge">{{ structure.term }} • {{ structure.academic_year }}</div>
+                {% if structure.effective_from %}
+                    <div class="badge" style="background:#dcfce7; color:#15803d;">📅 Effective {{ structure.effective_from|date:"jS F, Y" }}</div>
+                {% endif %}
+            </div>
+            <div style="text-align:right;">
+                <div style="font-size:12.5px; color:#667;">INVOICES GENERATED</div>
+                <div style="font-size:22px; font-weight:800; color:#1e3c72;">{{ structure.invoices.count }}</div>
+            </div>
+        </div>
+
+        <div style="padding:18px 22px;">
+            <table class="fs-table" style="margin-bottom:14px;">
+                <thead>
+                    <tr><th style="width:34%;">CLASS / FORM</th><th>DAY SCHOLAR</th><th>BOARDING</th><th>WEEKLY BOARDING</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>{{ structure.student_class.name }}</td>
+                        <td>KES {{ structure.tuition_day_scholar }}</td>
+                        <td>KES {{ structure.tuition_boarding }}</td>
+                        <td>KES {{ structure.tuition_weekly_boarding }}</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            {% with other_fees=structure.items.all|dictsort:"id" %}
+            {% with fees=structure.other_fees_total charges=structure.other_charges_total %}
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); gap:16px;">
+                <div>
+                    <div class="section-banner" style="margin-top:0;">OTHER FEES (PER TERM)</div>
+                    <table class="fs-table">
+                        <thead><tr><th>FEE TYPE</th><th>AMOUNT</th><th>REMARKS</th></tr></thead>
+                        <tbody>
+                            {% for item in structure.items.all %}
+                                {% if item.category == "other_fee" %}
+                                <tr><td>{{ item.item_name }}</td><td>KES {{ item.amount }}</td><td>{{ item.remarks }}</td></tr>
+                                {% endif %}
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <p style="text-align:right; font-weight:700; color:#1e3c72; margin:8px 2px 0;">Sub-total: KES {{ fees }}</p>
+                </div>
+                <div>
+                    <div class="section-banner" style="margin-top:0;">OTHER CHARGES (OPTIONAL)</div>
+                    <table class="fs-table">
+                        <thead><tr><th>ITEM</th><th>AMOUNT</th><th>REMARKS</th></tr></thead>
+                        <tbody>
+                            {% for item in structure.items.all %}
+                                {% if item.category == "other_charge" %}
+                                <tr><td>{{ item.item_name }}</td><td>KES {{ item.amount }}</td><td>{{ item.remarks }}</td></tr>
+                                {% endif %}
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <p style="text-align:right; font-weight:700; color:#1e3c72; margin:8px 2px 0;">Sub-total: KES {{ charges }}</p>
+                </div>
+            </div>
+            {% endwith %}
+            {% endwith %}
+
+            <div class="total-box">
+                <span>💰 Total Per Student (Day Scholar)</span>
+                <span>KES {{ structure.invoice_total }}</span>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="structure-card">
+        <div style="text-align:center; padding:45px 20px; color:#64748b;">
+            <h3 style="margin:0 0 6px;">📭 No Fee Structures Yet</h3>
+            <p>Fill in the form above and save to create the first structure — invoices will be generated automatically for every student in the class.</p>
+        </div>
+    </div>
+    {% endfor %}
+
+</div>
+
+<script>
+
+function calcTotal(){
+    let total = 0;
+    document.querySelectorAll(".tuition-input").forEach(i => { total += parseFloat(i.value) || 0; });
+    document.querySelectorAll(".amount-input").forEach(i => { total += parseFloat(i.value) || 0; });
+    document.getElementById("grand-total").textContent = total.toLocaleString();
+}
+
+function addRow(kind){
+    const body = document.getElementById(kind === "other" ? "other-fees-body" : "charges-body");
+    const row = document.createElement("tr");
+    row.className = "fee-row";
+    if (kind === "other") {
+        row.innerHTML = `
+            <td><input type="text" name="other_name[]" placeholder="e.g. Activity Fee"></td>
+            <td><input type="number" step="0.01" min="0" name="other_amount[]" class="amount-input" placeholder="e.g. 2000" oninput="calcTotal()"></td>
+            <td><input type="text" name="other_remarks[]" placeholder="Remarks"></td>
+            <td style="text-align:center;"><button type="button" class="remove-btn" onclick="removeRow(this)">✖</button></td>`;
+    } else {
+        row.innerHTML = `
+            <td><input type="text" name="charge_name[]" placeholder="e.g. Lunch (Per Term)"></td>
+            <td><input type="number" step="0.01" min="0" name="charge_amount[]" class="amount-input" placeholder="e.g. 7000" oninput="calcTotal()"></td>
+            <td><input type="text" name="charge_remarks[]" placeholder="Remarks"></td>
+            <td style="text-align:center;"><button type="button" class="remove-btn" onclick="removeRow(this)">✖</button></td>`;
+    }
+    body.appendChild(row);
+}
+
+function removeRow(btn){
+    const row = btn.closest("tr");
+    if (row.parentElement.querySelectorAll("tr").length > 1){
+        row.remove();
+        calcTotal();
+    } else {
+        row.querySelectorAll("input").forEach(i => i.value = "");
+        calcTotal();
+    }
+}
+
+// keep the class select in sync with the tuition table hint
+document.querySelector("select[name='student_class']").addEventListener("change", function(){
+    const label = this.options[this.selectedIndex] ? this.options[this.selectedIndex].text : "";
+    const hint = document.querySelector("select[name='student_class_tuition']");
+    if (hint){
+        if (label){
+            const opt = document.createElement("option");
+            opt.textContent = label;
+            opt.selected = true;
+            hint.innerHTML = "";
+            hint.appendChild(opt);
+        } else {
+            hint.innerHTML = '<option value="">Selected class above</option>';
+        }
+    }
+});
+
+calcTotal();
+
+</script>
+
+{% endblock %}

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Teacher Records</title>
+
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        h2 { color: #185a9d; margin-bottom: 15px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+        th { background: #2b6cb0; color: white; }
+        tr:nth-child(even) { background: #f7fafc; }
+        .filter-form { margin-bottom: 15px; }
+        .filter-form input, .filter-form select { padding: 6px; margin-right: 8px; }
+        .filter-form button { padding: 6px 12px; background: #2b6cb0; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        .back-btn { margin-top: 20px; display: inline-block; background: gray; color: white; padding: 6px 12px; text-decoration: none; border-radius: 4px; }
+    </style>
+</head>
+
+<body>
+
+    <h2>Teacher Records</h2>
+
+    <!-- Search & Filter Form -->
+    <form method="get" class="filter-form">
+        <input type="text" name="teacher_name" placeholder="Search by Teacher Name" value="{{ teacher_name }}">
+
+        {% if request.user.role == "ceo" or request.user.is_superuser %}
+        <select name="school_id">
+            <option value="">Filter by School</option>
+            {% for school in schools %}
+            <option value="{{ school.id }}" {% if school.id|stringformat:"s" == school_id %}selected{% endif %}>
+                {{ school.name }}
+            </option>
+            {% endfor %}
+        </select>
+        {% endif %}
+
+        <button type="submit">Apply</button>
+    </form>
+
+    <!-- Teacher Table -->
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                {% if request.user.role == "ceo" or request.user.is_superuser %}
+                <th>School</th>
+                {% endif %}
+                <th>Email</th>
+                <th>Subjects</th>
+                <th>Date Joined</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for teacher in teacher_records %}
+            <tr>
+                <td>{{ teacher.full_name }}</td>
+                {% if request.user.role == "ceo" or request.user.is_superuser %}
+                <td>{{ teacher.school.name }}</td>
+                {% endif %}
+                <td>{{ teacher.email }}</td>
+                <td>
+                    {% for subject in teacher.subjects.all %}
+                        {{ subject.name }}{% if not forloop.last %}, {% endif %}
+                    {% empty %}
+                        No subjects
+                    {% endfor %}
+                </td>
+                <td>
+                    {% if teacher.created_at %}
+                        {{ teacher.created_at }}
+                    {% else %}
+                        N/A
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="5">No teacher records found.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Back Button -->
+    {% if request.user.role == "ceo" or request.user.is_superuser %}
+        <a href="{% url 'dashboard' %}" class="back-btn">← Back to CEO Dashboard</a>
+    {% else %}
+        <a href="{% url 'school_admin_dashboard' %}" class="back-btn">← Back to School Admin Dashboard</a>
+    {% endif %}
+
+</body>
+</html>

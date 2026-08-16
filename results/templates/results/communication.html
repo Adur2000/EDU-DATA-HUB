@@ -1,0 +1,996 @@
+{% extends "base.html" %}
+{% block content %}
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+
+/* ── LAYOUT ── */
+.comm-wrap {
+    display: flex;
+    height: calc(100vh - 70px);
+    background: #f0f4f8;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+}
+
+/* ══════════════════════════════════════
+   SIDEBAR
+══════════════════════════════════════ */
+.comm-sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    background: #0f172a;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.sidebar-brand {
+    padding: 20px 18px 14px;
+    border-bottom: 1px solid #1e293b;
+}
+.sidebar-brand .brand-name {
+    font-size: 15px;
+    font-weight: 800;
+    color: #f1f5f9;
+    letter-spacing: .3px;
+}
+.sidebar-brand .brand-sub {
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 2px;
+}
+
+.sidebar-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 18px;
+    border-bottom: 1px solid #1e293b;
+}
+.sidebar-user .u-avatar {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    background: #38bdf8;
+    color: #0f172a;
+    font-weight: 800;
+    font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+}
+.sidebar-user .u-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #e2e8f0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Compose button */
+.compose-trigger {
+    margin: 14px 18px;
+    padding: 10px 14px;
+    background: #38bdf8;
+    color: #0f172a;
+    border: none;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background .15s;
+}
+.compose-trigger:hover { background: #7dd3fc; }
+
+/* Nav section */
+.sidebar-section-label {
+    padding: 12px 18px 4px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: .8px;
+}
+
+.sidebar-nav a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    color: #94a3b8;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    transition: background .15s, color .15s;
+    border-radius: 0;
+}
+.sidebar-nav a:hover { background: #1e293b; color: #e2e8f0; }
+.sidebar-nav a.active { background: #1e3a5f; color: #38bdf8; border-left: 3px solid #38bdf8; }
+.sidebar-nav a i { width: 16px; text-align: center; }
+
+/* Folder items */
+.folder-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 18px;
+    cursor: pointer;
+    color: #94a3b8;
+    font-size: 13px;
+    font-weight: 500;
+    transition: background .15s, color .15s;
+    gap: 8px;
+}
+.folder-item:hover { background: #1e293b; color: #e2e8f0; }
+.folder-item.active { background: #1e3a5f; color: #38bdf8; border-left: 3px solid #38bdf8; }
+.folder-item .fi-left { display: flex; align-items: center; gap: 10px; }
+.folder-item .fi-left i { width: 16px; text-align: center; }
+.folder-badge {
+    background: #1e40af;
+    color: #bfdbfe;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 99px;
+    min-width: 20px;
+    text-align: center;
+}
+.folder-badge.red { background: #991b1b; color: #fecaca; }
+.folder-badge.amber { background: #78350f; color: #fde68a; }
+.folder-badge.gold { background: #713f12; color: #fef08a; }
+
+/* ══════════════════════════════════════
+   MESSAGE LIST PANEL
+══════════════════════════════════════ */
+.comm-list {
+    width: 320px;
+    flex-shrink: 0;
+    background: white;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid #e2e8f0;
+    overflow: hidden;
+}
+
+.list-header {
+    padding: 16px 14px 10px;
+    border-bottom: 1px solid #f1f5f9;
+}
+.list-header h2 {
+    margin: 0 0 10px;
+    font-size: 16px;
+    font-weight: 800;
+    color: #0f172a;
+}
+.list-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #f8fafc;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 7px 12px;
+}
+.list-search i { color: #94a3b8; font-size: 13px; }
+.list-search input {
+    border: none;
+    background: transparent;
+    outline: none;
+    font-size: 13px;
+    color: #334155;
+    flex: 1;
+    width: 100%;
+}
+.list-search input::placeholder { color: #94a3b8; }
+
+.msg-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+}
+
+/* Tab panels within list */
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* Message row card */
+.msg-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background .15s;
+    margin-bottom: 4px;
+    position: relative;
+}
+.msg-row:hover { background: #f0f9ff; }
+.msg-row.selected { background: #eff6ff; border-left: 3px solid #3b82f6; }
+.msg-row.unread .msg-row-subject { font-weight: 700; color: #0f172a; }
+.msg-row.unread::before {
+    content: '';
+    position: absolute;
+    left: 2px; top: 50%;
+    transform: translateY(-50%);
+    width: 6px; height: 6px;
+    background: #3b82f6;
+    border-radius: 50%;
+}
+
+.msg-row-avatar {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-weight: 800;
+    font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+}
+.msg-row-avatar.sent-av { background: #dcfce7; color: #15803d; }
+.msg-row-avatar.draft-av { background: #fef3c7; color: #92400e; }
+.msg-row-avatar.imp-av { background: #fef3c7; color: #b45309; }
+
+.msg-row-body { flex: 1; min-width: 0; }
+.msg-row-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.msg-row-name { font-size: 13px; font-weight: 600; color: #1e293b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.msg-row-time { font-size: 10px; color: #94a3b8; white-space: nowrap; }
+.msg-row-subject { font-size: 12px; color: #475569; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-row-preview { font-size: 11px; color: #94a3b8; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.star-btn {
+    background: none; border: none; cursor: pointer;
+    color: #d1d5db; font-size: 14px; padding: 2px 4px;
+    transition: color .15s; flex-shrink: 0;
+}
+.star-btn.starred { color: #f59e0b; }
+.star-btn:hover { color: #f59e0b; }
+
+.empty-list {
+    text-align: center;
+    padding: 40px 20px;
+    color: #94a3b8;
+}
+.empty-list i { font-size: 36px; margin-bottom: 10px; display: block; }
+.empty-list p { font-size: 13px; margin: 0; }
+
+/* ══════════════════════════════════════
+   MESSAGE VIEWER
+══════════════════════════════════════ */
+.comm-view {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-width: 0;
+}
+
+.view-topbar {
+    background: white;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 0 20px;
+    height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+}
+.view-topbar .topbar-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+}
+.topbar-actions { display: flex; gap: 8px; }
+.topbar-btn {
+    padding: 7px 14px;
+    border-radius: 7px;
+    border: 1.5px solid #e2e8f0;
+    background: white;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 5px;
+    transition: all .15s;
+    text-decoration: none;
+}
+.topbar-btn:hover { background: #f8fafc; border-color: #94a3b8; color: #0f172a; }
+.topbar-btn.danger:hover { background: #fef2f2; border-color: #fca5a5; color: #dc2626; }
+.topbar-btn.star-action.starred { color: #f59e0b; border-color: #fde68a; background: #fffbeb; }
+
+.view-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+    background: #f8fafc;
+}
+
+.msg-card-view {
+    background: white;
+    border-radius: 14px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    overflow: hidden;
+}
+.msg-card-header {
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid #f1f5f9;
+}
+.msg-card-subject {
+    font-size: 20px;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0 0 12px;
+    line-height: 1.3;
+}
+.msg-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.msg-meta-avatar {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-weight: 800;
+    font-size: 15px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+}
+.msg-meta-info .from-name { font-size: 14px; font-weight: 700; color: #1e293b; }
+.msg-meta-info .from-sub { font-size: 12px; color: #64748b; margin-top: 2px; }
+.msg-meta-time { margin-left: auto; font-size: 12px; color: #94a3b8; }
+
+.msg-card-body {
+    padding: 24px;
+    font-size: 14px;
+    color: #334155;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.draft-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 99px;
+    margin-bottom: 12px;
+}
+
+/* Empty state */
+.view-empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #94a3b8;
+    background: #f8fafc;
+    padding: 40px;
+    text-align: center;
+}
+.view-empty i { font-size: 52px; margin-bottom: 16px; color: #cbd5e1; }
+.view-empty h3 { font-size: 18px; font-weight: 700; color: #475569; margin: 0 0 8px; }
+.view-empty p { font-size: 13px; margin: 0; }
+
+/* ══════════════════════════════════════
+   COMPOSE MODAL
+══════════════════════════════════════ */
+.compose-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15,23,42,0.6);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+}
+.compose-overlay.open { display: flex; }
+.compose-modal {
+    background: white;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 540px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+    overflow: hidden;
+    animation: slideUp .2s ease;
+}
+@keyframes slideUp { from { transform: translateY(20px); opacity:0; } to { transform:translateY(0); opacity:1; } }
+.compose-modal-header {
+    background: #0f172a;
+    color: white;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.compose-modal-header h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.modal-close-btn {
+    background: none; border: none; color: #94a3b8;
+    font-size: 18px; cursor: pointer; padding: 0;
+    transition: color .15s;
+}
+.modal-close-btn:hover { color: white; }
+.compose-modal-body { padding: 20px; }
+.compose-field { margin-bottom: 14px; }
+.compose-field label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+    margin-bottom: 5px;
+}
+.compose-field select,
+.compose-field input,
+.compose-field textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 13px;
+    color: #1e293b;
+    background: #f8fafc;
+    transition: border-color .15s;
+    font-family: inherit;
+}
+.compose-field select:focus,
+.compose-field input:focus,
+.compose-field textarea:focus { outline: none; border-color: #38bdf8; background: white; }
+.compose-field textarea { resize: vertical; min-height: 140px; }
+.compose-actions { display: flex; gap: 10px; padding: 16px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0; }
+.compose-send-btn {
+    flex: 1;
+    padding: 11px;
+    background: #0f172a;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    transition: background .15s;
+}
+.compose-send-btn:hover { background: #1e293b; }
+.compose-draft-btn {
+    padding: 11px 18px;
+    background: white;
+    color: #475569;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 7px;
+    transition: all .15s;
+}
+.compose-draft-btn:hover { background: #f1f5f9; border-color: #94a3b8; }
+
+/* ══════════════════════════════════════
+   MOBILE TOGGLE
+══════════════════════════════════════ */
+.mobile-bar {
+    display: none;
+    background: #0f172a;
+    padding: 10px 14px;
+    align-items: center;
+    gap: 10px;
+}
+.mobile-bar .mob-toggle {
+    background: none; border: none; color: #94a3b8;
+    font-size: 20px; cursor: pointer; padding: 4px;
+}
+.mobile-bar .mob-title { font-size: 14px; font-weight: 700; color: #f1f5f9; flex: 1; }
+.mobile-bar .mob-compose {
+    background: #38bdf8; color: #0f172a;
+    border: none; border-radius: 6px;
+    padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+
+/* ══════════════════════════════════════
+   RESPONSIVE
+══════════════════════════════════════ */
+@media (max-width: 900px) {
+    .mobile-bar { display: flex; }
+    .comm-wrap { flex-direction: column; height: auto; min-height: calc(100vh - 70px); }
+    .comm-sidebar {
+        width: 100%;
+        max-height: 0;
+        overflow: hidden;
+        transition: max-height .3s ease;
+    }
+    .comm-sidebar.mob-open { max-height: 600px; }
+    .comm-list { width: 100%; border-right: none; border-bottom: 1px solid #e2e8f0; max-height: 50vh; }
+    .comm-view { min-height: 50vh; }
+    .view-topbar { padding: 0 14px; }
+    .view-body { padding: 14px; }
+    .compose-modal { max-width: calc(100vw - 24px); }
+    .topbar-btn span { display: none; }
+    .topbar-btn { padding: 7px 10px; }
+}
+@media (max-width: 480px) {
+    .msg-card-subject { font-size: 16px; }
+    .msg-card-body { padding: 16px; font-size: 13px; }
+    .compose-actions { flex-direction: column; }
+    .compose-draft-btn { width: 100%; justify-content: center; }
+}
+</style>
+
+<!-- Mobile bar (shown < 900px) -->
+<div class="mobile-bar">
+    <button class="mob-toggle" onclick="toggleSidebar()"><i class="fa fa-bars"></i></button>
+    <span class="mob-title" id="mobTitle">Inbox</span>
+    <button class="mob-compose" onclick="openCompose()"><i class="fa fa-pen"></i> Compose</button>
+</div>
+
+<div class="comm-wrap">
+
+    <!-- ══════════════ SIDEBAR ══════════════ -->
+    <aside class="comm-sidebar" id="commSidebar">
+
+        <div class="sidebar-brand">
+            <div class="brand-name">📬 Messages</div>
+            <div class="brand-sub">School Communication Hub</div>
+        </div>
+
+        <div class="sidebar-user">
+            <div class="u-avatar">{{ request.user.username|slice:":1"|upper }}</div>
+            <div class="u-name">{{ request.user.username }}</div>
+        </div>
+
+        <button class="compose-trigger" onclick="openCompose()">
+            <i class="fa fa-pen"></i> Compose Message
+        </button>
+
+        <div class="sidebar-section-label">Navigation</div>
+        <nav class="sidebar-nav">
+            <a href="{% url 'school_admin_dashboard' %}">
+                <i class="fa fa-home"></i> Home
+            </a>
+            <a href="{% url 'school_admin_dashboard' %}">
+                <i class="fa fa-gauge-high"></i> Dashboard
+            </a>
+            <a href="{% url 'communication' %}" class="active">
+                <i class="fa fa-inbox"></i> Inbox
+                {% if unread_count > 0 %}<span style="margin-left:auto;background:#ef4444;color:white;font-size:10px;padding:1px 6px;border-radius:99px;">{{ unread_count }}</span>{% endif %}
+            </a>
+        </nav>
+
+        <div class="sidebar-section-label">Folders</div>
+
+        <div class="folder-item active" id="folder-inbox" onclick="switchTab('inbox')">
+            <div class="fi-left"><i class="fa fa-inbox"></i> Inbox</div>
+            {% if unread_count > 0 %}<span class="folder-badge red">{{ unread_count }}</span>{% endif %}
+        </div>
+        <div class="folder-item" id="folder-sent" onclick="switchTab('sent')">
+            <div class="fi-left"><i class="fa fa-paper-plane"></i> Sent</div>
+            {% if sent_count > 0 %}<span class="folder-badge">{{ sent_count }}</span>{% endif %}
+        </div>
+        <div class="folder-item" id="folder-draft" onclick="switchTab('draft')">
+            <div class="fi-left"><i class="fa fa-file-pen"></i> Drafts</div>
+            {% if draft_count > 0 %}<span class="folder-badge amber">{{ draft_count }}</span>{% endif %}
+        </div>
+        <div class="folder-item" id="folder-important" onclick="switchTab('important')">
+            <div class="fi-left"><i class="fa fa-star"></i> Important</div>
+            {% if important_count > 0 %}<span class="folder-badge gold">{{ important_count }}</span>{% endif %}
+        </div>
+
+    </aside>
+
+    <!-- ══════════════ LIST PANEL ══════════════ -->
+    <div class="comm-list">
+
+        <div class="list-header">
+            <h2 id="listTitle">Inbox</h2>
+            <div class="list-search">
+                <i class="fa fa-magnifying-glass"></i>
+                <input type="text" id="searchInput" placeholder="Search messages…" oninput="filterMessages()">
+            </div>
+        </div>
+
+        <div class="msg-scroll">
+
+            <!-- INBOX -->
+            <div class="tab-panel active" id="panel-inbox">
+                {% for msg in inbox_messages %}
+                <div class="msg-row {% if not msg.is_read %}unread{% endif %}"
+                     id="row-inbox-{{ msg.id }}"
+                     onclick="viewMsg(
+                        {{ msg.id }},
+                        '{{ msg.subject|default:"(No subject)"|escapejs }}',
+                        '{{ msg.body|escapejs }}',
+                        '{{ msg.sender.username|escapejs }}',
+                        '{{ msg.sender.get_full_name|default:msg.sender.username|escapejs }}',
+                        '{{ msg.created_at|date:"D d M Y, H:i" }}',
+                        {{ msg.is_important|yesno:"true,false" }},
+                        'inbox',
+                        {% if not msg.is_read %}true{% else %}false{% endif %}
+                     )">
+                    <div class="msg-row-avatar">{{ msg.sender.username|slice:":1"|upper }}</div>
+                    <div class="msg-row-body">
+                        <div class="msg-row-top">
+                            <span class="msg-row-name">{{ msg.sender.get_full_name|default:msg.sender.username }}</span>
+                            <span class="msg-row-time">{{ msg.created_at|date:"d M" }}</span>
+                        </div>
+                        <div class="msg-row-subject">{{ msg.subject|default:"(No subject)" }}</div>
+                        <div class="msg-row-preview">{{ msg.body|truncatechars:55 }}</div>
+                    </div>
+                    <button class="star-btn {% if msg.is_important %}starred{% endif %}"
+                            onclick="event.stopPropagation(); toggleStar({{ msg.id }}, this)"
+                            title="Mark important">
+                        <i class="fa fa-star"></i>
+                    </button>
+                </div>
+                {% empty %}
+                <div class="empty-list">
+                    <i class="fa fa-inbox"></i>
+                    <p>No messages in your inbox</p>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- SENT -->
+            <div class="tab-panel" id="panel-sent">
+                {% for msg in sent_messages %}
+                <div class="msg-row"
+                     onclick="viewMsg(
+                        {{ msg.id }},
+                        '{{ msg.subject|default:"(No subject)"|escapejs }}',
+                        '{{ msg.body|escapejs }}',
+                        '{{ msg.recipient.username|escapejs }}',
+                        '{{ msg.recipient.get_full_name|default:msg.recipient.username|escapejs }}',
+                        '{{ msg.created_at|date:"D d M Y, H:i" }}',
+                        {{ msg.is_important|yesno:"true,false" }},
+                        'sent',
+                        false
+                     )">
+                    <div class="msg-row-avatar sent-av">{{ msg.recipient.username|slice:":1"|upper }}</div>
+                    <div class="msg-row-body">
+                        <div class="msg-row-top">
+                            <span class="msg-row-name">To: {{ msg.recipient.get_full_name|default:msg.recipient.username }}</span>
+                            <span class="msg-row-time">{{ msg.created_at|date:"d M" }}</span>
+                        </div>
+                        <div class="msg-row-subject">{{ msg.subject|default:"(No subject)" }}</div>
+                        <div class="msg-row-preview">{{ msg.body|truncatechars:55 }}</div>
+                    </div>
+                    <button class="star-btn {% if msg.is_important %}starred{% endif %}"
+                            onclick="event.stopPropagation(); toggleStar({{ msg.id }}, this)"
+                            title="Mark important">
+                        <i class="fa fa-star"></i>
+                    </button>
+                </div>
+                {% empty %}
+                <div class="empty-list">
+                    <i class="fa fa-paper-plane"></i>
+                    <p>No sent messages yet</p>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- DRAFT -->
+            <div class="tab-panel" id="panel-draft">
+                {% for msg in draft_messages %}
+                <div class="msg-row"
+                     onclick="viewMsg(
+                        {{ msg.id }},
+                        '{{ msg.subject|default:"(No subject)"|escapejs }}',
+                        '{{ msg.body|escapejs }}',
+                        '{{ msg.recipient.username|escapejs }}',
+                        '{{ msg.recipient.get_full_name|default:msg.recipient.username|escapejs }}',
+                        '{{ msg.created_at|date:"D d M Y, H:i" }}',
+                        {{ msg.is_important|yesno:"true,false" }},
+                        'draft',
+                        false
+                     )">
+                    <div class="msg-row-avatar draft-av">{{ msg.recipient.username|slice:":1"|upper }}</div>
+                    <div class="msg-row-body">
+                        <div class="msg-row-top">
+                            <span class="msg-row-name">To: {{ msg.recipient.get_full_name|default:msg.recipient.username }}</span>
+                            <span class="msg-row-time">{{ msg.created_at|date:"d M" }}</span>
+                        </div>
+                        <div class="msg-row-subject">
+                            <span style="background:#fef3c7;color:#92400e;font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;margin-right:4px;">DRAFT</span>
+                            {{ msg.subject|default:"(No subject)" }}
+                        </div>
+                        <div class="msg-row-preview">{{ msg.body|truncatechars:55 }}</div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="empty-list">
+                    <i class="fa fa-file-pen"></i>
+                    <p>No saved drafts</p>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- IMPORTANT -->
+            <div class="tab-panel" id="panel-important">
+                {% for msg in important_messages %}
+                <div class="msg-row"
+                     onclick="viewMsg(
+                        {{ msg.id }},
+                        '{{ msg.subject|default:"(No subject)"|escapejs }}',
+                        '{{ msg.body|escapejs }}',
+                        '{% if msg.recipient == request.user %}{{ msg.sender.username|escapejs }}{% else %}{{ msg.recipient.username|escapejs }}{% endif %}',
+                        '{% if msg.recipient == request.user %}{{ msg.sender.get_full_name|default:msg.sender.username|escapejs }}{% else %}{{ msg.recipient.get_full_name|default:msg.recipient.username|escapejs }}{% endif %}',
+                        '{{ msg.created_at|date:"D d M Y, H:i" }}',
+                        true,
+                        'important',
+                        false
+                     )">
+                    <div class="msg-row-avatar imp-av">
+                        {% if msg.recipient == request.user %}{{ msg.sender.username|slice:":1"|upper }}{% else %}{{ msg.recipient.username|slice:":1"|upper }}{% endif %}
+                    </div>
+                    <div class="msg-row-body">
+                        <div class="msg-row-top">
+                            <span class="msg-row-name">
+                                {% if msg.recipient == request.user %}{{ msg.sender.get_full_name|default:msg.sender.username }}{% else %}To: {{ msg.recipient.get_full_name|default:msg.recipient.username }}{% endif %}
+                            </span>
+                            <span class="msg-row-time">{{ msg.created_at|date:"d M" }}</span>
+                        </div>
+                        <div class="msg-row-subject">{{ msg.subject|default:"(No subject)" }}</div>
+                        <div class="msg-row-preview">{{ msg.body|truncatechars:55 }}</div>
+                    </div>
+                    <button class="star-btn starred"
+                            onclick="event.stopPropagation(); toggleStar({{ msg.id }}, this)"
+                            title="Unmark important">
+                        <i class="fa fa-star"></i>
+                    </button>
+                </div>
+                {% empty %}
+                <div class="empty-list">
+                    <i class="fa fa-star"></i>
+                    <p>No important messages yet.<br>Star a message to see it here.</p>
+                </div>
+                {% endfor %}
+            </div>
+
+        </div><!-- /msg-scroll -->
+    </div><!-- /comm-list -->
+
+    <!-- ══════════════ MESSAGE VIEWER ══════════════ -->
+    <div class="comm-view" id="commView">
+
+        <div class="view-topbar" id="viewTopbar" style="display:none;">
+            <span class="topbar-title" id="viewSubjectTop"></span>
+            <div class="topbar-actions">
+                <a id="btnStar" class="topbar-btn star-action" href="#" onclick="return starFromViewer()">
+                    <i class="fa fa-star"></i><span>Important</span>
+                </a>
+                <a id="btnDelete" class="topbar-btn danger" href="#">
+                    <i class="fa fa-trash"></i><span>Delete</span>
+                </a>
+                <a id="btnMarkRead" class="topbar-btn" href="#" onclick="return markReadFromViewer()" style="display:none;">
+                    <i class="fa fa-envelope-open"></i><span>Mark Read</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="view-body">
+            <!-- Empty state (default) -->
+            <div class="view-empty" id="viewEmpty">
+                <i class="fa fa-envelope-open-text"></i>
+                <h3>No message selected</h3>
+                <p>Choose a message from the list to read it here.</p>
+            </div>
+
+            <!-- Message content -->
+            <div class="msg-card-view" id="msgCardView" style="display:none;">
+                <div class="msg-card-header">
+                    <div id="draftBadge" class="draft-badge" style="display:none;"><i class="fa fa-file-pen"></i> Draft — not sent</div>
+                    <h2 class="msg-card-subject" id="viewSubject"></h2>
+                    <div class="msg-meta-row">
+                        <div class="msg-meta-avatar" id="viewAvatar"></div>
+                        <div class="msg-meta-info">
+                            <div class="from-name" id="viewFromName"></div>
+                            <div class="from-sub" id="viewFromSub"></div>
+                        </div>
+                        <div class="msg-meta-time" id="viewTime"></div>
+                    </div>
+                </div>
+                <div class="msg-card-body" id="viewBody"></div>
+            </div>
+        </div>
+
+    </div><!-- /comm-view -->
+
+</div><!-- /comm-wrap -->
+
+<!-- ══════════════ COMPOSE MODAL ══════════════ -->
+<div class="compose-overlay" id="composeOverlay" onclick="handleOverlayClick(event)">
+    <div class="compose-modal">
+        <div class="compose-modal-header">
+            <h3><i class="fa fa-pen" style="margin-right:8px;"></i>New Message</h3>
+            <button class="modal-close-btn" onclick="closeCompose()"><i class="fa fa-xmark"></i></button>
+        </div>
+        <form method="POST" action="{% url 'communication' %}">
+            {% csrf_token %}
+            <div class="compose-modal-body">
+                <div class="compose-field">
+                    <label>To</label>
+                    {{ form.recipient }}
+                </div>
+                <div class="compose-field">
+                    <label>Subject</label>
+                    {{ form.subject }}
+                </div>
+                <div class="compose-field">
+                    <label>Message</label>
+                    {{ form.body }}
+                </div>
+            </div>
+            <div class="compose-actions">
+                <button type="submit" name="action" value="send" class="compose-send-btn">
+                    <i class="fa fa-paper-plane"></i> Send Message
+                </button>
+                <button type="submit" name="action" value="draft" class="compose-draft-btn">
+                    <i class="fa fa-floppy-disk"></i> Save Draft
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Hidden CSRF form for AJAX-style POST actions -->
+<form id="actionForm" method="POST" style="display:none;">
+    {% csrf_token %}
+</form>
+
+<script>
+// ── State ──
+var activeTab = 'inbox';
+var activeMsg = null;  // { id, isImportant, tab, isUnread }
+
+// ── Tab switching ──
+function switchTab(tab) {
+    activeTab = tab;
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.folder-item').forEach(f => f.classList.remove('active'));
+    document.getElementById('panel-' + tab).classList.add('active');
+    document.getElementById('folder-' + tab).classList.add('active');
+
+    var titles = { inbox:'Inbox', sent:'Sent', draft:'Drafts', important:'Important' };
+    document.getElementById('listTitle').textContent = titles[tab] || tab;
+    document.getElementById('mobTitle').textContent = titles[tab] || tab;
+
+    // Reset viewer
+    resetViewer();
+    document.getElementById('searchInput').value = '';
+    filterMessages();
+}
+
+// ── Show message ──
+function viewMsg(id, subject, body, otherUser, otherName, time, isImportant, tab, isUnread) {
+    activeMsg = { id, isImportant, tab, isUnread };
+
+    // Highlight row
+    document.querySelectorAll('.msg-row').forEach(r => r.classList.remove('selected'));
+    var row = document.getElementById('row-inbox-' + id);
+    if (!row) {
+        document.querySelectorAll('.msg-row').forEach(function(r) {
+            if (r.getAttribute('onclick') && r.getAttribute('onclick').includes('viewMsg(' + id + ',')) {
+                r.classList.add('selected');
+            }
+        });
+    } else { row.classList.add('selected'); }
+
+    // Topbar
+    document.getElementById('viewTopbar').style.display = 'flex';
+    document.getElementById('viewSubjectTop').textContent = subject || '(No subject)';
+
+    // Star button
+    var btnStar = document.getElementById('btnStar');
+    btnStar.classList.toggle('starred', isImportant);
+
+    // Delete URL
+    document.getElementById('btnDelete').href = '/communication/delete/' + id + '/';
+
+    // Mark-read button (inbox only, if unread)
+    var btnRead = document.getElementById('btnMarkRead');
+    btnRead.style.display = (tab === 'inbox' && isUnread) ? 'flex' : 'none';
+    btnRead.href = '/communication/mark-read/' + id + '/';
+
+    // Card
+    document.getElementById('viewEmpty').style.display = 'none';
+    document.getElementById('msgCardView').style.display = 'block';
+    document.getElementById('draftBadge').style.display = (tab === 'draft') ? 'flex' : 'none';
+    document.getElementById('viewSubject').textContent = subject || '(No subject)';
+    document.getElementById('viewAvatar').textContent = (otherUser || '?').charAt(0).toUpperCase();
+    document.getElementById('viewFromName').textContent = otherName || otherUser;
+    document.getElementById('viewFromSub').textContent = tab === 'sent' ? 'To' : tab === 'draft' ? 'Draft → To' : 'From';
+    document.getElementById('viewTime').textContent = time;
+    document.getElementById('viewBody').textContent = body;
+}
+
+function resetViewer() {
+    activeMsg = null;
+    document.getElementById('viewTopbar').style.display = 'none';
+    document.getElementById('viewEmpty').style.display = 'flex';
+    document.getElementById('msgCardView').style.display = 'none';
+}
+
+// ── Star from viewer ──
+function starFromViewer() {
+    if (!activeMsg) return false;
+    var form = document.getElementById('actionForm');
+    form.action = '/communication/toggle-important/' + activeMsg.id + '/';
+    form.submit();
+    return false;
+}
+
+// ── Mark read from viewer ──
+function markReadFromViewer() {
+    if (!activeMsg) return false;
+    var form = document.getElementById('actionForm');
+    form.action = '/communication/mark-read/' + activeMsg.id + '/';
+    form.submit();
+    return false;
+}
+
+// ── Star from list row ──
+function toggleStar(id, btn) {
+    var form = document.getElementById('actionForm');
+    form.action = '/communication/toggle-important/' + id + '/';
+    form.submit();
+}
+
+// ── Search / filter ──
+function filterMessages() {
+    var q = document.getElementById('searchInput').value.toLowerCase();
+    var panel = document.getElementById('panel-' + activeTab);
+    panel.querySelectorAll('.msg-row').forEach(function(row) {
+        var text = row.textContent.toLowerCase();
+        row.style.display = text.includes(q) ? '' : 'none';
+    });
+}
+
+// ── Compose modal ──
+function openCompose() {
+    document.getElementById('composeOverlay').classList.add('open');
+    document.body.style.overflow = 'hidden';
+}
+function closeCompose() {
+    document.getElementById('composeOverlay').classList.remove('open');
+    document.body.style.overflow = '';
+}
+function handleOverlayClick(e) {
+    if (e.target === document.getElementById('composeOverlay')) closeCompose();
+}
+
+// ── Mobile sidebar ──
+function toggleSidebar() {
+    document.getElementById('commSidebar').classList.toggle('mob-open');
+}
+
+// ── Style the form fields to match design ──
+document.addEventListener('DOMContentLoaded', function() {
+    var selects = document.querySelectorAll('.compose-modal select');
+    selects.forEach(function(s) {
+        s.style.width = '100%';
+        s.style.padding = '10px 12px';
+        s.style.border = '1.5px solid #e2e8f0';
+        s.style.borderRadius = '8px';
+        s.style.fontSize = '13px';
+        s.style.background = '#f8fafc';
+        s.style.fontFamily = 'inherit';
+    });
+});
+</script>
+
+{% endblock %}

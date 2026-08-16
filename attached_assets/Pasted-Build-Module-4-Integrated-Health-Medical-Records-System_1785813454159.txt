@@ -1,0 +1,52 @@
+Build Module 4: Integrated Health & Medical Records System for Student Well-being:
+
+1. Digital Health Passports
+- Tables: students_health, allergies, chronic_conditions, immunizations, growth_metrics
+- Health passport fields: blood_type, known_allergies, chronic_conditions, medication, emergency_contact_health
+- Allergies tracking: type (food/drug/environmental), severity (mild/moderate/severe), reactions, emergency protocol
+- Chronic conditions: asthma, diabetes, epilepsy, heart conditions, with management plan
+- Immunization records: vaccine name, date administered, next due date, batch number
+- Growth metrics: track height, weight, BMI over time with growth percentiles
+- Alert system: prominently display health alerts on student profile (red flag for severe allergies)
+- Export health summary: generate comprehensive health report for parents or hospital transfers
+
+2. Sick Bay/Clinic Management
+- Tables: clinic_visits, prescriptions, treatment_records, medication_inventory
+- Visit logging: student name, date/time, presenting symptoms, vital signs (temperature, pulse, BP)
+- Triage system: urgency rating (non-urgent/urgent/emergency) with color coding
+- Treatment records: diagnosis, treatment given, medication prescribed, doctor/nurse notes
+- Medication inventory: track medication stock (name, quantity, expiry, manufacturer)
+- Follow-up tracking: schedule follow-up visits and set reminders
+- Parent notification: auto-SMS/email when child visits clinic (symptoms, actions taken)
+- Consent forms: digital storage of parent consent for medical treatment
+- Emergency contact: fast access to parent/guardian contact details
+
+3. Health Analytics & Reporting
+- Dashboard: daily clinic visits, common ailments trends, medication stock alerts
+- Common ailments analysis: identify seasonal health patterns (malaria spikes in rainy season)
+- Student health trends: track frequent visitors, recurring conditions
+- Health alerts: notify parents and admin of outbreaks (flu, chickenpox, etc.)
+- Generate health certificates: for sports participation, field trips, etc.
+- Privacy control: sensitive health data accessible only to authorized medical staff
+
+4. Mental Health & Wellness Module (NEW - Zeraki doesn't have this)
+- Student wellness check-ins: simple mental health screening (PHQ-2 or similar)
+- Counselor appointments: book sessions with school counselor
+- Anonymous reporting: allow students to report concerns
+- Track counselor notes and action plans
+- Positive psychology: gratitude journals, mood tracking for students
+- Alert system: flag concerning patterns for counselor follow-up
+
+5. Parent & Student App Integration
+- Parent view: see child's health records (with appropriate privacy controls)
+- Parent notifications: clinic visits, medication given, immunization reminders
+- Student self-report: older students can log how they're feeling
+- Health tips: seasonal health advice pushed to parents
+
+6. HIPAA/GDPR-Compliant Security
+- Encrypt all health data at rest and in transit
+- Audit logs: track who accessed health records and when
+- Role-based access: doctors, nurses, admin, parents (with limited views)
+- Data sharing: secure sharing with external hospitals/doctors when needed
+
+Please implement with strong privacy controls, HIPAA-inspired security, and mobile-friendly design. Integrate with the student profile system so health data is one click away from the student record.

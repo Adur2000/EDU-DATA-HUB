@@ -1,0 +1,143 @@
+{% extends "alumni/base_alumni.html" %}
+{% block alum_actions %}
+  <a class="alum-btn primary" href="{% url 'module_alumni:alumni_create' %}">➕ Add Alumni</a>
+  <a class="alum-btn gold" href="{% url 'module_alumni:fundraising' %}">💝 Start a Campaign</a>
+{% endblock %}
+{% block alum_content %}
+
+<div class="alum-kpis">
+  <div class="alum-kpi"><strong>{{ alumni_count }}</strong><span>Alumni registered</span></div>
+  <div class="alum-kpi navy"><strong>{{ verified_count }}</strong><span>Verified alumni</span></div>
+  <div class="alum-kpi green"><strong>KES {{ raised|floatformat:0 }}</strong><span>Total raised</span><a href="{% url 'module_alumni:fundraising' %}">View fundraising →</a></div>
+  <div class="alum-kpi yellow"><strong>{{ campaign_count }}</strong><span>Active campaigns</span></div>
+  <div class="alum-kpi blue"><strong>{{ active_match_count }}</strong><span>Active mentorships</span></div>
+  <div class="alum-kpi red"><strong>{{ reunion_rsvps }}</strong><span>Reunion RSVPs</span></div>
+</div>
+
+<div class="alum-grid">
+  <div>
+    <div class="alum-card">
+      <h2>🎯 Fundraising campaigns</h2>
+      {% for c in campaigns %}
+        <div style="margin-bottom:14px">
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
+            <strong>{{ c.title }}</strong>
+            <span class="muted">KES {{ c.raised|floatformat:0 }} of KES {{ c.target_amount|floatformat:0 }} · {{ c.donor_count }} donors</span>
+          </div>
+          <div class="progress"><div style="width:{{ c.progress_pct }}%"></div></div>
+          <span class="badge {% if c.progress_pct >= 100 %}b-green{% else %}b-gold{% endif %}" style="margin-top:6px">{{ c.progress_pct }}% achieved</span>
+          {% if c.deadline %}<span class="muted-sm" style="margin-left:8px">Deadline {{ c.deadline }}</span>{% endif %}
+        </div>
+      {% empty %}
+        <p class="muted">No active campaigns yet — <a href="{% url 'module_alumni:fundraising' %}">create one</a>.</p>
+      {% endfor %}
+    </div>
+
+    <div class="alum-card">
+      <h2>🌟 Featured alumni</h2>
+      <div class="feature-grid">
+        {% for a in featured %}
+          <a href="{% url 'module_alumni:alumni_detail' a.id %}" style="text-decoration:none;color:inherit">
+            <div class="feature-card">
+              <div class="avatar gold">{{ a.name|slice:":1" }}</div>
+              <div>
+                <strong style="font-size:.88rem">{{ a.name }}</strong>
+                <div class="muted-sm">Class of {{ a.graduation_year }}</div>
+                {% if a.show_career %}
+                  {% with c=a.careers.first %}{% if c %}<div class="muted-sm">{{ c.job_title }} @ {{ c.employer }}</div>{% endif %}{% endwith %}
+                {% endif %}
+              </div>
+            </div>
+          </a>
+        {% empty %}
+          <p class="muted">Mark alumni as featured on their profile to spotlight them here.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="alum-card">
+      <h2>📈 Alumni by graduation decade</h2>
+      {% for decade, count in year_data %}
+        <div class="bar-row">
+          <span class="bar-label">{{ decade }}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:{% if max_decade %}{% widthratio count max_decade 100 %}{% endif %}%"></div></div>
+          <span class="bar-val">{{ count }}</span>
+        </div>
+      {% empty %}
+        <p class="muted">Add alumni records to see the demographic breakdown.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div>
+    <div class="alum-card">
+      <h2>💳 Recent donations</h2>
+      <ul class="mini-list">
+        {% for d in recent_donations %}
+          <li>
+            <div>
+              <strong>{{ d.donor_name|default:"Anonymous" }}</strong>
+              {% if d.campaign %}<div class="muted-sm">{{ d.campaign.title }}</div>{% endif %}
+            </div>
+            <div style="text-align:right">
+              <strong>KES {{ d.amount|floatformat:0 }}</strong>
+              <div><span class="badge {% if d.status == 'paid' %}b-green{% elif d.status == 'pending' %}b-yellow{% else %}b-gray{% endif %}">{{ d.get_status_display }}</span></div>
+            </div>
+          </li>
+        {% empty %}
+          <li class="muted">No donations recorded yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="alum-card">
+      <h2>🎉 Upcoming reunions</h2>
+      <ul class="mini-list">
+        {% for r in upcoming_reunions %}
+          <li>
+            <div>
+              <strong>{{ r.title }}</strong>
+              <div class="muted-sm">{{ r.date }} · {{ r.venue }}</div>
+            </div>
+            <span class="badge b-navy">{{ r.rsvp_count }} RSVPs</span>
+          </li>
+        {% empty %}
+          <li class="muted">No reunions scheduled.</li>
+        {% endfor %}
+      </ul>
+      <h3>🗣️ Career events</h3>
+      <ul class="mini-list">
+        {% for e in upcoming_events %}
+          <li>
+            <div>
+              <strong>{{ e.title }}</strong>
+              <div class="muted-sm">{{ e.date }}{% if e.venue %} · {{ e.venue }}{% endif %}</div>
+            </div>
+            <span class="badge b-blue">{{ e.get_event_type_display }}</span>
+          </li>
+        {% empty %}
+          <li class="muted">No career events scheduled.</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="alum-card">
+      <h2>✨ Alumni stories</h2>
+      <ul class="mini-list">
+        {% for s in recent_stories %}
+          <li>
+            <div>
+              <strong>{{ s.title }}</strong>
+              <div class="muted-sm">{{ s.alumni.name }} · {{ s.created_at|date:"M Y" }}</div>
+            </div>
+            {% if s.is_featured %}<span class="badge b-gold">Featured</span>{% endif %}
+          </li>
+        {% empty %}
+          <li class="muted">Share a success story in <a href="{% url 'module_alumni:engagement' %}">Engagement</a>.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

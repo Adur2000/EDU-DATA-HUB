@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+
+body{
+    background:#f4f7fb;
+}
+
+.wrapper{
+    padding:20px;
+}
+
+.grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:20px;
+}
+
+@media(max-width:900px){
+    .grid{
+        grid-template-columns:1fr;
+    }
+}
+
+.card{
+    background:white;
+    padding:25px;
+    border-radius:16px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.08);
+}
+
+.header{
+    background:linear-gradient(135deg,#1e3c72,#2a5298);
+    color:white;
+    padding:25px;
+    border-radius:16px;
+    margin-bottom:20px;
+}
+
+.custom-input{
+    width:100%;
+    padding:12px;
+    border-radius:10px;
+    border:1px solid #ddd;
+    margin-top:6px;
+    margin-bottom:15px;
+}
+
+.btn{
+    border:none;
+    padding:12px;
+    border-radius:10px;
+    font-weight:600;
+    cursor:pointer;
+    width:100%;
+    color:white;
+}
+
+.btn-success{ background:#16a34a; }
+
+.summary{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+    gap:15px;
+    margin-bottom:20px;
+}
+
+.summary-box{
+    background:white;
+    padding:20px;
+    border-radius:14px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.08);
+}
+
+.summary-box h2{
+    color:#1e3c72;
+}
+
+</style>
+
+<div class="wrapper">
+
+    <!-- HEADER -->
+    <div class="header">
+        <h2>💳 Payment Management Center</h2>
+        <p>Record payments and track student balances</p>
+    </div>
+
+    <!-- SUMMARY -->
+    <div class="summary">
+
+        <div class="summary-box">
+            <h4>Total Students</h4>
+            <h2>{{ all_students|length }}</h2>
+        </div>
+
+        <div class="summary-box">
+            <h4>Today's Collections</h4>
+            <h2>KES {{ today_total }}</h2>
+        </div>
+
+    </div>
+
+    <div class="grid">
+
+        <!-- PAYMENT FORM -->
+        <div class="card">
+
+            <h3>➕ Record Payment</h3>
+
+            <form method="POST" id="paymentForm">
+                {% csrf_token %}
+
+                <!-- STUDENT -->
+                <label><strong>👨‍🎓 Student</strong></label>
+                <select name="student" class="custom-input" required>
+                    <option value="">Select Student</option>
+
+                    {% for s in all_students %}
+                    <option value="{{ s.id }}">
+                        {{ s.name }} - {{ s.student_class.name|default:"-" }}
+                    </option>
+                    {% endfor %}
+                </select>
+
+                <!-- AMOUNT -->
+                <label><strong>💰 Amount Paid</strong></label>
+                <input type="number" name="amount" class="custom-input" step="0.01" required>
+
+                <!-- PAYMENT METHOD -->
+                <label><strong>💳 Payment Method</strong></label>
+                <select name="payment_method" class="custom-input">
+                    <option value="Cash">Cash</option>
+                    <option value="M-Pesa">M-Pesa</option>
+                    <option value="Bank">Bank</option>
+                    <option value="Cheque">Cheque</option>
+                </select>
+
+                <!-- TERM (pre-selects the term the last fee was paid for) -->
+                <label><strong>📅 Term</strong></label>
+                <select name="term" class="custom-input" required>
+                    <option value="" {% if not payment_term %}selected{% endif %}>— Select Term —</option>
+                    <option value="Term 1" {% if payment_term == "Term 1" %}selected{% endif %}>Term 1</option>
+                    <option value="Term 2" {% if payment_term == "Term 2" %}selected{% endif %}>Term 2</option>
+                    <option value="Term 3" {% if payment_term == "Term 3" %}selected{% endif %}>Term 3</option>
+                </select>
+
+                <!-- DATE -->
+                <label><strong>📅 Payment Date</strong></label>
+                <input type="datetime-local" name="date_paid" class="custom-input">
+
+                <!-- CATEGORY -->
+                <label><strong>📂 Category</strong></label>
+                <select name="category" class="custom-input">
+                    <option value="Fee">Fee</option>
+                    <option value="Transport">Transport</option>
+                    <option value="Lunch">Lunch</option>
+                    <option value="Exam">Exam</option>
+                    <option value="Books">Books</option>
+                </select>
+
+                <button type="submit" class="btn btn-success">
+                    ✅ Save Payment
+                </button>
+
+            </form>
+
+        </div>
+
+        <!-- INFO PANEL -->
+        <div class="card">
+
+            <h3>📄 Payment Status</h3>
+
+            <div style="text-align:center;padding-top:80px;color:gray;">
+
+                <h4>Payment Processing System Active</h4>
+                <p>
+                    After saving a payment, a receipt is automatically generated
+                    and available in Receipt History.
+                </p>
+
+                <p style="margin-top:20px;">
+                    ✔ School-linked payments<br>
+                    ✔ Automatic receipt generation<br>
+                    ✔ History tracking enabled
+                </p>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- ===================== -->
+<!-- FIX: DOUBLE SUBMIT PREVENTION -->
+<!-- ===================== -->
+<script>
+document.getElementById("paymentForm").addEventListener("submit", function(){
+    const btn = this.querySelector("button");
+    btn.disabled = true;
+    btn.innerText = "Processing...";
+});
+</script>
+
+{% endblock %}

@@ -1,290 +1,340 @@
 import os
+import sys
 from pathlib import Path
-from urllib.parse import urlparse
 
+# Base directory
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# ---------------------------------------------------------------------------
-# Environment helpers
-# ---------------------------------------------------------------------------
-def _env_bool(name: str, default: bool = False) -> bool:
-    val = os.environ.get(name)
-    if val is None:
+def env_bool(name, default=False):
+    value = os.environ.get(name)
+    if value is None:
         return default
-    return val.strip().lower() in ("1", "true", "yes", "on")
+    return value.strip().lower() in {'1', 'true', 'yes', 'on'}
 
 
-def _env_list(name: str, default: list | None = None) -> list[str]:
-    val = os.environ.get(name)
-    if not val:
-        return list(default or [])
-    return [item.strip() for item in val.split(",") if item.strip()]
+def env_list(name, default=()):
+    value = os.environ.get(name)
+    if not value:
+        return list(default)
+    return [item.strip() for item in value.split(',') if item.strip()]
 
 
-# ---------------------------------------------------------------------------
-# Security: Secret key & debug
-# ---------------------------------------------------------------------------
-SECRET_KEY = os.environ.get(
-    "SESSION_SECRET",
-    "replace-this-with-your-own-secret-key",
-)
+def env_int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return default
 
-DEBUG = _env_bool("DEBUG", False)
 
-# ---------------------------------------------------------------------------
-# Hosts & CSRF origins
-# ---------------------------------------------------------------------------
-_DEFAULT_HOSTS = ["*"] if DEBUG else []
-ALLOWED_HOSTS = _env_list("ALLOWED_HOSTS", _DEFAULT_HOSTS)
+# SECURITY WARNING: don't run with debug turned on in production!
+# Production (Railway) must leave DJANGO_DEBUG unset or set it to False.
+DEBUG = env_bool('DJANGO_DEBUG', False)
 
-CSRF_TRUSTED_ORIGINS = _env_list("CSRF_TRUSTED_ORIGINS", [
-    "https://*.replit.dev",
-    "https://*.repl.co",
-    "https://*.replit.app",
-])
+# SECURITY WARNING: keep the secret key used in production secret!
+# SESSION_SECRET is kept as an accepted name for backwards compatibility.
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or os.environ.get('SESSION_SECRET') or ''
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = 'insecure-development-key-do-not-use-in-production'
+    else:
+        raise RuntimeError(
+            'DJANGO_SECRET_KEY environment variable must be set when DEBUG is False.'
+        )
 
-# ---------------------------------------------------------------------------
-# Reverse proxy / Cloudflare / Railway
-# ---------------------------------------------------------------------------
-SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# Hosts. In production set DJANGO_ALLOWED_HOSTS to your Cloudflare domain(s),
+# e.g. "edudatahub.app,www.edudatahub.app". Railway's own domain is added
+# automatically so health checks and *.up.railway.app keep working.
+ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS')
+RAILWAY_PUBLIC_DOMAIN = os.environ.get('RAILWAY_PUBLIC_DOMAIN')
+if RAILWAY_PUBLIC_DOMAIN:
+    ALLOWED_HOSTS.append(RAILWAY_PUBLIC_DOMAIN)
+if os.environ.get('RAILWAY_ENVIRONMENT') or os.environ.get('RAILWAY_PROJECT_ID'):
+    ALLOWED_HOSTS.append('.up.railway.app')
+    ALLOWED_HOSTS.append('healthcheck.railway.app')
+if DEBUG:
+    ALLOWED_HOSTS.append('*')  # local / preview development only
+ALLOWED_HOSTS = list(dict.fromkeys(ALLOWED_HOSTS))
+
+# The app runs behind TLS-terminating proxies (Cloudflare -> Railway), so trust
+# the forwarded protocol header to detect HTTPS correctly and avoid redirect
+# loops caused by Django believing the request is plain HTTP.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 USE_X_FORWARDED_HOST = True
 USE_X_FORWARDED_PORT = True
 
-# ---------------------------------------------------------------------------
-# HTTPS / HSTS / cookie security (active only when DEBUG=False)
-# ---------------------------------------------------------------------------
-if not DEBUG:
-    SECURE_SSL_REDIRECT = _env_bool("SECURE_SSL_REDIRECT", True)
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
-    SECURE_HSTS_SECONDS = int(os.environ.get("SECURE_HSTS_SECONDS", 31536000))
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-    SECURE_HSTS_PRELOAD = True
-else:
-    SECURE_SSL_REDIRECT = False
-    SESSION_COOKIE_SECURE = False
-    CSRF_COOKIE_SECURE = False
-    SECURE_HSTS_SECONDS = 0
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = False
-    SECURE_HSTS_PRELOAD = False
+# CSRF trusted origins: development proxies plus every configured production
+# host (scheme required by Django 4+).
+CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
+for host in ALLOWED_HOSTS:
+    if host in ('*', 'healthcheck.railway.app'):
+        continue
+    origin = f"https://{host}" if not host.startswith('.') else f"https://*{host}"
+    if origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(origin)
+if DEBUG:
+    CSRF_TRUSTED_ORIGINS += [
+        'https://*.replit.dev',
+        'https://*.repl.co',
+        'https://*.replit.app',
+        'https://*.daytonaproxy01.net',
+        'http://*.daytonaproxy01.net',
+        'http://localhost:5000',
+        'http://127.0.0.1:5000',
+    ]
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(CSRF_TRUSTED_ORIGINS))
 
-# ---------------------------------------------------------------------------
-# Security headers
-# ---------------------------------------------------------------------------
-X_FRAME_OPTIONS = "DENY"
-SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
-
-# ---------------------------------------------------------------------------
 # Application definition
-# ---------------------------------------------------------------------------
 INSTALLED_APPS = [
-    "django.contrib.admin",
-    "django.contrib.auth",
-    "django.contrib.contenttypes",
-    "django.contrib.sessions",
-    "django.contrib.messages",
-    "django.contrib.staticfiles",
-    "storages",
-    "results.apps.ResultsConfig",
-    "modules.example.apps.ExampleConfig",
-    "modules.transport.apps.TransportConfig",
-    "modules.health.apps.HealthConfig",
-    "modules.communication.apps.CommunicationConfig",
-    "modules.boardroom.apps.BoardroomConfig",
-    "modules.erp.apps.ErpConfig",
-    "modules.library.apps.LibraryConfig",
-    "modules.sports.apps.SportsConfig",
-    "modules.alumni.apps.AlumniConfig",
+    'django.contrib.admin',
+    'django.contrib.auth',
+    'django.contrib.contenttypes',
+    'django.contrib.sessions',
+    'django.contrib.messages',
+    'django.contrib.staticfiles',
+    'results.apps.ResultsConfig',  # your custom app
+    # Feature modules (see docs/ARCHITECTURE.md)
+    'modules.example.apps.ExampleConfig',
+    'modules.transport.apps.TransportConfig',
+    'modules.health.apps.HealthConfig',
+    'modules.communication.apps.CommunicationConfig',
+    'modules.boardroom.apps.BoardroomConfig',
+    'modules.erp.apps.ErpConfig',
+    'modules.library.apps.LibraryConfig',
+    'modules.sports.apps.SportsConfig',
+    'modules.alumni.apps.AlumniConfig',
 ]
 
 MIDDLEWARE = [
-    "django.middleware.security.SecurityMiddleware",
-    "whitenoise.middleware.WhiteNoiseMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
-    "django.middleware.common.CommonMiddleware",
-    "django.middleware.csrf.CsrfViewMiddleware",
-    "django.contrib.auth.middleware.AuthenticationMiddleware",
-    "results.middleware.AuditMiddleware",
-    "django.contrib.messages.middleware.MessageMiddleware",
-    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    'django.middleware.security.SecurityMiddleware',
+    # Resolves the real visitor IP from Cloudflare / Railway proxy headers.
+    'srms.middleware.CloudflareRealIPMiddleware',
+    # Serves collected static files with compression + far-future cache headers.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
+    'django.contrib.sessions.middleware.SessionMiddleware',   # required
+    'django.middleware.common.CommonMiddleware',
+    'django.middleware.csrf.CsrfViewMiddleware',
+    'django.contrib.auth.middleware.AuthenticationMiddleware',  # required
+    'results.middleware.AuditMiddleware',
+    'django.contrib.messages.middleware.MessageMiddleware',     # required
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    
 ]
 
-ROOT_URLCONF = "srms.urls"
+ROOT_URLCONF = 'srms.urls'
 
 TEMPLATES = [
     {
-        "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
-        "APP_DIRS": True,
-        "OPTIONS": {
-            "context_processors": [
-                "django.template.context_processors.debug",
-                "django.template.context_processors.request",
-                "django.contrib.auth.context_processors.auth",
-                "django.contrib.messages.context_processors.messages",
-                "results.context_processors.permission_context",
+        'BACKEND': 'django.template.backends.django.DjangoTemplates',
+        'DIRS': [],   # add template folders here if needed
+        'APP_DIRS': True,
+        'OPTIONS': {
+            'context_processors': [
+                'django.template.context_processors.debug',
+                'django.template.context_processors.request',
+                'django.contrib.auth.context_processors.auth',
+                'django.contrib.messages.context_processors.messages',
+                'results.context_processors.permission_context',
             ],
         },
     },
 ]
 
-WSGI_APPLICATION = "srms.wsgi.application"
+WSGI_APPLICATION = 'srms.wsgi.application'
 
-# ---------------------------------------------------------------------------
-# Database — PostgreSQL on Railway (DATABASE_URL), fall back to SQLite (dev)
-# ---------------------------------------------------------------------------
-_database_url = os.environ.get("DATABASE_URL")
+# Database. Railway injects DATABASE_URL for the PostgreSQL plugin; without it
+# the project keeps using the local SQLite database used in development.
+DATABASE_URL = os.environ.get('DATABASE_URL')
+if DATABASE_URL:
+    import dj_database_url
 
-if _database_url:
-    parsed = urlparse(_database_url)
     DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.postgresql",
-            "NAME": parsed.path.lstrip("/"),
-            "USER": parsed.username or "",
-            "PASSWORD": parsed.password or "",
-            "HOST": parsed.hostname or "localhost",
-            "PORT": str(parsed.port or 5432),
-            "CONN_MAX_AGE": 600,
-            "CONN_HEALTH_CHECKS": True,
-        }
-    }
-elif os.environ.get("PGHOST") or os.environ.get("POSTGRES_HOST"):
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.postgresql",
-            "NAME": os.environ.get("PGDATABASE") or os.environ.get("POSTGRES_DB", "railway"),
-            "USER": os.environ.get("PGUSER") or os.environ.get("POSTGRES_USER", "postgres"),
-            "PASSWORD": os.environ.get("PGPASSWORD") or os.environ.get("POSTGRES_PASSWORD", ""),
-            "HOST": os.environ.get("PGHOST") or os.environ.get("POSTGRES_HOST", "localhost"),
-            "PORT": os.environ.get("PGPORT") or os.environ.get("POSTGRES_PORT", "5432"),
-            "CONN_MAX_AGE": 600,
-            "CONN_HEALTH_CHECKS": True,
-        }
+        'default': dj_database_url.parse(
+            DATABASE_URL,
+            # Persistent connections: avoids a TCP+TLS handshake per request.
+            conn_max_age=env_int('DJANGO_DB_CONN_MAX_AGE', 600),
+            conn_health_checks=True,
+            ssl_require=env_bool('DJANGO_DB_SSL_REQUIRE', False),
+        )
     }
 else:
     DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
         }
     }
 
-# ---------------------------------------------------------------------------
 # Password validation
-# ---------------------------------------------------------------------------
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
-    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
-    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+    {
+        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+    },
 ]
 
-# ---------------------------------------------------------------------------
 # Internationalization
-# ---------------------------------------------------------------------------
-LANGUAGE_CODE = "en-us"
-TIME_ZONE = "Africa/Nairobi"
+LANGUAGE_CODE = 'en-us'
+TIME_ZONE = 'Africa/Nairobi'
 USE_I18N = True
 USE_TZ = True
 
-# ---------------------------------------------------------------------------
-# Static files — WhiteNoise for production
-# ---------------------------------------------------------------------------
-STATIC_URL = "/static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
+# Static files (WhiteNoise serves them in production)
+STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+WHITENOISE_MAX_AGE = env_int('DJANGO_STATIC_MAX_AGE', 60 * 60 * 24 * 30)
 
-STATICFILES_FINDERS = [
-    "django.contrib.staticfiles.finders.FileSystemFinder",
-    "django.contrib.staticfiles.finders.AppDirectoriesFinder",
-]
+# Media files. MEDIA_ROOT should point at a mounted Railway volume in
+# production (see docs/DEPLOYMENT.md) until object storage is adopted.
+MEDIA_URL = '/media/'
+MEDIA_ROOT = Path(os.environ.get('DJANGO_MEDIA_ROOT', BASE_DIR / 'media'))
 
-# ---------------------------------------------------------------------------
-# Media files — Cloudflare R2 (S3-compatible) when configured, else local
-# ---------------------------------------------------------------------------
-MEDIA_URL = os.environ.get("MEDIA_URL", "/media/")
-MEDIA_ROOT = BASE_DIR / "media"
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': (
+            'whitenoise.storage.CompressedManifestStaticFilesStorage'
+            if env_bool('DJANGO_STATIC_MANIFEST', not DEBUG and 'test' not in sys.argv)
+            else 'whitenoise.storage.CompressedStaticFilesStorage'
+        ),
+    },
+}
 
-_R2_ENDPOINT = os.environ.get("AWS_S3_ENDPOINT_URL")
-_R2_BUCKET = os.environ.get("AWS_STORAGE_BUCKET_NAME")
+# Serve /media/ from Django when uploads live on the local filesystem/volume.
+# Set to False once media moves to object storage (Cloudflare R2 / S3).
+SERVE_MEDIA_FILES = env_bool('DJANGO_SERVE_MEDIA_FILES', True)
 
-if _R2_ENDPOINT and _R2_BUCKET:
-    STORAGES = {
-        "default": {
-            "BACKEND": "storages.backends.s3.S3Storage",
-            "OPTIONS": {
-                "access_key": os.environ.get("AWS_ACCESS_KEY_ID", ""),
-                "secret_key": os.environ.get("AWS_SECRET_ACCESS_KEY", ""),
-                "endpoint_url": _R2_ENDPOINT,
-                "region_name": os.environ.get("AWS_S3_REGION_NAME", "auto"),
-                "bucket_name": _R2_BUCKET,
-                "custom_domain": os.environ.get("AWS_S3_CUSTOM_DOMAIN", ""),
-                "file_overwrite": False,
-                "querystring_auth": False,
-            },
-        },
-        "staticfiles": {
-            "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
-        },
-    }
-else:
-    STORAGES = {
-        "default": {
-            "BACKEND": "django.core.files.storage.FileSystemStorage",
-        },
-        "staticfiles": {
-            "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
-        },
-    }
+FILE_UPLOAD_MAX_MEMORY_SIZE = env_int('DJANGO_FILE_UPLOAD_MAX_MEMORY_SIZE', 5 * 1024 * 1024)
+DATA_UPLOAD_MAX_MEMORY_SIZE = env_int('DJANGO_DATA_UPLOAD_MAX_MEMORY_SIZE', 10 * 1024 * 1024)
+DATA_UPLOAD_MAX_NUMBER_FIELDS = env_int('DJANGO_DATA_UPLOAD_MAX_NUMBER_FIELDS', 5000)
 
-DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# ---------------------------------------------------------------------------
-# Auth
-# ---------------------------------------------------------------------------
-AUTH_USER_MODEL = "results.User"
-LOGIN_URL = "/login/"
-LOGIN_REDIRECT_URL = "/dashboard/"
-
-# ---------------------------------------------------------------------------
-# Email (library reminders, receipts, etc.)
-# ---------------------------------------------------------------------------
-DEFAULT_FROM_EMAIL = os.environ.get(
-    "DEFAULT_FROM_EMAIL",
-    "EduData Hub <noreply@edudatahub.app>",
-)
+# Redirect users after login
+LOGIN_REDIRECT_URL = '/dashboard/'
+# ------------------------------------------------------------------
+# Email (library reminders, borrowing receipts, etc.)
+# Add RESEND_API_KEY to the project's API Keys to enable real delivery.
+# Without a key we fall back to the console backend (prints to the log).
+# ------------------------------------------------------------------
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "EduData Hub <noreply@edudatahub.app>")
 if os.environ.get("RESEND_API_KEY"):
     EMAIL_BACKEND = "anymail.backends.resend.EmailBackend"
     ANYMAIL = {"RESEND_API_KEY": os.environ["RESEND_API_KEY"]}
 else:
-    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"  # development fallback
 
-# ---------------------------------------------------------------------------
-# Logging
-# ---------------------------------------------------------------------------
-LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO" if not DEBUG else "DEBUG")
+# -----------------------
+# Custom User Model
+# -----------------------
+AUTH_USER_MODEL = 'results.User'
+LOGIN_URL = '/login/'
+LOGIN_REDIRECT_URL = '/dashboard/'
+
+class SchoolAccessMiddleware:
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        return response
+
+
+# ------------------------------------------------------------------
+# Security (production: Cloudflare -> Railway -> Django)
+# ------------------------------------------------------------------
+# Cloudflare terminates TLS at the edge and Railway terminates it again at the
+# origin, so SECURE_SSL_REDIRECT is safe as long as SECURE_PROXY_SSL_HEADER
+# (set above) is honoured; Cloudflare must run in "Full (strict)" SSL mode,
+# otherwise a "Flexible" mode would create an infinite redirect loop.
+RUNNING_TESTS = 'test' in sys.argv or bool(os.environ.get('PYTEST_CURRENT_TEST'))
+SECURE_SSL_REDIRECT = env_bool(
+    'DJANGO_SECURE_SSL_REDIRECT', not DEBUG and not RUNNING_TESTS
+)
+SECURE_REDIRECT_EXEMPT = [r'^healthz/?$']
+
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_HTTPONLY = True
+CSRF_COOKIE_HTTPONLY = False  # templates read the token via {% csrf_token %}
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
+SESSION_COOKIE_AGE = env_int('DJANGO_SESSION_COOKIE_AGE', 60 * 60 * 12)
+SESSION_EXPIRE_AT_BROWSER_CLOSE = env_bool('DJANGO_SESSION_EXPIRE_AT_BROWSER_CLOSE', False)
+
+SECURE_HSTS_SECONDS = env_int('DJANGO_SECURE_HSTS_SECONDS', 0 if DEBUG else 31536000)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool('DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS', not DEBUG)
+SECURE_HSTS_PRELOAD = env_bool('DJANGO_SECURE_HSTS_PRELOAD', not DEBUG)
+
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
+X_FRAME_OPTIONS = 'DENY'
+
+# ------------------------------------------------------------------
+# Logging (structured console output; Railway captures stdout/stderr)
+# ------------------------------------------------------------------
+LOG_LEVEL = os.environ.get('DJANGO_LOG_LEVEL', 'INFO').upper()
 LOGGING = {
-    "version": 1,
-    "disable_existing_loggers": False,
-    "formatters": {
-        "verbose": {
-            "format": "[{asctime}] {levelname} {name} {message}",
-            "style": "{",
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '[{asctime}] {levelname} {name} {message}',
+            'style': '{',
         },
     },
-    "handlers": {
-        "console": {
-            "class": "logging.StreamHandler",
-            "formatter": "verbose",
+    'filters': {
+        'require_debug_false': {
+            '()': 'django.utils.log.RequireDebugFalse',
         },
     },
-    "root": {"handlers": ["console"], "level": LOG_LEVEL},
-    "loggers": {
-        "django": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
-        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
-        "django.security": {"handlers": ["console"], "level": "WARNING", "propagate": False},
-        "results": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'verbose',
+        },
+        'mail_admins': {
+            'level': 'ERROR',
+            'class': 'django.utils.log.AdminEmailHandler',
+            'filters': ['require_debug_false'],
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': LOG_LEVEL,
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console'],
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
+        'django.request': {
+            'handlers': ['console', 'mail_admins'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
+        'django.security': {
+            'handlers': ['console'],
+            'level': 'WARNING',
+            'propagate': False,
+        },
+        'django.db.backends': {
+            'handlers': ['console'],
+            'level': os.environ.get('DJANGO_SQL_LOG_LEVEL', 'WARNING').upper(),
+            'propagate': False,
+        },
     },
 }
+

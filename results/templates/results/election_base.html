@@ -1,0 +1,160 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Elections — EduData Hub{% block page_title %}{% endblock %}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#0f172a; --mut:#64748b; --line:#e5eaf3;
+    --brand:#6366f1; --brand-dark:#4f46e5; --cyan:#22d3ee;
+    --grad:linear-gradient(135deg,#4f46e5,#6366f1 55%,#0ea5e9);
+    --navy:#0b1220; --bg:#f2f5fb; --card:#ffffff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Inter','Segoe UI',system-ui,Arial,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;}
+
+  /* ── Header ── */
+  .el-header{background:var(--navy);color:#fff;padding:0 24px;height:64px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;box-shadow:0 2px 18px rgba(2,8,23,.35);}
+  .el-header::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(420px 140px at -5% -40%,rgba(99,102,241,.35),transparent 60%);}
+  .el-brand{display:flex;align-items:center;gap:12px;position:relative;}
+  .el-brand .el-logo{width:40px;height:40px;border-radius:11px;background:var(--grad);display:flex;align-items:center;justify-content:center;font-size:1.15rem;box-shadow:0 4px 14px rgba(99,102,241,.45);}
+  .el-brand strong{font-size:.98rem;letter-spacing:.2px;display:block;line-height:1.2;}
+  .el-brand span{font-size:.72rem;color:#8ea0bd;}
+  .el-header-right{display:flex;align-items:center;gap:14px;position:relative;}
+  .el-user{font-size:.82rem;color:#c7d2fe;display:flex;align-items:center;gap:8px;}
+  .el-user .avatar{width:32px;height:32px;border-radius:50%;background:var(--grad);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.78rem;color:#fff;}
+  .el-back{background:rgba(255,255,255,.08);color:#e2e8f0;border:1px solid rgba(255,255,255,.14);border-radius:9px;padding:7px 14px;font-size:.8rem;font-weight:600;text-decoration:none;transition:.15s;}
+  .el-back:hover{background:rgba(255,255,255,.16);color:#fff;}
+
+  .el-wrap{max-width:1200px;margin:0 auto;padding:26px 24px 60px;}
+
+  /* ── Alerts ── */
+  .el-alerts{position:fixed;top:76px;right:20px;z-index:999;width:340px;}
+
+  /* ── Page head ── */
+  .el-page-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:22px;}
+  .el-page-head h1{font-size:1.45rem;font-weight:800;margin:0;display:flex;align-items:center;gap:10px;}
+  .el-page-head .sub{color:var(--mut);font-size:.85rem;margin-top:3px;}
+  .el-btn{display:inline-flex;align-items:center;gap:7px;border:none;border-radius:10px;padding:9px 18px;font-size:.85rem;font-weight:700;text-decoration:none;cursor:pointer;transition:.15s;}
+  .el-btn-primary{background:var(--grad);color:#fff;box-shadow:0 4px 14px rgba(99,102,241,.35);}
+  .el-btn-primary:hover{color:#fff;transform:translateY(-1px);box-shadow:0 7px 18px rgba(99,102,241,.45);}
+  .el-btn-success{background:linear-gradient(135deg,#16a34a,#22c55e);color:#fff;box-shadow:0 4px 14px rgba(34,197,94,.3);}
+  .el-btn-success:hover{color:#fff;transform:translateY(-1px);}
+  .el-btn-ghost{background:#fff;color:var(--brand);border:1.5px solid #c7d2fe;}
+  .el-btn-ghost:hover{background:#eef2ff;color:var(--brand-dark);}
+  .el-btn-danger{background:#dc2626;color:#fff;box-shadow:0 4px 14px rgba(220,38,38,.25);}
+  .el-btn-danger:hover{background:#b91c1c;color:#fff;}
+  .el-btn-light{background:#fff;color:#475569;border:1.5px solid var(--line);}
+  .el-btn-light:hover{background:#f8fafc;color:#0f172a;}
+
+  /* ── KPI strip ── */
+  .el-kpi{border-radius:15px;padding:18px;color:#fff;position:relative;overflow:hidden;box-shadow:0 8px 22px rgba(15,23,42,.13);min-height:104px;transition:.2s;}
+  .el-kpi:hover{transform:translateY(-3px);}
+  .el-kpi .ic{font-size:2.2rem;opacity:.22;position:absolute;right:14px;top:10px;}
+  .el-kpi .lbl{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;opacity:.9;}
+  .el-kpi .val{font-size:2rem;font-weight:800;line-height:1.15;margin-top:4px;}
+  .el-kpi .hint{font-size:.72rem;opacity:.8;}
+
+  /* ── Cards & tables ── */
+  .el-card{background:var(--card);border-radius:15px;box-shadow:0 2px 14px rgba(15,23,42,.06);border:1px solid var(--line);}
+  .el-card-header{background:linear-gradient(135deg,#1e1b4b,#4f46e5);color:#fff;border-radius:15px 15px 0 0;padding:13px 20px;font-weight:700;font-size:.92rem;display:flex;align-items:center;gap:9px;}
+  .el-table thead th{background:#1e1b4b;color:#c7d2fe;font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:11px 14px;border:none;white-space:nowrap;}
+  .el-table tbody td{font-size:.86rem;padding:11px 14px;vertical-align:middle;border-color:#edf1f9;}
+  .el-table tbody tr:hover{background:#f5f7ff;}
+
+  /* ── Badges ── */
+  .el-badge{display:inline-flex;align-items:center;gap:6px;font-size:.74rem;font-weight:700;padding:3px 12px;border-radius:20px;}
+  .b-live{background:#dcfce7;color:#15803d;}
+  .b-live::before{content:"";width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.6);animation:elp 1.6s infinite;}
+  @keyframes elp{70%{box-shadow:0 0 0 7px rgba(34,197,94,0);}100%{box-shadow:0 0 0 0 rgba(34,197,94,0);}}
+  .b-upcoming{background:#fef9c3;color:#854d0e;}
+  .b-ended{background:#e2e8f0;color:#334155;}
+  .b-cancelled{background:#fee2e2;color:#991b1b;}
+  .b-type-student{background:#dbeafe;color:#1d4ed8;}
+  .b-type-staff{background:#ede9fe;color:#5b21b6;}
+  .b-count{background:#eef2ff;color:#4338ca;}
+
+  /* ── Winner card ── */
+  .el-winner{background:linear-gradient(135deg,#1e1b4b,#312e81 55%,#6d28d9);border-radius:16px;padding:22px 26px;color:#fff;display:flex;align-items:center;gap:18px;box-shadow:0 12px 34px rgba(49,46,129,.35);position:relative;overflow:hidden;}
+  .el-winner::before{content:"";position:absolute;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(245,158,11,.35),transparent 70%);right:-60px;top:-110px;}
+  .el-winner .crown{font-size:2.6rem;}
+  .el-winner .w-name{font-size:1.35rem;font-weight:800;}
+  .el-winner .w-sub{opacity:.8;font-size:.85rem;}
+
+  /* ── Gauge ── */
+  .el-gauge{position:relative;width:150px;height:150px;margin:0 auto;}
+  .el-gauge .g-num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+  .el-gauge .g-num b{font-size:1.7rem;font-weight:800;color:#0f172a;}
+  .el-gauge .g-num span{font-size:.68rem;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.06em;}
+
+  /* ── Candidate vote card ── */
+  .el-cand{border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;cursor:pointer;transition:.15s;display:flex;gap:13px;align-items:flex-start;background:#fff;}
+  .el-cand:hover{border-color:var(--brand);box-shadow:0 6px 18px rgba(99,102,241,.14);}
+  .el-cand input{accent-color:var(--brand);width:19px;height:19px;margin-top:3px;flex-shrink:0;}
+  .el-cand .c-pos{font-size:.72rem;font-weight:700;color:var(--brand);text-transform:uppercase;letter-spacing:.06em;}
+  .el-cand .c-name{font-size:.98rem;font-weight:700;}
+  .el-cand .c-mani{font-size:.8rem;color:var(--mut);margin-top:4px;}
+
+  .el-stat-box{border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center;background:#fff;height:100%;}
+  .el-stat-box .v{font-size:1.55rem;font-weight:800;color:#0f172a;}
+  .el-stat-box .l{font-size:.72rem;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-top:2px;}
+
+  .el-filter{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px 18px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;box-shadow:0 2px 10px rgba(15,23,42,.04);}
+  .el-filter .form-label{font-size:.7rem;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;}
+  .el-filter .form-control,.el-filter .form-select{font-size:.85rem;border-radius:9px;height:38px;padding:0 12px;border-color:#dbe2f0;}
+
+  .el-footer{text-align:center;color:#94a3b8;font-size:.78rem;margin-top:36px;}
+
+  @media(max-width:768px){
+    .el-header{padding:0 14px;}
+    .el-user .name{display:none;}
+    .el-wrap{padding:18px 14px 50px;}
+    .el-page-head h1{font-size:1.2rem;}
+  }
+</style>
+</head>
+<body>
+
+<header class="el-header">
+  <div class="el-brand">
+    <div class="el-logo">🗳️</div>
+    <div>
+      <strong>Elections</strong>
+      <span>EduData Hub · {% block brand_sub %}Democratic School Voting{% endblock %}</span>
+    </div>
+  </div>
+  <div class="el-header-right">
+    <div class="el-user">
+      <span class="avatar">{{ request.user.first_name|default:request.user.username|slice:":1"|upper }}</span>
+      <span class="name">{{ request.user.get_full_name|default:request.user.username }}</span>
+    </div>
+    {% if request.user.role == "ceo" or request.user.is_superuser %}
+      <a href="{% url 'dashboard' %}" class="el-back"><i class="bi bi-grid me-1"></i>Control Tower</a>
+    {% else %}
+      <a href="{% url 'school_admin_dashboard' %}" class="el-back"><i class="bi bi-arrow-left me-1"></i>Dashboard</a>
+    {% endif %}
+  </div>
+</header>
+
+<div class="el-alerts">
+  {% for msg in messages %}
+  <div class="alert alert-{% if msg.tags == 'error' %}danger{% else %}{{ msg.tags }}{% endif %} alert-dismissible fade show py-2 px-3 shadow" style="font-size:.85rem;" role="alert">
+    {{ msg }}<button type="button" class="btn-close btn-sm" data-bs-dismiss="alert"></button>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="el-wrap">
+  {% block content %}{% endblock %}
+  <div class="el-footer">🗳️ EduData Hub Elections — secure, transparent and fair student &amp; staff democracy.</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

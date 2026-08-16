@@ -1,0 +1,25 @@
+7.Exam Approval
+Still  in the school admin dashboard Main I have another button named  Exam Approval when clicked am directed to apage named Results Approval Dashboard at the top. With two table one with student name,subject,marks,Exam,submitted By,Status,Approved By and Action as Headers, for this I want you to add another two columns named Class to show the class in which the student is from and another named Stream to shown which stream is the student from and this tables should only show first 300 results in the table others should only be seen when filtered,and the tabled should be expandable when clicked to avoid consuming large space
+For the second table shows class submission summary  I want you to only add another  column next to class and name it stream to show the stream of the  whose results was submitted.
+I want you to add another Table below submission summary    and name it Subject submission summary make it to have Subject,class, stream,number of students to show the total number of students in that class,Submitted results to show number of  submitted results ,Not submitted to show number of results not submitted and Status as headers and for the status I want it to show pending for the unapproved result and Approved for the approved results.
+Let this page to be referenced by Exam Results Button to only show approved results only.
+
+(In Exam Approval (Results Approval Dashboard):
+1. MAIN TABLE (Results List):
+   - Columns: Student, Class, Stream, Subject, Marks, Exam, Submitted By, Status, Approved By, Actions
+   - Show 30 results per page with pagination
+   - Each row expandable to show: submission history, changes log
+   - Approval workflow: pending → approve/reject (with comment)
+
+2. CLASS SUBMISSION SUMMARY:
+   - Columns: Class, Stream, Total Students, Submitted, Not Submitted, Status
+   - Click row to see detailed list of missing submissions
+
+3. SUBJECT SUBMISSION SUMMARY (NEW):
+   - Columns: Subject, Class, Stream, Total Students, Submitted, Not Submitted, Status
+   - Show pending/approved status per subject
+
+4. APPROVAL LOGIC:
+   - Approve: status becomes 'approved', record approved_by and approved_at
+   - Reject: status becomes 'rejected', require reason
+   - Only approved results appear in Exam Results view)

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body {
+            font-family: Arial;
+            font-size: 12px;
+        }
+
+        .page {
+            page-break-after: always;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        table, th, td {
+            border: 1px solid #000;
+        }
+
+        th, td {
+            padding: 6px;
+            text-align: center;
+        }
+
+        .title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #185a9d;
+        }
+    </style>
+</head>
+
+<body>
+
+{% for report in all_reports %}
+
+<div class="page">
+
+    <div class="header">
+        {% if report.student.school.logo %}
+            <img src="{{ report.student.school.logo.url }}" style="height:60px;">
+        {% endif %}
+
+        <div class="title">{{ report.student.school.name }}</div>
+        <h3>Student Report Card</h3>
+    </div>
+
+    <p><strong>Name:</strong> {{ report.student.name }}</p>
+    <p><strong>Class:</strong> {{ report.student.student_class.name }}</p>
+    <p><strong>Exam:</strong> {{ report.exam.name }}</p>
+
+    <table>
+        <tr>
+            <th>Subject</th>
+            <th>Marks</th>
+            <th>PL</th>
+        </tr>
+
+        {% for r in report.results %}
+        <tr>
+            <td>{{ r.subject.name }}</td>
+            <td>{{ r.marks }}</td>
+            <td>{{ r.pl }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <h4>Total Points: {{ report.total_points }}</h4>
+
+</div>
+
+{% endfor %}
+
+</body>
+</html>

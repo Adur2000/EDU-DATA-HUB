@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+    @page { size: A4 portrait; margin: 1.1cm; }
+    body { font-family: Helvetica, Arial, sans-serif; color: #1e293b; font-size: 10px; }
+    .wrap { border: 1px solid #cbd5e1; border-radius: 10px; }
+    /* Header */
+    .head-table { width: 100%; border-collapse: collapse; border-bottom: 3px solid #163a5f; }
+    .head-left { width: 62%; vertical-align: top; padding: 10px 12px; }
+    .head-right { width: 38%; vertical-align: top; text-align: right; padding: 10px 12px; }
+    .logo-img { height: 52px; }
+    .school-name { font-size: 17px; font-weight: bold; color: #163a5f; margin: 2px 0; }
+    .contact { font-size: 8.5px; color: #475569; margin: 1px 0; }
+    .banner { background: #163a5f; color: #fff; font-weight: bold; font-size: 12px; letter-spacing: 1px; padding: 6px 12px; display: inline-block; }
+    .meta { font-size: 9px; text-align: right; line-height: 1.6; }
+    .rcp-no { color: #dc2626; font-weight: bold; }
+    /* Tabs */
+    .tab { background: #163a5f; color: #fff; font-size: 9px; font-weight: bold; letter-spacing: 1px; padding: 4px 12px; display: inline-block; margin: 16px 0 0 14px; }
+    .box { border: 1px solid #bfd3ea; padding: 10px 12px; margin: 0 14px; }
+    .kv-table { width: 100%; border-collapse: collapse; }
+    .kv-table td { padding: 2px 6px; font-size: 9.5px; }
+    .kv-table .k { color: #334155; }
+    .kv-table .v { font-weight: bold; color: #1e293b; }
+    /* Payment table */
+    .pay-table { width: 100%; border-collapse: collapse; }
+    .pay-table th { background: #e8eef8; color: #163a5f; text-align: left; font-size: 8.5px; padding: 5px 8px; border: 1px solid #c7d6ea; }
+    .pay-table td { padding: 5px 8px; border: 1px solid #e2e8f0; font-size: 9px; }
+    .amt { text-align: right; }
+    .grand td { font-weight: bold; color: #163a5f; background: #e8eef8; }
+    .sub td { font-weight: bold; background: #f8fafc; }
+    /* Watermark */
+    .watermark { position: absolute; left: 120px; top: 380px; font-size: 36px; font-weight: bold; color: #e3eaf3; text-transform: uppercase; letter-spacing: 3px; }
+    /* Stamp */
+    .stamp-box { border: 2.5px solid #16a34a; color: #16a34a; font-weight: bold; font-size: 12px; letter-spacing: 1px; padding: 8px 14px; text-align: center; display: inline-block; }
+    .stamp-box.partial { border-color: #d97706; color: #d97706; }
+    .words { font-size: 10px; }
+    .words .lbl { font-weight: bold; color: #1e293b; }
+    .words .val { font-style: italic; color: #334155; }
+    /* Signatures */
+    .sign-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    .sign-table td { width: 50%; text-align: center; font-size: 9px; padding: 4px; }
+    .sign-line { border-top: 1px dashed #94a3b8; width: 70%; margin: 26px auto 4px; padding-top: 4px; }
+    /* Footer */
+    .footer { background: #163a5f; color: #fff; text-align: center; padding: 8px 10px; font-size: 8.5px; margin-top: 12px; }
+    .footer .mission { font-weight: bold; margin-bottom: 3px; }
+    .footer .note { opacity: 0.85; font-size: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+    <table class="head-table">
+        <tr>
+            <td class="head-left">
+                {% if school.logo %}<img class="logo-img" src="{{ school.logo.url }}" alt="">{% endif %}
+                <div class="school-name">{{ school.name }}</div>
+                {% if school.address %}<div class="contact">📍 {{ school.address }}</div>{% endif %}
+                {% if school.phone %}<div class="contact">☎ {{ school.phone }}</div>{% endif %}
+                {% if school.email %}<div class="contact">✉ {{ school.email }}</div>{% endif %}
+            </td>
+            <td class="head-right">
+                <div class="banner">FEE PAYMENT RECEIPT</div>
+                <div class="meta">
+                    <div>RECEIPT NO: <span class="rcp-no">{{ receipt_no }}</span></div>
+                    <div>DATE: <b>{{ receipt_date|date:"jS F, Y" }}</b></div>
+                    <div>TIME: <b>{{ receipt_date|date:"h:i A" }}</b></div>
+                    <div>ACADEMIC YEAR: <b>{{ academic_year }}</b></div>
+                    <div>TERM: <b>{{ term }}</b></div>
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    <div class="tab">STUDENT INFORMATION</div>
+    <div class="box">
+        <table class="kv-table">
+            <tr>
+                <td class="k" width="45%"><b>Student Name:</b> {{ student.name }}</td>
+                <td class="k" width="55%"><b>Parent / Guardian:</b> {{ student.parent_name|default:"-" }}</td>
+            </tr>
+            <tr>
+                <td class="k"><b>Admission No.:</b> {{ student.student_id }}</td>
+                <td class="k"><b>Phone:</b> {{ student.parent_phone|default:"-" }}</td>
+            </tr>
+            <tr>
+                <td class="k"><b>Class:</b> {{ student.student_class.name|default:"-" }}</td>
+                <td class="k"><b>Term:</b> {{ term }}</td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="tab">PAYMENT DETAILS</div>
+    <div class="box">
+        <table class="pay-table">
+            <tr>
+                <th>Description</th>
+                <th>Invoice No.</th>
+                <th style="text-align:right;">Amount (KES)</th>
+            </tr>
+            {% for row in rows %}
+            <tr>
+                <td>{{ row.0 }}</td>
+                <td>{{ row.1 }}</td>
+                <td class="amt">{{ row.2|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+            <tr class="sub">
+                <td colspan="2">SUBTOTAL</td>
+                <td class="amt">{{ subtotal|floatformat:2 }}</td>
+            </tr>
+            <tr>
+                <td colspan="2">DISCOUNT</td>
+                <td class="amt">{{ discount|floatformat:2 }}</td>
+            </tr>
+            <tr class="grand">
+                <td colspan="2">TOTAL PAID (KES)</td>
+                <td class="amt">{{ total_paid|floatformat:2 }}</td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="tab">PAYMENT METHOD</div>
+    <div class="box">
+        <table class="kv-table">
+            <tr>
+                <td class="k" width="50%"><b>Payment Method:</b> {{ fee.payment_method|default:"-" }}</td>
+                <td class="k"><b>Payment Date:</b> {{ receipt_date|date:"jS F, Y h:i A" }}</td>
+            </tr>
+            <tr>
+                <td class="k"><b>Transaction Code:</b> {{ fee.transaction_code|default:"-" }}</td>
+                <td class="k"><b>Received By:</b> {{ received_by }}</td>
+            </tr>
+        </table>
+    </div>
+
+    <table class="sign-table">
+        <tr>
+            <td class="words" style="text-align:left;">
+                <span class="lbl">✔ AMOUNT IN WORDS:</span><br>
+                <span class="val">{{ amount_in_words }} Kenya Shillings Only.</span>
+            </td>
+            <td style="text-align:right;">
+                <span class="stamp-box {% if stamp == 'PARTIAL' %}partial{% endif %}">{{ stamp }}</span>
+            </td>
+        </tr>
+    </table>
+
+    <table class="sign-table">
+        <tr>
+            <td>
+                <div class="sign-line"></div>
+                <b>{{ received_by }}</b><br>
+                Accounts Officer
+            </td>
+            <td>
+                <b>{{ school.name }}</b><br>
+                {% if school.logo %}<img class="logo-img" style="height:36px;" src="{{ school.logo.url }}" alt="">{% endif %}
+            </td>
+        </tr>
+    </table>
+
+    <div class="footer">
+        <div class="mission">Our Mission: To nurture responsible, innovative and confident learners for a better tomorrow.</div>
+        <div class="note">This is a computer generated receipt and does not require a signature.</div>
+    </div>
+
+</div>
+
+{% if school.name %}
+<div class="watermark">{{ school.name }}</div>
+{% endif %}
+</body>
+</html>

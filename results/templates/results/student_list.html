@@ -1,0 +1,403 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+body {
+    background: linear-gradient(135deg, #43cea2, #185a9d);
+    min-height: 100vh;
+}
+
+.dashboard-wrapper {
+    padding: 20px;
+    max-width: 1400px;
+    margin: auto;
+    color: white;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+}
+
+.header-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.add-btn {
+    background: #10b981;
+    padding: 8px 14px;
+    border-radius: 8px;
+    color: white;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.pdf-btn {
+    background: #3b82f6;
+    padding: 8px 14px;
+    border-radius: 8px;
+    color: white;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.stat-card {
+    background: rgba(255,255,255,0.15);
+    padding: 15px;
+    border-radius: 12px;
+    text-align: center;
+    backdrop-filter: blur(10px);
+}
+
+.stat-card h3 {
+    margin: 5px 0;
+}
+
+.card {
+    background: white;
+    border-radius: 12px;
+    overflow-x: auto;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 1100px;
+}
+
+thead {
+    background: #185a9d;
+}
+
+thead th {
+    color: white;
+    font-weight: 600;
+    padding: 12px;
+}
+
+th, td {
+    padding: 10px;
+    font-size: 13px;
+    text-align: left;
+    white-space: nowrap;
+}
+
+tbody tr {
+    border-bottom: 1px solid #eee;
+}
+
+tbody tr:hover {
+    background: #f8fafc;
+}
+
+td {
+    color: #185a9d;
+    font-weight: 500;
+}
+
+.index {
+    font-weight: bold;
+}
+
+.gender-badge {
+    padding: 4px 10px;
+    border-radius: 20px;
+    color: white;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.male {
+    background: #2563eb;
+}
+
+.female {
+    background: #ec4899;
+}
+
+.btn {
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.view {
+    background: #10b981;
+    color: white;
+}
+
+.edit {
+    background: #facc15;
+    color: black;
+}
+
+.delete {
+    background: #ef4444;
+    color: white;
+    border: none;
+    cursor: pointer;
+}
+
+.actions {
+    display: flex;
+    gap: 5px;
+}
+
+@media(max-width:900px){
+    .stats{
+        grid-template-columns: repeat(2,1fr);
+    }
+}
+</style>
+
+<div class="dashboard-wrapper">
+
+    <!-- HEADER -->
+    <div class="header">
+
+        <h2>👩‍🎓 Students Dashboard</h2>
+
+        <div class="header-actions">
+
+            <a href="{% url 'add_student' %}" class="add-btn">
+                ➕ Add Student
+            </a>
+
+            <a href="{% url 'download_students_pdf' %}" class="pdf-btn">
+                ⬇ Download PDF
+            </a>
+
+        </div>
+
+    </div>
+
+    <!-- STATS -->
+    <div class="stats">
+
+        <div class="stat-card">
+            <p>Total Students</p>
+            <h3>{{ students|length }}</h3>
+        </div>
+
+        <div class="stat-card">
+            <p>👦 Male Students</p>
+            <h3>{{ male_count }}</h3>
+        </div>
+
+        <div class="stat-card">
+            <p>👧 Female Students</p>
+            <h3>{{ female_count }}</h3>
+        </div>
+
+        <div class="stat-card">
+            <p>School</p>
+            {{ request.user.school.name }}
+        </div>
+
+        <div class="stat-card">
+            <p>Status</p>
+            <h3>Active</h3>
+        </div>
+
+    </div>
+
+    <!-- STUDENTS TABLE -->
+    <div class="card">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>👤 Name</th>
+                    <th>🚻 Gender</th>
+                    <th>🎓 Student Type</th>
+                    <th>🏫 Class</th>
+                    <th>📘 Stream</th>
+                    <th>🎂 DOB</th>
+                    <th>👨‍👩‍👧 Parent</th>
+                    <th>📞 Phone</th>
+                    <th>⭐ Prefect</th>
+                    <th>⚙ Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for student in students %}
+                <tr id="row-{{ student.id }}">
+
+                    <td class="index">
+                        {{ forloop.counter }}
+                    </td>
+
+                    <td>{{ student.name }}</td>
+
+                    <td>
+                        {% if student.gender == "Male" %}
+                            <span class="gender-badge male">
+                                👦 Male
+                            </span>
+
+                        {% elif student.gender == "Female" %}
+                            <span class="gender-badge female">
+                                👧 Female
+                            </span>
+
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if student.student_type_label == "Boarder" %}
+                            <span class="gender-badge male">
+                                🏠 Boarder
+                            </span>
+
+                        {% else %}
+                            <span class="gender-badge female">
+                                ☀️ Dayscholar
+                            </span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if student.student_class %}
+                            {{ student.student_class.name }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if student.student_class and student.student_class.stream %}
+                            {{ student.student_class.stream.name }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {{ student.date_of_birth|date:"M d, Y" }}
+                    </td>
+
+                    <td>
+                        {{ student.parent_name|default:"-" }}
+                    </td>
+
+                    <td>
+                        {{ student.parent_phone|default:"-" }}
+                    </td>
+
+                    <td>
+                        {{ student.prefect_of_class|yesno:"Yes,No" }}
+                    </td>
+
+                    <td>
+
+                        <div class="actions">
+
+                            <a href="{% url 'student_detail' student.id %}"
+                               class="btn view">
+                               View
+                            </a>
+
+                            <a href="{% url 'edit_student' student.id %}"
+                               class="btn edit">
+                               Edit
+                            </a>
+
+                            <button
+                                type="button"
+                                class="btn delete"
+                                onclick="deleteStudent({{ student.id }})">
+                                Delete
+                            </button>
+
+                        </div>
+
+                    </td>
+
+                </tr>
+
+                {% empty %}
+
+                <tr>
+                    <td colspan="11"
+                        style="text-align:center;padding:25px;color:gray;">
+                        No students found
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+<script>
+
+function deleteStudent(id){
+
+    if(!confirm("⚠️ Are you sure you want to delete this student?")){
+        return;
+    }
+
+    fetch(`/school-admin/students/${id}/delete/`,{
+        method:"POST",
+        headers:{
+            "X-CSRFToken": getCookie("csrftoken"),
+        }
+    })
+    .then(response=>{
+        if(response.ok){
+            document.getElementById("row-"+id).remove();
+        }else{
+            alert("Delete failed!");
+        }
+    });
+
+}
+
+function getCookie(name){
+
+    let cookieValue = null;
+
+    const cookies = document.cookie.split(';');
+
+    for(let i=0;i<cookies.length;i++){
+
+        let c = cookies[i].trim();
+
+        if(c.startsWith(name + '=')){
+            cookieValue = decodeURIComponent(
+                c.substring(name.length + 1)
+            );
+            break;
+        }
+    }
+
+    return cookieValue;
+}
+
+</script>
+
+{% endblock %}

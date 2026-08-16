@@ -1,0 +1,68 @@
+{% extends "library/base_library.html" %}
+
+{% block library_content %}
+<div class="library-grid">
+  <div>
+    <div class="library-card">
+      <h2>🔄 Checkout — scan to issue</h2>
+      <p class="hint">Scan the student ID / QR, then the book barcode. Borrowers are blocked automatically when they have overdue books, unpaid fines or too many active loans.</p>
+      <form method="post" class="library-form">
+        {% csrf_token %}
+        <label class="full">Student ID or QR <input name="student" id="studentInput" placeholder="Scan or type student ID (e.g. STU-0042)" required></label>
+        <label class="full">Book barcode / QR <input name="barcode" id="copyInput" placeholder="Scan or type copy barcode" required></label>
+        <label>Borrower type
+          <select name="loan_type" id="loanType">
+            <option value="student">Student ({{ settings.student_loan_days }} days)</option>
+            <option value="staff">Staff / teacher ({{ settings.staff_loan_days }} days)</option>
+          </select>
+        </label>
+        <label>Due date (optional override)<input type="date" name="due_date"></label>
+        <label class="full">Notes<input name="notes"></label>
+        <div class="full" id="lookupHints" style="font-size:.82rem"></div>
+        <div class="modal-actions full"><button class="library-btn success">Issue book</button></div>
+      </form>
+      <p class="hint" style="margin-top:8px">Rules: fine {{ settings.currency }} {{ settings.fine_rate_per_day }}/day · max {{ settings.max_active_loans }} active loans · {{ settings.max_renewals }} renewals. <a href="{% url 'module_library:settings' %}">Edit rules</a></p>
+    </div>
+  </div>
+  <div>
+    <div class="library-card">
+      <h2>📷 Camera scanner</h2>
+      <p class="hint">Grant camera access, then scan a QR/barcode. Manual entry above works as a fallback.</p>
+      <div id="reader" style="width:100%"></div>
+      <p id="scanStatus" class="hint" style="margin-top:6px"></p>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+let lastScan = '';
+let scannerActive = false;
+function setInput(id, value){document.getElementById(id).value = value;flashLookup(id, value);}
+function flashLookup(id, value){
+  const hints = document.getElementById('lookupHints');
+  const field = id === 'studentInput' ? 'student' : 'copy';
+  fetch(`{% url 'module_library:student_lookup' %}?q=${encodeURIComponent(value)}`, {headers:{'X-Requested-With':'XMLHttpRequest'}})
+    .then(r => r.json()).then(data => {
+      if(!data.error){hints.innerHTML += `<span class="pill" style="background:#d1e7dd;color:#0f5132">${field}: ${data.name} (${data.student_id})</span> `;}
+    }).catch(()=>{});
+}
+function handleScan(decoded){
+  if(decoded === lastScan) return; lastScan = decoded;
+  const text = String(decoded);
+  document.getElementById('scanStatus').textContent = 'Scanned: ' + text;
+  if(text.startsWith('EDU:STU:')){setInput('studentInput', text);}
+  else if(text.startsWith('EDU:CPY:')){setInput('copyInput', text);}
+  else if(!document.getElementById('studentInput').value){setInput('studentInput', text);}
+  else{setInput('copyInput', text);}
+}
+if(typeof Html5Qrcode !== 'undefined'){
+  const scanner = new Html5Qrcode('reader');
+  scanner.start({facingMode:'environment'}, {fps:10, qrbox:{width:200,height:200}},
+    handleScan,
+    () => {})
+    .then(() => {scannerActive = true;})
+    .catch(err => {document.getElementById('scanStatus').textContent = 'Camera unavailable — use manual entry (' + err + ')';});
+}
+</script>
+{% endblock %}

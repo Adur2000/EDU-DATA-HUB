@@ -1,0 +1,240 @@
+{% load static %}
+{% load custom_tags %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Communication Center — Control Tower</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<style>
+  :root {
+    --ct-gold: #f5b942;
+    --ct-indigo: #6366f1;
+    --ct-emerald: #34d399;
+    --ct-red: #ef4444;
+    --ct-muted: #94a3b8;
+  }
+  body { background: #0b1120; color: #e2e8f0; }
+  .ct-main { padding: 24px; max-width: 1280px; }
+  .ct-topbar { margin-bottom: 20px; }
+  .ct-topbar h1 { font-size: 26px; margin: 0; }
+
+  /* KPI strip */
+  .ct-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 22px; }
+  .ct-kpi { background: linear-gradient(160deg, rgba(30, 41, 59, .9), rgba(15, 23, 42, .9)); border: 1px solid rgba(99, 102, 241, .18); border-radius: 14px; padding: 16px 18px; box-shadow: 0 4px 18px rgba(0, 0, 0, .35); }
+  .ct-kpi .k-label { color: var(--ct-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .8px; }
+  .ct-kpi .k-value { font-size: 30px; font-weight: 800; color: #fff; margin-top: 6px; }
+  .ct-kpi .k-value .u { font-size: 14px; color: var(--ct-muted); font-weight: 600; }
+  .ct-kpi.gold .k-value { color: var(--ct-gold); }
+  .ct-kpi.green .k-value { color: var(--ct-emerald); }
+  .ct-kpi.red .k-value { color: #f87171; }
+
+  /* School group */
+  .sch-group { margin-bottom: 22px; }
+  .sch-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: rgba(99, 102, 241, .1); border: 1px solid rgba(99, 102, 241, .25); border-radius: 12px 12px 0 0; }
+  .sch-head .sch-name { font-weight: 800; color: #fff; font-size: 15px; }
+  .sch-head .sch-meta { color: var(--ct-muted); font-size: 12px; }
+  .sch-head .sch-unread { margin-left: auto; background: var(--ct-red); color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 11px; font-weight: 700; }
+  .sch-body { display: flex; flex-direction: column; gap: 8px; background: rgba(15, 23, 42, .55); border: 1px solid rgba(30, 41, 59, .8); border-top: none; border-radius: 0 0 12px 12px; padding: 10px; }
+
+  /* Conversation card */
+  .ct-conv { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: rgba(30, 41, 59, .7); border: 1px solid rgba(51, 65, 85, .6); border-radius: 12px; transition: border-color .15s, transform .15s, background .15s; }
+  .ct-conv:hover { border-color: rgba(99, 102, 241, .6); transform: translateX(3px); background: rgba(30, 41, 59, .95); }
+  .ct-conv.unread { border-left: 4px solid var(--ct-gold); }
+  .ct-conv .c-avatar { width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #6366f1, #8b5cf6); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; box-shadow: 0 3px 10px rgba(99, 102, 241, .35); }
+  .ct-conv .c-avatar.broadcast { background: linear-gradient(135deg, #f59e0b, #f97316); }
+  .ct-conv .c-avatar.group { background: linear-gradient(135deg, #14b8a6, #0ea5e9); }
+  .ct-conv .c-info { flex: 1; min-width: 0; }
+  .ct-conv .c-title { font-weight: 700; color: #fff; font-size: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ct-conv .c-members { font-size: 11.5px; color: var(--ct-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ct-conv .c-preview { font-size: 12.5px; color: #cbd5e1; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ct-conv .c-preview .who { color: var(--ct-gold); font-weight: 600; }
+  .ct-conv .c-meta { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+  .ct-conv .c-time { font-size: 11px; color: var(--ct-muted); white-space: nowrap; }
+  .ct-conv .c-unread { background: var(--ct-red); color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 700; }
+  .ct-badge { padding: 2px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: .4px; }
+  .ct-badge.direct { background: rgba(99, 102, 241, .16); color: #a5b4fc; border: 1px solid rgba(99, 102, 241, .4); }
+  .ct-badge.group { background: rgba(20, 184, 166, .15); color: #5eead4; border: 1px solid rgba(20, 184, 166, .35); }
+  .ct-badge.broadcast { background: rgba(245, 185, 66, .15); color: #fbbf24; border: 1px solid rgba(245, 185, 66, .35); }
+  .ct-conv .c-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .ct-conv .c-actions .ct-btn { font-size: 11.5px; padding: 6px 12px; }
+  .ct-btn.open { background: rgba(99, 102, 241, .15); border: 1px solid rgba(99, 102, 241, .45); color: #c7d2fe; }
+  .ct-btn.open:hover { background: rgba(99, 102, 241, .28); }
+  .ct-btn.reply { background: rgba(52, 211, 153, .12); border: 1px solid rgba(52, 211, 153, .4); color: #6ee7b7; }
+  .ct-btn.reply:hover { background: rgba(52, 211, 153, .25); }
+
+  /* Inline reply */
+  .c-reply { display: none; margin-top: 10px; gap: 8px; align-items: center; }
+  .c-reply.open { display: flex; }
+  .c-reply input { flex: 1; background: #0f172a; border: 1px solid #334155; border-radius: 999px; padding: 9px 16px; color: #e2e8f0; font-size: 13px; outline: none; }
+  .c-reply input:focus { border-color: var(--ct-emerald); }
+  .c-reply button { background: linear-gradient(135deg, #10b981, #059669); border: none; color: #fff; border-radius: 999px; padding: 9px 18px; font-weight: 700; font-size: 13px; cursor: pointer; }
+
+  /* Search bar */
+  .ct-search { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .ct-search .ct-input, .ct-search .ct-select { background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 10px; padding: 9px 12px; font-size: 13px; }
+  .ct-search .ct-btn.gold { background: rgba(245, 185, 66, .15); border: 1px solid rgba(245, 185, 66, .4); color: #fbbf24; }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--ct-muted); }
+  .empty-state .big { font-size: 44px; margin-bottom: 10px; }
+
+  @media (max-width: 900px) {
+    .ct-conv { flex-wrap: wrap; }
+    .ct-conv .c-meta { align-items: flex-start; }
+  }
+</style>
+</head>
+<body class="ct-body">
+
+<!-- ================= SIDEBAR ================= -->
+<aside class="ct-sidebar">
+    <div class="ct-brand">
+        <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+        <div>
+            <h2>EduData Hub</h2>
+            <small>Control Tower</small>
+        </div>
+    </div>
+    <div class="ct-nav-label">Command Center</div>
+    <nav class="ct-nav">
+        <a href="{% url 'ceo_dashboard' %}"><span class="ic">🌍</span><span>Control Tower</span></a>
+        <a href="{% url 'ceo_school_control' %}"><span class="ic">🛡️</span><span>School Governance</span></a>
+        <a href="{% url 'schools' %}"><span class="ic">🏫</span><span>Schools</span></a>
+        <a href="{% url 'finance' %}"><span class="ic">💰</span><span>Finance</span></a>
+        <a href="{% url 'reports' %}"><span class="ic">📈</span><span>Reports &amp; Analytics</span></a>
+        <a href="{% url 'module_communication:ceo_dashboard' %}" class="active"><span class="ic">💬</span><span>Communication</span></a>
+        <a href="{% url 'activity_log' %}"><span class="ic">📜</span><span>Activity Log</span></a>
+        <a href="{% url 'settings' %}"><span class="ic">⚙️</span><span>System Settings</span></a>
+    </nav>
+    <div class="ct-nav-label">Quick Actions</div>
+    <nav class="ct-nav">
+        <a href="{% url 'add_school' %}"><span class="ic">➕</span><span>Add School</span></a>
+        <a href="{% url 'add_user' %}"><span class="ic">👤</span><span>Add User</span></a>
+        <a href="{% url 'ceo_pdf_report' %}"><span class="ic">📄</span><span>Executive Report</span></a>
+    </nav>
+</aside>
+
+<!-- ================= MAIN ================= -->
+<main class="ct-main">
+    <div class="ct-topbar">
+        <h1>💬 Communication Center</h1>
+        <p class="sub">Every message from every school — reply directly from the Control Tower</p>
+        <div class="ct-tools">
+            <span class="ct-live">LIVE</span>
+            <form method="GET" class="ct-search">
+                <select name="school_id" class="ct-select" onchange="this.form.submit()">
+                    <option value="">All schools</option>
+                    {% for s in schools %}
+                    <option value="{{ s.id }}" {% if school_id == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
+                    {% endfor %}
+                </select>
+                <input type="text" name="q" class="ct-input" placeholder="🔍 Search messages or chats…" value="{{ q }}">
+                <button type="submit" class="ct-btn gold">Search</button>
+                {% if q or school_id %}<a href="{% url 'module_communication:ceo_dashboard' %}" class="ct-btn ghost">Clear</a>{% endif %}
+            </form>
+        </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="ct-kpi-grid">
+        <div class="ct-kpi"><div class="k-label">Conversations</div><div class="k-value">{{ total_conversations }}</div></div>
+        <div class="ct-kpi red"><div class="k-label">Unread for You</div><div class="k-value">{{ unread_total }}</div></div>
+        <div class="ct-kpi green"><div class="k-label">Active Schools</div><div class="k-value">{{ active_schools }}</div></div>
+        <div class="ct-kpi gold"><div class="k-label">Messages Today</div><div class="k-value">{{ messages_today }}</div></div>
+    </div>
+
+    <!-- Inbox grouped by school -->
+    {% if grouped %}
+        {% for school_name, convs in grouped.items %}
+        <div class="sch-group">
+            <div class="sch-head">
+                <span class="sch-name">🏫 {{ school_name }}</span>
+                <span class="sch-meta">{{ convs|length }} conversation{{ convs|length|pluralize }}</span>
+                {% if grouped_unread|get_item:school_name %}
+                <span class="sch-unread">{{ grouped_unread|get_item:school_name }} unread</span>
+                {% endif %}
+            </div>
+            <div class="sch-body">
+                {% for item in convs %}
+                <div class="ct-conv {% if item.unread %}unread{% endif %}" id="conv-{{ item.conv.pk }}">
+                    <div class="c-avatar {% if item.conv.conversation_type == 'broadcast' %}broadcast{% elif item.conv.conversation_type == 'group' %}group{% endif %}">
+                        {% if item.conv.conversation_type == 'broadcast' %}📢{% elif item.conv.conversation_type == 'group' %}👥{% else %}💬{% endif %}
+                    </div>
+                    <div class="c-info">
+                        <div class="c-title">
+                            {{ item.conv.title|default:"Untitled chat"|truncatechars:42 }}
+                            <span class="ct-badge {{ item.conv.conversation_type }}">{{ item.conv.get_conversation_type_display }}</span>
+                        </div>
+                        <div class="c-members">👥 {{ item.members|default:"—" }}</div>
+                        <div class="c-preview">
+                            {% if item.last_message %}
+                            <span class="who">{{ item.last_message.sender.get_full_name|default:item.last_message.sender.username }}:</span>
+                            {{ item.last_message.content|truncatechars:70 }}
+                            {% else %}
+                            No messages yet
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="c-meta">
+                        <span class="c-time">{% if item.last_message %}{{ item.last_message.created_at|date:"d M · H:i" }}{% else %}{{ item.conv.created_at|date:"d M" }}{% endif %}</span>
+                        {% if item.unread %}<span class="c-unread">{{ item.unread }}</span>{% endif %}
+                    </div>
+                    <div class="c-actions">
+                        <button type="button" class="ct-btn reply" onclick="toggleReply({{ item.conv.pk }})">✉️ Reply</button>
+                        <a href="{% url 'module_communication:conversation_detail' item.conv.pk %}" class="ct-btn open">Open Chat</a>
+                    </div>
+                    <div class="c-reply" id="reply-{{ item.conv.pk }}">
+                        <input type="text" id="reply-input-{{ item.conv.pk }}" placeholder="Type a reply for {{ school_name }}…">
+                        <button type="button" onclick="sendReply({{ item.conv.pk }})">Send</button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="empty-state">
+            <div class="big">📭</div>
+            <h3>No conversations yet</h3>
+            <p>Messages from school admins will appear here the moment they are sent.</p>
+        </div>
+    {% endif %}
+</main>
+
+<script>
+// Inline reply toggling
+function toggleReply(convId) {
+    var box = document.getElementById('reply-' + convId);
+    if (box) box.classList.toggle('open');
+}
+
+// Send a reply from the Control Tower without leaving the page
+function sendReply(convId) {
+    var input = document.getElementById('reply-input-' + convId);
+    var content = input.value.trim();
+    if (!content) return;
+    input.disabled = true;
+    var form = new FormData();
+    form.append('content', content);
+    fetch("{% url 'module_communication:message_send' 0 %}".replace('/0/', '/' + convId + '/'), {
+        method: 'POST',
+        headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-CSRFToken': '{{ csrf_token }}'
+        },
+        body: form
+    }).then(function (r) {
+        if (r.ok) { window.location.reload(); }
+        else { alert('Could not send the reply. Try again.'); input.disabled = false; }
+    }).catch(function () {
+        alert('Network error while sending the reply.');
+        input.disabled = false;
+    });
+}
+
+// Auto-refresh the executive inbox so new school messages appear live
+setInterval(function () { window.location.reload(); }, 30000);
+</script>
+</body>
+</html>

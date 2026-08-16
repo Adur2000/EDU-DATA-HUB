@@ -1,0 +1,51 @@
+<h2>Exam Results</h2>
+
+<!-- Filters same as before -->
+
+<table border="1" cellspacing="0" style="width:100%; border-collapse:collapse; font-size:12px;">
+    <tr style="background:#e2e8f0; font-weight:bold;">
+        <th>S/No</th>
+        <th>Name</th>
+        {% for subject in subjects %}
+            <th>{{ subject.name }}</th>
+            <th>PL_{{ subject.name }}</th>
+        {% endfor %}
+        <th>Total Mark</th>
+        <th>Total Point</th>
+    </tr>
+
+    {% for s in student_data %}
+    <tr>
+        <td>{{ forloop.counter }}</td>
+        <td>{{ s.student.name }}</td>
+        {% for subject in subjects %}
+            {% if subject.name in s.subjects %}
+                <td>{{ s.subjects[subject.name].marks }}</td>
+                <td>{{ s.subjects[subject.name].pl }}</td>
+            {% else %}
+                <td>-</td><td>-</td>
+            {% endif %}
+        {% endfor %}
+        <td>{{ s.total_mark }}</td>
+        <td>{{ s.total_point }}</td>
+    </tr>
+    {% empty %}
+    <tr>
+        <td colspan="{{ subjects|length|add:4 }}" style="text-align:center; color:red;">No exam results found.</td>
+    </tr>
+    {% endfor %}
+</table>
+<!-- Back Button -->
+<div style="margin-top:20px;">
+    <a href="{% url 'school_admin_dashboard' %}" 
+       style="background:gray; color:white; padding:6px 12px; text-decoration:none; border-radius:4px;">
+       ← Back to Dashboard
+    </a>
+</div>
+<!-- Back Button -->
+<div style="margin-top:20px;">
+    <a href="{% url 'school_admin_dashboard' %}" 
+       style="background:gray; color:white; padding:6px 12px; text-decoration:none; border-radius:4px;">
+       ← Back to Dashboard
+    </a>
+</div>

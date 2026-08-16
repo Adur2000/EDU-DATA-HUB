@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div style="max-width:500px; margin:auto; padding:30px; text-align:center;">
+
+    <h2 style="color:red;">⚠️ Delete Student</h2>
+
+    <p>Are you sure you want to delete:</p>
+
+    <h3>{{ student.name }}</h3>
+
+    <form method="post">
+        {% csrf_token %}
+
+        <button type="submit"
+                style="background:red; color:white; padding:10px 20px; border:none; border-radius:6px;">
+            Yes, Delete
+        </button>
+
+        <a href="{% url 'student_list' %}"
+           style="margin-left:10px; padding:10px 20px; background:gray; color:white; text-decoration:none; border-radius:6px;">
+            Cancel
+        </a>
+
+    </form>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,376 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+body{background:#f0f2f5;}
+.wrap{max-width:1500px;margin:24px auto;padding:0 16px 40px;}
+.hdr{background:linear-gradient(135deg,#1e3a5f,#185a9d);color:#fff;border-radius:12px;padding:20px 24px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+.hdr h2{margin:0;font-size:18pt;}
+.kpi-row{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px;}
+.kpi{background:#fff;border-radius:10px;padding:16px 20px;flex:1;min-width:140px;box-shadow:0 2px 8px rgba(0,0,0,.07);border-left:4px solid;}
+.kpi.blue{border-color:#185a9d;}.kpi.green{border-color:#22c55e;}.kpi.orange{border-color:#f59e0b;}.kpi.red{border-color:#ef4444;}.kpi.purple{border-color:#8b5cf6;}
+.kpi .n{font-size:22pt;font-weight:700;color:#1e3a5f;}.kpi .l{font-size:9pt;color:#888;text-transform:uppercase;}
+.tab-nav{display:flex;gap:4px;border-bottom:2px solid #dee2e6;margin-bottom:18px;}
+.tab-btn{padding:9px 20px;border:none;background:none;cursor:pointer;font-size:10.5pt;color:#555;border-bottom:3px solid transparent;margin-bottom:-2px;border-radius:6px 6px 0 0;}
+.tab-btn:hover{background:#f0f2f5;color:#185a9d;}
+.tab-btn.active{color:#185a9d;border-bottom-color:#185a9d;font-weight:700;background:#fff;}
+.tab-panel{display:none;}.tab-panel.active{display:block;}
+.card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:20px;margin-bottom:20px;}
+.toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
+.btn{padding:8px 16px;border:none;border-radius:6px;cursor:pointer;font-size:10pt;text-decoration:none;display:inline-block;white-space:nowrap;}
+.btn-primary{background:#185a9d;color:#fff;}.btn-primary:hover{background:#15487d;}
+.btn-success{background:#22863a;color:#fff;}.btn-success:hover{background:#1a6b2e;}
+.btn-danger{background:#dc3545;color:#fff;}.btn-danger:hover{background:#b02a37;}
+.btn-warning{background:#e6a817;color:#fff;}.btn-warning:hover{background:#c9930f;}
+.btn-secondary{background:#6c757d;color:#fff;}.btn-secondary:hover{background:#5a6268;}
+.btn-sm{padding:4px 10px;font-size:9pt;}
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:10pt;}
+th{background:#1e3a5f;color:#fff;padding:11px 10px;white-space:nowrap;text-align:center;}
+td{padding:9px 10px;border-bottom:1px solid #e9ecef;text-align:center;vertical-align:middle;}
+tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
+.badge{border-radius:10px;padding:3px 10px;font-size:8.5pt;font-weight:700;}
+.b-available{background:#d4edda;color:#155724;border:1px solid #c3e6cb;}
+.b-assigned{background:#cce5ff;color:#004085;border:1px solid #b8daff;}
+.b-maintenance{background:#fff3cd;color:#856404;border:1px solid #ffc107;}
+.b-retired{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb;}
+.b-low{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb;}
+.b-ok{background:#d4edda;color:#155724;border:1px solid #c3e6cb;}
+.modal-bd{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;}
+.modal-bd.open{display:flex;}
+.modal-box{background:#fff;border-radius:12px;padding:24px;width:100%;max-width:520px;box-shadow:0 8px 30px rgba(0,0,0,.25);max-height:90vh;overflow-y:auto;}
+.modal-box h4{margin:0 0 14px;color:#1e3a5f;}
+.form-row{margin-bottom:12px;}
+.form-row label{display:block;font-size:9pt;color:#555;font-weight:600;margin-bottom:4px;}
+.form-row input,.form-row select,.form-row textarea{width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;box-sizing:border-box;}
+.form-row textarea{min-height:70px;resize:vertical;}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;}
+.alert{padding:10px 16px;border-radius:8px;margin-bottom:12px;font-weight:600;}
+.alert-success{background:#d4edda;color:#155724;border:1px solid #c3e6cb;}
+.alert-error{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb;}
+.alert-warning{background:#fff3cd;color:#856404;border:1px solid #ffc107;}
+</style>
+
+<div class="wrap">
+
+<div class="hdr">
+  <div>
+    <h2>🏷️ Asset Management</h2>
+    <div style="opacity:.8;font-size:9.5pt;margin-top:4px;">Track, assign and maintain school assets</div>
+  </div>
+  <button class="btn btn-success" onclick="openModal('addAssetModal')">+ Add Asset</button>
+</div>
+
+{% for message in messages %}
+<div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'warning' %}alert-warning{% else %}alert-success{% endif %}">{{ message }}</div>
+{% endfor %}
+
+<!-- KPIs -->
+<div class="kpi-row">
+  <div class="kpi blue"><div class="n">{{ total_assets }}</div><div class="l">Total Assets</div></div>
+  <div class="kpi green"><div class="n">{{ available_count }}</div><div class="l">Available</div></div>
+  <div class="kpi orange"><div class="n">{{ assigned_count }}</div><div class="l">Assigned</div></div>
+  <div class="kpi red"><div class="n">{{ maintenance_count }}</div><div class="l">Under Maintenance</div></div>
+  <div class="kpi purple"><div class="n">KES {{ total_value|floatformat:0 }}</div><div class="l">Total Value</div></div>
+</div>
+
+<!-- Tabs -->
+<div class="tab-nav">
+  <button class="tab-btn active" onclick="showTab('assets',this)">📋 All Assets</button>
+  <button class="tab-btn" onclick="showTab('assignments',this)">👤 Assignments</button>
+  <button class="tab-btn" onclick="showTab('maintenance',this)">🔧 Maintenance</button>
+</div>
+
+<!-- TAB: All Assets -->
+<div id="tab-assets" class="tab-panel active">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#1e3a5f;">Asset Register</strong>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <input type="text" id="assetSearch" placeholder="Search assets…"
+             oninput="filterTable('assetTable',this.value)"
+             style="padding:7px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;">
+    </div>
+  </div>
+  <div class="tbl-wrap">
+  <table id="assetTable">
+    <thead><tr>
+      <th>#</th><th>Asset ID</th><th>Name</th><th>Category</th>
+      <th>Serial No.</th><th>Location</th><th>Purchase Cost</th>
+      <th>Current Value</th><th>Status</th><th>Actions</th>
+    </tr></thead>
+    <tbody>
+    {% for a in assets %}
+    <tr>
+      <td>{{ forloop.counter }}</td>
+      <td><strong>{{ a.asset_id }}</strong></td>
+      <td style="text-align:left;">{{ a.name }}</td>
+      <td>{{ a.get_category_display }}</td>
+      <td>{{ a.serial_number|default:"—" }}</td>
+      <td>{{ a.location|default:"—" }}</td>
+      <td>KES {{ a.purchase_cost|floatformat:0 }}</td>
+      <td>KES {{ a.current_value|floatformat:0 }}</td>
+      <td>
+        {% if a.status == "available" %}<span class="badge b-available">Available</span>
+        {% elif a.status == "assigned" %}<span class="badge b-assigned">Assigned</span>
+        {% elif a.status == "under_maintenance" %}<span class="badge b-maintenance">Maintenance</span>
+        {% else %}<span class="badge b-retired">Retired</span>{% endif %}
+      </td>
+      <td>
+        {% if a.status == "available" %}
+          <button class="btn btn-primary btn-sm" onclick="openAssign({{ a.id }},'{{ a.name|escapejs }}')">Assign</button>
+        {% elif a.status == "assigned" %}
+          <form method="post" action="{% url 'return_asset' a.id %}" style="display:inline;">
+            {% csrf_token %}
+            <button class="btn btn-warning btn-sm">Return</button>
+          </form>
+        {% endif %}
+        <button class="btn btn-secondary btn-sm" onclick="openEdit({{ a.id }},'{{ a.asset_id|escapejs }}','{{ a.name|escapejs }}','{{ a.category }}','{{ a.serial_number|default:''|escapejs }}','{{ a.location|default:''|escapejs }}','{{ a.purchase_cost }}','{{ a.current_value }}','{{ a.status }}')">Edit</button>
+        <form method="post" action="{% url 'delete_asset' a.id %}" style="display:inline;"
+              onsubmit="return confirm('Delete {{ a.name }}?')">
+          {% csrf_token %}
+          <button class="btn btn-danger btn-sm">Del</button>
+        </form>
+        <button class="btn btn-warning btn-sm" onclick="openMaintenance({{ a.id }},'{{ a.name|escapejs }}')">🔧</button>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="10" style="padding:30px;color:#888;">No assets found. Add your first asset above.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+
+<!-- TAB: Assignments -->
+<div id="tab-assignments" class="tab-panel">
+<div class="card">
+  <strong style="color:#1e3a5f;">Active Assignments</strong>
+  <div class="tbl-wrap" style="margin-top:12px;">
+  <table>
+    <thead><tr>
+      <th>#</th><th>Asset</th><th>Assigned To</th><th>Date Assigned</th>
+      <th>Expected Return</th><th>Status</th>
+    </tr></thead>
+    <tbody>
+    {% for asgn in assignments %}
+    <tr>
+      <td>{{ forloop.counter }}</td>
+      <td><strong>{{ asgn.asset.name }}</strong><br><small style="color:#888;">{{ asgn.asset.asset_id }}</small></td>
+      <td>{{ asgn.assigned_to_name }}</td>
+      <td>{{ asgn.date_assigned }}</td>
+      <td>{{ asgn.expected_return_date|default:"—" }}</td>
+      <td>
+        {% if asgn.is_overdue %}
+          <span class="badge b-low">⚠ Overdue</span>
+        {% elif asgn.is_active %}
+          <span class="badge b-assigned">Active</span>
+        {% else %}
+          <span class="badge b-available">Returned {{ asgn.returned_date }}</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6" style="padding:24px;color:#888;">No assignments yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+
+<!-- TAB: Maintenance -->
+<div id="tab-maintenance" class="tab-panel">
+<div class="card">
+  <strong style="color:#1e3a5f;">Maintenance Schedule</strong>
+  <div class="tbl-wrap" style="margin-top:12px;">
+  <table>
+    <thead><tr>
+      <th>#</th><th>Asset</th><th>Type</th><th>Scheduled</th>
+      <th>Technician</th><th>Cost</th><th>Status</th><th>Action</th>
+    </tr></thead>
+    <tbody>
+    {% for m in maintenance_records %}
+    <tr>
+      <td>{{ forloop.counter }}</td>
+      <td>{{ m.asset.name }}</td>
+      <td>{{ m.maintenance_type }}</td>
+      <td>{{ m.scheduled_date }}</td>
+      <td>{{ m.technician|default:"—" }}</td>
+      <td>KES {{ m.cost|floatformat:0 }}</td>
+      <td>
+        {% if m.status == "completed" %}<span class="badge b-available">Completed</span>
+        {% elif m.status == "overdue" %}<span class="badge b-low">Overdue</span>
+        {% elif m.status == "in_progress" %}<span class="badge b-assigned">In Progress</span>
+        {% else %}<span class="badge b-maintenance">Scheduled</span>{% endif %}
+      </td>
+      <td>
+        {% if m.status != "completed" %}
+        <form method="post" action="{% url 'complete_maintenance' m.id %}" style="display:inline;">
+          {% csrf_token %}
+          <button class="btn btn-success btn-sm">✔ Done</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="8" style="padding:24px;color:#888;">No maintenance records yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+
+<a href="{% url 'school_admin_dashboard' %}" class="btn btn-secondary">← Dashboard</a>
+
+</div>
+
+<!-- ── Add Asset Modal ── -->
+<div class="modal-bd" id="addAssetModal">
+<div class="modal-box">
+  <h4>➕ Add New Asset</h4>
+  <form method="post" action="{% url 'add_asset' %}">
+    {% csrf_token %}
+    <div class="form-row"><label>Asset ID / Tag *</label><input name="asset_id" required placeholder="e.g. LAP-001"></div>
+    <div class="form-row"><label>Name *</label><input name="name" required placeholder="e.g. Dell Laptop"></div>
+    <div class="form-row"><label>Category *</label>
+      <select name="category" required>
+        <option value="laptop">Laptop</option><option value="desktop">Desktop Computer</option>
+        <option value="projector">Projector</option><option value="vehicle">Vehicle</option>
+        <option value="furniture">Furniture</option><option value="lab_equipment">Lab Equipment</option>
+        <option value="kitchen">Kitchen Equipment</option><option value="sports">Sports Equipment</option>
+        <option value="printer">Printer / Scanner</option><option value="phone">Phone / Tablet</option>
+        <option value="other">Other</option>
+      </select>
+    </div>
+    <div class="form-row"><label>Serial Number</label><input name="serial_number"></div>
+    <div class="form-row"><label>Location</label><input name="location" placeholder="e.g. Lab 1, Office"></div>
+    <div class="form-row"><label>Purchase Date</label><input name="purchase_date" type="date"></div>
+    <div class="form-row"><label>Purchase Cost (KES)</label><input name="purchase_cost" type="number" step="0.01" value="0"></div>
+    <div class="form-row"><label>Current Value (KES)</label><input name="current_value" type="number" step="0.01" value="0"></div>
+    <div class="form-row"><label>Description</label><textarea name="description"></textarea></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('addAssetModal')">Cancel</button>
+      <button type="submit" class="btn btn-success">Save Asset</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<!-- ── Edit Asset Modal ── -->
+<div class="modal-bd" id="editAssetModal">
+<div class="modal-box">
+  <h4>✏️ Edit Asset</h4>
+  <form method="post" id="editAssetForm">
+    {% csrf_token %}
+    <div class="form-row"><label>Asset ID</label><input name="asset_id" id="e_asset_id" required></div>
+    <div class="form-row"><label>Name</label><input name="name" id="e_name" required></div>
+    <div class="form-row"><label>Category</label>
+      <select name="category" id="e_category">
+        <option value="laptop">Laptop</option><option value="desktop">Desktop</option>
+        <option value="projector">Projector</option><option value="vehicle">Vehicle</option>
+        <option value="furniture">Furniture</option><option value="lab_equipment">Lab Equipment</option>
+        <option value="kitchen">Kitchen Equipment</option><option value="sports">Sports</option>
+        <option value="printer">Printer/Scanner</option><option value="phone">Phone/Tablet</option>
+        <option value="other">Other</option>
+      </select>
+    </div>
+    <div class="form-row"><label>Serial Number</label><input name="serial_number" id="e_serial"></div>
+    <div class="form-row"><label>Location</label><input name="location" id="e_location"></div>
+    <div class="form-row"><label>Purchase Cost</label><input name="purchase_cost" id="e_cost" type="number" step="0.01"></div>
+    <div class="form-row"><label>Current Value</label><input name="current_value" id="e_value" type="number" step="0.01"></div>
+    <div class="form-row"><label>Status</label>
+      <select name="status" id="e_status">
+        <option value="available">Available</option><option value="assigned">Assigned</option>
+        <option value="under_maintenance">Under Maintenance</option><option value="retired">Retired</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('editAssetModal')">Cancel</button>
+      <button type="submit" class="btn btn-primary">Update</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<!-- ── Assign Asset Modal ── -->
+<div class="modal-bd" id="assignModal">
+<div class="modal-box">
+  <h4>👤 Assign Asset</h4>
+  <p id="assignAssetName" style="color:#185a9d;font-weight:700;margin-bottom:12px;"></p>
+  <form method="post" id="assignForm">
+    {% csrf_token %}
+    <div class="form-row"><label>Assign To (Name) *</label><input name="assigned_to_name" required></div>
+    <div class="form-row"><label>Date Assigned *</label><input name="date_assigned" type="date" required></div>
+    <div class="form-row"><label>Expected Return Date</label><input name="expected_return_date" type="date"></div>
+    <div class="form-row"><label>Notes</label><textarea name="notes"></textarea></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('assignModal')">Cancel</button>
+      <button type="submit" class="btn btn-primary">Assign</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<!-- ── Add Maintenance Modal ── -->
+<div class="modal-bd" id="maintenanceModal">
+<div class="modal-box">
+  <h4>🔧 Schedule Maintenance</h4>
+  <p id="maintAssetName" style="color:#185a9d;font-weight:700;margin-bottom:12px;"></p>
+  <form method="post" id="maintenanceForm">
+    {% csrf_token %}
+    <div class="form-row"><label>Maintenance Type *</label><input name="maintenance_type" required placeholder="e.g. Servicing, Repair"></div>
+    <div class="form-row"><label>Scheduled Date *</label><input name="scheduled_date" type="date" required></div>
+    <div class="form-row"><label>Technician</label><input name="technician" placeholder="Technician name / company"></div>
+    <div class="form-row"><label>Estimated Cost (KES)</label><input name="cost" type="number" step="0.01" value="0"></div>
+    <div class="form-row"><label>Notes</label><textarea name="notes"></textarea></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('maintenanceModal')">Cancel</button>
+      <button type="submit" class="btn btn-warning">Schedule</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<script>
+function showTab(name,btn){
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+}
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.modal-bd').forEach(m=>{
+  m.addEventListener('click',function(e){if(e.target===this)this.classList.remove('open');});
+});
+function openAssign(pk,name){
+  document.getElementById('assignAssetName').textContent='Asset: '+name;
+  document.getElementById('assignForm').action='/assets/'+pk+'/assign/';
+  openModal('assignModal');
+}
+function openEdit(pk,aid,name,cat,serial,loc,cost,val,status){
+  document.getElementById('e_asset_id').value=aid;
+  document.getElementById('e_name').value=name;
+  document.getElementById('e_category').value=cat;
+  document.getElementById('e_serial').value=serial;
+  document.getElementById('e_location').value=loc;
+  document.getElementById('e_cost').value=cost;
+  document.getElementById('e_value').value=val;
+  document.getElementById('e_status').value=status;
+  document.getElementById('editAssetForm').action='/assets/'+pk+'/edit/';
+  openModal('editAssetModal');
+}
+function openMaintenance(pk,name){
+  document.getElementById('maintAssetName').textContent='Asset: '+name;
+  document.getElementById('maintenanceForm').action='/assets/'+pk+'/maintenance/add/';
+  openModal('maintenanceModal');
+}
+function filterTable(tableId,q){
+  const rows=document.querySelectorAll('#'+tableId+' tbody tr');
+  q=q.toLowerCase();
+  rows.forEach(r=>{r.style.display=r.textContent.toLowerCase().includes(q)?'':'none';});
+}
+</script>
+{% endblock %}

@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block content %}
+
+<h3 class="mb-3 text-primary">👩‍🎓 Students Overview</h3>
+
+<!-- FILTER -->
+<form method="get" class="filter-box">
+
+    <label>Filter by School:</label>
+
+    <select name="school" onchange="this.form.submit()">
+
+        <option value="">All Schools</option>
+
+        {% for school in schools %}
+            <option value="{{ school.id }}"
+                {% if selected_school|stringformat:"s" == school.id|stringformat:"s" %}selected{% endif %}>
+                {{ school.name }}
+            </option>
+        {% endfor %}
+
+    </select>
+
+</form>
+
+<!-- TABLE CARD -->
+<div class="section-card">
+
+    <h5>📌 Students Performance</h5>
+
+    <div class="table-responsive excel-wrapper">
+
+        <table class="excel-table">
+
+            <thead>
+                <tr>
+                    <th>Student</th>
+                    <th>School</th>
+                    <th>Class</th>
+                    <th>Term</th>   <!-- ✅ NEW COLUMN -->
+                    <th>Fees Paid</th>
+                    <th>Balance</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for student in students %}
+
+                <tr>
+
+                    <td class="bold">{{ student.name }}</td>
+
+                    <td>{{ student.school.name }}</td>
+
+                    <td>{{ student.student_class.name }}</td>
+
+                    <!-- ================= TERM ================= -->
+                    <td>
+                        {% if student.term %}
+                            {{ student.term }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td class="money">
+                        KES {{ student.fee_paid|default:0 }}
+                    </td>
+
+                    <td class="money due">
+                        KES {{ student.balance|default:0 }}
+                    </td>
+
+                </tr>
+
+                {% empty %}
+
+                <tr>
+                    <td colspan="6" class="empty">
+                        No students found
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+<!-- BACK BUTTON -->
+<div style="text-align:center; margin-top:25px;">
+    <a href="{% url 'school_admin_dashboard' %}" class="back-btn">
+        ← Back to Dashboard
+    </a>
+</div>
+
+<!-- ================= EXCEL STYLE CSS ================= -->
+<style>
+
+/* FILTER */
+.filter-box{
+    margin-bottom:15px;
+    text-align:center;
+}
+
+.filter-box select{
+    padding:6px;
+    border-radius:6px;
+    border:1px solid #ccc;
+}
+
+/* CARD */
+.section-card{
+    background:white;
+    padding:15px;
+    border-radius:12px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.06);
+}
+
+/* TABLE WRAPPER */
+.excel-wrapper{
+    max-height:500px;
+    overflow:auto;
+}
+
+/* TABLE */
+.excel-table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:13px;
+    min-width:700px;
+}
+
+/* HEADER */
+.excel-table thead th{
+    position:sticky;
+    top:0;
+    background:#1f4e79;
+    color:white;
+    padding:10px;
+    border:1px solid #ccc;
+}
+
+/* CELLS */
+.excel-table td{
+    border:1px solid #d0d0d0;
+    padding:8px;
+}
+
+/* ROW STYLE */
+.excel-table tbody tr:nth-child(even){
+    background:#f8fbff;
+}
+
+.excel-table tbody tr:hover{
+    background:#e8f1ff;
+}
+
+/* TEXT */
+.bold{
+    font-weight:bold;
+}
+
+.money{
+    text-align:right;
+    font-family:monospace;
+}
+
+.due{
+    color:#b30000;
+    font-weight:bold;
+}
+
+/* EMPTY */
+.empty{
+    text-align:center;
+    padding:15px;
+    color:#777;
+}
+
+/* BACK BUTTON */
+.back-btn{
+    background:#374151;
+    color:white;
+    padding:10px 20px;
+    border-radius:6px;
+    text-decoration:none;
+    font-weight:bold;
+    display:inline-block;
+}
+
+.back-btn:hover{
+    background:#1f2937;
+}
+
+</style>
+
+{% endblock %}

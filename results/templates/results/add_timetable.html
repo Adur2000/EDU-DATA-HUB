@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+.container-box{
+    max-width:700px;
+    margin:auto;
+    background:white;
+    padding:25px;
+    border-radius:12px;
+    box-shadow:0 4px 12px rgba(0,0,0,0.1);
+}
+
+h2{
+    text-align:center;
+    margin-bottom:20px;
+    color:#1e3c72;
+}
+
+button{
+    background:#1e3c72;
+    color:white;
+    padding:10px;
+    width:100%;
+    border:none;
+    border-radius:8px;
+    font-weight:bold;
+}
+
+button:hover{
+    background:#16305a;
+}
+</style>
+
+<div class="container-box">
+
+    <h2>📅 Add Timetable</h2>
+
+    <!-- POPUP MESSAGES -->
+    {% if messages %}
+        {% for message in messages %}
+            <script>
+                alert("{{ message }}");
+            </script>
+        {% endfor %}
+    {% endif %}
+
+    <form method="POST">
+        {% csrf_token %}
+
+        {{ form.as_p }}
+
+        <button type="submit">Save Timetable</button>
+    </form>
+
+</div>
+
+{% endblock %}

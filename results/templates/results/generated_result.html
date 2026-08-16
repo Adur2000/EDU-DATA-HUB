@@ -1,0 +1,29 @@
+<h2>📊 Student Results</h2>
+
+<table border="1" style="width:80%; margin:auto; text-align:center; border-collapse:collapse;">
+    <thead>
+        <tr>
+            <th>Student</th>
+            <th>Total</th>
+            <th>Average</th>
+            <th>Grade</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for student in results %}
+        <tr>
+            <td>{{ student.NAMES_OF_THE_LEA }}</td>
+            <td>{{ student.sum }}</td>
+            <td>{{ student.mean|floatformat:2 }}</td>
+            <td>{{ student.Grade }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<h3 style="text-align:center; margin-top:20px;">Subjects Uploaded</h3>
+<ul style="width:50%; margin:auto; text-align:left;">
+    {% for subject in subjects %}
+        <li>{{ subject }}</li>
+    {% endfor %}
+</ul>

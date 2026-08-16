@@ -1,0 +1,1086 @@
+{% extends "base.html" %}
+{% block content %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+/* ════════════════════════════════════════════════════
+   BASE — shared desktop styles
+════════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+    background: #f1f5f9;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-text-size-adjust: 100%;
+}
+
+.analytics-container {
+    max-width: 1400px;
+    margin: 16px auto;
+    background: white;
+    border-radius: 14px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+    overflow: hidden;
+}
+
+/* ── TABS ── */
+.tab-header { display: flex; background: #0f172a; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tab-btn {
+    flex: 1; min-width: 90px; padding: 15px 8px; border: none; cursor: pointer;
+    color: #94a3b8; background: transparent; font-size: 13px;
+    font-weight: 700; letter-spacing: .2px; transition: background .2s, color .2s;
+    white-space: nowrap;
+}
+.tab-btn:hover { background: #1e293b; color: #fff; }
+.tab-btn.active { background: #38bdf8; color: #0f172a; }
+.tab-content { display: none; padding: 20px; }
+.tab-content.active { display: block; }
+
+/* ── SECTION TITLE ── */
+.section-title {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+    margin: 28px 0 12px; font-weight: 700; font-size: 15px; color: #1e293b; line-height: 1.3;
+}
+.section-title:first-child { margin-top: 0; }
+.section-title::before {
+    content: ''; flex-shrink: 0; display: block; width: 4px; height: 20px;
+    background: #38bdf8; border-radius: 2px;
+}
+
+/* ── CARD GRID ── */
+.card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.card {
+    background: #f8fafc; padding: 16px; border-radius: 10px;
+    border: 1px solid #e2e8f0; overflow: hidden;
+}
+.card h4 { margin: 0 0 12px; font-size: 14px; font-weight: 700; color: #1e293b; }
+
+/* ── KPI STRIP ── */
+.kpi-strip { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+.kpi-box {
+    flex: 1; min-width: 110px; background: #f8fafc; border: 1px solid #e2e8f0;
+    border-radius: 10px; padding: 14px 16px;
+}
+.kpi-box .kpi-val { font-size: 26px; font-weight: 800; color: #0f172a; line-height: 1; }
+.kpi-box .kpi-label { font-size: 11px; font-weight: 600; color: #64748b; margin-top: 4px; text-transform: uppercase; letter-spacing: .5px; }
+.kpi-box.green .kpi-val { color: #15803d; }
+.kpi-box.red   .kpi-val { color: #dc2626; }
+.kpi-box.blue  .kpi-val { color: #1d4ed8; }
+
+/* ── SUBJECT ACCORDION ── */
+.subject-accordion { border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
+.subject-accordion-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 16px; background: #f1f5f9; cursor: pointer; user-select: none;
+    font-weight: 700; font-size: 14px; color: #1e293b; border: none; width: 100%; text-align: left;
+    gap: 8px;
+}
+.subject-accordion-header:hover { background: #e2e8f0; }
+.subject-accordion-header .arrow { flex-shrink: 0; transition: transform .2s; font-size: 12px; }
+.subject-accordion-header.open .arrow { transform: rotate(180deg); }
+.subject-accordion-body { display: none; padding: 14px; background: white; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.subject-accordion-body.open { display: block; }
+
+/* ── RANKING ── */
+.rank-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rank-half h5 { font-size: 12px; font-weight: 700; margin: 0 0 8px; padding: 4px 10px; border-radius: 6px; display: inline-block; }
+.rank-half.top    h5 { background: #dcfce7; color: #15803d; }
+.rank-half.bottom h5 { background: #fee2e2; color: #dc2626; }
+
+/* ── GENDER ── */
+.gender-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 10px; }
+.gender-card { border-radius: 8px; border: 1px solid #e2e8f0; overflow: hidden; }
+.gender-card-header { padding: 8px 14px; font-weight: 700; font-size: 13px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; }
+.gender-male   .gender-card-header { background: #dbeafe; color: #1d4ed8; }
+.gender-female .gender-card-header { background: #fce7f3; color: #be185d; }
+.gender-card-body { padding: 10px; }
+
+/* ── TABLES ── */
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.analytics-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 420px; }
+.analytics-table th { background: #1e293b; color: #e2e8f0; padding: 9px 10px; text-align: left; font-weight: 600; font-size: 11px; letter-spacing: .3px; white-space: nowrap; }
+.analytics-table td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; color: #334155; vertical-align: middle; }
+.analytics-table tr:last-child td { border-bottom: none; }
+.analytics-table tr:hover td { background: #f8fafc; }
+.analytics-table .empty-row td { color: #94a3b8; font-style: italic; text-align: center; }
+
+/* ── LEVEL BADGES ── */
+.level-badge { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.lvl-EE1 { background: #bbf7d0; color: #14532d; }
+.lvl-EE2 { background: #dcfce7; color: #15803d; }
+.lvl-ME1 { background: #bfdbfe; color: #1e40af; }
+.lvl-ME2 { background: #dbeafe; color: #1d4ed8; }
+.lvl-AE1 { background: #fef3c7; color: #92400e; }
+.lvl-AE2 { background: #fde68a; color: #78350f; }
+.lvl-BE1 { background: #fee2e2; color: #991b1b; }
+.lvl-BE2 { background: #fecaca; color: #7f1d1d; }
+.lvl-- { background: #f1f5f9; color: #64748b; }
+
+/* ── ATT PILL ── */
+.att-pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; min-width: 52px; text-align: center; white-space: nowrap; }
+.att-high { background: #dcfce7; color: #15803d; }
+.att-mid  { background: #fef3c7; color: #92400e; }
+.att-low  { background: #fee2e2; color: #dc2626; }
+
+/* ── CHANGE ── */
+.change-up   { color: #15803d; font-weight: 700; }
+.change-down { color: #dc2626; font-weight: 700; }
+.change-flat { color: #64748b; }
+
+/* ── RANK CIRCLE ── */
+.rank-circle { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #e2e8f0; font-size: 11px; font-weight: 700; color: #475569; flex-shrink: 0; }
+.rank-circle.gold   { background: #fef08a; color: #854d0e; }
+.rank-circle.silver { background: #e2e8f0; color: #334155; }
+.rank-circle.bronze { background: #fed7aa; color: #7c2d12; }
+
+/* ── EXAM LABEL ── */
+.exam-label { display: inline-block; background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; padding: 3px 10px; border-radius: 99px; font-size: 11px; font-weight: 600; margin-left: 6px; }
+
+/* ── COMPARE TOGGLE ── */
+.compare-toggle { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+.compare-toggle a { padding: 8px 18px; border-radius: 6px; font-size: 13px; font-weight: 600; text-decoration: none; border: 1.5px solid #e2e8f0; color: #475569; background: white; transition: all .15s; }
+.compare-toggle a.active-compare { background: #0f172a; color: white; border-color: #0f172a; }
+
+/* ── FILTER FORM ── */
+.filter-form {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;
+    padding: 14px 16px; background: #f8fafc; border: 1px solid #e2e8f0;
+    border-radius: 10px; margin-bottom: 20px;
+}
+.filter-form label { display: block; font-size: 11px; font-weight: 700; color: #475569; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .4px; }
+.filter-form select, .filter-form input[type=text] {
+    width: 100%; padding: 9px 12px; border-radius: 6px; border: 1.5px solid #e2e8f0;
+    font-size: 14px; background: white; color: #1e293b; appearance: auto;
+    -webkit-appearance: auto;
+}
+.filter-form select:focus, .filter-form input:focus { outline: none; border-color: #38bdf8; }
+.filter-form > div { flex: 1; min-width: 160px; }
+.filter-btn {
+    padding: 10px 22px; background: #0f172a; color: white; border: none;
+    border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    width: 100%;
+}
+.filter-btn:hover { background: #1e293b; }
+.filter-btn.secondary { background: white; color: #475569; border: 1.5px solid #e2e8f0; }
+.filter-btn.secondary:hover { background: #f1f5f9; }
+
+/* ── PROGRESS BAR ── */
+.prog-bar-wrap { background: #e2e8f0; border-radius: 99px; height: 8px; min-width: 60px; }
+.prog-bar { height: 8px; border-radius: 99px; }
+
+/* ── STUDENT PROFILE CARD ── */
+.student-profile-card {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+    color: white; border-radius: 12px; padding: 20px; margin-bottom: 18px;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+}
+.student-profile-card .avatar { font-size: 38px; line-height: 1; flex-shrink: 0; }
+.student-profile-card .info { flex: 1; min-width: 160px; }
+.student-profile-card .name { font-size: 18px; font-weight: 800; line-height: 1.2; }
+.student-profile-card .meta { font-size: 12px; color: #94a3b8; margin-top: 5px; line-height: 1.6; }
+.student-profile-card .kpis { display: flex; gap: 18px; flex-wrap: wrap; text-align: center; }
+.student-profile-card .kpis .v { font-size: 20px; font-weight: 800; display: block; }
+.student-profile-card .kpis .k { font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: .4px; }
+
+.no-data-msg { text-align: center; color: #94a3b8; font-size: 14px; padding: 32px 16px; }
+
+/* ════════════════════════════════════════════════════
+   MOBILE — up to 640px (phones)
+════════════════════════════════════════════════════ */
+@media (max-width: 640px) {
+
+    /* Container: flush edge-to-edge */
+    .analytics-container { margin: 0; border-radius: 0; box-shadow: none; }
+
+    /* Tabs: icon + small text, scrollable */
+    .tab-btn { font-size: 11px; padding: 12px 6px; min-width: 80px; }
+
+    /* Tab content: tighter padding */
+    .tab-content { padding: 14px 12px; }
+
+    /* Section titles: smaller */
+    .section-title { font-size: 14px; margin: 22px 0 10px; }
+
+    /* Cards: full width, tighter padding */
+    .card-grid { grid-template-columns: 1fr; gap: 12px; }
+    .card { padding: 14px 12px; }
+    .card h4 { font-size: 13px; }
+
+    /* KPI boxes: 2-column grid */
+    .kpi-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .kpi-box { min-width: unset; padding: 12px 14px; }
+    .kpi-box .kpi-val { font-size: 22px; }
+
+    /* Tables: always scroll */
+    .analytics-table { font-size: 12px; min-width: 380px; }
+    .analytics-table th { padding: 8px 8px; font-size: 10px; }
+    .analytics-table td { padding: 7px 8px; }
+
+    /* Rank grid: single column */
+    .rank-grid { grid-template-columns: 1fr; }
+
+    /* Gender grid: single column */
+    .gender-grid { grid-template-columns: 1fr; }
+
+    /* Accordion: tighter */
+    .subject-accordion-header { font-size: 13px; padding: 11px 14px; }
+    .subject-accordion-body { padding: 10px; }
+
+    /* Filter form: full-width fields */
+    .filter-form { padding: 12px; gap: 10px; }
+    .filter-form > div { flex: 1 1 100%; min-width: unset; }
+    .filter-form select, .filter-form input[type=text] { font-size: 15px; padding: 10px 12px; }
+    .filter-btn { font-size: 14px; padding: 11px; }
+
+    /* Compare toggle: full-width buttons */
+    .compare-toggle { flex-direction: row; }
+    .compare-toggle a { flex: 1; text-align: center; padding: 10px 6px; font-size: 13px; }
+
+    /* Student profile card: stack vertically */
+    .student-profile-card { flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; }
+    .student-profile-card .kpis { width: 100%; justify-content: space-between; gap: 10px; }
+    .student-profile-card .kpis .v { font-size: 18px; }
+    .student-profile-card .name { font-size: 17px; }
+    .student-profile-card .meta { font-size: 12px; }
+
+    /* Exam label: smaller on mobile */
+    .exam-label { font-size: 10px; padding: 2px 8px; margin-left: 4px; }
+
+    /* No data messages */
+    .no-data-msg { font-size: 13px; padding: 24px 12px; }
+
+    /* Charts: don't overflow */
+    canvas { max-width: 100%; }
+
+    /* Subject picker row in students tab */
+    #subjectPicker { width: 100%; margin-top: 8px; font-size: 15px; }
+}
+
+/* ════════════════════════════════════════════════════
+   SMALL TABLET — 641px – 900px
+════════════════════════════════════════════════════ */
+@media (min-width: 641px) and (max-width: 900px) {
+
+    .analytics-container { margin: 12px; border-radius: 10px; }
+    .tab-content { padding: 18px 16px; }
+    .card-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .rank-grid { grid-template-columns: 1fr; }
+    .gender-grid { grid-template-columns: 1fr; }
+    .filter-form > div { flex: 1 1 45%; }
+    .filter-btn { width: auto; }
+
+    .student-profile-card { flex-wrap: wrap; }
+    .student-profile-card .kpis { margin-left: 0; margin-top: 8px; }
+}
+</style>
+
+<div class="analytics-container">
+
+<!-- ═══════════ TABS ═══════════ -->
+<div class="tab-header">
+    <button class="tab-btn active" onclick="openTab(event,'results')">📊 Results</button>
+    <button class="tab-btn" onclick="openTab(event,'attendance')">📅 Attendance</button>
+    <button class="tab-btn" onclick="openTab(event,'students')">🎓 Students</button>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     RESULTS TAB
+════════════════════════════════════════════════════════ -->
+<div id="results" class="tab-content active">
+
+    <div class="card-grid">
+        <div class="card"><h4>📊 Avg Score by Gender</h4><canvas id="genderChart"></canvas></div>
+        <div class="card"><h4>🏫 Avg Score by Class</h4><canvas id="classChart"></canvas></div>
+        <div class="card"><h4>📚 Avg Score by Subject</h4><canvas id="subjectChart"></canvas></div>
+    </div>
+
+    <div class="compare-toggle" style="margin-top:28px;">
+        <a href="?compare=exam" class="{% if compare == 'exam' or not compare %}active-compare{% endif %}">Per Exam</a>
+        <a href="?compare=term" class="{% if compare == 'term' %}active-compare{% endif %}">Per Term</a>
+    </div>
+
+    <!-- SECTION 1 — BY GENDER -->
+    <div class="section-title">Subject Analytics by Gender {% if latest_exam_name %}<span class="exam-label">{{ latest_exam_name }}</span>{% endif %}</div>
+    {% if subject_gender_rankings %}
+        {% for subj_name, gender_data in subject_gender_rankings.items %}
+        <div class="subject-accordion">
+            <button class="subject-accordion-header" onclick="toggleAccordion(this)"><span>📚 {{ subj_name }}</span><span class="arrow">▼</span></button>
+            <div class="subject-accordion-body">
+                <div class="gender-grid">
+                    {% for gender, gdata in gender_data.items %}
+                    <div class="gender-card {% if gender == 'Male' %}gender-male{% else %}gender-female{% endif %}">
+                        <div class="gender-card-header">
+                            <span>{% if gender == 'Male' %}♂{% else %}♀{% endif %} {{ gender }}</span>
+                            <span style="font-size:12px;font-weight:400;">Avg: {{ gdata.avg }} | {{ gdata.count }} students</span>
+                        </div>
+                        <div class="gender-card-body">
+                            <div class="rank-half top" style="margin-bottom:10px;">
+                                <h5>🏆 Top 3</h5>
+                                <table class="analytics-table"><thead><tr><th>#</th><th>Student</th><th>Class</th><th>Score</th><th>Level</th></tr></thead><tbody>
+                                {% for s in gdata.top3 %}<tr><td><span class="rank-circle {% if forloop.counter == 1 %}gold{% elif forloop.counter == 2 %}silver{% else %}bronze{% endif %}">{{ forloop.counter }}</span></td><td>{{ s.student }}</td><td>{{ s.class }}</td><td><strong>{{ s.average }}</strong></td><td><span class="level-badge lvl-{{ s.level }}">{{ s.level }}</span></td></tr>
+                                {% empty %}<tr class="empty-row"><td colspan="5">No data</td></tr>{% endfor %}
+                                </tbody></table>
+                            </div>
+                            <div class="rank-half bottom">
+                                <h5>⚠️ Bottom 3</h5>
+                                <table class="analytics-table"><thead><tr><th>#</th><th>Student</th><th>Class</th><th>Score</th><th>Level</th></tr></thead><tbody>
+                                {% for s in gdata.bottom3 %}<tr><td><span class="rank-circle">{{ forloop.counter }}</span></td><td>{{ s.student }}</td><td>{{ s.class }}</td><td><strong>{{ s.average }}</strong></td><td><span class="level-badge lvl-{{ s.level }}">{{ s.level }}</span></td></tr>
+                                {% empty %}<tr class="empty-row"><td colspan="5">No data</td></tr>{% endfor %}
+                                </tbody></table>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}<div class="no-data-msg">No gender analytics data available yet.</div>{% endif %}
+
+    <!-- SECTION 2 — BY CLASS -->
+    <div class="section-title">Subject Analytics by Class {% if latest_exam_name %}<span class="exam-label">{{ latest_exam_name }}</span>{% endif %}</div>
+    {% if subject_class_rankings %}
+        {% for subj_name, class_data in subject_class_rankings.items %}
+        <div class="subject-accordion">
+            <button class="subject-accordion-header" onclick="toggleAccordion(this)"><span>📚 {{ subj_name }}</span><span class="arrow">▼</span></button>
+            <div class="subject-accordion-body">
+                {% for class_name, cdata in class_data.items %}
+                <div style="margin-bottom:18px;">
+                    <div style="font-weight:700;font-size:13px;color:#475569;margin-bottom:8px;display:flex;align-items:center;gap:8px;">
+                        🏫 {{ class_name }}
+                        <span style="font-size:11px;background:#f1f5f9;padding:2px 10px;border-radius:99px;">Class Avg: {{ cdata.class_avg }} | {{ cdata.count }} students</span>
+                    </div>
+                    <div class="rank-grid">
+                        <div class="rank-half top"><h5>🏆 Top 3</h5>
+                            <table class="analytics-table"><thead><tr><th>#</th><th>Student</th><th>Score</th><th>Level</th></tr></thead><tbody>
+                            {% for s in cdata.top3 %}<tr><td><span class="rank-circle {% if forloop.counter == 1 %}gold{% elif forloop.counter == 2 %}silver{% else %}bronze{% endif %}">{{ forloop.counter }}</span></td><td>{{ s.student }}</td><td><strong>{{ s.average }}</strong></td><td><span class="level-badge lvl-{{ s.level }}">{{ s.level }}</span></td></tr>
+                            {% empty %}<tr class="empty-row"><td colspan="4">No data</td></tr>{% endfor %}
+                            </tbody></table>
+                        </div>
+                        <div class="rank-half bottom"><h5>⚠️ Bottom 3</h5>
+                            <table class="analytics-table"><thead><tr><th>#</th><th>Student</th><th>Score</th><th>Level</th></tr></thead><tbody>
+                            {% for s in cdata.bottom3 %}<tr><td><span class="rank-circle">{{ forloop.counter }}</span></td><td>{{ s.student }}</td><td><strong>{{ s.average }}</strong></td><td><span class="level-badge lvl-{{ s.level }}">{{ s.level }}</span></td></tr>
+                            {% empty %}<tr class="empty-row"><td colspan="4">No data</td></tr>{% endfor %}
+                            </tbody></table>
+                        </div>
+                    </div>
+                </div>
+                {% if not forloop.last %}<hr style="border:none;border-top:1px solid #f1f5f9;margin:0 0 14px;">{% endif %}
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}<div class="no-data-msg">No class analytics data available yet.</div>{% endif %}
+
+    <!-- SECTION 3 — TOP & BOTTOM PER SUBJECT -->
+    <div class="section-title">Top &amp; Bottom Students per Subject {% if latest_exam_name %}<span class="exam-label">{{ latest_exam_name }}</span>{% endif %}</div>
+    {% if subject_rankings %}
+        {% for subj_name, data in subject_rankings.items %}
+        <div class="subject-accordion">
+            <button class="subject-accordion-header" onclick="toggleAccordion(this)"><span>📚 {{ subj_name }}</span><span class="arrow">▼</span></button>
+            <div class="subject-accordion-body">
+                <div class="rank-grid">
+                    <div class="rank-half top"><h5>🏆 Top 3 Students</h5>
+                        <table class="analytics-table"><thead><tr><th>#</th><th>Student</th><th>Class</th><th>Score</th><th>Level</th></tr></thead><tbody>
+                        {% for s in data.top3 %}<tr><td><span class="rank-circle {% if forloop.counter == 1 %}gold{% elif forloop.counter == 2 %}silver{% else %}bronze{% endif %}">{{ forloop.counter }}</span></td><td>{{ s.student }}</td><td>{{ s.class }}</td><td><strong>{{ s.average }}</strong></td><td><span class="level-badge lvl-{{ s.level }}">{{ s.level }}</span></td></tr>
+                        {% empty %}<tr class="empty-row"><td colspan="5">No data</td></tr>{% endfor %}
+                        </tbody></table>
+                    </div>
+                    <div class="rank-half bottom"><h5>⚠️ Bottom 3 Students</h5>
+                        <table class="analytics-table"><thead><tr><th>#</th><th>Student</th><th>Class</th><th>Score</th><th>Level</th></tr></thead><tbody>
+                        {% for s in data.bottom3 %}<tr><td><span class="rank-circle">{{ forloop.counter }}</span></td><td>{{ s.student }}</td><td>{{ s.class }}</td><td><strong>{{ s.average }}</strong></td><td><span class="level-badge lvl-{{ s.level }}">{{ s.level }}</span></td></tr>
+                        {% empty %}<tr class="empty-row"><td colspan="5">No data</td></tr>{% endfor %}
+                        </tbody></table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}<div class="no-data-msg">No subject ranking data available yet.</div>{% endif %}
+
+    <!-- SECTION 4 — IMPROVEMENT -->
+    <div class="section-title">Most Improved &amp; Most Dropped Students</div>
+    <div class="card-grid">
+        <div class="card"><h4>📈 Most Improved Students</h4>
+            <table class="analytics-table"><thead><tr><th>#</th><th>Student</th><th>Class</th><th>Prev Pts</th><th>Curr Pts</th><th>Change</th><th>Level</th></tr></thead><tbody>
+            {% for s in most_improved_students %}<tr>
+                <td><span class="rank-circle {% if forloop.counter == 1 %}gold{% elif forloop.counter == 2 %}silver{% elif forloop.counter == 3 %}bronze{% endif %}">{{ s.rank }}</span></td>
+                <td><strong>{{ s.student.name }}</strong></td><td>{{ s.class }}</td><td>{{ s.previous }}</td><td>{{ s.current }}</td>
+                <td><span class="change-up">▲ +{{ s.change }}</span></td>
+                <td><span class="level-badge lvl-{{ s.level }}">{{ s.level }}</span></td>
+            </tr>{% empty %}<tr class="empty-row"><td colspan="7">Need at least 2 exams/terms.</td></tr>{% endfor %}
+            </tbody></table>
+        </div>
+        <div class="card"><h4>📉 Most Dropped Students</h4>
+            <table class="analytics-table"><thead><tr><th>#</th><th>Student</th><th>Class</th><th>Prev Pts</th><th>Curr Pts</th><th>Change</th><th>Level</th></tr></thead><tbody>
+            {% for s in most_dropped_students %}<tr>
+                <td><span class="rank-circle">{{ s.rank }}</span></td>
+                <td><strong>{{ s.student.name }}</strong></td><td>{{ s.class }}</td><td>{{ s.previous }}</td><td>{{ s.current }}</td>
+                <td><span class="change-down">▼ {{ s.change }}</span></td>
+                <td><span class="level-badge lvl-{{ s.level }}">{{ s.level }}</span></td>
+            </tr>{% empty %}<tr class="empty-row"><td colspan="7">Need at least 2 exams/terms.</td></tr>{% endfor %}
+            </tbody></table>
+        </div>
+    </div>
+
+    <!-- SECTION 5 — SUBJECT CHANGE -->
+    <div class="section-title">Subject Change / Deviation</div>
+    <div class="card" style="overflow-x:auto;">
+        <table class="analytics-table" style="min-width:680px;">
+            <thead><tr><th>#</th><th>Subject</th><th>Teacher</th><th>Previous Mean</th><th>Current Avg</th><th>Change</th><th>Level</th></tr></thead>
+            <tbody>
+            {% for s in subject_changes %}<tr>
+                <td><span class="rank-circle {% if forloop.counter == 1 %}gold{% elif forloop.counter == 2 %}silver{% elif forloop.counter == 3 %}bronze{% endif %}">{{ s.rank }}</span></td>
+                <td><strong>{{ s.subject }}</strong></td>
+                <td style="color:#64748b;font-size:12px;">{{ s.teacher }}</td>
+                <td>{{ s.previous }}</td><td><strong>{{ s.current }}</strong></td>
+                <td>{% if s.change > 0 %}<span class="change-up">▲ +{{ s.change }}</span>{% elif s.change < 0 %}<span class="change-down">▼ {{ s.change }}</span>{% else %}<span class="change-flat">— 0.00</span>{% endif %}</td>
+                <td><span class="level-badge lvl-{{ s.level }}">{{ s.level }}</span></td>
+            </tr>{% empty %}<tr class="empty-row"><td colspan="7">Need at least 2 exams/terms.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</div><!-- /results tab -->
+
+
+<!-- ═══════════════════════════════════════════════════════
+     ATTENDANCE TAB
+════════════════════════════════════════════════════════ -->
+<div id="attendance" class="tab-content">
+
+    <!-- FILTER BAR -->
+    <form method="GET" id="attForm">
+        <input type="hidden" name="compare" value="{{ compare }}">
+        <div class="filter-form">
+            <div>
+                <label>Filter by Class</label>
+                <select name="att_class" onchange="document.getElementById('attForm').submit()">
+                    <option value="">All Classes</option>
+                    {% for cls in classes_qs %}
+                    <option value="{{ cls.name }}" {% if att_class_filter == cls.name %}selected{% endif %}>{{ cls.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label>Filter by Student</label>
+                <select name="att_student" onchange="document.getElementById('attForm').submit()">
+                    <option value="">— School-wide view —</option>
+                    {% for stu in students %}
+                    <option value="{{ stu.id }}" {% if att_student_id == stu.id|stringformat:"s" %}selected{% endif %}>
+                        {{ stu.name }}{% if stu.student_class %} ({{ stu.student_class.name }}){% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% if att_student_id or att_class_filter %}
+            <div style="display:flex;align-items:flex-end;">
+                <a href="?compare={{ compare }}" class="filter-btn secondary">✕ Clear filters</a>
+            </div>
+            {% endif %}
+        </div>
+    </form>
+
+    <!-- ════════════ SCHOOL-WIDE VIEW ════════════ -->
+    {% if not att_student_id %}
+
+    <!-- DAILY SUMMARY -->
+    <div class="section-title">Daily Attendance Summary{% if att_class_filter %} — {{ att_class_filter }}{% endif %}</div>
+    <div class="card" style="overflow-x:auto;margin-bottom:22px;">
+        <table class="analytics-table" style="min-width:580px;">
+            <thead>
+                <tr><th>Date</th><th>Class</th><th>Present</th><th>Absent</th><th>Total</th><th>Attendance %</th><th>Bar</th></tr>
+            </thead>
+            <tbody>
+            {% for row in daily_att %}
+            <tr>
+                <td>{{ row.date }}</td>
+                <td><strong>{{ row.class_name }}</strong></td>
+                <td style="color:#15803d;font-weight:600;">{{ row.present }}</td>
+                <td style="color:#dc2626;font-weight:600;">{{ row.absent }}</td>
+                <td>{{ row.total }}</td>
+                <td>
+                    <span class="att-pill {% if row.pct >= 80 %}att-high{% elif row.pct >= 60 %}att-mid{% else %}att-low{% endif %}">
+                        {{ row.pct }}%
+                    </span>
+                </td>
+                <td style="min-width:100px;">
+                    <div class="prog-bar-wrap">
+                        <div class="prog-bar" style="width:{{ row.pct }}%;background:{% if row.pct >= 80 %}#22c55e{% elif row.pct >= 60 %}#f59e0b{% else %}#ef4444{% endif %};"></div>
+                    </div>
+                </td>
+            </tr>
+            {% empty %}
+            <tr class="empty-row"><td colspan="7">No attendance records found.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <p style="font-size:11px;color:#94a3b8;margin:10px 0 0;text-align:right;">Showing up to last 90 records.</p>
+    </div>
+
+    <!-- WEEKLY SUMMARY -->
+    <div class="section-title">Weekly Attendance Summary{% if att_class_filter %} — {{ att_class_filter }}{% endif %}</div>
+    <div class="card" style="overflow-x:auto;margin-bottom:22px;">
+        <table class="analytics-table" style="min-width:580px;">
+            <thead>
+                <tr><th>Week Starting</th><th>Class</th><th>Present Days</th><th>Absent Days</th><th>Total</th><th>Attendance %</th><th>Bar</th></tr>
+            </thead>
+            <tbody>
+            {% for row in weekly_att %}
+            <tr>
+                <td>{{ row.week_start|date:"D, d M Y" }}</td>
+                <td><strong>{{ row.class_name }}</strong></td>
+                <td style="color:#15803d;font-weight:600;">{{ row.present }}</td>
+                <td style="color:#dc2626;font-weight:600;">{{ row.absent }}</td>
+                <td>{{ row.total }}</td>
+                <td>
+                    <span class="att-pill {% if row.pct >= 80 %}att-high{% elif row.pct >= 60 %}att-mid{% else %}att-low{% endif %}">
+                        {{ row.pct }}%
+                    </span>
+                </td>
+                <td style="min-width:100px;">
+                    <div class="prog-bar-wrap">
+                        <div class="prog-bar" style="width:{{ row.pct }}%;background:{% if row.pct >= 80 %}#22c55e{% elif row.pct >= 60 %}#f59e0b{% else %}#ef4444{% endif %};"></div>
+                    </div>
+                </td>
+            </tr>
+            {% empty %}
+            <tr class="empty-row"><td colspan="7">No attendance records found.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <p style="font-size:11px;color:#94a3b8;margin:10px 0 0;text-align:right;">Showing up to last 60 weekly rows.</p>
+    </div>
+
+    <!-- CORRELATION: ATTENDANCE vs RESULTS -->
+    <div class="section-title">Attendance vs Exam Results — Correlation</div>
+    <div class="card-grid" style="margin-bottom:22px;">
+        <div class="card" style="grid-column:span 2;">
+            <h4>📡 Scatter: Attendance % vs Avg Score (all students with data)</h4>
+            <canvas id="corrScatterChart" style="max-height:360px;"></canvas>
+            <p style="font-size:11px;color:#94a3b8;margin-top:8px;">Each dot = one student. Hover to see name. A trend toward the upper-right means higher attendance → higher scores.</p>
+        </div>
+    </div>
+    <div class="card" style="overflow-x:auto;margin-bottom:22px;">
+        <h4>Correlation Table — All Students</h4>
+        <table class="analytics-table" style="min-width:500px;">
+            <thead><tr><th>Student</th><th>Class</th><th>Attendance %</th><th>Avg Score</th><th>Level</th></tr></thead>
+            <tbody>
+            {% for d in correlation_data %}
+            <tr>
+                <td><strong>{{ d.student }}</strong></td>
+                <td>{{ d.class }}</td>
+                <td>
+                    <span class="att-pill {% if d.att_pct >= 80 %}att-high{% elif d.att_pct >= 60 %}att-mid{% else %}att-low{% endif %}">{{ d.att_pct }}%</span>
+                </td>
+                <td>{{ d.avg_score }}</td>
+                <td><span class="level-badge lvl-{{ d.avg_score|floatformat:0|add:"0" }}">
+                    {% if d.avg_score >= 90 %}EE1{% elif d.avg_score >= 75 %}EE2{% elif d.avg_score >= 58 %}ME1{% elif d.avg_score >= 41 %}ME2{% elif d.avg_score >= 31 %}AE1{% elif d.avg_score >= 21 %}AE2{% elif d.avg_score >= 11 %}BE1{% else %}BE2{% endif %}
+                </span></td>
+            </tr>
+            {% empty %}
+            <tr class="empty-row"><td colspan="5">No students have both attendance and result data.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% else %}
+    <!-- ════════════ STUDENT-SPECIFIC ATTENDANCE VIEW ════════════ -->
+
+    {% if att_student_summary %}
+    <!-- Profile strip -->
+    <div class="student-profile-card" style="margin-bottom:22px;">
+        <div class="avatar">🎓</div>
+        <div>
+            <div class="name">{{ att_student_summary.name }}</div>
+            <div class="meta">
+                Class: {{ att_student_summary.class }}
+                {% if att_student_summary.joined %} &nbsp;|&nbsp; Joined: {{ att_student_summary.joined|date:"d M Y" }}{% endif %}
+            </div>
+        </div>
+        <div class="kpis">
+            <div class="kv"><div class="v" style="color:#22c55e;">{{ att_student_summary.present }}</div><div class="k">Present</div></div>
+            <div class="kv"><div class="v" style="color:#ef4444;">{{ att_student_summary.absent }}</div><div class="k">Absent</div></div>
+            <div class="kv"><div class="v">{{ att_student_summary.total }}</div><div class="k">Total Days</div></div>
+            <div class="kv">
+                <div class="v" style="color:{% if att_student_summary.pct >= 80 %}#22c55e{% elif att_student_summary.pct >= 60 %}#f59e0b{% else %}#ef4444{% endif %};">{{ att_student_summary.pct }}%</div>
+                <div class="k">Attendance Rate</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Monthly attendance chart -->
+    <div class="section-title">Monthly Attendance — Since Joining</div>
+    <div class="card" style="margin-bottom:22px;">
+        <h4>📅 Monthly Present / Absent Days</h4>
+        <canvas id="attMonthlyChart" style="max-height:300px;"></canvas>
+    </div>
+
+    <!-- Attendance % over months + overlay with exam avg -->
+    <div class="section-title">Attendance Rate &amp; Exam Performance — Correlation</div>
+    <div class="card-grid" style="margin-bottom:22px;">
+        <div class="card">
+            <h4>📈 Attendance % by Month</h4>
+            <canvas id="attPctChart" style="max-height:260px;"></canvas>
+        </div>
+        <div class="card">
+            <h4>📊 Avg Score per Exam</h4>
+            <canvas id="attExamScoreChart" style="max-height:260px;"></canvas>
+            <p style="font-size:11px;color:#94a3b8;margin-top:8px;">Compare the two charts — dips in attendance often precede dips in results.</p>
+        </div>
+    </div>
+
+    <!-- Exam corr table -->
+    {% if att_student_exam_corr %}
+    <div class="card" style="overflow-x:auto;margin-bottom:22px;">
+        <h4>Per-Exam: Avg Score &amp; Total Points</h4>
+        <table class="analytics-table">
+            <thead><tr><th>Exam</th><th>Avg Score</th><th>Total Points</th><th>Level</th></tr></thead>
+            <tbody>
+            {% for ex in att_student_exam_corr %}
+            <tr>
+                <td>{{ ex.exam }}</td>
+                <td><strong>{{ ex.avg_score }}</strong></td>
+                <td>{{ ex.total_points }}</td>
+                <td><span class="level-badge lvl-{% if ex.avg_score >= 90 %}EE1{% elif ex.avg_score >= 75 %}EE2{% elif ex.avg_score >= 58 %}ME1{% elif ex.avg_score >= 41 %}ME2{% elif ex.avg_score >= 31 %}AE1{% elif ex.avg_score >= 21 %}AE2{% elif ex.avg_score >= 11 %}BE1{% else %}BE2{% endif %}">
+                    {% if ex.avg_score >= 90 %}EE1{% elif ex.avg_score >= 75 %}EE2{% elif ex.avg_score >= 58 %}ME1{% elif ex.avg_score >= 41 %}ME2{% elif ex.avg_score >= 31 %}AE1{% elif ex.avg_score >= 21 %}AE2{% elif ex.avg_score >= 11 %}BE1{% else %}BE2{% endif %}
+                </span></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="no-data-msg">No attendance records found for this student.</div>
+    {% endif %}
+    {% endif %}
+
+</div><!-- /attendance tab -->
+
+
+<!-- ═══════════════════════════════════════════════════════
+     STUDENTS TAB
+════════════════════════════════════════════════════════ -->
+<div id="students" class="tab-content">
+
+    <!-- FILTER BAR -->
+    <form method="GET" id="stuForm">
+        <input type="hidden" name="compare" value="{{ compare }}">
+        <div class="filter-form">
+            <div>
+                <label>Select Student</label>
+                <select name="student" onchange="document.getElementById('stuForm').submit()">
+                    <option value="">— Choose a student —</option>
+                    {% for stu in students %}
+                    <option value="{{ stu.id }}" {% if selected_student == stu.id|stringformat:"s" %}selected{% endif %}>
+                        {{ stu.name }}{% if stu.student_class %} ({{ stu.student_class.name }}){% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% if student_summary %}
+            <div>
+                <label>Filter by Exam</label>
+                <select name="student_exam" onchange="document.getElementById('stuForm').submit()">
+                    <option value="">All Exams</option>
+                    {% for ex in student_exams %}
+                    <option value="{{ ex.exam_id }}" {% if selected_exam == ex.exam_id|stringformat:"s" %}selected{% endif %}>
+                        {{ ex.exam__name }}{% if ex.exam__term__name %} — {{ ex.exam__term__name }}{% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label>Filter by Subject</label>
+                <select name="student_subject" onchange="document.getElementById('stuForm').submit()">
+                    <option value="">All Subjects</option>
+                    {% for subj in student_subjects_list %}
+                    <option value="{{ subj }}" {% if selected_subject_filter == subj %}selected{% endif %}>{{ subj }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% if selected_exam or selected_subject_filter %}
+            <div style="display:flex;align-items:flex-end;">
+                <a href="?student={{ selected_student }}&compare={{ compare }}" class="filter-btn secondary">✕ Clear filters</a>
+            </div>
+            {% endif %}
+            {% endif %}
+        </div>
+    </form>
+
+    {% if not student_summary %}
+    <div class="no-data-msg" style="padding:60px;">
+        <div style="font-size:48px;margin-bottom:12px;">🎓</div>
+        <div style="font-size:16px;font-weight:700;color:#475569;margin-bottom:6px;">Select a student to begin</div>
+        <div style="font-size:13px;">Choose a student from the dropdown above to see their full academic profile and progress.</div>
+    </div>
+    {% else %}
+
+    <!-- STUDENT PROFILE -->
+    {% with total_pts=student_exam_trend_json %}
+    <div class="student-profile-card">
+        <div class="avatar">🎓</div>
+        <div>
+            <div class="name">{{ student_summary.name }}</div>
+            <div class="meta">
+                Adm: {{ student_summary.student_id }}
+                {% if student_summary.student_class %} &nbsp;|&nbsp; Class: {{ student_summary.student_class.name }}{% endif %}
+                {% if student_summary.gender %} &nbsp;|&nbsp; {{ student_summary.gender }}{% endif %}
+                {% if student_summary.date_joined %} &nbsp;|&nbsp; Joined: {{ student_summary.date_joined|date:"d M Y" }}{% endif %}
+            </div>
+        </div>
+        <div class="kpis">
+            <div class="kv">
+                <div class="v">{{ student_exams|length }}</div>
+                <div class="k">Exams Taken</div>
+            </div>
+            <div class="kv">
+                <div class="v">{{ student_subjects_list|length }}</div>
+                <div class="k">Subjects</div>
+            </div>
+        </div>
+    </div>
+    {% endwith %}
+
+    <!-- ROW 1: CHARTS -->
+    <!-- LINE CHART: Performance trend (total points per exam) -->
+    <div class="section-title">Performance Trend — Total Points Across All Exams</div>
+    <div class="card" style="margin-bottom:22px;">
+        <h4>📈 Total Points per Exam (all subjects combined)</h4>
+        <canvas id="trendLineChart" style="max-height:300px;"></canvas>
+        <p style="font-size:11px;color:#94a3b8;margin-top:8px;">Total points = sum of performance-level points (BE2=1 → EE1=8) for every subject result in that exam. A rising line means overall improvement.</p>
+    </div>
+
+    <!-- BAR CHART: Subject performance across exams -->
+    <div class="section-title">Subject Performance — Scores Across Exams</div>
+    <div class="card" style="margin-bottom:22px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <h4 style="margin:0;">📊 Bar Chart — Select a subject to compare across exams</h4>
+            <select id="subjectPicker" onchange="renderSubjectChart()" style="padding:7px 12px;border-radius:6px;border:1.5px solid #e2e8f0;font-size:13px;">
+                <option value="">— Pick a subject —</option>
+                {% for subj in student_subjects_list %}<option value="{{ subj }}">{{ subj }}</option>{% endfor %}
+            </select>
+        </div>
+        <canvas id="subjectBarChart" style="max-height:300px;"></canvas>
+        <p id="subjectBarMsg" style="text-align:center;color:#94a3b8;font-size:13px;padding:20px 0;">Select a subject above to see scores across every exam.</p>
+    </div>
+
+    <!-- RESULTS TABLE -->
+    <div class="section-title">
+        Results Table
+        {% if selected_exam %}<span class="exam-label">{{ selected_exam }}</span>{% endif %}
+        {% if selected_subject_filter %}<span class="exam-label" style="background:#f0fdf4;border-color:#bbf7d0;color:#15803d;">{{ selected_subject_filter }}</span>{% endif %}
+    </div>
+    <div class="card" style="overflow-x:auto;margin-bottom:22px;">
+        <table class="analytics-table">
+            <thead>
+                <tr><th>Subject</th><th>Exam</th><th>Term</th><th>Marks</th><th>Level</th></tr>
+            </thead>
+            <tbody>
+            {% for r in student_results %}
+            <tr>
+                <td><strong>{{ r.subject.name }}</strong></td>
+                <td>{{ r.exam.name }}</td>
+                <td>{{ r.exam.term.name|default:"—" }}</td>
+                <td>
+                    <span style="font-weight:700;">{{ r.marks }}</span>
+                    <div class="prog-bar-wrap" style="margin-top:4px;">
+                        <div class="prog-bar" style="width:{{ r.marks }}%;background:#3b82f6;"></div>
+                    </div>
+                </td>
+                <td>
+                    <span class="level-badge lvl-{% if r.marks >= 90 %}EE1{% elif r.marks >= 75 %}EE2{% elif r.marks >= 58 %}ME1{% elif r.marks >= 41 %}ME2{% elif r.marks >= 31 %}AE1{% elif r.marks >= 21 %}AE2{% elif r.marks >= 11 %}BE1{% else %}BE2{% endif %}">
+                        {% if r.marks >= 90 %}EE1{% elif r.marks >= 75 %}EE2{% elif r.marks >= 58 %}ME1{% elif r.marks >= 41 %}ME2{% elif r.marks >= 31 %}AE1{% elif r.marks >= 21 %}AE2{% elif r.marks >= 11 %}BE1{% else %}BE2{% endif %}
+                    </span>
+                </td>
+            </tr>
+            {% empty %}
+            <tr class="empty-row"><td colspan="5">No results found for the selected filters.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- SUBJECT PROGRESS TABLE: per subject, all exams -->
+    <div class="section-title">Subject Progress Since Joining — All Exams</div>
+    {# Declare data BEFORE the accordion inline-scripts that consume it #}
+    <script>var subjectProgressData = {{ student_subject_progress_json|safe }};</script>
+    {% for subj in student_subjects_list %}
+    <div class="subject-accordion">
+        <button class="subject-accordion-header" onclick="toggleAccordion(this)">
+            <span>📚 {{ subj }}</span><span class="arrow">▼</span>
+        </button>
+        <div class="subject-accordion-body">
+            <table class="analytics-table">
+                <thead><tr><th>Exam</th><th>Score</th><th>Level</th><th>Progress Bar</th></tr></thead>
+                <tbody id="subj-progress-{{ forloop.counter }}"></tbody>
+            </table>
+        </div>
+    </div>
+    <script>
+    (function(){
+        var data = subjectProgressData["{{ subj }}"] || [];
+        var tbody = document.getElementById("subj-progress-{{ forloop.counter }}");
+        if (!data.length) { tbody.innerHTML = '<tr class="empty-row"><td colspan="4">No data</td></tr>'; return; }
+        data.forEach(function(r){
+            var lvlClass = 'lvl-' + r.level;
+            tbody.innerHTML += '<tr>' +
+                '<td>' + r.exam + '</td>' +
+                '<td><strong>' + r.marks + '</strong></td>' +
+                '<td><span class="level-badge ' + lvlClass + '">' + r.level + '</span></td>' +
+                '<td style="min-width:120px;"><div class="prog-bar-wrap"><div class="prog-bar" style="width:' + r.marks + '%;background:#3b82f6;"></div></div></td>' +
+            '</tr>';
+        });
+    })();
+    </script>
+    {% endfor %}
+
+    {% endif %}
+
+</div><!-- /students tab -->
+
+</div><!-- /analytics-container -->
+
+
+<!-- ═══════════ SCRIPTS ═══════════ -->
+<script>
+// ── Tab switching ──
+function openTab(event, tab) {
+    document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById(tab).classList.add("active");
+    event.currentTarget.classList.add("active");
+}
+
+// ── Accordion ──
+function toggleAccordion(btn) {
+    btn.classList.toggle("open");
+    btn.nextElementSibling.classList.toggle("open");
+}
+
+// ── Chart defaults ──
+Chart.defaults.font.size = 12;
+const baseOpts = {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: { y: { beginAtZero: true, max: 100, ticks: { color: "#64748b" } }, x: { ticks: { color: "#64748b" } } }
+};
+
+// Results tab charts
+new Chart(document.getElementById("genderChart"), {
+    type: "bar",
+    data: {
+        labels: [{% for g in gender_stats %}"{{ g.student__gender|default:'Unknown' }}",{% endfor %}],
+        datasets: [{ data: [{% for g in gender_stats %}{{ g.avg_score|floatformat:1|default:0 }},{% endfor %}], backgroundColor: ["#3b82f6","#ec4899","#8b5cf6"], borderRadius: 6 }]
+    }, options: baseOpts
+});
+new Chart(document.getElementById("classChart"), {
+    type: "bar",
+    data: {
+        labels: [{% for c in class_stats %}"{{ c.student__student_class__name|default:'Unknown' }}",{% endfor %}],
+        datasets: [{ data: [{% for c in class_stats %}{{ c.avg_score|floatformat:1|default:0 }},{% endfor %}], backgroundColor: "#f59e0b", borderRadius: 6 }]
+    }, options: baseOpts
+});
+new Chart(document.getElementById("subjectChart"), {
+    type: "bar",
+    data: {
+        labels: [{% for s in subject_stats %}"{{ s.subject__name }}",{% endfor %}],
+        datasets: [{ data: [{% for s in subject_stats %}{{ s.avg_score|floatformat:1|default:0 }},{% endfor %}], backgroundColor: "#22c55e", borderRadius: 6 }]
+    }, options: baseOpts
+});
+
+// ── ATTENDANCE SCATTER ──
+{% if not att_student_id %}
+var corrData = {{ correlation_json|safe }};
+if (document.getElementById("corrScatterChart")) {
+    new Chart(document.getElementById("corrScatterChart"), {
+        type: "scatter",
+        data: {
+            datasets: [{
+                label: "Students",
+                data: corrData,
+                backgroundColor: "rgba(59,130,246,0.6)",
+                pointRadius: 6, pointHoverRadius: 9
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: ctx => {
+                            var d = corrData[ctx.dataIndex];
+                            return (d ? d.label : "") + " — Att: " + ctx.parsed.x + "% | Score: " + ctx.parsed.y;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { title: { display: true, text: "Attendance %" }, min: 0, max: 100, ticks: { color: "#64748b" } },
+                y: { title: { display: true, text: "Avg Exam Score" }, min: 0, max: 100, ticks: { color: "#64748b" } }
+            }
+        }
+    });
+}
+{% endif %}
+
+// ── STUDENT ATTENDANCE CHARTS ──
+{% if att_student_id and att_student_summary %}
+var attMonthlyData = {{ att_monthly_json|safe }};
+var attMonthLabels = attMonthlyData.map(r => r.month);
+
+if (document.getElementById("attMonthlyChart")) {
+    new Chart(document.getElementById("attMonthlyChart"), {
+        type: "bar",
+        data: {
+            labels: attMonthLabels,
+            datasets: [
+                { label: "Present", data: attMonthlyData.map(r => r.present), backgroundColor: "#22c55e", borderRadius: 4 },
+                { label: "Absent",  data: attMonthlyData.map(r => r.absent),  backgroundColor: "#ef4444", borderRadius: 4 }
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: true, position: "top" } },
+            scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { color: "#64748b" } } }
+        }
+    });
+}
+
+if (document.getElementById("attPctChart")) {
+    new Chart(document.getElementById("attPctChart"), {
+        type: "line",
+        data: {
+            labels: attMonthLabels,
+            datasets: [{
+                label: "Attendance %",
+                data: attMonthlyData.map(r => r.pct),
+                borderColor: "#3b82f6", backgroundColor: "rgba(59,130,246,0.1)",
+                fill: true, tension: 0.4, pointRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { y: { min: 0, max: 100, ticks: { color: "#64748b", callback: v => v + "%" } }, x: { ticks: { color: "#64748b" } } }
+        }
+    });
+}
+
+var attExamCorr = {{ att_exam_corr_json|safe }};
+if (document.getElementById("attExamScoreChart") && attExamCorr.length) {
+    new Chart(document.getElementById("attExamScoreChart"), {
+        type: "bar",
+        data: {
+            labels: attExamCorr.map(r => r.exam),
+            datasets: [{
+                label: "Avg Score",
+                data: attExamCorr.map(r => r.avg_score),
+                backgroundColor: "#f59e0b", borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, max: 100, ticks: { color: "#64748b" } }, x: { ticks: { color: "#64748b" } } }
+        }
+    });
+}
+{% endif %}
+
+// ── STUDENT PROGRESS CHARTS ──
+{% if student_summary %}
+// subjectProgressData declared inline above the accordion loop
+var examTrendData = {{ student_exam_trend_json|safe }};
+
+// Line chart: total points trend
+if (document.getElementById("trendLineChart") && examTrendData.length) {
+    new Chart(document.getElementById("trendLineChart"), {
+        type: "line",
+        data: {
+            labels: examTrendData.map(r => r.exam),
+            datasets: [{
+                label: "Total Points",
+                data: examTrendData.map(r => r.total_points),
+                borderColor: "#6366f1",
+                backgroundColor: "rgba(99,102,241,0.1)",
+                fill: true, tension: 0.4, pointRadius: 6, pointHoverRadius: 9,
+                borderWidth: 2.5
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        afterLabel: ctx => "Avg Score: " + examTrendData[ctx.dataIndex].avg_score
+                    }
+                }
+            },
+            scales: {
+                y: { beginAtZero: true, ticks: { color: "#64748b" } },
+                x: { ticks: { color: "#64748b" } }
+            }
+        }
+    });
+}
+
+// Bar chart: subject scores per exam (dynamic by picker)
+var subjectBarChartInst = null;
+function renderSubjectChart() {
+    var subj = document.getElementById("subjectPicker").value;
+    var msg = document.getElementById("subjectBarMsg");
+    var canvas = document.getElementById("subjectBarChart");
+    if (!subj) { msg.style.display = "block"; canvas.style.display = "none"; return; }
+    var data = subjectProgressData[subj] || [];
+    msg.style.display = data.length ? "none" : "block";
+    canvas.style.display = data.length ? "block" : "none";
+    if (subjectBarChartInst) { subjectBarChartInst.destroy(); }
+    if (!data.length) return;
+    subjectBarChartInst = new Chart(canvas, {
+        type: "bar",
+        data: {
+            labels: data.map(r => r.exam),
+            datasets: [{
+                label: subj,
+                data: data.map(r => r.marks),
+                backgroundColor: data.map(r => {
+                    var m = r.marks;
+                    if (m >= 75) return "#22c55e";
+                    if (m >= 41) return "#3b82f6";
+                    if (m >= 21) return "#f59e0b";
+                    return "#ef4444";
+                }),
+                borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        afterLabel: ctx => "Level: " + data[ctx.dataIndex].level
+                    }
+                }
+            },
+            scales: {
+                y: { beginAtZero: true, max: 100, ticks: { color: "#64748b" } },
+                x: { ticks: { color: "#64748b" } }
+            }
+        }
+    });
+}
+// Auto-select first subject if only one
+var picker = document.getElementById("subjectPicker");
+if (picker && picker.options.length === 2) { picker.selectedIndex = 1; renderSubjectChart(); }
+{% endif %}
+</script>
+
+{% endblock %}

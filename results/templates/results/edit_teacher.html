@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+body {
+    background: linear-gradient(135deg, #ff9966, #ff5e62);
+    min-height: 100vh;
+}
+
+/* WRAPPER */
+.wrapper {
+    max-width: 800px;
+    margin: auto;
+    padding: 30px;
+}
+
+/* CARD */
+.card {
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(12px);
+    padding: 25px;
+    border-radius: 15px;
+    color: white;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+}
+
+/* LABEL */
+label {
+    font-weight: bold;
+    margin-top: 10px;
+    display: block;
+}
+
+/* INPUTS */
+input, select {
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    border: none;
+    margin-top: 5px;
+    margin-bottom: 15px;
+}
+
+/* BUTTON */
+.btn-save {
+    background: #10b981;
+    color: white;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+    width: 100%;
+}
+
+/* HEADER */
+.title {
+    text-align: center;
+    font-size: 22px;
+    font-weight: bold;
+    margin-bottom: 20px;
+}
+
+/* BACK BUTTON */
+.back {
+    display: inline-block;
+    margin-top: 15px;
+    background: #6b7280;
+    color: white;
+    padding: 8px 14px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-size: 13px;
+}
+</style>
+
+<div class="wrapper">
+
+    <div class="card">
+
+        <div class="title">✏️ Edit Teacher</div>
+
+        <form method="post">
+            {% csrf_token %}
+
+            <!-- NAME -->
+            <label>Teacher Name</label>
+            <input type="text" name="full_name"
+                   value="{{ teacher.full_name }}" required>
+
+            <!-- EMAIL -->
+            <label>Email</label>
+            <input type="email" name="email"
+                   value="{{ teacher.email }}" required>
+
+            <!-- PASSWORD (OPTIONAL UPDATE) -->
+            <label>Password (leave blank to keep current)</label>
+            <input type="password" name="password"
+                   placeholder="New password (optional)">
+
+            <!-- CLASS -->
+            <label>Class</label>
+            <select name="class">
+
+                <option value="">-- Select Class --</option>
+
+                {% for c in classes %}
+                    <option value="{{ c.id }}"
+                        {% if teacher.assigned_class and teacher.assigned_class.id == c.id %}
+                            selected
+                        {% endif %}>
+                        {{ c.name }} {% if c.stream %}- {{ c.stream.name }}{% endif %}
+                    </option>
+                {% endfor %}
+
+            </select>
+
+            <!-- SUBJECTS -->
+            <label>Subjects</label>
+            <select name="subjects" multiple>
+
+                {% for s in teacher.subjects.all %}
+                    <option value="{{ s.id }}" selected>
+                        {{ s.name }}
+                    </option>
+                {% endfor %}
+
+                {% for s in subjects %}
+                    {% if s not in teacher.subjects.all %}
+                        <option value="{{ s.id }}">
+                            {{ s.name }}
+                        </option>
+                    {% endif %}
+                {% endfor %}
+
+            </select>
+
+            <!-- SAVE -->
+            <button type="submit" class="btn-save">
+                💾 Save Changes
+            </button>
+
+        </form>
+
+        <!-- BACK -->
+        <a href="{% url 'teacher_list' %}" class="back">
+            ← Back to Teachers
+        </a>
+
+    </div>
+
+</div>
+
+{% endblock %}

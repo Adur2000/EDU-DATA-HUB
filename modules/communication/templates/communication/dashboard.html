@@ -1,0 +1,554 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<style>
+  .comm-container { max-width: 1400px; margin: 0 auto; padding: 18px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px,1fr)); gap:12px; margin-bottom:20px; }
+  .kpi-card { background:#fff; border-radius:10px; padding:14px; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,.07); border-left:4px solid #2575fc; }
+  .kpi-card.danger{border-left-color:#dc3545;} .kpi-card.success{border-left-color:#28a745;} .kpi-card.warning{border-left-color:#ffc107;} .kpi-card.purple{border-left-color:#6f42c1;}
+  .kpi-number{font-size:2rem;font-weight:800;color:#333;line-height:1;} .kpi-label{font-size:.72rem;color:#666;margin-top:4px;}
+  body.dark-mode .kpi-card{background:#2a2a2a;} body.dark-mode .kpi-number{color:#eee;}
+  .tab-nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;border-bottom:2px solid #dee2e6;padding-bottom:6px;}
+  .tab-btn{padding:7px 16px;border:none;background:#e9ecef;border-radius:6px 6px 0 0;cursor:pointer;font-size:.82rem;font-weight:600;color:#495057;transition:.2s;}
+  .tab-btn.active,.tab-btn:hover{background:#2575fc;color:#fff;}
+  .tab-panel{display:none;} .tab-panel.active{display:block;}
+  .section-card{background:#fff;border-radius:10px;padding:18px;box-shadow:0 2px 8px rgba(0,0,0,.06);margin-bottom:16px;}
+  body.dark-mode .section-card{background:#2a2a2a;}
+  .section-title{font-size:1rem;font-weight:700;color:#2575fc;margin-bottom:12px;}
+  .badge{display:inline-block;padding:3px 9px;border-radius:12px;font-size:.72rem;font-weight:600;}
+  .badge-success{background:#d1e7dd;color:#0f5132;} .badge-warning{background:#fff3cd;color:#856404;} .badge-danger{background:#f8d7da;color:#721c24;} .badge-info{background:#cff4fc;color:#055160;} .badge-purple{background:#e2d9f3;color:#4a2b8f;} .badge-secondary{background:#e2e3e5;color:#41464b;}
+  .data-table{width:100%;border-collapse:collapse;font-size:.83rem;}
+  .data-table th{background:#f0f4ff;padding:9px 10px;text-align:left;font-weight:700;border-bottom:2px solid #dee2e6;}
+  .data-table td{padding:8px 10px;border-bottom:1px solid #f0f0f0;vertical-align:middle;}
+  .data-table tr:hover{background:#f8f9ff;}
+  body.dark-mode .data-table th{background:#333;} body.dark-mode .data-table td{border-color:#444;}
+  .btn{padding:7px 16px;border-radius:6px;border:none;cursor:pointer;font-size:.83rem;font-weight:600;}
+  .btn-primary{background:#2575fc;color:#fff;} .btn-danger{background:#dc3545;color:#fff;} .btn-success{background:#28a745;color:#fff;} .btn-warning{background:#ffc107;color:#333;}
+  .btn-sm{padding:4px 10px;font-size:.75rem;}
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;padding:20px;}
+  .modal-overlay.open{display:flex;}
+  .modal-box{background:#fff;border-radius:12px;padding:26px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.18);}
+  body.dark-mode .modal-box{background:#2a2a2a;color:#eee;}
+  .modal-title{font-size:1.1rem;font-weight:700;color:#2575fc;margin-bottom:16px;}
+  .form-group{margin-bottom:12px;}
+  .form-group label{display:block;font-size:.8rem;font-weight:600;color:#555;margin-bottom:4px;}
+  body.dark-mode .form-group label{color:#bbb;}
+  .form-control{width:100%;padding:8px 10px;border:1px solid #ced4da;border-radius:6px;font-size:.85rem;box-sizing:border-box;}
+  body.dark-mode .form-control{background:#333;color:#eee;border-color:#555;}
+  /* conversation cards */
+  .conv-card{display:flex;align-items:center;gap:12px;padding:10px 14px;background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.06);margin-bottom:8px;text-decoration:none;color:inherit;transition:.15s;}
+  .conv-card:hover{background:#f0f4ff;transform:translateX(2px);}
+  body.dark-mode .conv-card{background:#2a2a2a;}
+  .conv-avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#6a11cb,#2575fc);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:1rem;flex-shrink:0;}
+  .conv-info{flex:1;min-width:0;}
+  .conv-title{font-weight:700;font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .conv-preview{font-size:.75rem;color:#888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  /* notification items */
+  .notif-item{padding:10px 14px;border-bottom:1px solid #f0f0f0;display:flex;gap:10px;align-items:flex-start;}
+  .notif-item.unread{background:#f0f6ff;}
+  body.dark-mode .notif-item{border-color:#444;} body.dark-mode .notif-item.unread{background:#1a2a3a;}
+  .notif-icon{font-size:1.2rem;flex-shrink:0;margin-top:2px;}
+  .notif-body{flex:1;min-width:0;}
+  .notif-title{font-weight:700;font-size:.85rem;}
+  .notif-text{font-size:.78rem;color:#666;margin-top:2px;}
+  .notif-time{font-size:.7rem;color:#aaa;margin-top:3px;}
+  /* trigger items */
+  .trigger-row{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #f0f0f0;}
+  .trigger-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+  .trigger-dot.active{background:#28a745;} .trigger-dot.inactive{background:#adb5bd;}
+  @media(max-width:600px){.kpi-grid{grid-template-columns:repeat(2,1fr);} .tab-btn{font-size:.75rem;padding:6px 10px;}}
+</style>
+
+<div class="comm-container">
+  <!-- Header -->
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+    <div>
+      <h2 style="margin:0;font-size:1.4rem;color:#2575fc;">💬 Communication &amp; Alerts</h2>
+      <p style="margin:2px 0 0;font-size:.82rem;color:#888;">Messaging, Notifications, and Smart Alert Triggers</p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-primary btn-sm" onclick="openModal('newDirectModal')">➕ Direct Message</button>
+      <form method="post" action="{% url 'module_communication:conversation_new_direct' %}" style="display:inline;" id="ceoChatForm">
+        {% csrf_token %}<input type="hidden" name="user_id" value="ceo">
+      </form>
+      <button class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="document.getElementById('ceoChatForm').submit()">🎛️ Contact Control Tower</button>
+      <button class="btn btn-sm" style="background:#6f42c1;color:#fff;" onclick="openModal('newGroupModal')">👥 New Group</button>
+      <button class="btn btn-sm" style="background:#fd7e14;color:#fff;" onclick="openModal('broadcastModal')">📢 Broadcast</button>
+      <button class="btn btn-success btn-sm" onclick="openModal('alertSendModal')">🔔 Send Alert</button>
+    </div>
+  </div>
+
+  {% if unread_count %}
+  <div style="background:#cff4fc;border:1px solid #0dcaf0;border-radius:8px;padding:10px 16px;margin-bottom:14px;font-size:.85rem;font-weight:600;color:#055160;">
+    🔔 You have {{ unread_count }} unread notification{{ unread_count|pluralize }}.
+    <form method="post" action="{% url 'module_communication:notifications_mark_all_read' %}" style="display:inline;">
+      {% csrf_token %}<button class="btn btn-sm" style="background:#0dcaf0;color:#055160;margin-left:10px;">Mark all read</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <!-- KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi-card"><div class="kpi-number">{{ my_conversations|length }}</div><div class="kpi-label">My Conversations</div></div>
+    <div class="kpi-card success"><div class="kpi-number">{{ total_messages }}</div><div class="kpi-label">Total Messages</div></div>
+    <div class="kpi-card purple"><div class="kpi-number">{{ active_triggers }}</div><div class="kpi-label">Active Triggers</div></div>
+    <div class="kpi-card warning"><div class="kpi-number">{{ alerts_sent_today }}</div><div class="kpi-label">Alerts Today</div></div>
+    <div class="kpi-card {% if unread_count %}danger{% else %}success{% endif %}"><div class="kpi-number">{{ unread_count }}</div><div class="kpi-label">Unread Notifications</div></div>
+    <div class="kpi-card"><div class="kpi-number">{{ broadcasts }}</div><div class="kpi-label">Broadcasts</div></div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tab-nav">
+    <button class="tab-btn active" onclick="switchTab('tab-messages',this)">💬 Messages</button>
+    <button class="tab-btn" onclick="switchTab('tab-triggers',this)">⚡ Alert Triggers</button>
+    <button class="tab-btn" onclick="switchTab('tab-notifications',this)">🔔 Notifications {% if unread_count %}<span class="badge badge-danger">{{ unread_count }}</span>{% endif %}</button>
+    <button class="tab-btn" onclick="switchTab('tab-logs',this)">📋 Alert Logs</button>
+    <button class="tab-btn" onclick="switchTab('tab-prefs',this)">⚙ Preferences</button>
+  </div>
+
+  <!-- ═══ TAB: MESSAGES ═══ -->
+  <div id="tab-messages" class="tab-panel active">
+    <div style="display:grid;grid-template-columns:320px 1fr;gap:16px;">
+
+      <!-- Conversation list -->
+      <div>
+        <div class="section-card" style="padding:14px;">
+          <div class="section-title">My Conversations</div>
+          {% if my_conversations %}
+            {% for c in my_conversations %}
+            <a href="{% url 'module_communication:conversation_detail' c.pk %}" class="conv-card">
+              <div class="conv-avatar">
+                {% if c.conversation_type == 'broadcast' %}📢{% elif c.conversation_type == 'group' %}👥{% else %}💬{% endif %}
+              </div>
+              <div class="conv-info">
+                <div class="conv-title">{{ c.title|truncatechars:30 }}</div>
+                <div class="conv-preview">
+                  {% with lm=c.last_message %}{% if lm %}{{ lm.sender.get_full_name|default:lm.sender.username }}: {{ lm.content|truncatechars:35 }}{% else %}No messages yet{% endif %}{% endwith %}
+                </div>
+              </div>
+              <span class="badge badge-{% if c.conversation_type == 'broadcast' %}warning{% elif c.conversation_type == 'group' %}purple{% else %}info{% endif %}" style="font-size:.65rem;">{{ c.get_conversation_type_display }}</span>
+            </a>
+            {% endfor %}
+          {% else %}
+            <p style="color:#888;text-align:center;padding:16px 0;font-size:.85rem;">No conversations yet. Start one!</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- All conversations -->
+      <div class="section-card">
+        <div class="section-title">All School Conversations</div>
+        {% if all_conversations %}
+        <div style="overflow-x:auto;">
+          <table class="data-table">
+            <thead><tr><th>Title</th><th>Type</th><th>Members</th><th>Last Message</th><th>Actions</th></tr></thead>
+            <tbody>
+              {% for c in all_conversations %}
+              <tr>
+                <td><strong>{{ c.title|truncatechars:40 }}</strong></td>
+                <td>
+                  <span class="badge badge-{% if c.conversation_type == 'broadcast' %}warning{% elif c.conversation_type == 'group' %}purple{% else %}info{% endif %}">
+                    {{ c.get_conversation_type_display }}
+                  </span>
+                </td>
+                <td>{{ c.member_count }}</td>
+                <td style="font-size:.78rem;color:#888;">
+                  {% with lm=c.last_message %}{% if lm %}{{ lm.created_at|date:"d M H:i" }} — {{ lm.content|truncatechars:30 }}{% else %}—{% endif %}{% endwith %}
+                </td>
+                <td style="white-space:nowrap;">
+                  <a href="{% url 'module_communication:conversation_detail' c.pk %}" class="btn btn-primary btn-sm">Open</a>
+                  <form method="post" action="{% url 'module_communication:conversation_archive' c.pk %}" style="display:inline;" onsubmit="return confirm('Archive this conversation?')">
+                    {% csrf_token %}<button class="btn btn-sm" style="background:#e9ecef;">Archive</button>
+                  </form>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+          <p style="color:#888;text-align:center;padding:20px 0;">No conversations yet.</p>
+        {% endif %}
+      </div>
+
+    </div>
+  </div><!-- /tab-messages -->
+
+  <!-- ═══ TAB: ALERT TRIGGERS ═══ -->
+  <div id="tab-triggers" class="tab-panel">
+    <div class="section-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <div class="section-title" style="margin:0;">⚡ Configured Alert Triggers</div>
+        <button class="btn btn-primary btn-sm" onclick="openModal('addTriggerModal')">➕ Add Trigger</button>
+      </div>
+      {% if triggers %}
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>Name</th><th>Type</th><th>Action</th><th>Template Preview</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+            {% for t in triggers %}
+            <tr>
+              <td><strong>{{ t.trigger_name }}</strong></td>
+              <td><span class="badge badge-info">{{ t.get_trigger_type_display }}</span></td>
+              <td><span class="badge badge-secondary">{{ t.get_action_type_display }}</span></td>
+              <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.78rem;color:#666;">{{ t.message_template|truncatechars:60 }}</td>
+              <td>
+                {% if t.is_active %}<span class="badge badge-success">Active</span>{% else %}<span class="badge badge-secondary">Inactive</span>{% endif %}
+              </td>
+              <td style="white-space:nowrap;">
+                <form method="post" action="{% url 'module_communication:trigger_toggle' t.pk %}" style="display:inline;">{% csrf_token %}<button class="btn btn-sm btn-warning">{% if t.is_active %}Pause{% else %}Activate{% endif %}</button></form>
+                <button class="btn btn-sm btn-primary" onclick="openEditTriggerModal({{ t.pk }},'{{ t.trigger_name|escapejs }}','{{ t.trigger_type }}','{{ t.action_type }}',`{{ t.message_template|escapejs }}`)">Edit</button>
+                <form method="post" action="{% url 'module_communication:trigger_delete' t.pk %}" style="display:inline;" onsubmit="return confirm('Delete this trigger?')">{% csrf_token %}<button class="btn btn-danger btn-sm">Del</button></form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p style="color:#888;text-align:center;padding:20px 0;">No alert triggers configured. Add one to automate notifications.</p>
+      {% endif %}
+    </div>
+
+    <!-- Default trigger suggestions -->
+    <div class="section-card">
+      <div class="section-title">💡 Suggested Triggers (Quick Setup)</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;">
+        {% for name, ttype, action, tmpl in default_triggers %}
+        <div style="padding:12px;background:#f8f9ff;border-radius:8px;border:1px solid #dee2e6;">
+          <div style="font-weight:700;font-size:.85rem;margin-bottom:4px;">{{ name }}</div>
+          <div style="font-size:.75rem;color:#888;margin-bottom:8px;">{{ tmpl|truncatechars:60 }}</div>
+          <form method="post" action="{% url 'module_communication:trigger_add' %}">
+            {% csrf_token %}
+            <input type="hidden" name="trigger_name" value="{{ name }}">
+            <input type="hidden" name="trigger_type" value="{{ ttype }}">
+            <input type="hidden" name="action_type" value="{{ action }}">
+            <input type="hidden" name="message_template" value="{{ tmpl }}">
+            <button type="submit" class="btn btn-primary btn-sm">➕ Add</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div><!-- /tab-triggers -->
+
+  <!-- ═══ TAB: NOTIFICATIONS ═══ -->
+  <div id="tab-notifications" class="tab-panel">
+    <div class="section-card" style="padding:0;overflow:hidden;">
+      <div style="padding:14px 18px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f0f0f0;">
+        <div class="section-title" style="margin:0;">🔔 Notifications</div>
+        {% if unread_count %}
+        <form method="post" action="{% url 'module_communication:notifications_mark_all_read' %}">
+          {% csrf_token %}<button class="btn btn-sm btn-primary">✓ Mark all read</button>
+        </form>
+        {% endif %}
+      </div>
+      {% if notifications %}
+        {% for n in notifications %}
+        <div class="notif-item {% if not n.is_read %}unread{% endif %}">
+          <div class="notif-icon">{% if n.notification_type == 'alert' %}🚨{% elif n.notification_type == 'warning' %}⚠{% elif n.notification_type == 'success' %}✅{% else %}ℹ{% endif %}</div>
+          <div class="notif-body">
+            <div class="notif-title">{{ n.title }}</div>
+            <div class="notif-text">{{ n.body|truncatechars:120 }}</div>
+            <div class="notif-time">{{ n.created_at|date:"d M Y H:i" }}</div>
+          </div>
+          {% if not n.is_read %}
+          <form method="post" action="{% url 'module_communication:notifications_mark_read' %}">
+            {% csrf_token %}<input type="hidden" name="notification_id" value="{{ n.pk }}">
+            <button class="btn btn-sm" style="background:#e9ecef;font-size:.7rem;">✓ Read</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endfor %}
+      {% else %}
+        <p style="color:#888;text-align:center;padding:24px 0;">No notifications yet. 🎉</p>
+      {% endif %}
+    </div>
+  </div><!-- /tab-notifications -->
+
+  <!-- ═══ TAB: ALERT LOGS ═══ -->
+  <div id="tab-logs" class="tab-panel">
+    <div class="section-card">
+      <div class="section-title">📋 Alert Delivery Logs</div>
+      {% if alert_logs %}
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>Title</th><th>Recipient</th><th>Channel</th><th>Status</th><th>Sent</th><th>Trigger</th></tr></thead>
+          <tbody>
+            {% for log in alert_logs %}
+            <tr>
+              <td><strong>{{ log.title|truncatechars:40 }}</strong></td>
+              <td>{{ log.recipient.get_full_name|default:log.recipient_label|default:"Broadcast" }}</td>
+              <td><span class="badge badge-info">{{ log.channel }}</span></td>
+              <td><span class="badge badge-{% if log.status == 'sent' %}success{% elif log.status == 'failed' %}danger{% else %}warning{% endif %}">{{ log.get_status_display }}</span></td>
+              <td style="font-size:.78rem;color:#888;">{{ log.sent_at|date:"d M Y H:i" }}</td>
+              <td style="font-size:.78rem;">{{ log.trigger.trigger_name|default:"Manual" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p style="color:#888;text-align:center;padding:20px 0;">No alerts sent yet.</p>
+      {% endif %}
+    </div>
+  </div><!-- /tab-logs -->
+
+  <!-- ═══ TAB: PREFERENCES ═══ -->
+  <div id="tab-prefs" class="tab-panel">
+    <div class="section-card" style="max-width:520px;">
+      <div class="section-title">⚙ Notification Preferences</div>
+      <form method="post" action="{% url 'module_communication:notification_preferences' %}">
+        {% csrf_token %}
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          {% for label, name, val in pref_fields %}
+          <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:.88rem;font-weight:600;">
+            <input type="checkbox" name="{{ name }}" {% if val %}checked{% endif %} style="width:18px;height:18px;">
+            {{ label }}
+          </label>
+          {% endfor %}
+          <div class="form-group" style="margin-bottom:0;">
+            <label>Notification Delivery</label>
+            <select name="digest_type" class="form-control">
+              <option value="instant" {% if pref and pref.digest_type == 'instant' %}selected{% endif %}>Instant (real-time)</option>
+              <option value="daily" {% if pref and pref.digest_type == 'daily' %}selected{% endif %}>Daily Digest</option>
+              <option value="weekly" {% if pref and pref.digest_type == 'weekly' %}selected{% endif %}>Weekly Summary</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:16px;">
+          <button type="submit" class="btn btn-primary">Save Preferences</button>
+        </div>
+      </form>
+    </div>
+  </div><!-- /tab-prefs -->
+
+</div><!-- /comm-container -->
+
+<!-- ═══ MODALS ═══ -->
+
+<!-- New Direct Message -->
+<div class="modal-overlay" id="newDirectModal">
+  <div class="modal-box">
+    <div class="modal-title">💬 Start Direct Message</div>
+    <form method="post" action="{% url 'module_communication:conversation_new_direct' %}">
+      {% csrf_token %}
+      <div class="form-group">
+        <label>Send to *</label>
+        <select name="user_id" class="form-control" required>
+          <option value="">— Select Recipient —</option>
+          {% if recipients %}
+          <optgroup label="🎛️ Control Tower">
+            {% for r in recipients %}{% if r.group == 'control' %}
+            <option value="{{ r.value }}">{{ r.label }}</option>
+            {% endif %}{% endfor %}
+          </optgroup>
+          <optgroup label="👥 School Users &amp; Staff Accounts">
+            {% for r in recipients %}{% if r.group == 'users' %}
+            <option value="{{ r.value }}">{{ r.label }} ({{ r.role }}) — {{ r.school }}</option>
+            {% endif %}{% endfor %}
+          </optgroup>
+          <optgroup label="🧑‍💼 Staff (no login yet — account created on first chat)">
+            {% for r in recipients %}{% if r.group == 'staff' %}
+            <option value="{{ r.value }}">{{ r.label }} ({{ r.role }}) — {{ r.school }}</option>
+            {% endif %}{% endfor %}
+          </optgroup>
+          {% else %}
+          {% for u in school_users %}<option value="u:{{ u.pk }}">{{ u.get_full_name|default:u.username }} ({{ u.role }}) — {{ u.school.name }}</option>{% endfor %}
+          {% endif %}
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('newDirectModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Start Chat</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- New Group -->
+<div class="modal-overlay" id="newGroupModal">
+  <div class="modal-box">
+    <div class="modal-title">👥 Create Group Chat</div>
+    <form method="post" action="{% url 'module_communication:conversation_new_group' %}">
+      {% csrf_token %}
+      <div class="form-group"><label>Group Name *</label><input type="text" name="title" class="form-control" required></div>
+      <div class="form-group">
+        <label>Members (hold Ctrl/Cmd to select multiple) *</label>
+        <select name="member_ids" class="form-control" multiple size="6" required>
+          {% if recipients %}
+          <optgroup label="🎛️ Control Tower">
+            {% for r in recipients %}{% if r.group == 'control' %}
+            <option value="{{ r.value }}">{{ r.label }}</option>
+            {% endif %}{% endfor %}
+          </optgroup>
+          <optgroup label="👥 School Users &amp; Staff Accounts">
+            {% for r in recipients %}{% if r.group == 'users' %}
+            <option value="{{ r.value }}">{{ r.label }} ({{ r.role }}) — {{ r.school }}</option>
+            {% endif %}{% endfor %}
+          </optgroup>
+          <optgroup label="🧑‍💼 Staff (no login yet)">
+            {% for r in recipients %}{% if r.group == 'staff' %}
+            <option value="{{ r.value }}">{{ r.label }} ({{ r.role }}) — {{ r.school }}</option>
+            {% endif %}{% endfor %}
+          </optgroup>
+          {% else %}
+          {% for u in school_users %}<option value="u:{{ u.pk }}">{{ u.get_full_name|default:u.username }} ({{ u.role }}) — {{ u.school.name }}</option>{% endfor %}
+          {% endif %}
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('newGroupModal')">Cancel</button>
+        <button type="submit" class="btn btn-sm" style="background:#6f42c1;color:#fff;">Create Group</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Broadcast -->
+<div class="modal-overlay" id="broadcastModal">
+  <div class="modal-box">
+    <div class="modal-title">📢 Send Broadcast</div>
+    <form method="post" action="{% url 'module_communication:conversation_new_broadcast' %}">
+      {% csrf_token %}
+      <div class="form-group"><label>Broadcast Title *</label><input type="text" name="title" class="form-control" required></div>
+      <div class="form-group">
+        <label>Audience</label>
+        <select name="audience" class="form-control">
+          <option value="all">All Users</option>
+          <option value="staff">Staff &amp; Teachers Only</option>
+          <option value="parents">Parents Only</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Message *</label><textarea name="content" class="form-control" rows="4" required></textarea></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('broadcastModal')">Cancel</button>
+        <button type="submit" class="btn btn-sm" style="background:#fd7e14;color:#fff;">📢 Send Broadcast</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Send Manual Alert -->
+<div class="modal-overlay" id="alertSendModal">
+  <div class="modal-box">
+    <div class="modal-title">🔔 Send Manual Alert</div>
+    <form method="post" action="{% url 'module_communication:alert_send_manual' %}">
+      {% csrf_token %}
+      <div class="form-group"><label>Alert Title *</label><input type="text" name="title" class="form-control" required></div>
+      <div class="form-group">
+        <label>Audience</label>
+        <select name="audience" class="form-control">
+          <option value="all">All Users</option>
+          <option value="staff">Staff &amp; Teachers</option>
+          <option value="parents">Parents</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Message *</label><textarea name="message" class="form-control" rows="3" required></textarea></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('alertSendModal')">Cancel</button>
+        <button type="submit" class="btn btn-success">Send Alert</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Add Trigger -->
+<div class="modal-overlay" id="addTriggerModal">
+  <div class="modal-box">
+    <div class="modal-title">⚡ Add Alert Trigger</div>
+    <form method="post" action="{% url 'module_communication:trigger_add' %}">
+      {% csrf_token %}
+      <div class="form-group"><label>Trigger Name *</label><input type="text" name="trigger_name" class="form-control" required></div>
+      <div class="form-group">
+        <label>Category</label>
+        <select name="trigger_type" class="form-control">
+          <option value="academic">Academic Performance</option>
+          <option value="attendance">Attendance</option>
+          <option value="financial">Financial / Fees</option>
+          <option value="health">Health / Clinic</option>
+          <option value="behavior">Behavior / Discipline</option>
+          <option value="custom">Custom</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Action Channel</label>
+        <select name="action_type" class="form-control">
+          <option value="in_app">In-App Notification</option>
+          <option value="email">Email</option>
+          <option value="sms">SMS</option>
+          <option value="all">All Channels</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Message Template *</label>
+        <textarea name="message_template" class="form-control" rows="3" required placeholder="Use {student_name}, {school_name}, {date}, {detail}"></textarea>
+      </div>
+      <div class="form-group"><label>Description</label><textarea name="description" class="form-control" rows="2"></textarea></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addTriggerModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Trigger</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Trigger -->
+<div class="modal-overlay" id="editTriggerModal">
+  <div class="modal-box">
+    <div class="modal-title">✏️ Edit Alert Trigger</div>
+    <form method="post" id="editTriggerForm" action="">
+      {% csrf_token %}
+      <div class="form-group"><label>Trigger Name *</label><input type="text" id="etName" name="trigger_name" class="form-control" required></div>
+      <div class="form-group">
+        <label>Category</label>
+        <select id="etType" name="trigger_type" class="form-control">
+          <option value="academic">Academic Performance</option>
+          <option value="attendance">Attendance</option>
+          <option value="financial">Financial / Fees</option>
+          <option value="health">Health / Clinic</option>
+          <option value="behavior">Behavior / Discipline</option>
+          <option value="custom">Custom</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Action Channel</label>
+        <select id="etAction" name="action_type" class="form-control">
+          <option value="in_app">In-App Notification</option>
+          <option value="email">Email</option>
+          <option value="sms">SMS</option>
+          <option value="all">All Channels</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Message Template *</label><textarea id="etTemplate" name="message_template" class="form-control" rows="3" required></textarea></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('editTriggerModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function switchTab(id, btn) {
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+    btn.classList.add("active");
+  }
+  function openModal(id) { document.getElementById(id).classList.add("open"); }
+  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+  document.querySelectorAll(".modal-overlay").forEach(o => {
+    o.addEventListener("click", e => { if (e.target === o) o.classList.remove("open"); });
+  });
+  function openEditTriggerModal(pk, name, type, action, template) {
+    document.getElementById("editTriggerForm").action = "/modules/communication/alerts/trigger/" + pk + "/edit/";
+    document.getElementById("etName").value = name;
+    document.getElementById("etType").value = type;
+    document.getElementById("etAction").value = action;
+    document.getElementById("etTemplate").value = template;
+    openModal("editTriggerModal");
+  }
+</script>
+{% endblock %}

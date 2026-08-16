@@ -1,0 +1,71 @@
+{% extends "sports/base_sports.html" %}
+
+{% block sport_actions %}
+  <button class="sport-btn primary" onclick="openSportModal('eventModal')">➕ Add event</button>
+{% endblock %}
+
+{% block sport_content %}
+<div class="sport-card">
+  <h2>📅 School events calendar — {{ month_name }} {{ year }}</h2>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+    <a class="sport-btn ghost" href="?month={{ prev_month }}&year={{ prev_year }}">← {{ prev_month }}</a>
+    <span class="badge b-green">{{ today|date:"d M Y" }}</span>
+    <a class="sport-btn ghost" href="?month={{ next_month }}&year={{ next_year }}">{{ next_month }} →</a>
+    <form method="get" style="display:flex;gap:6px;margin-left:auto">
+      <select name="category" onchange="this.form.submit()">
+        <option value="">All categories</option>
+        {% for v,l in event_categories %}<option value="{{ v }}" {% if selected_category == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:.75rem;color:#6b7280;font-weight:700;margin-bottom:4px">
+    <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:.72rem;color:#6b7280;margin:4px 0 8px">
+    <span><span class="badge b-green">Sports</span></span>
+    <span><span class="badge b-blue">Clubs</span></span>
+    <span><span class="badge b-yellow">Academic</span></span>
+    <span><span class="badge b-red">Cultural</span></span>
+    <span><span class="badge b-gray">Administrative</span></span>
+    <span><span class="badge b-purple">Holiday</span></span>
+  </div>
+  <div class="cal-grid">
+    {% for week in cells %}
+      {% for day in week %}
+        {% if day %}
+          <div class="cal-day {% if day.day == today.day and month == today.month and year == today.year %}today{% endif %}">
+            <span class="d">{{ day.day }}</span>
+            {% for event in day.events %}
+              <a class="ev ev-{{ event.category }}" href="{% url 'module_sports:event_detail' event.id %}" title="{{ event.title }}{% if event.venue %} · {{ event.venue }}{% endif %}">{{ event.title|truncatechars:18 }}</a>
+            {% endfor %}
+          </div>
+        {% else %}<div></div>{% endif %}
+      {% endfor %}
+    {% endfor %}
+  </div>
+</div>
+
+<div class="sport-card">
+  <h2>⏳ Coming up</h2>
+  <ul class="mini-list">
+    {% for event in upcoming %}
+      <li><a href="{% url 'module_sports:event_detail' event.id %}" style="text-decoration:none;color:inherit"><span><strong>{{ event.title }}</strong><br><small>{{ event.get_category_display }} · {{ event.start_date|date:"d M Y" }}{% if event.venue %} · {{ event.venue }}{% endif %}{% if event.rsvp_enabled %} · <span class="badge b-blue">{{ event.rsvp_count }} RSVP</span>{% endif %}</small></span></a><small>{{ event.start_date|date:"M d" }}</small></li>
+    {% empty %}<li>No upcoming events — add one to the calendar.</li>{% endfor %}
+  </ul>
+</div>
+
+<div id="eventModal" class="modal"><div class="modal-box"><h3>Add event</h3>
+<form class="sport-form" method="post" action="{% url 'module_sports:events' %}">{% csrf_token %}
+  <label class="full">Title *<input name="title" required></label>
+  <label>Category<select name="category">{% for v,l in event_categories %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
+  <label>Start date *<input type="date" name="start_date" required></label>
+  <label>End date<input type="date" name="end_date"></label>
+  <label>Venue<input name="venue"></label>
+  <label>Related team<select name="team_id"><option value="">—</option>{% for t in teams %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select></label>
+  <label>Related club<select name="club_id"><option value="">—</option>{% for c in clubs %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+  <label class="full"><input type="checkbox" name="rsvp_enabled" checked> Enable RSVP</label>
+  <label class="full">Description<textarea name="description" rows="2"></textarea></label>
+  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Add event</button></div>
+</form></div></div>
+{% endblock %}

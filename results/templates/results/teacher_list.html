@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+body {
+    background: linear-gradient(135deg, #43cea2, #185a9d);
+    min-height: 100vh;
+}
+
+/* WRAPPER */
+.teacher-container {
+    max-width: 1100px;
+    margin: auto;
+    padding: 20px;
+    color: white;
+}
+
+/* HEADER */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+/* ADD BUTTON */
+.add-btn {
+    background: #10b981;
+    color: white;
+    padding: 8px 14px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+/* TABLE BOX */
+.table-box {
+    margin-top: 10px;
+    background: rgba(255,255,255,0.15);
+    padding: 15px;
+    border-radius: 10px;
+    backdrop-filter: blur(10px);
+}
+
+/* TABLE */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    color: white;
+}
+
+thead {
+    background: #1e3c72;
+}
+
+th, td {
+    padding: 10px;
+    text-align: left;
+}
+
+.blue {
+    color: #1e90ff;
+    font-weight: bold;
+}
+
+/* ACTIONS */
+.actions a {
+    margin-left: 5px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.edit { background: #facc15; color: black; }
+.delete { background: #ef4444; color: white; }
+.manage { background: #3b82f6; color: white; }
+
+</style>
+
+<div class="teacher-container">
+
+    <!-- HEADER -->
+    <div class="header">
+        <h2>👩‍🏫 Teachers in {{ request.user.school.name }}</h2>
+        <a href="{% url 'add_teacher' %}" class="add-btn">➕ Add Teacher</a>
+    </div>
+
+    <!-- TABLE -->
+    <div class="table-box">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Teacher</th>
+                    <th>Email</th>
+                    <th>Class & Stream</th>
+                    <th>Subjects</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for teacher in teachers %}
+                <tr>
+
+                    <td>{{ forloop.counter }}</td>
+
+                    <!-- TEACHER -->
+                    <td class="blue">👤 {{ teacher.full_name }}</td>
+
+                    <!-- EMAIL -->
+                    <td class="blue">📧 {{ teacher.email }}</td>
+
+                    <!-- CLASS + STREAM (OPTIMIZED) -->
+                    <td class="blue">
+                        {% for c in teacher.classes.all %}
+                            {{ c.name }} - {{ c.stream.name|default:"-" }}<br>
+                        {% empty %}
+                            -
+                        {% endfor %}
+                    </td>
+
+                    <!-- SUBJECTS -->
+                    <td class="blue">
+                        {% for subject in teacher.subjects.all %}
+                            {{ subject.name }}{% if not forloop.last %}, {% endif %}
+                        {% empty %}
+                            -
+                        {% endfor %}
+                    </td>
+
+                    <!-- ACTIONS -->
+                    <td class="actions">
+                        <a href="{% url 'edit_teacher' teacher.pk %}" class="edit">✏</a>
+                        <a href="{% url 'delete_teacher' teacher.pk %}" class="delete"
+                           onclick="return confirm('Delete this teacher?');">🗑</a>
+                        <a href="{% url 'update_teacher_permissions' teacher.pk %}" class="manage">🔑</a>
+                    </td>
+
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" style="text-align:center; padding:20px;">
+                        No teachers found.
+                    </td>
+                </tr>
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+{% endblock %}

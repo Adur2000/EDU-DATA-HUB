@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+@media print{.no-print{display:none!important;} body{background:#fff;}}
+body{background:#f0f2f5;}
+.payslip-wrap{max-width:800px;margin:30px auto;background:#fff;border-radius:10px;box-shadow:0 2px 15px rgba(0,0,0,.1);overflow:hidden;}
+.ps-header{background:linear-gradient(135deg,#1a3a4a,#2a7d9c);color:#fff;padding:24px 30px;}
+.ps-header h2{margin:0 0 4px;font-size:18pt;}
+.ps-header .sub{opacity:.85;font-size:10pt;}
+.ps-body{padding:24px 30px;}
+.ps-meta{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;padding:16px;background:#f8f9fa;border-radius:8px;}
+.ps-meta .item strong{display:block;color:#888;font-size:8.5pt;text-transform:uppercase;margin-bottom:2px;}
+.ps-meta .item span{font-size:11pt;color:#1e3a5f;font-weight:600;}
+table{width:100%;border-collapse:collapse;margin-bottom:16px;}
+th{background:#1a3a4a;color:#fff;padding:10px 14px;text-align:left;font-size:10pt;}
+td{padding:9px 14px;border-bottom:1px solid #e9ecef;font-size:10pt;}
+.total-row td{font-weight:700;background:#f8f9fa;font-size:11pt;}
+.net-row td{background:#1a3a4a;color:#fff;font-size:13pt;font-weight:700;padding:14px;}
+.btn{padding:8px 16px;border:none;border-radius:6px;cursor:pointer;font-size:10pt;text-decoration:none;display:inline-block;}
+.btn-primary{background:#185a9d;color:#fff;}.btn-secondary{background:#6c757d;color:#fff;}
+.ps-footer{padding:16px 30px;background:#f8f9fa;border-top:1px solid #e9ecef;display:flex;gap:10px;justify-content:space-between;align-items:center;}
+</style>
+
+<div class="payslip-wrap">
+  <div class="ps-header">
+    <h2>{{ record.school.name }}</h2>
+    <div class="sub">Pay Slip — {{ month_name }} {{ record.year }}</div>
+  </div>
+  <div class="ps-body">
+    <div class="ps-meta">
+      <div class="item"><strong>Employee</strong><span>{{ record.user.get_full_name|default:record.user.username }}</span></div>
+      <div class="item"><strong>Pay Period</strong><span>{{ month_name }} {{ record.year }}</span></div>
+      <div class="item"><strong>Generated</strong><span>{{ record.created_at|date:"d M Y" }}</span></div>
+      <div class="item"><strong>Status</strong><span>{% if record.is_paid %}✅ Paid{% else %}⏳ Pending{% endif %}</span></div>
+    </div>
+
+    <table>
+      <thead><tr><th colspan="2">Earnings</th><th style="text-align:right;">Amount (KES)</th></tr></thead>
+      <tbody>
+        <tr><td colspan="2">Basic Salary</td><td style="text-align:right;">{{ record.basic_salary|floatformat:2 }}</td></tr>
+        <tr><td colspan="2">House Allowance</td><td style="text-align:right;">{{ record.house_allowance|floatformat:2 }}</td></tr>
+        <tr><td colspan="2">Transport Allowance</td><td style="text-align:right;">{{ record.transport_allow|floatformat:2 }}</td></tr>
+        <tr><td colspan="2">Medical Allowance</td><td style="text-align:right;">{{ record.medical_allowance|floatformat:2 }}</td></tr>
+        <tr><td colspan="2">Other Allowances</td><td style="text-align:right;">{{ record.other_allowances|floatformat:2 }}</td></tr>
+        <tr class="total-row"><td colspan="2">Gross Salary</td><td style="text-align:right;">{{ record.gross_salary|floatformat:2 }}</td></tr>
+      </tbody>
+    </table>
+
+    <table>
+      <thead><tr><th colspan="2">Deductions</th><th style="text-align:right;">Amount (KES)</th></tr></thead>
+      <tbody>
+        <tr><td colspan="2">NHIF</td><td style="text-align:right;">{{ record.nhif|floatformat:2 }}</td></tr>
+        <tr><td colspan="2">NSSF</td><td style="text-align:right;">{{ record.nssf|floatformat:2 }}</td></tr>
+        <tr><td colspan="2">PAYE (Tax)</td><td style="text-align:right;">{{ record.paye|floatformat:2 }}</td></tr>
+        <tr><td colspan="2">SACCO / Loan</td><td style="text-align:right;">{{ record.sacco_loan|floatformat:2 }}</td></tr>
+        <tr><td colspan="2">Other Deductions</td><td style="text-align:right;">{{ record.other_deductions|floatformat:2 }}</td></tr>
+        <tr class="total-row"><td colspan="2">Total Deductions</td><td style="text-align:right;">{{ record.total_deductions|floatformat:2 }}</td></tr>
+      </tbody>
+    </table>
+
+    <table>
+      <tbody>
+        <tr class="net-row"><td colspan="2">NET PAY</td><td style="text-align:right;">KES {{ record.net_salary|floatformat:2 }}</td></tr>
+      </tbody>
+    </table>
+
+    {% if record.notes %}<p style="color:#555;font-size:9.5pt;"><em>Note: {{ record.notes }}</em></p>{% endif %}
+  </div>
+  <div class="ps-footer no-print">
+    <a href="{% url 'hr_dashboard' %}" class="btn btn-secondary">← HR Dashboard</a>
+    <button onclick="window.print()" class="btn btn-primary">🖨️ Print Payslip</button>
+  </div>
+</div>
+{% endblock %}

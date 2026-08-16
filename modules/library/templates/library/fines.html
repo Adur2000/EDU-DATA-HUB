@@ -1,0 +1,46 @@
+{% extends "library/base_library.html" %}
+
+{% block library_content %}
+<div class="library-kpis">
+  <div class="library-kpi red"><strong>{{ settings.currency }} {{ unpaid_amount|floatformat:2 }}</strong><span>Outstanding unpaid fines</span></div>
+  <div class="library-kpi green"><strong>{{ settings.currency }} {{ total_amount|floatformat:2 }}</strong><span>All-time fines recorded</span></div>
+  <div class="library-kpi yellow"><strong>{{ settings.fine_rate_per_day }}</strong><span>Fine per late day ({{ settings.currency }})</span><a href="{% url 'module_library:settings' %}">Edit rules →</a></div>
+</div>
+
+<div class="tabs">
+  <a class="tab {% if tab == 'unpaid' %}active{% endif %}" href="?tab=unpaid">Unpaid</a>
+  <a class="tab {% if tab == 'paid' %}active{% endif %}" href="?tab=paid">Paid / waived</a>
+</div>
+
+<div class="library-card">
+  <h2>💳 Fines</h2>
+  <div style="overflow:auto"><table class="library-table">
+    <thead><tr><th>Borrower</th><th>Book</th><th>Reason</th><th>Days</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for fine in fines %}
+      <tr>
+        <td><strong>{{ fine.borrower_display }}</strong></td>
+        <td>{% if fine.loan %}{{ fine.loan.copy.book.title }}{% else %}—{% endif %}</td>
+        <td>{{ fine.get_reason_display }}</td>
+        <td>{{ fine.days_overdue }}</td>
+        <td><strong>{{ settings.currency }} {{ fine.amount|floatformat:2 }}</strong></td>
+        <td><span class="status {{ fine.status }}">{{ fine.get_status_display }}</span></td>
+        <td>
+          {% if fine.status == "unpaid" %}
+            <div style="display:flex;gap:4px;flex-wrap:wrap">
+              <form method="post" action="{% url 'module_library:pay_fine' fine.id %}">{% csrf_token %}
+                <select name="payment_method" style="padding:4px;font-size:.74rem;border-radius:5px;border:1px solid #d5dbe5"><option>Cash</option><option>M-Pesa</option><option>Bank</option></select>
+                <button class="library-btn success" style="padding:5px 9px;font-size:.74rem">Pay</button>
+              </form>
+              <form method="post" action="{% url 'module_library:waive_fine' fine.id %}">{% csrf_token %}<button class="library-btn secondary" style="padding:5px 9px;font-size:.74rem">Waive</button></form>
+            </div>
+          {% else %}
+            {% if fine.paid_at %}<small class="hint">Paid {{ fine.paid_at|date:"d M Y" }}{% if fine.payment_method %} · {{ fine.payment_method }}{% endif %}</small>{% endif %}
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="7" style="text-align:center;padding:24px">No fines in this view — clear!</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

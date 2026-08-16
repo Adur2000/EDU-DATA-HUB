@@ -1,0 +1,149 @@
+{% extends "sports/base_sports.html" %}
+
+{% block sport_actions %}
+  {% if tournament.format == "knockout" %}
+  <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="bracket"><button class="sport-btn secondary">🔄 Regenerate bracket</button></form>
+  {% endif %}
+  <button class="sport-btn primary" onclick="openSportModal('achievementModal')">🏅 Add achievement</button>
+  <button class="sport-btn warning" onclick="openSportModal('certModal')">📜 Issue certificate</button>
+{% endblock %}
+
+{% block sport_content %}
+<div class="sport-card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+  <div>
+    <h2 style="margin:0 0 6px">🏆 {{ tournament.name }}</h2>
+    <p class="muted" style="margin:0">
+      {{ tournament.get_sport_display }} · {{ tournament.get_format_display }} ·
+      {% if tournament.start_date %}{{ tournament.start_date }}{% else %}dates TBD{% endif %}
+      {% if tournament.end_date %} → {{ tournament.end_date }}{% endif %} ·
+      {{ tournament.teams.count }} team(s)
+    </p>
+  </div>
+  <div>
+    {% if tournament.status == "draft" %}<span class="badge b-gray">Draft</span>
+    {% elif tournament.status == "active" %}<span class="badge b-green">Active</span>
+    {% else %}<span class="badge b-purple">Completed</span>{% endif %}
+    {% if tournament.champion %}<span class="badge b-yellow">Champion: {{ tournament.champion.name }}</span>{% endif %}
+  </div>
+</div>
+
+{% if tournament.format == "knockout" %}
+<div class="sport-card">
+  <h2>🧩 Knockout bracket</h2>
+  {% if bracket %}
+    <div class="bracket">
+      {% for round_label, matches in bracket %}
+      <div class="bracket-col">
+        <div style="font-weight:700;color:#14532d;margin-bottom:8px;font-size:.85rem">{{ round_label }}</div>
+        {% for slot in matches %}
+          {% if slot %}
+            <div class="bracket-match">
+              <div><strong>{{ slot.0.name|default:"TBD (bye)" }}</strong></div>
+              <div class="vs">vs</div>
+              <div><strong>{{ slot.1.name|default:"TBD (bye)" }}</strong></div>
+            </div>
+          {% else %}
+            <div class="bracket-match muted" style="text-align:center">— winner advances —</div>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">Add at least 2 teams and press <strong>Regenerate bracket</strong> to build the fixtures.</p>
+  {% endif %}
+  <div style="margin-top:14px">
+    <strong style="font-size:.85rem">Fixtures</strong>
+    <div style="overflow:auto"><table class="sport-table">
+      <thead><tr><th>Round</th><th>Fixture</th><th>Date</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for tm in tournament_matches %}
+        <tr>
+          <td>R{{ tm.round }} <span class="muted-sm">#{{ tm.position }}</span></td>
+          <td><a href="{% url 'module_sports:match_detail' tm.match.id %}" style="text-decoration:none;color:inherit">{{ tm.match.team.name }} vs {{ tm.match.opponent }}</a></td>
+          <td>{{ tm.match.date }}{% if tm.match.time %} {{ tm.match.time|time:"H:i" }}{% endif %}</td>
+          <td>
+            {% if tm.match.status == "completed" %}<span class="badge b-purple">{{ tm.match.home_score }}–{{ tm.match.away_score }}</span>
+            {% elif tm.match.status == "live" %}<span class="badge b-red">LIVE</span>
+            {% else %}<span class="badge b-gray">Scheduled</span>{% endif %}
+          </td>
+          <td><a class="sport-btn secondary" style="padding:4px 8px;font-size:.72rem" href="{% url 'module_sports:match_detail' tm.match.id %}">Record</a></td>
+        </tr>
+      {% empty %}<tr><td colspan="5" style="text-align:center;padding:18px">No fixtures yet.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</div>
+{% else %}
+<div class="sport-card">
+  <h2>📈 League table</h2>
+  {% if league_standings %}
+    <div style="overflow:auto"><table class="sport-table">
+      <thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr></thead>
+      <tbody>
+      {% for row in league_standings %}
+        <tr><td>{{ row.position }}</td><td><strong>{{ row.team.name }}</strong></td><td>{{ row.played }}</td><td>{{ row.wins }}</td><td>{{ row.draws }}</td><td>{{ row.losses }}</td><td>{{ row.gf }}</td><td>{{ row.ga }}</td><td>{{ row.gd }}</td><td><strong>{{ row.points }}</strong></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  {% else %}
+    <p class="muted">No completed matches yet — standings appear once results are recorded.</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="sport-grid">
+  <div class="sport-card">
+    <h2>🏅 Achievements &amp; results</h2>
+    <div style="overflow:auto"><table class="sport-table">
+      <thead><tr><th>Who</th><th>Placement</th><th>Award</th><th>Notes</th></tr></thead>
+      <tbody>
+      {% for a in achievements %}
+        <tr>
+          <td>{% if a.student %}{{ a.student.name }}{% elif a.team %}{{ a.team.name }}{% else %}—{% endif %}</td>
+          <td><span class="badge b-yellow">{{ a.get_placement_display }}</span></td>
+          <td>{{ a.award|default:"—" }}</td>
+          <td class="muted">{{ a.notes|truncatechars:60 }}</td>
+        </tr>
+      {% empty %}<tr><td colspan="4" style="text-align:center;padding:18px">No achievements recorded.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+
+  <div class="sport-card">
+    <h2>📜 Certificates issued</h2>
+    <div style="overflow:auto"><table class="sport-table">
+      <thead><tr><th>Student</th><th>Type</th><th>Date</th><th></th></tr></thead>
+      <tbody>
+      {% for c in certificates %}
+        <tr>
+          <td>{{ c.student.name }}</td>
+          <td><span class="badge b-blue">{{ c.get_certificate_type_display }}</span></td>
+          <td>{{ c.date }}</td>
+          <td><a class="sport-btn secondary" style="padding:4px 8px;font-size:.72rem" href="{% url 'module_sports:certificate_pdf' c.id %}" target="_blank">PDF</a></td>
+        </tr>
+      {% empty %}<tr><td colspan="4" style="text-align:center;padding:18px">None yet — issue one from the button above.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</div>
+
+<div id="achievementModal" class="modal"><div class="modal-box"><h3>Record an achievement</h3>
+<form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="achievement">
+  <label>Team<select name="team_id"><option value="">— none —</option>{% for t in teams %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select></label>
+  <label>Student<select name="student_id"><option value="">— none —</option>{% for s in students %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
+  <label>Placement<select name="placement">{% for v,l in placement_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
+  <label>Award<input name="award" placeholder="e.g. Best striker"></label>
+  <label class="full">Notes<textarea name="notes" rows="2"></textarea></label>
+  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Save</button></div>
+</form></div></div>
+
+<div id="certModal" class="modal"><div class="modal-box"><h3>Issue a certificate</h3>
+<form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="certificate">
+  <label class="full">Student *<select name="student_id" required>{% for s in students %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
+  <label>Type<select name="certificate_type"><option value="participation">Participation</option><option value="award">Award</option></select></label>
+  <label>Date<input type="date" name="date"></label>
+  <label class="full">Detail<textarea name="detail" rows="2" placeholder="e.g. Champion — Inter-House Football Cup"></textarea></label>
+  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Issue certificate</button></div>
+</form></div></div>
+{% endblock %}

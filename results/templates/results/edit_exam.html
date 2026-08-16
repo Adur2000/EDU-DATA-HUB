@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="container mt-5">
+
+    <div class="card shadow-lg border-0" style="border-radius:18px;overflow:hidden;">
+
+        <div class="card-header text-white" style="background:linear-gradient(135deg,#667eea,#764ba2);padding:20px 24px;">
+            <h3 class="mb-0">✏ Edit Exam</h3>
+            <small class="opacity-75">Update exam details, max score, or activation status</small>
+        </div>
+
+        <div class="card-body p-4">
+
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger">
+                    {% for error in form.non_field_errors %}
+                        <div>{{ error }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="post">
+                {% csrf_token %}
+
+                <!-- Exam Name -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold">📘 Exam Name</label>
+                    {{ form.name }}
+                    {% if form.name.errors %}
+                        <div class="text-danger small mt-1">{{ form.name.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <!-- Term -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold">📆 Term</label>
+                    {{ form.term }}
+                    {% if form.term.errors %}
+                        <div class="text-danger small mt-1">{{ form.term.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <!-- Year -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold">📅 Year</label>
+                    {{ form.year }}
+                    {% if form.year.errors %}
+                        <div class="text-danger small mt-1">{{ form.year.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <!-- Max Score -->
+                <div class="mb-3">
+                    <label class="form-label fw-bold">🏆 Max Score per Subject</label>
+                    {{ form.max_score }}
+                    <div class="form-text">
+                        The highest marks a student can score in any single subject for this exam.
+                    </div>
+                    {% if form.max_score.errors %}
+                        <div class="text-danger small mt-1">{{ form.max_score.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <!-- Is Active -->
+                <div class="mb-4">
+                    <div class="form-check form-switch" style="padding-left:2.5rem;">
+                        {{ form.is_active }}
+                        <label class="form-check-label fw-bold ms-1" for="{{ form.is_active.id_for_label }}">
+                            ✅ Active — appears in the upload marks dropdown
+                        </label>
+                    </div>
+                    <div class="form-text ms-4">
+                        Deactivate to hide this exam from teachers without deleting it.
+                    </div>
+                    {% if form.is_active.errors %}
+                        <div class="text-danger small mt-1">{{ form.is_active.errors }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="d-flex justify-content-between">
+                    <a href="{% url 'exam_list' %}" class="btn btn-secondary">
+                        ← Cancel
+                    </a>
+                    <button type="submit" class="btn btn-primary px-4">
+                        💾 Save Changes
+                    </button>
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,374 @@
+from django.urls import path, include
+from django.contrib.auth import views as auth_views
+from . import views
+from django.conf import settings
+from django.conf.urls.static import static
+from .analytics import analytics_dashboard
+from .demo_views import demo_login
+from .report_exports import report_export
+
+urlpatterns = [
+
+    # AUTH
+    path("login/", views.login_view, name="login"),
+    path("logout/", views.logout_view, name="logout"),
+    path("dashboard/", views.dashboard, name="dashboard"),
+    path("register/", views.register_view, name="register"),
+    path("demo-login/", demo_login, name="demo_login"),
+    
+
+
+    # TEACHER
+    path("teacher/dashboard/", views.teacher_dashboard, name="teacher_dashboard"),
+    path("teacher/mark-attendance/", views.mark_attendance, name="mark_attendance"),
+    path("teacher/add-result/", views.add_result_admin, name="add_result"),
+    path("teacher/export/", views.export_results_excel, name="export_results_excel"),
+    path("school-admin/upload-marks/", views.upload_marks, name="upload_marks"),
+    path("school-admin/upload-marks/template/", views.download_marks_template, name="download_marks_template"),
+    path("exams/create/", views.create_exam, name="create_exam"),
+    path("exams/manage/", views.manage_exams, name="manage_exams"),
+    path("teacher/materials/", views.teacher_materials, name="teacher_materials"),
+    path("teacher/<int:teacher_id>/detail/", views.teacher_detail, name="teacher_detail"),
+    path("receipt/pdf/<int:fee_id>/", views.download_receipt_pdf, name="download_receipt_pdf"),
+    path("receipts/", views.receipt_history, name="receipt_history"),
+    path("discipline/", views.discipline_management, name="discipline_management"),
+    path("discipline/pdf/", views.discipline_pdf, name="discipline_pdf"),
+    path(
+        "discipline/update/<int:pk>/",
+        views.update_discipline_status,
+        name="update_discipline_status"
+    ),
+    path(
+    "account-management/",
+    views.account_management,
+    name="account_management"),
+
+    # SCHOOL ADMIN - TEACHERS
+    path("school-admin/teachers/", views.teacher_list, name="teacher_list"),
+    path("school-admin/teachers/add/", views.add_teacher, name="add_teacher"),
+    path("school-admin/teachers/<int:id>/edit/", views.edit_teacher, name="edit_teacher"),
+    path("school-admin/teachers/<int:id>/delete/", views.delete_teacher, name="delete_teacher"),
+    path("school-admin/dashboard/", views.dashboard, name="school_admin_dashboard"),
+    path("attendance/", views.mark_attendance, name="mark_attendance"),
+    path("update-teacher-permissions/<int:teacher_id>/", views.update_teacher_permissions, name="update_teacher_permissions"),
+    path("school-admin/export/", views.export_selection_page, name="export_selection_page"),
+    path("teacher/dashboard/", views.teacher_dashboard, name="teacher_dashboard"),
+    path("update-teacher-permissions/", views.bulk_update_teacher_permissions, name="bulk_update_teacher_permissions"),
+    path("bulk-update-staff-permissions/", views.bulk_update_staff_permissions, name="bulk_update_staff_permissions"),
+    path("fees/report/", views.fee_report, name="fee_report"),
+    path("receipt/<int:pk>/pdf/", views.generate_receipt_pdf, name="generate_receipt_pdf"),
+    path("exams/history/", views.exam_history, name="exam_history"),
+    path("teachers/history/", views.teacher_history, name="teacher_history"),
+    path("fee-defaulters/pdf/", views.fee_defaulters_pdf, name="fee_defaulters_pdf"),
+    path("elections/", views.election_list, name="election_list"),
+    path("elections/create/", views.create_election, name="create_election"),
+    path("elections/<int:election_id>/results/", views.election_results, name="election_results"),
+    path("elections/<int:election_id>/", views.election_detail, name="election_detail"),
+    path("elections/<int:election_id>/candidates/create/", views.create_candidate, name="create_candidate"),
+    path("attendance/list/", views.attendance_list, name="attendance_list"),
+    path("attendance/list/export/excel/", views.attendance_list_excel, name="attendance_list_excel"),
+    path("attendance/list/export/pdf/", views.attendance_list_pdf, name="attendance_list_pdf"),
+    path("attendance/report/", views.attendance_report, name="attendance_report"),
+    path("results/summary/", views.upload_summary, name="upload_summary"),
+    path("add-fee/", views.add_fee, name="add_fee"),
+    path("send-message/", views.send_message, name="send_message"),
+    path("notifications/", views.notifications, name="notifications"),
+    path("teacher/login/", views.teacher_login, name="teacher_login"),
+    path("teacher/logout/", views.teacher_logout, name="teacher_logout"),
+    path("teacher/off-duty/", views.apply_off_duty, name="apply_off_duty"),
+    path("teacher-attendance/", views.teacher_attendance_report, name="teacher_attendance"),
+    path("teacher-attendance/export-pdf/", views.export_teacher_attendance_pdf, name="export_teacher_attendance_pdf"),
+    path("admin_attendance_report/", views.admin_attendance_report, name="admin_attendance_report"),
+    path("ceo/send-message/", views.ceo_send_message, name="ceo_send_message"),
+    path("receipt/<int:fee_id>/", views.generate_receipt, name="generate_receipt"),
+    path("upload-material/", views.upload_material, name="upload_material"),
+    path("school/<int:school_id>/dashboard/", views.school_dashboard, name="school_dashboard"),
+    path("ceo-dashboard/", views.dashboard, name="ceo_dashboard"),
+    path("subscription-expired/", views.subscription_expired, name="subscription_expired"),
+    path("saas-control/", views.saas_control_center, name="saas_control_center"),
+    path("saas/trial/<int:school_id>/", views.activate_trial, name="activate_trial"),
+    path("saas/extend/<int:school_id>/<int:days>/", views.extend_access, name="extend_access"),
+    path("saas/paid/<int:school_id>/", views.activate_paid_plan, name="activate_paid_plan"),
+    path("report/school/<int:school_id>/pdf/", views.download_school_report, name="school_pdf_report"),
+    path("ceo-report/", views.ceo_pdf_report, name="ceo_pdf_report"),
+    path("ceo/suspend/<int:school_id>/", views.suspend_school, name="suspend_school"),
+    path("ceo/activate/<int:school_id>/", views.activate_school, name="activate_school"),
+    path("ceo/logout-all/<int:school_id>/", views.force_logout_all, name="force_logout_all"),
+    path("ceo/school/add/", views.add_school, name="add_school"),
+    path("ceo/school/<int:school_id>/features/", views.school_feature_access, name="school_feature_access"),
+    path("ceo/school-control/", views.ceo_school_control, name="ceo_school_control"),
+    path("ceo/school-control/<int:school_id>/", views.ceo_school_control, name="ceo_school_control"),
+    path("ceo/users/add/", views.add_user, name="add_user"),
+    path("ceo/users/", views.user_list, name="user_list"),
+    path("ceo/school/<int:school_id>/features/", views.school_feature_access, name="school_feature_access"),
+    path("ceo/users/<int:user_id>/edit/", views.edit_user, name="edit_user"),
+    path("ceo/users/<int:user_id>/delete/", views.delete_user, name="delete_user"),
+    path('overview/', views.overview, name='overview'),
+    path('schools/', views.schools, name='schools'),
+    path('students/', views.students, name='students'),
+    path('teachers/', views.teachers, name='teachers'),
+    path('academics/', views.academics, name='academics'),
+    path('finance/', views.finance, name='finance'),
+    path("attendance/", views.attendance, name="attendance"),
+    path('examinations/', views.examinations, name='examinations'),
+    path('communication/', views.communication, name='communication'),
+    path('communication/toggle-important/<int:pk>/', views.toggle_important, name='toggle_important'),
+    path('communication/mark-read/<int:pk>/', views.mark_read, name='mark_read'),
+    path('communication/delete/<int:pk>/', views.delete_message, name='delete_message'),
+    path('reports/', views.reports, name='reports'),
+    path('settings/', views.settings, name='settings'),
+    path('activity-log/', views.activity_log, name='activity_log'),
+    path('help-support/', views.help_support, name='help_support'),
+    path("reports/", views.reports, name="reports"),
+    path("reports/export/pdf/", views.export_pdf, name="export_pdf"),
+    path("reports/export/excel/", views.export_excel, name="export_excel"),
+    path("reports/export/<str:report_key>/<str:fmt>/", report_export, name="report_export"),
+    path("reports/ai-summary/", views.ai_summary, name="ai_summary"),
+    path("reports/report-forms/", views.report_forms, name="report_forms"),
+    path("reports/academic/", views.academic_reports, name="academic_reports"),
+    path("reports/finance/", views.finance_reports, name="finance_reports"),
+    path("reports/attendance/", views.attendance_reports, name="attendance_reports"),
+    path("edit-profile/", views.edit_profile, name="edit_profile"),
+    path("download-weekly-overview/", views.download_weekly_overview, name="download_weekly_overview"),
+    path('defaulters/', views.defaulters_view, name='defaulters'),
+    path('defaulters/pdf/', views.defaulters_pdf, name='export_defaulters_pdf'),
+    path("fee/success/<int:pk>/", views.fee_success, name="fee_success"),
+    path("generate-invoice/", views.generate_invoice, name="generate_invoice"),
+    path("save-permissions/", views.save_permissions, name="save_permissions"),
+    path("receipt/<int:fee_id>/pdf/", views.generate_receipt_pdf, name="generate_receipt_pdf"),
+    path('no-school/', views.no_school, name='no_school'),
+    path('subjects/', views.subject_list, name='subject_list'),
+    path('subjects/add/', views.add_subject, name='add_subject'),
+    path("store/", views.store_dashboard, name="store_dashboard"),
+    path("store/export/pdf/", views.export_store_pdf, name="export_store_pdf"),
+    path("store/add/", views.add_store_item, name="add_store_item"),
+    path("tuition/", include("results.tuition_urls")),
+    path(
+        "delete/<int:item_id>/",
+        views.delete_store_item,
+        name="delete_store_item"
+    ),
+    path(
+    "store/edit/<int:item_id>/",
+    views.edit_store_item,
+    name="edit_store_item"),
+    path(
+        "invoice/pdf/<int:invoice_id>/",
+        views.generate_invoice_pdf,
+        name="generate_invoice_pdf"),
+    path(
+    "approve-all/<int:class_id>/",
+    views.approve_all_class,
+    name="approve_all_class"),
+    path(
+    "add-fee/",
+    views.add_fee,
+    name="add_fee"),
+    path(
+    "student-statement/<int:student_id>/",
+    views.student_statement,
+    name="student_statement"),
+    path(
+    "income-analytics/",
+    views.income_analytics,
+    name="income_analytics"),
+    path(
+    "generate-invoice/",
+    views.generate_invoice,
+    name="generate_invoice"),
+    path(
+    "income-analytics/",
+    views.income_analytics,
+    name="income_analytics"),
+    path(
+    "ledger/",
+    views.ledger_view,
+    name="ledger_view"),
+    path(
+    "daily-collections/",
+    views.daily_collections,
+    name="daily_collections"),
+    path(
+    "payment-methods/",
+    views.payment_methods,
+    name="payment_methods"),
+    path(
+    "export-finance-pdf/",
+    views.export_finance_pdf,
+    name="export_finance_pdf"),
+    path(
+    "export-finance-excel/",
+    views.export_finance_excel,
+    name="export_finance_excel"),
+    path(
+    "fee-structure/",
+    views.fee_structure_view,
+    name="fee_structure"),
+    path('fee-structure/pdf/', views.fee_structure_pdf, name='fee_structure_pdf'),
+    path("results/approve/<int:pk>/", views.approve_result, name="approve_result"),
+    path("results/reject/<int:pk>/", views.reject_result, name="reject_result"),
+    path("results/approvals/", views.approval_dashboard, name="approval_dashboard"),
+    path("add-purchase/", views.add_purchase, name="add_purchase"),
+    path("add-consumption/", views.add_consumption, name="add_consumption"),
+    path('analytics/', analytics_dashboard, name='analytics_dashboard'),
+
+
+    
+    path(
+    "ceo/school/<int:school_id>/teachers/add/",
+    views.add_teacher,
+    name="ceo_add_teacher"),
+    path(
+    "ceo/school/<int:school_id>/fees/add/",
+    views.add_fee,
+    name="ceo_add_fee"),
+    path(
+    "ceo/school/<int:school_id>/students/add/",
+    views.add_student,
+    name="ceo_add_student"),
+    path(
+    "ceo/school/<int:school_id>/results/upload/",
+    views.add_result,
+    name="upload_results"),
+    path(
+    "ceo/school/<int:school_id>/exams/add/",
+    views.add_exam,
+    name="ceo_add_exam"),
+    # RESULTS (REUSE EXISTING VIEW)
+    path(
+    "ceo/school/<int:school_id>/results/upload/",
+    views.add_result,
+    name="upload_results"),
+    
+
+  
+    
+
+
+
+
+
+
+
+
+
+
+
+
+
+    # STUDENTS
+    path("school-admin/students/", views.student_list, name="student_list"),
+    path("school-admin/students/add/", views.add_student, name="add_student"),
+    path("school-admin/students/<int:student_id>/edit/", views.edit_student, name="edit_student"),
+    path("school-admin/students/<int:student_id>/delete/", views.delete_student, name="delete_student"),
+    path("students/<int:pk>/", views.student_detail, name="student_detail"),
+    path("school-admin/classes/add/", views.add_class, name="add_class"),
+    path("school-admin/classes/", views.class_list, name="class_list"),
+    path("classes/edit/<int:pk>/", views.edit_class, name="edit_class"),
+    path("classes/", views.class_dashboard, name="class_dashboard"),
+    path('streams/', views.stream_list, name='stream_list'),
+    path('streams/add/', views.add_stream, name='add_stream'),
+    path("students/pdf/", views.download_students_pdf, name="download_students_pdf"),
+    path("subjects/delete/<int:id>/", views.delete_subject, name="delete_subject"),
+    path("streams/delete/<int:id>/", views.delete_stream, name="delete_stream"),
+    path("timetable/grid/", views.timetable_grid, name="timetable_grid"),
+    path("timetable/move/", views.move_timetable, name="move_timetable"),
+    path("timetable/add/", views.add_timetable, name="add_timetable"),
+    path("timetable/auto/", views.auto_schedule, name="auto_schedule"),
+    path("timeslots/", views.timeslot_list, name="timeslot_list"),
+    path("timeslots/add/", views.add_timeslot, name="add_timeslot"),
+    path("timetable/list/", views.timetable_list, name="timetable_list"),
+    path("timetable/edit/<int:id>/", views.edit_timetable, name="edit_timetable"),
+    path("timetable/download/master/", views.download_master_timetable, name="download_master_timetable"),
+    path("timetable/download/teacher/", views.download_teacher_timetable, name="download_teacher_timetable"),
+
+
+
+
+    # EXAMS
+    path("school-admin/exams/", views.exam_list, name="exam_list"),
+    path("school-admin/exams/add/", views.add_exam, name="add_exam"),
+    path("school-admin/exams/<int:exam_id>/edit/", views.edit_exam, name="edit_exam"),
+    path("school-admin/exams/<int:exam_id>/delete/", views.delete_exam, name="delete_exam"),
+    path("school-admin/exams/<int:exam_id>/toggle-active/", views.toggle_exam_active, name="toggle_exam_active"),
+    path("calendar/", views.school_calendar_view, name="school_calendar"),
+    path("calendar/events/", views.calendar_events, name="calendar_events"),
+    path("calendar/add/", views.add_event, name="add_event"),
+    path("calendar/<int:event_id>/", views.event_detail, name="event_detail"),
+    path("calendar/<int:event_id>/edit/", views.edit_event, name="edit_event"),
+    path("calendar/<int:event_id>/delete/", views.delete_event, name="delete_event"),
+
+
+
+
+    # RESULTS
+    path("school-admin/results/", views.result_list, name="result_list"),
+    path("teacher/add-result/", views.add_result_admin, name="add_result"),
+    path("school-admin/results/<int:result_id>/edit/", views.edit_result, name="edit_result"),
+    path("school-admin/results/<int:result_id>/delete/", views.delete_result, name="delete_result"),
+
+
+    # EXPORT
+    path("school-admin/export-excel/", views.export_results_excel, name="export_results_excel"),
+    path("school-admin/export-pdf/", views.export_results_pdf, name="export_results_pdf"),
+
+    # REPORT
+    path("student/report/", views.student_report, name="student_report"),
+
+
+
+    # API
+    path(
+        "api/users/reset-password/<int:user_id>/",
+        views.api_reset_user_password,
+        name="api_reset_user_password",
+    ),
+
+    # ── MODULE 2: ACCOUNTING & CASHBOOK ─────────────────────────────────
+    # The legacy /accounting/ page (Account & Cashbook) is merged into the
+    # Accountant Dashboard — the central finance hub. The URL/name is kept
+    # so old links and the accounting CRUD redirects land on the hub.
+    path("accounting/",                          views.accountant_dashboard, name="accounting_dashboard"),
+    path("accountant/",                          views.accountant_dashboard, name="accountant_dashboard"),
+    path("accounting/expense/add/",              views.add_expense,          name="add_expense"),
+    path("accounting/expense/<int:pk>/delete/",  views.delete_expense,       name="delete_expense"),
+    path("accounting/bank/add/",                 views.add_bank_account,     name="add_bank_account"),
+    path("accounting/cashbook/add/",             views.add_cashbook_entry,   name="add_cashbook_entry"),
+    path("accounting/budget/add/",               views.add_budget,           name="add_budget"),
+    path("accounting/budget/<int:pk>/approve/",  views.approve_budget,       name="approve_budget"),
+
+    # ── MODULE 1: ASSET MANAGEMENT ──────────────────────────────────────
+    path("assets/",                              views.asset_dashboard,      name="asset_dashboard"),
+    path("assets/add/",                          views.add_asset,            name="add_asset"),
+    path("assets/<int:pk>/edit/",               views.edit_asset,           name="edit_asset"),
+    path("assets/<int:pk>/delete/",             views.delete_asset,         name="delete_asset"),
+    path("assets/<int:pk>/assign/",             views.assign_asset,         name="assign_asset"),
+    path("assets/<int:pk>/return/",             views.return_asset,         name="return_asset"),
+    path("assets/<int:pk>/maintenance/add/",    views.add_maintenance,      name="add_maintenance"),
+    path("maintenance/<int:pk>/complete/",      views.complete_maintenance, name="complete_maintenance"),
+
+    # ── MODULE 1: HR & PAYROLL ───────────────────────────────────────────
+    path("hr/",                                  views.hr_dashboard,         name="hr_dashboard"),
+    path("hr/contract/add/",                     views.add_contract,         name="add_contract"),
+    path("hr/leave/add/",                        views.add_leave_request,    name="add_leave_request"),
+    path("hr/leave/<int:pk>/approve/",           views.approve_leave,        name="approve_leave"),
+    path("hr/leave/<int:pk>/reject/",            views.reject_leave,         name="reject_leave"),
+    path("hr/payroll/generate/",                 views.generate_payroll,     name="generate_payroll"),
+    path("hr/payroll/<int:pk>/payslip/",         views.payslip_view,         name="payslip_view"),
+    path("hr/payroll/<int:pk>/mark-paid/",       views.mark_payroll_paid,    name="mark_payroll_paid"),
+
+    # ── STAFF MANAGEMENT ──────────────────────────────────────────
+    path("staff/",                          views.staff_management, name="staff_management"),
+    path("staff/<int:pk>/edit/",            views.edit_staff,       name="edit_staff"),
+    path("staff/<int:pk>/delete/",          views.delete_staff,     name="delete_staff"),
+
+    path("import/data/", views.data_import, name="data_import"),
+    path("import/template/<str:data_type>/", views.data_import_template, name="data_import_template"),
+    # PASSWORD RESET
+    path("password-reset/", auth_views.PasswordResetView.as_view(), name="password_reset"),
+    path("password-reset/done/", auth_views.PasswordResetDoneView.as_view(), name="password_reset_done"),
+    path("reset/<uidb64>/<token>/", auth_views.PasswordResetConfirmView.as_view(), name="password_reset_confirm"),
+    path("reset/done/", auth_views.PasswordResetCompleteView.as_view(), name="password_reset_complete"),]+ static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+
+

@@ -1,0 +1,202 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>School Control Center — EduData Hub</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+</head>
+<body class="ct-body">
+
+<!-- ================= SIDEBAR ================= -->
+<aside class="ct-sidebar">
+    <div class="ct-brand">
+        <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+        <div>
+            <h2>EduData Hub</h2>
+            <small>Control Tower</small>
+        </div>
+    </div>
+    <div class="ct-nav-label">Command Center</div>
+    <nav class="ct-nav">
+        <a href="{% url 'ceo_dashboard' %}"><span class="ic">🌍</span><span>Control Tower</span></a>
+        <a href="{% url 'ceo_school_control' %}" class="active"><span class="ic">🛡️</span><span>School Governance</span></a>
+        <a href="{% url 'schools' %}"><span class="ic">🏫</span><span>Schools</span></a>
+        <a href="{% url 'finance' %}"><span class="ic">💰</span><span>Finance</span></a>
+        <a href="{% url 'reports' %}"><span class="ic">📈</span><span>Reports &amp; Analytics</span></a>
+        <a href="{% url 'module_boardroom:meetings' %}"><span class="ic">🎥</span><span>Boardroom &amp; Meetings</span></a>
+        <a href="{% url 'activity_log' %}"><span class="ic">📜</span><span>Activity Log</span></a>
+        <a href="{% url 'settings' %}"><span class="ic">⚙️</span><span>System Settings</span></a>
+    </nav>
+    <div class="ct-nav-label">Quick Actions</div>
+    <nav class="ct-nav">
+        <a href="{% url 'add_school' %}"><span class="ic">➕</span><span>Add School</span></a>
+        <a href="{% url 'add_user' %}"><span class="ic">👤</span><span>Add User</span></a>
+        <a href="{% url 'ceo_pdf_report' %}"><span class="ic">📄</span><span>Executive Report</span></a>
+    </nav>
+</aside>
+
+<!-- ================= MAIN ================= -->
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>🛡️ School Governance</h1>
+            <p class="sub">Control what every school sees and what they can do — modules, plans, suspension.</p>
+        </div>
+        <div class="ct-tools">
+            <span class="ct-live">LIVE</span>
+            <a class="ct-btn ghost" href="{% url 'ceo_dashboard' %}">← Control Tower</a>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for m in messages %}
+        <div class="ct-msg {{ m.tags }}">{{ m }}</div>
+        {% endfor %}
+    {% endif %}
+
+    {% if not school %}
+        <!-- ============ SCHOOL PICKER ============ -->
+        <div class="ct-panel">
+            <h3>🏫 Select a school to govern</h3>
+            <p class="p-sub">Pick any school in the system. You control its module visibility, subscription and suspension state.</p>
+            <div class="ct-table-wrap">
+                <table class="ct-table">
+                    <thead>
+                        <tr>
+                            <th>School</th><th>Modules On</th><th>Plan</th><th>Status</th><th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in rows %}
+                        <tr>
+                            <td>
+                                <div class="ct-sch-cell">
+                                    {% if r.school.logo %}<img src="{{ r.school.logo.url }}" alt="">{% else %}<img src="{% static 'images/EduData Hub logo design.png' %}" alt="">{% endif %}
+                                    <div>
+                                        <b>{{ r.school.name }}</b>
+                                        <small>{{ r.school.code|default:"—" }}{% if r.school.phone %} · {{ r.school.phone }}{% endif %}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>{{ r.enabled }}/{{ r.total }} modules</td>
+                            <td><span class="ct-badge {{ r.plan }}">{{ r.plan|title }}</span></td>
+                            <td>
+                                {% if r.suspended %}<span class="ct-badge suspended">⛔ Suspended</span>
+                                {% elif r.active %}<span class="ct-badge active">● Active</span>
+                                {% else %}<span class="ct-badge expired">○ Inactive</span>{% endif %}
+                            </td>
+                            <td><a class="ct-btn gold" href="{% url 'ceo_school_control' r.school.id %}">Govern →</a></td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" style="color:var(--ct-muted);padding:24px;">No schools in the system yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% else %}
+        <!-- ============ GOVERN ONE SCHOOL ============ -->
+        <div class="ct-gov-grid">
+            <div>
+                <div class="ct-panel">
+                    <h3>Schools</h3>
+                    <div class="ct-school-list">
+                        {% for r in rows %}
+                        <a class="ct-school-item {% if r.school.id == school.id %}active{% endif %}" href="{% url 'ceo_school_control' r.school.id %}">
+                            <span>🏫</span>
+                            <span>{{ r.school.name }}</span>
+                            <span class="s-meta">
+                                {% if r.suspended %}<span style="color:#f87171;">⛔</span>{% else %}<span style="color:#4ade80;">●</span>{% endif %}
+                                {{ r.enabled }}/{{ r.total }}
+                            </span>
+                        </a>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="ct-panel">
+                    <h3>⚡ Quick Actions</h3>
+                    <p class="p-sub">Instant controls for {{ school.name }}.</p>
+                    <form method="POST" style="display:flex;flex-direction:column;gap:8px;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="{% if control.is_suspended %}activate{% else %}suspend{% endif %}">
+                        {% if not control.is_suspended %}
+                        <input type="text" name="reason" placeholder="Suspension reason (optional)" class="ct-input">
+                        {% endif %}
+                        <button class="ct-btn {% if control.is_suspended %}emerald{% else %}red{% endif %}" type="submit">
+                            {% if control.is_suspended %}✅ Reactivate school{% else %}⛔ Suspend school{% endif %}
+                        </button>
+                    </form>
+                    <form method="POST" style="margin-top:8px;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="logout_all">
+                        <button class="ct-btn" type="submit">🚪 Force logout all users</button>
+                    </form>
+                </div>
+            </div>
+
+            <div>
+                <div class="ct-panel">
+                    <h3>🧩 What {{ school.name }} sees</h3>
+                    <p class="p-sub">Toggle the modules this school's users can access. Turned-off modules disappear from their dashboard <b>sidebar</b>, the <b>main action buttons</b> and <b>report generation</b> (Reports ▾ menu).</p>
+                    <form method="POST">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="features">
+                        <div class="ct-toggle-grid">
+                            {% for field in form %}
+                            <label class="ct-toggle">
+                                <span class="t-name"><b>{{ field.label }}</b></span>
+                                <span class="ct-switch">{{ field }}<span class="slider"></span></span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                        <div style="margin-top:14px;">
+                            <button class="ct-btn gold" type="submit">💾 Save module access</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="ct-panel">
+                    <h3>🔓 What {{ school.name }} can do</h3>
+                    <p class="p-sub">Subscription plan and expiry — expired schools are locked out of the system.</p>
+                    <form method="POST">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="subscription">
+                        <div class="ct-gov-form">
+                            <div>
+                                <label>Plan type</label>
+                                <select name="plan_type" class="ct-select" style="width:100%;">
+                                    {% for value, label in subscription.PLAN_TYPES %}
+                                    <option value="{{ value }}" {% if subscription.plan_type == value %}selected{% endif %}>{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div>
+                                <label>Expiry date</label>
+                                <input type="date" name="end_date" class="ct-input" style="width:100%;"
+                                       value="{{ subscription.end_date|date:'Y-m-d'|default:'' }}">
+                            </div>
+                            <div class="full">
+                                <label class="ct-toggle" style="justify-content:flex-start;">
+                                    <span class="t-name"><b>Subscription active</b></span>
+                                    <span class="ct-switch">
+                                        <input type="checkbox" name="is_active" {% if subscription.is_active %}checked{% endif %}>
+                                        <span class="slider"></span>
+                                    </span>
+                                </label>
+                            </div>
+                        </div>
+                        <div style="margin-top:14px;">
+                            <button class="ct-btn gold" type="submit">💾 Save subscription</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</main>
+
+</body>
+</html>

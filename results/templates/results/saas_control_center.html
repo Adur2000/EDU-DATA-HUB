@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<style>
+/* ================= WRAPPER ================= */
+.saas-wrapper { padding: 18px; }
+
+/* ================= TOP BAR ================= */
+.top-bar {
+    display: flex; justify-content: space-between;
+    align-items: center; margin-bottom: 12px;
+}
+.back-btn {
+    background: #2c5364; color: white;
+    padding: 7px 12px; border-radius: 8px;
+    text-decoration: none; font-size: 13px;
+}
+.back-btn:hover { opacity: 0.85; }
+
+/* ================= HEADER ================= */
+.saas-header {
+    background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+    color: white; padding: 18px;
+    border-radius: 14px; margin-bottom: 15px;
+}
+.saas-header h2 { margin: 0; font-size: 22px; }
+.saas-header p { margin: 4px 0 0; font-size: 13px; opacity: 0.8; }
+
+/* ================= KPI ================= */
+.kpi-row {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 12px; margin-bottom: 18px;
+}
+.kpi-box {
+    background: white; padding: 12px;
+    border-radius: 12px; box-shadow: 0 6px 15px rgba(0,0,0,0.06);
+    text-align: center;
+}
+.kpi-box h3 { margin: 0; font-size: 20px; color: #2c5364; }
+.kpi-box p { margin: 2px 0 0; font-size: 12px; color: #777; }
+.trend-up { color: #28a745; font-size: 12px; margin-left: 4px; }
+.trend-down { color: #dc3545; font-size: 12px; margin-left: 4px; }
+
+/* ================= LAYOUT ================= */
+.layout { display: flex; gap: 15px; }
+
+/* TABLE AREA (70%) */
+.table-area {
+    flex: 7; background: white;
+    border-radius: 14px; overflow: hidden;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+}
+
+/* SIDE PANEL (30%) */
+.side-panel { flex: 3; }
+
+/* ================= TABLE ================= */
+.table-controls {
+    display: flex; justify-content: space-between;
+    padding: 8px; background: #f9f9f9;
+}
+.table-controls input, .table-controls select {
+    font-size: 12px; padding: 4px 6px;
+    border-radius: 6px; border: 1px solid #ccc;
+}
+table { width: 100%; }
+thead { background: linear-gradient(45deg, #2c5364, #203a43); color: white; cursor: pointer; }
+
+/* ================= BADGES ================= */
+.badge-active { background:#28a745; color:white; padding:4px 8px; border-radius:6px; font-size:11px; }
+.badge-expired { background:#dc3545; color:white; padding:4px 8px; border-radius:6px; font-size:11px; }
+.badge-none { background:#ffc107; color:black; padding:4px 8px; border-radius:6px; font-size:11px; }
+
+/* ================= BUTTONS ================= */
+.btn-group a {
+    font-size: 11px; padding: 4px 7px;
+    border-radius: 6px; margin-right: 4px;
+}
+
+/* ================= INSIGHT CARDS ================= */
+.insight-card {
+    background: white; padding: 12px;
+    border-radius: 12px; box-shadow: 0 6px 15px rgba(0,0,0,0.06);
+    margin-bottom: 12px;
+}
+.insight-title { font-size: 13px; font-weight: bold; margin-bottom: 6px; }
+
+/* ================= STATUS INDICATORS ================= */
+.status-good { color: #28a745; font-weight: bold; }
+.status-warning { color: #ffc107; font-weight: bold; }
+.status-bad { color: #dc3545; font-weight: bold; }
+</style>
+
+<div class="saas-wrapper">
+
+    <!-- ================= TOP BAR ================= -->
+    <div class="top-bar">
+        <a href="{% url 'dashboard' %}" class="back-btn">⬅ Back to Dashboard</a>
+        <div>
+            <span class="badge-active">🔔 {{ alerts_count }} Alerts</span>
+            <button onclick="toggleDarkMode()" class="btn btn-sm btn-secondary">🌙 Dark Mode</button>
+        </div>
+    </div>
+
+    <!-- ================= HEADER ================= -->
+    <div class="saas-header">
+        <h2>🚀 SaaS CONTROL CENTER</h2>
+        <p>CEO Master Dashboard • AI Ready • Billing • Subscription Control</p>
+    </div>
+
+    <!-- ================= KPI ================= -->
+    <div class="kpi-row">
+        <div class="kpi-box">
+            <h3>{{ total_schools }} <span class="trend-up">↑ 5%</span></h3>
+            <p>Schools</p>
+        </div>
+        <div class="kpi-box">
+            <h3>{{ active_count }} <span class="trend-up">↑ 3%</span></h3>
+            <p>Active</p>
+        </div>
+        <div class="kpi-box">
+            <h3>{{ expired_count }} <span class="trend-down">↓ 2%</span></h3>
+            <p>Expired</p>
+        </div>
+    </div>
+
+    <!-- ================= LAYOUT ================= -->
+    <div class="layout">
+
+        <!-- ================= TABLE ================= -->
+        <div class="table-area">
+            <div class="table-controls">
+                <input type="text" id="searchInput" placeholder="Search school...">
+                <select id="planFilter">
+                    <option value="">All Plans</option>
+                    <option value="Trial">Trial</option>
+                    <option value="Paid">Paid</option>
+                    <option value="Expired">Expired</option>
+                </select>
+            </div>
+
+            <table class="table table-hover m-0" id="schoolTable">
+                <thead>
+                    <tr>
+                        <th onclick="sortTable(0)">🏫 School</th>
+                        <th onclick="sortTable(1)">Status</th>
+                        <th onclick="sortTable(2)">Plan</th>
+                        <th onclick="sortTable(3)">📅 Days Left</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for item in data %}
+                    <tr>
+                        <td><strong>{{ item.school.name }}</strong></td>
+                        <td>
+                            {% if item.status == "Active" %}
+                                <span class="badge-active">Active</span>
+                            {% elif item.status == "Expired" %}
+                                <span class="badge-expired">Expired</span>
+                            {% else %}
+                                <span class="badge-none">No Subscription</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ item.plan }}</td>
+                        <td>{% if item.days_left %}{{ item.days_left }} days{% else %}--{% endif %}</td>
+                        <td>
+                            <div class="btn-group">
+                                <a href="{% url 'activate_trial' item.school.id %}" class="btn btn-info btn-sm">Trial</a>
+                                <a href="{% url 'activate_paid_plan' item.school.id %}" class="btn btn-success btn-sm">Paid</a>
+                                <a href="{% url 'extend_access' item.school.id 30 %}" class="btn btn-warning btn-sm">+30</a>
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="text-center p-3">No schools found</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- ================= SIDE PANEL ================= -->
+        <div class="side-panel">
+            <div class="insight-card">
+                <div class="insight-title">📊 Revenue Trend</div>
+                <canvas id="revenueChart"></canvas>
+            </div>
+            <div class="insight-card">
+                <div class="insight-title">⚠️ Alerts</div>
+                <hr>
+                <p>Expiring subscriptions: <span class="status-warning">{{ expiring_count }}</span></p>
+                <p>Fee defaulters: <span class="status-bad">{{ defaulters_count }}</span></p>
+                <p>Low attendance schools: <span class="status-bad">{{ low_attendance_count }}</span></p>
+            </div>
+            <div class="insight-card">
+                                <div class="insight-title">🧾 Audit Trail</div>
+                <hr>
+                {% for log in audit_logs %}
+                    <p><b>{{ log.user.username }}</b> → {{ log.action }}
+                    <br><small>{{ log.timestamp }}</small></p>
+                {% empty %}
+                    <p>No recent audit logs</p>
+                {% endfor %}
+            </div>
+
+            <div class="insight-card">
+                <div class="insight-title">💰 Billing Automation</div>
+                <hr>
+                <p>• Auto renewals</p>
+                <p>• Invoice generation</p>
+                <p>• Payment tracking</p>
+            </div>
+
+            <div class="insight-card">
+                <div class="insight-title">⚠️ Churn Prediction</div>
+                <hr>
+                <p>High risk schools flagged here</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Simple table sorting
+function sortTable(n) {
+    var table = document.getElementById("schoolTable");
+    var rows = Array.from(table.rows).slice(1);
+    var asc = table.getAttribute("data-sort-dir") !== "asc";
+    rows.sort(function(a, b) {
+        var x = a.cells[n].innerText.toLowerCase();
+        var y = b.cells[n].innerText.toLowerCase();
+        return asc ? x.localeCompare(y) : y.localeCompare(x);
+    });
+    rows.forEach(r => table.tBodies[0].appendChild(r));
+    table.setAttribute("data-sort-dir", asc ? "asc" : "desc");
+}
+
+// Search filter
+document.getElementById("searchInput").addEventListener("keyup", function() {
+    var filter = this.value.toLowerCase();
+    var rows = document.querySelectorAll("#schoolTable tbody tr");
+    rows.forEach(row => {
+        row.style.display = row.innerText.toLowerCase().includes(filter) ? "" : "none";
+    });
+});
+
+// Dark mode toggle
+function toggleDarkMode() {
+    document.body.classList.toggle("dark-mode");
+}
+</script>
+
+{% endblock %}

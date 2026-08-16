@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container mt-4">
+
+    <!-- Header -->
+    <h2 class="text-center mb-1">
+        {{ request.user.schooladmin.school.name }} — Upload Summary
+    </h2>
+    {% if exam %}
+    <p class="text-center text-muted mb-3" style="font-size:11pt;">
+        <strong>Exam:</strong> {{ exam.name }}
+        {% if exam.term %} &nbsp;|&nbsp; <strong>Term:</strong> {{ exam.term }}{% endif %}
+        &nbsp;|&nbsp; <strong>Year:</strong> {{ exam.year }}
+        &nbsp;|&nbsp; <strong>Max Score:</strong> {{ exam.max_score }}
+    </p>
+    {% endif %}
+
+    <!-- KPI strip -->
+    <div class="row text-center mb-4">
+        <div class="col-6 col-md-3">
+            <div class="card border-success shadow-sm py-3">
+                <div class="card-body p-1">
+                    <h3 class="text-success mb-0">{{ saved_count }}</h3>
+                    <small class="text-muted">New Records</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card border-primary shadow-sm py-3">
+                <div class="card-body p-1">
+                    <h3 class="text-primary mb-0">{{ updated_count }}</h3>
+                    <small class="text-muted">Updated Records</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3 mt-2 mt-md-0">
+            <div class="card border-warning shadow-sm py-3">
+                <div class="card-body p-1">
+                    <h3 class="text-warning mb-0">{{ skipped_count }}</h3>
+                    <small class="text-muted">Skipped (over max)</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3 mt-2 mt-md-0">
+            <div class="card border-info shadow-sm py-3">
+                <div class="card-body p-1">
+                    <h3 class="text-info mb-0">{{ results|length }}</h3>
+                    <small class="text-muted">Students Processed</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export buttons -->
+    <div class="text-center mb-3">
+        <button onclick="downloadPDF()" class="btn btn-danger mr-2">📄 Export as PDF</button>
+        <button onclick="downloadExcel()" class="btn btn-success">📊 Export as Excel</button>
+    </div>
+
+    <!-- Results table -->
+    <div class="table-responsive mb-5">
+        <table id="summaryTable" class="table table-bordered table-striped table-hover text-center">
+            <thead class="thead-dark">
+                <tr>
+                    <th>#</th>
+                    <th>Student</th>
+                    {% for subj in subject_headers %}
+                        <th>{{ subj }}</th>
+                        <th>PL</th>
+                    {% endfor %}
+                    <th>Total</th>
+                    <th>Points</th>
+                    <th>Grand PL</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in results %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td><strong>{{ r.student }}</strong></td>
+                    {% for subj in r.subjects %}
+                        <td>{{ subj.mark }}</td>
+                        <td>{{ subj.pl }}</td>
+                    {% endfor %}
+                    <td>{{ r.total_marks }}</td>
+                    <td><strong>{{ r.total_points }}</strong></td>
+                    <td><strong>{{ r.grand_pl }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Error / import log -->
+    {% if error_log %}
+    <h4 class="mb-3">
+        ⚠️ Import Log
+        <span class="badge badge-warning ml-2" style="font-size:10pt;">{{ error_log|length }} issue(s)</span>
+    </h4>
+    <div class="table-responsive mb-5">
+        <table class="table table-bordered table-sm text-center">
+            <thead class="thead-dark">
+                <tr>
+                    <th>Row</th>
+                    <th>Student</th>
+                    <th>Subject</th>
+                    <th>Mark</th>
+                    <th>Issue</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in error_log %}
+                <tr class="{% if 'skipped' in entry.reason or 'not found' in entry.reason %}table-danger{% elif 'Duplicate' in entry.reason %}table-warning{% else %}table-secondary{% endif %}">
+                    <td>{{ entry.row }}</td>
+                    <td>{{ entry.student }}</td>
+                    <td>{{ entry.subject }}</td>
+                    <td>{{ entry.mark }}</td>
+                    <td style="text-align:left;">{{ entry.reason }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="alert alert-success text-center">
+        ✅ No import errors — all rows processed cleanly.
+    </div>
+    {% endif %}
+
+    <!-- Back button -->
+    <div class="mt-2 mb-5 text-center">
+        <a href="{% url 'school_admin_dashboard' %}" class="btn btn-secondary mr-2">← Dashboard</a>
+        <a href="{% url 'upload_marks' %}" class="btn btn-primary">⬆️ Upload Another File</a>
+    </div>
+</div>
+
+<script>
+function downloadPDF() {
+    window.print();
+}
+function downloadExcel() {
+    const table = document.getElementById('summaryTable');
+    if (!table) return;
+    let csv = [];
+    for (const row of table.rows) {
+        const cells = [...row.cells].map(c => '"' + c.innerText.replace(/"/g, '""') + '"');
+        csv.push(cells.join(','));
+    }
+    const blob = new Blob([csv.join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'upload_summary.csv';
+    a.click();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Upload Learning Materials</title>
+
+    <style>
+        body { font-family: Arial; background: #f4f6f9; }
+
+        /* ================= BACK BUTTON ================= */
+        .top-back {
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            z-index: 999;
+        }
+
+        .back-btn {
+            display: inline-block;
+            background: linear-gradient(45deg, #374151, #111827);
+            color: white;
+            padding: 8px 14px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: bold;
+            transition: 0.2s ease;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .back-btn:hover {
+            transform: scale(1.05);
+            opacity: 0.9;
+        }
+
+        /* ================= MAIN CONTAINER ================= */
+        .container {
+            width: 60%;
+            margin: 70px auto 40px auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+        }
+
+        h2 { text-align: center; }
+
+        .section {
+            margin-bottom: 25px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 15px;
+            background: #0078D4;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button:hover { background: #005fa3; }
+
+        .msg { color: green; text-align: center; font-weight: bold; }
+        .error { color: red; text-align: center; font-weight: bold; }
+    </style>
+</head>
+
+<body>
+
+<!-- ================= BACK BUTTON ================= -->
+<div class="top-back">
+    <a href="{% url 'dashboard' %}" class="back-btn">
+        ⬅ Back
+    </a>
+</div>
+
+<div class="container">
+
+    <h2>Upload Learning Materials</h2>
+
+    {% if messages %}
+        {% for message in messages %}
+            <p class="{% if message.tags == 'error' %}error{% else %}msg{% endif %}">
+                {{ message }}
+            </p>
+        {% endfor %}
+    {% endif %}
+
+    <!-- ================= SCHEME ================= -->
+    <div class="section">
+        <h3>📚 Schemes of Work / Lesson Plans</h3>
+
+        <form method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            <input type="hidden" name="material_type" value="scheme">
+
+            <label>Title</label>
+            <input type="text" name="title" required>
+
+            <label>Upload Word File</label>
+            <input type="file" name="file" accept=".doc,.docx" required>
+
+            <button type="submit">Upload</button>
+        </form>
+    </div>
+
+    <!-- ================= LESSON PLAN ================= -->
+    <div class="section">
+        <h3>📘 Lesson Plans</h3>
+
+        <form method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            <input type="hidden" name="material_type" value="lesson">
+
+            <label>Title</label>
+            <input type="text" name="title" required>
+
+            <label>Upload Word File</label>
+            <input type="file" name="file" accept=".doc,.docx" required>
+
+            <button type="submit">Upload</button>
+        </form>
+    </div>
+
+    <!-- ================= MEMO ================= -->
+    <div class="section">
+        <h3>📄 Memos (PDF Only)</h3>
+
+        <form method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            <input type="hidden" name="material_type" value="memo">
+
+            <label>Title</label>
+            <input type="text" name="title" required>
+
+            <label>Upload PDF</label>
+            <input type="file" name="file" accept="application/pdf" required>
+
+            <button type="submit">Upload</button>
+        </form>
+    </div>
+
+</div>
+
+</body>
+</html>

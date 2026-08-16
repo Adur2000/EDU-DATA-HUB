@@ -1,0 +1,44 @@
+{% extends "library/base_library.html" %}
+
+{% block library_content %}
+<div class="library-grid">
+  <div>
+    <div class="library-card">
+      <h2>↩️ Returns — scan to check in</h2>
+      <p class="hint">Scan the copy barcode/QR. If the book is late, a fine of {{ settings.currency }} {{ settings.fine_rate_per_day }}/day is calculated automatically and recorded against the borrower.</p>
+      <form method="post" class="library-form">
+        {% csrf_token %}
+        <label class="full">Book barcode / QR <input name="barcode" id="copyInput" placeholder="Scan or type copy barcode" required></label>
+        <div class="full" id="lookupHints" style="font-size:.82rem"></div>
+        <div class="modal-actions full"><button class="library-btn success">Return book</button></div>
+      </form>
+      <p class="hint" style="margin-top:8px">When a returned book has readers waiting, the first reservation is automatically marked <b>ready for pickup</b>.</p>
+    </div>
+  </div>
+  <div>
+    <div class="library-card">
+      <h2>📷 Camera scanner</h2>
+      <div id="reader" style="width:100%"></div>
+      <p id="scanStatus" class="hint" style="margin-top:6px"></p>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+let lastScan = '';
+if(typeof Html5Qrcode !== 'undefined'){
+  const scanner = new Html5Qrcode('reader');
+  scanner.start({facingMode:'environment'}, {fps:10, qrbox:{width:200,height:200}},
+    (decoded) => {
+      if(decoded === lastScan) return; lastScan = decoded;
+      const text = String(decoded);
+      document.getElementById('scanStatus').textContent = 'Scanned: ' + text;
+      document.getElementById('copyInput').value = text.startsWith('EDU:CPY:') ? text : text;
+      document.getElementById('copyInput').focus();
+    },
+    () => {})
+    .catch(err => {document.getElementById('scanStatus').textContent = 'Camera unavailable — use manual entry (' + err + ')';});
+}
+</script>
+{% endblock %}

@@ -1,0 +1,184 @@
+{% load custom_tags %}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+
+    <style>
+
+        body{
+            font-family: Arial, sans-serif;
+            font-size:12px;
+            padding:20px;
+        }
+
+        h2{
+            text-align:center;
+            color:#1e3c72;
+            margin-bottom:5px;
+        }
+
+        .date-range{
+            text-align:center;
+            margin-bottom:20px;
+            color:#555;
+        }
+
+        table{
+            width:100%;
+            border-collapse:collapse;
+            margin-top:10px;
+        }
+
+        th{
+            background:#1e3c72;
+            color:white;
+            padding:8px;
+            border:1px solid #000;
+            font-size:11px;
+        }
+
+        td{
+            border:1px solid #000;
+            padding:8px;
+            text-align:center;
+            font-size:11px;
+        }
+
+        tr:nth-child(even){
+            background:#f5f7ff;
+        }
+
+        .student-name{
+            text-align:left;
+            font-weight:bold;
+        }
+
+        .present{
+            color:green;
+            font-weight:bold;
+            font-size:14px;
+        }
+
+        .absent{
+            color:red;
+            font-weight:bold;
+            font-size:14px;
+        }
+
+        .missing{
+            color:gray;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <h2>
+        Weekly Attendance Overview
+    </h2>
+
+    <p class="date-range">
+        From {{ start_date }} to {{ end_date }}
+    </p>
+
+    <table>
+
+        <thead>
+
+            <tr>
+
+                <th>
+                    Student
+                </th>
+
+                {% for day in week_days %}
+
+                    <th>
+                        {{ day|date:"D d M" }}
+                    </th>
+
+                {% endfor %}
+
+            </tr>
+
+        </thead>
+
+        <tbody>
+
+            {% for student in students %}
+
+            <tr>
+
+                <td class="student-name">
+                    {{ student.name }}
+                </td>
+
+                {% with student_attendance=attendance_lookup|get_item:student.id %}
+
+                    {% for day in week_days %}
+
+                        <td>
+
+                            {% if student_attendance %}
+
+                                {% with status=student_attendance|get_item:day %}
+
+                                    {% if status %}
+
+                                        {% if status|lower == "present" %}
+
+                                            <span class="present">
+                                                ✓
+                                            </span>
+
+                                        {% elif status|lower == "absent" %}
+
+                                            <span class="absent">
+                                                ✗
+                                            </span>
+
+                                        {% else %}
+
+                                            <span class="missing">
+                                                {{ status }}
+                                            </span>
+
+                                        {% endif %}
+
+                                    {% else %}
+
+                                        <span class="missing">
+                                            -
+                                        </span>
+
+                                    {% endif %}
+
+                                {% endwith %}
+
+                            {% else %}
+
+                                <span class="missing">
+                                    -
+                                </span>
+
+                            {% endif %}
+
+                        </td>
+
+                    {% endfor %}
+
+                {% endwith %}
+
+            </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+
+</body>
+</html>

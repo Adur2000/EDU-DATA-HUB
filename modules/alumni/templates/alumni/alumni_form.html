@@ -1,0 +1,107 @@
+{% extends "alumni/base_alumni.html" %}
+{% block alum_content %}
+
+<div class="alum-card" style="max-width:860px">
+  <h2>{% if alumni %}✏️ Edit alumni — {{ alumni.name }}{% else %}➕ Add a new alumni record{% endif %}</h2>
+  <form method="post" class="alum-form">
+    {% csrf_token %}
+    <div>
+      <label>Full name *</label>
+      <input name="name" required value="{{ alumni.name|default:'' }}" {% if alumni %}readonly{% endif %}>
+    </div>
+    <div>
+      <label>Former student ID</label>
+      <input name="former_student_id" value="{{ alumni.former_student_id|default:'' }}" placeholder="e.g. S1234 (used for verification)">
+    </div>
+    <div>
+      <label>Graduation year *</label>
+      <input type="number" name="graduation_year" value="{{ alumni.graduation_year|default:default_year }}" required>
+    </div>
+    <div>
+      <label>Former class</label>
+      <input name="former_class" value="{{ alumni.former_class|default:'' }}" placeholder="e.g. Form 4 North">
+    </div>
+    <div>
+      <label>Email</label>
+      <input type="email" name="email" value="{{ alumni.email|default:'' }}">
+    </div>
+    <div>
+      <label>Phone</label>
+      <input name="phone" value="{{ alumni.phone|default:'' }}">
+    </div>
+    <div>
+      <label>Current location</label>
+      <input name="current_location" value="{{ alumni.current_location|default:'' }}" placeholder="City, Country">
+    </div>
+    <div>
+      <label>LinkedIn profile</label>
+      <input name="linkedin" value="{{ alumni.linkedin|default:'' }}" placeholder="https://linkedin.com/in/…">
+    </div>
+    <div class="full">
+      <label>Bio / short story</label>
+      <textarea name="bio" rows="3">{{ alumni.bio|default:'' }}</textarea>
+    </div>
+    <div class="full">
+      <label>Life milestones <span class="muted-sm">(one per line — marriage, children, notable achievements)</span></label>
+      <textarea name="milestones" rows="2">{{ alumni.milestones|default:'' }}</textarea>
+    </div>
+
+    {% if not alumni %}
+      <h3 style="grid-column:1/-1;margin:6px 0 0">First education &amp; career (optional — add more later)</h3>
+      <div>
+        <label>University / institution</label>
+        <input name="institution" placeholder="e.g. University of Nairobi">
+      </div>
+      <div>
+        <label>Course</label>
+        <input name="course" placeholder="e.g. BSc Computer Science">
+      </div>
+      <div>
+        <label>Employer</label>
+        <input name="employer" placeholder="e.g. Safaricom">
+      </div>
+      <div>
+        <label>Job title</label>
+        <input name="job_title" placeholder="e.g. Software Engineer">
+      </div>
+      <div>
+        <label>Industry</label>
+        <select name="industry">
+          {% for value, label in industry_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+    {% endif %}
+
+    <h3 style="grid-column:1/-1;margin:6px 0 0">🔐 Privacy &amp; consent <span class="muted-sm">(GDPR-style — the alumni controls what is visible)</span></h3>
+    <div>
+      <label><input type="checkbox" name="show_email" {% if alumni.show_email %}checked{% endif %}> Show email publicly</label>
+    </div>
+    <div>
+      <label><input type="checkbox" name="show_phone" {% if alumni.show_phone %}checked{% endif %}> Show phone publicly</label>
+    </div>
+    <div>
+      <label><input type="checkbox" name="show_location" {% if not alumni or alumni.show_location %}checked{% endif %}> Show location</label>
+    </div>
+    <div>
+      <label><input type="checkbox" name="show_career" {% if not alumni or alumni.show_career %}checked{% endif %}> Show career</label>
+    </div>
+    <div>
+      <label><input type="checkbox" name="show_education" {% if not alumni or alumni.show_education %}checked{% endif %}> Show education</label>
+    </div>
+    <div>
+      <label><input type="checkbox" name="newsletter_opt_in" {% if not alumni or alumni.newsletter_opt_in %}checked{% endif %}> Subscribe to newsletters</label>
+    </div>
+    {% if alumni %}
+      <div>
+        <label><input type="checkbox" name="is_featured" {% if alumni.is_featured %}checked{% endif %}> ⭐ Feature on dashboard / Hall of Fame</label>
+      </div>
+    {% endif %}
+
+    <div class="full modal-actions" style="margin-top:14px">
+      <a class="alum-btn ghost" href="{% if alumni %}{% url 'module_alumni:alumni_detail' alumni.id %}{% else %}{% url 'module_alumni:alumni_list' %}{% endif %}">Cancel</a>
+      <button class="alum-btn primary" type="submit">{% if alumni %}Save changes{% else %}Add alumni{% endif %}</button>
+    </div>
+  </form>
+</div>
+
+{% endblock %}
