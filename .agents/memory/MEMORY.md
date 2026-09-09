@@ -1,1 +1,2 @@
 - [Django 6 model constraints](django-6-model-constraints.md) — use `condition=` rather than `check=` for CheckConstraint declarations.
+- [GitHub connector pushes](github-connector-pushes.md) — connector API access may work while local Git credentials remain unavailable; verify trees before API updates.
