@@ -84,20 +84,23 @@
     width: 100%;
     padding: 9px 12px;
     margin: 2px 0;
-    border: none;
-    background: transparent;
-    color: var(--ct-text);
+    border: 1px solid rgba(99, 102, 241, 0.32);
+    background: #172554;
+    color: #f8fafc;
     border-radius: 10px;
     font-size: 13.5px;
     text-align: left;
     cursor: pointer;
     text-decoration: none;
-    transition: background 0.15s, color 0.15s;
+    box-shadow: 0 2px 7px rgba(2, 6, 23, 0.3);
+    transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s;
 }
 .ct-nav a:hover,
 .ct-nav button:hover {
-    background: rgba(99, 102, 241, 0.14);
+    background: #3730a3;
+    border-color: #818cf8;
     color: #fff;
+    transform: translateX(2px);
 }
 .ct-nav a.active {
     background: linear-gradient(90deg, rgba(245, 185, 66, 0.18), rgba(99, 102, 241, 0.18));
