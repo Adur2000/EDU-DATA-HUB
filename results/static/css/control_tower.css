@@ -488,13 +488,19 @@
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1100px) {
-    .ct-sidebar { width: 72px; padding: 14px 8px; }
-    .ct-sidebar .ct-brand h2, .ct-sidebar .ct-nav-label, .ct-sidebar .ct-nav span { display: none; }
-    .ct-sidebar .ct-nav a { justify-content: center; }
-    .ct-main { margin-left: 72px; padding: 18px; }
+    .ct-sidebar { width: 210px; padding: 14px 10px; }
+    .ct-main { margin-left: 210px; padding: 18px; }
     .ct-gov-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
+    .ct-sidebar { width: 72px; padding: 14px 8px; }
+    .ct-sidebar .ct-brand h2,
+    .ct-sidebar .ct-brand small,
+    .ct-sidebar .ct-nav-label,
+    .ct-sidebar .ct-nav span { display: none; }
+    .ct-sidebar .ct-nav a,
+    .ct-sidebar .ct-nav button { justify-content: center; }
+    .ct-main { margin-left: 72px; padding: 14px; }
     .ct-kpi-grid { grid-template-columns: 1fr 1fr; }
     .ct-chart-grid { grid-template-columns: 1fr; }
 }
