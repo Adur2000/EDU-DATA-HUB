@@ -1,32 +1,27 @@
-from functools import wraps
-
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.db import transaction
 from django.views.decorators.http import require_POST
 
-from results.decorators import subscription_required
 from results.models import School
 
+from .analytics import (
+    control_tower_dashboard_data, school_dashboard_data, teacher_dashboard_data,
+)
 from .forms import AcademicCalendarForm, CurriculumDocumentForm, LessonPlanForm, SchemeForm
 from .models import AcademicCalendar, CurriculumDocument, LessonPlan, SchemeOfWork
+from .permissions import CONTROL_ROLES, curriculum_required
 from .services import (
     generate_calendar_weeks, generate_scheme_entries, parse_curriculum_document,
     populate_lesson_plan, render_pdf, scheme_docx,
 )
 
 
-def curriculum_gate(view_func):
-    @login_required
-    @subscription_required
-    @wraps(view_func)
-    def wrapped(request, *args, **kwargs):
-        if request.user.is_superuser or request.user.role in {"ceo", "super_admin", "admin", "teacher"}:
-            return view_func(request, *args, **kwargs)
-        messages.error(request, "You do not have permission to access Curriculum Intelligence.")
-        return redirect("dashboard")
-    return wrapped
+curriculum_gate = curriculum_required()
+curriculum_manage = curriculum_required(manage=True)
+curriculum_control = curriculum_required(control=True)
 
 
 def _school(request):
@@ -34,8 +29,14 @@ def _school(request):
 
 
 def _scoped(queryset, request):
+    if request.user.is_superuser or request.user.role in CONTROL_ROLES:
+        return queryset
     school = _school(request)
-    return queryset if request.user.is_superuser else queryset.filter(school=school)
+    queryset = queryset.filter(school=school)
+    permissions = getattr(request, "curriculum_permissions", {})
+    if not permissions.get("manage") and hasattr(queryset.model, "teacher"):
+        queryset = queryset.filter(teacher=request.user)
+    return queryset
 
 
 @curriculum_gate
@@ -58,7 +59,18 @@ def dashboard(request):
         "document_form": CurriculumDocumentForm(),
         "calendar_form": AcademicCalendarForm(user=request.user),
         "scheme_form": SchemeForm(user=request.user),
-        "lesson_form": LessonPlanForm(school=_school(request)),
+        "lesson_form": LessonPlanForm(
+            school=_school(request), user=request.user,
+            can_manage=request.curriculum_permissions["manage"],
+        ),
+        "can_manage": request.curriculum_permissions["manage"],
+        "analytics_url": (
+            "module_curriculum:control_dashboard"
+            if request.curriculum_permissions["control"]
+            else "module_curriculum:school_dashboard"
+            if request.curriculum_permissions["manage"]
+            else "module_curriculum:teacher_dashboard"
+        ),
         "counts": {
             "documents": CurriculumDocument.objects.filter(status="ready").count(),
             "weeks": sum(calendar.weeks.count() for calendar in calendars),
@@ -69,12 +81,9 @@ def dashboard(request):
     return render(request, "curriculum/dashboard.html", context)
 
 
-@curriculum_gate
+@curriculum_control
 @require_POST
 def upload_document(request):
-    if not request.user.is_superuser and request.user.role not in {"ceo", "super_admin"}:
-        messages.error(request, "Only Control Tower administrators can upload official curriculum documents.")
-        return redirect("module_curriculum:dashboard")
     form = CurriculumDocumentForm(request.POST, request.FILES)
     if not form.is_valid():
         messages.error(request, "; ".join(
@@ -94,7 +103,7 @@ def upload_document(request):
     return redirect("module_curriculum:dashboard")
 
 
-@curriculum_gate
+@curriculum_manage
 @require_POST
 def create_calendar(request):
     form = AcademicCalendarForm(request.POST, request.FILES, user=request.user)
@@ -105,7 +114,7 @@ def create_calendar(request):
         return redirect("module_curriculum:dashboard")
     calendar = form.save(commit=False)
     calendar.uploaded_by = request.user
-    if not request.user.is_superuser:
+    if not request.curriculum_permissions["control"]:
         calendar.school = request.user.school
     calendar.save()
     count = generate_calendar_weeks(calendar)
@@ -124,7 +133,7 @@ def create_scheme(request):
         return redirect("module_curriculum:dashboard")
     scheme = form.save(commit=False)
     scheme.teacher = request.user
-    if not request.user.is_superuser:
+    if not request.curriculum_permissions["control"]:
         scheme.school = request.user.school
     scheme.save()
     try:
@@ -140,9 +149,12 @@ def create_scheme(request):
 @require_POST
 def create_lesson(request):
     school = _school(request)
-    if request.user.is_superuser:
+    if request.curriculum_permissions["control"]:
         school = get_object_or_404(School, pk=request.POST.get("school"))
-    form = LessonPlanForm(request.POST, school=school)
+    form = LessonPlanForm(
+        request.POST, school=school, user=request.user,
+        can_manage=request.curriculum_permissions["manage"],
+    )
     if not form.is_valid():
         messages.error(request, "; ".join(
             f"{field}: {', '.join(errors)}" for field, errors in form.errors.items()
@@ -168,13 +180,13 @@ def scheme_detail(request, pk):
 def update_scheme_status(request, pk):
     scheme = get_object_or_404(_scoped(SchemeOfWork.objects.all(), request), pk=pk)
     status = request.POST.get("status")
-    allowed = {"submitted"} if request.user.role == "teacher" else {"draft", "submitted", "approved", "rejected"}
-    if request.user.is_superuser:
-        allowed = {"draft", "submitted", "approved", "rejected"}
-    if status in allowed:
-        scheme.status = status
-        scheme.save(update_fields=["status", "updated_at"])
+    if _transition_status(
+        scheme, status, request.user, request.curriculum_permissions["manage"],
+        request.POST.get("rejection_reason", ""),
+    ):
         messages.success(request, f"Scheme status changed to {scheme.get_status_display()}.")
+    else:
+        messages.error(request, "That status change is not allowed.")
     return redirect("module_curriculum:scheme_detail", pk=pk)
 
 
@@ -200,3 +212,84 @@ def export_scheme_pdf(request, pk):
 def lesson_detail(request, pk):
     lesson = get_object_or_404(_scoped(LessonPlan.objects.all(), request), pk=pk)
     return render(request, "curriculum/lesson_detail.html", {"lesson": lesson})
+
+
+@curriculum_gate
+@require_POST
+def update_lesson_status(request, pk):
+    lesson = get_object_or_404(_scoped(LessonPlan.objects.all(), request), pk=pk)
+    status = request.POST.get("status")
+    if _transition_status(
+        lesson, status, request.user, request.curriculum_permissions["manage"],
+        request.POST.get("rejection_reason", ""),
+    ):
+        messages.success(request, f"Lesson status changed to {lesson.get_status_display()}.")
+    else:
+        messages.error(request, "That status change is not allowed.")
+    return redirect("module_curriculum:lesson_detail", pk=pk)
+
+
+def _transition_status(record, target, actor, can_manage, rejection_reason):
+    rejection_reason = rejection_reason.strip()
+    with transaction.atomic():
+        current = type(record).objects.select_for_update().get(pk=record.pk)
+        owner_submit = (
+            current.teacher_id == actor.id
+            and current.status in {"draft", "rejected"}
+            and target == "submitted"
+        )
+        manager_review = can_manage and (
+            (current.status == "submitted" and target in {"approved", "rejected"})
+            or (
+                current.status in {"submitted", "approved", "rejected"}
+                and target == "draft"
+            )
+        )
+        if not (owner_submit or manager_review) or (
+            target == "rejected" and not rejection_reason
+        ):
+            return False
+        current.status = target
+        current.approved_by = actor if target == "approved" else None
+        current.approved_at = timezone.now() if target == "approved" else None
+        current.rejection_reason = rejection_reason if target == "rejected" else ""
+        current.save(update_fields=[
+            "status", "approved_by", "approved_at", "rejection_reason", "updated_at",
+        ])
+    record.status = current.status
+    record.approved_by = current.approved_by
+    record.approved_at = current.approved_at
+    record.rejection_reason = current.rejection_reason
+    return True
+
+
+@curriculum_gate
+def teacher_dashboard(request):
+    if request.curriculum_permissions["manage"]:
+        return redirect("module_curriculum:school_dashboard")
+    return render(
+        request, "curriculum/analytics_dashboard.html",
+        teacher_dashboard_data(request.user),
+    )
+
+
+@curriculum_manage
+def school_dashboard(request):
+    if request.curriculum_permissions["control"]:
+        school_id = request.GET.get("school")
+        school = get_object_or_404(School, pk=school_id) if school_id else None
+        if school is None:
+            return redirect("module_curriculum:control_dashboard")
+    else:
+        school = request.user.school
+    return render(
+        request, "curriculum/analytics_dashboard.html",
+        school_dashboard_data(school),
+    )
+
+
+@curriculum_control
+def control_dashboard(request):
+    context = control_tower_dashboard_data()
+    context["schools"] = School.objects.order_by("name")
+    return render(request, "curriculum/analytics_dashboard.html", context)

@@ -1,4 +1,5 @@
 from django import forms
+from django.db.models import Q
 
 from results.models import AcademicYear, School, SchoolClass, Subject, Term
 
@@ -72,11 +73,25 @@ class AcademicCalendarForm(forms.ModelForm):
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        if user and not user.is_superuser:
+        is_control = user and (
+            user.is_superuser or user.role in {"ceo", "super_admin"}
+        )
+        if user and not is_control:
             self.fields["school"].queryset = School.objects.filter(pk=user.school_id)
             self.fields["school"].initial = user.school_id
             self.fields["academic_year"].queryset = AcademicYear.objects.filter(school=user.school)
             self.fields["term"].queryset = Term.objects.filter(school=user.school)
+
+    def clean(self):
+        cleaned = super().clean()
+        school = cleaned.get("school")
+        year = cleaned.get("academic_year")
+        term = cleaned.get("term")
+        if year and year.school_id != getattr(school, "id", None):
+            self.add_error("academic_year", "Academic year must belong to the selected school.")
+        if term and term.school_id != getattr(school, "id", None):
+            self.add_error("term", "Term must belong to the selected school.")
+        return cleaned
 
 
 class SchemeForm(forms.ModelForm):
@@ -86,7 +101,10 @@ class SchemeForm(forms.ModelForm):
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        if user and not user.is_superuser:
+        is_control = user and (
+            user.is_superuser or user.role in {"ceo", "super_admin"}
+        )
+        if user and not is_control:
             school = user.school
             self.fields["school"].queryset = School.objects.filter(pk=user.school_id)
             self.fields["school"].initial = user.school_id
@@ -94,8 +112,21 @@ class SchemeForm(forms.ModelForm):
             self.fields["term"].queryset = Term.objects.filter(school=school)
             self.fields["subject"].queryset = Subject.objects.filter(school=school)
             self.fields["calendar"].queryset = AcademicCalendar.objects.filter(
-                school__in=[school, None]
+                Q(school=school) | Q(school__isnull=True)
             )
+
+    def clean(self):
+        cleaned = super().clean()
+        school = cleaned.get("school")
+        school_id = getattr(school, "id", None)
+        for field in ("academic_year", "term", "subject"):
+            value = cleaned.get(field)
+            if value and value.school_id != school_id:
+                self.add_error(field, f"{field.replace('_', ' ').title()} must belong to the selected school.")
+        calendar = cleaned.get("calendar")
+        if calendar and calendar.school_id not in {None, school_id}:
+            self.add_error("calendar", "Calendar must be global or belong to the selected school.")
+        return cleaned
 
 
 class LessonPlanForm(forms.ModelForm):
@@ -107,8 +138,9 @@ class LessonPlanForm(forms.ModelForm):
         ]
         widgets = {"lesson_date": forms.DateInput(attrs={"type": "date"})}
 
-    def __init__(self, *args, school=None, **kwargs):
+    def __init__(self, *args, school=None, user=None, can_manage=False, **kwargs):
         super().__init__(*args, **kwargs)
+        self.school = school
         if school:
             self.fields["school_class"].queryset = SchoolClass.objects.filter(school=school)
             self.fields["subject"].queryset = Subject.objects.filter(school=school)
@@ -118,3 +150,34 @@ class LessonPlanForm(forms.ModelForm):
             self.fields["timetable"].queryset = (
                 self.fields["timetable"].queryset.filter(school=school)
             )
+            if user and not can_manage:
+                self.fields["scheme_entry"].queryset = (
+                    self.fields["scheme_entry"].queryset.filter(scheme__teacher=user)
+                )
+                self.fields["timetable"].queryset = (
+                    self.fields["timetable"].queryset.filter(teacher__user=user)
+                )
+
+    def clean(self):
+        cleaned = super().clean()
+        school_id = getattr(self.school, "id", None)
+        school_class = cleaned.get("school_class")
+        subject = cleaned.get("subject")
+        entry = cleaned.get("scheme_entry")
+        timetable = cleaned.get("timetable")
+        for field, value in (("school_class", school_class), ("subject", subject)):
+            if value and value.school_id != school_id:
+                self.add_error(field, "Selection must belong to the lesson school.")
+        if entry:
+            if entry.scheme.school_id != school_id:
+                self.add_error("scheme_entry", "Scheme entry must belong to the lesson school.")
+            if subject and entry.scheme.subject_id != subject.id:
+                self.add_error("scheme_entry", "Scheme entry subject must match the lesson subject.")
+        if timetable:
+            if timetable.school_id != school_id:
+                self.add_error("timetable", "Timetable entry must belong to the lesson school.")
+            if subject and timetable.subject_id != subject.id:
+                self.add_error("timetable", "Timetable subject must match the lesson subject.")
+            if school_class and timetable.class_obj_id != school_class.id:
+                self.add_error("timetable", "Timetable class must match the lesson class.")
+        return cleaned

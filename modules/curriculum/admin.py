@@ -1,9 +1,10 @@
 from django.contrib import admin
 
 from .models import (
-    AcademicCalendar, AcademicWeek, Curriculum, CurriculumDocument,
+    AcademicCalendar, AcademicWeek, CalendarAdoption, Curriculum,
+    CurriculumAdoption, CurriculumDocument,
     CurriculumLevel, CurriculumSection, CurriculumVersion, Grade,
-    LearningArea, LessonPlan, SchemeEntry, SchemeOfWork,
+    AIUsageEvent, LearningArea, LessonPlan, SchemeEntry, SchemeOfWork,
 )
 
 
@@ -17,5 +18,5 @@ class CurriculumDocumentAdmin(admin.ModelAdmin):
 admin.site.register([
     Curriculum, CurriculumVersion, CurriculumLevel, Grade, LearningArea,
     CurriculumSection, AcademicCalendar, AcademicWeek, SchemeOfWork,
-    SchemeEntry, LessonPlan,
+    SchemeEntry, LessonPlan, AIUsageEvent, CurriculumAdoption, CalendarAdoption,
 ])

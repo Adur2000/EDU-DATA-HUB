@@ -508,7 +508,7 @@ class SchoolFeatureAccessForm(forms.ModelForm):
             "alumni", "export_results", "teacher_attendance", "accounts",
             "documents", "tuition", "assets", "hr", "fees", "accounting",
             "transport", "health", "communication", "erp", "sports",
-            "analytics", "staff", "elections", "approvals",
+            "analytics", "staff", "elections", "approvals", "curriculum",
         ]
         
 

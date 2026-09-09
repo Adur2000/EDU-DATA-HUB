@@ -23,7 +23,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="topbar"><div class="brand">EduData Hub</div><a class="back" href="{% url 'dashboard' %}">← Dashboard</a></div>
+  <div class="topbar"><div class="brand">EduData Hub</div><div class="actions"><a class="back" href="{% url analytics_url %}">Analytics</a><a class="back" href="{% url 'dashboard' %}">← Dashboard</a></div></div>
   <div class="hero"><div class="eyebrow">Curriculum Intelligence</div><h1>Plan from official curriculum evidence.</h1><p>Turn uploaded curriculum documents and academic calendars into grounded schemes of work and classroom-ready lesson plans.</p></div>
 </header>
 <main class="wrap">
@@ -56,7 +56,7 @@
         <button class="primary">Generate grounded Scheme of Work</button>
       </form></div>
       <div class="pane" id="lesson"><form method="post" action="{% url 'module_curriculum:create_lesson' %}">{% csrf_token %}
-        {% if request.user.is_superuser %}<div class="field"><label>School ID</label><input name="school" type="number" required></div>{% endif %}
+        {% if request.user.is_superuser or request.user.role == 'ceo' or request.user.role == 'super_admin' %}<div class="field"><label>School ID</label><input name="school" type="number" required></div>{% endif %}
         <div class="fields">{% for field in lesson_form %}<div class="field"><label>{{ field.label }}</label>{{ field }}</div>{% endfor %}</div>
         <button class="primary">Generate lesson plan</button>
       </form></div>

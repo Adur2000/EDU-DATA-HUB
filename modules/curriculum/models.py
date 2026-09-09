@@ -203,6 +203,44 @@ class AcademicWeek(models.Model):
         return self.label or f"Week {self.number}"
 
 
+class CurriculumAdoption(models.Model):
+    school = models.OneToOneField(
+        "results.School", on_delete=models.CASCADE,
+        related_name="curriculum_adoption",
+    )
+    curriculum_version = models.ForeignKey(
+        CurriculumVersion, on_delete=models.PROTECT,
+        related_name="school_adoptions",
+    )
+    adopted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True,
+    )
+    adopted_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.school}: {self.curriculum_version}"
+
+
+class CalendarAdoption(models.Model):
+    school = models.OneToOneField(
+        "results.School", on_delete=models.CASCADE,
+        related_name="curriculum_calendar_adoption",
+    )
+    calendar = models.ForeignKey(
+        AcademicCalendar, on_delete=models.PROTECT,
+        related_name="school_adoptions",
+    )
+    adopted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True,
+    )
+    adopted_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.school}: {self.calendar}"
+
+
 class SchemeOfWork(models.Model):
     STATUS_CHOICES = [
         ("draft", "Draft"), ("submitted", "Submitted"), ("approved", "Approved"),
@@ -222,6 +260,12 @@ class SchemeOfWork(models.Model):
     title = models.CharField(max_length=220)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
     generation_notes = models.TextField(blank=True)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="approved_curriculum_schemes",
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -288,6 +332,12 @@ class LessonPlan(models.Model):
     extension_activities = models.TextField(blank=True)
     safety_considerations = models.TextField(blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="approved_curriculum_lessons",
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -296,3 +346,42 @@ class LessonPlan(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class AIUsageEvent(models.Model):
+    FEATURE_CHOICES = [
+        ("curriculum_index", "Curriculum Indexing"),
+        ("calendar_index", "Calendar Indexing"),
+        ("scheme_generation", "Scheme Generation"),
+        ("lesson_generation", "Lesson Generation"),
+    ]
+
+    school = models.ForeignKey(
+        "results.School", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="curriculum_ai_usage",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="curriculum_ai_usage",
+    )
+    feature = models.CharField(max_length=40, choices=FEATURE_CHOICES)
+    provider = models.CharField(max_length=80)
+    model = models.CharField(max_length=120)
+    request_tokens = models.PositiveIntegerField(default=0)
+    response_tokens = models.PositiveIntegerField(default=0)
+    latency_ms = models.PositiveIntegerField(default=0)
+    cost_usd = models.DecimalField(max_digits=12, decimal_places=6, default=0)
+    success = models.BooleanField(default=True)
+    error_message = models.TextField(blank=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["school", "created_at"]),
+            models.Index(fields=["feature", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.get_feature_display()} · {self.provider}/{self.model}"

@@ -1,0 +1,67 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · EduData Hub</title>
+  <style>
+    :root{--navy:#0f2749;--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb;--ok:#14804a;--warn:#b45309;--bad:#b42318}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}a{color:inherit}
+    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--violet));color:white;padding:24px 5vw 54px}.topin,.wrap{max-width:1280px;margin:auto}.topbar{display:flex;align-items:center;justify-content:space-between;gap:15px}.top h1{margin:28px 0 4px;font-size:clamp(26px,4vw,44px)}.top p{margin:0;color:#dbeafe}.actions{display:flex;gap:9px}.btn{display:inline-block;text-decoration:none;border:1px solid #ffffff55;border-radius:9px;padding:8px 12px;background:#ffffff12}
+    .wrap{padding:0 22px 60px}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:-30px}.stat,.card{background:white;border:1px solid var(--line);border-radius:15px;box-shadow:0 7px 24px #16345a12}.stat{padding:17px}.stat b{display:block;font-size:27px}.stat span,.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:20px}.card{padding:19px}.card.full{grid-column:1/-1}.card h2{font-size:18px;margin:0 0 4px}.sub{margin:0 0 15px;color:var(--muted)}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}.pill{display:inline-block;border-radius:99px;padding:3px 8px;background:#e8efff;color:#254f9d;font-size:12px}.pill.ok{background:#e5f6ec;color:var(--ok)}.pill.warn{background:#fff3dc;color:var(--warn)}.empty{padding:20px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);text-align:center}.bar{height:8px;background:#e8edf5;border-radius:99px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--violet))}
+    @media(max-width:850px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.card.full{grid-column:auto}.topbar{align-items:flex-start;flex-direction:column}}
+  </style>
+</head>
+<body>
+<header class="top"><div class="topin">
+  <div class="topbar"><strong>Curriculum Intelligence</strong><div class="actions"><a class="btn" href="{% url 'module_curriculum:dashboard' %}">Builder</a><a class="btn" href="{% url 'dashboard' %}">Main dashboard</a></div></div>
+  <h1>{{ title }}</h1>
+  <p>Live curriculum planning, coverage, compliance, calendar and approval intelligence.</p>
+</div></header>
+<main class="wrap">
+{% if dashboard_kind == "teacher" %}
+  <section class="stats">
+    <div class="stat"><b>{% if current_week %}{{ current_week.calendar__weeks__label|default:current_week.calendar__weeks__number }}{% else %}—{% endif %}</b><span>Current week</span></div>
+    <div class="stat"><b>{{ lessons_pending }}</b><span>Lessons pending</span></div>
+    <div class="stat"><b>{{ schemes_pending }}</b><span>Schemes pending</span></div>
+    <div class="stat"><b>{{ planning_completeness }}%</b><span>Scheme planning completeness</span><div class="bar"><i style="width:{{ planning_completeness }}%"></i></div></div>
+  </section>
+  <section class="grid">
+    <div class="card"><h2>Recent schemes</h2><p class="sub">Your latest curriculum plans.</p><table><tr><th>Scheme</th><th>Subject</th><th>Status</th></tr>{% for item in recent_schemes %}<tr><td><a href="{% url 'module_curriculum:scheme_detail' item.pk %}">{{ item.title }}</a></td><td>{{ item.subject }}</td><td><span class="pill">{{ item.get_status_display }}</span></td></tr>{% empty %}<tr><td colspan="3">No schemes yet.</td></tr>{% endfor %}</table></div>
+    <div class="card"><h2>Recent lessons</h2><p class="sub">Your latest lesson plans.</p><table><tr><th>Lesson</th><th>Date</th><th>Status</th></tr>{% for item in recent_lessons %}<tr><td><a href="{% url 'module_curriculum:lesson_detail' item.pk %}">{{ item.title }}</a></td><td>{{ item.lesson_date }}</td><td><span class="pill">{{ item.get_status_display }}</span></td></tr>{% empty %}<tr><td colspan="3">No lessons yet.</td></tr>{% endfor %}</table></div>
+  </section>
+{% elif dashboard_kind == "school" %}
+  <section class="stats">
+    <div class="stat"><b>{{ planning_completeness }}%</b><span>Scheme planning completeness</span><div class="bar"><i style="width:{{ planning_completeness }}%"></i></div></div>
+    <div class="stat"><b>{{ teachers_behind_count }}</b><span>Teachers behind lesson preparation</span></div>
+    <div class="stat"><b>{{ approval_rate }}%</b><span>Approval rate</span></div>
+    <div class="stat"><b>{{ teacher_compliance }}%</b><span>Teacher compliance</span><div class="bar"><i style="width:{{ teacher_compliance }}%"></i></div></div>
+  </section>
+  <section class="grid">
+    <div class="card"><h2>Approval status</h2><p class="sub">Current Scheme of Work workflow.</p><table><tr><th>Draft</th><th>Submitted</th><th>Approved</th><th>Rejected</th></tr><tr><td>{{ approval_status.draft|default:0 }}</td><td>{{ approval_status.submitted|default:0 }}</td><td>{{ approval_status.approved|default:0 }}</td><td>{{ approval_status.rejected|default:0 }}</td></tr></table></div>
+    <div class="card"><h2>Curriculum usage</h2><p class="sub">Planning activity across your school.</p><table><tr><th>Active planners</th><th>Schemes</th><th>Lessons</th></tr><tr><td>{{ curriculum_usage.teachers }} / {{ curriculum_usage.teacher_total }}</td><td>{{ curriculum_usage.schemes }}</td><td>{{ curriculum_usage.lessons }}</td></tr></table></div>
+    <div class="card"><h2>Academic calendar status</h2><p class="sub">Published calendar active today.</p>{% if calendar %}<b>{{ calendar.title }}</b><p>{{ calendar.start_date }} – {{ calendar.end_date }}</p><span class="pill ok">{{ calendar.get_status_display }}</span>{% else %}<div class="empty">No published calendar covers today.</div>{% endif %}</div>
+    <div class="card"><h2>Calendar versions</h2><p class="sub">Status counts for this school.</p><table><tr><th>Draft</th><th>Published</th><th>Archived</th></tr><tr><td>{{ calendar_counts.draft|default:0 }}</td><td>{{ calendar_counts.published|default:0 }}</td><td>{{ calendar_counts.archived|default:0 }}</td></tr></table></div>
+    <div class="card full"><h2>Planning completeness by subject</h2><table><tr><th>Subject</th><th>Schemes</th><th>Complete entries</th><th>Completeness</th></tr>{% for row in coverage_by_subject %}<tr><td>{{ row.subject__name }}</td><td>{{ row.schemes }}</td><td>{{ row.covered }} / {{ row.total_entries }}</td><td>{{ row.coverage }}%<div class="bar"><i style="width:{{ row.coverage }}%"></i></div></td></tr>{% empty %}<tr><td colspan="4">No subject planning data available.</td></tr>{% endfor %}</table></div>
+    <div class="card full"><h2>Teachers behind lesson preparation</h2><table><tr><th>Teacher</th><th>Past entries</th><th>Lessons prepared</th><th>Gap</th></tr>{% for row in teachers_behind %}<tr><td>{{ row.teacher.get_full_name|default:row.teacher.username }}</td><td>{{ row.planned }}</td><td>{{ row.prepared }}</td><td><span class="pill warn">{{ row.gap }}</span></td></tr>{% empty %}<tr><td colspan="4">No teachers are currently behind on lesson preparation.</td></tr>{% endfor %}</table></div>
+    <div class="card full"><h2>Approval queue</h2><p class="sub">Submitted schemes and lessons awaiting review.</p><table><tr><th>Type</th><th>Title</th><th>Teacher</th><th>Subject</th><th>Action</th></tr>{% for item in submitted_schemes %}<tr><td>Scheme</td><td>{{ item.title }}</td><td>{{ item.teacher.get_full_name|default:item.teacher.username }}</td><td>{{ item.subject }}</td><td><a href="{% url 'module_curriculum:scheme_detail' item.pk %}">Review</a></td></tr>{% endfor %}{% for item in submitted_lessons %}<tr><td>Lesson</td><td>{{ item.title }}</td><td>{{ item.teacher.get_full_name|default:item.teacher.username }}</td><td>{{ item.subject }}</td><td><a href="{% url 'module_curriculum:lesson_detail' item.pk %}">Review</a></td></tr>{% empty %}{% if not submitted_schemes %}<tr><td colspan="5">Nothing awaiting approval.</td></tr>{% endif %}{% endfor %}</table></div>
+  </section>
+{% else %}
+  <section class="stats">
+    <div class="stat"><b>{{ curriculum_version_total }}</b><span>Curriculum versions</span></div>
+    <div class="stat"><b>{{ calendar_version_total }}</b><span>Calendar versions</span></div>
+    <div class="stat"><b>{{ schools_latest_curriculum_pct }}%</b><span>Schools on latest curriculum</span></div>
+    <div class="stat"><b>{{ schools_latest_calendar_pct }}%</b><span>Schools on latest calendar</span></div>
+  </section>
+  <section class="grid">
+    <div class="card full"><h2>Inspect a school</h2><form method="get" action="{% url 'module_curriculum:school_dashboard' %}"><label for="school">School</label> <select id="school" name="school" required><option value="">Select a school</option>{% for school in schools %}<option value="{{ school.pk }}">{{ school.name }}</option>{% endfor %}</select> <button type="submit">Open school dashboard</button></form></div>
+    <div class="card"><h2>Curriculum versions</h2><table><tr><th>Version</th><th>Status</th><th>Documents</th></tr>{% for item in curriculum_versions %}<tr><td>{{ item }}</td><td><span class="pill">{{ item.get_status_display }}</span></td><td>{{ item.document_count }}</td></tr>{% empty %}<tr><td colspan="3">No versions.</td></tr>{% endfor %}</table></div>
+    <div class="card"><h2>Calendar versions</h2><table><tr><th>Calendar</th><th>School</th><th>Status</th></tr>{% for item in calendar_versions %}<tr><td>{{ item.title }} v{{ item.version }}</td><td>{{ item.school|default:"Global" }}</td><td><span class="pill">{{ item.get_status_display }}</span></td></tr>{% empty %}<tr><td colspan="3">No calendars.</td></tr>{% endfor %}</table></div>
+    <div class="card"><h2>Latest adoption</h2><p class="sub">Schools using the latest published records.</p><table><tr><th>Area</th><th>Schools</th><th>Coverage</th></tr><tr><td>Latest curriculum</td><td>{{ schools_latest_curriculum }} / {{ total_schools }}</td><td>{{ schools_latest_curriculum_pct }}%</td></tr><tr><td>Latest calendar</td><td>{{ schools_latest_calendar }} / {{ total_schools }}</td><td>{{ schools_latest_calendar_pct }}%</td></tr></table></div>
+    <div class="card"><h2>Recorded AI usage</h2><p class="sub">Only provider-backed calls written to the usage ledger are counted.</p>{% if ai_usage.has_recorded_calls %}<table><tr><th>Requests</th><th>Successful</th><th>Tokens</th></tr><tr><td>{{ ai_usage.requests }}</td><td>{{ ai_usage.successful }}</td><td>{{ ai_usage.tokens }}</td></tr></table>{% else %}<div class="empty">No AI calls have been recorded. Embedding-based retrieval is not enabled.</div>{% endif %}</div>
+  </section>
+{% endif %}
+</main>
+</body>
+</html>

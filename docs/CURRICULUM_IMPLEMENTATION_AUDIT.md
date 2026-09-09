@@ -60,7 +60,7 @@ Builder master specification. Status meanings:
 | Holiday, half-term, public holiday, closure, examination, conference events | Not implemented | Dedicated event records and working-day exclusions are not included. |
 | Parse dates from Ministry calendar PDF | Not implemented | Dates are entered manually. |
 | Automatically create Week 1 through Week N | Implemented | Weeks, start/end dates, and weekday counts are generated. |
-| Publish global calendars and preserve versions | Partial | Global or school-specific calendars and version/status fields exist; school adoption workflow is not included. |
+| Publish global calendars and preserve versions | Implemented | Global or school-specific calendars, version/status fields, and explicit per-school adoption records are included. |
 
 ## 6. Timetable integration
 
@@ -90,7 +90,7 @@ Builder master specification. Status meanings:
 | Introduction, teacher/learner activities, differentiation | Implemented | Dedicated fields are generated. |
 | Digital resources and safety considerations | Partial | Safety is stored but not automatically populated; there is no separate digital-resources field. |
 | Use previous lesson and timetable automatically | Not implemented | No previous-lesson retrieval or timetable inheritance service exists. |
-| Teacher editing and approval UI | Not implemented | The current detail view is read-only. |
+| Teacher editing and approval UI | Partial | Teachers can submit and managers can approve/reject with audited metadata; field-by-field lesson editing is not included. |
 
 ## 9. Export
 
@@ -107,11 +107,11 @@ Builder master specification. Status meanings:
 | Requirement | Status | Current implementation |
 |---|---|---|
 | Basic counts and recent records | Implemented | Ready documents, weeks, schemes, lessons, and recent records are shown. |
-| Teacher pending/current-week/coverage dashboard | Not implemented | No role-specific analytics panel exists. |
-| School coverage, teachers behind, compliance, subject analytics | Not implemented | No coverage/compliance calculations exist. |
-| Control Tower version adoption and AI-usage statistics | Not implemented | No adoption or AI-usage metrics exist. |
-| Control Tower, admin, teacher role gate | Implemented | Access is limited to the expected role families. |
-| Granular SchoolFeatureAccess and ModulePermission integration | Not implemented | The module currently uses its own role gate and tenant scoping. |
+| Teacher pending/current-week/planning dashboard | Implemented | Teachers see the current week, pending plans, planning completeness, and only their own records. |
+| School planning, teachers behind, compliance, subject analytics | Implemented | School dashboards calculate planning completeness, lesson-preparation gaps, approvals, subject planning, usage, calendar state, and compliance from tenant-scoped records. |
+| Control Tower version adoption and AI-usage statistics | Implemented | The Control Tower reports explicit curriculum/calendar adoption and recorded provider-backed usage; it correctly shows zero and states embeddings are disabled when no calls exist. |
+| Control Tower, admin, teacher role gate | Implemented | Control Tower is global, school admins are school-scoped, and teachers/staff require explicit linked-account permissions. |
+| Granular SchoolFeatureAccess and ModulePermission integration | Implemented | Curriculum feature access and separate access/manage permissions are exposed in existing governance and staff-permission controls. |
 
 ## 11. Technology and scale
 
@@ -126,9 +126,10 @@ Builder master specification. Status meanings:
 
 ## Summary
 
-The current module is a working, tenant-aware **first release** for curriculum
+The current module is a working, tenant-aware **release** for curriculum
 PDF ingestion, academic weeks, grounded Scheme of Work generation, lesson-plan
-generation, approval states, and Scheme exports. It does **not yet satisfy** the
+generation, audited approvals, role-specific dashboards, permissions, explicit
+version adoption, and Scheme exports. It does **not yet satisfy** the
 master specification's semantic AI, automated calendar extraction, editing and
-revision workflows, advanced exports, analytics, or background-processing
+revision workflows, advanced exports, or background-processing
 requirements.
