@@ -103,6 +103,7 @@ INSTALLED_APPS = [
     'modules.library.apps.LibraryConfig',
     'modules.sports.apps.SportsConfig',
     'modules.alumni.apps.AlumniConfig',
+    'modules.curriculum.apps.CurriculumConfig',
 ]
 
 MIDDLEWARE = [

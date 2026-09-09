@@ -8,12 +8,15 @@ shared models, with new features added as independent apps under
 
 ## Key facts
 - Django project: `srms/`; core app: `results/` (custom `AUTH_USER_MODEL = results.User`)
-- Run: workflow "Start application" → `python manage.py runserver 0.0.0.0:5000`
+- Run: workflow "Start application" → `DJANGO_DEBUG=True python manage.py runserver 0.0.0.0:5000`
+- First-time setup: install `requirements.txt`, then run `DJANGO_DEBUG=True python manage.py migrate`
 - Core schema: `School` (with `code`, mirrored `subscription_plan`/`subscription_expiry`),
   `User` (roles incl. `super_admin`, `parent`), `SchoolClass`, `AcademicYear`, `Term`
 - `SchoolSubscription` is the source of truth for subscriptions
 - Feature gating: `SchoolFeatureAccess` (per school) + `ModulePermission` (per user)
 - Migrations to core must stay additive/non-breaking (nullable or defaulted fields)
+- Curriculum Intelligence: `/modules/curriculum/` handles curriculum PDF parsing,
+  academic weeks, grounded schemes of work, lesson plans, approvals, and DOCX/PDF exports.
 
 ## User preferences
 (none recorded yet)

@@ -1,0 +1,134 @@
+# Curriculum Intelligence Implementation Audit
+
+This audit compares the current module with the Scheme of Work and Lesson Plan
+Builder master specification. Status meanings:
+
+- **Implemented** — usable in the current application.
+- **Partial** — a working foundation exists, but the complete specification is
+  not yet covered.
+- **Not implemented** — no production implementation exists yet.
+
+## 1. Primary objective
+
+| Requirement | Status | Current implementation |
+|---|---|---|
+| Upload curriculum PDFs | Implemented | Control Tower users can upload PDF documents. |
+| Extract and structure curriculum content | Partial | All PDF pages are read and divided into typed sections using heading classification. OCR and complex table extraction are not included. |
+| Upload academic calendar PDFs | Partial | The PDF can be stored, but calendar dates and events are currently entered manually. |
+| Generate academic weeks | Implemented | Calendar start/end dates generate numbered weeks and weekday counts. |
+| Generate Schemes of Work | Implemented | Weekly entries are generated from matching uploaded curriculum sections. |
+| Generate Lesson Plans | Implemented | Lesson plans are generated from a selected Scheme of Work entry. |
+| DOCX and PDF export | Partial | Schemes export to DOCX and PDF. Lesson-plan export is not included. |
+| Curriculum updates without code changes | Implemented | Curricula, versions, levels, grades, learning areas, and documents are database records. |
+| Never hardcode CBC content | Implemented | No CBC learning content is embedded in source code. |
+
+## 2. Curriculum Intelligence engine
+
+| Requirement | Status | Current implementation |
+|---|---|---|
+| Curriculum, version, level, grade, learning area | Implemented | Dedicated database models are included. |
+| Subject classification | Partial | Uploaded documents use a curriculum Learning Area; generated schemes link to the existing school Subject model. |
+| Curriculum document/parser/knowledge base | Implemented | Documents, extracted text, structured sections, metadata, and page provenance are stored. |
+| CBC, 8-4-4, Cambridge, IGCSE, IB, future curricula | Implemented | Curriculum types are data-driven, not fixed choices in code. |
+| Curriculum AI service | Not implemented | Current generation uses local, deterministic retrieval rather than an external AI model. |
+
+## 3. PDF curriculum importer
+
+| Requirement | Status | Current implementation |
+|---|---|---|
+| Link document to curriculum, grade, subject, version, publisher, year, status | Implemented | Curriculum, grade, learning area, version, publisher, source year, and processing status are stored. |
+| Read every page and extract text | Implemented | `pypdf` reads all pages and saves extracted text. |
+| Detect headings and typed curriculum sections | Partial | Strands, sub-strands, outcomes, competencies, values, PCIs, activities, resources, assessments, and notes are classified heuristically. Glossary, examples, and projects do not have dedicated types. |
+| Searchable structured knowledge | Partial | Structured indexed rows exist and generation retrieves them. A user-facing curriculum search screen and semantic vector search are not included. |
+| Store in PostgreSQL | Partial | The models support PostgreSQL through `DATABASE_URL`; Replit development currently uses SQLite. |
+
+## 4. AI curriculum reader and retrieval
+
+| Requirement | Status | Current implementation |
+|---|---|---|
+| Understand hierarchy and automatically tag sections | Partial | Heading-based classification exists; parent-child hierarchy and AI classification are not complete. |
+| Retrieve by grade and subject | Implemented | Generation filters by grade and ranks matching learning-area/section content. |
+| Embeddings and vector RAG | Not implemented | No embedding provider or vector index is connected. |
+| Ground outputs in uploaded documents | Partial | Scheme fields are copied from retrieved source sections and retain source-section links. Generic lesson-method text is still template-generated. |
+| Avoid unsupported curriculum topics | Implemented | Scheme generation fails when matching parsed curriculum evidence is unavailable. |
+
+## 5. Academic calendar engine
+
+| Requirement | Status | Current implementation |
+|---|---|---|
+| Calendar, version, year, term, week | Implemented | Calendar and week models link to existing AcademicYear and Term records. |
+| Holiday, half-term, public holiday, closure, examination, conference events | Not implemented | Dedicated event records and working-day exclusions are not included. |
+| Parse dates from Ministry calendar PDF | Not implemented | Dates are entered manually. |
+| Automatically create Week 1 through Week N | Implemented | Weeks, start/end dates, and weekday counts are generated. |
+| Publish global calendars and preserve versions | Partial | Global or school-specific calendars and version/status fields exist; school adoption workflow is not included. |
+
+## 6. Timetable integration
+
+| Requirement | Status | Current implementation |
+|---|---|---|
+| Link a lesson plan to the existing timetable | Implemented | Lesson plans have an optional Timetable link. |
+| Automatically inherit teacher, class, subject, time, date, and week | Not implemented | Values are currently selected in the lesson form. |
+| Prevent duplicate timetable-derived lessons | Not implemented | No idempotency constraint exists for generated timetable lessons. |
+
+## 7. Scheme of Work builder
+
+| Requirement | Status | Current implementation |
+|---|---|---|
+| Select year, term, grade, subject, and calendar | Implemented | The Scheme form provides these selections. |
+| Load strands, outcomes, competencies, values, PCIs, resources, activities, assessment | Implemented | Scheme entries are populated from typed curriculum sections. |
+| Draft, submit, approve, reject | Implemented | Status workflow and role-aware controls exist. |
+| Teacher editing | Not implemented | Generated entries currently have a read-only detail view. |
+| Duplicate previous year / copy previous term / bulk generation | Not implemented | These workflow actions are not included. |
+| Version history | Not implemented | Updated timestamps exist, but immutable revisions are not stored. |
+| Timetable-aware generation | Not implemented | Scheme generation uses calendar weeks, not lesson frequency from the timetable. |
+
+## 8. Lesson Plan builder
+
+| Requirement | Status | Current implementation |
+|---|---|---|
+| Generate from Scheme of Work entry | Implemented | Objectives, activities, resources, assessment, homework, reflection, remediation, and extension are populated. |
+| Introduction, teacher/learner activities, differentiation | Implemented | Dedicated fields are generated. |
+| Digital resources and safety considerations | Partial | Safety is stored but not automatically populated; there is no separate digital-resources field. |
+| Use previous lesson and timetable automatically | Not implemented | No previous-lesson retrieval or timetable inheritance service exists. |
+| Teacher editing and approval UI | Not implemented | The current detail view is read-only. |
+
+## 9. Export
+
+| Requirement | Status | Current implementation |
+|---|---|---|
+| Scheme DOCX and PDF | Implemented | Download endpoints are available. |
+| Print | Partial | PDFs are printable; there is no dedicated browser print view. |
+| School name, subject, year, term | Implemented | Included in exports. |
+| Logo, teacher, page numbers, header/footer, signatures | Not implemented | These formatting elements still need to be added. |
+| Lesson-plan DOCX/PDF | Not implemented | Only Scheme of Work export is available. |
+
+## 10. Dashboards and permissions
+
+| Requirement | Status | Current implementation |
+|---|---|---|
+| Basic counts and recent records | Implemented | Ready documents, weeks, schemes, lessons, and recent records are shown. |
+| Teacher pending/current-week/coverage dashboard | Not implemented | No role-specific analytics panel exists. |
+| School coverage, teachers behind, compliance, subject analytics | Not implemented | No coverage/compliance calculations exist. |
+| Control Tower version adoption and AI-usage statistics | Not implemented | No adoption or AI-usage metrics exist. |
+| Control Tower, admin, teacher role gate | Implemented | Access is limited to the expected role families. |
+| Granular SchoolFeatureAccess and ModulePermission integration | Not implemented | The module currently uses its own role gate and tenant scoping. |
+
+## 11. Technology and scale
+
+| Requirement | Status | Current implementation |
+|---|---|---|
+| Modular Django architecture | Implemented | The feature is isolated under `modules/curriculum`. |
+| PostgreSQL compatibility | Implemented | Standard Django models and JSON fields are PostgreSQL-compatible. |
+| Bootstrap 5, HTMX, CKEditor 5, Chart.js | Not implemented | The module currently uses lightweight server-rendered HTML, CSS, and JavaScript. |
+| WeasyPrint | Not implemented | Existing project dependency `xhtml2pdf` is used for PDF generation. |
+| Celery, Redis, background PDF parsing/indexing | Not implemented | Parsing currently runs synchronously during upload. |
+| Demonstrated thousands-school scale | Not implemented | Multi-tenant fields and indexes exist, but no load test or worker architecture validates this scale. |
+
+## Summary
+
+The current module is a working, tenant-aware **first release** for curriculum
+PDF ingestion, academic weeks, grounded Scheme of Work generation, lesson-plan
+generation, approval states, and Scheme exports. It does **not yet satisfy** the
+master specification's semantic AI, automated calendar extraction, editing and
+revision workflows, advanced exports, analytics, or background-processing
+requirements.

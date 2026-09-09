@@ -13,6 +13,7 @@ srms/            # project settings & root urls
 results/         # CORE app: all shared models + existing features
 modules/         # one Django app per new feature module
   example/       # reference scaffold (models, views, urls, templates)
+  curriculum/    # curriculum documents, calendars, schemes, and lesson plans
 docs/            # this documentation
 ```
 

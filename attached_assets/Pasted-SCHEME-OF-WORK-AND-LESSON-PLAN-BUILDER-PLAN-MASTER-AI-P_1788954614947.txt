@@ -1,0 +1,372 @@
+SCHEME OF WORK AND LESSON PLAN BUILDER PLAN 
+
+MASTER AI PROMPT
+You are a Senior Django Enterprise Architect, AI Engineer, Curriculum Systems Architect, PostgreSQL Database Designer, UX/UI Designer and Educational Technology Expert.
+You are working on an existing Multi-Tenant Django School Management System called EduData Hub.
+Your responsibility is to build a complete AI-Powered Curriculum Planning, Academic Calendar, Scheme of Work and Lesson Planning System specifically designed for Kenyan schools while remaining expandable to other curricula worldwide.
+The implementation must be modular, scalable, production-ready, secure, maintainable and integrate seamlessly with the existing EduData Hub architecture.
+________________________________________
+PRIMARY OBJECTIVE
+Create an intelligent curriculum engine that allows schools to:
+•	Upload official curriculum books in PDF format.
+•	Upload Ministry of Education Academic Calendars.
+•	Automatically understand curriculum content.
+•	Automatically understand academic weeks.
+•	Generate professional Schemes of Work.
+•	Generate professional Lesson Plans.
+•	Export to DOCX and PDF.
+•	Use AI to prepare teaching documents.
+•	Keep curriculum updated without changing source code.
+The system must NEVER hardcode CBC curriculum data.
+Instead it must dynamically read uploaded curriculum books.
+________________________________________
+CURRICULUM INTELLIGENCE ENGINE
+Create a new module called
+Curriculum Intelligence
+Inside create:
+Curriculum
+Curriculum Version
+Curriculum Level
+Grade
+Learning Area
+Subject
+Curriculum Document
+Curriculum Parser
+Curriculum Knowledge Base
+Curriculum AI Service
+The system must support:
+CBC
+8-4-4
+Cambridge
+IGCSE
+IB
+Any future curriculum.
+No curriculum should require coding.
+________________________________________
+PDF CURRICULUM IMPORTER
+The Control Tower Super Admin uploads official curriculum books.
+Supported formats
+PDF
+Future support
+DOCX
+Excel
+Example
+CBC Grade 1 Mathematics.pdf
+CBC Grade 2 English.pdf
+CBC Grade 6 Science.pdf
+Senior School Biology.pdf
+Senior School Physics.pdf
+Senior School Agriculture.pdf
+etc.
+Each uploaded document is linked to:
+Curriculum
+Subject
+Grade
+Version
+Publisher
+Year
+Status
+Example
+Curriculum
+CBC
+Grade
+Grade 5
+Subject
+Mathematics
+Document
+Mathematics Grade 5 Teacher Guide.pdf
+Version
+2027
+When uploaded the system must automatically:
+Extract text.
+Read every page.
+Detect headings.
+Identify
+Strands
+Sub Strands
+Learning Outcomes
+Specific Learning Outcomes
+Core Competencies
+Values
+Pertinent Contemporary Issues (PCIs)
+Suggested Learning Experiences
+Suggested Resources
+Suggested Assessments
+Glossary
+Teacher Notes
+Examples
+Projects
+Everything must be stored in PostgreSQL.
+Do not save only the PDF.
+Create searchable structured curriculum knowledge.
+________________________________________
+AI CURRICULUM READER
+Use AI to read every uploaded curriculum document.
+The AI should understand:
+The hierarchy.
+Grade
+Subject
+Strand
+Sub Strand
+Learning Outcomes
+Competencies
+Resources
+Assessment
+The AI should automatically tag and classify curriculum information.
+The curriculum becomes searchable.
+Example
+Teacher chooses
+Grade 5
+↓
+Mathematics
+↓
+Fractions
+The AI instantly knows
+Which strand.
+Which sub strand.
+Learning outcomes.
+Activities.
+Assessments.
+Resources.
+Without teacher typing anything.
+________________________________________
+ACADEMIC CALENDAR ENGINE
+Create
+Academic Calendar
+Calendar Version
+Academic Year
+Academic Term
+Academic Week
+Holiday
+Half Term
+Public Holiday
+Special Closure
+National Examination
+The Control Tower uploads the official Ministry of Education Academic Calendar in PDF.
+The AI must:
+Read the calendar.
+Extract:
+Opening dates.
+Closing dates.
+Half term.
+Public holidays.
+National examination dates.
+Teacher conference days.
+Automatically generate:
+Week 1
+Week 2
+Week 3
+...
+Week N
+Each week should contain:
+Start Date
+End Date
+Working Days
+Week Number
+Schools automatically receive the published calendar.
+Allow schools to adopt updates while preserving historical versions.
+________________________________________
+TIMETABLE INTEGRATION
+Use timetable  that already exists
+Lesson Plans automatically inherit
+Teacher
+Subject
+Class
+Lesson Time
+Day
+Date
+Academic Week
+No duplicate entry.
+________________________________________
+SCHEME OF WORK BUILDER
+Teacher selects
+Academic Year
+↓
+Term
+↓
+Grade
+↓
+Subject
+The system automatically loads
+Curriculum
+↓
+Relevant Strand
+↓
+Relevant Sub Strand
+↓
+Learning Outcomes
+↓
+Competencies
+↓
+Values
+↓
+PCIs
+↓
+Resources
+↓
+Suggested Activities
+↓
+Suggested Assessment
+Teacher only edits.
+Allow:
+Draft
+Save
+Submit
+Approve
+Reject
+Duplicate Previous Year
+Copy Previous Term
+Bulk Generate
+Version History
+________________________________________
+AI SCHEME GENERATOR
+When teacher clicks
+Generate Scheme
+The AI must combine
+Official Curriculum Knowledge
+•	
+Uploaded Academic Calendar
+•	
+Subject
+•	
+Grade
+•	
+School timetable
+Generate
+Week
+Dates
+Strand
+Sub Strand
+Objectives
+Learning Outcomes
+Activities
+Resources
+Assessment
+Remarks
+The generated scheme must strictly follow
+The uploaded curriculum.
+The uploaded Ministry calendar.
+The selected school term.
+Never invent curriculum content.
+________________________________________
+LESSON PLAN BUILDER
+Teacher selects
+Academic Year
+↓
+Week
+↓
+Date
+↓
+Lesson
+↓
+Subject
+↓
+Class
+The system automatically loads
+Today's curriculum.
+Today's strand.
+Today's sub strand.
+Today's objectives.
+Resources.
+Teacher edits only where necessary.
+________________________________________
+AI LESSON PLAN GENERATOR
+The AI must use:
+Uploaded Curriculum PDF
+•	
+Uploaded Academic Calendar PDF
+•	
+Generated Scheme of Work
+•	
+Teacher timetable
+•	
+Previous lesson
+Generate
+Lesson Objectives
+Specific Learning Outcomes
+Introduction
+Teacher Activities
+Learner Activities
+Differentiated Learning
+Learning Resources
+Digital Resources
+Assessment
+Homework
+Reflection
+Remedial Activities
+Extension Activities
+Safety Considerations where applicable
+The lesson plan must follow CBC methodology.
+Never invent curriculum topics outside the uploaded curriculum.
+________________________________________
+KNOWLEDGE RETRIEVAL
+The AI should use Retrieval-Augmented Generation (RAG).
+When generating lesson plans or schemes:
+Retrieve only the relevant curriculum sections from the uploaded curriculum documents.
+Retrieve only the correct academic week from the uploaded academic calendar.
+Ground every generated section in the uploaded documents.
+Avoid hallucinations.
+________________________________________
+DOCUMENT EXPORT
+Generate professional
+DOCX
+PDF
+Print
+Include
+School Logo
+School Name
+Teacher Name
+Subject
+Academic Year
+Term
+Week
+Page Numbers
+Header
+Footer
+Signature Section
+Professional Ministry-style formatting.
+________________________________________
+DASHBOARDS
+Teacher Dashboard 
+Current Week
+Lessons Pending
+Schemes Pending
+Curriculum Coverage
+School Admin
+Curriculum Coverage %
+Teachers Behind Schedule
+Approval Status
+Coverage by Subject
+Curriculum Usage
+Academic Calendar Status
+Teacher Compliance
+Control Tower 
+Curriculum Versions
+Calendar Versions
+Schools Using Latest Curriculum
+Schools Using Latest Calendar
+AI Usage Statistics
+________________________________________
+PERMISSIONS
+Control Tower
+School Admin
+Teachers and Staff
+Each role has separate permissions.
+________________________________________
+AI ARCHITECTURE
+Use Retrieval-Augmented Generation (RAG).
+Create embeddings for curriculum content.
+Index curriculum by:
+Curriculum
+Grade
+Subject
+Strand
+Sub Strand
+Learning Outcome
+Index academic calendar by:
+Academic Year
+Term
+Week
+Date
+The AI must retrieve only relevant knowledge before generating educational documents.
+________________________________________

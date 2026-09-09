@@ -1,0 +1,298 @@
+from django.conf import settings
+from django.db import models
+
+
+class Curriculum(models.Model):
+    name = models.CharField(max_length=120)
+    code = models.SlugField(max_length=40, unique=True)
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class CurriculumVersion(models.Model):
+    curriculum = models.ForeignKey(Curriculum, on_delete=models.CASCADE, related_name="versions")
+    label = models.CharField(max_length=80)
+    year = models.PositiveIntegerField()
+    status = models.CharField(
+        max_length=20,
+        choices=[("draft", "Draft"), ("published", "Published"), ("archived", "Archived")],
+        default="draft",
+    )
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-year", "label"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["curriculum", "label", "year"],
+                name="unique_curriculum_version",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.curriculum} {self.label} ({self.year})"
+
+
+class CurriculumLevel(models.Model):
+    curriculum = models.ForeignKey(Curriculum, on_delete=models.CASCADE, related_name="levels")
+    name = models.CharField(max_length=100)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "name"]
+        unique_together = ("curriculum", "name")
+
+    def __str__(self):
+        return self.name
+
+
+class Grade(models.Model):
+    level = models.ForeignKey(CurriculumLevel, on_delete=models.CASCADE, related_name="grades")
+    name = models.CharField(max_length=100)
+    code = models.SlugField(max_length=40)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "name"]
+        unique_together = ("level", "code")
+
+    def __str__(self):
+        return self.name
+
+
+class LearningArea(models.Model):
+    curriculum = models.ForeignKey(Curriculum, on_delete=models.CASCADE, related_name="learning_areas")
+    name = models.CharField(max_length=120)
+    code = models.SlugField(max_length=50)
+
+    class Meta:
+        ordering = ["name"]
+        unique_together = ("curriculum", "code")
+
+    def __str__(self):
+        return self.name
+
+
+class CurriculumDocument(models.Model):
+    STATUS_CHOICES = [
+        ("uploaded", "Uploaded"),
+        ("processing", "Processing"),
+        ("ready", "Ready"),
+        ("failed", "Failed"),
+        ("archived", "Archived"),
+    ]
+    curriculum_version = models.ForeignKey(
+        CurriculumVersion, on_delete=models.CASCADE, related_name="documents"
+    )
+    grade = models.ForeignKey(Grade, on_delete=models.SET_NULL, null=True, blank=True)
+    learning_area = models.ForeignKey(
+        LearningArea, on_delete=models.SET_NULL, null=True, blank=True
+    )
+    title = models.CharField(max_length=240)
+    publisher = models.CharField(max_length=160, blank=True)
+    source_year = models.PositiveIntegerField(null=True, blank=True)
+    file = models.FileField(upload_to="curriculum/documents/%Y/")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="uploaded")
+    page_count = models.PositiveIntegerField(default=0)
+    extracted_text = models.TextField(blank=True)
+    processing_error = models.TextField(blank=True)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.title
+
+
+class CurriculumSection(models.Model):
+    SECTION_TYPES = [
+        ("strand", "Strand"),
+        ("sub_strand", "Sub Strand"),
+        ("outcome", "Learning Outcome"),
+        ("competency", "Core Competency"),
+        ("value", "Value"),
+        ("pci", "Pertinent Contemporary Issue"),
+        ("activity", "Learning Experience"),
+        ("resource", "Resource"),
+        ("assessment", "Assessment"),
+        ("notes", "Notes"),
+        ("content", "General Content"),
+    ]
+    document = models.ForeignKey(
+        CurriculumDocument, on_delete=models.CASCADE, related_name="sections"
+    )
+    parent = models.ForeignKey(
+        "self", on_delete=models.CASCADE, null=True, blank=True, related_name="children"
+    )
+    section_type = models.CharField(max_length=30, choices=SECTION_TYPES, default="content")
+    title = models.CharField(max_length=300)
+    content = models.TextField()
+    page_number = models.PositiveIntegerField(null=True, blank=True)
+    order = models.PositiveIntegerField(default=0)
+    metadata = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["document", "order"]
+        indexes = [
+            models.Index(fields=["section_type"]),
+            models.Index(fields=["document", "order"]),
+        ]
+
+    def __str__(self):
+        return self.title
+
+
+class AcademicCalendar(models.Model):
+    school = models.ForeignKey(
+        "results.School", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="curriculum_calendars",
+    )
+    title = models.CharField(max_length=180)
+    version = models.CharField(max_length=50, default="1")
+    academic_year = models.ForeignKey(
+        "results.AcademicYear", on_delete=models.SET_NULL, null=True, blank=True
+    )
+    term = models.ForeignKey("results.Term", on_delete=models.SET_NULL, null=True, blank=True)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    source_document = models.FileField(
+        upload_to="curriculum/calendars/%Y/", null=True, blank=True
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=[("draft", "Draft"), ("published", "Published"), ("archived", "Archived")],
+        default="draft",
+    )
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-start_date"]
+
+    def __str__(self):
+        return self.title
+
+
+class AcademicWeek(models.Model):
+    calendar = models.ForeignKey(AcademicCalendar, on_delete=models.CASCADE, related_name="weeks")
+    number = models.PositiveSmallIntegerField()
+    start_date = models.DateField()
+    end_date = models.DateField()
+    working_days = models.PositiveSmallIntegerField(default=5)
+    label = models.CharField(max_length=100, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["number"]
+        unique_together = ("calendar", "number")
+
+    def __str__(self):
+        return self.label or f"Week {self.number}"
+
+
+class SchemeOfWork(models.Model):
+    STATUS_CHOICES = [
+        ("draft", "Draft"), ("submitted", "Submitted"), ("approved", "Approved"),
+        ("rejected", "Rejected"),
+    ]
+    school = models.ForeignKey("results.School", on_delete=models.CASCADE, related_name="schemes")
+    teacher = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
+    )
+    academic_year = models.ForeignKey("results.AcademicYear", on_delete=models.CASCADE)
+    term = models.ForeignKey("results.Term", on_delete=models.CASCADE)
+    grade = models.ForeignKey(Grade, on_delete=models.PROTECT)
+    subject = models.ForeignKey("results.Subject", on_delete=models.PROTECT)
+    calendar = models.ForeignKey(
+        AcademicCalendar, on_delete=models.SET_NULL, null=True, blank=True
+    )
+    title = models.CharField(max_length=220)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
+    generation_notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.title
+
+
+class SchemeEntry(models.Model):
+    scheme = models.ForeignKey(SchemeOfWork, on_delete=models.CASCADE, related_name="entries")
+    week = models.ForeignKey(AcademicWeek, on_delete=models.SET_NULL, null=True, blank=True)
+    sequence = models.PositiveIntegerField()
+    strand = models.CharField(max_length=300, blank=True)
+    sub_strand = models.CharField(max_length=300, blank=True)
+    learning_outcomes = models.TextField(blank=True)
+    competencies = models.TextField(blank=True)
+    values = models.TextField(blank=True)
+    pcis = models.TextField(blank=True)
+    activities = models.TextField(blank=True)
+    resources = models.TextField(blank=True)
+    assessment = models.TextField(blank=True)
+    remarks = models.TextField(blank=True)
+    source_sections = models.ManyToManyField(CurriculumSection, blank=True)
+
+    class Meta:
+        ordering = ["sequence"]
+        unique_together = ("scheme", "sequence")
+
+    def __str__(self):
+        return f"{self.scheme}: {self.week or self.sequence}"
+
+
+class LessonPlan(models.Model):
+    STATUS_CHOICES = SchemeOfWork.STATUS_CHOICES
+    school = models.ForeignKey(
+        "results.School", on_delete=models.CASCADE, related_name="curriculum_lesson_plans"
+    )
+    teacher = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
+    )
+    scheme_entry = models.ForeignKey(
+        SchemeEntry, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="lesson_plans",
+    )
+    timetable = models.ForeignKey(
+        "results.Timetable", on_delete=models.SET_NULL, null=True, blank=True
+    )
+    school_class = models.ForeignKey("results.SchoolClass", on_delete=models.PROTECT)
+    subject = models.ForeignKey("results.Subject", on_delete=models.PROTECT)
+    lesson_date = models.DateField()
+    title = models.CharField(max_length=220)
+    objectives = models.TextField(blank=True)
+    introduction = models.TextField(blank=True)
+    teacher_activities = models.TextField(blank=True)
+    learner_activities = models.TextField(blank=True)
+    differentiated_learning = models.TextField(blank=True)
+    resources = models.TextField(blank=True)
+    assessment = models.TextField(blank=True)
+    homework = models.TextField(blank=True)
+    reflection = models.TextField(blank=True)
+    remedial_activities = models.TextField(blank=True)
+    extension_activities = models.TextField(blank=True)
+    safety_considerations = models.TextField(blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-lesson_date", "-created_at"]
+
+    def __str__(self):
+        return self.title

@@ -1,0 +1,85 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Curriculum Intelligence · EduData Hub</title>
+  <style>
+    :root{--ink:#10233f;--muted:#63728a;--line:#dce5f0;--brand:#1967d2;--brand2:#7048e8;--ok:#14804a;--bg:#f4f7fb}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}
+    a{color:inherit}.top{background:linear-gradient(120deg,#102a56,#1967d2 62%,#7048e8);color:#fff;padding:24px 5vw}
+    .topbar,.hero,.wrap{max-width:1280px;margin:auto}.topbar{display:flex;justify-content:space-between;align-items:center}.brand{font-weight:800;font-size:18px}.back{border:1px solid #ffffff55;padding:8px 13px;border-radius:10px;text-decoration:none}
+    .hero{padding:38px 0 12px}.eyebrow{text-transform:uppercase;letter-spacing:2px;font-size:11px;opacity:.75}.hero h1{font-size:clamp(28px,4vw,48px);margin:8px 0}.hero p{max-width:760px;color:#dceaff;font-size:16px}
+    .wrap{padding:26px 24px 60px}.messages{list-style:none;padding:0}.messages li{padding:12px 15px;border-radius:10px;background:#fff;border-left:4px solid var(--brand);margin-bottom:10px;box-shadow:0 3px 14px #17345a12}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:-46px}.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 28px #17345a12}.stat b{font-size:28px;display:block}.stat span{color:var(--muted)}
+    .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:22px;margin-top:24px}.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 5px 22px #17345a0b}.card h2{margin:0 0 4px;font-size:19px}.sub{color:var(--muted);margin:0 0 18px}
+    .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}.tabs button{border:1px solid var(--line);background:#f8faff;padding:9px 12px;border-radius:9px;cursor:pointer}.tabs button.active{background:var(--brand);color:white;border-color:var(--brand)}.pane{display:none}.pane.active{display:block}
+    form{display:grid;gap:11px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.field{display:grid;gap:5px}.field.full{grid-column:1/-1}label{font-size:12px;font-weight:700;color:#40516c}input,select,textarea{width:100%;border:1px solid #cbd7e6;border-radius:9px;padding:10px;background:white;color:var(--ink)}button.primary{border:0;border-radius:10px;padding:11px 16px;background:linear-gradient(120deg,var(--brand),var(--brand2));color:#fff;font-weight:700;cursor:pointer}
+    .list{display:grid;gap:10px}.item{border:1px solid var(--line);border-radius:12px;padding:13px;display:flex;justify-content:space-between;gap:12px;align-items:center}.item b{display:block}.meta{font-size:12px;color:var(--muted)}.pill{display:inline-block;font-size:11px;padding:3px 8px;border-radius:99px;background:#e7f0ff;color:#175ab1}.pill.ready,.pill.approved{background:#e2f6eb;color:var(--ok)}
+    .empty{padding:24px;text-align:center;border:1px dashed #c8d5e5;border-radius:12px;color:var(--muted)}.actions{display:flex;gap:7px;flex-wrap:wrap}.mini{font-size:12px;text-decoration:none;border:1px solid var(--line);padding:6px 9px;border-radius:8px}
+    @media(max-width:850px){.stats{grid-template-columns:repeat(2,1fr);margin-top:-28px}.grid{grid-template-columns:1fr}.fields{grid-template-columns:1fr}.field.full{grid-column:auto}}
+  </style>
+</head>
+<body>
+<header class="top">
+  <div class="topbar"><div class="brand">EduData Hub</div><a class="back" href="{% url 'dashboard' %}">← Dashboard</a></div>
+  <div class="hero"><div class="eyebrow">Curriculum Intelligence</div><h1>Plan from official curriculum evidence.</h1><p>Turn uploaded curriculum documents and academic calendars into grounded schemes of work and classroom-ready lesson plans.</p></div>
+</header>
+<main class="wrap">
+  {% if messages %}<ul class="messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
+  <section class="stats">
+    <div class="stat"><b>{{ counts.documents }}</b><span>Ready documents</span></div>
+    <div class="stat"><b>{{ counts.weeks }}</b><span>Academic weeks</span></div>
+    <div class="stat"><b>{{ counts.schemes }}</b><span>Schemes of work</span></div>
+    <div class="stat"><b>{{ counts.lessons }}</b><span>Lesson plans</span></div>
+  </section>
+  <section class="grid">
+    <div class="card">
+      <h2>Build teaching documents</h2><p class="sub">Complete each source step before generating the next document.</p>
+      <div class="tabs">
+        {% if request.user.is_superuser or request.user.role == 'ceo' or request.user.role == 'super_admin' %}<button class="active" data-tab="document">1. Curriculum PDF</button>{% endif %}
+        <button {% if not request.user.is_superuser and request.user.role != 'ceo' and request.user.role != 'super_admin' %}class="active"{% endif %} data-tab="calendar">2. Calendar</button>
+        <button data-tab="scheme">3. Scheme</button><button data-tab="lesson">4. Lesson</button>
+      </div>
+      {% if request.user.is_superuser or request.user.role == 'ceo' or request.user.role == 'super_admin' %}
+      <div class="pane active" id="document"><form method="post" enctype="multipart/form-data" action="{% url 'module_curriculum:upload_document' %}">{% csrf_token %}
+        <div class="fields">{% for field in document_form %}<div class="field {% if field.name == 'file' or field.name == 'title' %}full{% endif %}"><label>{{ field.label }}</label>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>{% endfor %}</div>
+        <button class="primary">Upload and build knowledge base</button>
+      </form></div>{% endif %}
+      <div class="pane {% if not request.user.is_superuser and request.user.role != 'ceo' and request.user.role != 'super_admin' %}active{% endif %}" id="calendar"><form method="post" enctype="multipart/form-data" action="{% url 'module_curriculum:create_calendar' %}">{% csrf_token %}
+        <div class="fields">{% for field in calendar_form %}<div class="field"><label>{{ field.label }}</label>{{ field }}</div>{% endfor %}</div>
+        <button class="primary">Create calendar and weeks</button>
+      </form></div>
+      <div class="pane" id="scheme"><form method="post" action="{% url 'module_curriculum:create_scheme' %}">{% csrf_token %}
+        <div class="fields">{% for field in scheme_form %}<div class="field"><label>{{ field.label }}</label>{{ field }}</div>{% endfor %}</div>
+        <button class="primary">Generate grounded Scheme of Work</button>
+      </form></div>
+      <div class="pane" id="lesson"><form method="post" action="{% url 'module_curriculum:create_lesson' %}">{% csrf_token %}
+        {% if request.user.is_superuser %}<div class="field"><label>School ID</label><input name="school" type="number" required></div>{% endif %}
+        <div class="fields">{% for field in lesson_form %}<div class="field"><label>{{ field.label }}</label>{{ field }}</div>{% endfor %}</div>
+        <button class="primary">Generate lesson plan</button>
+      </form></div>
+    </div>
+    <div class="card">
+      <h2>Curriculum knowledge</h2><p class="sub">Official documents parsed into searchable sections.</p>
+      <div class="list">{% for document in documents %}<div class="item"><div><b>{{ document.title }}</b><div class="meta">{{ document.grade|default:"All grades" }} · {{ document.learning_area|default:"General" }} · {{ document.page_count }} pages · {{ document.sections.count }} sections</div></div><span class="pill {{ document.status }}">{{ document.get_status_display }}</span></div>{% empty %}<div class="empty">No curriculum document has been uploaded yet.</div>{% endfor %}</div>
+    </div>
+    <div class="card">
+      <h2>Schemes of work</h2><p class="sub">Generated only from uploaded curriculum evidence.</p>
+      <div class="list">{% for scheme in schemes %}<div class="item"><div><b>{{ scheme.title }}</b><div class="meta">{{ scheme.subject }} · {{ scheme.grade }} · {{ scheme.entries.count }} weeks</div></div><div class="actions"><span class="pill {{ scheme.status }}">{{ scheme.get_status_display }}</span><a class="mini" href="{% url 'module_curriculum:scheme_detail' scheme.pk %}">Open</a></div></div>{% empty %}<div class="empty">No schemes generated yet.</div>{% endfor %}</div>
+    </div>
+    <div class="card">
+      <h2>Lesson plans</h2><p class="sub">Classroom plans linked to schemes and timetables.</p>
+      <div class="list">{% for lesson in lessons %}<div class="item"><div><b>{{ lesson.title }}</b><div class="meta">{{ lesson.lesson_date }} · {{ lesson.school_class }} · {{ lesson.subject }}</div></div><a class="mini" href="{% url 'module_curriculum:lesson_detail' lesson.pk %}">Open</a></div>{% empty %}<div class="empty">No lesson plans generated yet.</div>{% endfor %}</div>
+    </div>
+  </section>
+</main>
+<script>
+document.querySelectorAll('[data-tab]').forEach(button=>button.addEventListener('click',()=>{
+ document.querySelectorAll('[data-tab]').forEach(x=>x.classList.remove('active'));
+ document.querySelectorAll('.pane').forEach(x=>x.classList.remove('active'));
+ button.classList.add('active');document.getElementById(button.dataset.tab).classList.add('active');
+}));
+</script>
+</body></html>

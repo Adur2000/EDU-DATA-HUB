@@ -146,6 +146,7 @@
     </li>{% endif %}
 
         {% if sidebar_perms.documents %}<li><a href="{% url 'upload_material' %}">📤 Upload Documents</a></li>{% endif %}
+        <li><a href="{% url 'module_curriculum:dashboard' %}">📘 Curriculum Intelligence</a></li>
   <!-- ✅ FIXED: Tuition inside menu -->
     {% if sidebar_perms.tuition %}<li>
         <a href="{% url 'tuition_dashboard' %}">

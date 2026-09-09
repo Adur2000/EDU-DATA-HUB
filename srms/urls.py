@@ -34,6 +34,7 @@ urlpatterns = [
     path("modules/erp/", include("modules.erp.urls")),    path("modules/library/", include("modules.library.urls")),
     path("modules/sports/", include("modules.sports.urls")),
     path("modules/alumni/", include("modules.alumni.urls")),
+    path("modules/curriculum/", include("modules.curriculum.urls")),
     
 ]
 if settings.DEBUG:
