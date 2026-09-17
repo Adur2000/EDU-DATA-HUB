@@ -137,7 +137,7 @@ def create_scheme(request):
         scheme.school = request.user.school
     scheme.save()
     try:
-        count = generate_scheme_entries(scheme)
+        count = generate_scheme_entries(scheme, user=request.user)
         messages.success(request, f"Generated {count} grounded weekly scheme entries.")
     except ValueError as exc:
         scheme.delete()
@@ -164,7 +164,7 @@ def create_lesson(request):
     lesson.school = school
     lesson.teacher = request.user
     lesson.save()
-    populate_lesson_plan(lesson)
+    populate_lesson_plan(lesson, user=request.user)
     messages.success(request, f"Lesson plan “{lesson.title}” generated.")
     return redirect("module_curriculum:dashboard")
 

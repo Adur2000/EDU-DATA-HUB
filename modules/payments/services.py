@@ -1,0 +1,302 @@
+"""Payment business logic.
+
+Keeps views thin: initiation, callback finalisation, feed queries, receipts,
+notifications and auditing all live here. Money-touching operations run inside
+atomic transactions; PaymentEvent rows are committed in the SAME transaction
+as the state change so consumers can never miss an update.
+"""
+import logging
+from datetime import timedelta
+from decimal import Decimal, InvalidOperation
+
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+
+from results.models import AuditLog, Fee, Notification, Student
+
+from .models import (
+    PaymentEvent, PaymentTransaction, PlatformPaymentConfiguration,
+    SchoolPaymentSettings, StudentParentLink,
+)
+from .providers import PaymentProviderError, get_provider
+
+logger = logging.getLogger(__name__)
+
+
+class PaymentConfigurationError(Exception):
+    """Configuration missing or invalid (no active config, payments off...)."""
+
+
+def generate_reference():
+    """Human-friendly unique reference, e.g. EDU-PAY-000137."""
+    last = PaymentTransaction.objects.order_by("-id").first()
+    next_number = ((last.id if last else 0) or 0) + 1
+    return f"EDU-PAY-{next_number:06d}"
+
+
+def get_active_platform_config(provider="mpesa_daraja"):
+    config = PlatformPaymentConfiguration.objects.filter(
+        provider=provider, is_active=True,
+    ).first()
+    if not config:
+        raise PaymentConfigurationError(
+            "No active platform payment configuration. Ask the Super Admin to configure it."
+        )
+    if not config.is_complete:
+        raise PaymentConfigurationError(
+            "Platform payment configuration is incomplete "
+            "(consumer key/secret/passkey/callback URL)."
+        )
+    return config
+
+
+def get_school_settings(school, provider="mpesa_daraja"):
+    settings_row, _ = SchoolPaymentSettings.objects.get_or_create(
+        school=school, defaults={"provider": provider},
+    )
+    return settings_row
+
+
+def resolve_parent_student(parent_user, student_id=None):
+    """Resolve the student a parent is paying for: explicit link table first,
+    then a phone-number match against student records as fallback."""
+    links = StudentParentLink.objects.filter(parent=parent_user).select_related(
+        "student", "student__school",
+    )
+    if student_id:
+        match = links.filter(student__student_id=student_id).first()
+        if match:
+            return match.student
+    link = links.first()
+    if link:
+        return link.student
+    phone = (parent_user.username or "")[-9:]
+    if phone and len(phone) == 9:
+        return Student.objects.filter(parent_phone__endswith=phone).first()
+    return None
+
+
+def normalize_phone(raw):
+    """Normalise a Kenyan phone number to 2547XXXXXXXX / 2541XXXXXXXX."""
+    digits = "".join(ch for ch in (raw or "") if ch.isdigit())
+    if digits.startswith("0"):
+        digits = "254" + digits[1:]
+    elif digits.startswith("7") or digits.startswith("1"):
+        digits = "254" + digits
+    if len(digits) == 12 and digits.startswith("254"):
+        return digits
+    return ""
+
+
+def initiate_payment(*, parent_user, student, amount, phone):
+    """Validate + create a PROCESSING transaction and its pending event in one
+    atomic commit, then call the provider STK push (never before commit).
+
+    Returns (transaction, provider_data_dict). Raises ValueError for user
+    errors, PaymentConfigurationError for missing config, PaymentProviderError
+    for provider failures.
+    """
+    if student is None:
+        raise ValueError("No student linked to your account. Contact the school office.")
+    try:
+        amount_decimal = Decimal(str(amount)).quantize(Decimal("0.01"))
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValueError("Invalid amount.")
+    if amount_decimal < Decimal("1.00"):
+        raise ValueError("Minimum payment amount is KES 1.00.")
+    phone_digits = normalize_phone(phone)
+    if not phone_digits:
+        raise ValueError("Enter a valid Safaricom number, e.g. 07XX or 2547XX XXX XXX.")
+
+    school = student.school
+    school_settings = get_school_settings(school)
+    if not (school_settings.is_active and school_settings.payments_enabled):
+        raise PaymentConfigurationError(
+            "Online payments are not enabled for your school yet. Coming soon."
+        )
+    provider = get_provider(school_settings.provider)
+    platform_config = get_active_platform_config(school_settings.provider)
+
+    with transaction.atomic():
+        locked_student = Student.objects.select_for_update().get(pk=student.pk)
+        duplicate = PaymentTransaction.objects.filter(
+            student=locked_student, status="processing",
+            initiated_at__gte=timezone.now() - timedelta(minutes=5),
+        ).exists()
+        if duplicate:
+            raise ValueError(
+                "A payment is already being processed for this student. "
+                "Try again in a few minutes."
+            )
+        transaction_row = PaymentTransaction.objects.create(
+            school=school,
+            student=locked_student,
+            parent=parent_user,
+            parent_name=parent_user.get_full_name() or parent_user.username,
+            parent_phone=phone_digits,
+            amount=amount_decimal,
+            status="processing",
+            reference=generate_reference(),
+            provider=school_settings.provider,
+        )
+        PaymentEvent.objects.create(
+            transaction=transaction_row,
+            school=school,
+            event_type="new_payment_pending",
+            payload=transaction_row.to_feed_payload(),
+        )
+
+    try:
+        provider_data = provider.initiate_stk_push(
+            transaction=transaction_row,
+            school_settings=school_settings,
+            platform_config=platform_config,
+        )
+    except PaymentProviderError as exc:
+        logger.warning("STK push failed for %s: %s", transaction_row.reference, exc)
+        transaction_row.status = "failed"
+        transaction_row.result_description = str(exc)[:255]
+        transaction_row.completed_at = timezone.now()
+        transaction_row.save(update_fields=[
+            "status", "result_description", "completed_at", "updated_at",
+        ])
+        PaymentEvent.objects.create(
+            transaction=transaction_row, school=school,
+            event_type="status_update",
+            payload=transaction_row.to_feed_payload(previous_status="processing"),
+        )
+        raise
+
+    PaymentTransaction.objects.filter(pk=transaction_row.pk).update(
+        checkout_request_id=provider_data.get("checkout_request_id", ""),
+        merchant_request_id=provider_data.get("merchant_request_id", ""),
+    )
+    transaction_row.refresh_from_db()
+    return transaction_row, provider_data
+
+
+def finalize_payment(*, checkout_request_id="", merchant_request_id="",
+                     result_code, result_description="", receipt_number="",
+                     callback_payload=None):
+    """Apply a Daraja callback. Idempotent, atomic, audited.
+
+    Returns (transaction, applied_bool). Duplicate or out-of-order callbacks
+    are acknowledged without side effects.
+    """
+    lookup = None
+    if checkout_request_id:
+        lookup = Q(checkout_request_id=checkout_request_id)
+    if merchant_request_id:
+        q2 = Q(merchant_request_id=merchant_request_id)
+        lookup = (lookup | q2) if lookup is not None else q2
+    if lookup is None:
+        raise ValueError("Callback missing both CheckoutRequestID and MerchantRequestID")
+
+    transaction_row = PaymentTransaction.objects.filter(lookup).order_by("-id").first()
+    if not transaction_row:
+        logger.error("Payment callback for unknown transaction: %s / %s",
+                     checkout_request_id, merchant_request_id)
+        return None, False
+    if transaction_row.status != "processing":
+        logger.info("Duplicate callback ignored for %s (status=%s)",
+                    transaction_row.reference, transaction_row.status)
+        return transaction_row, False
+
+    previous_status = transaction_row.status
+    success = int(result_code) == 0
+    with transaction.atomic():
+        locked = PaymentTransaction.objects.select_for_update().get(pk=transaction_row.pk)
+        if locked.status != "processing":  # re-check under row lock
+            return locked, False
+        locked.status = "success" if success else "failed"
+        locked.result_code = result_code
+        locked.result_description = (result_description or "")[:255]
+        locked.mpesa_receipt_number = (receipt_number or "")[:40] if success else ""
+        locked.completed_at = timezone.now()
+        locked.callback_payload = callback_payload or {}
+        locked.save()
+
+        if success:
+            _create_fee_and_notify(locked)
+        else:
+            _notify_failure(locked)
+
+        PaymentEvent.objects.create(
+            transaction=locked, school=locked.school,
+            event_type="status_update",
+            payload=locked.to_feed_payload(previous_status=previous_status),
+        )
+        _audit(locked, "Payment callback applied",
+               details=f"{previous_status} -> {locked.status}")
+    return locked, True
+
+
+def _create_fee_and_notify(transaction_row):
+    """Create the regular results.Fee row - its save() automatically links the
+    invoice, keeps paid/balance in sync and writes the Ledger entry. Then
+    notify parent + accountants via the existing Notification system."""
+    fee = Fee.objects.create(
+        school=transaction_row.school,
+        student=transaction_row.student,
+        invoice=transaction_row.invoice,
+        amount=transaction_row.amount,
+        payment_method="M-Pesa",
+        transaction_code=transaction_row.mpesa_receipt_number or transaction_row.reference,
+        received_by=transaction_row.parent,
+        notes=(f"Online payment {transaction_row.reference}"
+               + (f" (receipt {transaction_row.mpesa_receipt_number})"
+                  if transaction_row.mpesa_receipt_number else ""))[:200],
+        date_paid=transaction_row.completed_at or timezone.now(),
+    )
+    if not transaction_row.invoice_id and fee.invoice_id:
+        PaymentTransaction.objects.filter(pk=transaction_row.pk).update(
+            invoice_id=fee.invoice_id,
+        )
+    Notification.objects.create(
+        school=transaction_row.school,
+        message=(f"Payment of KES {transaction_row.amount} received from "
+                 f"{transaction_row.student.name} "
+                 f"(ref {transaction_row.reference})."),
+    )
+    return fee
+
+
+def _notify_failure(transaction_row):
+    Notification.objects.create(
+        school=transaction_row.school,
+        message=(f"Online payment {transaction_row.reference} for "
+                 f"{transaction_row.student.name} failed: "
+                 f"{transaction_row.result_description or 'cancelled'}"),
+    )
+
+
+def _audit(transaction_row, action, details=""):
+    try:
+        AuditLog.objects.create(
+            user=transaction_row.parent,
+            school=transaction_row.school,
+            action=action,
+            action_type="payment",
+            action_details=details[:255],
+            model_name="PaymentTransaction",
+            object_id=str(transaction_row.pk),
+            after={"status": transaction_row.status,
+                   "receipt": transaction_row.mpesa_receipt_number,
+                   "reference": transaction_row.reference},
+        )
+    except Exception:
+        logger.exception("Audit log write failed for %s", transaction_row.reference)
+
+
+def feed_events(school, after_id=0, limit=100):
+    """Events newer than after_id (exclusive), oldest first, for polling feeds."""
+    return list(PaymentEvent.objects.filter(school=school, id__gt=after_id)[:limit])
+
+
+def latest_snapshot(school, limit=100):
+    """Latest transactions (newest first) used on first feed load."""
+    return list(
+        PaymentTransaction.objects.filter(school=school)
+        .select_related("student")[:limit]
+    )

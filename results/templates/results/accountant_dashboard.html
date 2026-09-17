@@ -697,6 +697,7 @@ td.left{text-align:left;}
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <a href="{% url 'generate_receipt' r.id %}" class="btn btn-primary btn-sm">👁 View</a>
           <a href="{% url 'download_receipt_pdf' r.id %}" class="btn btn-success btn-sm">⬇ Download</a>
+          <button type="button" class="btn btn-info btn-sm sms-receipt-btn" data-fee="{{ r.id }}" title="Send SMS receipt to the parent">✉ SMS</button>
         </div>
       </td>
     </tr>
@@ -1350,6 +1351,60 @@ if (document.getElementById('defChart')) {
       scales: { x: { beginAtZero: true } } }
   });
 }
+</script>
+
+{# ============ Real-time payments feed (payments module) ============ #}
+{% load static %}
+<link rel="stylesheet" href="{% static 'payments/css/payments.css' %}">
+{% include "payments/includes/realtime_feed.html" %}
+<script src="{% static 'payments/js/accountant_feed.js' %}" defer></script>
+
+{# ============ SMS receipt buttons (sms module) ============ #}
+<div id="pay-toasts"></div>
+<script>
+(function () {
+  function showToast(message) {
+    var host = document.getElementById("pay-toasts");
+    var t = document.createElement("div");
+    t.className = "pay-toast";
+    t.textContent = message;
+    host.appendChild(t);
+    setTimeout(function () { t.classList.add("pay-toast--show"); }, 10);
+    setTimeout(function () {
+      t.classList.remove("pay-toast--show");
+      setTimeout(function () { t.remove(); }, 400);
+    }, 4200);
+  }
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest(".sms-receipt-btn");
+    if (!btn) return;
+    var feeId = btn.dataset.fee;
+    btn.disabled = true;
+    btn.textContent = "Sending\u2026";
+    fetch("/modules/sms/payment/" + feeId + "/send/", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-CSRFToken": "{{ csrf_token }}" },
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.coming_soon) {
+          showToast("\u2709 SMS is coming soon \u2014 provider not yet configured.");
+        } else if (d.ok) {
+          showToast("\u2709 " + d.message);
+          btn.textContent = "\u2709 Sent";
+        } else {
+          showToast("\u26a0 " + (d.message || "SMS failed."));
+          btn.textContent = "\u2709 SMS";
+        }
+      })
+      .catch(function () {
+        showToast("\u26a0 Network error while sending SMS.");
+        btn.textContent = "\u2709 SMS";
+      })
+      .finally(function () { btn.disabled = false; });
+  });
+})();
 </script>
 
 {% endblock %}

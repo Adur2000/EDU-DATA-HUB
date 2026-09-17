@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="payments-parent" style="max-width: 720px; margin: 24px auto;">
+  <h2>Pay Fees Online</h2>
+
+  {% if not student %}
+    <div class="pay-notice pay-notice--warn">
+      No student is linked to your account yet. Please contact the school office
+      to link your parent account to your child's record.
+    </div>
+  {% else %}
+    <div class="pay-notice">
+      Paying for <strong>{{ student.name }}</strong>
+      (Adm {{ student.student_id }}) &middot; {{ student.school.name }}
+    </div>
+
+    {% if enabled %}
+      <p>Enter the amount and your M-Pesa number. You will receive an STK push
+      prompt on your phone to confirm the payment.</p>
+      <form id="pay-form" method="post"
+            action="{% url 'module_payments:initiate_payment' %}">
+        {% csrf_token %}
+        <label>Amount (KES)
+          <input type="number" name="amount" min="1" step="0.01" required
+                 style="display:block; width:100%; margin:6px 0 14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+        </label>
+        <label>M-Pesa Phone Number
+          <input type="text" name="phone" placeholder="07XX XXX XXX" required
+                 style="display:block; width:100%; margin:6px 0 14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+        </label>
+        <button type="submit" class="pay-btn">Initiate Payment</button>
+      </form>
+      <div id="pay-result" style="margin-top:14px;"></div>
+    {% else %}
+      <button id="pay-coming-soon-btn" class="pay-btn" type="button">
+        Pay Fees
+      </button>
+    {% endif %}
+
+    {% if transactions %}
+      <h3 style="margin-top:28px;">Recent Online Payments</h3>
+      <table style="width:100%; border-collapse:collapse; margin-top:10px;">
+        <thead>
+          <tr style="text-align:left; color:#64748b; font-size:.9em;">
+            <th style="padding:6px 4px;">Reference</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Receipt</th>
+            <th>Date</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tx in transactions %}
+            <tr style="border-top:1px solid #e2e8f0;">
+              <td style="padding:8px 4px;">{{ tx.reference }}</td>
+              <td>KES {{ tx.amount }}</td>
+              <td>{{ tx.get_status_display }}</td>
+              <td>{{ tx.mpesa_receipt_number|default:"—" }}</td>
+              <td>{{ tx.initiated_at|date:"Y-m-d H:i" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  {% endif %}
+</div>
+
+{# ---- Professional "coming soon" modal ---- #}
+<div class="pay-modal-overlay" id="pay-coming-soon-modal" role="dialog" aria-modal="true"
+     aria-labelledby="pay-coming-soon-title">
+  <div class="pay-modal">
+    <div class="pay-modal__icon">📱</div>
+    <h3 id="pay-coming-soon-title">Online payments are coming soon</h3>
+    <p>
+      We're putting the finishing touches on M-Pesa fee payments for
+      <strong>{{ student.school.name|default:"your school" }}</strong>. You'll be
+      able to pay directly from your phone with a simple prompt — no queues,
+      no manual receipts.
+    </p>
+    <p style="font-size:.9em;">
+      Meanwhile, visit the school office or use the existing payment channels.
+      Your receipt history stays available here.
+    </p>
+    <div class="pay-modal__actions">
+      <button class="pay-btn pay-btn--ghost" type="button" data-close-modal>Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var overlay = document.getElementById("pay-coming-soon-modal");
+    var openBtn = document.getElementById("pay-coming-soon-btn");
+    if (openBtn && overlay) {
+      openBtn.addEventListener("click", function () {
+        overlay.classList.add("pay-modal--open");
+      });
+      overlay.addEventListener("click", function (e) {
+        if (e.target === overlay) overlay.classList.remove("pay-modal--open");
+      });
+      overlay.querySelectorAll("[data-close-modal]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          overlay.classList.remove("pay-modal--open");
+        });
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") overlay.classList.remove("pay-modal--open");
+      });
+    }
+    var form = document.getElementById("pay-form");
+    if (form) {
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var result = document.getElementById("pay-result");
+        var fd = new FormData(form);
+        fetch(form.action, { method: "POST", body: fd, credentials: "same-origin" })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (data.ok) {
+              result.innerHTML = '<div class="pay-notice">Check your phone for the ' +
+                'M-Pesa prompt and enter your PIN. Reference: <strong>' +
+                data.transaction_id + '</strong></div>';
+            } else if (data.coming_soon) {
+              if (overlay) overlay.classList.add("pay-modal--open");
+            } else {
+              result.innerHTML = '<div class="pay-notice pay-notice--warn">' +
+                (data.message || "Payment could not be started.") + '</div>';
+            }
+          })
+          .catch(function () {
+            result.innerHTML = '<div class="pay-notice pay-notice--warn">' +
+              'Network error. Please try again.</div>';
+          });
+      });
+    }
+  })();
+</script>
+{% endblock %}

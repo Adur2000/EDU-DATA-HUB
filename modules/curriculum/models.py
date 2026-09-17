@@ -141,6 +141,9 @@ class CurriculumSection(models.Model):
     page_number = models.PositiveIntegerField(null=True, blank=True)
     order = models.PositiveIntegerField(default=0)
     metadata = models.JSONField(default=dict, blank=True)
+    # Dense vector (list of floats) produced by the AI embedding model; empty
+    # when the section has not been indexed or AI is not configured.
+    embedding = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ["document", "order"]
@@ -259,6 +262,11 @@ class SchemeOfWork(models.Model):
     )
     title = models.CharField(max_length=220)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
+    generation_method = models.CharField(
+        max_length=20,
+        choices=[("keyword", "Keyword retrieval"), ("ai", "AI (grounded)")],
+        default="keyword",
+    )
     generation_notes = models.TextField(blank=True)
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
@@ -332,6 +340,11 @@ class LessonPlan(models.Model):
     extension_activities = models.TextField(blank=True)
     safety_considerations = models.TextField(blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft")
+    generation_method = models.CharField(
+        max_length=20,
+        choices=[("keyword", "Keyword retrieval"), ("ai", "AI (grounded)")],
+        default="keyword",
+    )
     approved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="approved_curriculum_lessons",

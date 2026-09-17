@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="max-width: 720px; margin: 24px auto;">
+  <h2>SMS Settings — Celcom Africa</h2>
+  <p style="color:#64748b;">
+    Global provider credentials, encrypted at rest and never shown again after
+    saving. Only Super Admins can access this page.
+  </p>
+
+  {% if settings.is_configured %}
+    <div class="pay-notice">Provider configured and ready.</div>
+  {% else %}
+    <div class="pay-notice pay-notice--warn">
+      Credentials not yet set — SMS sending will show "coming soon" until keys
+      are added here.
+    </div>
+  {% endif %}
+
+  <form method="post" style="margin-top:18px;">
+    {% csrf_token %}
+    <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin-bottom:14px;">
+      <input type="checkbox" name="is_active" {% if settings.is_active %}checked{% endif %}> SMS Enabled
+    </label>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin-bottom:14px;">
+      <input type="checkbox" name="payments_enabled" {% if settings.payments_enabled %}checked{% endif %}> Payment confirmation SMS
+    </label>
+
+    <label>Partner ID
+      <input type="password" name="partner_id" autocomplete="off"
+             placeholder="{{ masked.partner_id|default:'Not set' }}"
+             style="display:block;width:100%;margin:6px 0 14px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;">
+    </label>
+    <label>API Key
+      <input type="password" name="api_key" autocomplete="off"
+             placeholder="{{ masked.api_key|default:'Not set' }}"
+             style="display:block;width:100%;margin:6px 0 14px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;">
+    </label>
+    <label>Shortcode (Sender ID)
+      <input type="password" name="shortcode" autocomplete="off"
+             placeholder="{{ masked.shortcode|default:'Not set' }}"
+             style="display:block;width:100%;margin:6px 0 14px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;">
+    </label>
+
+    <button type="submit" class="pay-btn">Save</button>
+  </form>
+</div>
+{% endblock %}

@@ -4,6 +4,7 @@ Function-based, school-scoped, gated with @login_required + @subscription_requir
 AJAX polling used for real-time message refresh (no WebSocket dependency).
 """
 import json
+import logging
 from django.contrib.auth.decorators import login_required
 from results.views import require_perm
 from django.contrib import messages
@@ -530,6 +531,27 @@ def message_send(request, pk):
     ConversationMember.objects.filter(conversation=conv, user=request.user).update(
         last_seen=timezone.now()
     )
+
+    # Optional SMS delivery (never breaks chat on SMS failure)
+    if request.POST.get("send_sms"):
+        try:
+            from modules.sms import services as sms_services
+            from modules.sms.models import SmsSettings
+            if SmsSettings.get_solo().is_active:
+                recipients = []
+                for member in conv.members.exclude(user=request.user):
+                    phone = sms_services.normalize_phone(
+                        getattr(member.user, "phone", "") or ""
+                    )
+                    if phone:
+                        recipients.append((phone, member.user))
+                sms_services.enqueue_bulk(
+                    school=conv.school, sender=request.user,
+                    recipients=recipients, message=content, source="chat",
+                )
+        except Exception:
+            logger = logging.getLogger(__name__)
+            logger.exception("Chat SMS delivery failed (chat already saved)")
 
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         return JsonResponse({

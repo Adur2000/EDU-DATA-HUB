@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="max-width: 980px; margin: 24px auto;">
+  <h2>Send SMS <span style="font-size:.6em;color:#64748b;">via Celcom Africa</span></h2>
+
+  {% if not configured %}
+    <div class="pay-notice pay-notice--warn">
+      SMS sending is <strong>coming soon</strong> — the provider has not been
+      configured yet. You can still compose; recipients and counts work.
+    </div>
+  {% endif %}
+
+  <div style="display:flex; gap:10px; margin:16px 0;">
+    <button type="button" class="pay-btn" id="tab-parents" onclick="showAudience('parents')">👨‍👩‍👧 Parents</button>
+    <button type="button" class="pay-btn pay-btn--ghost" id="tab-staff" onclick="showAudience('staff')">🧑‍🏫 Staff &amp; Teachers</button>
+  </div>
+
+  <form id="sms-form" onsubmit="return submitSms(event)" style="background:#fff;border:1px solid #e3e6ea;border-radius:10px;padding:18px;">
+    {% csrf_token %}
+
+    <div id="aud-parents">
+      <label>Audience
+        <select id="audience-mode" onchange="updateCount()" style="display:block;width:100%;margin:6px 0 14px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;">
+          <option value="all">All Students ({{ students|length }} students)</option>
+          <option value="class">Specific Class</option>
+          <option value="selected">Specific Students (multi-select)</option>
+        </select>
+      </label>
+
+      <div id="pick-class" style="display:none;">
+        <label>Class
+          <select id="class_id" onchange="updateCount()" style="display:block;width:100%;margin:6px 0 14px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;">
+            <option value="">— choose class —</option>
+            {% for c in classes %}
+              <option value="{{ c.id }}">{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+
+      <div id="pick-students" style="display:none;">
+        <label>Students (Ctrl/Cmd-click for multiple)
+          <select id="student_ids" multiple size="8" onchange="updateCount()"
+                  style="display:block;width:100%;margin:6px 0 14px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;">
+            {% for s in students %}
+              <option value="{{ s.id }}">{{ s.name }} — {{ s.student_class.name|default:"no class" }} ({{ s.parent_phone|default:"no phone" }})</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+
+      <div class="pay-notice" id="count-parents" style="margin:10px 0;">Recipients: {{ students|length }} phone numbers (deduplicated)</div>
+    </div>
+
+    <div id="aud-staff" style="display:none;">
+      <div class="pay-notice" id="count-staff">Recipients: {{ staff_count }} staff &amp; teacher phone numbers (deduplicated)</div>
+    </div>
+
+    <label>Message
+      <textarea id="msg" rows="4" maxlength="320" required
+                placeholder="Type your SMS… (160 chars per SMS segment)"
+                style="display:block;width:100%;margin:6px 0 6px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;"></textarea>
+    </label>
+    <div style="color:#64748b;font-size:.85em;" id="char-count">0 / 320</div>
+
+    <button type="submit" class="pay-btn" style="margin-top:12px;">Send SMS</button>
+    <span id="send-result" style="margin-left:10px;"></span>
+  </form>
+
+  <h3 style="margin-top:28px;">Recent SMS</h3>
+  <table style="width:100%;border-collapse:collapse;">
+    <thead><tr style="text-align:left;color:#64748b;font-size:.9em;">
+      <th style="padding:6px 4px;">Phone</th><th>Name</th><th>Source</th><th>Status</th><th>When</th>
+    </tr></thead>
+    <tbody>
+      {% for log in logs %}
+      <tr style="border-top:1px solid #e2e8f0;">
+        <td style="padding:8px 4px;">{{ log.phone }}</td>
+        <td>{{ log.recipient_name|default:"—" }}</td>
+        <td>{{ log.get_source_display }}</td>
+        <td>{{ log.get_status_display }}</td>
+        <td>{{ log.queued_at|date:"d M H:i" }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" style="padding:18px;color:#94a3b8;">No SMS sent yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<script>
+  function showAudience(aud) {
+    document.getElementById("aud-parents").style.display = aud === "parents" ? "block" : "none";
+    document.getElementById("aud-staff").style.display = aud === "staff" ? "block" : "none";
+    document.getElementById("tab-parents").className = aud === "parents" ? "pay-btn" : "pay-btn pay-btn--ghost";
+    document.getElementById("tab-staff").className = aud === "staff" ? "pay-btn" : "pay-btn pay-btn--ghost";
+    document.getElementById("sms-form").dataset.audience = aud;
+  }
+  document.getElementById("audience-mode").addEventListener("change", function () {
+    var mode = this.value;
+    document.getElementById("pick-class").style.display = mode === "class" ? "block" : "none";
+    document.getElementById("pick-students").style.display = mode === "selected" ? "block" : "none";
+    updateCount();
+  });
+  document.getElementById("msg").addEventListener("input", function () {
+    document.getElementById("char-count").textContent = this.value.length + " / 320";
+  });
+  function csrf() { return document.querySelector("[name=csrfmiddlewaretoken]").value; }
+
+  function updateCount() {
+    var mode = document.getElementById("audience-mode").value;
+    var params = new URLSearchParams({ audience: "parents" });
+    if (mode === "class") params.set("class_id", document.getElementById("class_id").value || "");
+    if (mode === "selected") {
+      document.getElementById("student_ids").selectedOptions.forEach(function (o) {
+        params.append("student_ids", o.value);
+      });
+    }
+    fetch("{% url 'module_sms:recipients_preview' %}?" + params.toString(), {
+      credentials: "same-origin",
+      headers: { "X-CSRFToken": csrf() },
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.ok) document.getElementById("count-parents").textContent =
+          "Recipients: " + d.count + " phone numbers (deduplicated)";
+      });
+  }
+
+  function submitSms(e) {
+    e.preventDefault();
+    var form = document.getElementById("sms-form");
+    var aud = form.dataset.audience || "parents";
+    var fd = new FormData();
+    fd.append("message", document.getElementById("msg").value);
+    fd.append("audience", aud);
+    if (aud === "parents") {
+      var mode = document.getElementById("audience-mode").value;
+      if (mode === "class") fd.append("class_id", document.getElementById("class_id").value || "");
+      if (mode === "selected") {
+        document.getElementById("student_ids").selectedOptions.forEach(function (o) {
+          fd.append("student_ids", o.value);
+        });
+      }
+    }
+    var out = document.getElementById("send-result");
+    out.textContent = "Sending…";
+    fetch("{% url 'module_sms:send_bulk' %}", {
+      method: "POST", body: fd, credentials: "same-origin",
+      headers: { "X-CSRFToken": csrf() },
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.coming_soon) {
+          out.innerHTML = '<span class="pay-notice pay-notice--warn">Coming soon — provider not configured.</span>';
+        } else if (d.ok) {
+          out.innerHTML = '<span class="pay-notice">' + d.message + '</span>';
+          document.getElementById("msg").value = "";
+        } else {
+          out.innerHTML = '<span class="pay-notice pay-notice--warn">' + (d.message || "Failed.") + '</span>';
+        }
+      })
+      .catch(function () {
+        out.innerHTML = '<span class="pay-notice pay-notice--warn">Network error.</span>';
+      });
+    return false;
+  }
+</script>
+{% endblock %}

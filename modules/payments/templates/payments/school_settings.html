@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="max-width: 760px; margin: 24px auto;">
+  <h2>Payment Settings — {{ school.name }}</h2>
+  <p style="color:#64748b;">
+    Per-school switches and public identifiers. Provider credentials come from
+    the platform configuration managed by the Super Admin.
+  </p>
+
+  <form method="post" style="margin-top:18px;">
+    {% csrf_token %}
+
+    <label style="display:flex; gap:8px; align-items:center; font-weight:600;">
+      <input type="checkbox" name="payments_enabled" {% if settings.payments_enabled %}checked{% endif %}>
+      Payments Enabled
+    </label>
+
+    <label>Provider
+      <select name="provider" style="display:block; width:100%; margin:6px 0 14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+        <option value="mpesa_daraja" {% if settings.provider == 'mpesa_daraja' %}selected{% endif %}>M-Pesa (Safaricom Daraja)</option>
+        <option value="airtel_money" {% if settings.provider == 'airtel_money' %}selected{% endif %}>Airtel Money</option>
+        <option value="pesapal" {% if settings.provider == 'pesapal' %}selected{% endif %}>Pesapal</option>
+        <option value="flutterwave" {% if settings.provider == 'flutterwave' %}selected{% endif %}>Flutterwave</option>
+        <option value="stripe" {% if settings.provider == 'stripe' %}selected{% endif %}>Stripe</option>
+        <option value="paypal" {% if settings.provider == 'paypal' %}selected{% endif %}>PayPal</option>
+      </select>
+    </label>
+
+    <label>PayBill Number
+      <input type="text" name="paybill_number" value="{{ settings.paybill_number }}"
+             style="display:block; width:100%; margin:6px 0 14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+    </label>
+
+    <label>Till Number (optional)
+      <input type="text" name="till_number" value="{{ settings.till_number }}"
+             style="display:block; width:100%; margin:6px 0 14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+    </label>
+
+    <label>Business Short Code (optional override)
+      <input type="text" name="business_short_code" value="{{ settings.business_short_code }}"
+             style="display:block; width:100%; margin:6px 0 14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+    </label>
+
+    <label>Account Reference Format
+      <input type="text" name="account_reference_format" value="{{ settings.account_reference_format }}"
+             placeholder="{student_id} or ADM-{student_id}"
+             style="display:block; width:100%; margin:6px 0 14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+    </label>
+
+    <label>Default Payment Description
+      <input type="text" name="default_payment_description" value="{{ settings.default_payment_description }}"
+             style="display:block; width:100%; margin:6px 0 14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+    </label>
+
+    <label>Receipt Prefix
+      <input type="text" name="receipt_prefix" value="{{ settings.receipt_prefix }}" maxlength="10"
+             style="display:block; width:100%; margin:6px 0 14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+    </label>
+
+    <button type="submit" class="pay-btn" style="margin-top:8px;">Save</button>
+  </form>
+</div>
+{% endblock %}

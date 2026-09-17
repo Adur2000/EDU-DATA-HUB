@@ -104,6 +104,8 @@ INSTALLED_APPS = [
     'modules.sports.apps.SportsConfig',
     'modules.alumni.apps.AlumniConfig',
     'modules.curriculum.apps.CurriculumConfig',
+    'modules.payments.apps.PaymentsConfig',
+    'modules.sms.apps.SmsConfig',
 ]
 
 MIDDLEWARE = [
@@ -214,6 +216,21 @@ STORAGES = {
 # Serve /media/ from Django when uploads live on the local filesystem/volume.
 # Set to False once media moves to object storage (Cloudflare R2 / S3).
 SERVE_MEDIA_FILES = env_bool('DJANGO_SERVE_MEDIA_FILES', True)
+
+# SMS provider (Celcom Africa) credentials live in the DB, encrypted; this key
+# must stay stable or stored secrets become unreadable. Shares PAYMENT_ENCRYPTION_KEY when unset.
+SMS_ENCRYPTION_KEY = os.environ.get('SMS_ENCRYPTION_KEY', '')
+
+# Payment provider credentials (M-Pesa Daraja & future providers). Secrets are
+# stored encrypted at rest; this key must stay stable or stored secrets become
+# unreadable. Falls back to a key derived from SECRET_KEY when unset.
+PAYMENT_ENCRYPTION_KEY = os.environ.get('PAYMENT_ENCRYPTION_KEY', '')
+
+# AI (RAG) layer for Curriculum Intelligence. When OPENAI_API_KEY is set,
+# curriculum sections are embedded on upload and scheme/lesson generation is
+# grounded via retrieval. Without a key the module falls back to deterministic
+# keyword retrieval - everything keeps working.
+OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY')
 
 FILE_UPLOAD_MAX_MEMORY_SIZE = env_int('DJANGO_FILE_UPLOAD_MAX_MEMORY_SIZE', 5 * 1024 * 1024)
 DATA_UPLOAD_MAX_MEMORY_SIZE = env_int('DJANGO_DATA_UPLOAD_MAX_MEMORY_SIZE', 10 * 1024 * 1024)

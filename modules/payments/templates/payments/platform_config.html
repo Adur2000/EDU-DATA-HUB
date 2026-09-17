@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="max-width: 760px; margin: 24px auto;">
+  <h2>Platform Payment Configuration</h2>
+  <p style="color:#64748b;">
+    Global provider credentials for EduData Hub. Stored encrypted; never shown
+    again after saving. Only Super Admins can access this page.
+  </p>
+
+  {% if config %}
+    <div class="pay-notice">
+      Active configuration: <strong>{{ config.get_provider_display }}</strong>
+      &middot; {{ config.get_environment_display }}
+      {% if not config.is_complete %}
+        <div class="pay-notice pay-notice--warn" style="margin-top:8px;">
+          Configuration is incomplete — fill the missing credentials below.
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <form method="post" style="margin-top:18px;">
+    {% csrf_token %}
+
+    <label>Payment Provider
+      <select name="provider" style="display:block; width:100%; margin:6px 0 14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+        <option value="mpesa_daraja" {% if config and config.provider == 'mpesa_daraja' %}selected{% endif %}>M-Pesa (Safaricom Daraja)</option>
+      </select>
+    </label>
+
+    <label>Environment
+      <select name="environment" style="display:block; width:100%; margin:6px 0 14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+        <option value="sandbox" {% if config and config.environment == 'sandbox' %}selected{% endif %}>Sandbox</option>
+        <option value="production" {% if config and config.environment == 'production' %}selected{% endif %}>Production</option>
+      </select>
+    </label>
+
+    <label>Consumer Key
+      <input type="password" name="consumer_key" autocomplete="off"
+             placeholder="{{ masked.consumer_key|default:'Not set' }}"
+             style="display:block; width:100%; margin:6px 0 14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+    </label>
+
+    <label>Consumer Secret
+      <input type="password" name="consumer_secret" autocomplete="off"
+             placeholder="{{ masked.consumer_secret|default:'Not set' }}"
+             style="display:block; width:100%; margin:6px 0 14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+    </label>
+
+    <label>Passkey
+      <input type="password" name="passkey" autocomplete="off"
+             placeholder="{{ masked.passkey|default:'Not set' }}"
+             style="display:block; width:100%; margin:6px 0 14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+    </label>
+
+    <label>Callback URL
+      <input type="url" name="callback_url"
+             value="{{ config.callback_url|default:'' }}"
+             placeholder="https://your-domain/modules/payments/callback/mpesa/"
+             style="display:block; width:100%; margin:6px 0 14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+    </label>
+
+    <label>Token Cache Seconds
+      <input type="number" name="token_cache_seconds" min="60"
+             value="{{ config.token_cache_seconds|default:3500 }}"
+             style="display:block; width:100%; margin:6px 0 14px; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+    </label>
+
+    <div style="display:flex; gap:10px; margin-top:14px;">
+      <button type="submit" class="pay-btn">Save</button>
+      <button type="button" class="pay-btn pay-btn--ghost" id="pay-test-btn">Test Connection</button>
+    </div>
+    <div id="pay-test-result" style="margin-top:12px;"></div>
+  </form>
+</div>
+
+<script>
+  (function () {
+    var btn = document.getElementById("pay-test-btn");
+    if (!btn) return;
+    btn.addEventListener("click", function () {
+      var out = document.getElementById("pay-test-result");
+      out.innerHTML = "Testing…";
+      fetch("{% url 'module_payments:test_platform_connection' %}", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "X-CSRFToken": "{{ csrf_token }}" },
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          out.innerHTML = '<div class="pay-notice ' +
+            (data.ok ? '' : 'pay-notice--warn') + '">' + data.message + '</div>';
+        })
+        .catch(function () {
+          out.innerHTML = '<div class="pay-notice pay-notice--warn">Test failed.</div>';
+        });
+    });
+  })();
+</script>
+{% endblock %}

@@ -259,6 +259,16 @@
                 </a>
             {% endif %}
         {% endwith %}
+        {% if user.role == "parent" %}
+            <a href="{% url 'module_payments:parent_payment_home' %}" class="home-btn">💳 Pay Fees</a>
+        {% endif %}
+        {% if user.is_superuser or user.role == "ceo" or user.role == "super_admin" %}
+            <a href="{% url 'module_payments:platform_config' %}" class="home-btn">⚙️ Payment Config</a>
+            <a href="{% url 'module_sms:settings' %}" class="home-btn">✉️ SMS Config</a>
+        {% endif %}
+        {% if user.role == "admin" or user.role == "ceo" or user.role == "super_admin" or user.is_superuser %}
+            <a href="{% url 'module_sms:compose' %}" class="home-btn">📩 Bulk SMS</a>
+        {% endif %}
     </div>
 
     <div style="display:flex; align-items:center; gap:10px;">

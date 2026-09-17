@@ -1,0 +1,11 @@
+{% comment %}
+Real-time payments panel included by the accountant dashboard.
+The page must include {% static "payments/js/accountant_feed.js" %}.
+{% endcomment %}
+<div id="payments-realtime" class="payments-realtime">
+  <div class="payments-realtime__head">
+    <h3>Live Payments</h3>
+    <span class="payments-realtime__dot" aria-hidden="true"></span>
+  </div>
+  <div id="payments-feed" class="payments-feed" aria-live="polite"></div>
+</div>

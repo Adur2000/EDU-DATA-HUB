@@ -1,0 +1,322 @@
+"""HTTP views for the payments module.
+
+Parents: payment status + STK initiation behind the school-level enable flag.
+Accountants: real-time feed API (initial snapshot + event polling endpoint).
+Super Admin: platform payment configuration pages (Control Tower).
+Schools: per-school payment settings page (admin).
+Daraja: callback endpoint (unauthenticated but validated + audited).
+"""
+import json
+import logging
+
+from django.contrib import messages
+from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+
+from results.models import AuditLog, School, TeacherPermission
+
+from . import services
+from .models import (
+    PaymentEvent, PaymentTransaction, PlatformPaymentConfiguration,
+    SchoolPaymentSettings,
+)
+from .providers import get_provider
+
+logger = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# Shared helpers
+# ---------------------------------------------------------------------------
+
+def _is_control_tower(user):
+    return user.is_superuser or user.role in ("ceo", "super_admin")
+
+
+def _is_accountant(user):
+    if _is_control_tower(user):
+        return True
+    if user.role == "admin":
+        return True
+    perm = TeacherPermission.objects.filter(
+        teacher__user=user, can_manage_accounting=True,
+    ).first()
+    if perm:
+        return True
+    from results.models import StaffPermission
+
+    staff_perm = StaffPermission.objects.filter(
+        staff__user=user, can_manage_accounting=True,
+    ).first()
+    return bool(staff_perm)
+
+
+# ---------------------------------------------------------------------------
+# Parent portal
+# ---------------------------------------------------------------------------
+
+@login_required
+def parent_payment_home(request):
+    """Parent-facing payment page. Shows status; the Pay button surfaces a
+    professional "coming soon" modal until payments are enabled."""
+    student = services.resolve_parent_student(request.user)
+    school_settings = (
+        services.get_school_settings(student.school) if student else None
+    )
+    enabled = bool(school_settings and school_settings.payments_enabled
+                   and school_settings.is_active)
+    transactions = []
+    if student:
+        transactions = PaymentTransaction.objects.filter(student=student)[:10]
+    return render(request, "payments/parent.html", {
+        "student": student,
+        "school_settings": school_settings,
+        "enabled": enabled,
+        "transactions": transactions,
+    })
+
+
+@login_required
+@require_POST
+def initiate_payment(request):
+    """Parent clicks Pay Fees -> STK push initiation (JSON API)."""
+    try:
+        student = services.resolve_parent_student(
+            request.user, request.POST.get("student_id") or None,
+        )
+        tx, provider_data = services.initiate_payment(
+            parent_user=request.user,
+            student=student,
+            amount=request.POST.get("amount"),
+            phone=request.POST.get("phone"),
+        )
+        return JsonResponse({
+            "ok": True,
+            "transaction_id": tx.reference,
+            "status": tx.status,
+            "checkout_request_id": tx.checkout_request_id,
+            "merchant_request_id": tx.merchant_request_id,
+        })
+    except services.PaymentConfigurationError as exc:
+        return JsonResponse({"ok": False, "coming_soon": True, "message": str(exc)}, status=200)
+    except ValueError as exc:
+        return JsonResponse({"ok": False, "message": str(exc)}, status=400)
+    except Exception:
+        logger.exception("Payment initiation failed for user %s", request.user.pk)
+        return JsonResponse(
+            {"ok": False, "message": "Payment initiation failed. Please try again."},
+            status=502,
+        )
+
+
+# ---------------------------------------------------------------------------
+# Accountant real-time feed (polling now; Channels can consume the same events)
+# ---------------------------------------------------------------------------
+
+@login_required
+def accountant_feed(request):
+    """GET snapshot + events since cursor. Accountant/Control-Tower only."""
+    if not _is_accountant(request.user):
+        return JsonResponse({"detail": "Forbidden"}, status=403)
+    school = request.user.school or (
+        School.objects.first() if _is_control_tower(request.user) else None
+    )
+    if not school:
+        return JsonResponse({"detail": "No school context"}, status=400)
+
+    try:
+        after_id = int(request.GET.get("after", 0))
+    except (TypeError, ValueError):
+        after_id = 0
+    limit = min(200, max(1, _to_int(request.GET.get("limit"), 100)))
+
+    if after_id == 0:
+        snapshot = services.latest_snapshot(school, limit=limit)
+        cursor = (PaymentEvent.objects.filter(school=school)
+                  .order_by("-id").values_list("id", flat=True).first() or 0)
+        return JsonResponse({
+            "snapshot": [t.to_feed_payload() for t in snapshot],
+            "events": [],
+            "cursor": cursor,
+        })
+
+    events = services.feed_events(school, after_id=after_id, limit=limit)
+    return JsonResponse({
+        "snapshot": [],
+        "events": [
+            {"id": e.id, "type": e.event_type, "payload": e.payload,
+             "created_at": e.created_at.isoformat()}
+            for e in events
+        ],
+        "cursor": events[-1].id if events else after_id,
+    })
+
+
+def _to_int(value, default):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+# ---------------------------------------------------------------------------
+# Safaricom Daraja callback (unauthenticated; validated + audited)
+# ---------------------------------------------------------------------------
+
+@csrf_exempt
+@require_POST
+def daraja_callback(request):
+    """Receives Daraja STK push result notifications (always ACK 200)."""
+    try:
+        body = json.loads(request.body or b"{}")
+    except json.JSONDecodeError:
+        logger.warning("Daraja callback with invalid JSON")
+        return _ack()
+
+    callback = (body.get("Body") or {}).get("stkCallback") or {}
+    if not callback:
+        logger.warning("Daraja callback with unexpected payload: %s", body)
+        return _ack()
+
+    items = {}
+    for item in callback.get("CallbackMetadata", {}).get("Item", []) or []:
+        items[item.get("Name")] = item.get("Value")
+
+    try:
+        services.finalize_payment(
+            checkout_request_id=str(callback.get("CheckoutRequestID") or ""),
+            merchant_request_id=str(callback.get("MerchantRequestID") or ""),
+            result_code=int(callback.get("ResultCode", 1)),
+            result_description=str(callback.get("ResultDesc") or ""),
+            receipt_number=str(items.get("MpesaReceiptNumber") or ""),
+            callback_payload=body,
+        )
+    except (ValueError, TypeError):
+        logger.exception("Invalid Daraja callback: %s", body)
+    return _ack()
+
+
+def _ack():
+    return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
+
+
+# ---------------------------------------------------------------------------
+# Control Tower: platform configuration (Super Admin only)
+# ---------------------------------------------------------------------------
+
+def _mask(value, keep=3):
+    if not value:
+        return ""
+    return value[:keep] + "*" * max(4, len(value) - keep)
+
+
+@staff_member_required
+def platform_config(request):
+    if not _is_control_tower(request.user):
+        messages.error(request, "Only Super Admins can manage payment configuration.")
+        return redirect("dashboard")
+    config = PlatformPaymentConfiguration.objects.filter(is_active=True).first()
+    if request.method == "POST":
+        provider = request.POST.get("provider", "mpesa_daraja")
+        config = config or PlatformPaymentConfiguration(provider=provider)
+        config.provider = provider
+        config.environment = request.POST.get("environment", "sandbox")
+        config.callback_url = request.POST.get("callback_url", "").strip()
+        config.token_cache_seconds = max(60, _to_int(request.POST.get("token_cache_seconds"), 3500))
+        config.is_active = True
+        # Secrets are updated only when a new value is supplied; existing ones
+        # are never echoed back into the form.
+        if request.POST.get("consumer_key"):
+            config.set_consumer_key(request.POST.get("consumer_key"))
+        if request.POST.get("consumer_secret"):
+            config.set_consumer_secret(request.POST.get("consumer_secret"))
+        if request.POST.get("passkey"):
+            config.set_passkey(request.POST.get("passkey"))
+        config.updated_by = request.user
+        config.save()
+        AuditLog.objects.create(
+            user=request.user, school=None,
+            action="Updated platform payment configuration",
+            action_type="payment_config",
+            model_name="PlatformPaymentConfiguration",
+            object_id=str(config.pk),
+        )
+        messages.success(request, "Payment configuration saved.")
+        return redirect("module_payments:platform_config")
+    masked = {}
+    if config:
+        masked = {
+            "consumer_key": _mask(config.consumer_key),
+            "consumer_secret": _mask(config.consumer_secret),
+            "passkey": _mask(config.passkey),
+        }
+    return render(request, "payments/platform_config.html", {
+        "config": config, "masked": masked,
+    })
+
+
+@staff_member_required
+@require_POST
+def test_platform_connection(request):
+    """Test Connection button: validates completeness and requests a Daraja
+    OAuth token. Never exposes secrets in the response."""
+    if not _is_control_tower(request.user):
+        return JsonResponse({"ok": False, "message": "Forbidden"}, status=403)
+    config = PlatformPaymentConfiguration.objects.filter(is_active=True).first()
+    if not config or not config.is_complete:
+        return JsonResponse({"ok": False, "message": "Configuration incomplete."})
+    try:
+        provider = get_provider(config.provider)
+        token = provider._access_token(config)
+        ok = bool(token)
+        message = "Connection successful - Daraja token obtained." if ok else "No token returned."
+    except Exception as exc:
+        ok, message = False, str(exc)[:200]
+    return JsonResponse({"ok": ok, "message": message})
+
+
+# ---------------------------------------------------------------------------
+# School payment settings (Control Tower for any school; admin for own school)
+# ---------------------------------------------------------------------------
+
+@staff_member_required
+def school_payment_settings(request, school_id):
+    if not _is_control_tower(request.user) and request.user.school_id != school_id:
+        messages.error(request, "You can only manage your own school's settings.")
+        return redirect("dashboard")
+    school = get_object_or_404(School, pk=school_id)
+    settings_row = services.get_school_settings(school)
+    if request.method == "POST":
+        settings_row.provider = request.POST.get("provider", settings_row.provider)
+        settings_row.payments_enabled = request.POST.get("payments_enabled") == "on"
+        settings_row.paybill_number = request.POST.get("paybill_number", "").strip()
+        settings_row.till_number = request.POST.get("till_number", "").strip()
+        settings_row.business_short_code = request.POST.get("business_short_code", "").strip()
+        settings_row.account_reference_format = (
+            request.POST.get("account_reference_format", "{student_id}").strip()
+            or "{student_id}"
+        )
+        settings_row.default_payment_description = (
+            request.POST.get("default_payment_description", "School fees payment").strip()
+            or "School fees payment"
+        )
+        settings_row.receipt_prefix = request.POST.get("receipt_prefix", "").strip()
+        settings_row.is_active = True
+        settings_row.updated_by = request.user
+        settings_row.save()
+        AuditLog.objects.create(
+            user=request.user, school=school,
+            action=f"Updated payment settings for {school.name}",
+            action_type="payment_config",
+            model_name="SchoolPaymentSettings",
+            object_id=str(settings_row.pk),
+        )
+        messages.success(request, "School payment settings saved.")
+        return redirect("module_payments:school_payment_settings", school_id=school.pk)
+    return render(request, "payments/school_settings.html", {
+        "school": school, "settings": settings_row,
+    })

@@ -1,3 +1,1919 @@
+"""Core results-app tests."""
+
+from datetime import date
+
+from django.contrib.auth import get_user_model
+from django.test import Client, TestCase
+from django.urls import reverse
+
+from .models import (School, SchoolClass, Stream, Teacher, Student, Term, Exam,
+                     Subject, Result, Attendance)
+
+User = get_user_model()
+
+
+class TuitionSidebarLibraryLinksTests(TestCase):
+    """The tuition room sidebar must expose the library so tuition users
+    (staff and students) can jump straight into the library."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Test Academy")
+        self.user = User.objects.create_superuser(username="tuition_admin", email="t@s.test", password="x")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+    def test_library_links_render_in_tuition_sidebar(self):
+        resp = self.client.get(reverse("tuition_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        # Same Library Management destination as the school admin dashboard button
+        self.assertContains(resp, reverse("module_library:dashboard"))
+        # Student-facing kiosk, so students in tuition are served too
+        self.assertContains(resp, reverse("module_library:kiosk"))
+
+    def test_library_links_render_on_other_tuition_pages(self):
+        # The sidebar lives in the shared tuition base, so it appears everywhere
+        for name in ["tuition_subjects", "tuition_sessions", "tuition_finance", "tuition_analytics"]:
+            resp = self.client.get(reverse(name))
+            self.assertEqual(resp.status_code, 200, f"{name} -> {resp.status_code}")
+            self.assertContains(resp, reverse("module_library:dashboard"))
+
+
+class SchoolAdminMainButtonsTests(TestCase):
+    """Buttons that duplicate sidebar items (Asset Management → Sports & Clubs)
+    must be gone from the main dashboard-button grid, while staying in the
+    sidebar, and the non-duplicate buttons must remain."""
+
+    def setUp(self):
+        # A School Admin (not a superuser — superusers get the CEO control tower)
+        self.school = School.objects.create(name="Test Academy")
+        self.user = User.objects.create_user(username="admin_main", email="m@s.test", password="x",
+                                             role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+    def test_duplicate_buttons_removed_from_main_but_kept_in_sidebar(self):
+        resp = self.client.get(reverse("school_admin_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+
+        # Non-duplicate buttons stay in the main grid
+        for name in ["analytics_dashboard", "exam_history", "approval_dashboard"]:
+            self.assertContains(resp, f'href="{reverse(name)}" class="dashboard-button')
+
+        # Removed buttons (already in the sidebar) must not be dashboard buttons
+        for name in ["asset_dashboard", "hr_dashboard", "accounting_dashboard",
+                     "module_transport:dashboard", "module_health:dashboard",
+                     "module_communication:dashboard", "module_erp:dashboard",
+                     "module_library:dashboard", "module_sports:dashboard"]:
+            self.assertNotContains(resp, f'href="{reverse(name)}" class="dashboard-button')
+
+        # …but they are still reachable via the sidebar menu
+        for name in ["asset_dashboard", "module_erp:dashboard",
+                     "module_library:dashboard", "module_sports:dashboard"]:
+            self.assertContains(resp, f'href="{reverse(name)}"')
+
+
+class SchoolAdminSidebarClassesSubmenuTests(TestCase):
+    """Subjects, Exams and Manage Streams must live inside the collapsible
+    Classes sidebar group, not as standalone sidebar items."""
+
+    def setUp(self):
+        # A School Admin (not a superuser — superusers get the CEO control tower)
+        self.school = School.objects.create(name="Test Academy")
+        self.user = User.objects.create_user(username="admin_classes", email="c@s.test",
+                                             password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+    def test_submenu_group_contains_subjects_exams_streams(self):
+        resp = self.client.get(reverse("school_admin_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+
+        # The Classes button with its toggle caret is present
+        self.assertContains(resp, reverse("class_dashboard"))
+        self.assertContains(resp, 'onclick="toggleSubmenu(this)"')
+
+        # Subjects, Exams and Manage Streams are all inside the Classes group
+        start = body.find('class="has-submenu"')
+        self.assertGreater(start, -1, "Classes submenu group not found in sidebar")
+        block = body[start:start + 1500]
+        for name in ["subject_list", "exam_list", "stream_list"]:
+            self.assertIn(reverse(name), block,
+                          f"{name} not nested inside the Classes submenu")
+
+
+class StudentReportCardTests(TestCase):
+    """The report generation section must produce a full academic report card
+    built from real exam data, using the system's CBC grading scale."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Greenfield Academy", code="GA",
+                                            address="P.O. Box 1234, Nairobi",
+                                            phone="+254700000000",
+                                            email="info@greenfield.ac.ke")
+        self.stream = Stream.objects.create(school=self.school, name="Sciences")
+        self.teacher = Teacher.objects.create(school=self.school, full_name="Mr. Daniel Otieno")
+        self.cls = SchoolClass.objects.create(name="Form 3A", stream=self.stream,
+                                              school=self.school, teacher=self.teacher)
+        self.term = Term.objects.create(name="Term 2", school=self.school,
+                                        start_date=date(2025, 1, 6),
+                                        end_date=date(2025, 4, 11))
+        self.exam = Exam.objects.create(name="End Term 2 Exam", year=2025, term=self.term,
+                                        school=self.school, max_score=100)
+
+        self.student = Student.objects.create(school=self.school, student_id="GA/2023/0892",
+                                              name="ODHIAMBO EVANCE", gender="Male",
+                                              student_class=self.cls,
+                                              date_of_birth=date(2009, 3, 14))
+        self.classmate = Student.objects.create(school=self.school, student_id="GA/2023/0901",
+                                                name="JANE DOE", gender="Female",
+                                                student_class=self.cls)
+
+        self.maths = Subject.objects.create(school=self.school, name="Mathematics")
+        self.english = Subject.objects.create(school=self.school, name="English")
+        self.kisw = Subject.objects.create(school=self.school, name="Kiswahili")
+
+        def add_result(student, subject, marks):
+            Result.objects.create(student=student, subject=subject, exam=self.exam,
+                                  marks=marks, school=self.school)
+
+        add_result(self.student, self.maths, 86)
+        add_result(self.student, self.english, 72)
+        add_result(self.student, self.kisw, 80)
+        add_result(self.classmate, self.maths, 55)
+        add_result(self.classmate, self.english, 60)
+        add_result(self.classmate, self.kisw, 65)
+
+        self.admin = User.objects.create_user(username="school_admin", email="a@s.test",
+                                              password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+
+    def _url(self):
+        return "{}?class_id={}&student_id={}&exam_id={}".format(
+            reverse("student_report"), self.cls.id, self.student.id, self.exam.id)
+
+    def test_report_card_renders_full_format(self):
+        resp = self.client.get(self._url())
+        self.assertEqual(resp.status_code, 200)
+        # All the format sections from the report design
+        for needle in ["STUDENT ACADEMIC REPORT", "TERM 2, 2025 ACADEMIC YEAR",
+                       "ODHIAMBO EVANCE", "SUBJECT PERFORMANCE", "PERFORMANCE ANALYSIS",
+                       "GRADE DISTRIBUTION (CLASS)", "TERM COMPARISON",
+                       "TEACHER'S COMMENT", "PRINCIPAL'S REMARK", "GRADING SYSTEM"]:
+            self.assertContains(resp, needle)
+        # System CBC grading: 86 → EE2, 72 → ME1
+        self.assertContains(resp, ">EE2<")
+        self.assertContains(resp, ">ME1<")
+        # Total row: 86+72+80 = 238 / 300 = 79.3%
+        self.assertContains(resp, "238")
+        self.assertContains(resp, "79.3")
+        # Position: Evance (79.3%) ranks 1/2 in class
+        self.assertContains(resp, "1 / 2")
+        # Report metadata: school code + year + term + student id
+        self.assertContains(resp, "GA/2025/T2/0892")
+
+    def test_empty_state_when_no_student_selected(self):
+        resp = self.client.get(reverse("student_report"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Generate Report")
+        self.assertNotContains(resp, "STUDENT ACADEMIC REPORT")
+
+    def test_cross_school_privacy(self):
+        # A different school's admin must not be able to open this report
+        other = School.objects.create(name="Other Academy")
+        other_user = User.objects.create_user(username="other_admin", email="o@s.test",
+                                              password="x", role="admin")
+        other_user.school = other
+        other_user.save()
+        self.client.force_login(other_user)
+        resp = self.client.get(self._url())
+        self.assertEqual(resp.status_code, 404)
+
+
+class DemoModeTests(TestCase):
+    """The login page must offer Demo mode, and Demo mode must log into a
+    pre-filled demo school so a visitor never sees a blank page."""
+
+    def test_login_page_offers_demo_mode(self):
+        resp = self.client.get("/login/")
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Demo mode", body)
+        self.assertIn("Proceed to my account", body)
+        self.assertIn(reverse("demo_login"), body)
+
+    def test_demo_login_logs_into_demo_account(self):
+        resp = self.client.get(reverse("demo_login"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(reverse("school_admin_dashboard"), resp.url)
+        # Follow the redirect: the demo school admin dashboard renders with data
+        page = self.client.get(resp.url)
+        self.assertEqual(page.status_code, 200)
+        # And the visitor is now signed in as the demo user
+        session_user = self.client.session.get("_auth_user_id")
+        self.assertIsNotNone(session_user)
+        from results.models import User as U
+        self.assertEqual(U.objects.get(pk=session_user).username, "demo")
+
+    def test_demo_data_populates_every_module(self):
+        from results.demo_seed import ensure_demo_data
+        _, school = ensure_demo_data()
+        from results.models import Student, Result
+        from modules.transport.models import Vehicle
+        from modules.library.models import Book
+        from modules.sports.models import SportTeam
+        from modules.alumni.models import Alumni
+        self.assertGreater(Student.objects.filter(school=school).count(), 0)
+        self.assertGreater(Result.objects.filter(school=school).count(), 0)
+        self.assertGreater(Vehicle.objects.filter(school=school).count(), 0)
+        self.assertGreater(Book.objects.filter(school=school).count(), 0)
+        self.assertGreater(SportTeam.objects.filter(school=school).count(), 0)
+        self.assertGreater(Alumni.objects.filter(school=school).count(), 0)
+
+    def test_demo_seed_is_idempotent(self):
+        from results.demo_seed import ensure_demo_data
+        from results.models import Student
+        ensure_demo_data()
+        students_after_first = Student.objects.filter(school__code="DEMO01").count()
+        ensure_demo_data()
+        ensure_demo_data()
+        self.assertEqual(Student.objects.filter(school__code="DEMO01").count(),
+                         students_after_first)
+        self.assertEqual(School.objects.filter(code="DEMO01").count(), 1)
+        self.assertEqual(User.objects.filter(username="demo").count(), 1)
+
+
+class QuickReportExportTests(TestCase):
+    """The Reports dropdown in the top-right of the school admin dashboard must
+    list every report in the system and each must export to both Excel and PDF
+    with real, school-scoped data."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Export Academy", code="EX")
+        self.user = User.objects.create_user(username="export_admin", email="x@s.test",
+                                             password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+        # Seed minimal data across the reports
+        self.cls = SchoolClass.objects.create(name="Form 1A", school=self.school)
+        self.student = Student.objects.create(school=self.school, student_id="EX/001",
+                                              name="Alice Wanjiku", student_class=self.cls)
+        self.term = Term.objects.create(name="Term 1", school=self.school)
+        self.exam = Exam.objects.create(name="Opener", year=2025, term=self.term,
+                                        school=self.school, max_score=100)
+        self.subject = Subject.objects.create(school=self.school, name="Mathematics")
+        Result.objects.create(student=self.student, subject=self.subject, exam=self.exam,
+                              marks=88, school=self.school)
+
+    def test_dashboard_shows_reports_dropdown_with_all_reports(self):
+        resp = self.client.get(reverse("school_admin_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Quick Report Export")
+        # Every registered report is listed with an export link
+        from .report_exports import REPORTS
+        self.assertGreaterEqual(len(REPORTS), 8)
+        for r in REPORTS:
+            self.assertContains(resp, r["label"])
+            self.assertContains(resp, reverse("report_export", args=[r["key"], "excel"]))
+            self.assertContains(resp, reverse("report_export", args=[r["key"], "pdf"]))
+
+    def test_academic_report_exports_excel(self):
+        resp = self.client.get(reverse("report_export", args=["academic", "excel"]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("spreadsheetml", resp["Content-Type"])
+        self.assertIn("academic_report.xlsx", resp["Content-Disposition"])
+        # openpyxl payload is a valid workbook containing the seeded row
+        import io
+        from openpyxl import load_workbook
+        wb = load_workbook(io.BytesIO(resp.content))
+        ws = wb.active
+        values = [c.value for row in ws.iter_rows() for c in row]
+        self.assertIn("Alice Wanjiku", values)
+        self.assertIn(88, values)
+
+    def test_academic_report_exports_pdf(self):
+        resp = self.client.get(reverse("report_export", args=["academic", "pdf"]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertIn("academic_report.pdf", resp["Content-Disposition"])
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+
+    def test_fee_report_exports_excel(self):
+        resp = self.client.get(reverse("report_export", args=["fee", "excel"]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("spreadsheetml", resp["Content-Type"])
+        import io
+        from openpyxl import load_workbook
+        wb = load_workbook(io.BytesIO(resp.content))
+        ws = wb.active
+        values = [c.value for row in ws.iter_rows() for c in row]
+        self.assertIn("Alice Wanjiku", values)
+
+    def test_every_report_exports_both_formats(self):
+        from .report_exports import REPORTS
+        for r in REPORTS:
+            excel = self.client.get(reverse("report_export", args=[r["key"], "excel"]))
+            self.assertEqual(excel.status_code, 200, f"excel {r['key']} -> {excel.status_code}")
+            self.assertIn("spreadsheetml", excel["Content-Type"], f"excel {r['key']}")
+            pdf = self.client.get(reverse("report_export", args=[r["key"], "pdf"]))
+            self.assertEqual(pdf.status_code, 200, f"pdf {r['key']} -> {pdf.status_code}")
+            self.assertEqual(pdf["Content-Type"], "application/pdf", f"pdf {r['key']}")
+
+    def test_unknown_report_or_format_404(self):
+        resp = self.client.get(reverse("report_export", args=["does_not_exist", "excel"]))
+        self.assertEqual(resp.status_code, 404)
+        resp = self.client.get(reverse("report_export", args=["academic", "docx"]))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_cross_school_privacy(self):
+        # A different school's admin must only see their own school's data
+        other = School.objects.create(name="Other Academy", code="OTH")
+        other_user = User.objects.create_user(username="other_export", email="o2@s.test",
+                                              password="x", role="admin")
+        other_user.school = other
+        other_user.save()
+        self.client.force_login(other_user)
+        resp = self.client.get(reverse("report_export", args=["academic", "excel"]))
+        self.assertEqual(resp.status_code, 200)
+        import io
+        from openpyxl import load_workbook
+        wb = load_workbook(io.BytesIO(resp.content))
+        ws = wb.active
+        values = [c.value for row in ws.iter_rows() for c in row]
+        self.assertNotIn("Alice Wanjiku", values)
+
+
+class ReportExportDialogHiddenByDefaultTests(TestCase):
+    """The Export Report dialog must stay closed until a report is picked in
+    the Reports dropdown — it must never render open on page load. (The
+    overlay uses `display: flex`, which would override the `hidden` attribute
+    without a dedicated [hidden] CSS guard.)"""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Dialog Test Academy")
+        self.user = User.objects.create_user(username="admin_dialog", email="d@s.test",
+                                             password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+    def test_dialog_is_hidden_by_default_on_dashboard_load(self):
+        resp = self.client.get(reverse("school_admin_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+
+        # The dialog markup exists but ships with the hidden attribute
+        self.assertIn('id="reportDialog" hidden', body)
+
+        # The CSS guard that keeps `hidden` effective is present
+        self.assertIn(".report-dialog-overlay[hidden]", body)
+
+        # The dialog only opens from the JS reports-item click handler
+        self.assertIn("dialog.hidden = false", body)
+
+
+class AcademicReportCBCFormatTests(TestCase):
+    """The Academic Performance report must follow the sidebar 'Export Results
+    (As Excel)' format — per-subject marks + performance level, Total Marks,
+    Total Points and Grand PL — ranked by Total Points descending, branded
+    with the school name, and require a valid exam."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Ranking Academy", code="RK")
+        self.user = User.objects.create_user(username="rank_admin", email="r@s.test",
+                                             password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+        self.cls = SchoolClass.objects.create(name="Form 1", school=self.school)
+        self.term = Term.objects.create(name="Term 1", school=self.school)
+        self.exam = Exam.objects.create(name="Midterm", year=2025, term=self.term,
+                                        school=self.school, max_score=100)
+        Subject.objects.create(school=self.school, name="Mathematics")
+        Subject.objects.create(school=self.school, name="English")
+
+        self.top = Student.objects.create(school=self.school, student_id="RK/001",
+                                          name="Brian Top", student_class=self.cls)
+        self.low = Student.objects.create(school=self.school, student_id="RK/002",
+                                          name="Amy Low", student_class=self.cls)
+        # Brian scores higher in both subjects than Amy
+        Result.objects.create(student=self.top, subject=Subject.objects.get(name="Mathematics"),
+                              exam=self.exam, marks=95, school=self.school)
+        Result.objects.create(student=self.top, subject=Subject.objects.get(name="English"),
+                              exam=self.exam, marks=92, school=self.school)
+        Result.objects.create(student=self.low, subject=Subject.objects.get(name="Mathematics"),
+                              exam=self.exam, marks=30, school=self.school)
+        Result.objects.create(student=self.low, subject=Subject.objects.get(name="English"),
+                              exam=self.exam, marks=28, school=self.school)
+
+    def _excel_grid(self, resp):
+        import io
+        from openpyxl import load_workbook
+        wb = load_workbook(io.BytesIO(resp.content))
+        ws = wb.active
+        return [[c.value for c in row] for row in ws.iter_rows()]
+
+    def test_academic_report_uses_cbc_format_and_ranks_descending(self):
+        resp = self.client.get(reverse("report_export", args=["academic", "excel"]),
+                               {"exam_id": self.exam.id})
+        self.assertEqual(resp.status_code, 200)
+        grid = self._excel_grid(resp)
+
+        # Branding rows: school name banner + exam title
+        all_vals = [c for row in grid for c in row if c is not None]
+        self.assertIn("Ranking Academy", all_vals)
+        self.assertIn("Midterm", all_vals)
+
+        # Header row (row 4) carries subject + PL columns and the CBC totals
+        headers = [c for c in grid[3] if c is not None]
+        self.assertIn("S/No", headers)
+        self.assertIn("Student Name", headers)
+        self.assertIn("Mathematics", headers)
+        self.assertIn("PL Mathematics", headers)
+        self.assertIn("English", headers)
+        self.assertIn("PL English", headers)
+        self.assertIn("Total Marks", headers)
+        self.assertIn("Total Points", headers)
+        self.assertIn("Grand PL", headers)
+
+        # Brian (higher Total Points) must appear before Amy
+        names = [row[1] for row in grid[4:] if row and row[1]]
+        self.assertEqual(names, ["Brian Top", "Amy Low"])
+
+    def test_academic_report_pdf_renders_with_school_branding(self):
+        resp = self.client.get(reverse("report_export", args=["academic", "pdf"]),
+                               {"exam_id": self.exam.id})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+
+    def test_academic_report_requires_valid_exam(self):
+        resp = self.client.get(reverse("report_export", args=["academic", "excel"]),
+                               {"exam_id": 999999})
+        self.assertEqual(resp.status_code, 404)
+
+    def test_dialog_asks_to_select_exam_for_academic_report(self):
+        resp = self.client.get(reverse("school_admin_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        # The exam picker lives inside the export dialog
+        self.assertIn('id="reportExamRow"', body)
+        self.assertIn('id="reportExamSelect"', body)
+        self.assertIn("Midterm", body)
+        # The Academic Performance item is flagged as needing an exam
+        self.assertIn('data-exam="1"', body)
+
+
+class ResultsSidebarExportTests(TestCase):
+    """Upload Marks and Export Results must live inside the collapsible Results
+    sidebar group, and both Export Results entry points (PDF + Excel) must
+    produce the Academic Performance report format with the exam filter."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Export Hub Academy", code="EH")
+        self.user = User.objects.create_user(username="export_hub", email="eh@s.test",
+                                             password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+        self.cls = SchoolClass.objects.create(name="Form 1", school=self.school)
+        self.term = Term.objects.create(name="Term 1", school=self.school)
+        self.exam = Exam.objects.create(name="Midterm", year=2025, term=self.term,
+                                        school=self.school, max_score=100)
+        Subject.objects.create(school=self.school, name="Mathematics")
+        Subject.objects.create(school=self.school, name="English")
+
+        self.top = Student.objects.create(school=self.school, student_id="EH/001",
+                                          name="Brian Top", student_class=self.cls)
+        self.low = Student.objects.create(school=self.school, student_id="EH/002",
+                                          name="Amy Low", student_class=self.cls)
+        Result.objects.create(student=self.top, subject=Subject.objects.get(name="Mathematics"),
+                              exam=self.exam, marks=95, school=self.school)
+        Result.objects.create(student=self.top, subject=Subject.objects.get(name="English"),
+                              exam=self.exam, marks=92, school=self.school)
+        Result.objects.create(student=self.low, subject=Subject.objects.get(name="Mathematics"),
+                              exam=self.exam, marks=30, school=self.school)
+        Result.objects.create(student=self.low, subject=Subject.objects.get(name="English"),
+                              exam=self.exam, marks=28, school=self.school)
+
+    def _excel_grid(self, resp):
+        import io
+        from openpyxl import load_workbook
+        wb = load_workbook(io.BytesIO(resp.content))
+        ws = wb.active
+        return [[c.value for c in row] for row in ws.iter_rows()]
+
+    def test_results_sidebar_groups_upload_and_export(self):
+        resp = self.client.get(reverse("school_admin_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+
+        # The Results button is now a collapsible group
+        self.assertContains(resp, 'aria-label="Toggle Results submenu"')
+        self.assertContains(resp, reverse("result_list"))
+
+        # Upload Marks and Export Results are nested inside the Results group
+        start = body.find('aria-label="Toggle Results submenu"')
+        self.assertGreater(start, -1, "Results submenu group not found in sidebar")
+        block = body[start:start + 1200]
+        self.assertIn(reverse("upload_marks"), block)
+        self.assertIn("View Results", block)
+        self.assertIn("Export Results", block)
+        # Export Results opens the Academic Performance export dialog
+        self.assertIn("openAcademicReportExport", block)
+
+        # The dialog helper and exam filter are wired up on the page
+        self.assertIn("openAcademicReportExport", body)
+        self.assertIn('data-key="academic"', body)
+
+    def test_export_results_pdf_uses_academic_format(self):
+        resp = self.client.get(reverse("export_results_pdf"), {"exam": self.exam.id})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+
+    def test_export_results_pdf_requires_exam_filter(self):
+        resp = self.client.get(reverse("export_results_pdf"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(reverse("export_selection_page"), resp.url)
+
+    def test_export_results_excel_uses_academic_format_and_ranking(self):
+        resp = self.client.post(reverse("export_results_excel"), {"exam": self.exam.id})
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("spreadsheetml", resp["Content-Type"])
+
+        grid = self._excel_grid(resp)
+        headers = [c for c in grid[3] if c is not None]
+        self.assertIn("S/No", headers)
+        self.assertIn("Student Name", headers)
+        self.assertIn("Mathematics", headers)
+        self.assertIn("PL Mathematics", headers)
+        self.assertIn("Total Marks", headers)
+        self.assertIn("Total Points", headers)
+        self.assertIn("Grand PL", headers)
+
+        # Higher Total Points rank first (same as the Academic Performance report)
+        names = [row[1] for row in grid[4:] if row and row[1]]
+        self.assertEqual(names, ["Brian Top", "Amy Low"])
+
+    def test_export_results_excel_requires_exam_filter(self):
+        resp = self.client.get(reverse("export_results_excel"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(reverse("export_selection_page"), resp.url)
+
+
+class DefaultersDashboardTests(TestCase):
+    """The Fee/Defaulters dashboard must stay fast on large schools: totals
+    come from bulk aggregates (a handful of queries), not an N+1 loop that
+    timed out and produced proxy 502 errors."""
+
+    def setUp(self):
+        from decimal import Decimal
+        from results.models import Invoice, Ledger
+        self.school = School.objects.create(name="Fees Academy", code="FE")
+        self.user = User.objects.create_user(username="fees_admin", email="f@s.test",
+                                             password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.cls = SchoolClass.objects.create(name="Form 1", school=self.school)
+        for i in range(10):
+            st = Student.objects.create(school=self.school, student_id=f"FE/{i:03d}",
+                                        name=f"Student {i}", student_class=self.cls)
+            Invoice.objects.create(school=self.school, student=st,
+                                   invoice_number=f"INV-FE-{i}",
+                                   tuition=Decimal("10000.00"))
+            if i % 2 == 0:
+                Ledger.objects.create(school=self.school, student=st,
+                                      transaction_type="PAYMENT",
+                                      amount=Decimal("4000.00"))
+
+    def test_defaulters_page_renders_with_correct_balances(self):
+        resp = self.client.get(reverse("defaulters"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Student 0", body)
+        # Student 0 owes 10000 - 4000 = 6000; student 1 owes the full 10000
+        self.assertIn("KES 6000.00", body)
+        self.assertIn("KES 10000.00", body)
+
+    def test_defaulters_page_uses_bulk_queries_not_n_plus_one(self):
+        from django.test.utils import CaptureQueriesContext
+        from django.db import connection
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.client.get(reverse("defaulters"))
+        self.assertEqual(resp.status_code, 200)
+        # 10 students used to trigger 20+ per-student aggregate queries; the
+        # bulk version must keep the whole page well under 25 queries.
+        self.assertLess(len(ctx.captured_queries), 25,
+                        f"too many queries: {len(ctx.captured_queries)}")
+
+
+class FeeReceiptTests(TestCase):
+    """Fee payments: the term selected on the Payment tab is honoured (never a
+    silent "Term 1" default), a receipt-download dialog appears after saving,
+    and the receipt shows a PAID IN FULL / PARTIAL stamp scoped to that term."""
+
+    def setUp(self):
+        from decimal import Decimal
+        from results.models import Fee, Invoice
+        self.school = School.objects.create(name="Receipt Academy", code="RC")
+        self.user = User.objects.create_user(username="receipt_admin",
+                                             email="r@s.test", password="x",
+                                             role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.cls = SchoolClass.objects.create(name="Form 1", school=self.school)
+        self.student = Student.objects.create(
+            school=self.school, student_id="RC/001", name="Fee Student",
+            student_class=self.cls)
+        self.invoice = Invoice.objects.create(
+            school=self.school, student=self.student, term="Term 2",
+            invoice_number="INV-RC-1", tuition=Decimal("45000.00"),
+            grand_total=Decimal("45000.00"))
+
+    def _pay(self, amount, term="Term 2"):
+        return self.client.post(reverse("defaulters"), {
+            "student": self.student.id,
+            "amount": amount,
+            "category": "Fee",
+            "term": term,
+            "payment_method": "M-Pesa",
+            "date_paid": "2025-05-24T10:42",
+        })
+
+    def test_payment_saves_selected_term_and_shows_download_dialog(self):
+        from results.models import Fee
+        resp = self._pay("45000.00", term="Term 2")
+        self.assertEqual(resp.status_code, 302)
+        fee = Fee.objects.filter(student=self.student).first()
+        self.assertIsNotNone(fee)
+        self.assertEqual(fee.term, "Term 2", "payment must keep the selected term")
+        self.assertIn("saved_fee=", resp.url)
+        # The dashboard after saving shows the receipt-download dialog.
+        page = self.client.get(resp.url)
+        self.assertEqual(page.status_code, 200)
+        body = page.content.decode()
+        self.assertIn("Payment Recorded!", body)
+        self.assertIn("Download Receipt (PDF)", body)
+
+    def test_payment_does_not_default_to_term_one(self):
+        from results.models import Fee
+        self._pay("1000.00", term="Term 3")
+        fee = Fee.objects.filter(student=self.student).first()
+        self.assertNotEqual(fee.term, "Term 1")
+        self.assertEqual(fee.term, "Term 3")
+
+    def test_receipt_stamp_paid_in_full_when_balance_zero(self):
+        from decimal import Decimal
+        from results.models import Fee
+        fee = Fee.objects.create(school=self.school, student=self.student,
+                                 invoice=self.invoice, amount=Decimal("45000.00"),
+                                 term="Term 2", category="Fee",
+                                 payment_method="M-Pesa", received_by=self.user)
+        resp = self.client.get(reverse("generate_receipt", args=[fee.id]))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("PAID IN FULL", body)
+        self.assertNotIn("PARTIAL", body)
+
+    def test_receipt_stamp_partial_when_balance_remaining(self):
+        from decimal import Decimal
+        from results.models import Fee
+        fee = Fee.objects.create(school=self.school, student=self.student,
+                                 invoice=self.invoice, amount=Decimal("20000.00"),
+                                 term="Term 2", category="Fee",
+                                 payment_method="M-Pesa", received_by=self.user)
+        resp = self.client.get(reverse("generate_receipt", args=[fee.id]))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("PARTIAL", body)
+
+    def test_receipt_uses_the_term_the_fee_was_paid_for(self):
+        from decimal import Decimal
+        from results.models import Fee
+        # A Term 3 payment must produce a Term 3 receipt, not the default Term 1.
+        fee = Fee.objects.create(school=self.school, student=self.student,
+                                 invoice=self.invoice, amount=Decimal("5000.00"),
+                                 term="Term 3", category="Fee",
+                                 payment_method="Cash", received_by=self.user)
+        resp = self.client.get(reverse("generate_receipt", args=[fee.id]))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Term 3", body)
+        self.assertIn("RECEIPT NO", body)
+
+    def test_receipt_pdf_downloads(self):
+        from decimal import Decimal
+        from results.models import Fee
+        fee = Fee.objects.create(school=self.school, student=self.student,
+                                 invoice=self.invoice, amount=Decimal("45000.00"),
+                                 term="Term 2", category="Fee",
+                                 payment_method="M-Pesa", received_by=self.user)
+        resp = self.client.get(reverse("download_receipt_pdf", args=[fee.id]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertGreater(len(resp.content), 1000)
+
+
+class ReceiptHistoryTests(TestCase):
+    """Every payment (Fee record) must appear in the Receipt History table on
+    the Fees Dashboard, filterable by term, and downloadable as a PDF."""
+
+    def setUp(self):
+        from decimal import Decimal
+        from results.models import Fee
+        self.school = School.objects.create(name="Hist Academy", code="HI")
+        self.user = User.objects.create_user(username="hist_admin", email="h@s.test",
+                                             password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.cls = SchoolClass.objects.create(name="Form 2", school=self.school)
+        self.student = Student.objects.create(school=self.school, student_id="HI/001",
+                                              name="Hist Student", student_class=self.cls)
+        self.fee1 = Fee.objects.create(school=self.school, student=self.student,
+                                       amount=Decimal("12000.00"), term="Term 1",
+                                       category="Fee", payment_method="Cash",
+                                       received_by=self.user)
+        self.fee2 = Fee.objects.create(school=self.school, student=self.student,
+                                       amount=Decimal("8000.00"), term="Term 2",
+                                       category="Transport", payment_method="M-Pesa",
+                                       received_by=self.user)
+
+    def test_all_payments_appear_in_receipt_history_table(self):
+        resp = self.client.get(reverse("defaulters"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        # Both payments are listed with their details and per-row actions
+        self.assertIn("Hist Student", body)
+        self.assertIn("KES 12000.00", body)
+        self.assertIn("KES 8000.00", body)
+        self.assertIn("Term 1", body)
+        self.assertIn("Term 2", body)
+        self.assertIn("Transport", body)
+        self.assertIn(reverse("download_receipt_pdf", args=[self.fee1.id]), body)
+        self.assertIn(reverse("download_receipt_pdf", args=[self.fee2.id]), body)
+
+    def test_receipt_history_opens_as_active_tab(self):
+        resp = self.client.get(reverse("defaulters"), {"tab": "receipt_history"})
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Receipt History", body)
+        self.assertIn("KES 12000.00", body)
+        self.assertIn("KES 8000.00", body)
+
+    def test_receipt_history_filters_by_term(self):
+        resp = self.client.get(reverse("defaulters"), {"term": "Term 1"})
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("KES 12000.00", body)
+        self.assertNotIn("KES 8000.00", body)
+
+    def test_receipt_history_downloads_pdf(self):
+        resp = self.client.get(reverse("defaulters"), {"download": "1"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+
+    def test_legacy_receipt_history_url_redirects_to_dashboard_tab(self):
+        resp = self.client.get(reverse("receipt_history"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("tab=receipt_history", resp.url)
+
+    def test_cross_school_privacy(self):
+        other = School.objects.create(name="Other Hist", code="OH")
+        other_user = User.objects.create_user(username="other_hist", email="oh@s.test",
+                                              password="x", role="admin")
+        other_user.school = other
+        other_user.save()
+        self.client.force_login(other_user)
+        resp = self.client.get(reverse("defaulters"))
+        body = resp.content.decode()
+        self.assertNotIn("Hist Student", body)
+        self.assertNotIn("KES 12000.00", body)
+
+
+class StaffManagementTests(TestCase):
+    """Staff registry: add staff with role + documents, click-name edit/delete
+    flows, and per-school privacy (each school only sees its own staff)."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Staff Academy", code="SA")
+        self.user = User.objects.create_user(username="staff_admin",
+                                             email="sa@s.test", password="x",
+                                             role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+    def _add(self, name="Jane Wanjiku", role="Accountant", email="j@sa.test",
+             phone="+254700000000", national_id="12345678"):
+        return self.client.post(reverse("staff_management"), {
+            "name": name,
+            "role": role,
+            "email": email,
+            "phone": phone,
+            "national_id": national_id,
+        })
+
+    def test_add_staff_creates_record_and_redirects(self):
+        from results.models import StaffRecord
+        resp = self._add()
+        self.assertEqual(resp.status_code, 302)
+        staff = StaffRecord.objects.filter(school=self.school).first()
+        self.assertIsNotNone(staff)
+        self.assertEqual(staff.name, "Jane Wanjiku")
+        self.assertEqual(staff.role, "Accountant")
+        self.assertEqual(staff.national_id, "12345678")
+
+    def test_add_staff_requires_name_and_valid_role(self):
+        from results.models import StaffRecord
+        resp = self._add(name="", role="Accountant")
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(StaffRecord.objects.count(), 0, "empty name must be rejected")
+        resp = self._add(name="John Doe", role="Not-A-Role")
+        self.assertEqual(StaffRecord.objects.count(), 0, "invalid role must be rejected")
+
+    def test_staff_page_lists_staff_with_role_filter(self):
+        self._add(name="Jane Wanjiku", role="Accountant")
+        self._add(name="Peter Otieno", role="Mentor")
+        page = self.client.get(reverse("staff_management"))
+        body = page.content.decode()
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Jane Wanjiku", body)
+        self.assertIn("Peter Otieno", body)
+        page = self.client.get(reverse("staff_management"), {"role": "Mentor"})
+        body = page.content.decode()
+        # assert on the actual table rows (data-name attrs), not flash messages
+        self.assertIn("data-name=\"Peter Otieno\"", body)
+        self.assertNotIn("data-name=\"Jane Wanjiku\"", body)
+
+    def test_edit_staff_updates_record(self):
+        from results.models import StaffRecord
+        self._add()
+        staff = StaffRecord.objects.get(school=self.school)
+        resp = self.client.post(reverse("edit_staff", args=[staff.id]), {
+            "name": "Jane W. Kamau",
+            "role": "Secretary",
+            "email": "new@sa.test",
+            "phone": "+254711111111",
+            "national_id": "87654321",
+        })
+        self.assertEqual(resp.status_code, 302)
+        staff.refresh_from_db()
+        self.assertEqual(staff.name, "Jane W. Kamau")
+        self.assertEqual(staff.role, "Secretary")
+        self.assertEqual(staff.email, "new@sa.test")
+
+    def test_delete_staff_removes_record(self):
+        from results.models import StaffRecord
+        self._add()
+        staff = StaffRecord.objects.get(school=self.school)
+        resp = self.client.post(reverse("delete_staff", args=[staff.id]))
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(StaffRecord.objects.filter(id=staff.id).exists())
+
+    def test_cross_school_privacy(self):
+        from results.models import StaffRecord
+        self._add(name="Private Jane")
+        other = School.objects.create(name="Other School", code="OS")
+        other_user = User.objects.create_user(username="other_admin",
+                                              email="o@s.test", password="x",
+                                              role="admin")
+        other_user.school = other
+        other_user.save()
+        self.client.force_login(other_user)
+        page = self.client.get(reverse("staff_management"))
+        body = page.content.decode()
+        # other school must not see our staff rows (flash messages may mention
+        # the name, so assert on the actual table data)
+        self.assertNotIn("data-name=\"Private Jane\"", body)
+        self.assertIn("No staff members yet", body)
+        self.assertEqual(StaffRecord.objects.filter(school=self.school).count(), 1,
+                         "records stay scoped to their own school")
+
+    def test_teacher_signal_creates_staff_record_with_teacher_role(self):
+        from results.models import StaffRecord, Teacher
+        t = Teacher.objects.create(school=self.school, full_name="Grace Mwangi",
+                                   email="grace@s.test")
+        rec = StaffRecord.objects.filter(school=self.school, teacher=t).first()
+        self.assertIsNotNone(rec, "creating a Teacher must auto-create a StaffRecord")
+        self.assertEqual(rec.role, "Teacher")
+        self.assertEqual(rec.name, "Grace Mwangi")
+        self.assertEqual(rec.email, "grace@s.test")
+
+    def test_teacher_appears_in_staff_table(self):
+        from results.models import Teacher
+        Teacher.objects.create(school=self.school, full_name="Peter Kamau",
+                               email="peter@s.test")
+        page = self.client.get(reverse("staff_management"))
+        body = page.content.decode()
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("data-name=\"Peter Kamau\"", body)
+        self.assertIn(">Teacher</span>", body)
+
+    def test_teacher_edit_syncs_staff_name(self):
+        from results.models import StaffRecord, Teacher
+        t = Teacher.objects.create(school=self.school, full_name="Old Name",
+                                   email="old@s.test")
+        t.full_name = "New Name"
+        t.save()
+        rec = StaffRecord.objects.get(school=self.school, teacher=t)
+        self.assertEqual(rec.name, "New Name", "teacher rename must sync to staff")
+        self.assertEqual(rec.role, "Teacher")
+
+    def test_existing_teacher_backfilled_on_staff_page_visit(self):
+        from results.models import StaffRecord, Teacher
+        # Simulate a teacher created BEFORE the sync existed (no signal fired).
+        t = Teacher.objects.create(school=self.school, full_name="Backfilled",
+                                   email="b@s.test")
+        StaffRecord.objects.filter(teacher=t).delete()
+        self.assertFalse(StaffRecord.objects.filter(teacher=t).exists())
+        self.client.get(reverse("staff_management"))
+        rec = StaffRecord.objects.filter(school=self.school, teacher=t).first()
+        self.assertIsNotNone(rec, "view must backfill existing teachers into staff")
+        self.assertEqual(rec.role, "Teacher")
+
+
+
+class StaffPermissionsTests(TestCase):
+    """The dashboard's Staff Permissions table lists teachers AND staff, every
+    checkbox actually persists (including the extended ones), and the granted
+    access is enforced on the real views."""
+
+    def setUp(self):
+        from results.models import StaffRecord
+        self.school = School.objects.create(name="Perm Academy", code="PA")
+        self.user = User.objects.create_user(username="perm_admin",
+                                             email="pa@s.test", password="x",
+                                             role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.teacher = Teacher.objects.create(school=self.school,
+                                              full_name="Perm Teacher",
+                                              email="pt@s.test")
+        self.staff = StaffRecord.objects.create(school=self.school,
+                                                name="Perm Staff",
+                                                role="Secretary",
+                                                email="ps@s.test")
+
+    def test_permission_table_lists_teachers_and_staff(self):
+        page = self.client.get(reverse("school_admin_dashboard"))
+        body = page.content.decode()
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Staff Permissions", body)
+        self.assertIn("Perm Teacher", body)
+        self.assertIn("Perm Staff", body)
+
+    def test_bulk_save_persists_extended_fields_for_teacher_and_staff(self):
+        from results.models import StaffPermission
+        resp = self.client.post(reverse("bulk_update_staff_permissions"), {
+            f"log_attendance_t{self.teacher.id}": "on",
+            f"off_duty_s{self.staff.id}": "on",
+            f"upload_t{self.teacher.id}": "on",
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.teacher.teacherpermission.refresh_from_db()
+        self.assertTrue(self.teacher.teacherpermission.can_log_attendance)
+        self.assertTrue(self.teacher.teacherpermission.can_upload_marks)
+        self.assertFalse(self.teacher.teacherpermission.can_manage_exams,
+                         "unticked boxes must stay off")
+        sp = StaffPermission.objects.get(staff=self.staff)
+        self.assertTrue(sp.can_apply_off_duty)
+        self.assertFalse(sp.can_upload_marks)
+
+    def test_upload_marks_enforced_for_teacher_without_permission(self):
+        # Teacher has no permissions by default -> blocked.
+        tuser = User.objects.create_user(username="perm_teacher",
+                                         email="pt@s.test", password="x",
+                                         role="teacher")
+        tuser.school = self.school
+        tuser.save()
+        self.client.force_login(tuser)
+        resp = self.client.get(reverse("upload_marks"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.url, reverse("teacher_dashboard"))
+        # Grant the permission -> allowed.
+        self.teacher.teacherpermission.can_upload_marks = True
+        self.teacher.teacherpermission.save()
+        resp = self.client.get(reverse("upload_marks"))
+        self.assertEqual(resp.status_code, 200)
+
+    def test_admin_always_bypasses_permission_checks(self):
+        resp = self.client.get(reverse("upload_marks"))
+        self.assertEqual(resp.status_code, 200)
+
+
+class ResultFormDedupeTests(TestCase):
+    """Add-Results dropdowns never repeat the same subject/term/exam name;
+    the same exam name in a different year stays visible with the year."""
+
+    def setUp(self):
+        from results.forms import ResultForm
+        self.school = School.objects.create(name="Dedupe Academy", code="DA")
+        self.user = User.objects.create_user(username="dedupe_admin",
+                                             email="da@s.test", password="x",
+                                             role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.form_cls = ResultForm
+
+    def test_subjects_deduplicated_by_name(self):
+        from results.models import Subject
+        Subject.objects.create(school=self.school, name="Math")
+        Subject.objects.create(school=self.school, name="Math")
+        Subject.objects.create(school=self.school, name="English")
+        form = self.form_cls(school=self.school)
+        names = [c[1] for c in form.fields["subject"].choices]
+        self.assertEqual(names.count("Math"), 1)
+        self.assertIn("English", names)
+
+    def test_exams_same_name_different_years_both_shown_with_year(self):
+        from results.models import Exam
+        Exam.objects.create(school=self.school, name="End Term 1", year=2025)
+        Exam.objects.create(school=self.school, name="End Term 1", year=2026)
+        Exam.objects.create(school=self.school, name="End Term 1", year=2025)  # exact dup
+        form = self.form_cls(school=self.school)
+        labels = [c[1] for c in form.fields["exam"].choices]
+        self.assertEqual(labels.count("End Term 1 (2025)"), 1)
+        self.assertEqual(labels.count("End Term 1 (2026)"), 1)
+
+    def test_terms_deduplicated_by_name(self):
+        from results.models import Term
+        Term.objects.create(school=self.school, name="Term 1")
+        Term.objects.create(school=self.school, name="Term 1")
+        form = self.form_cls(school=self.school)
+        names = [c[1] for c in form.fields["term"].choices]
+        self.assertEqual(names.count("Term 1"), 1)
+
+
+class SidebarPermissionsTests(TestCase):
+    """Every sidebar button is a column in Staff Permissions, the sidebar is
+    permission-driven, and view-level enforcement is real on both results
+    views and feature-module dashboards."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from results.models import SchoolSubscription, StaffRecord
+        self.school = School.objects.create(name="Sidebar Academy", code="SB")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "paid",
+                      "end_date": date.today() + timedelta(days=30)},
+        )
+        self.user = User.objects.create_user(username="sb_admin",
+                                             email="sb@s.test", password="x",
+                                             role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.teacher = Teacher.objects.create(school=self.school,
+                                              full_name="SB Teacher",
+                                              email="sbt@s.test")
+
+    def _login_teacher(self, username):
+        tuser = User.objects.create_user(username=username,
+                                         email="sbt@s.test", password="x",
+                                         role="teacher")
+        tuser.school = self.school
+        tuser.save()
+        self.client.force_login(tuser)
+
+    def test_permission_table_has_all_sidebar_columns(self):
+        page = self.client.get(reverse("school_admin_dashboard"))
+        body = page.content.decode()
+        self.assertEqual(page.status_code, 200)
+        for label in ["Transport", "Health", "ERP", "Sports", "Library",
+                      "Tuition", "Accounting", "Approvals", "Timetable",
+                      "Alumni", "Documents", "Assets"]:
+            self.assertIn(label, body)
+        self.assertIn('name="transport_t', body)
+        self.assertIn('name="sports_t', body)
+        self.assertIn('name="tuition_t', body)
+        self.assertIn('name="approvals_t', body)
+
+    def test_admin_sidebar_shows_everything(self):
+        page = self.client.get(reverse("school_admin_dashboard"))
+        body = page.content.decode()
+        self.assertIn("Transport &amp; Fleet", body)
+        self.assertIn("Sports &amp; Clubs", body)
+        self.assertIn("HR &amp; Payroll", body)
+
+    def test_sidebar_perms_map_reflects_grants(self):
+        from results.views import _sidebar_perms
+        perms = _sidebar_perms(self.user)
+        self.assertTrue(perms["transport"])
+        self.assertTrue(perms["sports"])
+        self.assertTrue(perms["approvals"])
+        tuser = User.objects.create_user(username="sb_t5",
+                                         email="sbt@s.test", password="x",
+                                         role="teacher")
+        perms = _sidebar_perms(tuser)
+        self.assertFalse(perms["transport"])
+        self.assertFalse(perms["sports"])
+        self.assertFalse(perms["staff"])
+        self.teacher.teacherpermission.can_access_transport = True
+        self.teacher.teacherpermission.save()
+        perms = _sidebar_perms(tuser)
+        self.assertTrue(perms["transport"])
+        self.assertFalse(perms["sports"])
+
+    def test_bulk_save_persists_new_sidebar_fields(self):
+        resp = self.client.post(reverse("bulk_update_staff_permissions"), {
+            f"transport_t{self.teacher.id}": "on",
+            f"sports_t{self.teacher.id}": "on",
+            f"tuition_t{self.teacher.id}": "on",
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.teacher.teacherpermission.refresh_from_db()
+        self.assertTrue(self.teacher.teacherpermission.can_access_transport)
+        self.assertTrue(self.teacher.teacherpermission.can_access_sports)
+        self.assertTrue(self.teacher.teacherpermission.can_manage_tuition)
+        self.assertFalse(self.teacher.teacherpermission.can_manage_accounting,
+                         "unticked columns must stay off")
+
+    def test_fees_dashboard_enforced_without_permission(self):
+        self._login_teacher("sb_t2")
+        resp = self.client.get(reverse("defaulters"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.url, reverse("teacher_dashboard"))
+        self.teacher.teacherpermission.can_manage_fees = True
+        self.teacher.teacherpermission.save()
+        resp = self.client.get(reverse("defaulters"))
+        self.assertEqual(resp.status_code, 200)
+
+    def test_sports_dashboard_enforced(self):
+        self._login_teacher("sb_t3")
+        resp = self.client.get(reverse("module_sports:dashboard"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.url, reverse("teacher_dashboard"))
+        self.teacher.teacherpermission.can_access_sports = True
+        self.teacher.teacherpermission.save()
+        resp = self.client.get(reverse("module_sports:dashboard"))
+        self.assertEqual(resp.status_code, 200)
+
+    def test_library_dashboard_enforced(self):
+        self._login_teacher("sb_t4")
+        resp = self.client.get(reverse("module_library:dashboard"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.url, reverse("teacher_dashboard"))
+        self.teacher.teacherpermission.can_access_library = True
+        self.teacher.teacherpermission.save()
+        resp = self.client.get(reverse("module_library:dashboard"))
+        self.assertEqual(resp.status_code, 200)
+
+
+class FeeStructureInvoiceTests(TestCase):
+    """Saving a fee structure auto-creates an invoice for every student in the
+    selected class: tuition + other fees + other charges (per term), plus any
+    balance carried forward from earlier terms — with no duplicates on re-save.
+    """
+
+    def setUp(self):
+        from datetime import timedelta
+        from results.models import SchoolSubscription
+        self.school = School.objects.create(name="Fee Struct Academy", code="FS")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "paid",
+                      "end_date": date.today() + timedelta(days=30)},
+        )
+        self.user = User.objects.create_user(username="fs_admin",
+                                             email="fs@s.test", password="x",
+                                             role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.klass = SchoolClass.objects.create(name="Grade 4",
+                                                school=self.school)
+        self.s1 = Student.objects.create(school=self.school,
+                                         student_class=self.klass,
+                                         name="Student One",
+                                         student_id="FS/001")
+        self.s2 = Student.objects.create(school=self.school,
+                                         student_class=self.klass,
+                                         name="Student Two",
+                                         student_id="FS/002")
+
+    def _post_structure(self, **overrides):
+        data = {
+            "student_class": self.klass.id,
+            "term": "Term 1",
+            "academic_year": "2026",
+            "effective_from": "2026-01-01",
+            "tuition_rate": "day",
+            "tuition_day_scholar": "24000",
+            "tuition_boarding": "85000",
+            "tuition_weekly_boarding": "48000",
+            "other_name[]": ["Activity Fee", "Exam Fee"],
+            "other_amount[]": ["2000", "2500"],
+            "other_remarks[]": ["Co-curricular", "Internal exams"],
+            "charge_name[]": ["Transport"],
+            "charge_amount[]": ["6000"],
+            "charge_remarks[]": ["Per term"],
+        }
+        data.update(overrides)
+        return self.client.post(reverse("fee_structure"), data)
+
+    def test_invoices_generated_for_every_student_in_class(self):
+        from results.models import Invoice
+        resp = self._post_structure()
+        self.assertEqual(resp.status_code, 302)
+        invoices = Invoice.objects.filter(term="Term 1",
+                                          academic_year=2026)
+        self.assertEqual(invoices.count(), 2)
+        # 24000 tuition + 2000 + 2500 other fees + 6000 charge = 34500
+        for inv in invoices:
+            self.assertEqual(inv.tuition, 24000)
+            self.assertEqual(inv.other_fees, 10500)
+            self.assertEqual(inv.grand_total, 34500)
+            self.assertEqual(inv.balance_brought_forward, 0)
+            self.assertEqual(inv.status, "Pending")
+        self.assertEqual({i.student for i in invoices},
+                         {self.s1, self.s2})
+
+    def test_no_duplicate_invoices_when_structure_resaved(self):
+        from results.models import Invoice
+        self._post_structure()
+        # same class/term/year -> structure updated, invoices NOT duplicated
+        self._post_structure(tuition_day_scholar="26000")
+        invoices = Invoice.objects.filter(term="Term 1", academic_year=2026)
+        self.assertEqual(invoices.count(), 2)
+        from results.models import FeeStructure
+        self.assertEqual(FeeStructure.objects.filter(
+            student_class=self.klass, term="Term 1",
+            academic_year=2026).count(), 1)
+        structure = FeeStructure.objects.get(student_class=self.klass,
+                                             term="Term 1",
+                                             academic_year=2026)
+        self.assertEqual(structure.tuition_day_scholar, 26000)
+        # invoices from the first save are untouched (kept, not regenerated)
+        self.assertEqual(invoices.first().tuition, 24000)
+
+    def test_balance_brought_forward_included(self):
+        from results.models import Invoice
+        # existing unpaid invoice for s1 from a previous term/year
+        Invoice.objects.create(
+            student=self.s1, school=self.school, term="Term 2",
+            academic_year=2025, invoice_number="FS-BF-0001",
+            tuition=10000, transport=0, other_fees=0,
+        )
+        self._post_structure()
+        inv_s1 = Invoice.objects.get(student=self.s1, term="Term 1",
+                                     academic_year=2026)
+        inv_s2 = Invoice.objects.get(student=self.s2, term="Term 1",
+                                     academic_year=2026)
+        self.assertEqual(inv_s1.balance_brought_forward, 10000)
+        self.assertEqual(inv_s1.grand_total, 34500 + 10000)
+        self.assertEqual(inv_s2.balance_brought_forward, 0)
+        self.assertEqual(inv_s2.grand_total, 34500)
+
+    def test_boarding_rate_used_when_selected(self):
+        from results.models import Invoice
+        # Students now default to Day Scholar, so the form's tuition_rate
+        # select only applies to legacy students without an explicit type.
+        for student in (self.s1, self.s2):
+            student.student_type = ""
+            student.save()
+        self._post_structure(tuition_rate="boarding")
+        inv = Invoice.objects.get(student=self.s1, term="Term 1",
+                                  academic_year=2026)
+        # 85000 tuition + 10500 other = 95500
+        self.assertEqual(inv.tuition, 85000)
+        self.assertEqual(inv.grand_total, 95500)
+
+    def test_page_renders_document_sections(self):
+        page = self.client.get(reverse("fee_structure"))
+        body = page.content.decode()
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("TUITION FEES (PER TERM)", body)
+        self.assertIn("OTHER FEES (PER TERM)", body)
+        self.assertIn("OTHER CHARGES (OPTIONAL)", body)
+        self.assertIn("Save Fee Structure", body)
+        self.assertIn("Fee Struct Academy", body)
+
+
+
+class StudentTypeTests(TestCase):
+    """Student Type (Day Scholar / Boarding / Weekly Boarding) drives the
+    student-list badge, the admission form, and the fee-structure invoice
+    tuition column — with all legacy students defaulting to Day Scholar."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from results.models import SchoolSubscription, Invoice
+        self.school = School.objects.create(name="Type Academy", code="TA")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "paid",
+                      "end_date": date.today() + timedelta(days=30)},
+        )
+        self.user = User.objects.create_user(username="type_admin",
+                                             email="type@s.test", password="x",
+                                             role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.klass = SchoolClass.objects.create(name="Grade 6",
+                                                school=self.school)
+
+    def test_new_students_default_to_day_scholar(self):
+        student = Student.objects.create(school=self.school,
+                                         student_class=self.klass,
+                                         name="Default Kid",
+                                         student_id="TA/001")
+        self.assertEqual(student.student_type, "Day Scholar")
+        self.assertEqual(student.student_type_label, "Dayscholar")
+
+    def test_student_type_label_maps_to_boarder_and_dayscholar(self):
+        boarding = Student.objects.create(school=self.school,
+                                          student_class=self.klass,
+                                          name="Boarding Kid",
+                                          student_id="TA/002",
+                                          student_type="Boarding")
+        weekly = Student.objects.create(school=self.school,
+                                        student_class=self.klass,
+                                        name="Weekly Kid",
+                                        student_id="TA/003",
+                                        student_type="Weekly Boarding")
+        day = Student.objects.create(school=self.school,
+                                     student_class=self.klass,
+                                     name="Day Kid",
+                                     student_id="TA/004",
+                                     student_type="Day Scholar")
+        self.assertEqual(boarding.student_type_label, "Boarder")
+        self.assertEqual(weekly.student_type_label, "Boarder")
+        self.assertEqual(day.student_type_label, "Dayscholar")
+
+    def test_student_list_shows_student_type_column(self):
+        from results.models import Student
+        Student.objects.create(school=self.school, student_class=self.klass,
+                               name="Boarding Kid", student_id="TA/005",
+                               student_type="Boarding")
+        Student.objects.create(school=self.school, student_class=self.klass,
+                               name="Day Kid", student_id="TA/006",
+                               student_type="Day Scholar")
+        resp = self.client.get(reverse("student_list"))
+        body = resp.content.decode()
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("Student Type", body)
+        self.assertIn("Boarder", body)
+        self.assertIn("Dayscholar", body)
+
+    def test_add_student_form_saves_student_type(self):
+        resp = self.client.post(reverse("add_student"), {
+            "name": "Typed Newbie",
+            "gender": "Female",
+            "student_type": "Boarding",
+            "student_class": self.klass.id,
+            "date_of_birth": "2015-06-01",
+            "parent_name": "Parent",
+            "parent_phone": "0700000000",
+        })
+        self.assertEqual(resp.status_code, 302)
+        student = Student.objects.get(name="Typed Newbie")
+        self.assertEqual(student.student_type, "Boarding")
+        self.assertEqual(student.student_type_label, "Boarder")
+
+    def test_invoice_uses_each_students_own_tuition_column(self):
+        from results.models import Invoice, FeeStructure
+        s_day = Student.objects.create(school=self.school,
+                                       student_class=self.klass,
+                                       name="Day Kid", student_id="TA/007",
+                                       student_type="Day Scholar")
+        s_board = Student.objects.create(school=self.school,
+                                         student_class=self.klass,
+                                         name="Board Kid",
+                                         student_id="TA/008",
+                                         student_type="Boarding")
+        s_weekly = Student.objects.create(school=self.school,
+                                          student_class=self.klass,
+                                          name="Weekly Kid",
+                                          student_id="TA/009",
+                                          student_type="Weekly Boarding")
+        resp = self.client.post(reverse("fee_structure"), {
+            "student_class": self.klass.id,
+            "term": "Term 2",
+            "academic_year": "2026",
+            "effective_from": "2026-05-01",
+            "tuition_rate": "day",
+            "tuition_day_scholar": "24000",
+            "tuition_boarding": "85000",
+            "tuition_weekly_boarding": "48000",
+            "other_name[]": ["Activity Fee"],
+            "other_amount[]": ["2000"],
+            "other_remarks[]": ["Co-curricular"],
+            "charge_name[]": [""],
+            "charge_amount[]": [""],
+            "charge_remarks[]": [""],
+        })
+        self.assertEqual(resp.status_code, 302)
+        invoices = {i.student.student_id: i for i in Invoice.objects.filter(
+            term="Term 2", academic_year=2026)}
+        self.assertEqual(set(invoices), {"TA/007", "TA/008", "TA/009"})
+        # day scholar → day column (24,000), boarding → boarding column (85,000)
+        self.assertEqual(invoices["TA/007"].tuition, 24000)
+        self.assertEqual(invoices["TA/008"].tuition, 85000)
+        self.assertEqual(invoices["TA/009"].tuition, 48000)
+        # all share the same other-fee line
+        self.assertEqual(invoices["TA/007"].other_fees, 2000)
+
+
+class FeeInvoiceLinkTests(TestCase):
+    """Fee payments auto-link to their Invoice so paid / balance / status stay
+    in sync, and exactly ONE Ledger entry is written per payment."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from decimal import Decimal
+
+        from results.models import (Invoice, Fee, Ledger,
+                                    SchoolSubscription)
+
+        self.Decimal = Decimal
+        self.school = School.objects.create(name="Link Academy", code="LK")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "paid",
+                      "end_date": date.today() + timedelta(days=30)},
+        )
+        self.user = User.objects.create_user(username="lk_admin",
+                                             email="lk@s.test", password="x",
+                                             role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.klass = SchoolClass.objects.create(name="Grade 5",
+                                                school=self.school)
+        self.student = Student.objects.create(
+            school=self.school, student_class=self.klass,
+            name="Link Student", student_id="LK/001")
+        # 24,000 tuition + 2,000 other fees = 26,000 grand total (Term 1)
+        self.invoice = Invoice.objects.create(
+            school=self.school, student=self.student, term="Term 1",
+            academic_year=2026, invoice_number="LK-INV-0001",
+            tuition=self.Decimal("24000.00"),
+            other_fees=self.Decimal("2000.00"))
+
+    def test_fee_autolinks_invoice_and_syncs_paid_balance_status(self):
+        from results.models import Fee
+        fee = Fee.objects.create(school=self.school, student=self.student,
+                                 amount=self.Decimal("26000.00"), term="Term 1",
+                                 category="Fee", payment_method="Cash")
+        self.assertEqual(fee.invoice_id, self.invoice.id)
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.paid_amount, self.Decimal("26000.00"))
+        self.assertEqual(self.invoice.balance, self.Decimal("0.00"))
+        self.assertEqual(self.invoice.status, "Paid")
+
+    def test_partial_payment_sets_partially_paid(self):
+        from results.models import Fee
+        Fee.objects.create(school=self.school, student=self.student,
+                           amount=self.Decimal("10000.00"), term="Term 1",
+                           category="Fee", payment_method="Cash")
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.paid_amount, self.Decimal("10000.00"))
+        self.assertEqual(self.invoice.balance, self.Decimal("16000.00"))
+        self.assertEqual(self.invoice.status, "Partially Paid")
+
+    def test_single_ledger_entry_per_payment_with_invoice_link(self):
+        from results.models import Fee, Ledger
+        Fee.objects.create(school=self.school, student=self.student,
+                           amount=self.Decimal("5000.00"), term="Term 1",
+                           category="Fee", payment_method="Cash")
+        ledger = Ledger.objects.filter(student=self.student,
+                                       transaction_type="PAYMENT")
+        self.assertEqual(ledger.count(), 1)
+        self.assertEqual(ledger.first().invoice_id, self.invoice.id)
+
+    def test_dashboard_payment_post_links_invoice(self):
+        from results.models import Fee, Ledger
+        resp = self.client.post(reverse("defaulters"), {
+            "student": self.student.id,
+            "amount": "26000",
+            "payment_method": "Cash",
+            "category": "Fee",
+            "term": "Term 1",
+            "date_paid": "2026-01-15",
+        })
+        self.assertEqual(resp.status_code, 302)
+        fee = Fee.objects.get(student=self.student)
+        self.assertEqual(fee.invoice_id, self.invoice.id)
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.paid_amount, self.Decimal("26000.00"))
+        self.assertEqual(self.invoice.status, "Paid")
+        self.assertEqual(
+            Ledger.objects.filter(student=self.student,
+                                  transaction_type="PAYMENT").count(), 1)
+
+    def test_add_fee_post_links_invoice(self):
+        from results.models import Fee, Ledger
+        resp = self.client.post(reverse("add_fee"), {
+            "student": self.student.id,
+            "amount": "26000",
+            "payment_method": "Cash",
+            "category": "Fee",
+            "term": "Term 1",
+        })
+        self.assertEqual(resp.status_code, 302)
+        fee = Fee.objects.get(student=self.student)
+        self.assertEqual(fee.invoice_id, self.invoice.id)
+        self.invoice.refresh_from_db()
+        self.assertEqual(self.invoice.status, "Paid")
+        self.assertEqual(
+            Ledger.objects.filter(student=self.student,
+                                  transaction_type="PAYMENT").count(), 1)
+
+
+class HrStaffDropdownTests(TestCase):
+    """The HR contract / leave / payroll dropdowns list every staff member —
+    manually added staff AND teachers (who become staff automatically)."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from decimal import Decimal
+
+        from results.models import (Contract, SchoolSubscription, StaffRecord,
+                                    Teacher, TeacherPermission)
+
+        self.Decimal = Decimal
+        self.school = School.objects.create(name="HR Academy", code="HR")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "paid",
+                      "end_date": date.today() + timedelta(days=30)},
+        )
+        self.admin = User.objects.create_user(username="hr_admin",
+                                              email="hr@s.test", password="x",
+                                              role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+
+        # A teacher with a login account (becomes staff automatically via the
+        # post_save signal on Teacher).
+        self.teacher_user = User.objects.create_user(username="hr_teacher",
+                                                     email="tch@s.test",
+                                                     password="x")
+        self.teacher = Teacher.objects.create(school=self.school,
+                                              full_name="Teach T. One",
+                                              email="tch@s.test",
+                                              user=self.teacher_user)
+
+        # A manually added staff member with no login account yet.
+        self.staff = StaffRecord.objects.create(
+            school=self.school, name="Jane Secretary",
+            role="Secretary", email="jane@hr.test", phone="0700000000")
+
+    def test_dropdown_shows_manual_staff_and_teachers(self):
+        resp = self.client.get(reverse("hr_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode()
+        self.assertIn("Jane Secretary", html)
+        self.assertIn("Teach T. One", html)
+        self.assertIn('name="staff_id"', html)
+
+    def test_teacher_appears_via_auto_staff_sync(self):
+        from results.models import StaffRecord
+        rec = StaffRecord.objects.get(teacher=self.teacher)
+        self.assertEqual(rec.role, "Teacher")
+        self.assertEqual(rec.name, "Teach T. One")
+
+    def test_add_contract_with_manual_staff_provisions_user(self):
+        from results.models import Contract
+        resp = self.client.post(reverse("add_contract"), {
+            "staff_id": self.staff.id,
+            "contract_type": "permanent",
+            "start_date": "2026-01-05",
+            "basic_salary": "45000",
+            "job_title": "Secretary",
+        })
+        self.assertEqual(resp.status_code, 302)
+        contract = Contract.objects.filter(school=self.school).first()
+        self.assertIsNotNone(contract)
+        self.assertEqual(contract.basic_salary, self.Decimal("45000"))
+        self.assertEqual(contract.user.email, "jane@hr.test")
+        self.assertEqual(contract.user.get_full_name(), "Jane Secretary")
+
+    def test_add_contract_with_teacher_uses_teacher_user(self):
+        from results.models import Contract, StaffRecord
+        rec = StaffRecord.objects.get(teacher=self.teacher)
+        resp = self.client.post(reverse("add_contract"), {
+            "staff_id": rec.id,
+            "contract_type": "contract",
+            "start_date": "2026-02-01",
+            "basic_salary": "60000",
+        })
+        self.assertEqual(resp.status_code, 302)
+        contract = Contract.objects.filter(school=self.school).first()
+        self.assertEqual(contract.user_id, self.teacher_user.id)
+
+    def test_add_leave_request_with_manual_staff(self):
+        from results.models import LeaveRequest
+        resp = self.client.post(reverse("add_leave_request"), {
+            "staff_id": self.staff.id,
+            "leave_type": "annual",
+            "start_date": "2026-03-01",
+            "end_date": "2026-03-05",
+            "reason": "Family event",
+        })
+        self.assertEqual(resp.status_code, 302)
+        leave = LeaveRequest.objects.filter(school=self.school).first()
+        self.assertIsNotNone(leave)
+        self.assertEqual(leave.user.email, "jane@hr.test")
+        self.assertEqual(leave.days_count, 5)
+
+
+class PayrollValidationTests(TestCase):
+    """Payroll inputs are clamped so oversized values can never be stored —
+    oversized decimals crash the HR page with decimal.InvalidOperation when
+    Django reads them back (field max_digits is not enforced on save)."""
+
+    def setUp(self):
+        from datetime import timedelta
+
+        from results.models import SchoolSubscription, StaffRecord
+
+        self.school = School.objects.create(name="Payroll Academy", code="PR")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "paid",
+                      "end_date": date.today() + timedelta(days=30)},
+        )
+        self.admin = User.objects.create_user(username="pr_admin",
+                                              email="pr@s.test", password="x",
+                                              role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+        self.staff = StaffRecord.objects.create(
+            school=self.school, name="Pay Staff",
+            role="Accountant", email="pay@pr.test", phone="0700000001")
+
+    def test_generate_payroll_clamps_oversized_inputs(self):
+        from decimal import Decimal
+
+        from results.models import PayrollRecord
+        resp = self.client.post(reverse("generate_payroll"), {
+            "staff_id": self.staff.id,
+            "month": "1",
+            "year": "2026",
+            "basic_salary": "70000",
+            "nhif": "8999997788",
+            "sacco_loan": "778888",
+            "other_deductions": "9999000",
+        })
+        self.assertEqual(resp.status_code, 302)
+        pr = PayrollRecord.objects.get(school=self.school)
+        self.assertEqual(pr.nhif, Decimal("99999999"))  # clamped to capacity
+        self.assertEqual(pr.sacco_loan, Decimal("778888"))  # small values kept
+        self.assertEqual(pr.basic_salary, Decimal("70000"))
+        self.assertEqual(pr.gross_salary, Decimal("70000"))
+
+    def test_generate_payroll_negative_inputs_become_zero(self):
+        from decimal import Decimal
+
+        from results.models import PayrollRecord
+        resp = self.client.post(reverse("generate_payroll"), {
+            "staff_id": self.staff.id,
+            "month": "2",
+            "year": "2026",
+            "basic_salary": "90000",
+            "paye": "-5000",
+        })
+        self.assertEqual(resp.status_code, 302)
+        pr = PayrollRecord.objects.get(school=self.school)
+        self.assertEqual(pr.paye, Decimal("0"))
+        self.assertEqual(pr.net_salary, Decimal("90000"))
+
+    def test_hr_page_renders_with_payroll_records(self):
+        from results.models import PayrollRecord
+        self.client.post(reverse("generate_payroll"), {
+            "staff_id": self.staff.id,
+            "month": "3",
+            "year": "2026",
+            "basic_salary": "85000",
+            "nhif": "1700",
+        })
+        self.assertEqual(PayrollRecord.objects.filter(school=self.school).count(), 1)
+        resp = self.client.get(reverse("hr_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("Pay Staff", resp.content.decode())
+
+
+class AccountantDashboardTests(TestCase):
+    """The merged Accountant Dashboard renders for admins, is permission-gated
+    per tab for staff, and its term/year filter feeds the KPIs."""
+
+    def setUp(self):
+        from results.models import StaffRecord, Term
+        self.school = School.objects.create(name="Acct Academy", code="AA")
+        self.admin = User.objects.create_user(username="acct_admin",
+                                              email="aa@s.test", password="x",
+                                              role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+        self.staff = StaffRecord.objects.create(school=self.school,
+                                                name="Acct Staff",
+                                                role="Accountant",
+                                                email="acc@s.test")
+        Term.objects.get_or_create(school=self.school, name="Term 1")
+
+    def _acct_user(self, granted):
+        from results.models import StaffPermission
+        user = User.objects.create_user(username="acct_user",
+                                        email="acc@s.test", password="x",
+                                        role="staff")
+        user.school = self.school
+        user.save()
+        sp, _ = StaffPermission.objects.get_or_create(staff=self.staff)
+        for key, val in granted.items():
+            setattr(sp, key, val)
+        sp.save()
+        self.client.force_login(user)
+        return user
+
+    def test_admin_sees_dashboard_with_all_tabs(self):
+        resp = self.client.get(reverse("accountant_dashboard"))
+        body = resp.content.decode()
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("Accountant", body)
+        self.assertIn("Collected", body)
+        self.assertIn("Outstanding", body)
+
+    def test_accountant_granted_fees_sees_fee_tabs_only(self):
+        self._acct_user({"can_manage_fees": True, "can_manage_accountant": True})
+        resp = self.client.get(reverse("accountant_dashboard"))
+        body = resp.content.decode()
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("Payments", body)
+        # un-granted features must not render as visible tab buttons
+        self.assertNotIn("showTab('cashbook'", body)
+        self.assertNotIn("showTab('expenses'", body)
+        self.assertNotIn("showTab('payroll'", body)
+
+    def test_accountant_without_accountant_perm_denied(self):
+        self._acct_user({})
+        resp = self.client.get(reverse("accountant_dashboard"))
+        self.assertEqual(resp.status_code, 302)
+
+    def test_payment_tab_respects_term_filter(self):
+        self._acct_user({"can_manage_fees": True, "can_manage_accountant": True})
+        resp = self.client.get(reverse("accountant_dashboard") + "?term=Term%201")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("Term 1", resp.content.decode())
+
+
+class AccountantMergedHubTests(TestCase):
+    """The Accountant Dashboard is the single central hub for every money
+    feature: the moved Fees-Dashboard tabs render, receipt history downloads
+    as PDF, the permissions tab is admin-only, and the old sidebar buttons
+    (Fees Dashboard / Accounting & Cashbook) are gone."""
+
+    def setUp(self):
+        from decimal import Decimal
+        from results.models import StaffRecord, Term, SchoolClass, Student, Fee
+        self.school = School.objects.create(name="Merged Hub Academy", code="MH")
+        self.admin = User.objects.create_user(username="mh_admin",
+                                              email="mh@s.test", password="x",
+                                              role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+        self.staff = StaffRecord.objects.create(school=self.school,
+                                                name="Merged Accountant",
+                                                role="Accountant",
+                                                email="mhacc@s.test")
+        self.cls = SchoolClass.objects.create(name="Form 1", school=self.school)
+        self.student = Student.objects.create(school=self.school,
+                                              student_id="MH/001",
+                                              name="Hub Student",
+                                              student_class=self.cls)
+        Fee.objects.create(school=self.school, student=self.student,
+                           amount=Decimal("12000.00"), term="Term 1",
+                           category="Fee", payment_method="Cash",
+                           received_by=self.admin)
+        Term.objects.get_or_create(school=self.school, name="Term 1")
+
+    def _user(self, granted):
+        from results.models import StaffPermission
+        user = User.objects.create_user(username="mh_user",
+                                        email="mhacc@s.test", password="x",
+                                        role="staff")
+        user.school = self.school
+        user.save()
+        sp, _ = StaffPermission.objects.get_or_create(staff=self.staff)
+        for key, val in granted.items():
+            setattr(sp, key, val)
+        sp.save()
+        self.client.force_login(user)
+        return user
+
+    def test_fees_user_sees_all_moved_tabs(self):
+        self._user({"can_manage_fees": True, "can_manage_accountant": True})
+        resp = self.client.get(reverse("accountant_dashboard"))
+        body = resp.content.decode()
+        self.assertEqual(resp.status_code, 200)
+        for tab in ["students", "statements", "trends", "receipt_history",
+                    "income", "daily", "methods", "store"]:
+            self.assertIn(f"showTab('{tab}'", body)
+        # student finance records render with the seeded payment
+        self.assertIn("Hub Student", body)
+        self.assertIn("KES 12000.00", body)
+
+    def test_permissions_tab_is_admin_only(self):
+        self._user({"can_manage_fees": True, "can_manage_accountant": True})
+        resp = self.client.get(reverse("accountant_dashboard"))
+        self.assertNotIn("showTab('permissions'", resp.content.decode())
+        # admin sees it
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("accountant_dashboard"))
+        self.assertIn("showTab('permissions'", resp.content.decode())
+
+    def test_accountant_with_only_accounting_perm_can_access(self):
+        # Accounting-only users still reach the hub (cashbook etc.)
+        self._user({"can_manage_accounting": True, "can_manage_accountant": True})
+        resp = self.client.get(reverse("accountant_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("showTab('cashbook'", resp.content.decode())
+
+    def test_receipt_history_pdf_downloads_on_hub(self):
+        self._user({"can_manage_fees": True, "can_manage_accountant": True})
+        resp = self.client.get(reverse("accountant_dashboard"), {"download": "1"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+
+    def test_old_sidebar_buttons_removed_hub_kept(self):
+        resp = self.client.get(reverse("school_admin_dashboard"))
+        body = resp.content.decode()
+        # old standalone buttons are gone
+        self.assertNotIn("Fees Dashboard", body)
+        self.assertNotIn("Accounting &amp; Cashbook", body)
+        # the single central hub button remains
+        self.assertIn(reverse("accountant_dashboard"), body)
+
+    def test_no_money_permission_still_denied(self):
+        self._user({})
+        resp = self.client.get(reverse("accountant_dashboard"))
+        self.assertEqual(resp.status_code, 302)
+
+
+class ControlTowerGovernanceTests(TestCase):
+    """The CEO Control Tower renders group-level KPIs and the CEO governs
+    what every school sees (module matrix) and does (suspension) — the
+    sidebar permission map enforces both."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from results.models import SchoolFeatureAccess, SchoolSubscription
+        self.ceo = User.objects.create_superuser(
+            username="ceo_tower", email="ceo@t.test", password="x")
+        self.school = School.objects.create(name="Governed Academy", code="GA")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "paid", "is_active": True,
+                      "end_date": date.today() + timedelta(days=30)},
+        )
+        SchoolFeatureAccess.objects.get_or_create(school=self.school)
+        self.admin = User.objects.create_user(
+            username="ga_admin", email="ga@s.test", password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+
+    _ALL_MODULES = [
+        "students", "teachers", "attendance", "exams", "results", "classes",
+        "timetable", "library", "events", "alumni", "export_results",
+        "teacher_attendance", "accounts", "documents", "tuition", "assets",
+        "hr", "fees", "accounting", "health", "communication", "erp",
+        "sports", "analytics", "staff", "elections", "approvals",
+    ]
+
+    def test_control_tower_renders_kpis_and_leaderboard(self):
+        self.client.force_login(self.ceo)
+        resp = self.client.get(reverse("ceo_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Control Tower", body)
+        self.assertIn("Total Schools", body)
+        self.assertIn("Governed Academy", body)
+        self.assertIn(reverse("ceo_school_control"), body)
+
+    def test_school_control_page_lists_module_matrix(self):
         self.client.force_login(self.ceo)
         resp = self.client.get(reverse("ceo_school_control", args=[self.school.id]))
         self.assertEqual(resp.status_code, 200)

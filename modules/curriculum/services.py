@@ -9,6 +9,7 @@ from pypdf import PdfReader
 from xhtml2pdf import pisa
 
 from .models import AcademicWeek, CurriculumSection, LessonPlan, SchemeEntry
+from . import ai
 
 
 HEADING_TYPES = {
@@ -72,6 +73,8 @@ def parse_curriculum_document(document):
                 order += 1
         if sections:
             CurriculumSection.objects.bulk_create(sections)
+            # Index the new sections for AI retrieval (no-op without a key).
+            ai.embed_sections(sections)
         document.page_count = len(reader.pages)
         document.extracted_text = "\n\n".join(pages)
         document.status = "ready"
@@ -116,13 +119,25 @@ def generate_calendar_weeks(calendar):
 
 
 def retrieve_sections(grade, subject_name, limit=60):
-    sections = CurriculumSection.objects.filter(
-        document__status="ready",
-        document__grade=grade,
-    ).select_related("document", "document__learning_area")
+    """Hybrid retrieval: dense embedding ranking when AI is configured,
+    keyword ranking as the deterministic fallback."""
+    sections = list(
+        CurriculumSection.objects.filter(
+            document__status="ready",
+            document__grade=grade,
+        ).select_related("document", "document__learning_area")[:1000]
+    )
+    if not sections:
+        return []
+
+    query = f"{subject_name} {grade.name}"
+    query_vector = ai._query_embedding(query)
+    if query_vector is not None:
+        return ai.rank_sections_by_embedding(sections, query_vector, limit)
+
     subject_terms = {part.lower() for part in re.findall(r"\w+", subject_name) if len(part) > 2}
     ranked = []
-    for section in sections[:1000]:
+    for section in sections:
         haystack = (
             f"{section.title} {section.content} "
             f"{section.document.learning_area or ''}"
@@ -134,7 +149,7 @@ def retrieve_sections(grade, subject_name, limit=60):
 
 
 @transaction.atomic
-def generate_scheme_entries(scheme):
+def generate_scheme_entries(scheme, user=None):
     scheme.entries.all().delete()
     weeks = list(
         (scheme.calendar.weeks.all() if scheme.calendar_id else AcademicWeek.objects.none())
@@ -146,6 +161,16 @@ def generate_scheme_entries(scheme):
         )
     if not weeks:
         raise ValueError("The selected calendar has no academic weeks.")
+
+    # AI path first; falls back to deterministic keyword generation.
+    if ai.ai_enabled():
+        created = ai.generate_scheme_with_ai(
+            scheme, sections, weeks, school=scheme.school, user=user,
+        )
+        if created:
+            scheme.generation_method = "ai"
+            scheme.save(update_fields=["generation_method", "updated_at"])
+            return created
 
     strand = ""
     sub_strand = ""
@@ -179,13 +204,24 @@ def generate_scheme_entries(scheme):
             assessment=content("assessment"),
         )
         entry.source_sections.set(bucket)
+    scheme.generation_method = "keyword"
+    scheme.generation_notes = "Keyword retrieval fallback (AI unavailable or failed)."
+    scheme.save(update_fields=["generation_method", "generation_notes", "updated_at"])
     return scheme.entries.count()
 
 
-def populate_lesson_plan(lesson):
+def populate_lesson_plan(lesson, user=None):
     entry = lesson.scheme_entry
     if not entry:
         return lesson
+    # AI path first; falls back to the deterministic template.
+    if ai.ai_enabled() and ai.generate_lesson_with_ai(
+        lesson, entry, school=lesson.school, user=user,
+    ):
+        lesson.generation_method = "ai"
+        lesson.save(update_fields=["generation_method", "updated_at"])
+        return lesson
+    lesson.generation_method = "keyword"
     lesson.objectives = entry.learning_outcomes
     lesson.introduction = (
         f"Connect prior learning to {entry.sub_strand or entry.strand}. "
