@@ -76,6 +76,9 @@
       <button class="btn btn-sm" style="background:#6f42c1;color:#fff;" onclick="openModal('newGroupModal')">👥 New Group</button>
       <button class="btn btn-sm" style="background:#fd7e14;color:#fff;" onclick="openModal('broadcastModal')">📢 Broadcast</button>
       <button class="btn btn-success btn-sm" onclick="openModal('alertSendModal')">🔔 Send Alert</button>
+      {% if user.role == "admin" or user.is_superuser or user.role == "ceo" or user.role == "super_admin" %}
+      <a href="{% url 'module_sms:compose' %}" class="btn btn-sm" style="background:#e91e63;color:#fff;">📩 Bulk SMS</a>
+      {% endif %}
     </div>
   </div>
 

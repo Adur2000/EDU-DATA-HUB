@@ -6720,6 +6720,63 @@ def settings(request):
             messages.success(request, "Global settings saved.")
             return redirect("settings")
 
+        # ---- Platform payment configuration (Integrations tab) ----
+        if action == "save_payment_config":
+            from modules.payments.models import PlatformPaymentConfiguration
+
+            pay_config = PlatformPaymentConfiguration.objects.filter(is_active=True).first()
+            pay_config = pay_config or PlatformPaymentConfiguration(provider="mpesa_daraja")
+            pay_config.provider = request.POST.get("provider", "mpesa_daraja")
+            pay_config.environment = request.POST.get("environment", "sandbox")
+            pay_config.callback_url = request.POST.get("callback_url", "").strip()
+            try:
+                pay_config.token_cache_seconds = max(60, int(request.POST.get("token_cache_seconds") or 3500))
+            except Exception:
+                pay_config.token_cache_seconds = 3500
+            pay_config.is_active = True
+            # Secrets are updated only when a new value is supplied; existing
+            # ones are never echoed back into the form.
+            if request.POST.get("consumer_key"):
+                pay_config.set_consumer_key(request.POST.get("consumer_key"))
+            if request.POST.get("consumer_secret"):
+                pay_config.set_consumer_secret(request.POST.get("consumer_secret"))
+            if request.POST.get("passkey"):
+                pay_config.set_passkey(request.POST.get("passkey"))
+            pay_config.updated_by = request.user
+            pay_config.save()
+            AuditLog.objects.create(
+                user=request.user, school=None,
+                action="Updated platform payment configuration",
+                action_type="payment_config",
+                model_name="PlatformPaymentConfiguration",
+                object_id=str(pay_config.pk),
+            )
+            messages.success(request, "Payment configuration saved.")
+            return redirect("settings")
+
+        # ---- SMS provider configuration (Integrations tab) -------
+        if action == "save_sms_config":
+            from modules.sms.models import SmsSettings
+
+            sms_row = SmsSettings.get_solo()
+            sms_row.is_active = request.POST.get("is_active") == "on"
+            sms_row.payments_enabled = request.POST.get("payments_enabled") == "on"
+            if request.POST.get("partner_id"):
+                sms_row.set_partner_id(request.POST.get("partner_id"))
+            if request.POST.get("api_key"):
+                sms_row.set_api_key(request.POST.get("api_key"))
+            if request.POST.get("shortcode"):
+                sms_row.set_shortcode(request.POST.get("shortcode"))
+            sms_row.updated_by = request.user
+            sms_row.save()
+            AuditLog.objects.create(
+                user=request.user, school=None, action="Updated SMS settings",
+                action_type="sms_config", model_name="SmsSettings",
+                object_id=str(sms_row.pk),
+            )
+            messages.success(request, "SMS settings saved.")
+            return redirect("settings")
+
         # ---- Create / update a plan -----------------------------
         if action == "save_plan":
             plan_type = (request.POST.get("plan_type") or "").strip().lower()
@@ -6822,6 +6879,28 @@ def settings(request):
                       ("active" if sub and sub.is_active else "none"),
         })
 
+    # Integration status for the Integrations tab (payment + SMS config).
+    from modules.payments.models import PlatformPaymentConfiguration
+    from modules.sms.models import SmsSettings
+
+    pay_config = PlatformPaymentConfiguration.objects.filter(is_active=True).first()
+
+    def _pay_mask(value, keep=3):
+        return (value[:keep] + "*" * max(4, len(value) - keep)) if value else ""
+
+    pay_masked = {}
+    if pay_config:
+        pay_masked = {
+            "consumer_key": _pay_mask(pay_config.consumer_key),
+            "consumer_secret": _pay_mask(pay_config.consumer_secret),
+            "passkey": _pay_mask(pay_config.passkey),
+        }
+
+    sms_row = SmsSettings.get_solo()
+
+    def _sms_mask(value):
+        return (value[:3] + "*" * max(4, len(value) - 3)) if value else ""
+
     return render(request, "results/settings.html", {
         "config": config,
         "plans": plans,
@@ -6829,6 +6908,14 @@ def settings(request):
         "school_rows": school_rows,
         "module_choices": MODULE_CHOICES,
         "default_plans": DEFAULT_PLANS,
+        "pay_config": pay_config,
+        "pay_masked": pay_masked,
+        "sms_settings": sms_row,
+        "sms_masked": {
+            "partner_id": _sms_mask(sms_row.partner_id),
+            "api_key": _sms_mask(sms_row.api_key),
+            "shortcode": _sms_mask(sms_row.shortcode),
+        },
     })
 
 

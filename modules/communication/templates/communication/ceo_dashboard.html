@@ -132,6 +132,7 @@
                 <input type="text" name="q" class="ct-input" placeholder="🔍 Search messages or chats…" value="{{ q }}">
                 <button type="submit" class="ct-btn gold">Search</button>
                 {% if q or school_id %}<a href="{% url 'module_communication:ceo_dashboard' %}" class="ct-btn ghost">Clear</a>{% endif %}
+                <a href="{% url 'module_sms:compose' %}" class="ct-btn gold" style="white-space:nowrap;">📩 Bulk SMS</a>
             </form>
         </div>
     </div>

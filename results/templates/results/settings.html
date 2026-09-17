@@ -111,6 +111,7 @@
         <button class="ct-tab active" onclick="stTab('plans',this)">💳 Subscription Plans</button>
         <button class="ct-tab" onclick="stTab('schools',this)">🏫 School Assignments</button>
         <button class="ct-tab" onclick="stTab('global',this)">⚙️ Global System Rules</button>
+        <button class="ct-tab" onclick="stTab('integrations',this)">🔌 Integrations</button>
     </div>
 
     <!-- ════════════════ TAB: PLANS ════════════════ -->
@@ -285,6 +286,102 @@
             </div>
             <button type="submit" class="ct-btn gold" style="margin-top:14px;">💾 Save Global Settings</button>
         </form>
+    </div>
+
+    <!-- ════════════════ PANE: INTEGRATIONS ════════════════ -->
+    <div class="ct-pane" id="pane-integrations">
+        <div class="ct-chart-grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr));">
+
+            <!-- ── Payment Configuration ── -->
+            <div class="ct-panel">
+                <h3>⚙️ Payment Config — M-Pesa (Daraja)</h3>
+                <p style="font-size:12px;color:#8ea0bd;margin:6px 0 12px;">
+                    Platform-wide provider credentials, encrypted at rest and never
+                    shown again after saving. Used with each school's PayBill/Till.
+                </p>
+                {% if pay_config %}
+                    <div class="pay-notice">
+                        Active: <strong>{{ pay_config.get_provider_display }}</strong>
+                        &middot; {{ pay_config.get_environment_display }}
+                        {% if not pay_config.is_complete %}
+                            <div class="pay-notice pay-notice--warn" style="margin-top:8px;">
+                                Configuration is incomplete — fill the missing credentials.
+                            </div>
+                        {% endif %}
+                    </div>
+                {% else %}
+                    <div class="pay-notice pay-notice--warn">No payment configuration yet.</div>
+                {% endif %}
+                <form method="post" style="margin-top:12px;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="save_payment_config">
+                    <div class="f-row"><label>Payment Provider</label>
+                        <select name="provider" class="mini-input" style="width:100%;">
+                            <option value="mpesa_daraja" {% if pay_config and pay_config.provider == 'mpesa_daraja' %}selected{% endif %}>M-Pesa (Safaricom Daraja)</option>
+                        </select>
+                    </div>
+                    <div class="f-row"><label>Environment</label>
+                        <select name="environment" class="mini-input" style="width:100%;">
+                            <option value="sandbox" {% if pay_config and pay_config.environment == 'sandbox' %}selected{% endif %}>Sandbox</option>
+                            <option value="production" {% if pay_config and pay_config.environment == 'production' %}selected{% endif %}>Production</option>
+                        </select>
+                    </div>
+                    <div class="f-row"><label>Consumer Key</label>
+                        <input type="password" name="consumer_key" autocomplete="off" placeholder="{{ pay_masked.consumer_key|default:'Not set' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>Consumer Secret</label>
+                        <input type="password" name="consumer_secret" autocomplete="off" placeholder="{{ pay_masked.consumer_secret|default:'Not set' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>Passkey</label>
+                        <input type="password" name="passkey" autocomplete="off" placeholder="{{ pay_masked.passkey|default:'Not set' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>Callback URL</label>
+                        <input name="callback_url" value="{{ pay_config.callback_url|default:'' }}" placeholder="https://…/modules/payments/callback/mpesa/" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>Token Cache (seconds)</label>
+                        <input name="token_cache_seconds" value="{{ pay_config.token_cache_seconds|default:3500 }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <button type="submit" class="ct-btn gold" style="margin-top:10px;">💾 Save Payment Config</button>
+                </form>
+            </div>
+
+            <!-- ── SMS Configuration ── -->
+            <div class="ct-panel">
+                <h3>✉️ SMS Config — Celcom Africa</h3>
+                <p style="font-size:12px;color:#8ea0bd;margin:6px 0 12px;">
+                    Global SMS credentials, encrypted at rest. Bulk SMS and payment
+                    confirmation texts stay in "coming soon" mode until keys are saved.
+                </p>
+                {% if sms_settings.is_configured %}
+                    <div class="pay-notice">Provider configured and ready.</div>
+                {% else %}
+                    <div class="pay-notice pay-notice--warn">
+                        Credentials not yet set — SMS sending shows "coming soon".
+                    </div>
+                {% endif %}
+                <form method="post" style="margin-top:12px;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="save_sms_config">
+                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:10px;">
+                        <input type="checkbox" name="is_active" {% if sms_settings.is_active %}checked{% endif %}> SMS Enabled
+                    </label>
+                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:10px;">
+                        <input type="checkbox" name="payments_enabled" {% if sms_settings.payments_enabled %}checked{% endif %}> Payment confirmation SMS
+                    </label>
+                    <div class="f-row"><label>Partner ID</label>
+                        <input type="password" name="partner_id" autocomplete="off" placeholder="{{ sms_masked.partner_id|default:'Not set' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>API Key</label>
+                        <input type="password" name="api_key" autocomplete="off" placeholder="{{ sms_masked.api_key|default:'Not set' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>Shortcode (Sender ID)</label>
+                        <input type="password" name="shortcode" autocomplete="off" placeholder="{{ sms_masked.shortcode|default:'Not set' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <button type="submit" class="ct-btn gold" style="margin-top:10px;">💾 Save SMS Config</button>
+                </form>
+            </div>
+
+        </div>
     </div>
 
 </main>
