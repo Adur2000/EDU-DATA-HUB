@@ -9,11 +9,17 @@ body{background:#f0f2f5;}
 .kpi{background:#fff;border-radius:10px;padding:16px 20px;flex:1;min-width:140px;box-shadow:0 2px 8px rgba(0,0,0,.07);border-left:4px solid;}
 .kpi.blue{border-color:#185a9d;}.kpi.green{border-color:#22c55e;}.kpi.orange{border-color:#f59e0b;}.kpi.red{border-color:#ef4444;}.kpi.purple{border-color:#8b5cf6;}
 .kpi .n{font-size:22pt;font-weight:700;color:#1e3a5f;}.kpi .l{font-size:9pt;color:#888;text-transform:uppercase;}
-.tab-nav{display:flex;gap:4px;border-bottom:2px solid #dee2e6;margin-bottom:18px;}
-.tab-btn{padding:9px 20px;border:none;background:none;cursor:pointer;font-size:10.5pt;color:#555;border-bottom:3px solid transparent;margin-bottom:-2px;border-radius:6px 6px 0 0;}
-.tab-btn:hover{background:#f0f2f5;color:#185a9d;}
-.tab-btn.active{color:#185a9d;border-bottom-color:#185a9d;font-weight:700;background:#fff;}
-.tab-panel{display:none;}.tab-panel.active{display:block;}
+.hr-layout{display:flex;align-items:flex-start;}
+.hr-sub-sidebar{width:230px;background:#0f172a;color:#e2e8f0;flex-shrink:0;padding-top:6px;min-height:calc(100vh - 60px);}
+.hr-sub-brand{padding:14px 16px;font-weight:700;color:#fbbf24;border-bottom:1px solid #1e293b;font-size:10.5pt;}
+.hr-sub-group{padding:12px 16px 6px;color:#94a3b8;font-weight:700;font-size:9.5pt;text-transform:uppercase;letter-spacing:.04em;}
+.hr-sub-nav{display:block;padding:10px 16px;color:#cbd5e1;text-decoration:none;font-size:9.5pt;border-left:3px solid transparent;}
+.hr-sub-nav:hover{background:#1e293b;color:#fff;}
+.hr-sub-nav.hr-active{background:#0e9f6e;color:#fff;font-weight:700;border-left-color:#34d399;}
+.hr-sub-nav.hr-back{margin-top:14px;border-top:1px solid #1e293b;color:#94a3b8;}
+.hr-body{flex:1;padding:22px;min-width:0;}
+.panel{scroll-margin-top:70px;}
+.panel-anchor{display:none;}
 .card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:20px;margin-bottom:20px;}
 .toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
 .btn{padding:8px 16px;border:none;border-radius:6px;cursor:pointer;font-size:10pt;text-decoration:none;display:inline-block;white-space:nowrap;}
@@ -51,7 +57,11 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
 .alert-warning{background:#fff3cd;color:#856404;border:1px solid #ffc107;}
 </style>
 
-<div class="wrap">
+<div class="hr-layout">
+{% include "results/hr_includes/sub_sidebar.html" with active="dashboard" %}
+
+<div class="hr-body">
+<div class="wrap" style="max-width:none;margin:0;padding:0 0 40px;">
 
 <div class="hdr">
   <div>
@@ -72,14 +82,8 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
   <div class="kpi purple"><div class="n">KES {{ payroll_this_month|floatformat:0 }}</div><div class="l">Payroll This Month</div></div>
 </div>
 
-<div class="tab-nav">
-  <button class="tab-btn active" onclick="showTab('contracts',this)">📄 Contracts</button>
-  <button class="tab-btn" onclick="showTab('leaves',this)">🏖️ Leave Requests</button>
-  <button class="tab-btn" onclick="showTab('payroll',this)">💰 Payroll</button>
-</div>
-
 <!-- TAB: Contracts -->
-<div id="tab-contracts" class="tab-panel active">
+<div id="tab-contracts" class="panel">
 <div class="card">
   <div class="toolbar">
     <strong style="color:#1a3a4a;">Staff Contracts</strong>
@@ -114,7 +118,7 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
 </div>
 
 <!-- TAB: Leave Requests -->
-<div id="tab-leaves" class="tab-panel">
+<div id="tab-leaves" class="panel">
 <div class="card">
   <div class="toolbar">
     <strong style="color:#1a3a4a;">Leave Requests</strong>
@@ -161,7 +165,7 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
 </div>
 
 <!-- TAB: Payroll -->
-<div id="tab-payroll" class="tab-panel">
+<div id="tab-payroll" class="panel">
 <div class="card">
   <div class="toolbar">
     <strong style="color:#1a3a4a;">Payroll Records</strong>
@@ -201,7 +205,162 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
 </div>
 </div>
 
+<!-- SECTION: Salary Advances -->
+<div id="advances" class="panel" style="margin-top:20px;">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#1a3a4a;">💸 Salary Advances</strong>
+  </div>
+  <form method="post" action="{% url 'salary_advance_add' %}" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px;">
+    {% csrf_token %}
+    <div>
+      <label style="display:block;font-size:8.5pt;color:#555;font-weight:600;margin-bottom:3px;">Staff</label>
+      <select name="staff_id" required style="padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;">
+        <option value="">— Select staff —</option>
+        {% for s in staff_records %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label style="display:block;font-size:8.5pt;color:#555;font-weight:600;margin-bottom:3px;">Amount (KES)</label>
+      <input name="amount" type="number" step="0.01" min="1" required style="padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;width:150px;">
+    </div>
+    <div>
+      <label style="display:block;font-size:8.5pt;color:#555;font-weight:600;margin-bottom:3px;">Installments</label>
+      <input name="installments" type="number" min="1" value="1" style="padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;width:90px;">
+    </div>
+    <div style="flex:1;min-width:180px;">
+      <label style="display:block;font-size:8.5pt;color:#555;font-weight:600;margin-bottom:3px;">Reason</label>
+      <input name="reason" placeholder="Optional" style="padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;width:100%;">
+    </div>
+    <button type="submit" class="btn btn-success">+ Record Advance</button>
+  </form>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Staff</th><th>Amount</th><th>Installments</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for adv in advances %}
+    <tr>
+      <td style="text-align:left;font-weight:600;">{{ adv.user.get_full_name|default:adv.user.username }}</td>
+      <td>KES {{ adv.amount|floatformat:0 }}</td>
+      <td>{{ adv.installments }}</td>
+      <td style="text-align:left;">{{ adv.reason|truncatechars:50|default:"—" }}</td>
+      <td>
+        {% if adv.status == "pending" %}<span class="badge b-pending">Pending</span>
+        {% elif adv.status == "approved" %}<span class="badge b-approved">Approved</span>
+        {% elif adv.status == "repaid" %}<span class="badge b-paid">Repaid</span>
+        {% else %}<span class="badge b-rejected">Rejected</span>{% endif %}
+      </td>
+      <td>
+        {% if adv.status == "pending" %}
+        <form method="post" action="{% url 'salary_advance_decide' adv.id %}" style="display:inline;">{% csrf_token %}
+          <input type="hidden" name="decision" value="approved"><button class="btn btn-success btn-sm">✔</button>
+        </form>
+        <form method="post" action="{% url 'salary_advance_decide' adv.id %}" style="display:inline;">{% csrf_token %}
+          <input type="hidden" name="decision" value="rejected"><button class="btn btn-danger btn-sm">✖</button>
+        </form>
+        {% elif adv.status == "approved" %}
+        <form method="post" action="{% url 'salary_advance_decide' adv.id %}" style="display:inline;">{% csrf_token %}
+          <input type="hidden" name="decision" value="repaid"><button class="btn btn-info btn-sm">Mark Repaid</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6" style="padding:26px;color:#888;">No salary advances recorded.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+
+<!-- SECTION: Departments -->
+<div id="departments" class="panel" style="margin-top:20px;">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#1a3a4a;">🏢 Departments</strong>
+  </div>
+  <form method="post" action="{% url 'department_add' %}" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px;">
+    {% csrf_token %}
+    <div>
+      <label style="display:block;font-size:8.5pt;color:#555;font-weight:600;margin-bottom:3px;">Department Name</label>
+      <input name="name" required placeholder="e.g. Science" style="padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;">
+    </div>
+    <div>
+      <label style="display:block;font-size:8.5pt;color:#555;font-weight:600;margin-bottom:3px;">Head of Department</label>
+      <select name="head_id" style="padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;">
+        <option value="">— Optional —</option>
+        {% for u in staff_user_choices %}<option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+      </select>
+    </div>
+    <div style="flex:1;min-width:160px;">
+      <label style="display:block;font-size:8.5pt;color:#555;font-weight:600;margin-bottom:3px;">Description</label>
+      <input name="description" placeholder="Optional" style="padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;width:100%;">
+    </div>
+    <button type="submit" class="btn btn-success">+ Add Department</button>
+  </form>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Department</th><th>Head</th><th>Description</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for dep in departments %}
+    <tr>
+      <td style="text-align:left;font-weight:600;">{{ dep.name }}</td>
+      <td style="text-align:left;">{{ dep.head.get_full_name|default:dep.head.username|default:"—" }}</td>
+      <td style="text-align:left;">{{ dep.description|truncatechars:60|default:"—" }}</td>
+      <td>{% if dep.is_active %}<span class="badge b-active">Active</span>{% else %}<span class="badge" style="background:#eee;color:#666;">Off</span>{% endif %}</td>
+      <td>
+        <form method="post" action="{% url 'department_delete' dep.id %}" style="display:inline;" onsubmit="return confirm('Delete department &quot;{{ dep.name|escapejs }}&quot;?');">
+          {% csrf_token %}<button class="btn btn-danger btn-sm">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="5" style="padding:26px;color:#888;">No departments yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+
+<!-- SECTION: Biometric Attendance -->
+<div id="biometric" class="panel" style="margin-top:20px;">
+<div class="card">
+  <div class="toolbar">
+    <strong style="color:#1a3a4a;">🖐 Biometric Attendance</strong>
+  </div>
+  <form method="post" action="{% url 'biometric_import' %}" enctype="multipart/form-data" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:14px;">
+    {% csrf_token %}
+    <div>
+      <label style="display:block;font-size:8.5pt;color:#555;font-weight:600;margin-bottom:3px;">Import CSV (staff_email, direction, scanned_at)</label>
+      <input type="file" name="csv_file" accept=".csv" required style="padding:7px;font-size:10pt;">
+    </div>
+    <button type="submit" class="btn btn-primary">⬆ Import Scans</button>
+  </form>
+  <div class="tbl-wrap">
+  <table>
+    <thead><tr><th>Staff</th><th>Direction</th><th>Scanned At</th><th>Device</th></tr></thead>
+    <tbody>
+    {% for scan in biometric_scans %}
+    <tr>
+      <td style="text-align:left;font-weight:600;">{{ scan.user.get_full_name|default:scan.user.username }}</td>
+      <td>{% if scan.direction == "in" %}<span class="badge b-approved">Check-in</span>{% else %}<span class="badge b-pending">Check-out</span>{% endif %}</td>
+      <td>{{ scan.scanned_at|date:"M d, Y H:i" }}</td>
+      <td>{{ scan.device_id|default:"—" }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="4" style="padding:26px;color:#888;">No biometric scans imported yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+
 <a href="{% url 'school_admin_dashboard' %}" class="btn btn-secondary">← Dashboard</a>
+</div>
+</div>
 </div>
 
 <!-- Add Contract Modal -->
@@ -349,10 +508,10 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
 
 <script>
 function showTab(name,btn){
-  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
-  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
-  document.getElementById('tab-'+name).classList.add('active');
-  btn.classList.add('active');
+  // Anchor-jump panel reveal: all panels stay in the DOM; the requested one
+  // is scrolled into view. Sidebar links target these anchors.
+  const el = document.getElementById('tab-'+name);
+  if (el) el.scrollIntoView({behavior:'smooth'});
 }
 function openModal(id){document.getElementById(id).classList.add('open');}
 function closeModal(id){document.getElementById(id).classList.remove('open');}

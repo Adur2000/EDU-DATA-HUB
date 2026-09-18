@@ -153,7 +153,22 @@
         </a>
     </li>{% endif %}
     {% if sidebar_perms.assets %}<li><a href="{% url 'asset_dashboard' %}">🏷️ Asset Management</a></li>{% endif %}
-    {% if sidebar_perms.hr %}<li><a href="{% url 'hr_dashboard' %}">👥 HR &amp; Payroll</a></li>{% endif %}
+    {% if sidebar_perms.hr %}<li class="has-submenu">
+        <div class="submenu-toggle">
+            <a href="{% url 'payroll_runs' %}">💰 Payroll &amp; HR</a>
+            <button type="button" class="submenu-caret" onclick="toggleSubmenu(this)" aria-label="Toggle Payroll submenu">▾</button>
+        </div>
+        <ul class="submenu">
+            <li><a href="{% url 'payroll_runs' %}">↳ Payroll</a></li>
+            <li><a href="{% url 'payroll_reports' %}">↳ Reports</a></li>
+            <li><a href="{% url 'hr_dashboard' %}#tab-contracts">↳ Contracts</a></li>
+            <li><a href="{% url 'hr_dashboard' %}#tab-leaves">↳ Leave Management</a></li>
+            <li><a href="{% url 'hr_dashboard' %}#advances">↳ Salary Advances</a></li>
+            <li><a href="{% url 'staff_management' %}">↳ Employees</a></li>
+            <li><a href="{% url 'hr_dashboard' %}#departments">↳ Departments</a></li>
+            <li><a href="{% url 'hr_dashboard' %}#biometric">↳ Biometric Attendance</a></li>
+        </ul>
+    </li>{% endif %}
     {% if sidebar_perms.accountant or sidebar_perms.fees or sidebar_perms.accounting %}<li><a href="{% url 'accountant_dashboard' %}">🧾 Accountant Dashboard</a></li>{% endif %}
     {% if sidebar_perms.transport %}<li><a href="{% url 'module_transport:dashboard' %}">🚌 Transport &amp; Fleet</a></li>{% endif %}
     {% if sidebar_perms.accommodation %}<li class="has-submenu">

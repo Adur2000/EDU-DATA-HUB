@@ -85,6 +85,8 @@ def _audit(user, school, action, details, obj):
 
 def _seed_if_empty(school):
     """First visit: give the school starter categories + default rules."""
+    if school is None:
+        return
     if not BehaviorCategory.objects.filter(school=school).exists():
         services.default_categories(school)
     if not EscalationRule.objects.filter(school=school).exists():

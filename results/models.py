@@ -2492,6 +2492,10 @@ class PayrollRecord(models.Model):
     net_salary        = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     is_paid           = models.BooleanField(default=False)
     paid_at           = models.DateTimeField(null=True, blank=True)
+    payroll_run       = models.ForeignKey(
+        "PayrollRun", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="records",
+    )
     notes             = models.TextField(blank=True, null=True)
     created_by        = models.ForeignKey("User", on_delete=models.SET_NULL,
                                           null=True, blank=True,
@@ -2518,6 +2522,128 @@ class PayrollRecord(models.Model):
         )
         self.net_salary = self.gross_salary - self.total_deductions
         self.save()
+
+
+# ═══════════════════════════════════════════════════════════════
+# MODULE 1b — ADVANCED PAYROLL & HR (sidebar interface models)
+# ═══════════════════════════════════════════════════════════════
+
+class PayrollRun(models.Model):
+    """A monthly payroll batch for the school (e.g. "2026 May").
+
+    Generating a run snapshots every active contract into PayrollRecords
+    grouped by this run. Closing a run locks its records from edits.
+    """
+
+    school = models.ForeignKey(
+        "School", on_delete=models.CASCADE, related_name="payroll_runs"
+    )
+    name = models.CharField(max_length=60)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    is_closed = models.BooleanField(default=False)
+    created_by = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="payroll_runs_created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-start_date"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "name"], name="uniq_payroll_run_name_per_school"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.school.name})"
+
+
+class SalaryAdvance(models.Model):
+    """An advance against future salary, repayable in installments."""
+
+    STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("approved", "Approved"),
+        ("rejected", "Rejected"),
+        ("repaid", "Repaid"),
+    ]
+
+    school = models.ForeignKey(
+        "School", on_delete=models.CASCADE, related_name="salary_advances"
+    )
+    user = models.ForeignKey(
+        "User", on_delete=models.CASCADE, related_name="salary_advances"
+    )
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    reason = models.TextField(blank=True)
+    installments = models.PositiveIntegerField(default=1)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="pending")
+    requested_at = models.DateTimeField(auto_now_add=True)
+    decided_by = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="advances_decided",
+    )
+
+    class Meta:
+        ordering = ["-requested_at"]
+
+    def __str__(self):
+        return f"{self.user} advance {self.amount}"
+
+
+class StaffDepartment(models.Model):
+    """Named staff department (replaces free-text department strings)."""
+
+    school = models.ForeignKey(
+        "School", on_delete=models.CASCADE, related_name="staff_departments"
+    )
+    name = models.CharField(max_length=100)
+    head = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="departments_led",
+    )
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "name"], name="uniq_department_per_school"
+            )
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class BiometricScan(models.Model):
+    """One check-in / check-out scan from the biometric device."""
+
+    school = models.ForeignKey(
+        "School", on_delete=models.CASCADE, related_name="biometric_scans"
+    )
+    user = models.ForeignKey(
+        "User", on_delete=models.CASCADE, related_name="biometric_scans"
+    )
+    scanned_at = models.DateTimeField()
+    direction = models.CharField(
+        max_length=8,
+        choices=[("in", "Check-in"), ("out", "Check-out")],
+        default="in",
+    )
+    device_id = models.CharField(max_length=60, blank=True)
+    imported_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-scanned_at"]
+        verbose_name_plural = "biometric scans"
+
+    def __str__(self):
+        return f"{self.user} {self.direction} @ {self.scanned_at:%Y-%m-%d %H:%M}"
 
 
 # ═══════════════════════════════════════════════════════════════

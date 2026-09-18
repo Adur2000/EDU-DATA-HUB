@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  body{background:#f0f2f5;}
+  .hr-layout{display:flex;min-height:calc(100vh - 60px);}
+  .hr-sub-sidebar{width:230px;background:#0f172a;color:#e2e8f0;flex-shrink:0;padding-top:6px;}
+  .hr-sub-brand{padding:14px 16px;font-weight:700;color:#fbbf24;border-bottom:1px solid #1e293b;font-size:10.5pt;}
+  .hr-sub-nav{display:block;padding:10px 16px;color:#cbd5e1;text-decoration:none;font-size:9.5pt;border-left:3px solid transparent;}
+  .hr-sub-nav:hover{background:#1e293b;color:#fff;}
+  .hr-sub-nav.hr-back{margin-top:14px;border-top:1px solid #1e293b;color:#94a3b8;}
+  .hr-main{flex:1;padding:22px;min-width:0;}
+  .card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:24px;max-width:520px;}
+  .form-row{margin-bottom:14px;}
+  .form-row label{display:block;font-size:9pt;color:#475569;font-weight:600;margin-bottom:5px;}
+  .form-row input{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:9.5pt;box-sizing:border-box;}
+  .btn-primary{background:#2563eb;color:#fff;border:none;border-radius:7px;padding:10px 20px;font-weight:600;cursor:pointer;font-size:9.5pt;text-decoration:none;display:inline-block;}
+  .btn-primary:hover{background:#1d4ed8;}
+  .btn-ghost{background:#fff;color:#334155;border:1px solid #cbd5e1;border-radius:7px;padding:10px 16px;font-size:9.5pt;cursor:pointer;text-decoration:none;display:inline-block;}
+</style>
+
+<div class="hr-layout">
+    {% include "results/hr_includes/sub_sidebar.html" with active="payroll" %}
+
+    <main class="hr-main">
+        <div class="card">
+            <h2 style="margin:0 0 18px;font-size:15pt;color:#0f172a;">✏ Edit Payroll Run</h2>
+            <form method="post">
+                {% csrf_token %}
+                <div class="form-row">
+                    <label>Name *</label>
+                    <input type="text" name="name" value="{{ run.name }}" required>
+                </div>
+                <div class="form-row">
+                    <label>Starting Date *</label>
+                    <input type="date" name="start_date" value="{{ run.start_date|date:'Y-m-d' }}" required>
+                </div>
+                <div class="form-row">
+                    <label>Ending Date *</label>
+                    <input type="date" name="end_date" value="{{ run.end_date|date:'Y-m-d' }}" required>
+                </div>
+                <div style="display:flex;gap:10px;">
+                    <button type="submit" class="btn-primary">Save Changes</button>
+                    <a href="{% url 'payroll_runs' %}" class="btn-ghost">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </main>
+</div>
+{% endblock %}

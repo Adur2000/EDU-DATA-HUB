@@ -1,0 +1,27 @@
+{% comment %}
+Shared HR & Payroll sub-sidebar. `active` is set by each page via `with`.
+Structure mirrors the reference: Payroll group (Payroll, Pay Runs,
+Earnings & Deductions, Benefits, Statutory Deductions) then HR group
+(Leave Management, Salary Advances, Employees, Departments,
+Imports/Exports, Biometric Attendance), then Go Back.
+{% endcomment %}
+<aside class="hr-sub-sidebar">
+    <div class="hr-sub-brand">🔄 Payroll</div>
+    <nav>
+        <a href="{% url 'payroll_runs' %}" class="hr-sub-nav {% if active == 'payroll' %}hr-active{% endif %}">↳ Payroll</a>
+        <a href="{% url 'payroll_runs' %}" class="hr-sub-nav {% if active == 'pay_runs' %}hr-active{% endif %}">↳ Pay Runs</a>
+        <a href="{% url 'hr_dashboard' %}#tab-contracts" class="hr-sub-nav {% if active == 'earnings' %}hr-active{% endif %}">↳ Earnings &amp; Deductions</a>
+        <a href="{% url 'hr_dashboard' %}#benefits" class="hr-sub-nav {% if active == 'benefits' %}hr-active{% endif %}">↳ Benefits</a>
+        <a href="{% url 'hr_dashboard' %}#statutory" class="hr-sub-nav {% if active == 'statutory' %}hr-active{% endif %}">↳ Statutory Deductions</a>
+
+        <div class="hr-sub-group">🏢 HR</div>
+        <a href="{% url 'hr_dashboard' %}#tab-leaves" class="hr-sub-nav {% if active == 'leave' %}hr-active{% endif %}">↳ Leave Management</a>
+        <a href="{% url 'hr_dashboard' %}#advances" class="hr-sub-nav {% if active == 'advances' %}hr-active{% endif %}">↳ Salary Advances</a>
+        <a href="{% url 'staff_management' %}" class="hr-sub-nav {% if active == 'employees' %}hr-active{% endif %}">↳ Employees</a>
+        <a href="{% url 'hr_dashboard' %}#departments" class="hr-sub-nav {% if active == 'departments' %}hr-active{% endif %}">↳ Departments</a>
+        <a href="{% url 'data_import' %}" class="hr-sub-nav {% if active == 'imports' %}hr-active{% endif %}">↳ Imports/Exports</a>
+        <a href="{% url 'hr_dashboard' %}#biometric" class="hr-sub-nav {% if active == 'biometric' %}hr-active{% endif %}">↳ Biometric Attendance</a>
+
+        <a href="{% url 'school_admin_dashboard' %}" class="hr-sub-nav hr-back">⇐ Go Back</a>
+    </nav>
+</aside>

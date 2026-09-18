@@ -357,6 +357,20 @@ urlpatterns = [
     path("hr/payroll/<int:pk>/payslip/",         views.payslip_view,         name="payslip_view"),
     path("hr/payroll/<int:pk>/mark-paid/",       views.mark_payroll_paid,    name="mark_payroll_paid"),
 
+    # ── MODULE 1b: ADVANCED PAYROLL (sidebar UI) ─────────────────────────
+    path("hr/payroll-runs/",                     views.payroll_runs,         name="payroll_runs"),
+    path("hr/payroll-runs/add/",                 views.payroll_run_create,   name="payroll_run_create"),
+    path("hr/payroll-runs/<int:pk>/",            views.payroll_run_detail,   name="payroll_run_detail"),
+    path("hr/payroll-runs/<int:pk>/edit/",       views.payroll_run_edit,     name="payroll_run_edit"),
+    path("hr/payroll-runs/<int:pk>/delete/",     views.payroll_run_delete,   name="payroll_run_delete"),
+    path("hr/payroll-runs/<int:pk>/close/",      views.payroll_run_close,    name="payroll_run_close"),
+    path("hr/payroll/reports/",                  views.payroll_reports,      name="payroll_reports"),
+    path("hr/advances/add/",                     views.salary_advance_add,   name="salary_advance_add"),
+    path("hr/advances/<int:pk>/decide/",         views.salary_advance_decide, name="salary_advance_decide"),
+    path("hr/departments/add/",                  views.department_add,       name="department_add"),
+    path("hr/departments/<int:pk>/delete/",      views.department_delete,    name="department_delete"),
+    path("hr/biometric/import/",                 views.biometric_import,     name="biometric_import"),
+
     # ── STAFF MANAGEMENT ──────────────────────────────────────────
     path("staff/",                          views.staff_management, name="staff_management"),
     path("staff/<int:pk>/edit/",            views.edit_staff,       name="edit_staff"),

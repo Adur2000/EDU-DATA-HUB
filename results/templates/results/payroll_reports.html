@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  body{background:#f0f2f5;}
+  .hr-layout{display:flex;min-height:calc(100vh - 60px);}
+  .hr-sub-sidebar{width:230px;background:#0f172a;color:#e2e8f0;flex-shrink:0;padding-top:6px;}
+  .hr-sub-brand{padding:14px 16px;font-weight:700;color:#fbbf24;border-bottom:1px solid #1e293b;font-size:10.5pt;}
+  .hr-sub-nav{display:block;padding:10px 16px;color:#cbd5e1;text-decoration:none;font-size:9.5pt;border-left:3px solid transparent;}
+  .hr-sub-nav:hover{background:#1e293b;color:#fff;}
+  .hr-sub-nav.hr-back{margin-top:14px;border-top:1px solid #1e293b;color:#94a3b8;}
+  .hr-main{flex:1;padding:22px;min-width:0;}
+  .hr-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:20px;margin-bottom:16px;}
+  .pay-table{width:100%;border-collapse:collapse;font-size:9.5pt;}
+  .pay-table thead th{background:#f9fafb;color:#374151;text-transform:uppercase;font-size:8.5pt;font-weight:700;text-align:left;padding:11px 14px;border-bottom:1px solid #e5e7eb;}
+  .pay-table td{padding:11px 14px;border-bottom:1px solid #f1f5f9;color:#111827;}
+  .btn-ghost{background:#fff;color:#334155;border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;font-size:9.5pt;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block;}
+  .empty{padding:30px;text-align:center;color:#94a3b8;}
+  h2{margin:0 0 16px;font-size:17pt;color:#0f172a;}
+</style>
+
+<div class="hr-layout">
+    {% include "results/hr_includes/sub_sidebar.html" with active="pay_runs" %}
+
+    <main class="hr-main">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+            <h2 style="margin:0;">📄 Payroll Reports</h2>
+            <a href="{% url 'payroll_runs' %}" class="btn-ghost">← All Payrolls</a>
+        </div>
+
+        <div class="hr-card">
+            {% if rows %}
+            <table class="pay-table">
+                <thead><tr>
+                    <th>Period</th><th>Payslips</th><th>Gross</th><th>Deductions</th><th>Net Pay</th>
+                </tr></thead>
+                <tbody>
+                    {% for r in rows %}
+                    <tr>
+                        <td style="font-weight:600;">{{ r.label }}</td>
+                        <td>{{ r.count }}</td>
+                        <td>KES {{ r.gross|floatformat:0 }}</td>
+                        <td>KES {{ r.deductions|floatformat:0 }}</td>
+                        <td><strong>KES {{ r.net|floatformat:0 }}</strong></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <div class="empty">No payroll data yet — run your first payroll to see reports.</div>
+            {% endif %}
+        </div>
+
+        <div class="hr-card">
+            <h3 style="margin:0 0 12px;color:#0f172a;font-size:12pt;">🗂 Payroll Runs</h3>
+            {% if runs %}
+            <table class="pay-table">
+                <thead><tr><th>Name</th><th>Period</th><th>Status</th></tr></thead>
+                <tbody>
+                    {% for run in runs %}
+                    <tr>
+                        <td style="font-weight:600;">{{ run.name }}</td>
+                        <td>{{ run.start_date|date:"Y-m-d" }} → {{ run.end_date|date:"Y-m-d" }}</td>
+                        <td>{% if run.is_closed %}<span style="color:#b91c1c;font-weight:700;">Closed</span>{% else %}<span style="color:#475569;">Open</span>{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <div class="empty">No runs.</div>
+            {% endif %}
+        </div>
+    </main>
+</div>
+{% endblock %}

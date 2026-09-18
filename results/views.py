@@ -36,7 +36,14 @@ from .models import (
     FeeItem,
     Invoice,
     SchoolBillingConfig,
-    SubscriptionPlan)
+    SubscriptionPlan,
+    BiometricScan,
+    PayrollRecord,
+    PayrollRun,
+    SalaryAdvance,
+    StaffDepartment,
+    StaffRecord,
+    resolve_staff_user)
 from collections import Counter
 import io
 from .forms import ElectionForm
@@ -11101,7 +11108,8 @@ def hr_dashboard(request):
 
     # Teachers are staff automatically: keep the registry in sync so the
     # contract / leave / payroll dropdowns list every staff member.
-    sync_teachers_to_staff(school)
+    if school is not None:
+        sync_teachers_to_staff(school)
 
     staff_records = StaffRecord.objects.filter(
         school=school
@@ -11116,6 +11124,13 @@ def hr_dashboard(request):
 
     months = [(i, cal.month_name[i]) for i in range(1, 13)]
 
+    from .models import (
+        BiometricScan,
+        PayrollRun,
+        SalaryAdvance,
+        StaffDepartment,
+    )
+
     return render(request, "results/hr_dashboard.html", {
         "contracts":          contracts,
         "leave_requests":     leave_requests,
@@ -11128,6 +11143,13 @@ def hr_dashboard(request):
         "staff_users":        staff_users,
         "months":             months,
         "current_year":       now.year,
+        # Advanced sidebar additions
+        "payroll_runs":       PayrollRun.objects.filter(school=school),
+        "advances":           SalaryAdvance.objects.filter(school=school).select_related("user"),
+        "departments":        StaffDepartment.objects.filter(school=school).select_related("head"),
+        "biometric_scans":    BiometricScan.objects.filter(school=school).select_related("user")[:50],
+        "staff_user_choices": staff_users,
+        "payroll_run_form_open": request.GET.get("new_run") == "1",
     })
 
 
@@ -11215,6 +11237,318 @@ def reject_leave(request, pk):
     lr.save()
     messages.warning(request, f"Leave for {lr.user.get_full_name()} rejected.")
     return redirect("hr_dashboard")
+
+
+@login_required
+@require_perm("can_manage_hr")
+def payroll_runs(request):
+    """Payroll Management home: payroll run batches (advanced sidebar UI)."""
+    import calendar as cal
+    school = get_school(request.user)
+    runs = PayrollRun.objects.filter(school=school).prefetch_related(
+        "records__user"
+    )
+    month = timezone.now().month
+    return render(request, "results/payroll_runs.html", {
+        "payrolls": runs,
+        "payrolls_count": runs.count(),
+        "months": [(i, cal.month_name[i]) for i in range(1, 13)],
+        "current_year": timezone.now().year,
+    })
+
+
+@login_required
+@require_perm("can_manage_hr")
+def payroll_run_create(request):
+    """Create a payroll run and snapshot every active contract into it."""
+    from django.db import transaction
+    if request.method != "POST":
+        return redirect("payroll_runs")
+    school = get_school(request.user)
+    try:
+        start = dt.date.fromisoformat(request.POST.get("start_date"))
+        end = dt.date.fromisoformat(request.POST.get("end_date"))
+    except (TypeError, ValueError):
+        messages.error(request, "Valid start and end dates are required.")
+        return redirect("payroll_runs")
+    if end < start:
+        messages.error(request, "End date cannot be before the start date.")
+        return redirect("payroll_runs")
+    month = start.month
+    year = start.year
+    name = request.POST.get("name", "").strip() or f"{year} {calendar_month_name(month)}"
+    if PayrollRun.objects.filter(school=school, name=name).exists():
+        messages.error(request, f'A payroll run named "{name}" already exists.')
+        return redirect("payroll_runs")
+
+    with transaction.atomic():
+        run = PayrollRun.objects.create(
+            school=school, name=name, start_date=start, end_date=end,
+            created_by=request.user,
+        )
+        staff_records = StaffRecord.objects.filter(school=school)
+        created = 0
+        for staff in staff_records:
+            user = resolve_staff_user(staff)
+            contract = Contract.objects.filter(
+                user=user, school=school, is_active=True
+            ).first()
+            basic = contract.basic_salary if contract else Decimal("0")
+            record, was_created = PayrollRecord.objects.get_or_create(
+                user=user, school=school, month=month, year=year,
+                defaults={
+                    "basic_salary": basic,
+                    "payroll_run": run,
+                    "created_by": request.user,
+                },
+            )
+            if not was_created and record.payroll_run_id is None:
+                record.payroll_run = run
+                record.save(update_fields=["payroll_run"])
+            created += 1
+    messages.success(
+        request,
+        f"Payroll run \"{name}\" created with {created} staff record(s).",
+    )
+    return redirect("payroll_runs")
+
+
+def calendar_month_name(month):
+    import calendar
+    return calendar.month_name[month]
+
+
+@login_required
+@require_perm("can_manage_hr")
+def payroll_run_detail(request, pk):
+    school = get_school(request.user)
+    run = get_object_or_404(PayrollRun, pk=pk, school=school)
+    records = run.records.select_related("user").order_by("user__first_name")
+    totals = records.aggregate(
+        gross=Sum("gross_salary"), net=Sum("net_salary"),
+        deductions=Sum("total_deductions"),
+    )
+    return render(request, "results/payroll_run_detail.html", {
+        "run": run, "records": records,
+        "records_gross_total": totals["gross"] or Decimal("0"),
+        "records_net_total": totals["net"] or Decimal("0"),
+        "records_deductions_total": totals["deductions"] or Decimal("0"),
+    })
+
+
+@login_required
+@require_perm("can_manage_hr")
+def payroll_run_edit(request, pk):
+    school = get_school(request.user)
+    run = get_object_or_404(PayrollRun, pk=pk, school=school)
+    if request.method == "POST":
+        if run.is_closed:
+            messages.error(request, "This payroll run is closed and cannot be edited.")
+            return redirect("payroll_runs")
+        name = request.POST.get("name", "").strip()
+        try:
+            start = dt.date.fromisoformat(request.POST.get("start_date"))
+            end = dt.date.fromisoformat(request.POST.get("end_date"))
+        except (TypeError, ValueError):
+            messages.error(request, "Valid dates are required.")
+            return redirect("payroll_run_edit", pk)
+        if end < start:
+            messages.error(request, "End date cannot be before the start date.")
+            return redirect("payroll_run_edit", pk)
+        if name and PayrollRun.objects.filter(school=school, name=name).exclude(pk=run.pk).exists():
+            messages.error(request, f'A payroll run named "{name}" already exists.')
+            return redirect("payroll_run_edit", pk)
+        run.name = name or run.name
+        run.start_date = start
+        run.end_date = end
+        run.save()
+        messages.success(request, "Payroll run updated.")
+        return redirect("payroll_runs")
+    return render(request, "results/payroll_run_edit.html", {"run": run})
+
+
+@login_required
+@require_perm("can_manage_hr")
+def payroll_run_delete(request, pk):
+    school = get_school(request.user)
+    run = get_object_or_404(PayrollRun, pk=pk, school=school)
+    if request.method == "POST":
+        if run.is_closed:
+            messages.error(request, "This payroll run is closed and cannot be deleted.")
+        else:
+            name = run.name
+            run.delete()
+            messages.success(request, f'Payroll run "{name}" deleted.')
+    return redirect("payroll_runs")
+
+
+@login_required
+@require_perm("can_manage_hr")
+def payroll_run_close(request, pk):
+    school = get_school(request.user)
+    run = get_object_or_404(PayrollRun, pk=pk, school=school)
+    if request.method == "POST":
+        run.is_closed = not run.is_closed
+        run.save(update_fields=["is_closed"])
+        messages.success(
+            request,
+            f'Payroll run "{run.name}" {"closed" if run.is_closed else "re-opened"}.',
+        )
+    return redirect("payroll_runs")
+
+
+@login_required
+@require_perm("can_manage_hr")
+def salary_advance_add(request):
+    if request.method != "POST":
+        return redirect("hr_dashboard")
+    school = get_school(request.user)
+    staff_id = request.POST.get("staff_id")
+    staff = get_object_or_404(StaffRecord, pk=staff_id, school=school)
+    user = resolve_staff_user(staff)
+    try:
+        amount = Decimal(str(request.POST.get("amount", "0") or "0"))
+    except Exception:
+        amount = Decimal("0")
+    if amount <= 0:
+        messages.error(request, "Advance amount must be greater than zero.")
+        return redirect("hr_dashboard")
+    SalaryAdvance.objects.create(
+        school=school, user=user, amount=amount,
+        reason=request.POST.get("reason", "").strip(),
+        installments=max(int(request.POST.get("installments", 1) or 1), 1),
+    )
+    messages.success(request, "Salary advance recorded.")
+    return redirect("hr_dashboard")
+
+
+@login_required
+@require_perm("can_manage_hr")
+def salary_advance_decide(request, pk):
+    if request.method != "POST":
+        return redirect("hr_dashboard")
+    school = get_school(request.user)
+    adv = get_object_or_404(SalaryAdvance, pk=pk, school=school)
+    decision = request.POST.get("decision")
+    if decision in ("approved", "rejected"):
+        adv.status = decision
+        adv.decided_by = request.user
+        adv.save(update_fields=["status", "decided_by"])
+        messages.success(request, f"Advance {decision}.")
+    elif decision == "repaid" and adv.status == "approved":
+        adv.status = "repaid"
+        adv.save(update_fields=["status"])
+        messages.success(request, "Advance marked repaid.")
+    return redirect("hr_dashboard")
+
+
+@login_required
+@require_perm("can_manage_hr")
+def department_add(request):
+    if request.method != "POST":
+        return redirect("hr_dashboard")
+    school = get_school(request.user)
+    name = request.POST.get("name", "").strip()
+    if not name:
+        messages.error(request, "Department name is required.")
+        return redirect("hr_dashboard")
+    if StaffDepartment.objects.filter(school=school, name=name).exists():
+        messages.error(request, f'Department "{name}" already exists.')
+        return redirect("hr_dashboard")
+    head_id = request.POST.get("head_id")
+    StaffDepartment.objects.create(
+        school=school, name=name,
+        head=User.objects.filter(pk=head_id).first() if head_id else None,
+        description=request.POST.get("description", "").strip(),
+    )
+    messages.success(request, f'Department "{name}" created.')
+    return redirect("hr_dashboard")
+
+
+@login_required
+@require_perm("can_manage_hr")
+def department_delete(request, pk):
+    school = get_school(request.user)
+    dep = get_object_or_404(StaffDepartment, pk=pk, school=school)
+    if request.method == "POST":
+        dep.delete()
+        messages.success(request, "Department deleted.")
+    return redirect("hr_dashboard")
+
+
+@login_required
+@require_perm("can_manage_hr")
+def biometric_import(request):
+    """Import a CSV of biometric scans (staff_email,direction,scanned_at)."""
+    if request.method != "POST":
+        return redirect("hr_dashboard")
+    school = get_school(request.user)
+    import csv as _csv
+    import io as _io
+    upload = request.FILES.get("csv_file")
+    if not upload:
+        messages.error(request, "Choose a CSV file to import.")
+        return redirect("hr_dashboard")
+    created = skipped = 0
+    try:
+        reader = _csv.DictReader(_io.TextIOWrapper(upload.file, encoding="utf-8"))
+        for row in reader:
+            email = (row.get("staff_email") or "").strip().lower()
+            when_raw = (row.get("scanned_at") or "").strip()
+            direction = (row.get("direction") or "in").strip().lower()
+            if direction not in ("in", "out"):
+                direction = "in"
+            try:
+                when = timezone.datetime.fromisoformat(when_raw)
+            except (TypeError, ValueError):
+                skipped += 1
+                continue
+            user = User.objects.filter(email__iexact=email).first()
+            if user is None:
+                skipped += 1
+                continue
+            BiometricScan.objects.create(
+                school=school, user=user, scanned_at=when,
+                direction=direction, device_id=(row.get("device_id") or "").strip(),
+            )
+            created += 1
+    except Exception:
+        messages.error(request, "Could not read that CSV file.")
+        return redirect("hr_dashboard")
+    messages.success(
+        request, f"Imported {created} scan(s); skipped {skipped} row(s)."
+    )
+    return redirect("hr_dashboard")
+
+
+@login_required
+@require_perm("can_manage_hr")
+def payroll_reports(request):
+    """Payroll summary report across runs and months."""
+    import calendar as cal
+    school = get_school(request.user)
+    records = PayrollRecord.objects.filter(school=school).select_related("user")
+    by_month = {}
+    for pr in records:
+        key = (pr.year, pr.month)
+        agg = by_month.setdefault(
+            key, {"gross": Decimal("0"), "deductions": Decimal("0"), "net": Decimal("0"), "count": 0}
+        )
+        agg["gross"] += pr.gross_salary
+        agg["deductions"] += pr.total_deductions
+        agg["net"] += pr.net_salary
+        agg["count"] += 1
+    rows = [
+        {
+            "label": f"{cal.month_name[m]} {y}",
+            **agg,
+        }
+        for (y, m), agg in sorted(by_month.items(), reverse=True)
+    ]
+    return render(request, "results/payroll_reports.html", {
+        "rows": rows,
+        "runs": PayrollRun.objects.filter(school=school),
+    })
 
 
 @login_required

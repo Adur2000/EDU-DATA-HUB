@@ -171,20 +171,23 @@
     </div>
 </div>
 
+{{ chart_labels|json_script:"chart-labels" }}
+{{ chart_merits|json_script:"chart-merits" }}
+{{ chart_demerits|json_script:"chart-demerits" }}
+{{ radar_labels|json_script:"radar-labels" }}
+{{ radar_points|json_script:"radar-points" }}
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
-  window.disciplineChartLabels = {{ chart_labels|json_script:"chart-labels" }};
   (function () {
     const labels = JSON.parse(document.getElementById("chart-labels").textContent);
-    const merits = {{ chart_merits|json_script:"chart-merits" | safe }};
-    const demerits = {{ chart_demerits|json_script:"chart-demerits" | safe }};
-    const radarLabels = {{ radar_labels|json_script:"radar-labels" | safe }};
-    const radarPoints = {{ radar_points|json_script:"radar-points" | safe }};
+    const radarLabels = JSON.parse(document.getElementById("radar-labels").textContent);
+    const radarPoints = JSON.parse(document.getElementById("radar-points").textContent);
 
     new Chart(document.getElementById("barChart"), {
       type: "bar",
       data: {
-        labels: JSON.parse(document.getElementById("chart-merits").dataset ? labels : labels),
+        labels: labels,
         datasets: [
           { label: "Merits", data: JSON.parse(document.getElementById("chart-merits").textContent),
             backgroundColor: "#22c55e" },

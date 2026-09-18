@@ -6,7 +6,8 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from .models import (School, SchoolClass, Stream, Teacher, Student, Term, Exam,
+from .models import (PayrollRecord, PayrollRun, SalaryAdvance, StaffDepartment,
+                     School, SchoolClass, Stream, Teacher, Student, Term, Exam,
                      Subject, Result, Attendance)
 
 User = get_user_model()
@@ -1110,7 +1111,7 @@ class SidebarPermissionsTests(TestCase):
         body = page.content.decode()
         self.assertIn("Transport &amp; Fleet", body)
         self.assertIn("Sports &amp; Clubs", body)
-        self.assertIn("HR &amp; Payroll", body)
+        self.assertIn("Payroll &amp; HR", body)
 
     def test_sidebar_perms_map_reflects_grants(self):
         from results.views import _sidebar_perms
@@ -2986,3 +2987,214 @@ class StudentPhotoTests(TestCase):
         self.assertEqual(resp.status_code, 302)
         student.refresh_from_db()
         self.assertTrue(student.photo)
+
+
+class PayrollRunsTests(TestCase):
+    """Advanced Payroll & HR sidebar interface: payroll run CRUD, close
+    protection, snapshotting, and access rules."""
+
+    def setUp(self):
+        from results.models import Contract, SchoolSubscription, StaffRecord
+        from datetime import timedelta
+        self.school = School.objects.create(name="Payroll Academy", code="PA")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "paid",
+                      "end_date": date.today() + timedelta(days=30)},
+        )
+        self.admin = User.objects.create_user(
+            username="pr_admin", email="pr@s.test", password="x", role="admin"
+        )
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+
+        self.staff = StaffRecord.objects.create(
+            school=self.school, name="Payee One", email="payee@pa.test",
+            phone="254700000002",
+        )
+        self.payee_user = User.objects.create_user(
+            username="payee", email="payee@pa.test", password="x"
+        )
+        self.staff.user = self.payee_user
+        self.staff.save()
+        Contract.objects.create(
+            user=self.payee_user, school=self.school, contract_type="permanent",
+            start_date=date.today(), basic_salary=50000,
+        )
+
+    def test_runs_page_requires_login(self):
+        self.client.logout()
+        resp = self.client.get(reverse("payroll_runs"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("/login/", resp.url)
+
+    def test_create_run_with_auto_name_and_snapshot(self):
+        resp = self.client.post(reverse("payroll_run_create"), {
+            "name": "",
+            "start_date": "2026-10-01",
+            "end_date": "2026-10-31",
+        })
+        self.assertEqual(resp.status_code, 302)
+        from results.models import PayrollRun
+        run = PayrollRun.objects.get(school=self.school)
+        self.assertEqual(run.name, "2026 October")
+        self.assertFalse(run.is_closed)
+        # Active contract snapshotted at its basic salary
+        record = PayrollRecord.objects.filter(
+            school=self.school, month=10, year=2026
+        ).first()
+        self.assertIsNotNone(record)
+        self.assertEqual(record.basic_salary, 50000)
+        self.assertEqual(record.payroll_run, run)
+
+    def test_duplicate_run_name_rejected(self):
+        from results.models import PayrollRun
+        PayrollRun.objects.create(
+            school=self.school, name="2026 October",
+            start_date=date(2026, 10, 1), end_date=date(2026, 10, 31),
+        )
+        resp = self.client.post(reverse("payroll_run_create"), {
+            "name": "2026 October",
+            "start_date": "2026-10-01",
+            "end_date": "2026-10-31",
+        }, follow=True)
+        self.assertEqual(
+            PayrollRun.objects.filter(school=self.school).count(), 1
+        )
+        messages_list = list(resp.context["messages"])
+        self.assertTrue(any("already exists" in str(m) for m in messages_list))
+
+    def test_end_before_start_rejected(self):
+        resp = self.client.post(reverse("payroll_run_create"), {
+            "name": "Backwards",
+            "start_date": "2026-10-31",
+            "end_date": "2026-10-01",
+        }, follow=True)
+        self.assertFalse(
+            PayrollRun.objects.filter(school=self.school).exists()
+        )
+
+    def test_close_blocks_edit_and_delete_then_reopen_allows(self):
+        from results.models import PayrollRun
+        run = PayrollRun.objects.create(
+            school=self.school, name="2026 May",
+            start_date=date(2026, 5, 1), end_date=date(2026, 5, 31),
+        )
+        self.client.post(reverse("payroll_run_close", args=[run.pk]))
+        run.refresh_from_db()
+        self.assertTrue(run.is_closed)
+        # Delete blocked while closed
+        self.client.post(reverse("payroll_run_delete", args=[run.pk]))
+        self.assertTrue(PayrollRun.objects.filter(pk=run.pk).exists())
+        # Edit blocked while closed
+        resp = self.client.post(reverse("payroll_run_edit", args=[run.pk]), {
+            "name": "Hacked", "start_date": "2026-05-01", "end_date": "2026-05-31",
+        })
+        run.refresh_from_db()
+        self.assertEqual(run.name, "2026 May")
+        # Reopen -> delete works
+        self.client.post(reverse("payroll_run_close", args=[run.pk]))
+        self.client.post(reverse("payroll_run_delete", args=[run.pk]))
+        self.assertFalse(PayrollRun.objects.filter(pk=run.pk).exists())
+
+    def test_runs_table_renders_columns_and_actions(self):
+        from results.models import PayrollRun
+        PayrollRun.objects.create(
+            school=self.school, name="2018 May",
+            start_date=date(2018, 5, 1), end_date=date(2018, 5, 31),
+        )
+        resp = self.client.get(reverse("payroll_runs"))
+        body = resp.content.decode()
+        self.assertIn("2018 May", body)
+        for header in ["Name", "Starting Date", "Ending Date", "Closed", "Actions"]:
+            self.assertIn(header, body)
+        self.assertIn("btn-view", body)
+        self.assertIn("btn-edit", body)
+        self.assertIn("btn-del", body)
+        # Count badge shows the number of runs
+        self.assertIn('count-badge', body)
+
+    def test_tenant_isolation_other_school_run_hidden(self):
+        from results.models import PayrollRun, School as S
+        other = S.objects.create(name="Other Academy", code="OA")
+        PayrollRun.objects.create(
+            school=other, name="Secret Run",
+            start_date=date(2026, 1, 1), end_date=date(2026, 1, 31),
+        )
+        resp = self.client.get(reverse("payroll_runs"))
+        self.assertNotContains(resp, "Secret Run")
+        # Direct URL also 404s
+        run = PayrollRun.objects.get(name="Secret Run")
+        resp = self.client.get(reverse("payroll_run_detail", args=[run.pk]))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_salary_advance_workflow(self):
+        resp = self.client.post(reverse("salary_advance_add"), {
+            "staff_id": self.staff.id, "amount": "10000",
+            "installments": "2", "reason": "School fees",
+        })
+        self.assertEqual(resp.status_code, 302)
+        from results.models import SalaryAdvance
+        adv = SalaryAdvance.objects.get(school=self.school)
+        self.assertEqual(adv.status, "pending")
+        self.client.post(reverse("salary_advance_decide", args=[adv.pk]),
+                         {"decision": "approved"})
+        adv.refresh_from_db()
+        self.assertEqual(adv.status, "approved")
+        self.assertEqual(adv.decided_by, self.admin)
+        self.client.post(reverse("salary_advance_decide", args=[adv.pk]),
+                         {"decision": "repaid"})
+        adv.refresh_from_db()
+        self.assertEqual(adv.status, "repaid")
+
+    def test_zero_amount_advance_rejected(self):
+        self.client.post(reverse("salary_advance_add"), {
+            "staff_id": self.staff.id, "amount": "0", "installments": "1",
+        })
+        self.assertFalse(
+            SalaryAdvance.objects.filter(school=self.school).exists()
+        )
+
+    def test_department_crud(self):
+        resp = self.client.post(reverse("department_add"), {
+            "name": "Science", "head_id": "", "description": "Lab crew",
+        })
+        self.assertEqual(resp.status_code, 302)
+        dep = StaffDepartment.objects.get(school=self.school, name="Science")
+        self.assertEqual(dep.description, "Lab crew")
+        # Duplicate rejected
+        self.client.post(reverse("department_add"), {"name": "Science"})
+        self.assertEqual(
+            StaffDepartment.objects.filter(school=self.school).count(), 1
+        )
+        self.client.post(reverse("department_delete", args=[dep.pk]))
+        self.assertFalse(
+            StaffDepartment.objects.filter(pk=dep.pk).exists()
+        )
+
+    def test_biometric_csv_import(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from results.models import BiometricScan
+        csv_content = (
+            "staff_email,direction,scanned_at,device_id\n"
+            f"{self.payee_user.email},in,2026-09-18T07:55:00,BIO-1\n"
+            f"{self.payee_user.email},out,2026-09-18T17:02:00,BIO-1\n"
+            "unknown@x.test,in,2026-09-18T08:00:00,BIO-1\n"
+        ).encode()
+        upload = SimpleUploadedFile("scans.csv", csv_content, content_type="text/csv")
+        self.client.post(reverse("biometric_import"), {"csv_file": upload})
+        self.assertEqual(
+            BiometricScan.objects.filter(school=self.school).count(), 2
+        )
+        scan = BiometricScan.objects.filter(direction="in").first()
+        self.assertEqual(scan.device_id, "BIO-1")
+
+    def test_hr_dashboard_renders_new_sections(self):
+        resp = self.client.get(reverse("hr_dashboard"))
+        body = resp.content.decode()
+        self.assertNotIn("tab-nav", body)  # old top tabs removed
+        self.assertIn('id="advances"', body)
+        self.assertIn('id="departments"', body)
+        self.assertIn('id="biometric"', body)
+        self.assertIn("hr-sub-sidebar", body)
