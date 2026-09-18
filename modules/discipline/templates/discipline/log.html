@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% load custom_tags %}
+{% block content %}
+<style>
+  body{background:#f0f2f5;}
+  .disc-layout{display:flex;min-height:calc(100vh - 60px);}
+  .disc-sidebar{width:230px;background:#0f172a;color:#e2e8f0;flex-shrink:0;padding-top:6px;}
+  .disc-sidebar-brand{padding:14px 16px;font-weight:700;color:#fbbf24;border-bottom:1px solid #1e293b;font-size:10.5pt;}
+  .disc-nav{display:block;padding:10px 16px;color:#cbd5e1;text-decoration:none;font-size:9.5pt;border-left:3px solid transparent;}
+  .disc-nav:hover{background:#1e293b;color:#fff;}
+  .disc-nav.disc-active{background:#b45309;color:#fff;font-weight:700;border-left-color:#fbbf24;}
+  .disc-nav.disc-back{margin-top:14px;border-top:1px solid #1e293b;color:#94a3b8;}
+  .disc-main{flex:1;padding:22px;min-width:0;}
+  .disc-card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:20px;margin-bottom:18px;}
+  .disc-hdr h2{margin:0 0 16px;font-size:17pt;color:#0f172a;}
+  .btn-amber{background:#b45309;color:#fff;border:none;border-radius:7px;padding:9px 16px;font-weight:600;cursor:pointer;font-size:9.5pt;text-decoration:none;display:inline-block;}
+  .btn-amber:hover{background:#92400e;color:#fff;}
+  .btn-ghost{background:#fff;color:#334155;border:1px solid #cbd5e1;border-radius:7px;padding:8px 13px;font-size:9.5pt;cursor:pointer;text-decoration:none;display:inline-block;}
+  .btn-xs{padding:4px 10px;font-size:8.5pt;border-radius:6px;text-decoration:none;display:inline-block;border:none;cursor:pointer;}
+  .btn-view{background:#e0f2fe;color:#0369a1;} .btn-ok{background:#dcfce7;color:#166534;}
+  .btn-no{background:#fee2e2;color:#b91c1c;} .btn-warn{background:#fef3c7;color:#92400e;}
+  .disc-input{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:9.5pt;}
+  .disc-table{width:100%;border-collapse:collapse;font-size:9.5pt;}
+  .disc-table th{background:#f1f5f9;color:#334155;text-align:left;padding:10px 12px;border-bottom:2px solid #e2e8f0;white-space:nowrap;}
+  .disc-table td{padding:9px 12px;border-bottom:1px solid #e2e8f0;color:#1e293b;}
+  .disc-table tr:hover td{background:#f8fafc;}
+  tr.row-merit td{background:#f0fdf4;} tr.row-demerit td{background:#fef2f2;}
+  tr.row-merit:hover td,tr.row-demerit:hover td{background:#f8fafc;}
+  .pill{padding:3px 10px;border-radius:999px;font-size:8.5pt;font-weight:700;white-space:nowrap;}
+  .pill-merit{background:#dcfce7;color:#166534;} .pill-demerit{background:#fee2e2;color:#b91c1c;}
+  .pill-pending{background:#fef9c3;color:#854d0e;} .pill-approved{background:#dcfce7;color:#166534;}
+  .pill-rejected{background:#fee2e2;color:#b91c1c;} .pill-appeal{background:#e0e7ff;color:#3730a3;}
+  .empty{padding:26px;text-align:center;color:#94a3b8;}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:14px;}
+</style>
+
+<div class="disc-layout">
+    {% include "discipline/includes/sub_sidebar.html" with active="log" %}
+
+    <main class="disc-main">
+        <div class="disc-card">
+            <div class="disc-hdr"><h2>📋 Merit &amp; Demerit Log</h2></div>
+
+            <form method="get" class="filters">
+                <select name="status" class="disc-input" style="width:150px;">
+                    <option value="">All statuses</option>
+                    <option value="Pending" {% if status_filter == "Pending" %}selected{% endif %}>Pending</option>
+                    <option value="Approved" {% if status_filter == "Approved" %}selected{% endif %}>Approved</option>
+                    <option value="Rejected" {% if status_filter == "Rejected" %}selected{% endif %}>Rejected</option>
+                    <option value="Under Appeal" {% if status_filter == "Under Appeal" %}selected{% endif %}>Under Appeal</option>
+                </select>
+                <select name="type" class="disc-input" style="width:130px;">
+                    <option value="">All types</option>
+                    <option value="merit" {% if type_filter == "merit" %}selected{% endif %}>Merits</option>
+                    <option value="demerit" {% if type_filter == "demerit" %}selected{% endif %}>Demerits</option>
+                </select>
+                <input type="text" name="student" value="{{ student_query }}" placeholder="Search adm. #" class="disc-input" style="width:160px;">
+                <button type="submit" class="btn-ghost">Filter</button>
+                <a href="{% url 'module_discipline:record_behavior' %}" class="btn-amber">✏️ Record Behavior</a>
+            </form>
+
+            {% if records %}
+            <div style="overflow-x:auto;">
+            <table class="disc-table">
+                <thead><tr>
+                    <th>Student</th><th>Category</th><th>Points</th><th>Description</th>
+                    <th>Location</th><th>By</th><th>When</th><th>Status</th><th>Actions</th>
+                </tr></thead>
+                <tbody>
+                    {% for r in records %}
+                    <tr class="{% if r.is_merit %}row-merit{% else %}row-demerit{% endif %}">
+                        <td>{{ r.student.name }} <small style="color:#94a3b8;">({{ r.student.student_id }})</small></td>
+                        <td>{{ r.category.name }}</td>
+                        <td><span class="pill {% if r.is_merit %}pill-merit{% else %}pill-demerit{% endif %}">{{ r.points|sign }}</span></td>
+                        <td>{{ r.description|truncatechars:50 }}</td>
+                        <td>{{ r.location|default:"—" }}</td>
+                        <td>{{ r.recorded_by.get_full_name|default:r.recorded_by.username|default:"—" }}</td>
+                        <td>{{ r.timestamp|date:"M d, H:i" }}</td>
+                        <td>
+                            <span class="pill {% if r.status == 'Approved' %}pill-approved{% elif r.status == 'Pending' %}pill-pending{% elif r.status == 'Rejected' %}pill-rejected{% else %}pill-appeal{% endif %}">{{ r.status }}</span>
+                        </td>
+                        <td style="white-space:nowrap;">
+                            <a href="{% url 'module_discipline:record_detail' r.id %}" class="btn-xs btn-view">View</a>
+                            {% if is_admin and r.status == "Pending" %}
+                            <form method="post" action="{% url 'module_discipline:approve_record' r.id %}" style="display:inline;">
+                                {% csrf_token %}<button class="btn-xs btn-ok" type="submit">✓</button>
+                            </form>
+                            <form method="post" action="{% url 'module_discipline:reject_record' r.id %}" style="display:inline;">
+                                {% csrf_token %}<button class="btn-xs btn-no" type="submit">✗</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            </div>
+            {% else %}
+            <div class="empty">No records match the current filters.</div>
+            {% endif %}
+        </div>
+    </main>
+</div>
+{% endblock %}

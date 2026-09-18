@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  body{background:#f0f2f5;}
+  .disc-layout{display:flex;min-height:calc(100vh - 60px);}
+  .disc-sidebar{width:230px;background:#0f172a;color:#e2e8f0;flex-shrink:0;padding-top:6px;}
+  .disc-sidebar-brand{padding:14px 16px;font-weight:700;color:#fbbf24;border-bottom:1px solid #1e293b;font-size:10.5pt;}
+  .disc-nav{display:block;padding:10px 16px;color:#cbd5e1;text-decoration:none;font-size:9.5pt;border-left:3px solid transparent;}
+  .disc-nav:hover{background:#1e293b;color:#fff;}
+  .disc-nav.disc-active{background:#b45309;color:#fff;font-weight:700;border-left-color:#fbbf24;}
+  .disc-nav.disc-back{margin-top:14px;border-top:1px solid #1e293b;color:#94a3b8;}
+  .disc-main{flex:1;padding:22px;min-width:0;}
+  .disc-card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:20px;margin-bottom:18px;}
+  .disc-hdr h2{margin:0 0 16px;font-size:17pt;color:#0f172a;}
+  .disc-input{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:9.5pt;}
+  .disc-label{display:block;font-size:9pt;color:#475569;font-weight:600;margin:10px 0 4px;}
+  .btn-amber{background:#b45309;color:#fff;border:none;border-radius:7px;padding:9px 16px;font-weight:600;cursor:pointer;font-size:9.5pt;text-decoration:none;display:inline-block;}
+  .btn-amber:hover{background:#92400e;color:#fff;}
+  .disc-table{width:100%;border-collapse:collapse;font-size:9.5pt;}
+  .disc-table th{background:#f1f5f9;color:#334155;text-align:left;padding:10px 12px;border-bottom:2px solid #e2e8f0;white-space:nowrap;}
+  .disc-table td{padding:9px 12px;border-bottom:1px solid #e2e8f0;color:#1e293b;}
+  .disc-table tr:hover td{background:#f8fafc;}
+  .pill{padding:3px 10px;border-radius:999px;font-size:8.5pt;font-weight:700;white-space:nowrap;}
+  .pill-active{background:#dcfce7;color:#166534;} .pill-muted{background:#e2e8f0;color:#475569;} .pill-rejected{background:#fee2e2;color:#b91c1c;}
+  .empty{padding:26px;text-align:center;color:#94a3b8;}
+  details.add-rec{margin-bottom:14px;}
+  details.add-rec summary{cursor:pointer;font-weight:700;color:#b45309;margin-bottom:10px;}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  @media(max-width:800px){.form-grid{grid-template-columns:1fr;}}
+</style>
+
+<div class="disc-layout">
+    {% include "discipline/includes/sub_sidebar.html" with active="probation" %}
+
+    <main class="disc-main">
+        <div class="disc-hdr"><h2>🚫 Probation</h2></div>
+
+        <div class="disc-card">
+            <details class="add-rec" {% if not records %}open{% endif %}>
+                <summary>+ New Probation Record</summary>
+                <form method="post" action="{% url 'module_discipline:probation_add' %}">
+                    {% csrf_token %}
+                    <div class="form-grid">
+                        <div>
+                            <label class="disc-label" for="{{ form.student.id_for_label }}">Student</label>
+                            {{ form.student }}{{ form.student.errors }}
+                        </div>
+                        <div>
+                            <label class="disc-label" for="{{ form.status.id_for_label }}">Status</label>
+                            {{ form.status }}
+                        </div>
+                        <div>
+                            <label class="disc-label" for="{{ form.start_date.id_for_label }}">Start</label>
+                            {{ form.start_date }}{{ form.start_date.errors }}
+                        </div>
+                        <div>
+                            <label class="disc-label" for="{{ form.end_date.id_for_label }}">End</label>
+                            {{ form.end_date }}{{ form.end_date.errors }}
+                        </div>
+                    </div>
+                    <label class="disc-label" for="{{ form.reason.id_for_label }}">Reason</label>
+                    {{ form.reason }}{{ form.reason.errors }}
+                    <label class="disc-label" for="{{ form.improvement_notes.id_for_label }}">Improvement notes</label>
+                    {{ form.improvement_notes }}
+                    <div style="margin-top:14px;">
+                        <button type="submit" class="btn-amber">Create Record</button>
+                    </div>
+                </form>
+            </details>
+        </div>
+
+        {% if records %}
+        <div class="disc-card">
+            <div style="overflow-x:auto;">
+            <table class="disc-table">
+                <thead><tr>
+                    <th>Student</th><th>Reason</th><th>Start</th><th>End</th><th>Status</th><th>Actions</th>
+                </tr></thead>
+                <tbody>
+                    {% for rec in records %}
+                    <tr>
+                        <td>{{ rec.student.name }} <small style="color:#94a3b8;">({{ rec.student.student_id }})</small></td>
+                        <td>{{ rec.reason|truncatechars:70 }}</td>
+                        <td>{{ rec.start_date|date:"M d, Y" }}</td>
+                        <td>{{ rec.end_date|date:"M d, Y" }}</td>
+                        <td>
+                            <span class="pill {% if rec.status == 'Active' %}pill-active{% elif rec.status == 'Completed' %}pill-muted{% else %}pill-rejected{% endif %}">{{ rec.status }}</span>
+                        </td>
+                        <td>
+                            <details style="display:inline-block;">
+                                <summary class="btn-xs" style="list-style:none;cursor:pointer;background:#e0f2fe;color:#0369a1;display:inline-block;">Update</summary>
+                                <div style="position:absolute;background:#fff;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:12px;z-index:20;min-width:260px;">
+                                    <form method="post" action="{% url 'module_discipline:probation_update' rec.id %}" style="margin-bottom:8px;">
+                                        {% csrf_token %}
+                                        <select name="status" class="disc-input" style="margin-bottom:6px;">
+                                            <option value="Active" {% if rec.status == 'Active' %}selected{% endif %}>Active</option>
+                                            <option value="Completed" {% if rec.status == 'Completed' %}selected{% endif %}>Completed</option>
+                                            <option value="Failed" {% if rec.status == 'Failed' %}selected{% endif %}>Failed</option>
+                                        </select>
+                                        <input type="text" name="improvement_notes" placeholder="Add improvement note" class="disc-input" style="margin-bottom:6px;">
+                                        <button type="submit" class="btn-xs" style="background:#e0e7ff;color:#3730a3;">Save</button>
+                                    </form>
+                                </div>
+                            </details>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+
+        <div class="disc-card">
+            <h3 style="margin:0 0 12px;color:#0f172a;font-size:12pt;">🗒 Improvement Notes</h3>
+            {% for rec in records %}
+                {% if rec.improvement_notes %}
+                <div style="border-bottom:1px solid #f1f5f9;padding:10px 0;">
+                    <b style="color:#0f172a;">{{ rec.student.name }}</b> <span style="color:#94a3b8;font-size:8.5pt;">— {{ rec.status }}</span>
+                    <div style="white-space:pre-line;color:#334155;font-size:9pt;margin-top:4px;">{{ rec.improvement_notes }}</div>
+                </div>
+                {% endif %}
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="disc-card"><div class="empty">No probation records — create the first one above.</div></div>
+        {% endif %}
+    </main>
+</div>
+{% endblock %}

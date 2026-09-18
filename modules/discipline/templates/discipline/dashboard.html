@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% load custom_tags %}
+{% block content %}
+<style>
+  body{background:#f0f2f5;}
+  .disc-layout{display:flex;min-height:calc(100vh - 60px);}
+  .disc-sidebar{width:230px;background:#0f172a;color:#e2e8f0;flex-shrink:0;padding-top:6px;}
+  .disc-sidebar-brand{padding:14px 16px;font-weight:700;color:#fbbf24;border-bottom:1px solid #1e293b;font-size:10.5pt;}
+  .disc-nav{display:block;padding:10px 16px;color:#cbd5e1;text-decoration:none;font-size:9.5pt;border-left:3px solid transparent;}
+  .disc-nav:hover{background:#1e293b;color:#fff;}
+  .disc-nav.disc-active{background:#b45309;color:#fff;font-weight:700;border-left-color:#fbbf24;}
+  .disc-nav.disc-back{margin-top:14px;border-top:1px solid #1e293b;color:#94a3b8;}
+  .disc-main{flex:1;padding:22px;min-width:0;}
+  .disc-card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:20px;margin-bottom:18px;}
+  .disc-hdr{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;}
+  .disc-hdr h2{margin:0;font-size:17pt;color:#0f172a;}
+  .btn-amber{background:#b45309;color:#fff;border:none;border-radius:7px;padding:9px 16px;font-weight:600;cursor:pointer;font-size:9.5pt;text-decoration:none;display:inline-block;}
+  .btn-amber:hover{background:#92400e;color:#fff;}
+  .btn-ghost{background:#fff;color:#334155;border:1px solid #cbd5e1;border-radius:7px;padding:9px 14px;font-size:9.5pt;cursor:pointer;text-decoration:none;display:inline-block;}
+  .btn-xs{padding:4px 10px;font-size:8.5pt;border-radius:6px;text-decoration:none;display:inline-block;border:none;cursor:pointer;}
+  .stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px;}
+  .stat{background:#fff;border-radius:10px;padding:16px 18px;box-shadow:0 2px 8px rgba(0,0,0,.07);border-left:5px solid;}
+  .stat.green{border-color:#22c55e;} .stat.red{border-color:#ef4444;}
+  .stat.orange{border-color:#f59e0b;} .stat.blue{border-color:#3b82f6;}
+  .stat .n{font-size:21pt;font-weight:800;color:#0f172a;} .stat .l{font-size:9pt;color:#64748b;text-transform:uppercase;}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+  @media(max-width:1000px){.grid-2{grid-template-columns:1fr;}}
+  .disc-table{width:100%;border-collapse:collapse;font-size:9.5pt;}
+  .disc-table th{background:#f1f5f9;color:#334155;text-align:left;padding:10px 12px;border-bottom:2px solid #e2e8f0;white-space:nowrap;}
+  .disc-table td{padding:9px 12px;border-bottom:1px solid #e2e8f0;color:#1e293b;}
+  .disc-table tr:hover td{background:#f8fafc;}
+  tr.row-merit td{background:#f0fdf4;} tr.row-demerit td{background:#fef2f2;}
+  tr.row-merit:hover td,tr.row-demerit:hover td{background:#f8fafc;}
+  .pill{padding:3px 10px;border-radius:999px;font-size:8.5pt;font-weight:700;white-space:nowrap;}
+  .pill-merit{background:#dcfce7;color:#166534;} .pill-demerit{background:#fee2e2;color:#b91c1c;}
+  .pill-pending{background:#fef9c3;color:#854d0e;} .pill-approved{background:#dcfce7;color:#166534;}
+  .pill-rejected{background:#fee2e2;color:#b91c1c;} .pill-appeal{background:#e0e7ff;color:#3730a3;}
+  .pill-active{background:#dcfce7;color:#166534;} .pill-muted{background:#e2e8f0;color:#475569;}
+  .empty{padding:26px;text-align:center;color:#94a3b8;}
+  .disc-modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:flex-start;justify-content:center;z-index:1050;padding:40px 16px;}
+  .disc-modal.open{display:flex;}
+  .disc-modal-box{background:#fff;border-radius:12px;max-width:480px;width:100%;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.3);}
+  .disc-input{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:9.5pt;}
+  .disc-label{display:block;font-size:9pt;color:#475569;font-weight:600;margin:10px 0 4px;}
+  .chart-box{position:relative;height:300px;}
+  .top-student{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#fef3c7,#fde68a);border-radius:10px;padding:14px 18px;}
+</style>
+
+<div class="disc-layout">
+    {% include "discipline/includes/sub_sidebar.html" with active="dashboard" %}
+
+    <main class="disc-main">
+        <div class="disc-hdr">
+            <h2>⚖️ Discipline &amp; Behavior — Overview</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn-amber" onclick="document.getElementById('quickModal').classList.add('open')">⚡ Quick Record</button>
+                <a href="{% url 'module_discipline:record_behavior' %}" class="btn-ghost">✏️ Full Form</a>
+            </div>
+        </div>
+
+        {% if pending_count %}
+        <div class="disc-card" style="border-left:5px solid #f59e0b;padding:14px 18px;">
+            ⏳ <b>{{ pending_count }}</b> record{{ pending_count|pluralize }} awaiting admin approval —
+            <a href="{% url 'module_discipline:log' %}?status=Pending">review now</a>
+        </div>
+        {% endif %}
+
+        <div class="stat-row">
+            <div class="stat green"><div class="n">{{ merits_today }}</div><div class="l">Merits Today</div></div>
+            <div class="stat red"><div class="n">{{ demerits_today }}</div><div class="l">Demerits Today</div></div>
+            <div class="stat orange"><div class="n">{{ on_probation }}</div><div class="l">On Probation</div></div>
+            <div class="stat blue"><div class="n">{{ active_interventions }}</div><div class="l">Active Interventions</div></div>
+        </div>
+
+        <div class="grid-2">
+            <div class="disc-card">
+                <h3 style="margin:0 0 12px;color:#0f172a;font-size:12pt;">📊 Merits vs Demerits — last 4 weeks</h3>
+                <div class="chart-box"><canvas id="barChart"></canvas></div>
+            </div>
+            <div class="disc-card">
+                <h3 style="margin:0 0 12px;color:#0f172a;font-size:12pt;">🕸 Behavior trends by category</h3>
+                <div class="chart-box"><canvas id="radarChart"></canvas></div>
+            </div>
+        </div>
+
+        <div class="disc-card">
+            <h3 style="margin:0 0 12px;color:#0f172a;font-size:12pt;">🌟 Student of the Week</h3>
+            {% if top_student %}
+            <div class="top-student">
+                <span style="font-size:26pt;">🏆</span>
+                <div>
+                    <div style="font-weight:800;color:#78350f;font-size:13pt;">{{ top_student.student__name }}</div>
+                    <div style="color:#92400e;font-size:9.5pt;">+{{ top_student.total }} merit points this week</div>
+                </div>
+            </div>
+            {% else %}
+            <div class="empty">No merits recorded in the last 7 days.</div>
+            {% endif %}
+        </div>
+
+        <div class="disc-card">
+            <h3 style="margin:0 0 12px;color:#0f172a;font-size:12pt;">🕒 Recent Activity</h3>
+            {% if recent %}
+            <div style="overflow-x:auto;">
+            <table class="disc-table">
+                <thead><tr><th>Student</th><th>Category</th><th>Points</th><th>Note</th><th>By</th><th>When</th><th>Status</th></tr></thead>
+                <tbody>
+                    {% for r in recent %}
+                    <tr class="{% if r.is_merit %}row-merit{% else %}row-demerit{% endif %}">
+                        <td><a href="{% url 'module_discipline:record_detail' r.id %}" style="color:#1d4ed8;">{{ r.student.name }}</a></td>
+                        <td>{{ r.category.name }}</td>
+                        <td><span class="pill {% if r.is_merit %}pill-merit{% else %}pill-demerit{% endif %}">{{ r.points|sign }}</span></td>
+                        <td>{{ r.description|truncatechars:60 }}</td>
+                        <td>{{ r.recorded_by.get_full_name|default:r.recorded_by.username|default:"—" }}</td>
+                        <td>{{ r.timestamp|date:"M d, H:i" }}</td>
+                        <td>
+                            <span class="pill {% if r.status == 'Approved' %}pill-approved{% elif r.status == 'Pending' %}pill-pending{% elif r.status == 'Rejected' %}pill-rejected{% else %}pill-appeal{% endif %}">{{ r.status }}</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            </div>
+            {% else %}
+            <div class="empty">No behavior records yet — use Quick Record to log the first one.</div>
+            {% endif %}
+        </div>
+
+        {% if escalations %}
+        <div class="disc-card" style="border-left:5px solid #ef4444;">
+            <h3 style="margin:0 0 12px;color:#0f172a;font-size:12pt;">🚨 Escalations Triggered</h3>
+            <div style="overflow-x:auto;">
+            <table class="disc-table">
+                <thead><tr><th>Student</th><th>Action</th><th>Threshold</th><th>Points at trigger</th><th>When</th><th>Status</th></tr></thead>
+                <tbody>
+                    {% for e in escalations %}
+                    <tr>
+                        <td>{{ e.student.name }}</td><td>{{ e.action }}</td>
+                        <td>{{ e.threshold_points|sign }}</td><td>{{ e.total_points|sign }}</td>
+                        <td>{{ e.created_at|date:"M d, H:i" }}</td>
+                        <td>{% if e.completed %}<span class="pill pill-approved">Done</span>{% else %}<span class="pill pill-pending">…</span>{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+        {% endif %}
+    </main>
+</div>
+
+<!-- Quick Record modal -->
+<div class="disc-modal" id="quickModal">
+    <div class="disc-modal-box">
+        <h3 style="margin:0 0 12px;color:#0f172a;font-size:13pt;">⚡ Quick Behavior Record</h3>
+        <form method="post" action="{% url 'module_discipline:quick_record' %}">
+            {% csrf_token %}
+            <label class="disc-label" for="{{ quick_form.student.id_for_label }}">Student</label>
+            {{ quick_form.student }}
+            <label class="disc-label" for="{{ quick_form.category.id_for_label }}">Category</label>
+            {{ quick_form.category }}
+            <label class="disc-label" for="{{ quick_form.points.id_for_label }}">Points (blank = category default)</label>
+            {{ quick_form.points }}
+            <label class="disc-label" for="{{ quick_form.description.id_for_label }}">Short note</label>
+            {{ quick_form.description }}
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+                <button type="button" class="btn-ghost" onclick="document.getElementById('quickModal').classList.remove('open')">Cancel</button>
+                <button type="submit" class="btn-amber">Save Record</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  window.disciplineChartLabels = {{ chart_labels|json_script:"chart-labels" }};
+  (function () {
+    const labels = JSON.parse(document.getElementById("chart-labels").textContent);
+    const merits = {{ chart_merits|json_script:"chart-merits" | safe }};
+    const demerits = {{ chart_demerits|json_script:"chart-demerits" | safe }};
+    const radarLabels = {{ radar_labels|json_script:"radar-labels" | safe }};
+    const radarPoints = {{ radar_points|json_script:"radar-points" | safe }};
+
+    new Chart(document.getElementById("barChart"), {
+      type: "bar",
+      data: {
+        labels: JSON.parse(document.getElementById("chart-merits").dataset ? labels : labels),
+        datasets: [
+          { label: "Merits", data: JSON.parse(document.getElementById("chart-merits").textContent),
+            backgroundColor: "#22c55e" },
+          { label: "Demerits", data: JSON.parse(document.getElementById("chart-demerits").textContent),
+            backgroundColor: "#ef4444" },
+        ],
+      },
+      options: { responsive: true, maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },
+    });
+
+    new Chart(document.getElementById("radarChart"), {
+      type: "radar",
+      data: {
+        labels: JSON.parse(document.getElementById("radar-labels").textContent),
+        datasets: [{ label: "Points", data: JSON.parse(document.getElementById("radar-points").textContent),
+          backgroundColor: "rgba(59,130,246,.2)", borderColor: "#3b82f6",
+          pointBackgroundColor: "#3b82f6" }],
+      },
+      options: { responsive: true, maintainAspectRatio: false,
+        scales: { r: { ticks: { precision: 0 } } } },
+    });
+  })();
+</script>
+{% endblock %}

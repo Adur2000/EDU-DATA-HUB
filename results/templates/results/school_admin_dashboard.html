@@ -169,6 +169,21 @@
             <li><a href="{% url 'module_accommodation:bedtype_list' %}">↳ Bed Types</a></li>
         </ul>
     </li>{% endif %}
+    {% if sidebar_perms.discipline %}<li class="has-submenu">
+        <div class="submenu-toggle">
+            <a href="{% url 'module_discipline:dashboard' %}">⚖️ Discipline &amp; Behavior</a>
+            <button type="button" class="submenu-caret" onclick="toggleSubmenu(this)" aria-label="Toggle Discipline submenu">▾</button>
+        </div>
+        <ul class="submenu">
+            <li><a href="{% url 'module_discipline:dashboard' %}">↳ Overview</a></li>
+            <li><a href="{% url 'module_discipline:log' %}">↳ Merit &amp; Demerit Log</a></li>
+            <li><a href="{% url 'module_discipline:record_behavior' %}">↳ Record Behavior</a></li>
+            <li><a href="{% url 'module_discipline:progressive' %}">↳ Progressive Discipline</a></li>
+            <li><a href="{% url 'module_discipline:interventions' %}">↳ Interventions</a></li>
+            <li><a href="{% url 'module_discipline:reports' %}">↳ Behavior Reports</a></li>
+            <li><a href="{% url 'module_discipline:probation' %}">↳ Probation</a></li>
+        </ul>
+    </li>{% endif %}
     {% if sidebar_perms.health %}<li><a href="{% url 'module_health:dashboard' %}">🏥 Health &amp; Medical</a></li>{% endif %}
     {% if sidebar_perms.communication %}<li><a href="{% url 'module_communication:dashboard' %}">💬 Communication &amp; Alerts</a></li>{% endif %}
     <li><a href="{% url 'module_boardroom:meetings' %}">🎥 Boardroom &amp; Meetings</a></li>
@@ -1892,6 +1907,8 @@ new Chart(document.getElementById('attendanceChart'), {
                     <th>Comm.</th>
                     <th>ERP</th>
                     <th>Sports</th>
+                    <th>Accomm.</th>
+                    <th>Discipline</th>
                     <th>Approvals</th>
                     <th>Curriculum</th>
                     <th>Manage Curriculum</th>
@@ -1944,6 +1961,7 @@ new Chart(document.getElementById('attendanceChart'), {
                     <td><input type="checkbox" name="erp_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_erp %}checked{% endif %}></td>
                     <td><input type="checkbox" name="sports_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_sports %}checked{% endif %}></td>
                     <td><input type="checkbox" name="accommodation_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_accommodation %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="discipline_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_discipline %}checked{% endif %}></td>
                     <td><input type="checkbox" name="approvals_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_approvals %}checked{% endif %}></td>
                     <td><input type="checkbox" name="curriculum_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_curriculum %}checked{% endif %}></td>
                     <td><input type="checkbox" name="curriculum_manage_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_curriculum %}checked{% endif %}></td>

@@ -1016,6 +1016,7 @@ class TeacherPermission(models.Model):
     can_access_curriculum = models.BooleanField(default=False)
     can_manage_curriculum = models.BooleanField(default=False)
     can_access_accommodation = models.BooleanField(default=False)
+    can_access_discipline = models.BooleanField(default=False)
 
     def __str__(self):
         return f"{self.teacher.full_name or self.teacher.id}"
@@ -1418,6 +1419,7 @@ class SchoolFeatureAccess(models.Model):
     approvals = models.BooleanField(default=True)
     curriculum = models.BooleanField(default=True)
     accommodation = models.BooleanField(default=True)
+    discipline = models.BooleanField(default=True)
 
     class Meta:
         verbose_name = "School Feature Access"
@@ -3233,6 +3235,7 @@ class StaffPermission(models.Model):
     can_access_curriculum = models.BooleanField(default=False)
     can_manage_curriculum = models.BooleanField(default=False)
     can_access_accommodation = models.BooleanField(default=False)
+    can_access_discipline = models.BooleanField(default=False)
 
     def __str__(self):
         return f"Permissions for {self.staff.name}"

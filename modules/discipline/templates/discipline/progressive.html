@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% load custom_tags %}
+{% block content %}
+<style>
+  body{background:#f0f2f5;}
+  .disc-layout{display:flex;min-height:calc(100vh - 60px);}
+  .disc-sidebar{width:230px;background:#0f172a;color:#e2e8f0;flex-shrink:0;padding-top:6px;}
+  .disc-sidebar-brand{padding:14px 16px;font-weight:700;color:#fbbf24;border-bottom:1px solid #1e293b;font-size:10.5pt;}
+  .disc-nav{display:block;padding:10px 16px;color:#cbd5e1;text-decoration:none;font-size:9.5pt;border-left:3px solid transparent;}
+  .disc-nav:hover{background:#1e293b;color:#fff;}
+  .disc-nav.disc-active{background:#b45309;color:#fff;font-weight:700;border-left-color:#fbbf24;}
+  .disc-nav.disc-back{margin-top:14px;border-top:1px solid #1e293b;color:#94a3b8;}
+  .disc-main{flex:1;padding:22px;min-width:0;}
+  .disc-card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:20px;margin-bottom:18px;}
+  .disc-hdr h2{margin:0 0 16px;font-size:17pt;color:#0f172a;}
+  .disc-input{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:9.5pt;}
+  .disc-label{display:block;font-size:9pt;color:#475569;font-weight:600;margin:10px 0 4px;}
+  .btn-amber{background:#b45309;color:#fff;border:none;border-radius:7px;padding:9px 16px;font-weight:600;cursor:pointer;font-size:9.5pt;text-decoration:none;display:inline-block;}
+  .btn-amber:hover{background:#92400e;color:#fff;}
+  .btn-ghost{background:#fff;color:#334155;border:1px solid #cbd5e1;border-radius:7px;padding:8px 13px;font-size:9.5pt;cursor:pointer;text-decoration:none;display:inline-block;}
+  .btn-xs{padding:4px 10px;font-size:8.5pt;border-radius:6px;text-decoration:none;display:inline-block;border:none;cursor:pointer;}
+  .btn-no{background:#fee2e2;color:#b91c1c;}
+  .disc-table{width:100%;border-collapse:collapse;font-size:9.5pt;}
+  .disc-table th{background:#f1f5f9;color:#334155;text-align:left;padding:10px 12px;border-bottom:2px solid #e2e8f0;white-space:nowrap;}
+  .disc-table td{padding:9px 12px;border-bottom:1px solid #e2e8f0;color:#1e293b;}
+  .disc-table tr:hover td{background:#f8fafc;}
+  .pill{padding:3px 10px;border-radius:999px;font-size:8.5pt;font-weight:700;white-space:nowrap;}
+  .pill-approved{background:#dcfce7;color:#166534;} .pill-pending{background:#fef9c3;color:#854d0e;}
+  .empty{padding:26px;text-align:center;color:#94a3b8;}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+  @media(max-width:1000px){.grid-2{grid-template-columns:1fr;}}
+  .rule-form{display:grid;grid-template-columns:130px 1fr auto auto auto;gap:10px;align-items:end;}
+  @media(max-width:800px){.rule-form{grid-template-columns:1fr 1fr;}}
+</style>
+
+<div class="disc-layout">
+    {% include "discipline/includes/sub_sidebar.html" with active="progressive" %}
+
+    <main class="disc-main">
+        <div class="disc-hdr"><h2>📈 Progressive Discipline</h2></div>
+
+        <div class="grid-2">
+            <div class="disc-card">
+                <h3 style="margin:0 0 12px;color:#0f172a;font-size:12pt;">⚖️ Escalation Rules</h3>
+                {% if is_admin %}
+                <form method="post" action="{% url 'module_discipline:rule_add' %}" class="rule-form" style="margin-bottom:16px;">
+                    {% csrf_token %}
+                    <div>
+                        <label class="disc-label" for="{{ rule_form.threshold_points.id_for_label }}">Threshold</label>
+                        {{ rule_form.threshold_points }}
+                    </div>
+                    <div>
+                        <label class="disc-label" for="{{ rule_form.action.id_for_label }}">Action</label>
+                        {{ rule_form.action }}
+                    </div>
+                    <div style="display:flex;align-items:center;gap:5px;padding-bottom:9px;">
+                        {{ rule_form.notify_parent }} <label for="{{ rule_form.notify_parent.id_for_label }}" style="font-size:8.5pt;color:#475569;">Notify parent</label>
+                    </div>
+                    <div style="padding-bottom:9px;">
+                        <button type="submit" class="btn-amber">+ Add Rule</button>
+                    </div>
+                </form>
+                {% endif %}
+                {% if rules %}
+                <div style="overflow-x:auto;">
+                <table class="disc-table">
+                    <thead><tr><th>At points</th><th>Action</th><th>Notify</th><th>Status</th>{% if is_admin %}<th></th>{% endif %}</tr></thead>
+                    <tbody>
+                        {% for rule in rules %}
+                        <tr>
+                            <td>{{ rule.threshold_points|sign }}</td>
+                            <td>{{ rule.action }}</td>
+                            <td>{% if rule.notify_parent %}📱 Parent{% endif %} {% if rule.notify_counselor %}🧑‍⚕️ Counselor{% endif %}</td>
+                            <td>{% if rule.is_active %}<span class="pill pill-approved">Active</span>{% else %}<span class="pill pill-pending">Off</span>{% endif %}</td>
+                            {% if is_admin %}
+                            <td>
+                                <form method="post" action="{% url 'module_discipline:rule_delete' rule.id %}">
+                                    {% csrf_token %}<button class="btn-xs btn-no" type="submit">Delete</button>
+                                </form>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+                {% else %}
+                <div class="empty">No escalation rules configured.</div>
+                {% endif %}
+            </div>
+
+            <div class="disc-card">
+                <h3 style="margin:0 0 12px;color:#0f172a;font-size:12pt;">📉 Current Standings (lowest first)</h3>
+                {% if totals %}
+                <div style="overflow-x:auto;">
+                <table class="disc-table">
+                    <thead><tr><th>Student</th><th>Adm. #</th><th>Net points</th></tr></thead>
+                    <tbody>
+                        {% for t in totals %}
+                        <tr>
+                            <td>{{ t.student__name }}</td>
+                            <td>{{ t.student__student_id }}</td>
+                            <td style="{% if t.net < 0 %}color:#b91c1c;font-weight:700;{% else %}color:#166534;{% endif %}">{{ t.net|sign }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                </div>
+                {% else %}
+                <div class="empty">No approved records yet.</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="disc-card">
+            <h3 style="margin:0 0 12px;color:#0f172a;font-size:12pt;">🚨 Escalation History</h3>
+            {% if runs %}
+            <div style="overflow-x:auto;">
+            <table class="disc-table">
+                <thead><tr><th>Student</th><th>Action</th><th>Threshold</th><th>Points at trigger</th><th>When</th><th>Status</th></tr></thead>
+                <tbody>
+                    {% for e in runs %}
+                    <tr>
+                        <td>{{ e.student.name }}</td><td>{{ e.action }}</td>
+                        <td>{{ e.threshold_points|sign }}</td><td>{{ e.total_points|sign }}</td>
+                        <td>{{ e.created_at|date:"M d, Y H:i" }}</td>
+                        <td>{% if e.completed %}<span class="pill pill-approved">Done</span>{% else %}<span class="pill pill-pending">Processing</span>{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            </div>
+            {% else %}
+            <div class="empty">No escalations have been triggered.</div>
+            {% endif %}
+        </div>
+    </main>
+</div>
+{% endblock %}

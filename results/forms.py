@@ -510,7 +510,7 @@ class SchoolFeatureAccessForm(forms.ModelForm):
             "documents", "tuition", "assets", "hr", "fees", "accounting",
             "transport", "health", "communication", "erp", "sports",
             "analytics", "staff", "elections", "approvals", "curriculum",
-            "accommodation",
+            "accommodation", "discipline",
         ]
         
 

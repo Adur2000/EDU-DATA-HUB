@@ -108,6 +108,7 @@ INSTALLED_APPS = [
     'modules.sms.apps.SmsConfig',
     'modules.email.apps.EmailConfig',
     'modules.accommodation.apps.AccommodationConfig',
+    'modules.discipline.apps.DisciplineConfig',
 ]
 
 MIDDLEWARE = [

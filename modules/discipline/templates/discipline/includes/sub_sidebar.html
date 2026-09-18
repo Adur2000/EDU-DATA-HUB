@@ -1,0 +1,14 @@
+{% comment %}Shared discipline sub-sidebar. `active` set by each page.{% endcomment %}
+<aside class="disc-sidebar">
+    <div class="disc-sidebar-brand">⚖️ Discipline</div>
+    <nav>
+        <a href="{% url 'module_discipline:dashboard' %}" class="disc-nav {% if active == 'dashboard' %}disc-active{% endif %}">📊 Overview Dashboard</a>
+        <a href="{% url 'module_discipline:log' %}" class="disc-nav {% if active == 'log' %}disc-active{% endif %}">📋 Merit &amp; Demerit Log</a>
+        <a href="{% url 'module_discipline:record_behavior' %}" class="disc-nav {% if active == 'record' %}disc-active{% endif %}">✏️ Record Behavior</a>
+        <a href="{% url 'module_discipline:progressive' %}" class="disc-nav {% if active == 'progressive' %}disc-active{% endif %}">📈 Progressive Discipline</a>
+        <a href="{% url 'module_discipline:interventions' %}" class="disc-nav {% if active == 'interventions' %}disc-active{% endif %}">🤝 Interventions &amp; Restorative Justice</a>
+        <a href="{% url 'module_discipline:reports' %}" class="disc-nav {% if active == 'reports' %}disc-active{% endif %}">📄 Behavior Reports</a>
+        <a href="{% url 'module_discipline:probation' %}" class="disc-nav {% if active == 'probation' %}disc-active{% endif %}">🚫 Probation</a>
+        <a href="{% url 'school_admin_dashboard' %}" class="disc-nav disc-back">⇐ Go Back</a>
+    </nav>
+</aside>

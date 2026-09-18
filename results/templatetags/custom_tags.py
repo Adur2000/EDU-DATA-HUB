@@ -9,6 +9,12 @@ def get_item(dictionary, key):
         return dictionary.get(key)
     return None
 
+
 @register.filter
-def get_item(dictionary, key):
-    return dictionary.get(key)
+def sign(value):
+    """Format an integer with an explicit sign, e.g. +5 / -3 / 0."""
+    try:
+        value = int(value)
+    except (TypeError, ValueError):
+        return value
+    return f"{value:+d}"

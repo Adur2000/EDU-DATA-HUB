@@ -149,6 +149,7 @@ _PERM_FIELDS = [
     ("sports", "can_access_sports"),
     ("approvals", "can_manage_approvals"),
     ("accommodation", "can_access_accommodation"),
+    ("discipline", "can_access_discipline"),
 ]
 # NOTE: curriculum flags are intentionally NOT in _PERM_FIELDS - they are
 # admin-only grants handled explicitly in bulk_update_teacher_permissions.
@@ -227,6 +228,7 @@ _FEATURE_PERM_KEYS = {
     "erp": ["erp"],
     "sports": ["sports"],
     "accommodation": ["accommodation"],
+    "discipline": ["discipline"],
     "analytics": ["analytics"],
     "staff": ["staff"],
     "elections": ["elections"],

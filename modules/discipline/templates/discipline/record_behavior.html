@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  body{background:#f0f2f5;}
+  .disc-layout{display:flex;min-height:calc(100vh - 60px);}
+  .disc-sidebar{width:230px;background:#0f172a;color:#e2e8f0;flex-shrink:0;padding-top:6px;}
+  .disc-sidebar-brand{padding:14px 16px;font-weight:700;color:#fbbf24;border-bottom:1px solid #1e293b;font-size:10.5pt;}
+  .disc-nav{display:block;padding:10px 16px;color:#cbd5e1;text-decoration:none;font-size:9.5pt;border-left:3px solid transparent;}
+  .disc-nav:hover{background:#1e293b;color:#fff;}
+  .disc-nav.disc-active{background:#b45309;color:#fff;font-weight:700;border-left-color:#fbbf24;}
+  .disc-nav.disc-back{margin-top:14px;border-top:1px solid #1e293b;color:#94a3b8;}
+  .disc-main{flex:1;padding:22px;min-width:0;}
+  .disc-card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:20px;margin-bottom:18px;max-width:760px;}
+  .disc-hdr h2{margin:0 0 16px;font-size:17pt;color:#0f172a;}
+  .disc-input{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:9.5pt;}
+  .disc-label{display:block;font-size:9pt;color:#475569;font-weight:600;margin:12px 0 4px;}
+  .btn-amber{background:#b45309;color:#fff;border:none;border-radius:7px;padding:10px 20px;font-weight:600;cursor:pointer;font-size:9.5pt;text-decoration:none;display:inline-block;}
+  .btn-amber:hover{background:#92400e;}
+  .btn-ghost{background:#fff;color:#334155;border:1px solid #cbd5e1;border-radius:7px;padding:10px 16px;font-size:9.5pt;cursor:pointer;text-decoration:none;display:inline-block;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  @media(max-width:700px){.grid2{grid-template-columns:1fr;}}
+  .badge-merit{background:#dcfce7;color:#166534;padding:4px 12px;border-radius:999px;font-weight:700;}
+  .badge-demerit{background:#fee2e2;color:#b91c1c;padding:4px 12px;border-radius:999px;font-weight:700;}
+</style>
+
+<div class="disc-layout">
+    {% include "discipline/includes/sub_sidebar.html" with active="record" %}
+
+    <main class="disc-main">
+        <div class="disc-card">
+            <div class="disc-hdr"><h2>✏️ Record Behavior</h2></div>
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+
+                <div class="grid2">
+                    <div>
+                        <label class="disc-label" for="{{ form.student.id_for_label }}">Student</label>
+                        {{ form.student }}{{ form.student.errors }}
+                    </div>
+                    <div>
+                        <label class="disc-label" for="{{ form.category.id_for_label }}">Category</label>
+                        {{ form.category }}{{ form.category.errors }}
+                    </div>
+                </div>
+
+                <label class="disc-label" for="{{ form.points.id_for_label }}">Points <small style="color:#94a3b8;">(leave blank to use category default)</small></label>
+                {{ form.points }}{{ form.points.errors }}
+                <div id="catPreview" style="margin-top:6px;font-size:9pt;color:#64748b;">Select a category to see its default points.</div>
+
+                <label class="disc-label" for="{{ form.description.id_for_label }}">Description</label>
+                {{ form.description }}{{ form.description.errors }}
+
+                <div class="grid2">
+                    <div>
+                        <label class="disc-label" for="{{ form.location.id_for_label }}">Location</label>
+                        {{ form.location }}
+                    </div>
+                    <div>
+                        <label class="disc-label" for="{{ form.witness.id_for_label }}">Witness (optional)</label>
+                        {{ form.witness }}
+                    </div>
+                </div>
+
+                <label class="disc-label" for="{{ form.attachments.id_for_label }}">Evidence (photo/document, optional)</label>
+                {{ form.attachments }}
+
+                <div style="margin-top:20px;display:flex;gap:10px;">
+                    <button type="submit" class="btn-amber">💾 Save Record</button>
+                    <a href="{% url 'module_discipline:log' %}" class="btn-ghost">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </main>
+</div>
+
+<script>
+    // Category default points shown live; map is embedded from real data.
+    const categoryPoints = {
+        {% for c in categories %}"{{ c.id }}": {points: {{ c.default_points }}, type: "{{ c.type }}"},{% endfor %}
+    };
+    document.getElementById("{{ form.category.id_for_label }}").addEventListener("change", function () {
+        const info = categoryPoints[this.value];
+        const preview = document.getElementById("catPreview");
+        const pointsField = document.getElementById("{{ form.points.id_for_label }}");
+        if (info) {
+            preview.innerHTML = info.points >= 0
+                ? `<span class="badge-merit">Default: +${info.points} (Merit)</span>`
+                : `<span class="badge-demerit">Default: ${info.points} (Demerit)</span>`;
+            if (!pointsField.value) pointsField.value = info.points;
+        }
+    });
+</script>
+{% endblock %}
