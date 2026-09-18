@@ -2890,3 +2890,99 @@ class ElectionTests(TestCase):
         self.assertIn("All Schools", body)
         body = self.client.get(reverse("create_election")).content.decode()
         self.assertIn('name="school"', body)
+
+
+class StudentPhotoTests(TestCase):
+    """Student photo feature: upload via add/edit forms, render in the
+    students dashboard table, and graceful fallback when absent."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Photo Academy")
+        self.user = User.objects.create_superuser(
+            username="photo_admin", email="p@s.test", password="x"
+        )
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+    def _payload(self, **overrides):
+        data = {
+            "name": "Alice Wanjiru",
+            "gender": "Female",
+            "student_type": "Day Scholar",
+            "date_of_birth": "2010-05-01",
+            "parent_name": "Grace Wanjiru",
+            "parent_phone": "254700111222",
+            "prefect_of_class": "on",
+        }
+        data.update(overrides)
+        return data
+
+    def test_add_student_with_photo_upload(self):
+        from PIL import Image
+        import io
+
+        buf = io.BytesIO()
+        Image.new("RGB", (8, 8), "red").save(buf, format="JPEG")
+        buf.name = "alice.jpg"
+        buf.seek(0)
+
+        resp = self.client.post(
+            reverse("add_student"),
+            {**self._payload(), "photo": buf},
+            format="multipart",
+        )
+        self.assertRedirects(resp, reverse("student_list"))
+        student = Student.objects.get(name="Alice Wanjiru")
+        self.assertTrue(student.photo)
+        self.assertTrue(student.photo.name.startswith("student_photos/"))
+
+    def test_student_list_shows_photo_column(self):
+        resp = self.client.get(reverse("student_list"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "📷 Photo")
+
+    def test_student_list_shows_uploaded_photo(self):
+        from PIL import Image
+        import io
+
+        buf = io.BytesIO()
+        Image.new("RGB", (8, 8), "red").save(buf, format="JPEG")
+        buf.name = "bob.jpg"
+        buf.seek(0)
+        self.client.post(
+            reverse("add_student"),
+            {**self._payload(name="Bob Kimani"), "photo": buf},
+            format="multipart",
+        )
+        student = Student.objects.get(name="Bob Kimani")
+        resp = self.client.get(reverse("student_list"))
+        self.assertContains(resp, student.photo.url)
+
+    def test_student_without_photo_shows_avatar_fallback(self):
+        Student.objects.create(school=self.school, name="No Photo", student_id="STU1")
+        resp = self.client.get(reverse("student_list"))
+        self.assertEqual(resp.status_code, 200)
+        # Avatar placeholder div, not an <img>
+        self.assertContains(resp, "border-radius:50%")
+        self.assertNotContains(resp, "<img src=\"/media/student_photos/")
+
+    def test_edit_student_replace_photo(self):
+        from PIL import Image
+        import io
+
+        student = Student.objects.create(
+            school=self.school, name="Cara Otieno", student_id="STU2"
+        )
+        buf = io.BytesIO()
+        Image.new("RGB", (8, 8), "blue").save(buf, format="JPEG")
+        buf.name = "cara.jpg"
+        buf.seek(0)
+        resp = self.client.post(
+            reverse("edit_student", args=[student.id]),
+            {**self._payload(name="Cara Otieno"), "photo": buf},
+            format="multipart",
+        )
+        self.assertEqual(resp.status_code, 302)
+        student.refresh_from_db()
+        self.assertTrue(student.photo)

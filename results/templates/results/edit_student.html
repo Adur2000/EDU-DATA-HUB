@@ -45,7 +45,7 @@
             ✏️ Edit Student Details
         </h2>
 
-        <form method="post">
+        <form method="post" enctype="multipart/form-data">
             {% csrf_token %}
 
             <!-- ================= BASIC INFO ================= -->
@@ -93,6 +93,24 @@
                     Day Scholar · Boarding · Weekly Boarding — used to pick the
                     correct tuition rate when fee-structure invoices are generated.
                 </small>
+            </div>
+
+            <!-- ================= PHOTO ================= -->
+            <div class="section-title">
+                📸 Student Photo
+            </div>
+
+            <div class="mb-3 d-flex align-items-center gap-3">
+                <img id="photoPreview"
+                     src="{% if student.photo %}{{ student.photo.url }}{% else %}#{% endif %}"
+                     alt="Student photo preview"
+                     style="width:72px; height:72px; border-radius:50%; object-fit:cover;
+                            border:2px solid #ddd; {% if not student.photo %}display:none;{% endif %}">
+                <div class="flex-grow-1">
+                    <label>Upload / Replace Photo</label>
+                    {{ form.photo }}
+                    {{ form.photo.errors }}
+                </div>
             </div>
 
             <!-- ================= PARENT INFO ================= -->
@@ -147,6 +165,18 @@
 
     </div>
 </div>
+
+<script>
+    // Live preview when replacing the student photo.
+    document.getElementById("id_photo").addEventListener("change", function () {
+        const preview = document.getElementById("photoPreview");
+        const file = this.files && this.files[0];
+        if (file) {
+            preview.src = URL.createObjectURL(file);
+            preview.style.display = "inline-block";
+        }
+    });
+</script>
 
 <!-- Back Button -->
 <div style="margin-top:20px; text-align:center;">

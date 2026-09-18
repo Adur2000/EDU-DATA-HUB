@@ -290,6 +290,7 @@ class StudentForm(forms.ModelForm):
             "student_type",  # ✅ Day Scholar / Boarding / Weekly Boarding
             "date_of_birth",
             "student_class",
+            "photo",  # ✅ student portrait (optional)
             "parent_name",
             "parent_phone",
             "prefect_of_class",
@@ -509,6 +510,7 @@ class SchoolFeatureAccessForm(forms.ModelForm):
             "documents", "tuition", "assets", "hr", "fees", "accounting",
             "transport", "health", "communication", "erp", "sports",
             "analytics", "staff", "elections", "approvals", "curriculum",
+            "accommodation",
         ]
         
 

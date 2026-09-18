@@ -222,6 +222,7 @@ td {
             <thead>
                 <tr>
                     <th>#</th>
+                    <th>📷 Photo</th>
                     <th>👤 Name</th>
                     <th>🚻 Gender</th>
                     <th>🎓 Student Type</th>
@@ -242,6 +243,21 @@ td {
 
                     <td class="index">
                         {{ forloop.counter }}
+                    </td>
+
+                    <td class="px-4 py-2">
+                        {% if student.photo %}
+                            <img src="{{ student.photo.url }}" alt="{{ student.name }}"
+                                 style="height:40px;width:40px;border-radius:50%;object-fit:cover;
+                                        border:1px solid #e5e7eb;">
+                        {% else %}
+                            <div style="height:40px;width:40px;border-radius:50%;
+                                        background:#e5e7eb;display:flex;align-items:center;
+                                        justify-content:center;color:#6b7280;
+                                        border:1px solid #e5e7eb;font-size:16px;">
+                                👤
+                            </div>
+                        {% endif %}
                     </td>
 
                     <td>{{ student.name }}</td>
@@ -337,7 +353,7 @@ td {
                 {% empty %}
 
                 <tr>
-                    <td colspan="11"
+                    <td colspan="12"
                         style="text-align:center;padding:25px;color:gray;">
                         No students found
                     </td>

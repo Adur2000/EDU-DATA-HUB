@@ -144,7 +144,7 @@ body{
 
     <h2 class="page-title">➕ Add Student</h2>
 
-    <form method="POST">
+    <form method="POST" enctype="multipart/form-data">
         {% csrf_token %}
 
         <h4 class="section-title">Student Information</h4>
@@ -184,6 +184,18 @@ body{
                 {{ form.date_of_birth.label_tag }}
                 {{ form.date_of_birth }}
                 {{ form.date_of_birth.errors }}
+            </div>
+
+            <!-- Student Photo -->
+            <div class="form-group">
+                {{ form.photo.label_tag }}
+                {{ form.photo }}
+                {{ form.photo.errors }}
+                <img id="photoPreview"
+                     src="#"
+                     alt="Student photo preview"
+                     style="display:none; margin-top:8px; width:72px; height:72px;
+                            border-radius:50%; object-fit:cover; border:2px solid #ddd;">
             </div>
 
         </div>
@@ -228,6 +240,21 @@ body{
         </div>
 
     </form>
+
+    <script>
+        // Live preview of the selected student photo.
+        document.getElementById("id_photo").addEventListener("change", function () {
+            const preview = document.getElementById("photoPreview");
+            const file = this.files && this.files[0];
+            if (file) {
+                preview.src = URL.createObjectURL(file);
+                preview.style.display = "inline-block";
+            } else {
+                preview.style.display = "none";
+                preview.src = "#";
+            }
+        });
+    </script>
 
 </div>
 

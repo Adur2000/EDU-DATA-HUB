@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  body{background:#f0f2f5;}
+  .acc-layout{display:flex;min-height:calc(100vh - 60px);}
+  .acc-sidebar{width:200px;background:#0f172a;color:#e2e8f0;flex-shrink:0;padding-top:6px;}
+  .acc-sidebar-brand{padding:14px 16px;font-weight:700;color:#5eead4;border-bottom:1px solid #1e293b;font-size:10.5pt;}
+  .acc-nav{display:block;padding:10px 16px;color:#cbd5e1;text-decoration:none;font-size:9.5pt;border-left:3px solid transparent;}
+  .acc-nav:hover{background:#1e293b;color:#fff;}
+  .acc-nav.acc-active{background:#0d9488;color:#fff;font-weight:700;border-left-color:#5eead4;}
+  .acc-nav.acc-back{margin-top:14px;border-top:1px solid #1e293b;color:#94a3b8;}
+  .acc-main{flex:1;padding:22px;min-width:0;}
+  .acc-card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:20px;margin-bottom:18px;}
+  .acc-hdr{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;}
+  .acc-hdr h2{margin:0;font-size:17pt;color:#0f172a;}
+  .btn-teal{background:#0d9488;color:#fff;border:none;border-radius:7px;padding:9px 16px;font-weight:600;cursor:pointer;font-size:9.5pt;}
+  .btn-teal:hover{background:#0f766e;}
+  .btn-xs{padding:4px 10px;font-size:8.5pt;border-radius:6px;text-decoration:none;display:inline-block;border:none;cursor:pointer;}
+  .btn-edit{background:#fef3c7;color:#92400e;} .btn-danger{background:#fee2e2;color:#b91c1c;}
+  .acc-input{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:9.5pt;}
+  .acc-label{display:block;font-size:9pt;color:#475569;font-weight:600;margin:8px 0 4px;}
+  .acc-inline{background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:14px;margin-bottom:16px;}
+  .acc-inline .acc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;}
+  .acc-table{width:100%;border-collapse:collapse;font-size:9.5pt;}
+  .acc-table th{background:#f1f5f9;color:#334155;text-align:left;padding:10px 12px;border-bottom:2px solid #e2e8f0;white-space:nowrap;}
+  .acc-table td{padding:10px 12px;border-bottom:1px solid #e2e8f0;color:#1e293b;}
+  .acc-table tr:hover td{background:#f8fafc;}
+  .pill{padding:3px 10px;border-radius:999px;font-size:8.5pt;font-weight:700;}
+  .pill-maint{background:#fef3c7;color:#92400e;} .pill-ok{background:#dcfce7;color:#166534;}
+  .empty{padding:30px;text-align:center;color:#94a3b8;}
+  details.acc-add>summary{list-style:none;cursor:pointer;}
+  details.acc-add>summary::-webkit-details-marker{display:none;}
+  .acc-check{transform:scale(1.2);}
+</style>
+
+<div class="acc-layout">
+    {% include "accommodation/includes/sub_sidebar.html" with active="rooms" %}
+
+    <main class="acc-main">
+        <div class="acc-card">
+            <div class="acc-hdr"><h2>🚪 Rooms</h2></div>
+
+            <details class="acc-add" {% if not rooms %}open{% endif %}>
+                <summary><span class="btn-teal" style="display:inline-block;">+ Add Room</span></summary>
+                <form method="post" action="{% url 'module_accommodation:room_add' %}" class="acc-inline">
+                    {% csrf_token %}
+                    <div class="acc-grid">
+                        <div><label class="acc-label">Dormitory</label>{{ form.dormitory }}{{ form.dormitory.errors }}</div>
+                        <div><label class="acc-label">Room Number</label>{{ form.room_number }}{{ form.room_number.errors }}</div>
+                        <div><label class="acc-label">Capacity</label>{{ form.capacity }}</div>
+                        <div style="display:flex;align-items:center;gap:8px;padding-bottom:6px;">
+                            {{ form.is_under_maintenance }} <span style="font-size:9pt;color:#475569;">Under maintenance</span>
+                        </div>
+                        <div><button type="submit" class="btn-teal" style="width:100%;">Save Room</button></div>
+                    </div>
+                </form>
+            </details>
+
+            {% if rooms %}
+            <div style="overflow-x:auto;">
+            <table class="acc-table">
+                <thead>
+                    <tr><th>Dorm</th><th>Room Number</th><th>Capacity</th><th>Beds (Occupied)</th><th>Status</th><th>Actions</th></tr>
+                </thead>
+                <tbody>
+                    {% for room in rooms %}
+                    <tr>
+                        <td>{{ room.dormitory.name }}</td>
+                        <td>{{ room.room_number }}</td>
+                        <td>{{ room.capacity }}</td>
+                        <td>{{ room.bed_total }} ({{ room.occupied_beds }})</td>
+                        <td>{% if room.is_under_maintenance %}<span class="pill pill-maint">Maintenance</span>{% else %}<span class="pill pill-ok">OK</span>{% endif %}</td>
+                        <td style="white-space:nowrap;">
+                            <details class="acc-add" style="display:inline-block;">
+                                <summary class="btn-xs btn-edit" style="display:inline-block;">Edit</summary>
+                                <form method="post" action="{% url 'module_accommodation:room_edit' room.id %}" class="acc-inline" style="position:absolute;z-index:20;min-width:300px;box-shadow:0 10px 30px rgba(0,0,0,.15);">
+                                    {% csrf_token %}
+                                    <div class="acc-grid" style="grid-template-columns:1fr 1fr;">
+                                        <div><label class="acc-label">Dormitory</label>
+                                            <select class="acc-input" name="dormitory">
+                                                {% for d in dormitories %}
+                                                <option value="{{ d.id }}" {% if room.dormitory_id == d.id %}selected{% endif %}>{{ d.name }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <div><label class="acc-label">Room Number</label><input class="acc-input" name="room_number" value="{{ room.room_number }}"></div>
+                                        <div><label class="acc-label">Capacity</label><input class="acc-input" type="number" name="capacity" value="{{ room.capacity }}"></div>
+                                        <div style="display:flex;align-items:center;gap:8px;">
+                                            <input type="checkbox" class="acc-check" name="is_under_maintenance" {% if room.is_under_maintenance %}checked{% endif %}> <span style="font-size:9pt;">Maintenance</span>
+                                        </div>
+                                        <div><button type="submit" class="btn-teal" style="width:100%;">Update</button></div>
+                                    </div>
+                                </form>
+                            </details>
+                            <form method="post" action="{% url 'module_accommodation:room_delete' room.id %}" style="display:inline;" onsubmit="return confirm('Delete room {{ room.room_number }}? Beds inside it will also be removed.');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-xs btn-danger">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            </div>
+            {% else %}
+            <div class="empty">No rooms yet — add your first one above.</div>
+            {% endif %}
+        </div>
+    </main>
+</div>
+{% endblock %}

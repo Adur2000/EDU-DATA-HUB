@@ -148,6 +148,7 @@ _PERM_FIELDS = [
     ("erp", "can_access_erp"),
     ("sports", "can_access_sports"),
     ("approvals", "can_manage_approvals"),
+    ("accommodation", "can_access_accommodation"),
 ]
 # NOTE: curriculum flags are intentionally NOT in _PERM_FIELDS - they are
 # admin-only grants handled explicitly in bulk_update_teacher_permissions.
@@ -225,6 +226,7 @@ _FEATURE_PERM_KEYS = {
     "communication": ["communication"],
     "erp": ["erp"],
     "sports": ["sports"],
+    "accommodation": ["accommodation"],
     "analytics": ["analytics"],
     "staff": ["staff"],
     "elections": ["elections"],
@@ -601,7 +603,7 @@ def student_list(request):
 @require_perm("can_manage_students")
 def add_student(request):
 
-    form = StudentForm(request.POST or None)
+    form = StudentForm(request.POST or None, request.FILES or None)
 
     if request.method == "POST":
 
@@ -713,7 +715,9 @@ def edit_student(request, student_id):
         "parent_phone": student.parent_phone,
     }
 
-    form = StudentForm(request.POST or None, instance=student)
+    form = StudentForm(
+        request.POST or None, request.FILES or None, instance=student
+    )
 
     if request.method == "POST":
         if form.is_valid():

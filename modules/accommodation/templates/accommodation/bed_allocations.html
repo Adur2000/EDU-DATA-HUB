@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  body{background:#f0f2f5;}
+  .acc-layout{display:flex;min-height:calc(100vh - 60px);}
+  /* Sub sidebar (dark navy like the main sidebar) */
+  .acc-sidebar{width:200px;background:#0f172a;color:#e2e8f0;flex-shrink:0;padding-top:6px;}
+  .acc-sidebar-brand{padding:14px 16px;font-weight:700;color:#5eead4;border-bottom:1px solid #1e293b;font-size:10.5pt;}
+  .acc-nav{display:block;padding:10px 16px;color:#cbd5e1;text-decoration:none;font-size:9.5pt;border-left:3px solid transparent;}
+  .acc-nav:hover{background:#1e293b;color:#fff;}
+  .acc-nav.acc-active{background:#0d9488;color:#fff;font-weight:700;border-left-color:#5eead4;}
+  .acc-nav.acc-back{margin-top:14px;border-top:1px solid #1e293b;color:#94a3b8;}
+  .acc-main{flex:1;padding:22px;min-width:0;}
+  .acc-card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:20px;margin-bottom:18px;}
+  .acc-hdr{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;}
+  .acc-hdr h2{margin:0;font-size:17pt;color:#0f172a;display:flex;align-items:center;gap:10px;}
+  .btn-teal{background:#0d9488;color:#fff;border:none;border-radius:7px;padding:9px 16px;font-weight:600;cursor:pointer;font-size:9.5pt;text-decoration:none;display:inline-block;}
+  .btn-teal:hover{background:#0f766e;color:#fff;}
+  .btn-ghost{background:#fff;color:#334155;border:1px solid #cbd5e1;border-radius:7px;padding:9px 14px;font-size:9.5pt;cursor:pointer;text-decoration:none;display:inline-block;}
+  .btn-ghost:hover{background:#f1f5f9;}
+  .btn-xs{padding:4px 10px;font-size:8.5pt;border-radius:6px;text-decoration:none;display:inline-block;border:none;cursor:pointer;}
+  .btn-view{background:#e0f2fe;color:#0369a1;} .btn-edit{background:#fef3c7;color:#92400e;}
+  .btn-danger{background:#fee2e2;color:#b91c1c;} .btn-ok{background:#dcfce7;color:#166534;}
+  /* Stats + ring */
+  .acc-top{display:grid;grid-template-columns:300px 1fr;gap:18px;}
+  @media(max-width:900px){.acc-top{grid-template-columns:1fr;}}
+  .ring-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 0;}
+  .ring-track{fill:none;stroke:#bfdbfe;stroke-width:12;}
+  .ring-val{fill:none;stroke:#0d9488;stroke-width:12;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center;transition:stroke-dashoffset .8s ease;}
+  .ring-num{font-size:26pt;font-weight:800;fill:#0f172a;}
+  .ring-cap{font-size:9pt;fill:#64748b;}
+  .stats-grid{display:flex;flex-direction:column;gap:10px;justify-content:center;}
+  .stat-line{display:flex;justify-content:space-between;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 14px;}
+  .stat-line b{color:#0f172a;} .stat-line span{color:#64748b;font-size:9.5pt;}
+  /* Table */
+  .acc-table{width:100%;border-collapse:collapse;font-size:9.5pt;}
+  .acc-table th{background:#f1f5f9;color:#334155;text-align:left;padding:10px 12px;border-bottom:2px solid #e2e8f0;white-space:nowrap;}
+  .acc-table td{padding:10px 12px;border-bottom:1px solid #e2e8f0;color:#1e293b;}
+  .acc-table tr:hover td{background:#f8fafc;}
+  .pill{padding:3px 10px;border-radius:999px;font-size:8.5pt;font-weight:700;}
+  .pill-active{background:#dcfce7;color:#166534;} .pill-vacated{background:#e2e8f0;color:#475569;}
+  .pill-occ{background:#fee2e2;color:#b91c1c;} .pill-vac{background:#dcfce7;color:#166534;} .pill-maint{background:#fef3c7;color:#92400e;}
+  .empty{padding:30px;text-align:center;color:#94a3b8;}
+  /* Modal */
+  .acc-modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:flex-start;justify-content:center;z-index:1050;padding:40px 16px;}
+  .acc-modal.open{display:flex;}
+  .acc-modal-box{background:#fff;border-radius:12px;max-width:460px;width:100%;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.3);}
+  .acc-modal-box h3{margin:0 0 14px;color:#0f172a;font-size:13pt;}
+  .acc-input{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:9.5pt;margin-bottom:2px;}
+  .acc-label{display:block;font-size:9pt;color:#475569;font-weight:600;margin:10px 0 4px;}
+  /* Inline edit forms on list pages */
+  .acc-toolbar{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;}
+  .acc-inline{background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:14px;margin-top:12px;}
+  .acc-inline .acc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;}
+  details.acc-add>summary{list-style:none;cursor:pointer;}
+  details.acc-add>summary::-webkit-details-marker{display:none;}
+</style>
+
+<div class="acc-layout">
+    {% include "accommodation/includes/sub_sidebar.html" with active="allocations" %}
+
+    <main class="acc-main">
+        <div class="acc-card">
+            <div class="acc-hdr">
+                <h2>☑️ Bed Allocations</h2>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn-teal" onclick="document.getElementById('allocateModal').classList.add('open')">+ Allocate Bed</button>
+                    <form method="get" style="display:flex;gap:6px;align-items:center;">
+                        <input type="date" name="date" value="{{ date_filter }}" class="acc-input" style="width:150px;margin:0;">
+                        <button type="submit" class="btn-ghost">📅 Change Date</button>
+                    </form>
+                    <a href="{% url 'module_accommodation:allocations_download' %}{% if date_filter %}?date={{ date_filter }}{% endif %}" class="btn-ghost">📄 Download</a>
+                </div>
+            </div>
+
+            <div class="acc-top">
+                <div class="ring-wrap">
+                    <svg width="190" height="190" viewBox="0 0 130 130">
+                        <circle class="ring-track" cx="65" cy="65" r="54"></circle>
+                        <circle class="ring-val" cx="65" cy="65" r="54"
+                                stroke-dasharray="339.3" stroke-dashoffset="{{ dash_offset }}"></circle>
+                        <text x="65" y="62" text-anchor="middle" class="ring-num">{{ allocation_pct }}%</text>
+                        <text x="65" y="80" text-anchor="middle" class="ring-cap">Allocation</text>
+                    </svg>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat-line"><span>Date</span><b>{{ current_date }}</b></div>
+                    <div class="stat-line"><span>Allocated Beds</span><b>{{ allocated_beds_count }}</b></div>
+                    <div class="stat-line"><span>Total Beds</span><b>{{ total_beds_count }}</b></div>
+                    <div class="stat-line"><span>Total Rooms</span><b>{{ total_rooms_count }}</b></div>
+                    <div class="stat-line"><span>Total Dorms</span><b>{{ total_dorms_count }}</b></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="acc-card">
+            {% if allocations %}
+            <div style="overflow-x:auto;">
+            <table class="acc-table">
+                <thead>
+                    <tr>
+                        <th>Student</th><th>Adm. #</th><th>Dorm</th><th>Room</th><th>Bed</th>
+                        <th>Allocated Date</th><th>Status</th><th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for alloc in allocations %}
+                    <tr>
+                        <td>{{ alloc.student.name }}</td>
+                        <td>{{ alloc.student.student_id }}</td>
+                        <td>{{ alloc.bed.room.dormitory.name }}</td>
+                        <td>{{ alloc.bed.room.room_number }}</td>
+                        <td>{{ alloc.bed.bed_number }}</td>
+                        <td>{{ alloc.allocated_date|date:"M d, Y H:i" }}</td>
+                        <td>
+                            {% if alloc.is_active %}
+                                <span class="pill pill-active">Active</span>
+                            {% else %}
+                                <span class="pill pill-vacated">Vacated</span>
+                            {% endif %}
+                        </td>
+                        <td style="white-space:nowrap;">
+                            <a href="{% url 'module_accommodation:bed_allocations' %}?date={{ alloc.allocated_date|date:'Y-m-d' }}" class="btn-xs btn-view">View</a>
+                            {% if alloc.is_active %}
+                            <form method="post" action="{% url 'module_accommodation:vacate_bed' alloc.id %}" style="display:inline;" onsubmit="return confirm('Vacate this bed for {{ alloc.student.name }}?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-xs btn-edit">Vacate</button>
+                            </form>
+                            {% endif %}
+                            <form method="post" action="{% url 'module_accommodation:allocation_delete' alloc.id %}" style="display:inline;" onsubmit="return confirm('Delete this allocation record permanently?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-xs btn-danger">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            </div>
+            {% else %}
+            <div class="empty">No records</div>
+            {% endif %}
+        </div>
+    </main>
+</div>
+
+<!-- Allocate Bed modal -->
+<div class="acc-modal" id="allocateModal">
+    <div class="acc-modal-box">
+        <h3>🛏 Allocate Bed</h3>
+        <form method="post" action="{% url 'module_accommodation:allocate_bed' %}">
+            {% csrf_token %}
+            <label class="acc-label" for="{{ form.student.id_for_label }}">Student</label>
+            {{ form.student }}
+            {{ form.student.errors }}
+            <label class="acc-label" for="{{ form.bed.id_for_label }}">Bed (vacant beds only)</label>
+            {{ form.bed }}
+            {{ form.bed.errors }}
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+                <button type="button" class="btn-ghost" onclick="document.getElementById('allocateModal').classList.remove('open')">Cancel</button>
+                <button type="submit" class="btn-teal">Allocate</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

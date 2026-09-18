@@ -156,6 +156,19 @@
     {% if sidebar_perms.hr %}<li><a href="{% url 'hr_dashboard' %}">👥 HR &amp; Payroll</a></li>{% endif %}
     {% if sidebar_perms.accountant or sidebar_perms.fees or sidebar_perms.accounting %}<li><a href="{% url 'accountant_dashboard' %}">🧾 Accountant Dashboard</a></li>{% endif %}
     {% if sidebar_perms.transport %}<li><a href="{% url 'module_transport:dashboard' %}">🚌 Transport &amp; Fleet</a></li>{% endif %}
+    {% if sidebar_perms.accommodation %}<li class="has-submenu">
+        <div class="submenu-toggle">
+            <a href="{% url 'module_accommodation:bed_allocations' %}">🛏 Accommodation</a>
+            <button type="button" class="submenu-caret" onclick="toggleSubmenu(this)" aria-label="Toggle Accommodation submenu">▾</button>
+        </div>
+        <ul class="submenu">
+            <li><a href="{% url 'module_accommodation:bed_allocations' %}">↳ Bed Allocation</a></li>
+            <li><a href="{% url 'module_accommodation:dorm_list' %}">↳ Dorms</a></li>
+            <li><a href="{% url 'module_accommodation:room_list' %}">↳ Rooms</a></li>
+            <li><a href="{% url 'module_accommodation:bed_list' %}">↳ Beds</a></li>
+            <li><a href="{% url 'module_accommodation:bedtype_list' %}">↳ Bed Types</a></li>
+        </ul>
+    </li>{% endif %}
     {% if sidebar_perms.health %}<li><a href="{% url 'module_health:dashboard' %}">🏥 Health &amp; Medical</a></li>{% endif %}
     {% if sidebar_perms.communication %}<li><a href="{% url 'module_communication:dashboard' %}">💬 Communication &amp; Alerts</a></li>{% endif %}
     <li><a href="{% url 'module_boardroom:meetings' %}">🎥 Boardroom &amp; Meetings</a></li>
@@ -1930,6 +1943,7 @@ new Chart(document.getElementById('attendanceChart'), {
                     <td><input type="checkbox" name="communication_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_communication %}checked{% endif %}></td>
                     <td><input type="checkbox" name="erp_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_erp %}checked{% endif %}></td>
                     <td><input type="checkbox" name="sports_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_sports %}checked{% endif %}></td>
+                    <td><input type="checkbox" name="accommodation_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_accommodation %}checked{% endif %}></td>
                     <td><input type="checkbox" name="approvals_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_approvals %}checked{% endif %}></td>
                     <td><input type="checkbox" name="curriculum_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_curriculum %}checked{% endif %}></td>
                     <td><input type="checkbox" name="curriculum_manage_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_curriculum %}checked{% endif %}></td>

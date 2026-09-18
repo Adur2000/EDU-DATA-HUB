@@ -1,0 +1,12 @@
+{% comment %}Shared accommodation sub-sidebar. `active` is set by each page.{% endcomment %}
+<aside class="acc-sidebar">
+    <div class="acc-sidebar-brand">🛏 Accommodation</div>
+    <nav>
+        <a href="{% url 'module_accommodation:bed_allocations' %}" class="acc-nav {% if active == 'allocations' %}acc-active{% endif %}">↳ Bed Allocation</a>
+        <a href="{% url 'module_accommodation:dorm_list' %}" class="acc-nav {% if active == 'dorms' %}acc-active{% endif %}">↳ Dorms</a>
+        <a href="{% url 'module_accommodation:room_list' %}" class="acc-nav {% if active == 'rooms' %}acc-active{% endif %}">↳ Rooms</a>
+        <a href="{% url 'module_accommodation:bed_list' %}" class="acc-nav {% if active == 'beds' %}acc-active{% endif %}">↳ Beds</a>
+        <a href="{% url 'module_accommodation:bedtype_list' %}" class="acc-nav {% if active == 'bedtypes' %}acc-active{% endif %}">↳ Bed Types</a>
+        <a href="{% url 'school_admin_dashboard' %}" class="acc-nav acc-back">⇐ Go Back</a>
+    </nav>
+</aside>
