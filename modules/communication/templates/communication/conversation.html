@@ -110,6 +110,11 @@
         <label style="cursor:pointer;font-size:.8rem;color:#64748b;display:flex;align-items:center;gap:4px;white-space:nowrap;" title="Also deliver this message to members without internet via SMS">
           <input type="checkbox" name="send_sms"> Also send as SMS
         </label>
+        {% if email_enabled %}
+        <label style="cursor:pointer;font-size:.8rem;color:#64748b;display:flex;align-items:center;gap:4px;white-space:nowrap;" title="Also email this message to members">
+          <input type="checkbox" name="send_email"> Also send as Email
+        </label>
+        {% endif %}
         <button type="submit" class="send-btn">Send ↗</button>
       </div>
     </form>

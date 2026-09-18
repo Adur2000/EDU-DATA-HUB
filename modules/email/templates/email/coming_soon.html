@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="max-width:480px;margin:60px auto;text-align:center;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:40px 32px;">
+  <div style="font-size:3rem;">✉️</div>
+  <h2 style="margin:12px 0 8px;color:#1e293b;">{{ channel|default:"Email" }} — Coming Soon</h2>
+  <p style="color:#64748b;font-size:.92rem;line-height:1.6;margin:0 0 20px;">
+    The email channel is being set up and will be available shortly.
+    In-app messaging works exactly as before in the meantime.
+  </p>
+  <a href="{% url 'module_communication:dashboard' %}" style="display:inline-block;padding:10px 22px;background:#2575fc;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;font-size:.9rem;">
+    ← Back to Communication
+  </a>
+</div>
+{% endblock %}

@@ -229,10 +229,20 @@ def ceo_dashboard(request):
         "unread_total": unread_total,
         "messages_today": messages_today,
         "active_schools": active_schools,
+        "email_enabled": _email_enabled_for(None),
     })
 
 
 # ─── DASHBOARD ───────────────────────────────────────────────────────────────
+
+def _email_enabled_for(school):
+    """Email channel feature flag (global + per-school). Failure-safe."""
+    try:
+        from modules.email.services import email_enabled_for
+        return email_enabled_for(school)
+    except Exception:
+        return False
+
 
 @require_perm("can_access_communication")
 @login_required
@@ -327,6 +337,7 @@ def dashboard(request):
         "pref": pref,
         "default_triggers": default_triggers,
         "pref_fields": pref_fields,
+        "email_enabled": _email_enabled_for(school),
     }
     return render(request, "communication/dashboard.html", context)
 
@@ -488,6 +499,7 @@ def conversation_detail(request, pk):
         "school_users": school_users,
         "recipients": _recipients(user, get_school(request)),
     }
+    context["email_enabled"] = _email_enabled_for(conv.school)
     return render(request, "communication/conversation.html", context)
 
 
@@ -552,6 +564,26 @@ def message_send(request, pk):
         except Exception:
             logger = logging.getLogger(__name__)
             logger.exception("Chat SMS delivery failed (chat already saved)")
+
+    # Optional Email delivery (never breaks chat on email failure).
+    if request.POST.get("send_email"):
+        try:
+            from modules.email.services import (
+                email_enabled_for, enqueue_email, process_outbox, _valid_email,
+            )
+            if email_enabled_for(conv.school):
+                subject = f"New message — {conv.title or 'school chat'}"
+                for member in conv.members.exclude(user=request.user):
+                    email = _valid_email(getattr(member.user, "email", "") or "")
+                    if email:
+                        enqueue_email(
+                            school=conv.school, sender=request.user, to_email=email,
+                            to_name=member.user.get_full_name(), subject=subject,
+                            body=content, source="chat",
+                        )
+                process_outbox(limit=10)
+        except Exception:
+            logging.getLogger(__name__).exception("Chat email delivery failed (chat already saved)")
 
     if request.headers.get("x-requested-with") == "XMLHttpRequest":
         return JsonResponse({

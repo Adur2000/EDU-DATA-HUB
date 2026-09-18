@@ -6777,6 +6777,40 @@ def settings(request):
             messages.success(request, "SMS settings saved.")
             return redirect("settings")
 
+        # ---- Email provider configuration (Integrations tab) ------
+        if action == "save_email_config":
+            from modules.email.models import EmailSettings
+
+            email_row = EmailSettings.get_solo()
+            email_row.provider = request.POST.get("provider", "smtp")
+            email_row.smtp_host = request.POST.get("smtp_host", "").strip()
+            try:
+                email_row.smtp_port = max(1, int(request.POST.get("smtp_port") or 587))
+            except Exception:
+                email_row.smtp_port = 587
+            email_row.smtp_use_tls = request.POST.get("smtp_use_tls") == "on"
+            if request.POST.get("smtp_username"):
+                email_row.set_smtp_username(request.POST.get("smtp_username"))
+            if request.POST.get("smtp_password"):
+                email_row.set_smtp_password(request.POST.get("smtp_password"))
+            if request.POST.get("mailgun_api_key"):
+                email_row.set_mailgun_api_key(request.POST.get("mailgun_api_key"))
+            email_row.mailgun_domain = request.POST.get("mailgun_domain", "").strip()
+            email_row.default_from_email = request.POST.get("default_from_email", "").strip() or email_row.default_from_email
+            email_row.default_from_name = request.POST.get("default_from_name", "").strip() or email_row.default_from_name
+            email_row.reply_to = request.POST.get("reply_to", "").strip()
+            email_row.channel_enabled = request.POST.get("channel_enabled") == "on"
+            email_row.payment_receipts_enabled = request.POST.get("payment_receipts_enabled") == "on"
+            email_row.updated_by = request.user
+            email_row.save()
+            AuditLog.objects.create(
+                user=request.user, school=None, action="Updated email settings",
+                action_type="email_config", model_name="EmailSettings",
+                object_id=str(email_row.pk),
+            )
+            messages.success(request, "Email settings saved.")
+            return redirect("settings")
+
         # ---- Create / update a plan -----------------------------
         if action == "save_plan":
             plan_type = (request.POST.get("plan_type") or "").strip().lower()
@@ -6901,6 +6935,13 @@ def settings(request):
     def _sms_mask(value):
         return (value[:3] + "*" * max(4, len(value) - 3)) if value else ""
 
+    from modules.email.models import EmailSettings
+
+    email_row = EmailSettings.get_solo()
+
+    def _email_mask(value):
+        return (value[:3] + "*" * max(4, len(value) - 3)) if value else ""
+
     return render(request, "results/settings.html", {
         "config": config,
         "plans": plans,
@@ -6915,6 +6956,11 @@ def settings(request):
             "partner_id": _sms_mask(sms_row.partner_id),
             "api_key": _sms_mask(sms_row.api_key),
             "shortcode": _sms_mask(sms_row.shortcode),
+        },
+        "email_settings": email_row,
+        "email_masked": {
+            "smtp_username": _email_mask(email_row.smtp_username),
+            "mailgun_api_key": _email_mask(email_row.mailgun_api_key),
         },
     })
 

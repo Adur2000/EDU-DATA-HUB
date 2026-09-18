@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="max-width:1100px;margin:24px auto;padding:0 12px;">
+  <h2 style="margin:0 0 4px;">✉️ Email Channel</h2>
+  <p style="color:#64748b;margin:0 0 18px;">
+    Compose bulk email to parents and staff. Recipients are deduplicated —
+    one email per unique address.
+  </p>
+  {% include "email/includes/hub_tabs.html" with email_enabled=True chat_content="" %}
+</div>
+{% endblock %}

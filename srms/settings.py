@@ -106,6 +106,7 @@ INSTALLED_APPS = [
     'modules.curriculum.apps.CurriculumConfig',
     'modules.payments.apps.PaymentsConfig',
     'modules.sms.apps.SmsConfig',
+    'modules.email.apps.EmailConfig',
 ]
 
 MIDDLEWARE = [

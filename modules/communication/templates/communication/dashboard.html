@@ -101,6 +101,22 @@
     <div class="kpi-card"><div class="kpi-number">{{ broadcasts }}</div><div class="kpi-label">Broadcasts</div></div>
   </div>
 
+  <!-- Communication hub tabs (additive: chat/SMS/email channels) -->
+  {% if email_enabled %}
+  <style>
+    .em-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px;}
+    .em-tab{padding:9px 18px;border:none;border-radius:9px;background:#eef2f7;color:#475569;cursor:pointer;font-weight:600;font-size:13px;transition:.15s;}
+    .em-tab.active{background:#2575fc;color:#fff;}
+    .em-pane{display:none;} .em-pane.active{display:block;}
+  </style>
+  <div class="em-tabs">
+    <button class="em-tab active" onclick="emHubTab('existing',this)">💬 In-App Chat</button>
+    <button class="em-tab" onclick="emHubTab('sms',this)">📱 SMS</button>
+    <button class="em-tab" onclick="window.location='{% url 'module_email:compose' %}'">✉️ Email Composer</button>
+  </div>
+  <div class="em-pane active" id="em-pane-existing">
+  {% endif %}
+
   <!-- Tabs -->
   <div class="tab-nav">
     <button class="tab-btn active" onclick="switchTab('tab-messages',this)">💬 Messages</button>
@@ -532,6 +548,32 @@
     </form>
   </div>
 </div>
+
+  {% if email_enabled %}
+  </div><!-- /em-pane-existing -->
+
+  <div class="em-pane" id="em-pane-sms">
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;text-align:center;">
+      <div style="font-size:2rem;">📱</div>
+      <h4 style="margin:10px 0 6px;color:#1e293b;">SMS Channel</h4>
+      <p style="color:#64748b;font-size:.86rem;margin:0 0 14px;">Send SMS to parents and staff via Celcom Africa.</p>
+      {% if user.role == "admin" or user.is_superuser or user.role == "ceo" or user.role == "super_admin" %}
+      <a href="{% url 'module_sms:compose' %}" style="display:inline-block;padding:10px 22px;background:#2575fc;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;font-size:.88rem;">📩 Open Bulk SMS Composer</a>
+      {% else %}
+      <p style="color:#94a3b8;font-size:.82rem;">Available to school admins.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <script>
+    function emHubTab(name, btn) {
+      document.querySelectorAll('.em-tab').forEach(function(t){t.classList.remove('active');});
+      document.querySelectorAll('.em-pane').forEach(function(p){p.classList.remove('active');});
+      btn.classList.add('active');
+      document.getElementById('em-pane-' + name).classList.add('active');
+    }
+  </script>
+  {% endif %}
 
 <script>
   function switchTab(id, btn) {

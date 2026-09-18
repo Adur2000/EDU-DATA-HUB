@@ -381,6 +381,70 @@
                 </form>
             </div>
 
+            <!-- ── Email Configuration ── -->
+            <div class="ct-panel">
+                <h3>📧 Email Config — SMTP / Mailgun</h3>
+                <p style="font-size:12px;color:#8ea0bd;margin:6px 0 12px;">
+                    Works with any provider (Mailgun, SES, SendGrid, Postmark or your
+                    own server) via SMTP. Credentials are encrypted at rest. When
+                    disabled, email UI is hidden and chat/SMS are unaffected.
+                </p>
+                {% if email_settings.is_configured %}
+                    <div class="pay-notice">Provider configured and ready.</div>
+                {% else %}
+                    <div class="pay-notice pay-notice--warn">
+                        Credentials not yet set — the email channel shows "coming soon".
+                    </div>
+                {% endif %}
+                <form method="post" style="margin-top:12px;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="save_email_config">
+                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:10px;">
+                        <input type="checkbox" name="channel_enabled" {% if email_settings.channel_enabled %}checked{% endif %}> Email Channel Enabled (global)
+                    </label>
+                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:10px;">
+                        <input type="checkbox" name="payment_receipts_enabled" {% if email_settings.payment_receipts_enabled %}checked{% endif %}> Payment confirmation emails
+                    </label>
+                    <div class="f-row"><label>Provider</label>
+                        <select name="provider" class="mini-input" style="width:100%;">
+                            <option value="smtp" {% if email_settings.provider == 'smtp' %}selected{% endif %}>SMTP (any provider)</option>
+                            <option value="mailgun_api" {% if email_settings.provider == 'mailgun_api' %}selected{% endif %}>Mailgun API</option>
+                        </select>
+                    </div>
+                    <div class="f-row"><label>SMTP Host</label>
+                        <input name="smtp_host" value="{{ email_settings.smtp_host|default:'' }}" placeholder="smtp.mailgun.org" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>SMTP Port</label>
+                        <input name="smtp_port" value="{{ email_settings.smtp_port|default:587 }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>SMTP Username</label>
+                        <input type="password" name="smtp_username" autocomplete="off" placeholder="{{ email_masked.smtp_username|default:'Not set' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>SMTP Password</label>
+                        <input type="password" name="smtp_password" autocomplete="off" placeholder="Not shown" class="mini-input" style="width:100%;">
+                    </div>
+                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:10px;">
+                        <input type="checkbox" name="smtp_use_tls" {% if email_settings.smtp_use_tls %}checked{% endif %}> Use TLS (STARTTLS)
+                    </label>
+                    <div class="f-row"><label>Mailgun API Key (Mailgun API mode)</label>
+                        <input type="password" name="mailgun_api_key" autocomplete="off" placeholder="{{ email_masked.mailgun_api_key|default:'Not set' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>Mailgun Domain</label>
+                        <input name="mailgun_domain" value="{{ email_settings.mailgun_domain|default:'' }}" placeholder="mg.yourdomain.com" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>Default From Email</label>
+                        <input name="default_from_email" value="{{ email_settings.default_from_email|default:'noreply@edudatahub.app' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>Default From Name</label>
+                        <input name="default_from_name" value="{{ email_settings.default_from_name|default:'EduData Hub' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>Reply-To</label>
+                        <input name="reply_to" value="{{ email_settings.reply_to|default:'' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <button type="submit" class="ct-btn gold" style="margin-top:10px;">💾 Save Email Config</button>
+                </form>
+            </div>
+
         </div>
     </div>
 

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Email Preferences — EduData Hub</title>
+  <style>
+    body{font-family:Arial,sans-serif;background:#f1f5f9;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;}
+    .box{background:#fff;border-radius:14px;padding:36px 32px;max-width:460px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.08);text-align:center;}
+    h2{color:#1e293b;margin:0 0 8px;font-size:1.25rem;}
+    p{color:#64748b;font-size:.9rem;line-height:1.6;}
+    .ch{display:flex;gap:10px;align-items:center;justify-content:flex-start;font-size:.88rem;color:#334155;margin:10px 0;text-align:left;}
+    button{padding:10px 22px;border:none;border-radius:8px;background:#2575fc;color:#fff;font-weight:700;cursor:pointer;margin-top:14px;}
+    .addr{font-size:.72rem;color:#94a3b8;margin-top:18px;}
+  </style>
+</head>
+<body>
+  <div class="box">
+    {% if entry %}
+    <h2>✉️ Email Preferences</h2>
+    <p>Manage the emails <strong>{{ entry.email }}</strong> receives{% if entry.school %} from {{ entry.school.name }}{% endif %}.</p>
+    <form method="post" action="{% url 'module_email:unsubscribe_update' entry.token %}">
+      {% csrf_token %}
+      <label class="ch"><input type="checkbox" checked disabled> Transactional (payment receipts) — required</label>
+      <label class="ch"><input type="checkbox" name="channel" value="marketing" checked> Marketing &amp; announcements</label>
+      <button type="submit">Save Preferences</button>
+    </form>
+    <div class="addr">
+      EduData Hub · sender identity: {{ entry.school.name|default:"EduData Hub" }}<br>
+      Physical address on file with your school. Contact the school office for account help.
+    </div>
+    {% else %}
+    <h2>Link expired</h2>
+    <p>This preference link is invalid or has expired.</p>
+    {% endif %}
+  </div>
+</body>
+</html>

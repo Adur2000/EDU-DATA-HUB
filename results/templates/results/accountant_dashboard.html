@@ -490,6 +490,7 @@ td.left{text-align:left;}
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <a href="{% url 'generate_receipt' r.id %}" class="btn btn-primary btn-sm">👁 View</a>
             <a href="{% url 'download_receipt_pdf' r.id %}" class="btn btn-success btn-sm">⬇ Download</a>
+            <button class="btn btn-sm" style="background:#e91e63;color:#fff;" onclick="sendEmailReceipt({{ r.id }}, this)" title="Email this receipt to the parent">✉ Email</button>
           </div>
         </td>
       </tr>
@@ -1405,6 +1406,36 @@ if (document.getElementById('defChart')) {
       .finally(function () { btn.disabled = false; });
   });
 })();
+</script>
+
+<script>
+  // Manual "Send Email Receipt" (email channel). Coming-soon aware.
+  function sendEmailReceipt(feeId, btn) {
+    const original = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '…';
+    fetch('/modules/email/payment/' + feeId + '/send/', {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': '{{ csrf_token }}',
+        'Content-Type': 'application/json',
+      },
+    })
+      .then(r => r.json().then(d => ({ok: r.ok, body: d})))
+      .then(({ok, body}) => {
+        if (body && body.coming_soon) {
+          alert('Email receipts are coming soon — the email channel is not enabled yet.');
+        } else if (ok && body && body.ok) {
+          alert('Receipt email ' + body.status + ' to ' + body.to);
+          btn.textContent = '✓ Sent';
+        } else {
+          alert((body && body.error) || 'Could not send receipt email.');
+          btn.textContent = original;
+        }
+      })
+      .catch(() => { alert('Network error.'); btn.textContent = original; })
+      .finally(() => { btn.disabled = false; if (btn.textContent === '…') btn.textContent = original; });
+  }
 </script>
 
 {% endblock %}

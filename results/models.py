@@ -147,6 +147,18 @@ class Student(models.Model):
         blank=True
     )
 
+    # Additive (email channel): parent email addresses, nullable — no
+    # existing column or behaviour is touched.
+    father_email = models.EmailField(
+        null=True,
+        blank=True
+    )
+
+    mother_email = models.EmailField(
+        null=True,
+        blank=True
+    )
+
     STUDENT_TYPE_CHOICES = [
         ("Day Scholar", "Day Scholar"),
         ("Boarding", "Boarding"),
