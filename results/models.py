@@ -15,7 +15,7 @@ from django.conf import settings
 from decimal import Decimal
 from django.db import models
 from django.conf import settings
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 
@@ -823,7 +823,117 @@ from django.utils import timezone
 # =========================================================
 # RESULT MODEL
 # =========================================================
+class GradingSystem(models.Model):
+    """A configurable grading system owned by a school (or global template).
+
+    school=NULL rows are the platform's built-in templates; they are managed
+    by the CEO/Super Admin only. School rows are copies the school may edit.
+    Historical results keep pointing at the exact system used, so changing
+    rules never rewrites issued reports.
+    """
+
+    GRADING_TYPES = [
+        ("percentage", "Percentage / Letter"),
+        ("competency", "Competency-based (CBC)"),
+        ("descriptor", "Descriptor-based"),
+        ("custom", "Custom"),
+    ]
+    STATUS_CHOICES = [
+        ("draft", "Draft"),
+        ("active", "Active"),
+        ("archived", "Archived"),
+    ]
+
+    school = models.ForeignKey(
+        "School", on_delete=models.CASCADE, related_name="grading_systems",
+        null=True, blank=True,
+        help_text="Empty = global template owned by the platform.",
+    )
+    name = models.CharField(max_length=120)
+    description = models.TextField(blank=True, default="")
+    grading_type = models.CharField(max_length=20, choices=GRADING_TYPES, default="percentage")
+    max_mark = models.PositiveIntegerField(default=100)
+    passing_mark = models.PositiveIntegerField(default=50)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="draft")
+    version = models.PositiveIntegerField(default=1)
+    based_on = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="derived_systems",
+        help_text="Template this system was created from, if any.",
+    )
+    created_by = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="grading_systems_created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["school", "-updated_at"]
+        constraints = [
+            # Name is unique per school per VERSION: new versions of the same
+            # system intentionally share a name (historical safety), but two
+            # unrelated v1 systems may not.
+            models.UniqueConstraint(
+                fields=["school", "name", "version"],
+                name="uniq_grading_system_name_per_school",
+            ),
+            # Only one ACTIVE system per school (global templates exempt).
+            models.UniqueConstraint(
+                fields=["school"], condition=Q(status="active"),
+                name="uniq_active_grading_system_per_school",
+            ),
+        ]
+
+    def __str__(self):
+        owner = self.school.name if self.school_id else "Template"
+        return f"{self.name} ({owner}) v{self.version}"
+
+    @property
+    def is_template(self):
+        return self.school_id is None
+
+    def rules_ordered(self):
+        return self.rules.order_by("-min_mark")
+
+
+class GradingRule(models.Model):
+    """One grade band inside a GradingSystem."""
+
+    grading_system = models.ForeignKey(
+        GradingSystem, on_delete=models.CASCADE, related_name="rules"
+    )
+    min_mark = models.DecimalField(max_digits=6, decimal_places=2)
+    max_mark = models.DecimalField(max_digits=6, decimal_places=2)
+    grade_code = models.CharField(max_length=20)
+    grade_name = models.CharField(max_length=120, blank=True, default="")
+    points = models.DecimalField(max_digits=6, decimal_places=2, default=0)
+    remark = models.CharField(max_length=200, blank=True, default="")
+    is_pass = models.BooleanField(default=True)
+    display_order = models.PositiveIntegerField(default=0)
+    color = models.CharField(max_length=9, blank=True, default="",
+                             help_text="Optional hex color for charts/badges.")
+
+    class Meta:
+        ordering = ["-min_mark"]
+        # NOTE: duplicate grade codes are NOT blocked by a DB constraint —
+        # drafts must be savable while temporarily invalid (e.g. renaming A→A+
+        # before the old A is deleted). Duplicates are rejected by
+        # validate_grading_system() and can never be activated.
+
+    def __str__(self):
+        return f"{self.grade_code} ({self.min_mark:g}\u2013{self.max_mark:g})"
+
+
 class Result(models.Model):
+
+    @property
+    def grade_code(self):
+        """Grade code via the configurable engine (this result's recorded
+        system, or the legacy CBC fallback). Safe in templates."""
+        from .grading import calculate_grade
+        return calculate_grade(self.marks, grading_system=self.grading_system)["grade_code"]
+
 
     student = models.ForeignKey(
         "Student",
@@ -858,6 +968,13 @@ class Result(models.Model):
     school = models.ForeignKey(
         "School",
         on_delete=models.CASCADE
+    )
+
+    # Historical grading: the exact system this result was graded with.
+    # NULL = legacy result graded with the original built-in CBC rules.
+    grading_system = models.ForeignKey(
+        "GradingSystem", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="results",
     )
 
     is_submitted = models.BooleanField(default=True)

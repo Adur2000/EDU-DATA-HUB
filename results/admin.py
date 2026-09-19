@@ -53,8 +53,7 @@ def export_results(modeladmin, request, queryset):
 
                 if marks != "":
                     total_marks += marks
-                    points_map = {"EE1":6,"EE2":5,"ME1":4,"ME2":3,"AE1":2,"AE2":1,"BE1":0,"BE2":0}
-                    total_points += points_map.get(pl,0)
+                    total_points += POINTS_MAP.get(pl, 0)  # engine-consistent legacy map
 
             row.append(total_marks)
             row.append(total_points)

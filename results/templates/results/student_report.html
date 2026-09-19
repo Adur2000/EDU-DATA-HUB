@@ -623,16 +623,11 @@
     <!-- footer -->
     <div class="rpt-footer">
         <div>
-            <div class="grad-title">GRADING SYSTEM</div>
+            <div class="grad-title">GRADING SYSTEM{% if grading_system %} — {{ grading_system.name }}{% endif %}</div>
             <div class="grad-grid">
-                <div class="grad-tile"><b>EE1</b><span>90–99 · 8 pts</span><span>Excellent</span></div>
-                <div class="grad-tile"><b>EE2</b><span>75–89 · 7 pts</span><span>Very Good</span></div>
-                <div class="grad-tile"><b>ME1</b><span>58–74 · 6 pts</span><span>Good</span></div>
-                <div class="grad-tile"><b>ME2</b><span>41–57 · 5 pts</span><span>Satisfactory</span></div>
-                <div class="grad-tile"><b>AE1</b><span>31–40 · 4 pts</span><span>Average</span></div>
-                <div class="grad-tile"><b>AE2</b><span>21–30 · 3 pts</span><span>Below Average</span></div>
-                <div class="grad-tile"><b>BE1</b><span>11–20 · 2 pts</span><span>Weak</span></div>
-                <div class="grad-tile"><b>BE2</b><span>0–10 · 1 pt</span><span>Very Weak</span></div>
+                {% for item in grading_legend %}
+                <div class="grad-tile"><b>{{ item.grade_code }}</b><span>{{ item.range }} · {{ item.points }} pt{{ item.points|pluralize }}</span><span>{{ item.grade_name }}</span></div>
+                {% endfor %}
             </div>
         </div>
         <div class="rpt-key">

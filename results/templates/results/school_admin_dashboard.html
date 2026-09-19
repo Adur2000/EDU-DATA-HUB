@@ -129,6 +129,7 @@
                 <li><a href="{% url 'result_list' %}">📋 View Results</a></li>
                 {% if sidebar_perms.upload %}<li><a href="{% url 'upload_marks' %}">📂 Upload Marks</a></li>{% endif %}
                 {% if sidebar_perms.export_results %}<li><a href="#" onclick="openAcademicReportExport(); return false;">📄 Export Results</a></li>{% endif %}
+                <li><a href="{% url 'grading_home' %}">🎯 Grading System</a></li>
             </ul>
         </li>{% endif %}
         {% if sidebar_perms.events %}<li><a href="{% url 'module_sports:events' %}">📅 School Events Calendar</a></li>{% endif %}

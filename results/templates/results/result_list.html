@@ -257,25 +257,10 @@ h2 {
 
                         <td>
 
-                            {% if item.grade == "EE1" or item.grade == "EE2" %}
-                                <span class="grade grade-ee">
-                                    {{ item.grade }}
-                                </span>
-
-                            {% elif item.grade == "ME1" or item.grade == "ME2" %}
-                                <span class="grade grade-me">
-                                    {{ item.grade }}
-                                </span>
-
-                            {% elif item.grade == "AE1" or item.grade == "AE2" %}
-                                <span class="grade grade-ae">
-                                    {{ item.grade }}
-                                </span>
-
-                            {% elif item.grade == "-" %}
+                            {% if item.grade == "-" %}
                                 -
                             {% else %}
-                                <span class="grade grade-be">
+                                <span class="grade" {% if item.color %}style="color:{{ item.color }};"{% endif %}>
                                     {{ item.grade }}
                                 </span>
                             {% endif %}

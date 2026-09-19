@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+body{background:#f0f2f5;}
+.wrap{max-width:760px;margin:24px auto;padding:0 16px 40px;}
+.hdr{background:linear-gradient(135deg,#1a3a4a,#2a7d9c);color:#fff;border-radius:12px;padding:18px 24px;margin-bottom:20px;}
+.hdr h2{margin:0;font-size:16pt;}
+.card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:24px;}
+label{display:block;font-weight:600;font-size:9.5pt;color:#374151;margin:14px 0 4px;}
+input[type=text],input[type=number],select,textarea{width:100%;padding:9px 12px;border:1px solid #d1d5db;border-radius:6px;font-size:10pt;box-sizing:border-box;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;}
+.btn{padding:9px 18px;border:none;border-radius:6px;cursor:pointer;font-size:10pt;text-decoration:none;display:inline-block;}
+.btn-primary{background:#185a9d;color:#fff;}
+.btn-plain{background:#fff;color:#374151;border:1px solid #d1d5db;}
+.flash{padding:12px 16px;border-radius:8px;margin-bottom:14px;font-size:9.5pt;}
+.flash.success{background:#d1fae5;color:#065f46;}
+.flash.error{background:#fee2e2;color:#991b1b;}
+</style>
+<div class="wrap">
+  <div class="hdr"><h2>⚙ {{ system.name }} — Settings</h2></div>
+  {% if messages %}{% for message in messages %}
+    <div class="flash {% if message.tags == 'success' %}success{% else %}error{% endif %}">{{ message }}</div>
+  {% endfor %}{% endif %}
+  <div class="card">
+    <form method="post">
+      {% csrf_token %}
+      <label>System Name</label>
+      <input type="text" name="name" value="{{ system.name }}" required>
+      <label>Description</label>
+      <textarea name="description" rows="2">{{ system.description }}</textarea>
+      <div class="grid2">
+        <div>
+          <label>Grading Type</label>
+          <select name="grading_type">
+            {% for value, label in grading_types %}
+            <option value="{{ value }}" {% if system.grading_type == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div></div>
+        <div>
+          <label>Maximum Mark</label>
+          <input type="number" name="max_mark" value="{{ system.max_mark }}" min="1" required>
+        </div>
+        <div>
+          <label>Passing Mark</label>
+          <input type="number" name="passing_mark" value="{{ system.passing_mark }}" min="0" required>
+        </div>
+      </div>
+      <div style="margin-top:20px;display:flex;gap:10px;">
+        <button class="btn btn-primary" type="submit">Save Changes</button>
+        <a class="btn btn-plain" href="{% url 'grading_detail' system.pk %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

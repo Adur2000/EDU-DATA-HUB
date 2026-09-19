@@ -15,6 +15,7 @@ from xhtml2pdf import pisa
 from io import BytesIO
 import openpyxl
 import base64
+from . import grading
 from .models import (
     Student,
     Attendance,
@@ -40,6 +41,7 @@ from .models import (
     BiometricScan,
     PayrollRecord,
     PayrollRun,
+    GradingSystem,
     SalaryAdvance,
     StaffDepartment,
     StaffRecord,
@@ -491,15 +493,9 @@ POINTS_MAP = {
 }
 
 def performance_level(score):
-    if 90 <= score <= 99: return "EE1"
-    elif 75 <= score <= 89: return "EE2"
-    elif 58 <= score <= 74: return "ME1"
-    elif 41 <= score <= 57: return "ME2"
-    elif 31 <= score <= 40: return "AE1"
-    elif 21 <= score <= 30: return "AE2"
-    elif 11 <= score <= 20: return "BE1"
-    elif 0 <= score <= 10: return "BE2"
-    return ""
+    # Delegates to the configurable grading engine (legacy CBC fallback keeps
+    # identical boundaries for schools without a custom system).
+    return grading.calculate_grade(score)["grade_code"]
 
 # ---------------- AUTH ----------------
 
@@ -1040,15 +1036,9 @@ POINTS_MAP = {
 }
 
 def performance_level(score):
-    if 90 <= score <= 99: return "EE1"
-    elif 75 <= score <= 89: return "EE2"
-    elif 58 <= score <= 74: return "ME1"
-    elif 41 <= score <= 57: return "ME2"
-    elif 31 <= score <= 40: return "AE1"
-    elif 21 <= score <= 30: return "AE2"
-    elif 11 <= score <= 20: return "BE1"
-    elif 0 <= score <= 10: return "BE2"
-    return ""
+    # Delegates to the configurable grading engine (legacy CBC fallback keeps
+    # identical boundaries for schools without a custom system).
+    return grading.calculate_grade(score)["grade_code"]
 
 # ---------------- AUTH ----------------
 
@@ -1542,6 +1532,15 @@ def result_list(request):
 
     rows = []
 
+    # School's active grading system drives grade display + colors here.
+    gsys_list = grading.get_active_system(school)
+    rule_colors = {
+        r.grade_code: r.color
+        for r in (
+            gsys_list.rules.all() if gsys_list else []
+        )
+    }
+
     for student in students:
 
         row = {
@@ -1588,8 +1587,16 @@ def result_list(request):
 
                 row["subjects"].append({
                     "mark": result.marks,
-                    "grade": performance_level(
-                        result.marks
+                    "grade": grading.calculate_grade(
+                        result.marks,
+                        grading_system=gsys_list,
+                    )["grade_code"],
+                    "color": rule_colors.get(
+                        grading.calculate_grade(
+                            result.marks,
+                            grading_system=gsys_list,
+                        )["grade_code"],
+                        "",
                     ),
                     "status": (
                         "S"
@@ -1722,6 +1729,14 @@ def add_result(request):
         # SUBMITTED BY
         # =====================================
         result.submitted_by = request.user
+
+        # =====================================
+        # GRADING SNAPSHOT
+        # =====================================
+        # Remember which grading system was active for this entry so the
+        # report card stays historically consistent.
+        if not result.grading_system_id:
+            result.grading_system = grading.get_active_system(result.school)
 
         # =====================================
         # SAVE RESULT
@@ -1936,26 +1951,13 @@ def student_report(request):
 
     school = get_school(request.user)
 
-    # ---- CBC grading helpers ------------------------------------------------
-    GRADE_LABELS = {
-        "EE1": "Exceeding Expectations", "EE2": "Exceeding Expectations",
-        "ME1": "Meeting Expectations", "ME2": "Meeting Expectations",
-        "AE1": "Approaching Expectations", "AE2": "Approaching Expectations",
-        "BE1": "Below Expectations", "BE2": "Below Expectations",
-    }
-    GRADE_REMARKS = {
-        "EE1": "Excellent", "EE2": "Very Good",
-        "ME1": "Good", "ME2": "Satisfactory",
-        "AE1": "Average", "AE2": "Below Average",
-        "BE1": "Weak", "BE2": "Very Weak",
-    }
-    GRADE_ORDER = ["EE1", "EE2", "ME1", "ME2", "AE1", "AE2", "BE1", "BE2"]
-    GRADE_COLORS = {
-        "EE1": "#1d7a3e", "EE2": "#2f9e44",
-        "ME1": "#1971c2", "ME2": "#339af0",
-        "AE1": "#f08c00", "AE2": "#f59f00",
-        "BE1": "#e03131", "BE2": "#c92a2a",
-    }
+    # ---- configurable grading (engine; legacy CBC when no custom system) ----
+    gsys = grading.get_active_system(school)
+    legend = grading.grading_legend(grading_system=gsys)
+    GRADE_ORDER = [item["grade_code"] for item in legend]
+    GRADE_LABELS = {item["grade_code"]: item["grade_name"] for item in legend}
+    GRADE_REMARKS = {item["grade_code"]: item["remark"] for item in legend}
+    GRADE_COLORS = {item["grade_code"]: (item["color"] or "#6b7280") for item in legend}
 
     def avg_pct_for(s, ex):
         rs = list(Result.objects.filter(student=s, exam=ex))
@@ -2040,26 +2042,30 @@ def student_report(request):
             # per-subject rows
             for r in selected:
                 pct = round(r.marks / max_score * 100, 1) if max_score else 0
-                lvl = performance_level(r.marks)
+                g = grading.calculate_grade(r.marks, grading_system=gsys)
                 rows.append({
                     "subject_id": r.subject_id,
                     "subject": r.subject.name,
                     "marks": r.marks,
                     "out_of": max_score,
                     "pct": pct,
-                    "grade": lvl,
-                    "remark": GRADE_REMARKS.get(lvl, ""),
+                    "grade": g["grade_code"],
+                    "grade_name": g["grade_name"],
+                    "remark": g["remark"],
+                    "points": g["points"],
+                    "status": g["status"],
                 })
             rows.sort(key=lambda x: x["subject"])
 
             total_marks = sum(r["marks"] for r in rows)
             total_out_of = len(rows) * max_score
             avg_pct = round(total_marks / total_out_of * 100, 1) if total_out_of else 0
-            total_points = sum(POINTS_MAP.get(performance_level(r["marks"]), 0) for r in rows)
-            overall_pl = performance_level(avg_pct)
+            total_points = sum(r["points"] for r in rows)
+            overall_g = grading.calculate_grade(avg_pct, grading_system=gsys)
+            overall_pl = overall_g["grade_code"]
 
             sat = len(rows)
-            passed = sum(1 for r in rows if POINTS_MAP.get(r["grade"], 0) >= 5)  # ME2+ = pass
+            passed = sum(1 for r in rows if r["status"] == "Pass")
             pass_rate = round(passed / sat * 100, 1) if sat else 0
 
             # positions
@@ -2092,7 +2098,7 @@ def student_report(request):
             for m in cohort_class:
                 a = avg_pct_for(m, exam)
                 if a is not None:
-                    bucket[performance_level(a)] += 1
+                    bucket[grading.calculate_grade(a, grading_system=gsys)["grade_code"]] += 1
             total_b = sum(bucket.values()) or 1
             run = 0.0
             for lvl in GRADE_ORDER:
@@ -2252,6 +2258,8 @@ def student_report(request):
         "total_points": total_points,
         "overall_pl": overall_pl,
         "overall_label": GRADE_LABELS.get(overall_pl, ""),
+        "grading_legend": legend,
+        "grading_system": gsys,
     })
 
 
@@ -3398,6 +3406,7 @@ def mark_attendance(request):
 def upload_marks(request):
 
     school = get_school(request.user)
+    gsys_upload = grading.get_active_system(school)
 
     # Active exams for this school, newest first
     active_exams = Exam.objects.filter(
@@ -3645,6 +3654,9 @@ def upload_marks(request):
                             ),
                             "submitted_by": request.user,
                             "is_submitted": True,
+                            # Snapshot: remember which grading system was
+                            # active when this mark was recorded.
+                            "grading_system": gsys_upload,
                         }
                     )
 
@@ -3659,8 +3671,9 @@ def upload_marks(request):
                     # =============================================
                     # PERFORMANCE
                     # =============================================
-                    pl = performance_level(mark_val)
-                    points = POINTS_MAP.get(pl, 0)
+                    g = grading.calculate_grade(mark_val, grading_system=gsys_upload)
+                    pl = g["grade_code"]
+                    points = g["points"]
 
                     total_marks += mark_val
                     total_points += points
@@ -3675,9 +3688,10 @@ def upload_marks(request):
                 # OVERALL PERFORMANCE
                 # =================================================
                 grand_pl = (
-                    performance_level(
-                        total_points // len(subject_results)
-                    )
+                    grading.calculate_grade(
+                        total_points // len(subject_results),
+                        grading_system=gsys_upload,
+                    )["grade_code"]
                     if subject_results else ""
                 )
 
@@ -3873,6 +3887,10 @@ def add_result_admin(request):
                     f"({result.exam.max_score}) for this exam. Please correct it."
                 )
                 return render(request, "results/add_result.html", {"form": form})
+
+        # Grading snapshot: record the school's active system with the mark.
+        if not result.grading_system_id:
+            result.grading_system = grading.get_active_system(result.school)
 
         result.save()
 
@@ -6955,6 +6973,21 @@ def settings(request):
     def _email_mask(value):
         return (value[:3] + "*" * max(4, len(value) - 3)) if value else ""
 
+    # Global grading templates (Grading tab). Idempotent seeding; rules are
+    # pre-serialized for the preview tables; edit links target the existing
+    # superuser-only template editor.
+    from . import grading as _grading
+
+    _grading.ensure_builtin_templates()
+    grading_templates = []
+    for tpl in GradingSystem.objects.filter(school__isnull=True).prefetch_related("rules"):
+        grading_templates.append({
+            "system": tpl,
+            "legend": _grading.grading_legend(grading_system=tpl),
+            "rule_count": tpl.rules.count(),
+            "schools_using": tpl.derived_systems.filter(school__isnull=False).count(),
+        })
+
     return render(request, "results/settings.html", {
         "config": config,
         "plans": plans,
@@ -6975,6 +7008,8 @@ def settings(request):
             "smtp_username": _email_mask(email_row.smtp_username),
             "mailgun_api_key": _email_mask(email_row.mailgun_api_key),
         },
+        "grading_templates": grading_templates,
+        "grading_types": GradingSystem.GRADING_TYPES,
     })
 
 

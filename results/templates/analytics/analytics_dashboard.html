@@ -107,15 +107,16 @@ body {
 
 /* ── LEVEL BADGES ── */
 .level-badge { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 700; white-space: nowrap; }
-.lvl-EE1 { background: #bbf7d0; color: #14532d; }
+.lvl-- { background: #f1f5f9; color: #64748b; }
+{% if grading_rules %}{% for rule in grading_rules %}.lvl-{{ rule.grade_code }} { {% if rule.color %}background: {{ rule.color }}22; color: {{ rule.color }};{% else %}background: #f1f5f9; color: #64748b;{% endif %} }
+{% endfor %}{% else %}.lvl-EE1 { background: #bbf7d0; color: #14532d; }
 .lvl-EE2 { background: #dcfce7; color: #15803d; }
 .lvl-ME1 { background: #bfdbfe; color: #1e40af; }
 .lvl-ME2 { background: #dbeafe; color: #1d4ed8; }
 .lvl-AE1 { background: #fef3c7; color: #92400e; }
 .lvl-AE2 { background: #fde68a; color: #78350f; }
 .lvl-BE1 { background: #fee2e2; color: #991b1b; }
-.lvl-BE2 { background: #fecaca; color: #7f1d1d; }
-.lvl-- { background: #f1f5f9; color: #64748b; }
+.lvl-BE2 { background: #fecaca; color: #7f1d1d; }{% endif %}
 
 /* ── ATT PILL ── */
 .att-pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; min-width: 52px; text-align: center; white-space: nowrap; }
@@ -575,9 +576,7 @@ body {
                     <span class="att-pill {% if d.att_pct >= 80 %}att-high{% elif d.att_pct >= 60 %}att-mid{% else %}att-low{% endif %}">{{ d.att_pct }}%</span>
                 </td>
                 <td>{{ d.avg_score }}</td>
-                <td><span class="level-badge lvl-{{ d.avg_score|floatformat:0|add:"0" }}">
-                    {% if d.avg_score >= 90 %}EE1{% elif d.avg_score >= 75 %}EE2{% elif d.avg_score >= 58 %}ME1{% elif d.avg_score >= 41 %}ME2{% elif d.avg_score >= 31 %}AE1{% elif d.avg_score >= 21 %}AE2{% elif d.avg_score >= 11 %}BE1{% else %}BE2{% endif %}
-                </span></td>
+                <td><span class="level-badge lvl-{{ d.level }}">{{ d.level }}</span></td>
             </tr>
             {% empty %}
             <tr class="empty-row"><td colspan="5">No students have both attendance and result data.</td></tr>
@@ -644,9 +643,7 @@ body {
                 <td>{{ ex.exam }}</td>
                 <td><strong>{{ ex.avg_score }}</strong></td>
                 <td>{{ ex.total_points }}</td>
-                <td><span class="level-badge lvl-{% if ex.avg_score >= 90 %}EE1{% elif ex.avg_score >= 75 %}EE2{% elif ex.avg_score >= 58 %}ME1{% elif ex.avg_score >= 41 %}ME2{% elif ex.avg_score >= 31 %}AE1{% elif ex.avg_score >= 21 %}AE2{% elif ex.avg_score >= 11 %}BE1{% else %}BE2{% endif %}">
-                    {% if ex.avg_score >= 90 %}EE1{% elif ex.avg_score >= 75 %}EE2{% elif ex.avg_score >= 58 %}ME1{% elif ex.avg_score >= 41 %}ME2{% elif ex.avg_score >= 31 %}AE1{% elif ex.avg_score >= 21 %}AE2{% elif ex.avg_score >= 11 %}BE1{% else %}BE2{% endif %}
-                </span></td>
+                <td><span class="level-badge lvl-{{ ex.level }}">{{ ex.level }}</span></td>
             </tr>
             {% endfor %}
             </tbody>
@@ -752,7 +749,7 @@ body {
     <div class="card" style="margin-bottom:22px;">
         <h4>📈 Total Points per Exam (all subjects combined)</h4>
         <canvas id="trendLineChart" style="max-height:300px;"></canvas>
-        <p style="font-size:11px;color:#94a3b8;margin-top:8px;">Total points = sum of performance-level points (BE2=1 → EE1=8) for every subject result in that exam. A rising line means overall improvement.</p>
+        <p style="font-size:11px;color:#94a3b8;margin-top:8px;">Total points = sum of grade points from <strong>{{ grading_system.name|default:"the active grading system" }}</strong> for every subject result in that exam. A rising line means overall improvement.</p>
     </div>
 
     <!-- BAR CHART: Subject performance across exams -->
@@ -793,9 +790,7 @@ body {
                     </div>
                 </td>
                 <td>
-                    <span class="level-badge lvl-{% if r.marks >= 90 %}EE1{% elif r.marks >= 75 %}EE2{% elif r.marks >= 58 %}ME1{% elif r.marks >= 41 %}ME2{% elif r.marks >= 31 %}AE1{% elif r.marks >= 21 %}AE2{% elif r.marks >= 11 %}BE1{% else %}BE2{% endif %}">
-                        {% if r.marks >= 90 %}EE1{% elif r.marks >= 75 %}EE2{% elif r.marks >= 58 %}ME1{% elif r.marks >= 41 %}ME2{% elif r.marks >= 31 %}AE1{% elif r.marks >= 21 %}AE2{% elif r.marks >= 11 %}BE1{% else %}BE2{% endif %}
-                    </span>
+                    <span class="level-badge lvl-{{ r.grade_code }}">{{ r.grade_code }}</span>
                 </td>
             </tr>
             {% empty %}

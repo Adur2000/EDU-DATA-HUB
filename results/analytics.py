@@ -6,6 +6,7 @@ from .views import require_perm
 from django.db.models import Avg, Sum, Count, Q
 from django.db.models.functions import TruncWeek
 
+from . import grading
 from .models import (
     Student,
     Result,
@@ -20,51 +21,50 @@ from .models import (
 # PERFORMANCE LEVELS
 # =====================================================
 
+# Legacy CBC points/colours kept as fallback; live values come from the
+# configurable grading engine per school (see analytics_dashboard).
 POINTS_MAP = {
-    "BE2": 1,
-    "BE1": 2,
-    "AE2": 3,
-    "AE1": 4,
-    "ME2": 5,
-    "ME1": 6,
-    "EE2": 7,
-    "EE1": 8,
+    "BE2": 1, "BE1": 2, "AE2": 3, "AE1": 4,
+    "ME2": 5, "ME1": 6, "EE2": 7, "EE1": 8,
+}
+
+_LEGACY_COLORS = {
+    "EE1": "#15803d", "EE2": "#16a34a",
+    "ME1": "#2563eb", "ME2": "#3b82f6",
+    "AE1": "#d97706", "AE2": "#f59e0b",
+    "BE1": "#dc2626", "BE2": "#991b1b",
 }
 
 
 def performance_level(score):
-    if score is None:
-        return "-"
-    if score >= 90:
-        return "EE1"
-    elif score >= 75:
-        return "EE2"
-    elif score >= 58:
-        return "ME1"
-    elif score >= 41:
-        return "ME2"
-    elif score >= 31:
-        return "AE1"
-    elif score >= 21:
-        return "AE2"
-    elif score >= 11:
-        return "BE1"
-    return "BE2"
+    """Engine-driven grade code (legacy CBC when no system configured)."""
+    from .grading import calculate_grade
+    return calculate_grade(score)["grade_code"]
 
 
 def level_badge_color(level):
-    return {
-        "EE1": "#15803d", "EE2": "#16a34a",
-        "ME1": "#2563eb", "ME2": "#3b82f6",
-        "AE1": "#d97706", "AE2": "#f59e0b",
-        "BE1": "#dc2626", "BE2": "#991b1b",
-    }.get(level, "#6b7280")
+    from .models import GradingRule
+    color = (
+        GradingRule.objects.filter(grade_code=level)
+        .exclude(color="").values_list("color", flat=True).first()
+    )
+    return color or _LEGACY_COLORS.get(level, "#6b7280")
 
 
 @login_required
 @require_perm("can_view_analytics")
 def analytics_dashboard(request):
     school = request.user.school
+
+    # Configurable grading: every level/points computation below uses the
+    # school's active grading system (legacy CBC fallback when none).
+    gsys = grading.get_active_system(school)
+    _legend = grading.grading_legend(grading_system=gsys)
+
+    def performance_level(score, _gsys=gsys):  # noqa: F811 - school-aware shadow
+        return grading.calculate_grade(score, grading_system=_gsys)["grade_code"]
+
+    points_map = {item["grade_code"]: item["points"] for item in _legend}
 
     # ==========================================
     # BASE DATA
@@ -206,7 +206,7 @@ def analytics_dashboard(request):
             for r in qs:
                 total_marks += r.marks
                 level = performance_level(r.marks)
-                total_points += POINTS_MAP[level]
+                total_points += points_map[level]
 
             comparison_scores[item] = {"points": total_points, "marks": total_marks}
 
@@ -602,12 +602,13 @@ def analytics_dashboard(request):
             ex_results = Result.objects.filter(student=att_student_obj, exam_id=ex["exam__id"])
             avg_sc = ex_results.aggregate(avg=Avg("marks"))["avg"] or 0
             total_pts = sum(
-                POINTS_MAP.get(performance_level(r.marks), 0) for r in ex_results
+                points_map.get(performance_level(r.marks), 0) for r in ex_results
             )
             att_student_exam_corr.append({
                 "exam": f"{ex['exam__name']} ({ex['exam__term__name'] or ''})",
                 "avg_score": round(avg_sc, 1),
                 "total_points": total_pts,
+                "level": performance_level(avg_sc),
                 "att_pct": att_student_summary["pct"],  # overall — we use monthly above for detail
             })
 
@@ -687,7 +688,7 @@ def analytics_dashboard(request):
         for ex in exam_ids_ordered:
             ex_results = all_student_results.filter(exam_id=ex["exam_id"])
             total_pts = sum(
-                POINTS_MAP.get(performance_level(r.marks), 0) for r in ex_results
+                points_map.get(performance_level(r.marks), 0) for r in ex_results
             )
             avg_sc = ex_results.aggregate(avg=Avg("marks"))["avg"] or 0
             exam_trend.append({
@@ -763,5 +764,13 @@ def analytics_dashboard(request):
             "student_subjects_list": student_subjects_list,
             "student_subject_progress_json": student_subject_progress_json,
             "student_exam_trend_json": student_exam_trend_json,
+
+            # Configurable grading context (dynamic legend + badge colours)
+            "grading_system": gsys,
+            "grading_legend": _legend,
+            "grading_rules": (
+                list(gsys.rules.order_by("-min_mark")) if gsys
+                else None
+            ),
         }
     )

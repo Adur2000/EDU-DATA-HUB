@@ -24,7 +24,8 @@ except Exception:  # pragma: no cover
     XLImage = None
 
 from .models import Attendance, Exam, Result, Student, TeacherAttendance
-from .utils.performance import POINTS_MAP, performance_level
+from . import grading
+from .utils.performance import POINTS_MAP, performance_level  # legacy fallback
 from .utils.school import get_school
 
 # ---------------------------------------------------------------------------
@@ -72,6 +73,11 @@ def _collect_academic(school, exam=None):
         headers.append(f"PL {subj}")
     headers.extend(["Total Marks", "Total Points", "Grand PL"])
 
+    # The school's active grading system drives every level/points value
+    # (legacy CBC fallback when the school has none configured).
+    gsys = grading.get_active_system(school)
+    points_map = {item["grade_code"]: item["points"] for item in grading.grading_legend(grading_system=gsys)}
+
     ranked = []  # (total_points, row_without_sno)
     for student in students:
         row = [student.name]
@@ -81,15 +87,18 @@ def _collect_academic(school, exam=None):
             res = exam_results.filter(student=student, subject__name__iexact=subj).first()
             if res is not None:
                 marks = res.marks
-                pl = performance_level(marks)
+                pl = grading.calculate_grade(marks, grading_system=gsys)["grade_code"]
             else:
                 marks = 0
                 pl = ""
             row.append(marks)
             row.append(pl)
             total_marks += marks
-            total_points += POINTS_MAP.get(pl, 0)
-        grand_pl = performance_level(total_points // len(subjects)) if subjects else ""
+            total_points += points_map.get(pl, 0)
+        grand_pl = (
+            grading.calculate_grade(total_points // len(subjects), grading_system=gsys)["grade_code"]
+            if subjects else ""
+        )
         row.extend([total_marks, total_points, grand_pl])
         ranked.append((total_points, row))
 

@@ -112,6 +112,7 @@
         <button class="ct-tab" onclick="stTab('schools',this)">🏫 School Assignments</button>
         <button class="ct-tab" onclick="stTab('global',this)">⚙️ Global System Rules</button>
         <button class="ct-tab" onclick="stTab('integrations',this)">🔌 Integrations</button>
+        <button class="ct-tab" onclick="stTab('grading',this)">🎓 Grading Templates</button>
     </div>
 
     <!-- ════════════════ TAB: PLANS ════════════════ -->
@@ -446,6 +447,66 @@
             </div>
 
         </div>
+    </div>
+
+    <!-- ════════════════ PANE: GRADING TEMPLATES ════════════════ -->
+    <div class="ct-pane" id="pane-grading">
+        <div class="ct-panel" style="margin-bottom:14px;">
+            <h3>🎓 Global Grading Templates</h3>
+            <p style="font-size:12px;color:#8ea0bd;margin:6px 0 0;">
+                Platform-wide grading scales. Schools copy a template into their own
+                editable draft (Results → Grading System) and customize it freely —
+                editing a template here never changes a school's live grading.
+            </p>
+        </div>
+
+        {% for row in grading_templates %}
+        {% with tpl=row.system %}
+        <div class="ct-panel" style="margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+                <div>
+                    <h3 style="margin-bottom:2px;">{{ tpl.name }}</h3>
+                    <p style="font-size:12px;color:#8ea0bd;margin:0;">{{ tpl.description }}</p>
+                    <p style="font-size:11px;color:#8ea0bd;margin:4px 0 0;">
+                        Type: <b style="color:#c3cfe4;">{{ tpl.get_grading_type_display }}</b>
+                        &middot; Max mark: <b style="color:#c3cfe4;">{{ tpl.max_mark }}</b>
+                        &middot; Passing mark: <b style="color:#c3cfe4;">{{ tpl.passing_mark }}</b>
+                        &middot; Rules: <b style="color:#c3cfe4;">{{ row.rule_count }}</b>
+                        &middot; Schools using: <b style="color:#c3cfe4;">{{ row.schools_using }}</b>
+                        &middot; Status: <span class="st-badge {% if tpl.status == 'active' %}st-active{% else %}st-none{% endif %}">{{ tpl.status|capfirst }}</span>
+                    </p>
+                </div>
+                <a class="ct-btn gold" href="{% url 'grading_template_edit' tpl.pk %}">✏️ Edit Rules</a>
+            </div>
+
+            <div class="ct-tbl-wrap" style="margin-top:10px;">
+                <table class="ct-table ct-tbl">
+                    <thead>
+                        <tr><th>Grade</th><th>Name</th><th>Range</th><th>Points</th><th>Remark</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for g in row.legend %}
+                        <tr>
+                            <td><b style="color:#fff;">{{ g.grade_code }}</b></td>
+                            <td>{{ g.grade_name }}</td>
+                            <td>{{ g.range }}</td>
+                            <td>{{ g.points }}</td>
+                            <td>{{ g.remark }}</td>
+                            <td>
+                                <span class="st-badge {% if g.is_pass %}st-active{% else %}st-expired{% endif %}">
+                                    {{ g.is_pass|yesno:"Pass,Fail" }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endwith %}
+        {% empty %}
+        <div class="empty-state"><div class="big">🎓</div><h3>No templates</h3><p>Built-in templates seed automatically on first load.</p></div>
+        {% endfor %}
     </div>
 
 </main>

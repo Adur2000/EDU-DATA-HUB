@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+body{background:#f0f2f5;}
+.wrap{max-width:1400px;margin:24px auto;padding:0 16px 40px;}
+.hdr{background:linear-gradient(135deg,#1a3a4a,#2a7d9c);color:#fff;border-radius:12px;padding:20px 24px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+.hdr h2{margin:0;font-size:18pt;}
+.hdr .sub{color:#cfe6f0;font-size:10pt;margin-top:4px;}
+.btn{padding:8px 16px;border:none;border-radius:6px;cursor:pointer;font-size:10pt;text-decoration:none;display:inline-block;white-space:nowrap;}
+.btn-primary{background:#185a9d;color:#fff;}.btn-primary:hover{background:#15487d;}
+.btn-secondary{background:#fff;color:#1e3a5f;border:1px solid #d1d5db;}
+.btn-secondary:hover{background:#f3f4f6;}
+.card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:20px;margin-bottom:20px;}
+.card h3{margin:0 0 4px;font-size:13pt;color:#1e3a5f;}
+.card .hint{color:#6b7280;font-size:9.5pt;margin-bottom:14px;}
+.tpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;}
+.tpl{border:1px solid #e5e7eb;border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:8px;}
+.tpl .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:8.5pt;font-weight:700;background:#e0f2fe;color:#075985;width:max-content;}
+.tpl .desc{color:#4b5563;font-size:9.5pt;flex:1;}
+.tpl table{width:100%;border-collapse:collapse;font-size:8.5pt;}
+.tpl table th{background:#f9fafb;text-align:left;padding:4px 8px;color:#6b7280;text-transform:uppercase;font-size:8pt;}
+.tpl table td{border-top:1px solid #f3f4f6;padding:4px 8px;}
+.chip{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle;}
+table.list{width:100%;border-collapse:collapse;font-size:9.5pt;}
+table.list th{background:#f9fafb;text-align:left;padding:10px 12px;color:#374151;text-transform:uppercase;font-size:8.5pt;letter-spacing:.03em;}
+table.list td{border-top:1px solid #f3f4f6;padding:10px 12px;color:#1f2937;}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:8.5pt;font-weight:700;}
+.pill.active{background:#d1fae5;color:#065f46;}
+.pill.draft{background:#fef9c3;color:#854d0e;}
+.pill.archived{background:#e5e7eb;color:#374151;}
+.mini{padding:5px 12px;border-radius:6px;font-size:8.5pt;text-decoration:none;display:inline-block;font-weight:600;}
+.mini-view{background:#185a9d;color:#fff;}
+.mini-plain{background:#fff;color:#374151;border:1px solid #d1d5db;}
+.mini-danger{background:#fff;color:#dc2626;border:1px solid #d1d5db;}
+.flash{padding:12px 16px;border-radius:8px;margin-bottom:14px;font-size:9.5pt;}
+.flash.success{background:#d1fae5;color:#065f46;}
+.flash.error{background:#fee2e2;color:#991b1b;}
+@media(max-width:800px){.tpl-grid{grid-template-columns:1fr;}}
+</style>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h2>🎯 Grading System</h2>
+      <div class="sub">
+        {% if school %}Configuring grading for <strong>{{ school.name }}</strong>{% else %}Platform-wide grading templates (Super Admin){% endif %}
+      </div>
+    </div>
+    {% if can_configure and school %}
+    <a class="btn btn-secondary" href="{% url 'grading_create' %}">＋ Create Custom Grading System</a>
+    {% endif %}
+  </div>
+
+  {% if messages %}{% for message in messages %}
+    <div class="flash {% if message.tags == 'success' %}success{% else %}error{% endif %}">{{ message }}</div>
+  {% endfor %}{% endif %}
+
+  {% if school %}
+  <div class="card">
+    <h3>Your School's Grading Configurations</h3>
+    <div class="hint">
+      {% if active_system %}Active system: <strong>{{ active_system.name }}</strong> (v{{ active_system.version }}){% else %}No active system — results use the platform default (Kenyan CBC).{% endif %}
+    </div>
+    {% if school_systems %}
+    <table class="list">
+      <thead><tr><th>Name</th><th>Type</th><th>Version</th><th>Status</th><th>Updated</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for system in school_systems %}
+        <tr>
+          <td><strong>{{ system.name }}</strong></td>
+          <td>{{ system.get_grading_type_display }}</td>
+          <td>v{{ system.version }}</td>
+          <td><span class="pill {{ system.status }}">{{ system.status|capfirst }}</span></td>
+          <td>{{ system.updated_at|date:"Y-m-d H:i" }}</td>
+          <td>
+            <a class="mini mini-view" href="{% url 'grading_detail' system.pk %}">Open</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p class="hint">No grading configurations yet — pick a template below to get started.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if is_superuser %}
+  <div class="card">
+    <h3>All School Configurations</h3>
+    <div class="hint">Every school-owned grading system across the platform.</div>
+    {% if school_systems %}
+    <table class="list">
+      <thead><tr><th>School</th><th>Name</th><th>Status</th><th>Version</th><th>Updated</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for system in school_systems %}
+        <tr>
+          <td>{{ system.school.name }}</td>
+          <td><strong>{{ system.name }}</strong></td>
+          <td><span class="pill {{ system.status }}">{{ system.status|capfirst }}</span></td>
+          <td>v{{ system.version }}</td>
+          <td>{{ system.updated_at|date:"Y-m-d H:i" }}</td>
+          <td><a class="mini mini-view" href="{% url 'grading_detail' system.pk %}">Open</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="hint">No school has configured a grading system yet.</p>{% endif %}
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <h3>Built-in Templates</h3>
+    <div class="hint">Selecting a template creates an editable draft copy for your school — the original template is never modified.</div>
+    <div class="tpl-grid">
+      {% for template in templates %}
+      <div class="tpl">
+        <span class="badge">{{ template.get_grading_type_display }}</span>
+        <h3 style="margin:0;font-size:11.5pt;">{{ template.name }}</h3>
+        <div class="desc">{{ template.description }}</div>
+        <table>
+          <thead><tr><th>Grade</th><th>Range</th><th>Points</th></tr></thead>
+          <tbody>
+            {% for rule in template.rules.all|slice:":6" %}
+            <tr>
+              <td><span class="chip" style="background:{% if rule.color %}{{ rule.color }}{% else %}#6b7280{% endif %};"></span>{{ rule.grade_code }}</td>
+              <td>{{ rule.min_mark|floatformat:0 }}–{{ rule.max_mark|floatformat:0 }}</td>
+              <td>{{ rule.points|floatformat:0 }}</td>
+            </tr>
+            {% endfor %}
+            {% if template.rules.count > 6 %}
+            <tr><td colspan="3" style="color:#9ca3af;">+ {{ template.rules.count|add:"-6" }} more…</td></tr>
+            {% endif %}
+          </tbody>
+        </table>
+        {% if can_configure and school %}
+        <form method="post" action="{% url 'grading_use_template' template.pk %}" style="margin-top:6px;">
+          {% csrf_token %}
+          <button class="btn btn-primary" style="width:100%;" type="submit">Use This Template</button>
+        </form>
+        {% elif is_superuser %}
+        <a class="mini mini-plain" href="{% url 'grading_template_edit' template.pk %}">Manage Template</a>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

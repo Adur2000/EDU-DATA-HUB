@@ -6,6 +6,7 @@ from django.conf.urls.static import static
 from .analytics import analytics_dashboard
 from .demo_views import demo_login
 from .report_exports import report_export
+from . import grading_views
 
 urlpatterns = [
 
@@ -378,6 +379,26 @@ urlpatterns = [
 
     path("import/data/", views.data_import, name="data_import"),
     path("import/template/<str:data_type>/", views.data_import_template, name="data_import_template"),
+
+    # ── GRADING ENGINE (configurable, multi-school) ──────────────
+    path("grading/",                              grading_views.grading_home,             name="grading_home"),
+    path("grading/create/",                       grading_views.grading_create,           name="grading_create"),
+    path("grading/rules/",                        grading_views.grading_rules_view,       name="grading_rules_view"),
+    path("grading/template/<int:pk>/",            grading_views.grading_template_edit,    name="grading_template_edit"),
+    path("grading/template/<int:system_pk>/rules/add/",    grading_views.grading_template_rule_add,    name="grading_template_rule_add"),
+    path("grading/template/<int:system_pk>/rules/<int:rule_pk>/edit/",   grading_views.grading_template_rule_edit,   name="grading_template_rule_edit"),
+    path("grading/template/<int:system_pk>/rules/<int:rule_pk>/delete/", grading_views.grading_template_rule_delete, name="grading_template_rule_delete"),
+    path("grading/template/<int:system_pk>/meta/",       grading_views.grading_template_meta,    name="grading_template_meta"),
+    path("grading/system/<int:pk>/",              grading_views.grading_detail,           name="grading_detail"),
+    path("grading/system/<int:pk>/edit/",         grading_views.grading_edit,             name="grading_edit"),
+    path("grading/system/<int:pk>/activate/",     grading_views.grading_activate,         name="grading_activate"),
+    path("grading/system/<int:pk>/archive/",      grading_views.grading_archive,          name="grading_archive"),
+    path("grading/system/<int:pk>/new-version/",  grading_views.grading_new_version,      name="grading_new_version"),
+    path("grading/use-template/<int:pk>/",        grading_views.grading_use_template,     name="grading_use_template"),
+    path("grading/system/<int:system_pk>/rules/add/",    grading_views.grading_rule_add,    name="grading_rule_add"),
+    path("grading/system/<int:system_pk>/rules/<int:rule_pk>/edit/",   grading_views.grading_rule_edit,   name="grading_rule_edit"),
+    path("grading/system/<int:system_pk>/rules/<int:rule_pk>/delete/", grading_views.grading_rule_delete, name="grading_rule_delete"),
+
     # PASSWORD RESET
     path("password-reset/", auth_views.PasswordResetView.as_view(), name="password_reset"),
     path("password-reset/done/", auth_views.PasswordResetDoneView.as_view(), name="password_reset_done"),
