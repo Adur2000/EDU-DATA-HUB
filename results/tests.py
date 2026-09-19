@@ -2026,6 +2026,37 @@ class ControlTowerGovernanceTests(TestCase):
         # The permissions table and rest of the dashboard remain
         self.assertIn("Staff Permissions", body)
 
+    def test_report_cards_live_in_academic_hub_tab(self):
+        """Report Card Generation moved from the main dashboard into the
+        Academic Hub as a 'Report Cards' tab right after 'Grading System'.
+        Same pickers, same student_report endpoint, same analytics gate."""
+        self.client.force_login(self.admin)
+        hub = self.client.get(reverse("academic_hub"), {"tab": "reportcards"})
+        self.assertEqual(hub.status_code, 200)
+        body = hub.content.decode()
+        self.assertIn("Report Card Generation", body)
+        self.assertIn('name="class_id"', body)
+        self.assertIn('name="student_id"', body)
+        self.assertIn('name="exam_id"', body)
+
+        # With a student picked, the Export Report link targets the
+        # same student_report endpoint as before, carrying the filters
+        picked = self.client.get(
+            reverse("academic_hub"),
+            {"tab": "reportcards", "class_id": 1, "student_id": 1, "exam_id": 1},
+        ).content.decode()
+        self.assertIn(reverse("student_report"), picked)
+
+        # The tab is listed after Grading System
+        index_body = self.client.get(reverse("academic_hub")).content.decode()
+        self.assertLess(index_body.find("tab=grading"), index_body.find("tab=reportcards"))
+
+        # The main dashboard no longer hosts the report-card pickers,
+        # but links to the new location
+        dash = self.client.get(reverse("school_admin_dashboard")).content.decode()
+        self.assertNotIn('name="student_id"', dash)
+        self.assertIn("tab=reportcards", dash)
+
 
 class AccountManagementPrivacyTests(TestCase):
     """Account Management is school-scoped and privacy-safe: global CEO /

@@ -28,7 +28,7 @@ def academic_hub(request):
     tab = request.GET.get("tab", "classes")
     valid_tabs = {
         "classes", "streams", "subjects", "exams",
-        "results", "upload", "export", "grading",
+        "results", "upload", "export", "grading", "reportcards",
     }
     if tab not in valid_tabs:
         tab = "classes"
@@ -173,6 +173,24 @@ def academic_hub(request):
             "grading_legend": grading_legend(grading_system=gsys) if gsys else grading_legend(None),
             "can_configure": user.is_superuser or getattr(user, "role", "") == "admin"
             or hasattr(user, "schooladmin"),
+        })
+
+    elif tab == "reportcards":
+        # Relocated from the main dashboard: same pickers feeding the same
+        # `student_report` endpoint, same permission gate.
+        context.update({
+            "classes": (
+                SchoolClass.objects.filter(school=school).order_by("name")
+                if school else SchoolClass.objects.none()
+            ),
+            "students": (
+                Student.objects.filter(school=school).order_by("name")
+                if school else Student.objects.none()
+            ),
+            "exams": (
+                Exam.objects.filter(school=school).order_by("-year", "name")
+                if school else Exam.objects.none()
+            ),
         })
 
     # Template vars used by the shared partials under their original names.

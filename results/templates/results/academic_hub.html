@@ -45,6 +45,7 @@
     {% if sidebar_perms.upload %}<a class="ah-tab {% if active_tab == 'upload' %}active{% endif %}" href="?tab=upload">📂 Upload Marks</a>{% endif %}
     {% if sidebar_perms.export_results %}<a class="ah-tab {% if active_tab == 'export' %}active{% endif %}" href="?tab=export">📄 Export Results</a>{% endif %}
     <a class="ah-tab {% if active_tab == 'grading' %}active{% endif %}" href="?tab=grading">🎯 Grading System</a>
+    {% if sidebar_perms.analytics %}<a class="ah-tab {% if active_tab == 'reportcards' %}active{% endif %}" href="?tab=reportcards">📄 Report Cards</a>{% endif %}
   </div>
 
   {% if not school and not request.user.is_superuser %}
@@ -62,6 +63,7 @@
     {% elif active_tab == 'upload' %}{% include "results/academic_hub/partials/upload.html" %}
     {% elif active_tab == 'export' %}{% include "results/academic_hub/partials/export.html" %}
     {% elif active_tab == 'grading' %}{% include "results/academic_hub/partials/grading.html" %}
+    {% elif active_tab == 'reportcards' %}{% include "results/academic_hub/partials/reportcards.html" %}
     {% endif %}
   </div>
   {% endif %}
