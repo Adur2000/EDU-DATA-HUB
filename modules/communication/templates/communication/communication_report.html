@@ -1,0 +1,225 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Communication Report — Control Tower</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<style>
+  .cr-wrap{padding:18px 22px 40px;}
+  .cr-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:14px;}
+  .cr-kpi{border-radius:12px;padding:16px 18px;box-shadow:0 2px 8px rgba(0,0,0,.08);border-left:4px solid;background:#fff;}
+  .cr-kpi .n{font-size:22pt;font-weight:800;color:#1e293b;}
+  .cr-kpi .l{font-size:9pt;color:#475569;text-transform:uppercase;letter-spacing:.4px;font-weight:700;}
+  .cr-kpi .ic{float:right;font-size:16pt;opacity:.85;}
+  .kpi-blue{border-color:#2563eb;} .kpi-red{border-color:#dc2626;}
+  .kpi-green{border-color:#16a34a;} .kpi-purple{border-color:#7c3aed;}
+  .cr-toolbar{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:14px;}
+  .cr-filters{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:14px 16px;display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;}
+  .cr-filters label{display:block;font-size:8.5pt;font-weight:700;color:#374151;text-transform:uppercase;letter-spacing:.03em;margin-bottom:5px;}
+  .cr-filters input[type=date],.cr-filters select{padding:8px 10px;border:1px solid #d1d5db;border-radius:8px;font-size:10pt;background:#fff;}
+  .cr-btn{padding:9px 18px;border:none;border-radius:8px;font-size:10.5pt;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:7px;cursor:pointer;}
+  .cr-btn-navy{background:#1e3c72;color:#fff;}.cr-btn-navy:hover{background:#2a5298;}
+  .cr-btn-outline{background:#fff;color:#334155;border:1px solid #d1d5db;}.cr-btn-outline:hover{background:#f1f5f9;}
+  .cr-btn-green{background:#16a34a;color:#fff;}.cr-btn-green:hover{background:#15803d;}
+  .cr-btn-red{background:#dc2626;color:#fff;}.cr-btn-red:hover{background:#b91c1c;}
+  .cr-actions{display:flex;gap:8px;flex-wrap:wrap;}
+  .cr-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:6px 6px 14px;box-shadow:0 2px 10px rgba(0,0,0,.05);}
+  .cr-table-wrap{overflow-x:auto;}
+  table.cr{width:100%;border-collapse:collapse;font-size:10pt;}
+  table.cr th{background:#f8fafc;color:#334155;text-transform:uppercase;font-size:8.5pt;letter-spacing:.03em;padding:12px 14px;text-align:left;border-bottom:2px solid #e5e7eb;white-space:nowrap;}
+  table.cr td{padding:11px 14px;border-bottom:1px solid #f1f5f9;color:#1f2937;vertical-align:middle;white-space:nowrap;}
+  table.cr tr:hover td{background:#f8fafc;}
+  .v-sent{color:#16a34a;font-weight:700;} .v-failed{color:#b91c1c;font-weight:700;} .v-zero{color:#94a3b8;font-weight:600;} .v-plain{font-weight:600;}
+  .sch-cell{display:flex;align-items:center;gap:9px;}
+  .sch-logo{width:28px;height:28px;border-radius:6px;background:#e8eefb;display:inline-flex;align-items:center;justify-content:center;font-size:12pt;flex-shrink:0;}
+  .cr-ago{font-size:9pt;color:#64748b;}
+  .cr-detail-btn{padding:6px 14px;border-radius:7px;background:#1e3c72;color:#fff;font-size:9pt;font-weight:700;text-decoration:none;border:none;cursor:pointer;}
+  .cr-detail-btn:hover{background:#2a5298;}
+  .cr-pag{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 10px 2px;}
+  .cr-pag .info{font-size:9.5pt;color:#64748b;}
+  .cr-pag .btns{display:flex;gap:5px;flex-wrap:wrap;}
+  .pg-btn{padding:7px 13px;border-radius:7px;border:1px solid #d1d5db;background:#fff;color:#334155;font-size:9.5pt;font-weight:600;text-decoration:none;}
+  .pg-btn:hover{background:#f1f5f9;}
+  .pg-btn.current{background:#1e3c72;color:#fff;border-color:#1e3c72;}
+  .pg-btn.disabled{opacity:.45;pointer-events:none;}
+  .cr-empty{text-align:center;color:#64748b;padding:44px 0;}
+  .cr-empty .big{font-size:26pt;}
+  @media(max-width:760px){.cr-kpis{grid-template-columns:1fr 1fr;}}
+  @media(max-width:480px){.cr-kpis{grid-template-columns:1fr;}}
+</style>
+</head>
+<body class="ct-body">
+
+<!-- ================= SIDEBAR (matches Control Tower shell) ================= -->
+<aside class="ct-sidebar">
+    <div class="ct-brand">
+        <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+        <div>
+            <h2>EduData Hub</h2>
+            <small>Control Tower</small>
+        </div>
+    </div>
+    <div class="ct-nav-label">Command Center</div>
+    <nav class="ct-nav">
+        <a href="{% url 'ceo_dashboard' %}"><span class="ic">🌍</span><span>Control Tower</span></a>
+        <a href="{% url 'ceo_school_control' %}"><span class="ic">🛡️</span><span>School Governance</span></a>
+        <a href="{% url 'schools' %}"><span class="ic">🏫</span><span>Schools</span></a>
+        <a href="{% url 'finance' %}"><span class="ic">💰</span><span>Finance</span></a>
+        <a href="{% url 'reports' %}"><span class="ic">📈</span><span>Reports &amp; Analytics</span></a>
+        <a href="{% url 'module_communication:ceo_dashboard' %}"><span class="ic">💬</span><span>Communication</span></a>
+        <a href="{% url 'module_communication:communication_report' %}" class="active"><span class="ic">📊</span><span>Communication Report</span></a>
+        <a href="{% url 'activity_log' %}"><span class="ic">📜</span><span>Activity Log</span></a>
+        <a href="{% url 'settings' %}"><span class="ic">⚙️</span><span>System Settings</span></a>
+    </nav>
+    <div class="ct-nav-label">Quick Actions</div>
+    <nav class="ct-nav">
+        <a href="{% url 'add_school' %}"><span class="ic">➕</span><span>Add School</span></a>
+        <a href="{% url 'add_user' %}"><span class="ic">👤</span><span>Add User</span></a>
+        <a href="{% url 'ceo_pdf_report' %}"><span class="ic">📄</span><span>Executive Report</span></a>
+        <a href="{% url 'module_sms:compose' %}"><span class="ic">📩</span><span>Bulk SMS</span></a>
+        <a href="{% url 'module_communication:communication_report' %}"><span class="ic">📊</span><span>Communication Report</span></a>
+    </nav>
+</aside>
+
+<!-- ================= MAIN ================= -->
+<main class="ct-main">
+    <div class="ct-topbar">
+        <h1>📊 Communication Report</h1>
+        <p class="sub">Per-school messaging activity across SMS, Email and In-App chat</p>
+        <div class="ct-tools">
+            <span class="ct-live">LIVE</span>
+            <div class="cr-actions">
+                <a class="cr-btn cr-btn-green" href="{% url 'module_communication:communication_report_export' 'csv' %}?{{ export_qs }}">⬇ CSV</a>
+                <a class="cr-btn cr-btn-red" href="{% url 'module_communication:communication_report_export' 'pdf' %}?{{ export_qs }}">⬇ PDF</a>
+                <a class="cr-btn cr-btn-outline" href="{% url 'module_communication:ceo_dashboard' %}">💬 Communication Center</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ SUMMARY CARDS ═══ -->
+    <div class="cr-kpis">
+        <div class="cr-kpi kpi-blue"><span class="ic">📩</span><div class="n">{{ total_sms_sent }}</div><div class="l">Total SMS Sent</div></div>
+        <div class="cr-kpi kpi-red"><span class="ic">⚠️</span><div class="n">{{ total_sms_failed }}</div><div class="l">Total SMS Failed</div></div>
+        <div class="cr-kpi kpi-green"><span class="ic">📧</span><div class="n">{{ total_emails_sent }}</div><div class="l">Total Emails Sent</div></div>
+        <div class="cr-kpi kpi-purple"><span class="ic">💬</span><div class="n">{{ total_in_app }}</div><div class="l">Total In-App Messages</div></div>
+    </div>
+
+    <!-- ═══ FILTERS ═══ -->
+    <form method="get" class="cr-filters">
+        <div>
+            <label for="f-start">Start Date</label>
+            <input type="date" id="f-start" name="start_date" value="{{ filters.start_str }}">
+        </div>
+        <div>
+            <label for="f-end">End Date</label>
+            <input type="date" id="f-end" name="end_date" value="{{ filters.end_str }}">
+        </div>
+        <div>
+            <label for="f-school">School</label>
+            <select id="f-school" name="school">
+                <option value="">— All Schools —</option>
+                {% for s in schools %}
+                <option value="{{ s.id }}" {% if filters.school_id == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="f-channel">Channel</label>
+            <select id="f-channel" name="channel">
+                <option value="all" {% if filters.channel == 'all' %}selected{% endif %}>All Channels</option>
+                <option value="sms" {% if filters.channel == 'sms' %}selected{% endif %}>SMS Only</option>
+                <option value="email" {% if filters.channel == 'email' %}selected{% endif %}>Email Only</option>
+                <option value="in_app" {% if filters.channel == 'in_app' %}selected{% endif %}>In-App Only</option>
+            </select>
+        </div>
+        <button type="submit" class="cr-btn cr-btn-navy">Apply Filters</button>
+        <a class="cr-btn cr-btn-outline" href="{% url 'module_communication:communication_report' %}">Reset</a>
+    </form>
+
+    <!-- ═══ REPORT TABLE ═══ -->
+    <div class="cr-card">
+        <div class="cr-table-wrap">
+            <table class="cr">
+                <thead>
+                    <tr>
+                        <th>#</th><th>School Name</th><th>SMS Sent</th><th>SMS Failed</th>
+                        <th>Emails Sent</th><th>Emails Failed</th><th>In-App Messages</th>
+                        <th>Last Activity</th><th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in rows %}
+                    <tr>
+                        <td>{{ page_obj.start_index|add:forloop.counter0 }}</td>
+                        <td><div class="sch-cell"><span class="sch-logo">🏫</span><strong>{{ r.school_name }}</strong></div></td>
+                        <td><span class="{% if r.sms_sent > 0 %}v-sent{% else %}v-zero{% endif %}">{{ r.sms_sent }}</span></td>
+                        <td><span class="{% if r.sms_failed > 0 %}v-failed{% else %}v-zero{% endif %}">{{ r.sms_failed }}</span></td>
+                        <td><span class="{% if r.emails_sent > 0 %}v-sent{% else %}v-zero{% endif %}">{{ r.emails_sent }}</span></td>
+                        <td><span class="{% if r.emails_failed > 0 %}v-failed{% else %}v-zero{% endif %}">{{ r.emails_failed }}</span></td>
+                        <td><span class="v-plain">{{ r.in_app }}</span></td>
+                        <td>
+                            {% if r.last_activity %}
+                                <span class="cr-ago" title="{{ r.last_activity }}">{{ r.last_activity|timesince }} ago</span>
+                            {% else %}<span class="cr-ago">—</span>{% endif %}
+                        </td>
+                        <td>
+                            <button type="button" class="cr-detail-btn"
+                                    onclick="openDetails('{{ r.school_id }}', '{{ r.school_name|escapejs }}')">View Details</button>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="9">
+                        <div class="cr-empty"><div class="big">📭</div><h3>No messaging activity</h3><p>No messages match the current filters. Try widening the date range.</p></div>
+                    </td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- ═══ PAGINATION ═══ -->
+        {% if total_rows > 0 %}
+        <div class="cr-pag">
+            <div class="info">Showing {{ first_idx }} to {{ last_idx }} of {{ total_rows }} records</div>
+            <div class="btns">
+                <a class="pg-btn {% if not page_obj.has_previous %}disabled{% endif %}" href="{{ page_link_first }}">First</a>
+                <a class="pg-btn {% if not page_obj.has_previous %}disabled{% endif %}" href="{{ page_link_prev|default:'#' }}">‹ Previous</a>
+                {% for pl in page_links %}
+                    <a class="pg-btn {% if pl.current %}current{% endif %}" href="{{ pl.url }}">{{ pl.n }}</a>
+                {% endfor %}
+                <a class="pg-btn {% if not page_obj.has_next %}disabled{% endif %}" href="{{ page_link_next|default:'#' }}">Next ›</a>
+                <a class="pg-btn {% if not page_obj.has_next %}disabled{% endif %}" href="{{ page_link_last }}">Last</a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</main>
+
+<!-- ═══ SCHOOL DETAILS MODAL ═══ -->
+<div id="detailsModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1000;align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#fff;border-radius:14px;width:100%;max-width:1100px;max-height:92vh;overflow:hidden;display:flex;flex-direction:column;border-top:5px solid #1e3c72;">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid #e5e7eb;">
+            <h4 id="detailsTitle" style="margin:0;color:#1e3c72;">School message logs</h4>
+            <button type="button" class="cr-btn cr-btn-outline" onclick="closeDetails()">✕ Close</button>
+        </div>
+        <iframe id="detailsFrame" style="flex:1;border:none;width:100%;" title="School message logs"></iframe>
+    </div>
+</div>
+<script>
+function openDetails(schoolId, schoolName) {
+    document.getElementById('detailsTitle').textContent = '📜 Activity log — ' + schoolName;
+    var f = document.getElementById('detailsFrame');
+    f.src = "/activity-log/?school=" + schoolId;
+    document.getElementById('detailsModal').style.display = 'flex';
+}
+function closeDetails() {
+    document.getElementById('detailsModal').style.display = 'none';
+    document.getElementById('detailsFrame').src = '';
+}
+document.getElementById('detailsModal').addEventListener('click', function (e) {
+    if (e.target === this) closeDetails();
+});
+</script>
+</body>
+</html>

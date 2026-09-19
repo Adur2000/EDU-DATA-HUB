@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Communication Report</title>
+    <style>
+        body { font-family: Helvetica, Arial, sans-serif; font-size: 10pt; color: #1f2937; }
+        h1 { font-size: 15pt; color: #1e3c72; margin: 0 0 2px; }
+        .sub { color: #64748b; font-size: 9pt; margin-bottom: 14px; }
+        .meta { font-size: 9pt; color: #334155; margin-bottom: 12px; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #1e3c72; color: #fff; padding: 7px 8px; font-size: 8.5pt; text-align: left; }
+        td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; font-size: 9pt; }
+        .sent { color: #15803d; font-weight: bold; }
+        .failed { color: #b91c1c; font-weight: bold; }
+        .kpis { margin: 10px 0 16px; }
+        .kpis span { display: inline-block; background: #eff6ff; border-left: 3px solid #1e3c72; padding: 6px 12px; margin-right: 8px; font-size: 9pt; font-weight: bold; color: #1e3c72; }
+    </style>
+</head>
+<body>
+    <h1>📊 Communication Report</h1>
+    <div class="sub">Per-school messaging activity — SMS, Email, In-App</div>
+    <div class="meta">
+        Period: {{ filters.start }} to {{ filters.end }} &nbsp;·&nbsp;
+        School: {{ filters.school.name|default:"All Schools" }} &nbsp;·&nbsp;
+        Channel: {{ filters.channel|title }} &nbsp;·&nbsp;
+        Generated: {{ generated|date:"Y-m-d H:i" }}
+    </div>
+    <div class="kpis">
+        <span>SMS Sent: {{ rows|length }}</span>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                {% for h in headers %}<th>{{ h }}</th>{% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+            <tr>
+                <td>{{ row.0 }}</td>
+                <td>{{ row.1 }}</td>
+                <td class="sent">{{ row.2 }}</td>
+                <td>{% if row.3 > 0 %}<span class="failed">{{ row.3 }}</span>{% else %}{{ row.3 }}{% endif %}</td>
+                <td class="sent">{{ row.4 }}</td>
+                <td>{% if row.5 > 0 %}<span class="failed">{{ row.5 }}</span>{% else %}{{ row.6 }}{% endif %}</td>
+                <td>{{ row.6 }}</td>
+                <td>{{ row.7 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

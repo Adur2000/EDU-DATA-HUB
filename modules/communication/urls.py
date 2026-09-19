@@ -8,6 +8,9 @@ urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     # Control Tower (CEO) executive inbox
     path("ceo/", views.ceo_dashboard, name="ceo_dashboard"),
+    # Control Tower: per-school messaging report (SMS / Email / In-App)
+    path("report/", views.communication_report, name="communication_report"),
+    path("report/export/<str:fmt>/", views.communication_report_export, name="communication_report_export"),
 
 
     # ── Conversations ─────────────────────────────────────────────────────

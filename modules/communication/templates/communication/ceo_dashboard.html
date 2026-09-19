@@ -104,6 +104,7 @@
         <a href="{% url 'finance' %}"><span class="ic">💰</span><span>Finance</span></a>
         <a href="{% url 'reports' %}"><span class="ic">📈</span><span>Reports &amp; Analytics</span></a>
         <a href="{% url 'module_communication:ceo_dashboard' %}" class="active"><span class="ic">💬</span><span>Communication</span></a>
+        <a href="{% url 'module_communication:communication_report' %}"><span class="ic">📊</span><span>Communication Report</span></a>
         <a href="{% url 'activity_log' %}"><span class="ic">📜</span><span>Activity Log</span></a>
         <a href="{% url 'settings' %}"><span class="ic">⚙️</span><span>System Settings</span></a>
     </nav>
@@ -133,6 +134,7 @@
                 <button type="submit" class="ct-btn gold">Search</button>
                 {% if q or school_id %}<a href="{% url 'module_communication:ceo_dashboard' %}" class="ct-btn ghost">Clear</a>{% endif %}
                 <a href="{% url 'module_sms:compose' %}" class="ct-btn gold" style="white-space:nowrap;">📩 Bulk SMS</a>
+                <a href="{% url 'module_communication:communication_report' %}" class="ct-btn gold" style="white-space:nowrap;">📊 Communication Report</a>
             </form>
         </div>
     </div>

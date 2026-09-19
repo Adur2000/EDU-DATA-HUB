@@ -11,7 +11,8 @@ from django.contrib import messages
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import JsonResponse
 from django.utils import timezone
-from django.db.models import Count, Q
+from django.db.models import Count, Max, Q
+from django.db.models.functions import Coalesce
 from django.views.decorators.http import require_POST
 
 from results.decorators import subscription_required
@@ -796,3 +797,252 @@ def notification_preferences(request):
         pref.save()
         messages.success(request, "Notification preferences saved.")
     return redirect("module_communication:dashboard")
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# COMMUNICATION REPORT (Control Tower)
+# Per-school breakdown of SMS / Email / In-App messaging activity.
+# ═══════════════════════════════════════════════════════════════════════════
+def _report_filters(request):
+    """Parse shared GET filters: date range, school, channel."""
+    from results.models import School as _S
+    start = request.GET.get("start_date", "").strip()
+    end = request.GET.get("end_date", "").strip()
+    school_id = request.GET.get("school", "").strip()
+    channel = request.GET.get("channel", "").strip() or "all"
+    today = timezone.now().date()
+    default_start = today - timezone.timedelta(days=30)
+    try:
+        start_d = timezone.datetime.strptime(start, "%Y-%m-%d").date() if start else default_start
+    except ValueError:
+        start_d = default_start
+    try:
+        end_d = timezone.datetime.strptime(end, "%Y-%m-%d").date() if end else today
+    except ValueError:
+        end_d = today
+    if end_d < start_d:
+        start_d, end_d = end_d, start_d
+    school_obj = None
+    if school_id.isdigit():
+        school_obj = _S.objects.filter(id=int(school_id)).first()
+    return {
+        "start": start_d, "end": end_d,
+        "start_str": start_d.isoformat(), "end_str": end_d.isoformat(),
+        "school_id": school_id, "school": school_obj,
+        "channel": channel if channel in ("all", "sms", "email", "in_app") else "all",
+    }
+
+
+def _communication_report_rows(filters):
+    """Per-school aggregated messaging counts for the given filters.
+
+    Single annotate() query: SMS from SmsLog, Email from EmailLog
+    (sent includes delivered; failed includes bounced/complained),
+    in-app from chat Messages via conversation__school.
+    `channel` trims which aggregates are computed; last_activity is the
+    most recent created_at across the selected channels.
+    """
+    from modules.sms.models import SmsLog
+    from modules.email.models import EmailLog
+    from modules.communication.models import Message
+
+    dt_start = timezone.make_aware(timezone.datetime(filters["start"].year, filters["start"].month, filters["start"].day, 0, 0, 0))
+    dt_end = timezone.make_aware(timezone.datetime(filters["end"].year, filters["end"].month, filters["end"].day, 23, 59, 59))
+    ch = filters["channel"]
+
+    schools = School.objects.all().order_by("name")
+    if filters["school"] is not None:
+        schools = schools.filter(id=filters["school"].id)
+
+    counts = {}
+    if ch in ("all", "sms"):
+        # SmsLog has queued_at (auto) + sent_at (provider ack); Coalesce
+        # gives the effective activity time per row.
+        sms_ts = Coalesce("sent_at", "queued_at")
+        qs = (SmsLog.objects.filter(school__isnull=False)
+              .annotate(ts=sms_ts)
+              .filter(ts__range=(dt_start, dt_end))
+              .values("school_id", "school__name")
+              .annotate(sent=Count("id", filter=Q(status="sent")),
+                        failed=Count("id", filter=Q(status="failed"))))
+        for r in qs:
+            counts.setdefault(r["school_id"], {"name": r["school__name"]}).update(
+                sms_sent=r["sent"], sms_failed=r["failed"])
+    if ch in ("all", "email"):
+        qs = (EmailLog.objects.filter(created_at__range=(dt_start, dt_end), school__isnull=False)
+              .values("school_id", "school__name")
+              .annotate(sent=Count("id", filter=Q(status__in=["sent", "delivered"])),
+                        failed=Count("id", filter=Q(status__in=["failed", "bounced", "complained"]))))
+        for r in qs:
+            counts.setdefault(r["school_id"], {"name": r["school__name"]}).update(
+                emails_sent=r["sent"], emails_failed=r["failed"])
+    if ch in ("all", "in_app"):
+        qs = (Message.objects.filter(created_at__range=(dt_start, dt_end),
+                                     is_deleted=False,
+                                     conversation__school__isnull=False)
+              .values("conversation__school_id", "conversation__school__name")
+              .annotate(total=Count("id")))
+        for r in qs:
+            counts.setdefault(r["conversation__school_id"], {"name": r["conversation__school__name"]}).update(
+                in_app=r["total"])
+
+    # Last activity per school across the selected channels
+    def _max(qs_model, f, val_name):
+        from django.db.models import Max
+        return qs_model.aggregate(m=Max(f))["m"]
+
+    rows = []
+    for school in schools:
+        sid = school.id
+        c = counts.get(sid, {})
+        sms_sent = c.get("sms_sent", 0)
+        sms_failed = c.get("sms_failed", 0)
+        emails_sent = c.get("emails_sent", 0)
+        emails_failed = c.get("emails_failed", 0)
+        in_app = c.get("in_app", 0)
+
+        lasts = []
+        if ch in ("all", "sms"):
+            lasts.append(
+                SmsLog.objects.filter(school=school)
+                .annotate(ts=Coalesce("sent_at", "queued_at"))
+                .filter(ts__range=(dt_start, dt_end))
+                .aggregate(m=Max("ts"))["m"]
+            )
+        if ch in ("all", "email"):
+            lasts.append(EmailLog.objects.filter(school=school, created_at__range=(dt_start, dt_end))
+                         .aggregate(m=Max("created_at"))["m"])
+        if ch in ("all", "in_app"):
+            lasts.append(Message.objects.filter(conversation__school=school,
+                                                created_at__range=(dt_start, dt_end), is_deleted=False)
+                         .aggregate(m=Max("created_at"))["m"])
+        lasts = [x for x in lasts if x]
+        last_activity = max(lasts) if lasts else None
+
+        rows.append({
+            "school_id": sid,
+            "school_name": school.name,
+            "sms_sent": sms_sent,
+            "sms_failed": sms_failed,
+            "emails_sent": emails_sent,
+            "emails_failed": emails_failed,
+            "in_app": in_app,
+            "last_activity": last_activity,
+        })
+
+    rows.sort(key=lambda r: (-(r["sms_sent"] + r["emails_sent"] + r["in_app"]), r["school_name"]))
+    return rows
+
+
+@login_required
+def communication_report(request):
+    """Control Tower: per-school SMS / Email / In-App messaging report."""
+    user = request.user
+    if not (user.is_superuser or getattr(user, "role", None) in ("ceo", "super_admin")):
+        messages.error(request, "Control Tower access required.")
+        return redirect("module_communication:dashboard")
+
+    filters = _report_filters(request)
+    rows = _communication_report_rows(filters)
+
+    # Summary cards (all schools, respecting the date/channel filters)
+    total_sms_sent = sum(r["sms_sent"] for r in rows)
+    total_sms_failed = sum(r["sms_failed"] for r in rows)
+    total_emails_sent = sum(r["emails_sent"] for r in rows)
+    total_in_app = sum(r["in_app"] for r in rows)
+
+    # Pagination: 25 per page, preserving filter params.
+    from django.core.paginator import Paginator
+    from urllib.parse import urlencode
+    page_num = request.GET.get("page", "1")
+    paginator = Paginator(rows, 25)
+    page_obj = paginator.get_page(page_num)
+
+    def _page_link(n):
+        params = {
+            "start_date": filters["start_str"],
+            "end_date": filters["end_str"],
+            "channel": filters["channel"],
+        }
+        if filters["school_id"]:
+            params["school"] = filters["school_id"]
+        params["page"] = n
+        return "?" + urlencode(params)
+
+    page_links = []
+    start_n = max(1, page_obj.number - 2)
+    end_n = min(paginator.num_pages, page_obj.number + 2)
+    for n in range(start_n, end_n + 1):
+        page_links.append({"n": n, "url": _page_link(n), "current": n == page_obj.number})
+
+    context = {
+        "filters": filters,
+        "schools": School.objects.all().order_by("name"),
+        "page_obj": page_obj,
+        "rows": page_obj.object_list,
+        "total_rows": paginator.count,
+        "page_links": page_links,
+        "first_idx": page_obj.start_index() if rows else 0,
+        "last_idx": page_obj.end_index() if rows else 0,
+        "page_link_first": _page_link(1),
+        "page_link_last": _page_link(max(paginator.num_pages, 1)),
+        "page_link_prev": _page_link(max(page_obj.number - 1, 1)) if page_obj.has_previous() else None,
+        "page_link_next": _page_link(page_obj.number + 1) if page_obj.has_next() else None,
+        "total_sms_sent": total_sms_sent,
+        "total_sms_failed": total_sms_failed,
+        "total_emails_sent": total_emails_sent,
+        "total_in_app": total_in_app,
+        "export_qs": (lambda n: (_page_link(n)).lstrip("?"))(page_obj.number),
+    }
+    return render(request, "communication/communication_report.html", context)
+
+
+@login_required
+def communication_report_export(request, fmt):
+    """CSV / PDF export of the report, honouring the current filters."""
+    import csv as _csv
+
+    user = request.user
+    if not (user.is_superuser or getattr(user, "role", None) in ("ceo", "super_admin")):
+        messages.error(request, "Control Tower access required.")
+        return redirect("module_communication:dashboard")
+
+    filters = _report_filters(request)
+    rows = _communication_report_rows(filters)
+
+    headers = ["#", "School", "SMS Sent", "SMS Failed", "Emails Sent",
+               "Emails Failed", "In-App Messages", "Last Activity"]
+    data = []
+    for i, r in enumerate(rows, 1):
+        data.append([
+            i, r["school_name"], r["sms_sent"], r["sms_failed"],
+            r["emails_sent"], r["emails_failed"], r["in_app"],
+            timezone.localtime(r["last_activity"]).strftime("%Y-%m-%d %H:%M") if r["last_activity"] else "—",
+        ])
+
+    stamp = timezone.now().strftime("%Y%m%d_%H%M")
+    if fmt == "csv":
+        from django.http import HttpResponse
+        resp = HttpResponse(content_type="text/csv")
+        resp["Content-Disposition"] = f'attachment; filename="communication_report_{stamp}.csv"'
+        import csv as _csvmod
+        writer = _csvmod.writer(resp)
+        writer.writerow(headers)
+        writer.writerows(data)
+        return resp
+
+    # PDF via xhtml2pdf (same pipeline as the rest of the platform)
+    from django.template.loader import render_to_string
+    from django.http import HttpResponse
+    from xhtml2pdf import pisa
+    html = render_to_string("communication/communication_report_pdf.html", {
+        "headers": headers,
+        "rows": data,
+        "filters": filters,
+        "generated": timezone.now(),
+    })
+    resp = HttpResponse(content_type="application/pdf")
+    resp["Content-Disposition"] = f'attachment; filename="communication_report_{stamp}.pdf"'
+    pisa.CreatePDF(html, dest=resp)
+    return resp
+
