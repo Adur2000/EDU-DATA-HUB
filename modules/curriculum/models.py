@@ -141,6 +141,22 @@ class CurriculumSection(models.Model):
     page_number = models.PositiveIntegerField(null=True, blank=True)
     order = models.PositiveIntegerField(default=0)
     metadata = models.JSONField(default=dict, blank=True)
+    # Human-in-the-loop gate: AI extraction is never authoritative until a
+    # Control Tower administrator approves it. ``approved`` sections are the
+    # only ones published to the knowledge base used for planning retrieval.
+    REVIEW_STATUS_CHOICES = [
+        ("pending", "Pending Review"),
+        ("approved", "Approved"),
+        ("rejected", "Rejected"),
+    ]
+    review_status = models.CharField(
+        max_length=20, choices=REVIEW_STATUS_CHOICES, default="pending"
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="reviewed_curriculum_sections",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
     # Dense vector (list of floats) produced by the AI embedding model; empty
     # when the section has not been indexed or AI is not configured.
     embedding = models.JSONField(default=list, blank=True)
@@ -150,6 +166,7 @@ class CurriculumSection(models.Model):
         indexes = [
             models.Index(fields=["section_type"]),
             models.Index(fields=["document", "order"]),
+            models.Index(fields=["review_status"]),
         ]
 
     def __str__(self):
@@ -197,6 +214,11 @@ class AcademicWeek(models.Model):
     working_days = models.PositiveSmallIntegerField(default=5)
     label = models.CharField(max_length=100, blank=True)
     notes = models.TextField(blank=True)
+    # Calendar-quality flags so planning never schedules lessons on
+    # non-instructional days (half-term breaks, exams, closures).
+    half_term = models.BooleanField(default=False)
+    is_examination = models.BooleanField(default=False)
+    is_instructional = models.BooleanField(default=True)
 
     class Meta:
         ordering = ["number"]
@@ -204,6 +226,97 @@ class AcademicWeek(models.Model):
 
     def __str__(self):
         return self.label or f"Week {self.number}"
+
+
+class Resource(models.Model):
+    """Approved textbooks, teacher guides and other learning materials.
+
+    Control Tower uploads these; chunked content feeds the same grounded
+    retrieval used for schemes and lesson plans. Approval status is explicit
+    so an unverified book can never masquerade as official curriculum.
+    """
+
+    RESOURCE_TYPES = [
+        ("textbook", "Approved Textbook"),
+        ("teacher_guide", "Teacher Guide"),
+        ("revision", "Revision Book"),
+        ("reference", "Reference Material"),
+        ("practical", "Practical Manual"),
+        ("activity", "Activity Book"),
+        ("other", "Other Resource"),
+    ]
+    STATUS_CHOICES = [
+        ("uploaded", "Uploaded"),
+        ("processing", "Processing"),
+        ("ready", "Ready"),
+        ("failed", "Failed"),
+        ("archived", "Archived"),
+    ]
+
+    curriculum_version = models.ForeignKey(
+        CurriculumVersion, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="resources",
+    )
+    grade = models.ForeignKey(
+        Grade, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="resources",
+    )
+    learning_area = models.ForeignKey(
+        LearningArea, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="resources",
+    )
+    title = models.CharField(max_length=240)
+    resource_type = models.CharField(max_length=30, choices=RESOURCE_TYPES, default="textbook")
+    author = models.CharField(max_length=200, blank=True)
+    publisher = models.CharField(max_length=160, blank=True)
+    publication_year = models.PositiveIntegerField(null=True, blank=True)
+    description = models.TextField(blank=True)
+    file = models.FileField(upload_to="curriculum/resources/%Y/")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="uploaded")
+    page_count = models.PositiveIntegerField(default=0)
+    extracted_text = models.TextField(blank=True)
+    processing_error = models.TextField(blank=True)
+    is_approved = models.BooleanField(default=False)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="uploaded_resources",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.title
+
+
+class ResourceChunk(models.Model):
+    """Searchable slice of a resource, with optional AI embedding."""
+
+    resource = models.ForeignKey(Resource, on_delete=models.CASCADE, related_name="chunks")
+    chunk_type = models.CharField(
+        max_length=30,
+        choices=[
+            ("chapter", "Chapter"), ("topic", "Topic"), ("example", "Example"),
+            ("activity", "Activity"), ("exercise", "Exercise"),
+            ("definition", "Definition"), ("question", "Assessment Question"),
+            ("content", "General Content"),
+        ],
+        default="content",
+    )
+    title = models.CharField(max_length=300, blank=True)
+    content = models.TextField()
+    page_number = models.PositiveIntegerField(null=True, blank=True)
+    order = models.PositiveIntegerField(default=0)
+    embedding = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ["resource", "order"]
+        indexes = [models.Index(fields=["resource", "order"])]
+
+    def __str__(self):
+        return self.title or f"{self.resource} chunk {self.order}"
 
 
 class CurriculumAdoption(models.Model):
@@ -398,3 +511,46 @@ class AIUsageEvent(models.Model):
 
     def __str__(self):
         return f"{self.get_feature_display()} · {self.provider}/{self.model}"
+
+
+class TeachingRecord(models.Model):
+    """Post-lesson record: what actually happened in class.
+
+    Feeds automatic curriculum coverage (planned vs taught vs assessed) for
+    the school dashboard and planning alerts.
+    """
+
+    COMPLETION_STATUSES = [
+        ("planned", "Planned"),
+        ("taught", "Taught"),
+        ("partially_taught", "Partially Taught"),
+        ("rescheduled", "Rescheduled"),
+        ("not_taught", "Not Taught"),
+    ]
+
+    lesson = models.OneToOneField(
+        LessonPlan, on_delete=models.CASCADE, related_name="teaching_record"
+    )
+    teacher = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="curriculum_teaching_records",
+    )
+    taught_date = models.DateField()
+    completion_status = models.CharField(
+        max_length=20, choices=COMPLETION_STATUSES, default="taught"
+    )
+    actual_duration_minutes = models.PositiveIntegerField(null=True, blank=True)
+    learners_reached = models.PositiveIntegerField(null=True, blank=True)
+    assessment_conducted = models.BooleanField(default=False)
+    outcome_achieved = models.BooleanField(default=True)
+    reflection = models.TextField(blank=True)
+    challenges = models.TextField(blank=True)
+    follow_up_required = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-taught_date"]
+
+    def __str__(self):
+        return f"{self.lesson.title} — {self.get_completion_status_display()}"

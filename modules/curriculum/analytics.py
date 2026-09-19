@@ -7,7 +7,7 @@ from results.models import School, User
 from .models import (
     AIUsageEvent, AcademicCalendar, CalendarAdoption, CurriculumAdoption,
     CurriculumDocument, CurriculumVersion, LessonPlan, SchemeEntry,
-    SchemeOfWork,
+    SchemeOfWork, TeachingRecord,
 )
 
 
@@ -27,6 +27,7 @@ def teacher_dashboard_data(user):
     today = date.today()
     schemes = SchemeOfWork.objects.filter(school=user.school, teacher=user)
     lessons = LessonPlan.objects.filter(school=user.school, teacher=user)
+    records = TeachingRecord.objects.filter(teacher=user)
     current_week = (
         schemes.filter(
             calendar__weeks__start_date__lte=today,
@@ -45,6 +46,9 @@ def teacher_dashboard_data(user):
         "lessons_pending": lessons.filter(status__in=["draft", "submitted"]).count(),
         "schemes_pending": schemes.filter(status__in=["draft", "submitted"]).count(),
         "planning_completeness": _planning_completeness(schemes),
+        "lessons_taught": records.count(),
+        "lessons_assessed": records.filter(assessment_conducted=True).count(),
+        "recent_records": records.select_related("lesson")[:8],
         "recent_schemes": schemes.select_related("subject", "grade")[:8],
         "recent_lessons": lessons.select_related("subject", "school_class")[:8],
     }
@@ -96,7 +100,19 @@ def school_dashboard_data(school):
         start_date__lte=today, end_date__gte=today,
     ).first()
     decided = schemes.filter(status__in=["approved", "rejected"]).count()
+    # Automatic curriculum coverage: what was planned vs actually taught.
+    records = TeachingRecord.objects.filter(lesson__school=school)
+    lessons_planned = lessons.count()
+    lessons_taught = records.filter(
+        completion_status__in=["taught", "partially_taught"]
+    ).count()
+    taught_coverage = _percentage(lessons_taught, lessons_planned)
     return {
+        "lessons_planned": lessons_planned,
+        "lessons_taught": lessons_taught,
+        "taught_coverage": taught_coverage,
+        "assessments_conducted": records.filter(assessment_conducted=True).count(),
+        "follow_ups_required": records.filter(follow_up_required=True).count(),
         "dashboard_kind": "school",
         "title": "School Curriculum Dashboard",
         "planning_completeness": _planning_completeness(schemes),

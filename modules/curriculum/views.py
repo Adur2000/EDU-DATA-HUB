@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -10,13 +11,23 @@ from results.models import School
 from .analytics import (
     control_tower_dashboard_data, school_dashboard_data, teacher_dashboard_data,
 )
-from .forms import AcademicCalendarForm, CurriculumDocumentForm, LessonPlanForm, SchemeForm
-from .models import AcademicCalendar, CurriculumDocument, LessonPlan, SchemeOfWork
+from .forms import (
+    AcademicCalendarForm, CurriculumDocumentForm, LessonPlanForm, ResourceForm,
+    SchemeForm,
+)
+from .models import (
+    AcademicCalendar, AcademicWeek, CalendarAdoption, Curriculum,
+    CurriculumAdoption, CurriculumDocument, CurriculumSection,
+    CurriculumVersion, LessonPlan, Resource, ResourceChunk, SchemeEntry,
+    SchemeOfWork, TeachingRecord,
+)
 from .permissions import CONTROL_ROLES, curriculum_required
 from .services import (
     generate_calendar_weeks, generate_scheme_entries, parse_curriculum_document,
-    populate_lesson_plan, render_pdf, scheme_docx,
+    parse_resource_document, populate_lesson_plan, regenerate_scheme_entry,
+    render_pdf, scheme_docx,
 )
+from . import analytics
 
 
 curriculum_gate = curriculum_required()
@@ -293,3 +304,426 @@ def control_dashboard(request):
     context = control_tower_dashboard_data()
     context["schools"] = School.objects.order_by("name")
     return render(request, "curriculum/analytics_dashboard.html", context)
+
+
+# =========================================================
+# CONTROL TOWER — CURRICULUM INTELLIGENCE CENTRE
+# =========================================================
+
+def _centre_tabs(active):
+    return [
+        {"key": "library", "label": "Curriculum Library", "active": active == "library"},
+        {"key": "versions", "label": "Curriculum Versions", "active": active == "versions"},
+        {"key": "documents", "label": "Curriculum Documents", "active": active == "documents"},
+        {"key": "resources", "label": "Textbooks & Resources", "active": active == "resources"},
+        {"key": "calendars", "label": "Academic Calendars", "active": active == "calendars"},
+        {"key": "review", "label": "AI Review Queue", "active": active == "review"},
+        {"key": "adoption", "label": "Usage & Adoption", "active": active == "adoption"},
+    ]
+
+
+@curriculum_control
+def control_centre(request, tab="library"):
+    """The Control Tower curriculum hub: every curriculum, version, document,
+    resource, calendar, AI review queue and adoption signal in one tabbed
+    dashboard."""
+    valid_tabs = {tab_data["key"] for tab_data in _centre_tabs(tab)}
+    if tab not in valid_tabs:
+        return redirect("module_curriculum:control_centre_tab", tab="library")
+
+    context = {
+        "tab": tab,
+        "tabs": _centre_tabs(tab),
+        "document_form": CurriculumDocumentForm(),
+        "resource_form": ResourceForm(),
+        "calendar_form": AcademicCalendarForm(user=request.user),
+    }
+
+    if tab == "library":
+        context["curricula"] = CurriculumVersion.objects.select_related(
+            "curriculum"
+        ).annotate(
+            document_count=Count("documents", distinct=True),
+            resource_count=Count("resources", distinct=True),
+            school_count=Count("school_adoptions", distinct=True),
+        )
+        context["published_count"] = CurriculumVersion.objects.filter(
+            status="published"
+        ).count()
+    elif tab == "documents":
+        context["documents"] = CurriculumDocument.objects.select_related(
+            "curriculum_version__curriculum", "grade", "learning_area"
+        )[:100]
+    elif tab == "resources":
+        context["resources"] = Resource.objects.select_related(
+            "curriculum_version__curriculum", "grade", "learning_area"
+        )[:100]
+    elif tab == "calendars":
+        context["calendars"] = AcademicCalendar.objects.select_related(
+            "school", "academic_year", "term"
+        ).annotate(week_count=Count("weeks", distinct=True))[:100]
+    elif tab == "review":
+        sections = CurriculumSection.objects.select_related(
+            "document", "document__grade", "document__learning_area"
+        ).order_by("document", "order")
+        context["pending_count"] = sections.filter(review_status="pending").count()
+        context["approved_count"] = sections.filter(review_status="approved").count()
+        context["rejected_count"] = sections.filter(review_status="rejected").count()
+        scope = request.GET.get("scope", "pending")
+        if scope in {"pending", "approved", "rejected"}:
+            sections = sections.filter(review_status=scope)
+        context["scope"] = scope
+        context["sections"] = sections[:200]
+        context["review_docs"] = CurriculumDocument.objects.exclude(
+            status__in=["uploaded", "failed"]
+        ).select_related("curriculum_version__curriculum", "grade")
+    elif tab == "adoption":
+        context["curriculum_adoptions"] = CurriculumAdoption.objects.select_related(
+            "school", "curriculum_version__curriculum"
+        ).order_by("-adopted_at")[:100]
+        context["calendar_adoptions"] = CalendarAdoption.objects.select_related(
+            "school", "calendar"
+        ).order_by("-adopted_at")[:100]
+        context["school_total"] = School.objects.count()
+    return render(request, "curriculum/control_centre.html", context)
+
+
+@curriculum_control
+def section_review(request, document_id):
+    """Human-in-the-loop review: document sections side by side with their
+    AI extraction status, with approve/edit/reject actions per section."""
+    document = get_object_or_404(CurriculumDocument, pk=document_id)
+    sections = document.sections.select_related("document").order_by("order")
+    counts = {
+        "pending": sections.filter(review_status="pending").count(),
+        "approved": sections.filter(review_status="approved").count(),
+        "rejected": sections.filter(review_status="rejected").count(),
+    }
+    return render(
+        request, "curriculum/section_review.html",
+        {"document": document, "sections": sections, "counts": counts},
+    )
+
+
+@curriculum_control
+@require_POST
+def section_review_action(request, section_id):
+    """Approve / reject / requeue one extracted section."""
+    section = get_object_or_404(CurriculumSection, pk=section_id)
+    action = request.POST.get("action")
+    if action in {"approve", "reject", "requeue"}:
+        section.review_status = {
+            "approve": "approved", "reject": "rejected", "requeue": "pending",
+        }[action]
+        section.reviewed_by = request.user if action != "requeue" else None
+        section.reviewed_at = timezone.now() if action != "requeue" else None
+        section.save(update_fields=["review_status", "reviewed_by", "reviewed_at"])
+        messages.success(request, f"Section “{section.title[:60]}” {section.review_status}.")
+    else:
+        messages.error(request, "Unknown review action.")
+    return redirect("module_curriculum:section_review", document_id=section.document_id)
+
+
+@curriculum_control
+@require_POST
+def bulk_review_action(request, document_id):
+    """Bulk approve/reject every pending section of a document."""
+    document = get_object_or_404(CurriculumDocument, pk=document_id)
+    action = request.POST.get("action")
+    if action in {"approve", "reject"}:
+        updated = document.sections.filter(review_status="pending").update(
+            review_status={"approve": "approved", "reject": "rejected"}[action],
+            reviewed_by=request.user,
+            reviewed_at=timezone.now(),
+        )
+        messages.success(request, f"{updated} sections {action}d.")
+    return redirect("module_curriculum:section_review", document_id=document.pk)
+
+
+@curriculum_control
+@require_POST
+def upload_resource(request):
+    form = ResourceForm(request.POST, request.FILES)
+    if not form.is_valid():
+        messages.error(request, "; ".join(
+            f"{field}: {', '.join(errors)}" for field, errors in form.errors.items()
+        ))
+        return redirect("module_curriculum:control_centre_tab", tab="resources")
+    resource = form.save(commit=False)
+    resource.uploaded_by = request.user
+    resource.save()
+    try:
+        parse_resource_document(resource)
+        messages.success(
+            request,
+            f"{resource.title} processed: {resource.page_count} pages and "
+            f"{resource.chunks.count()} searchable chunks. Approve it to use in planning.",
+        )
+    except Exception as exc:
+        messages.error(request, f"Resource uploaded but parsing failed: {exc}")
+    return redirect("module_curriculum:control_centre_tab", tab="resources")
+
+
+@curriculum_control
+@require_POST
+def resource_action(request, pk):
+    """Approve / archive / reprocess a textbook or guide."""
+    resource = get_object_or_404(Resource, pk=pk)
+    action = request.POST.get("action")
+    if action == "approve":
+        resource.is_approved = True
+        resource.status = "ready"
+        resource.save(update_fields=["is_approved", "status", "updated_at"])
+        messages.success(request, f"{resource.title} approved for planning.")
+    elif action == "archive":
+        resource.is_approved = False
+        resource.status = "archived"
+        resource.save(update_fields=["is_approved", "status", "updated_at"])
+        messages.success(request, f"{resource.title} archived.")
+    elif action == "reprocess":
+        try:
+            parse_resource_document(resource)
+            messages.success(request, f"{resource.title} reprocessed.")
+        except Exception as exc:
+            messages.error(request, f"Reprocessing failed: {exc}")
+    return redirect("module_curriculum:control_centre_tab", tab="resources")
+
+
+@curriculum_control
+@require_POST
+def version_action(request, pk):
+    """Publish / archive a curriculum version."""
+    version = get_object_or_404(CurriculumVersion, pk=pk)
+    action = request.POST.get("action")
+    if action == "publish":
+        version.status = "published"
+        version.published_at = timezone.now()
+        version.save(update_fields=["status", "published_at"])
+        messages.success(request, f"{version} published to schools.")
+    elif action == "archive":
+        version.status = "archived"
+        version.save(update_fields=["status"])
+        messages.success(request, f"{version} archived.")
+    return redirect("module_curriculum:control_centre_tab", tab="library")
+
+
+@curriculum_control
+@require_POST
+def calendar_action(request, pk):
+    """Publish / archive an academic calendar (global or school-scoped)."""
+    calendar = get_object_or_404(AcademicCalendar, pk=pk)
+    action = request.POST.get("action")
+    if action == "publish":
+        calendar.status = "published"
+        calendar.save(update_fields=["status"])
+        if not calendar.weeks.exists():
+            generate_calendar_weeks(calendar)
+        messages.success(request, f"{calendar.title} published.")
+    elif action == "archive":
+        calendar.status = "archived"
+        calendar.save(update_fields=["status"])
+        messages.success(request, f"{calendar.title} archived.")
+    return redirect("module_curriculum:control_centre_tab", tab="calendars")
+
+
+@curriculum_manage
+def adopt_content(request):
+    """School Admin adoption: GET shows what is available, POST adopts the
+    latest published curriculum version and/or calendar for the school."""
+    school = _school(request)
+    if request.curriculum_permissions["control"]:
+        school_id = request.POST.get("school") or request.GET.get("school")
+        if school_id:
+            school = get_object_or_404(School, pk=school_id)
+    if school is None:
+        messages.error(request, "Your account is not linked to a school.")
+        return redirect("module_curriculum:dashboard")
+
+    if request.method == "POST":
+        curriculum_id = request.POST.get("curriculum_version")
+        calendar_id = request.POST.get("calendar")
+        if curriculum_id:
+            version = get_object_or_404(
+                CurriculumVersion, pk=curriculum_id, status="published"
+            )
+            adoption, _ = CurriculumAdoption.objects.update_or_create(
+                school=school, defaults={"curriculum_version": version},
+            )
+        if calendar_id:
+            calendar = get_object_or_404(
+                AcademicCalendar, pk=calendar_id, status="published"
+            )
+            CalendarAdoption.objects.update_or_create(
+                school=school, defaults={"calendar": calendar},
+            )
+        messages.success(
+            request,
+            f"{school.name} adopted the selected official curriculum and calendar.",
+        )
+        return redirect("module_curriculum:adopt_content")
+
+    return render(
+        request, "curriculum/adopt_content.html",
+        {
+            "school": school,
+            "current_curriculum": CurriculumAdoption.objects.filter(school=school).first(),
+            "current_calendar": CalendarAdoption.objects.filter(school=school).first(),
+            "published_versions": CurriculumVersion.objects.filter(
+                status="published"
+            ).select_related("curriculum"),
+            "published_calendars": AcademicCalendar.objects.filter(
+                status="published"
+            ).select_related("academic_year", "term"),
+        },
+    )
+
+
+@curriculum_gate
+def weekly_planner(request):
+    """Timetable-driven week view: the existing EduData Hub timetable decides
+    which lessons exist; the planner joins each slot to curriculum content."""
+    from results.models import TimeSlot, Timetable
+
+    school = _school(request)
+    week_id = request.GET.get("week")
+    today = timezone.localdate()
+    week = None
+    if school is not None:
+        adoption = CalendarAdoption.objects.filter(school=school).select_related("calendar").first()
+        calendar = adoption.calendar if adoption else AcademicCalendar.objects.filter(
+            school=school, status="published", start_date__lte=today, end_date__gte=today,
+        ).first()
+        if calendar:
+            if week_id:
+                week = calendar.weeks.filter(pk=week_id).first()
+            if week is None:
+                week = calendar.weeks.filter(
+                    start_date__lte=today, end_date__gte=today
+                ).first() or calendar.weeks.order_by("number").first()
+
+    slots = timetables = []
+    if school is not None:
+        timetables = Timetable.objects.filter(school=school).select_related(
+            "class_obj", "stream", "subject", "teacher", "timeslot"
+        )
+        if not request.curriculum_permissions["manage"]:
+            timetables = timetables.filter(teacher__user=request.user)
+        timetables = list(timetables)
+        slots = sorted(
+            TimeSlot.objects.filter(school=school),
+            key=lambda slot: (slot.day, slot.start_time),
+        )
+        days = [choice[0] for choice in TimeSlot._meta.get_field("day").choices]
+        lessons_by_slot = {}
+        for timetable in timetables:
+            lessons_by_slot.setdefault((timetable.timeslot_id), []).append(timetable)
+        grid = []
+        for slot in slots:
+            entries = lessons_by_slot.get(slot.pk, [])
+            grid.append({"slot": slot, "entries": entries})
+    else:
+        days, grid = [], []
+
+    day_lessons = []
+    if week:
+        from django.db.models import Q
+        for offset in range((week.end_date - week.start_date).days + 1):
+            day = week.start_date + timezone.timedelta(days=offset)
+            day_lessons.append({
+                "date": day,
+                "label": day.strftime("%A %d %b"),
+            })
+
+    context = {
+        "week": week,
+        "calendar": getattr(week, "calendar", None),
+        "weeks": (
+            week.calendar.weeks.all() if getattr(week, "calendar_id", None) else []
+        ),
+        "grid": grid,
+        "days": days,
+        "day_lessons": day_lessons,
+        "can_manage": request.curriculum_permissions["manage"],
+    }
+    return render(request, "curriculum/weekly_planner.html", context)
+
+
+@curriculum_gate
+def curriculum_search(request):
+    """Global curriculum search across approved sections and resources."""
+    query = (request.GET.get("q") or "").strip()
+    section_results = []
+    resource_results = []
+    if query:
+        section_results = list(
+            CurriculumSection.objects.filter(
+                review_status="approved",
+                document__status="ready",
+            ).filter(
+                Q(title__icontains=query) | Q(content__icontains=query)
+            ).select_related("document", "document__grade", "document__learning_area")[:40]
+        )
+        resource_results = list(
+            ResourceChunk.objects.filter(
+                resource__status="ready", resource__is_approved=True,
+            ).filter(
+                Q(title__icontains=query) | Q(content__icontains=query)
+            ).select_related("resource", "resource__grade")[:40]
+        )
+    return render(
+        request, "curriculum/search.html",
+        {"query": query, "section_results": section_results, "resource_results": resource_results},
+    )
+
+
+@curriculum_gate
+@require_POST
+def mark_taught(request, lesson_pk):
+    """Record what happened after the lesson; feeds coverage analytics."""
+    lesson = get_object_or_404(_scoped(LessonPlan.objects.all(), request), pk=lesson_pk)
+    record, _ = TeachingRecord.objects.get_or_create(
+        lesson=lesson,
+        defaults={"teacher": request.user, "taught_date": lesson.lesson_date},
+    )
+    record.teacher = record.teacher or request.user
+    taught_date = request.POST.get("taught_date")
+    if taught_date:
+        record.taught_date = taught_date
+    status = request.POST.get("completion_status")
+    if status in {choice[0] for choice in TeachingRecord.COMPLETION_STATUSES}:
+        record.completion_status = status
+    duration = request.POST.get("actual_duration_minutes")
+    if duration:
+        record.actual_duration_minutes = duration
+    learners = request.POST.get("learners_reached")
+    if learners:
+        record.learners_reached = learners
+    record.assessment_conducted = request.POST.get("assessment_conducted") == "on"
+    record.outcome_achieved = request.POST.get("outcome_achieved") != "off"
+    record.reflection = request.POST.get("reflection", "")
+    record.challenges = request.POST.get("challenges", "")
+    record.follow_up_required = request.POST.get("follow_up_required") == "on"
+    record.save()
+    messages.success(request, "Teaching record saved — coverage updated.")
+    return redirect("module_curriculum:lesson_detail", pk=lesson.pk)
+
+
+@curriculum_gate
+@require_POST
+def regenerate_entry(request, entry_pk):
+    """Regenerate a single scheme row from approved curriculum content."""
+    # SchemeEntry has no school column; scope through the parent scheme.
+    entries = SchemeEntry.objects.select_related("scheme", "scheme__school")
+    if request.curriculum_permissions["control"]:
+        entry = get_object_or_404(entries, pk=entry_pk)
+    else:
+        entry = get_object_or_404(
+            _scoped(SchemeOfWork.objects.all(), request).select_related("school"),
+            entries__pk=entry_pk,
+        ).entries.get(pk=entry_pk)
+    try:
+        regenerate_scheme_entry(entry, user=request.user)
+        messages.success(request, f"Entry {entry.sequence} regenerated from approved curriculum.")
+    except ValueError as exc:
+        messages.error(request, str(exc))
+    return redirect("module_curriculum:scheme_detail", pk=entry.scheme_id)

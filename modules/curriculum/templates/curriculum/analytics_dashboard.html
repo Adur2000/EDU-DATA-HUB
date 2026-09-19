@@ -15,7 +15,7 @@
 </head>
 <body>
 <header class="top"><div class="topin">
-  <div class="topbar"><strong>Curriculum Intelligence</strong><div class="actions"><a class="btn" href="{% url 'module_curriculum:dashboard' %}">Builder</a><a class="btn" href="{% url 'dashboard' %}">Main dashboard</a></div></div>
+  <div class="topbar"><strong>Curriculum Intelligence</strong><div class="actions"><a class="btn" href="{% url 'module_curriculum:dashboard' %}">Builder</a><a class="btn" href="{% url 'module_curriculum:weekly_planner' %}">Weekly Planner</a><a class="btn" href="{% url 'module_curriculum:search' %}">Search</a>{% if dashboard_kind == "control" %}<a class="btn" href="{% url 'module_curriculum:control_centre' %}">Control Centre</a>{% else %}<a class="btn" href="{% url 'module_curriculum:adopt_content' %}">Adopt Content</a>{% endif %}<a class="btn" href="{% url 'dashboard' %}">Main dashboard</a></div></div>
   <h1>{{ title }}</h1>
   <p>Live curriculum planning, coverage, compliance, calendar and approval intelligence.</p>
 </div></header>
@@ -26,6 +26,8 @@
     <div class="stat"><b>{{ lessons_pending }}</b><span>Lessons pending</span></div>
     <div class="stat"><b>{{ schemes_pending }}</b><span>Schemes pending</span></div>
     <div class="stat"><b>{{ planning_completeness }}%</b><span>Scheme planning completeness</span><div class="bar"><i style="width:{{ planning_completeness }}%"></i></div></div>
+    <div class="stat"><b>{{ lessons_taught }}</b><span>Lessons taught</span></div>
+    <div class="stat"><b>{{ lessons_assessed }}</b><span>Lessons assessed</span></div>
   </section>
   <section class="grid">
     <div class="card"><h2>Recent schemes</h2><p class="sub">Your latest curriculum plans.</p><table><tr><th>Scheme</th><th>Subject</th><th>Status</th></tr>{% for item in recent_schemes %}<tr><td><a href="{% url 'module_curriculum:scheme_detail' item.pk %}">{{ item.title }}</a></td><td>{{ item.subject }}</td><td><span class="pill">{{ item.get_status_display }}</span></td></tr>{% empty %}<tr><td colspan="3">No schemes yet.</td></tr>{% endfor %}</table></div>
@@ -37,6 +39,9 @@
     <div class="stat"><b>{{ teachers_behind_count }}</b><span>Teachers behind lesson preparation</span></div>
     <div class="stat"><b>{{ approval_rate }}%</b><span>Approval rate</span></div>
     <div class="stat"><b>{{ teacher_compliance }}%</b><span>Teacher compliance</span><div class="bar"><i style="width:{{ teacher_compliance }}%"></i></div></div>
+    <div class="stat"><b>{{ taught_coverage }}%</b><span>Curriculum taught ({{ lessons_taught }}/{{ lessons_planned }} lessons)</span><div class="bar"><i style="width:{{ taught_coverage }}%"></i></div></div>
+    <div class="stat"><b>{{ assessments_conducted }}</b><span>Assessments conducted</span></div>
+    <div class="stat"><b>{{ follow_ups_required }}</b><span>Follow-ups required</span></div>
   </section>
   <section class="grid">
     <div class="card"><h2>Approval status</h2><p class="sub">Current Scheme of Work workflow.</p><table><tr><th>Draft</th><th>Submitted</th><th>Approved</th><th>Rejected</th></tr><tr><td>{{ approval_status.draft|default:0 }}</td><td>{{ approval_status.submitted|default:0 }}</td><td>{{ approval_status.approved|default:0 }}</td><td>{{ approval_status.rejected|default:0 }}</td></tr></table></div>

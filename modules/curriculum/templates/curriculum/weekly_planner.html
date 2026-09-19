@@ -1,0 +1,78 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Weekly Teaching Planner · EduData Hub</title>
+  <style>
+    :root{--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb;--ok:#14804a;--warn:#b45309}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}
+    .head{background:linear-gradient(120deg,#0f2749,#2563eb,#6d4aff);color:#fff;padding:20px 4vw}.head a{color:#fff}
+    .wrap{max-width:1280px;margin:auto;padding:20px}
+    .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px;box-shadow:0 5px 18px #16345a0c}
+    .card h2{margin:0 0 4px;font-size:17px}.sub{color:var(--muted);margin:0 0 12px}
+    .weekbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .weekbar a{font-size:12px;text-decoration:none;border:1px solid var(--line);padding:6px 10px;border-radius:8px;background:#f8faff}
+    .weekbar a.active{background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;border-color:transparent;font-weight:600}
+    table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line);vertical-align:top}
+    th{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
+    .pill{display:inline-block;border-radius:99px;padding:2px 8px;font-size:11px;background:#e8efff;color:#254f9d;margin:1px 2px 1px 0}
+    .pill.off{background:#fff3dc;color:var(--warn)}
+    .empty{padding:18px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);text-align:center}
+    .days{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px}
+    .day{background:#f8faff;border:1px solid var(--line);border-radius:10px;padding:10px}
+    .day b{display:block;font-size:12px}.day.today{border-color:var(--blue);background:#eef4ff}
+    @media(max-width:820px){.tablewrap{overflow:auto}table{min-width:720px}.days{grid-template-columns:repeat(2,1fr)}}
+  </style>
+</head>
+<body>
+<header class="head">
+  <a href="{% url 'module_curriculum:dashboard' %}">← Curriculum Intelligence</a>
+  <h1>Weekly Teaching Planner</h1>
+  <p>Built from your existing school timetable — no duplicate timetable to maintain.</p>
+</header>
+<main class="wrap">
+  {% if week %}
+  <div class="card">
+    <div class="weekbar">
+      <b style="margin-right:6px">Weeks:</b>
+      {% for w in weeks %}<a href="?week={{ w.pk }}" {% if w.pk == week.pk %}class="active"{% endif %}>W{{ w.number }}</a>{% endfor %}
+      <span style="margin-left:auto" class="sub">{{ week.start_date }} – {{ week.end_date }} · {{ week.working_days }} working days
+        {% if week.half_term %}<span class="pill off">Half term</span>{% endif %}
+        {% if week.is_examination %}<span class="pill off">Exams</span>{% endif %}
+        {% if not week.is_instructional %}<span class="pill off">Non-instructional</span>{% endif %}
+      </span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Timetable lessons this week</h2>
+    <p class="sub">Each row is a live timetable slot joined to curriculum planning.</p>
+    <div class="tablewrap"><table>
+      <tr><th>Day</th><th>Time</th><th>Class / Stream</th><th>Subject</th><th>Teacher</th></tr>
+      {% for row in grid %}{% for entry in row.entries %}
+        <tr>
+          <td>{% if forloop.first %}{{ row.slot.day }}{% endif %}</td>
+          <td>{{ row.slot.start_time }}–{{ row.slot.end_time }}</td>
+          <td>{{ entry.class_obj }}{% if entry.stream %} — {{ entry.stream }}{% endif %}</td>
+          <td><b>{{ entry.subject }}</b></td>
+          <td>{{ entry.teacher }}</td>
+        </tr>
+      {% empty %}{% endfor %}{% endfor %}
+      {% if not grid %}<tr><td colspan="5"><div class="empty">No timetable entries {% if not can_manage %}assigned to you{% else %}found{% endif %}.</div></td></tr>{% endif %}
+    </table></div>
+  </div>
+
+  <div class="card">
+    <h2>Dates in {{ week.label }}</h2>
+    <div class="days">
+      {% for day in day_lessons %}<div class="day {% if day.date == week.start_date %}{% endif %}"><b>{{ day.label }}</b></div>{% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <div class="card"><div class="empty">No adopted academic calendar with weeks yet. Ask the Control Tower to publish the Ministry calendar, then adopt it under <b>Adopt Official Content</b>.</div></div>
+  {% endif %}
+</main>
+</body>
+</html>

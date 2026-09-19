@@ -1,0 +1,66 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Adopt Official Content · EduData Hub</title>
+  <style>
+    :root{--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb;--ok:#14804a}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}
+    .head{background:linear-gradient(120deg,#0f2749,#2563eb,#6d4aff);color:#fff;padding:20px 4vw}.head a{color:#fff}
+    .wrap{max-width:900px;margin:auto;padding:20px}
+    .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:0 5px 18px #16345a0c}
+    .card h2{margin:0 0 4px;font-size:18px}.sub{color:var(--muted);margin:0 0 14px}
+    label{display:block;font-size:12px;font-weight:700;color:#40516c;margin-bottom:4px}
+    select{width:100%;border:1px solid #cbd7e6;border-radius:9px;padding:10px;background:#fff}
+    .btn{border:0;border-radius:10px;padding:11px 16px;background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;font-weight:700;cursor:pointer;margin-top:12px}
+    .current{background:#f0fbf4;border:1px solid #bfe6cf;border-radius:10px;padding:12px;margin-bottom:8px}
+    .empty{padding:18px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);text-align:center}
+  </style>
+</head>
+<body>
+<header class="head">
+  <a href="{% url 'module_curriculum:dashboard' %}">← Curriculum Intelligence</a>
+  <h1>Adopt Official Content</h1>
+  <p>{{ school.name }} — connect your school to Control Tower published versions.</p>
+</header>
+<main class="wrap">
+  {% if messages %}{% for message in messages %}<div class="card" style="border-left:4px solid var(--ok)">{{ message }}</div>{% endfor %}{% endif %}
+
+  <div class="card">
+    <h2>Current adoption</h2>
+    <p class="sub">What your school is using right now.</p>
+    <div class="current">
+      <b>Curriculum:</b>
+      {% if current_curriculum %}{{ current_curriculum.curriculum_version }}{% else %}<span style="color:var(--muted)">Not adopted yet</span>{% endif %}
+    </div>
+    <div class="current">
+      <b>Academic calendar:</b>
+      {% if current_calendar %}{{ current_calendar.calendar.title }} v{{ current_calendar.calendar.version }}{% else %}<span style="color:var(--muted)">Not adopted yet</span>{% endif %}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Adopt published versions</h2>
+    <p class="sub">Adopting never changes historical schemes — new planning uses the adopted version.</p>
+    <form method="post">{% csrf_token %}
+      <label>Curriculum version</label>
+      <select name="curriculum_version">
+        <option value="">— Keep current —</option>
+        {% for version in published_versions %}<option value="{{ version.pk }}">{{ version }}</option>{% endfor %}
+      </select>
+      <label style="margin-top:12px">Academic calendar</label>
+      <select name="calendar">
+        <option value="">— Keep current —</option>
+        {% for calendar in published_calendars %}<option value="{{ calendar.pk }}">{{ calendar.title }} v{{ calendar.version }} ({{ calendar.start_date }} – {{ calendar.end_date }})</option>{% endfor %}
+      </select>
+      <button class="btn">Adopt selected versions</button>
+    </form>
+    {% if not published_versions and not published_calendars %}
+      <div class="empty" style="margin-top:12px">No published content yet — the Control Tower has not published any curriculum or calendar.</div>
+    {% endif %}
+  </div>
+</main>
+</body>
+</html>

@@ -8,7 +8,9 @@ from docx import Document
 from pypdf import PdfReader
 from xhtml2pdf import pisa
 
-from .models import AcademicWeek, CurriculumSection, LessonPlan, SchemeEntry
+from .models import (
+    AcademicWeek, CurriculumSection, LessonPlan, ResourceChunk, SchemeEntry,
+)
 from . import ai
 
 
@@ -101,10 +103,8 @@ def generate_calendar_weeks(calendar):
     week_number = 1
     while cursor <= calendar.end_date:
         week_end = min(cursor + timedelta(days=6), calendar.end_date)
-        working_days = sum(
-            1 for offset in range((week_end - cursor).days + 1)
-            if (cursor + timedelta(days=offset)).weekday() < 5
-        )
+        days = [cursor + timedelta(days=offset) for offset in range((week_end - cursor).days + 1)]
+        working_days = sum(1 for day in days if day.weekday() < 5)
         AcademicWeek.objects.create(
             calendar=calendar,
             number=week_number,
@@ -112,6 +112,9 @@ def generate_calendar_weeks(calendar):
             end_date=week_end,
             working_days=working_days,
             label=f"Week {week_number}",
+            # Weeks dominated by weekends/holidays are not instructional;
+            # planning never places lessons there.
+            is_instructional=working_days > 0,
         )
         cursor = week_end + timedelta(days=1)
         week_number += 1
@@ -120,11 +123,16 @@ def generate_calendar_weeks(calendar):
 
 def retrieve_sections(grade, subject_name, limit=60):
     """Hybrid retrieval: dense embedding ranking when AI is configured,
-    keyword ranking as the deterministic fallback."""
+    keyword ranking as the deterministic fallback.
+
+    Only HUMAN-APPROVED curriculum sections are retrieved — AI extraction is
+    never authoritative until a Control Tower administrator approves it.
+    """
     sections = list(
         CurriculumSection.objects.filter(
             document__status="ready",
             document__grade=grade,
+            review_status="approved",
         ).select_related("document", "document__learning_area")[:1000]
     )
     if not sections:
@@ -276,3 +284,151 @@ def render_pdf(template_name, context):
         raise ValueError("PDF generation failed.")
     output.seek(0)
     return output
+
+
+@transaction.atomic
+def parse_resource_document(resource):
+    """Extract and chunk an uploaded textbook/guide into ResourceChunks.
+
+    The parsing is deliberately light (headings + blocks, like the curriculum
+    parser) so it works offline without AI; embeddings are added when a key
+    is configured.
+    """
+    resource.status = "processing"
+    resource.processing_error = ""
+    resource.save(update_fields=["status", "processing_error", "updated_at"])
+    resource.chunks.all().delete()
+    try:
+        resource.file.open("rb")
+        reader = PdfReader(resource.file)
+        pages = []
+        chunks = []
+        order = 0
+        for page_number, page in enumerate(reader.pages, start=1):
+            text = (page.extract_text() or "").strip()
+            pages.append(text)
+            blocks = [
+                block.strip()
+                for block in re.split(r"\n\s*\n|(?=\n[A-Z][A-Z \-/]{4,}\n)", text)
+                if block.strip()
+            ]
+            for block in blocks:
+                lines = [line.strip() for line in block.splitlines() if line.strip()]
+                if not lines:
+                    continue
+                title = lines[0][:300]
+                content = "\n".join(lines[1:]).strip() or title
+                lowered = title.lower()
+                if "chapter" in lowered or "unit" in lowered:
+                    chunk_type = "chapter"
+                elif "example" in lowered:
+                    chunk_type = "example"
+                elif "exercise" in lowered or "question" in lowered:
+                    chunk_type = "exercise"
+                elif "activity" in lowered:
+                    chunk_type = "activity"
+                elif "define" in lowered or "definition" in lowered or "glossary" in lowered:
+                    chunk_type = "definition"
+                else:
+                    chunk_type = "content"
+                chunks.append(
+                    ResourceChunk(
+                        resource=resource,
+                        chunk_type=chunk_type,
+                        title=title,
+                        content=content,
+                        page_number=page_number,
+                        order=order,
+                    )
+                )
+                order += 1
+        if chunks:
+            ResourceChunk.objects.bulk_create(chunks)
+            ai.embed_chunks(chunks)
+        resource.page_count = len(reader.pages)
+        resource.extracted_text = "\n\n".join(pages)
+        resource.status = "ready"
+        resource.save(
+            update_fields=[
+                "page_count", "extracted_text", "status",
+                "processing_error", "updated_at",
+            ]
+        )
+    except Exception as exc:
+        resource.status = "failed"
+        resource.processing_error = str(exc)[:2000]
+        resource.save(update_fields=["status", "processing_error", "updated_at"])
+        raise
+    finally:
+        resource.file.close()
+    return resource
+
+
+def retrieve_resource_chunks(grade, subject_name, limit=30):
+    """Approved-resource retrieval feeding scheme/lesson generation."""
+    chunks = list(
+        ResourceChunk.objects.filter(
+            resource__status="ready",
+            resource__is_approved=True,
+            resource__grade=grade,
+        ).select_related("resource")[:800]
+    )
+    if not chunks:
+        return []
+    query_vector = ai._query_embedding(f"{subject_name} {grade.name}")
+    if query_vector is not None:
+        scored = []
+        for chunk in chunks:
+            vector = chunk.embedding or None
+            if vector:
+                scored.append((-ai._cosine(query_vector, vector), chunk.order, chunk))
+            else:
+                scored.append((float("inf"), chunk.order, chunk))
+        scored.sort(key=lambda row: (row[0], row[1]))
+        return [row[2] for row in scored[:limit]]
+    subject_terms = {p.lower() for p in re.findall(r"\w+", subject_name) if len(p) > 2}
+    ranked = []
+    for chunk in chunks:
+        haystack = f"{chunk.title} {chunk.content}".lower()
+        score = sum(haystack.count(term) for term in subject_terms)
+        ranked.append((score, chunk.order, chunk))
+    ranked.sort(key=lambda row: (-row[0], row[1]))
+    return [row[2] for row in ranked[:limit]]
+
+
+def regenerate_scheme_entry(entry, user=None):
+    """Rebuild a single scheme row from approved curriculum content without
+    touching the rest of the scheme (targeted regeneration)."""
+    scheme = entry.scheme
+    sections = retrieve_sections(scheme.grade, scheme.subject.name, limit=40)
+    if not sections:
+        raise ValueError(
+            "No approved curriculum content matches this grade yet. "
+            "Upload, review and approve curriculum sections first."
+        )
+    # Prefer outcome/activity sections around the entry's current strand when
+    # it is already set, else the first strand in the approved content.
+    focus = (entry.strand or "").strip().lower()
+    if focus:
+        matching = [
+            s for s in sections
+            if focus in (s.title or "").lower() or focus in (s.content or "").lower()
+        ]
+        sections = matching or sections
+    typed = {}
+    for section in sections[:25]:
+        typed.setdefault(section.section_type, []).append(section)
+
+    def content(key):
+        return "\n".join(item.content for item in typed.get(key, []))[:4000]
+
+    entry.learning_outcomes = content("outcome") or content("content") or entry.learning_outcomes
+    entry.competencies = content("competency") or entry.competencies
+    entry.values = content("value") or entry.values
+    entry.pcis = content("pci") or entry.pcis
+    entry.activities = content("activity") or entry.activities
+    entry.resources = content("resource") or entry.resources
+    entry.assessment = content("assessment") or entry.assessment
+    entry.source_sections.set(sections[:25])
+    entry.save()
+    return entry

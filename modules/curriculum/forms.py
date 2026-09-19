@@ -5,7 +5,7 @@ from results.models import AcademicYear, School, SchoolClass, Subject, Term
 
 from .models import (
     AcademicCalendar, Curriculum, CurriculumDocument, CurriculumLevel,
-    CurriculumVersion, Grade, LearningArea, LessonPlan, SchemeOfWork,
+    CurriculumVersion, Grade, LearningArea, LessonPlan, Resource, SchemeOfWork,
 )
 
 
@@ -56,6 +56,58 @@ class CurriculumDocumentForm(forms.ModelForm):
         if commit:
             document.save()
         return document
+
+
+class ResourceForm(forms.ModelForm):
+    """Control Tower upload for textbooks, guides and other resources."""
+
+    curriculum_name = forms.CharField(max_length=120, initial="CBC")
+    curriculum_code = forms.SlugField(max_length=40, initial="cbc")
+    version_label = forms.CharField(max_length=80, initial="Official")
+    version_year = forms.IntegerField(min_value=1900, max_value=2200)
+    grade_name = forms.CharField(max_length=100)
+    grade_code = forms.SlugField(max_length=40)
+    learning_area_name = forms.CharField(max_length=120)
+    learning_area_code = forms.SlugField(max_length=50)
+
+    class Meta:
+        model = Resource
+        fields = [
+            "title", "resource_type", "author", "publisher", "publication_year",
+            "description", "file",
+        ]
+        widgets = {"file": forms.ClearableFileInput(attrs={"accept": ".pdf"})}
+
+    def save(self, commit=True):
+        curriculum, _ = Curriculum.objects.get_or_create(
+            code=self.cleaned_data["curriculum_code"],
+            defaults={"name": self.cleaned_data["curriculum_name"]},
+        )
+        version, _ = CurriculumVersion.objects.get_or_create(
+            curriculum=curriculum,
+            label=self.cleaned_data["version_label"],
+            year=self.cleaned_data["version_year"],
+        )
+        level, _ = CurriculumLevel.objects.get_or_create(
+            curriculum=curriculum, name="Basic Education"
+        )
+        grade, _ = Grade.objects.get_or_create(
+            level=level,
+            code=self.cleaned_data["grade_code"],
+            defaults={"name": self.cleaned_data["grade_name"]},
+        )
+        area, _ = LearningArea.objects.get_or_create(
+            curriculum=curriculum,
+            code=self.cleaned_data["learning_area_code"],
+            defaults={"name": self.cleaned_data["learning_area_name"]},
+        )
+        resource = super().save(commit=False)
+        resource.curriculum_version = version
+        resource.grade = grade
+        resource.learning_area = area
+        if commit:
+            resource.save()
+        return resource
 
 
 class AcademicCalendarForm(forms.ModelForm):

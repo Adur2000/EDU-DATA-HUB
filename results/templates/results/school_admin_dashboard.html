@@ -110,6 +110,7 @@
         {% if sidebar_perms.classes or sidebar_perms.results or sidebar_perms.streams or sidebar_perms.subjects or sidebar_perms.exams %}
         <li><a href="{% url 'academic_hub' %}">📚 Academic Hub</a></li>
         {% endif %}
+        <li><a href="{% url 'module_curriculum:dashboard' %}">🧠 Curriculum &amp; Planning</a></li>
         {% if sidebar_perms.events %}<li><a href="{% url 'module_sports:events' %}">📅 School Events Calendar</a></li>{% endif %}
         {% if sidebar_perms.alumni %}<li><a href="{% url 'module_alumni:dashboard' %}">🎓 Alumni &amp; Fundraising</a></li>{% endif %}
 

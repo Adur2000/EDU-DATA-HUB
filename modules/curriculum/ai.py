@@ -113,6 +113,22 @@ def embed_sections(sections):
     return len(pending)
 
 
+def embed_chunks(chunks):
+    """Embed resource chunks into their ``embedding`` JSON field."""
+    from .models import ResourceChunk
+
+    pending = [c for c in chunks if not c.embedding]
+    if not pending:
+        return 0
+    vectors = embed_texts([f"{c.title}\n{c.content[:4000]}" for c in pending])
+    if vectors is None:
+        return 0
+    for chunk, vector in zip(pending, vectors):
+        chunk.embedding = vector
+    ResourceChunk.objects.bulk_update(pending, ["embedding"], batch_size=100)
+    return len(pending)
+
+
 def _cosine(a, b):
     dot = norm_a = norm_b = 0.0
     for x, y in zip(a, b):
