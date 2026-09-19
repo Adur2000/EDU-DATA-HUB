@@ -34,30 +34,41 @@ logger = logging.getLogger(__name__)
 # Access helpers
 # ---------------------------------------------------------------------------
 def _viewer_school(user):
-    """School this user configures grading for (None for superusers)."""
+    """School this user configures grading for (None for superusers).
+
+    Mirrors the app's standard school resolution: explicit profile first
+    (SchoolAdmin/Teacher/Student), then the user.school FK used by the rest
+    of the codebase (e.g. teacher_list, add_teacher).
+    """
     if not user.is_authenticated:
         return None
     if user.is_superuser:
         return None
     admin = getattr(user, "schooladmin", None)
-    if admin is not None:
+    if admin is not None and admin.school_id:
         return admin.school
     teacher = getattr(user, "teacher", None)
-    if teacher is not None:
+    if teacher is not None and teacher.school_id:
         return teacher.school
     student = getattr(user, "student", None)
-    if student is not None:
+    if student is not None and student.school_id:
         return student.school
-    return None
+    return user.school  # the FK used across results/views.py (may be None)
 
 
 def _can_configure(user, school):
-    """School admins (and superusers) may configure grading."""
+    """School admins (role='admin' with a school) and superusers configure.
+
+    Accepts either the SchoolAdmin profile or the role="admin" convention
+    used throughout results/views.py.
+    """
     if not user.is_authenticated:
         return False
     if user.is_superuser:
         return True
-    return school is not None and hasattr(user, "schooladmin")
+    if school is None:
+        return False
+    return hasattr(user, "schooladmin") or getattr(user, "role", "") == "admin"
 
 
 def _get_school_system_or_404(user, pk):

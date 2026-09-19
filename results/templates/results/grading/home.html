@@ -54,6 +54,18 @@ table.list td{border-top:1px solid #f3f4f6;padding:10px 12px;color:#1f2937;}
     <div class="flash {% if message.tags == 'success' %}success{% else %}error{% endif %}">{{ message }}</div>
   {% endfor %}{% endif %}
 
+  {% if no_context %}
+  <div class="card">
+    <h3>No school linked to your account</h3>
+    <div class="hint">
+      Grading is configured per school. Your account (role: {{ request.user.role|default:"—" }})
+      is not linked to any school, so there is nothing to configure here.
+      Ask the CEO/Super Admin to set your account's <strong>School</strong> field
+      (Django admin → Users) or create a School Admin profile for you.
+    </div>
+  </div>
+  {% endif %}
+
   {% if school %}
   <div class="card">
     <h3>Your School's Grading Configurations</h3>
