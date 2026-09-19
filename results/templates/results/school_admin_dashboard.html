@@ -108,30 +108,9 @@
     </li>{% endif %}
         {% if sidebar_perms.timetable %}<li><a href="{% url 'timetable_grid' %}">📅 Timetable Dashboard</a></li>{% endif %}
 
-        {% if sidebar_perms.classes %}<li class="has-submenu">
-            <div class="submenu-toggle">
-                <a href="{% url 'class_dashboard' %}">📚 Classes</a>
-                <button type="button" class="submenu-caret" onclick="toggleSubmenu(this)" aria-label="Toggle Classes submenu">▾</button>
-            </div>
-            <ul class="submenu">
-                <li><a href="{% url 'subject_list' %}">📖 Subjects</a></li>
-                <li><a href="{% url 'exam_list' %}">📘 Exams</a></li>
-                <li><a href="{% url 'stream_list' %}">📚 Manage Streams</a></li>
-            </ul>
-        </li>{% endif %}
-
-        {% if sidebar_perms.results %}<li class="has-submenu">
-            <div class="submenu-toggle">
-                <a href="{% url 'result_list' %}">📊 Results</a>
-                <button type="button" class="submenu-caret" onclick="toggleSubmenu(this)" aria-label="Toggle Results submenu">▾</button>
-            </div>
-            <ul class="submenu">
-                <li><a href="{% url 'result_list' %}">📋 View Results</a></li>
-                {% if sidebar_perms.upload %}<li><a href="{% url 'upload_marks' %}">📂 Upload Marks</a></li>{% endif %}
-                {% if sidebar_perms.export_results %}<li><a href="#" onclick="openAcademicReportExport(); return false;">📄 Export Results</a></li>{% endif %}
-                <li><a href="{% url 'grading_home' %}">🎯 Grading System</a></li>
-            </ul>
-        </li>{% endif %}
+        {% if sidebar_perms.classes or sidebar_perms.results or sidebar_perms.streams or sidebar_perms.subjects or sidebar_perms.exams %}
+        <li><a href="{% url 'academic_hub' %}">📚 Academic Hub</a></li>
+        {% endif %}
         {% if sidebar_perms.events %}<li><a href="{% url 'module_sports:events' %}">📅 School Events Calendar</a></li>{% endif %}
         {% if sidebar_perms.alumni %}<li><a href="{% url 'module_alumni:dashboard' %}">🎓 Alumni &amp; Fundraising</a></li>{% endif %}
 

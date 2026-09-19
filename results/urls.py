@@ -7,6 +7,7 @@ from .analytics import analytics_dashboard
 from .demo_views import demo_login
 from .report_exports import report_export
 from . import grading_views
+from . import academic_hub_views
 
 urlpatterns = [
 
@@ -50,6 +51,7 @@ urlpatterns = [
     path("school-admin/teachers/<int:id>/edit/", views.edit_teacher, name="edit_teacher"),
     path("school-admin/teachers/<int:id>/delete/", views.delete_teacher, name="delete_teacher"),
     path("school-admin/dashboard/", views.dashboard, name="school_admin_dashboard"),
+    path("academic-hub/", academic_hub_views.academic_hub, name="academic_hub"),
     path("attendance/", views.mark_attendance, name="mark_attendance"),
     path("update-teacher-permissions/<int:teacher_id>/", views.update_teacher_permissions, name="update_teacher_permissions"),
     path("school-admin/export/", views.export_selection_page, name="export_selection_page"),

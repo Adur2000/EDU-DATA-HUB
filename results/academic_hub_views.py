@@ -1,0 +1,185 @@
+"""Academic Hub — one dashboard with tabs for the existing academic features.
+
+Pure UI reorganization: every tab reuses the existing views' data-gathering
+and their extracted partial templates. No models, URLs, permissions, or
+business logic change. The original pages keep working untouched (they now
+include the same partials), and all existing POST targets are unchanged.
+"""
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import redirect, render
+
+from . import grading
+from .grading import get_active_system, grading_legend
+from .models import Exam, Result, SchoolClass, Stream, Student, Subject, Teacher, Term
+from .views import get_school
+
+
+@login_required
+def academic_hub(request):
+    """The 8-tab academic dashboard. `?tab=` selects the active tab
+    (server-side, so each tab loads only its own queries/CSS)."""
+    user = request.user
+
+    # ---- School resolution (mirrors the existing views' conventions) ----
+    school = get_school(user)
+    if school is None and user.is_superuser:
+        school = getattr(user, "school", None)
+
+    tab = request.GET.get("tab", "classes")
+    valid_tabs = {
+        "classes", "streams", "subjects", "exams",
+        "results", "upload", "export", "grading",
+    }
+    if tab not in valid_tabs:
+        tab = "classes"
+
+    from .views import _sidebar_perms
+    sp = _sidebar_perms(user)
+
+    context = {
+        "active_tab": tab,
+        "school": school,
+        "sidebar_perms": sp,
+    }
+
+    # ------------------------------------------------------------------
+    # Per-tab data — copied 1:1 from the existing views so behaviour is
+    # identical. POSTs go to the original URLs (add/exam/edit/delete are
+    # untouched); each tab links to its standalone page too.
+    # ------------------------------------------------------------------
+    if tab == "classes":
+        classes = SchoolClass.objects.filter(school=school) if school else SchoolClass.objects.none()
+        teachers = Teacher.objects.filter(school=school) if school else Teacher.objects.none()
+        context.update({
+            "classes": classes,
+            "teachers": teachers,
+            "hub_streams": Stream.objects.filter(school=school) if school else Stream.objects.none(),
+        })
+
+    elif tab == "streams":
+        context["hub_streams"] = (
+            Stream.objects.filter(school=school) if school else Stream.objects.none()
+        )
+        # The partial's loop uses `streams`; keep the standalone name.
+        context["streams"] = context["hub_streams"]
+
+    elif tab == "subjects":
+        context["subjects"] = (
+            Subject.objects.filter(school=school) if school else Subject.objects.none()
+        )
+
+    elif tab == "exams":
+        exams = Exam.objects.select_related("school", "term")
+        if user.is_superuser:
+            exams = exams.all().order_by("school__name", "-year", "name")
+        elif school:
+            exams = exams.filter(school=school).order_by("-year", "name")
+        else:
+            exams = Exam.objects.none()
+        context.update({
+            "exams": exams,
+            "active_count": exams.filter(is_active=True).count(),
+        })
+
+    elif tab == "results":
+        if not school:
+            context.update({
+                "rows": [], "hub_subjects": [], "terms": [],
+                "hub_students": [], "error": "No school assigned to this user",
+            })
+        else:
+            selected_term = request.GET.get("term")
+            selected_student = request.GET.get("student")
+
+            students = (
+                Student.objects.filter(school=school)
+                .select_related("student_class")
+                .order_by("name")
+            )
+            if selected_student:
+                students = students.filter(id=selected_student)
+
+            subjects = Subject.objects.filter(school=school).order_by("name")
+
+            term_qs = Term.objects.filter(school=school)
+            if not term_qs.exists():
+                term_qs = Term.objects.all()
+            terms, seen = [], {}
+            for t in term_qs.order_by("name"):
+                if t.name not in seen:
+                    seen[t.name] = t
+                    terms.append(t)
+
+            gsys = get_active_system(school)
+            rule_colors = {
+                r.grade_code: r.color for r in gsys.rules.all()
+            } if gsys else {}
+
+            rows = []
+            for student in students:
+                row = {"student": student, "subjects": [], "result_id": None, "term": "-"}
+                for subject in subjects:
+                    rq = Result.objects.filter(
+                        school=school, student=student, subject=subject
+                    ).select_related("exam", "exam__term")
+                    if selected_term:
+                        rq = rq.filter(exam__term_id=selected_term)
+                    result = rq.order_by("-id").first()
+                    if result:
+                        if row["term"] == "-" and result.exam and result.exam.term:
+                            row["term"] = result.exam.term.name
+                        g = grading.calculate_grade(result.marks, grading_system=gsys)
+                        row["subjects"].append({
+                            "mark": result.marks,
+                            "grade": g["grade_code"],
+                            "color": rule_colors.get(g["grade_code"], ""),
+                            "status": "S" if result.is_submitted else "D",
+                            "result_id": result.id,
+                        })
+                        if row["result_id"] is None:
+                            row["result_id"] = result.id
+                    else:
+                        row["subjects"].append({
+                            "mark": "-", "grade": "-", "status": "-", "result_id": None,
+                        })
+                rows.append(row)
+
+            context.update({
+                "rows": rows,
+                "hub_subjects": subjects,
+                "terms": terms,
+                "hub_students": Student.objects.filter(school=school).order_by("name"),
+                "selected_term": selected_term,
+                "selected_student": selected_student,
+            })
+
+    elif tab == "upload":
+        context["active_exams"] = (
+            Exam.objects.filter(is_active=True, school=school)
+            .select_related("term").order_by("-year", "name")
+            if school else Exam.objects.none()
+        )
+
+    elif tab == "export":
+        context["exams"] = (
+            Exam.objects.filter(school=school).order_by("-year", "name")
+            if school and not user.is_superuser else Exam.objects.all().order_by("-year", "name")
+        )
+
+    elif tab == "grading":
+        gsys = get_active_system(school)
+        context.update({
+            "grading_system": gsys,
+            "grading_legend": grading_legend(grading_system=gsys) if gsys else grading_legend(None),
+            "can_configure": user.is_superuser or getattr(user, "role", "") == "admin"
+            or hasattr(user, "schooladmin"),
+        })
+
+    # Template vars used by the shared partials under their original names.
+    if tab in ("classes",):
+        context.setdefault("streams", context.get("hub_streams"))
+    if tab == "results":
+        context.setdefault("subjects", context.get("hub_subjects"))
+        context.setdefault("students", context.get("hub_students"))
+
+    return render(request, "results/academic_hub.html", context)

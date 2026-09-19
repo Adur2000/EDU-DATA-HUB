@@ -77,7 +77,11 @@ class SchoolAdminMainButtonsTests(TestCase):
 
 class SchoolAdminSidebarClassesSubmenuTests(TestCase):
     """Subjects, Exams and Manage Streams must live inside the collapsible
-    Classes sidebar group, not as standalone sidebar items."""
+    Classes sidebar group, not as standalone sidebar items.
+
+    The academic features now live in the Academic Hub; the sidebar shows a
+    single 📚 Academic Hub item instead of expandable dropdowns.
+    """
 
     def setUp(self):
         # A School Admin (not a superuser — superusers get the CEO control tower)
@@ -93,17 +97,19 @@ class SchoolAdminSidebarClassesSubmenuTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         body = resp.content.decode()
 
-        # The Classes button with its toggle caret is present
-        self.assertContains(resp, reverse("class_dashboard"))
-        self.assertContains(resp, 'onclick="toggleSubmenu(this)"')
+        # The sidebar collapsed to a single Academic Hub item (no dropdowns)
+        # — other modules (Payroll, Accommodation, Discipline) keep theirs.
+        self.assertContains(resp, reverse("academic_hub"))
+        self.assertNotContains(resp, 'aria-label="Toggle Classes submenu"')
+        self.assertNotContains(resp, 'aria-label="Toggle Results submenu"')
 
-        # Subjects, Exams and Manage Streams are all inside the Classes group
-        start = body.find('class="has-submenu"')
-        self.assertGreater(start, -1, "Classes submenu group not found in sidebar")
-        block = body[start:start + 1500]
-        for name in ["subject_list", "exam_list", "stream_list"]:
-            self.assertIn(reverse(name), block,
-                          f"{name} not nested inside the Classes submenu")
+        # The Hub exposes all previously-nested features as tabs
+        hub = self.client.get(reverse("academic_hub"))
+        self.assertEqual(hub.status_code, 200)
+        hub_body = hub.content.decode()
+        for tab in ("classes", "streams", "subjects", "exams"):
+            self.assertIn(f"tab={tab}", hub_body,
+                          f"{tab} tab missing from Academic Hub")
 
 
 class StudentReportCardTests(TestCase):
@@ -518,21 +524,30 @@ class ResultsSidebarExportTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         body = resp.content.decode()
 
-        # The Results button is now a collapsible group
-        self.assertContains(resp, 'aria-label="Toggle Results submenu"')
-        self.assertContains(resp, reverse("result_list"))
+        # The academic features collapsed into one Academic Hub sidebar item
+        self.assertContains(resp, reverse("academic_hub"))
+        self.assertContains(resp, "Academic Hub")
+        # The old dropdown sub-buttons are gone from the sidebar
+        self.assertNotContains(resp, 'aria-label="Toggle Results submenu"')
+        self.assertNotContains(resp, 'aria-label="Toggle Classes submenu"')
 
-        # Upload Marks and Export Results are nested inside the Results group
-        start = body.find('aria-label="Toggle Results submenu"')
-        self.assertGreater(start, -1, "Results submenu group not found in sidebar")
-        block = body[start:start + 1200]
-        self.assertIn(reverse("upload_marks"), block)
-        self.assertIn("View Results", block)
-        self.assertIn("Export Results", block)
-        # Export Results opens the Academic Performance export dialog
-        self.assertIn("openAcademicReportExport", block)
+        # The Hub page itself shows all 8 tabs in the required order
+        hub = self.client.get(reverse("academic_hub"))
+        self.assertEqual(hub.status_code, 200)
+        hub_body = hub.content.decode()
+        for tab_key in ("classes", "streams", "subjects", "exams", "results",
+                        "upload", "export", "grading"):
+            self.assertIn(f"tab={tab_key}", hub_body)
+        # Tabs appear in the exact required order
+        order = [hub_body.find(f"tab={t}") for t in (
+            "classes", "streams", "subjects", "exams", "results",
+            "upload", "export", "grading",
+        )]
+        self.assertTrue(all(a != -1 for a in order), "A tab is missing")
+        self.assertEqual(order, sorted(order), "Tabs are out of order")
 
-        # The dialog helper and exam filter are wired up on the page
+        # Upload/Export remain reachable: the export dialog helper and
+        # exam filter stay wired on the dashboard page.
         self.assertIn("openAcademicReportExport", body)
         self.assertIn('data-key="academic"', body)
 
