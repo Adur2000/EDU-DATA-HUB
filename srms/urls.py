@@ -40,6 +40,7 @@ urlpatterns = [
     path("modules/payments/", include("modules.payments.urls")),
     path("modules/sms/", include("modules.sms.urls")),
     path("modules/email/", include("modules.email.urls")),
+    path("documentation/", include("modules.documentation.urls")),
     
 ]
 if settings.DEBUG:

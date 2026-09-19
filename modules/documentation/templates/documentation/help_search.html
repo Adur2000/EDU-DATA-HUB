@@ -1,0 +1,49 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Search: {{ query }} · Help & Documentation</title>
+  <style>
+    :root{--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,Arial,sans-serif}a{color:inherit}
+    .top{background:linear-gradient(120deg,#0f2749,#2563eb,#6d4aff);color:#fff;padding:22px 5vw}
+    .top a{color:#fff}
+    .wrap{max-width:860px;margin:auto;padding:22px 20px 70px}
+    .searchbar{display:flex;box-shadow:0 8px 24px #16345a14;border-radius:12px;overflow:hidden;margin-bottom:18px;background:#fff}
+    .searchbar input{flex:1;border:0;padding:14px;font:inherit;outline:none}
+    .searchbar button{border:0;padding:0 22px;background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;font-weight:700;cursor:pointer}
+    .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px 17px;margin-bottom:10px}
+    .card b a{text-decoration:none}
+    .pill{border-radius:99px;padding:2px 9px;background:#e8efff;color:#254f9d;font-size:12px;margin-right:6px}
+    .snippet{color:var(--muted);font-size:13px;margin-top:5px}
+    .empty{padding:26px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px;background:#fff}
+  </style>
+</head>
+<body>
+<header class="top">
+  <a href="{% url 'module_documentation:help_home' %}">← Help & Documentation</a>
+  <h1>Search results</h1>
+</header>
+<main class="wrap">
+  <form class="searchbar" method="get" action="{% url 'module_documentation:help_search' %}">
+    <input type="search" name="q" value="{{ query }}" placeholder="Search published guides…">
+    <button>Search</button>
+  </form>
+  {% if query %}
+    {% for article in results %}
+      <div class="card">
+        <span class="pill">{{ article.get_module_display }}</span>
+        <b><a href="{% url 'module_documentation:help_article' article.slug %}">{{ article.title }}</a></b>
+        <div class="snippet">{{ article.content|striptags|truncatechars:170 }}</div>
+      </div>
+    {% empty %}
+      <div class="empty">No published guides matched “{{ query }}”. Try a different phrase, or browse by module from the home page.</div>
+    {% endfor %}
+  {% else %}
+    <div class="empty">Type a search above.</div>
+  {% endif %}
+</main>
+</body>
+</html>

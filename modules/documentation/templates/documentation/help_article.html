@@ -1,0 +1,92 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ article.title }} · Help & Documentation</title>
+  <style>
+    :root{--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb;--ok:#14804a}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 Inter,Arial,sans-serif}a{color:inherit}
+    .top{background:linear-gradient(120deg,#0f2749,#2563eb,#6d4aff);color:#fff;padding:20px 5vw}
+    .top a{color:#fff}
+    .top .pill{border-radius:99px;padding:3px 10px;background:#ffffff26;font-size:12px;margin-left:8px}
+    .layout{max-width:1100px;margin:auto;padding:24px 20px 80px;display:grid;grid-template-columns:250px minmax(0,1fr);gap:26px;align-items:start}
+    .toc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;position:sticky;top:14px}
+    .toc b{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+    .toc ul{list-style:none;padding:0;margin:8px 0 0}
+    .toc a{text-decoration:none;display:block;padding:4px 0 4px 0;color:#40516c;font-size:13px;border-left:2px solid transparent;padding-left:8px}
+    .toc a:hover{color:var(--blue);border-color:var(--blue)}
+    .toc .lv2{padding-left:20px}.toc .lv3{padding-left:32px}
+    .article{background:#fff;border:1px solid var(--line);border-radius:14px;padding:26px 30px;box-shadow:0 5px 18px #16345a0c}
+    .article h1{font-size:27px;margin-top:0}
+    .article h2{border-bottom:1px solid var(--line);padding-bottom:6px;margin-top:1.6em}
+    .article pre{background:#0f1b33;color:#dbe7ff;padding:14px;border-radius:10px;overflow:auto}
+    .article code{background:#eef2fb;padding:1px 5px;border-radius:5px}
+    .article pre code{background:transparent;padding:0}
+    .article table{border-collapse:collapse;width:100%}
+    .article th,.article td{border:1px solid var(--line);padding:7px 10px;text-align:left}
+    .article blockquote{border-left:4px solid var(--blue);margin:0;padding:2px 0 2px 14px;color:var(--muted)}
+    .article img{max-width:100%}
+    .toolbar{display:flex;justify-content:flex-end;gap:9px;margin-bottom:12px;flex-wrap:wrap}
+    .btn{border:1px solid var(--line);border-radius:9px;padding:8px 14px;background:#fff;text-decoration:none;font-weight:600;font-size:13px}
+    .btn.primary{background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;border:0}
+    .related{margin-top:22px}
+    .related a{display:block;background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 14px;text-decoration:none;margin-bottom:8px}
+    .feedback{margin-top:24px;background:#f8faff;border:1px solid var(--line);border-radius:12px;padding:16px;text-align:center}
+    .feedback button{border:1px solid var(--line);border-radius:9px;padding:9px 18px;background:#fff;font-weight:700;cursor:pointer;margin:0 6px}
+    .feedback button:hover{border-color:var(--blue)}
+    @media(max-width:900px){.layout{grid-template-columns:1fr}.toc{display:none}}
+  </style>
+</head>
+<body>
+<header class="top">
+  <a href="{% url 'module_documentation:help_home' %}">← Help & Documentation</a>
+  <h1>{{ article.title }}<span class="pill">{{ module_label }}</span></h1>
+</header>
+<div class="layout">
+  <aside class="toc">
+    <b>On this page</b>
+    <ul>
+      {% for level, title in headings %}
+        <li><a class="{% if level == 2 %}lv2{% elif level == 3 %}lv3{% endif %}" href="#h-{{ forloop.counter }}">{{ title }}</a></li>
+      {% endfor %}
+    </ul>
+  </aside>
+  <div>
+    <div class="toolbar">
+      <a class="btn" href="{% url 'module_documentation:help_article_pdf' article.slug %}">⬇ Download as PDF</a>
+    </div>
+    {% if messages %}{% for message in messages %}<div class="btn" style="width:100%;margin-bottom:10px;border-left:4px solid var(--ok)">{{ message }}</div>{% endfor %}{% endif %}
+    <article class="article" id="help-article-body">{{ rendered }}</article>
+
+    <div class="feedback" id="feedback-box">
+      <b>Was this helpful?</b><br>
+      <form method="post" action="{% url 'module_documentation:help_feedback' article.slug %}" style="margin-top:8px">
+        {% csrf_token %}
+        <button name="helpful" value="yes">👍 Yes</button>
+        <button name="helpful" value="no">👎 No</button>
+      </form>
+    </div>
+
+    {% if related %}
+    <div class="related">
+      <b>Related articles</b>
+      {% for rel in related %}
+        <a href="{% url 'module_documentation:help_article' rel.slug %}">📘 {{ rel.title }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+<script>
+// Anchor each H2/H3 for the TOC links
+(function(){
+  const body = document.getElementById('help-article-body');
+  if(!body) return;
+  let i = 0;
+  body.querySelectorAll('h2, h3').forEach(h=>{ i += 1; h.id = 'h-' + i; });
+})();
+</script>
+</body>
+</html>

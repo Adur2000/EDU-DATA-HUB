@@ -1,0 +1,99 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Payment Settings · {{ school.name }}</title>
+  <style>
+    :root{--navy:#0f2749;--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb;--ok:#14804a;--warn:#b45309;--bad:#b42318}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}a{color:inherit}
+    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--violet));color:#fff;padding:20px 4vw}
+    .top a{color:#fff}.top h1{margin:8px 0 0;font-size:26px}
+    .wrap{max-width:1000px;margin:auto;padding:22px 20px 70px}
+    .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 5px 18px #16345a0c;margin-bottom:16px}
+    .card h2{margin:0 0 12px;font-size:17px}
+    .subcard{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+    .plan{flex:1;min-width:230px;background:#f8faff;border:1px solid var(--line);border-radius:12px;padding:14px}
+    .plan b{font-size:20px;display:block}
+    .badge{display:inline-block;border-radius:99px;padding:4px 12px;font-weight:700;font-size:12px}
+    .badge.active{background:#e5f6ec;color:var(--ok)}.badge.inactive{background:#fff3dc;color:var(--warn)}.badge.expired{background:#fde8e8;color:var(--bad)}
+    label{display:block;font-size:12px;font-weight:700;color:#40516c;margin:10px 0 5px}
+    input[type=text]{width:100%;max-width:340px;border:1px solid #cbd7e6;border-radius:9px;padding:10px;background:#fff}
+    .btn{border:0;border-radius:10px;padding:11px 18px;background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;font-weight:700;cursor:pointer}
+    .btn.green{background:#10804a}
+    .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+    table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line);font-size:13px}th{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
+    .pill{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;background:#e8efff;color:#254f9d}
+    .pill.ok{background:#e5f6ec;color:var(--ok)}.pill.bad{background:#fde8e8;color:var(--bad)}.pill.warn{background:#fff3dc;color:var(--warn)}
+    .empty{padding:18px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
+    .hint{color:var(--muted);font-size:12px;margin-top:6px}
+  </style>
+</head>
+<body>
+<header class="top">
+  <a href="{% url 'dashboard' %}">← Back to dashboard</a>
+  <h1>💳 Payment Settings</h1>
+</header>
+<main class="wrap">
+  {% if messages %}{% for message in messages %}<div class="card" style="padding:11px 15px;border-left:4px solid var(--blue)">{{ message }}</div>{% endfor %}{% endif %}
+
+  <div class="card">
+    <h2>Current Subscription</h2>
+    <div class="subcard">
+      <div class="plan">
+        <b>{% if subscription.plan %}{{ subscription.plan.name }}{% else %}{{ subscription.get_plan_type_display|default:"No plan" }}{% endif %}</b>
+        <span class="badge {{ status_badge|lower }}">{{ status_badge }}</span>
+      </div>
+      <div class="plan">
+        <small style="color:var(--muted)">Price</small>
+        <div>{% if subscription.plan and subscription.plan.price %}KES {{ subscription.plan.price }}{% if subscription.plan.billing_cycle %} / {{ subscription.plan.billing_cycle }}{% endif %}{% else %}—{% endif %}</div>
+      </div>
+      <div class="plan">
+        <small style="color:var(--muted)">Expiry date</small>
+        <div>{{ subscription.end_date|date:"M j, Y"|default:"—" }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Renew Subscription</h2>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="renew">
+      <label>Phone number for M-Pesa prompt</label>
+      <input type="text" name="phone_number" value="{{ renewal_settings.phone_number }}" placeholder="07XX XXX XXX" required>
+      <label>Amount (KES)</label>
+      <input type="text" name="amount" value="{{ default_amount }}" placeholder="Plan price">
+      <div class="hint">You'll receive an M-Pesa (STK push) prompt on the number above — approve it with your PIN. The renewal is applied automatically once the payment confirms.</div>
+      <button class="btn" style="margin-top:12px">Pay Now / Renew Subscription</button>
+    </form>
+    <form method="post" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="toggle_auto_renew">
+      <button class="btn ghost">
+        Auto-renewal reminders: {% if renewal_settings.auto_renew_enabled %}ON — turn off{% else %}OFF — turn on{% endif %}
+      </button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Payment History</h2>
+    <table>
+      <tr><th>Date</th><th>Amount</th><th>Reference</th><th>Status</th><th>Receipt</th></tr>
+      {% for payment in history %}
+        <tr>
+          <td>{{ payment.created_at|date:"M j, Y H:i" }}</td>
+          <td>KES {{ payment.amount }}</td>
+          <td>{{ payment.reference }}</td>
+          <td><span class="pill {% if payment.status == 'success' %}ok{% elif payment.status == 'failed' %}bad{% else %}warn{% endif %}">{{ payment.get_status_display }}</span>{% if payment.result_description %}<br><small style="color:var(--muted)">{{ payment.result_description|truncatechars:60 }}</small>{% endif %}</td>
+          <td>{% if payment.status == 'success' %}<a href="#" onclick="window.print();return false" style="text-decoration:none">🖨 Print receipt</a>{% else %}—{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5"><div class="empty">No subscription payments yet.</div></td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</main>
+</body>
+</html>

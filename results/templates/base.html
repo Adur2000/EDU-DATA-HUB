@@ -264,12 +264,18 @@
         {% endif %}
         {% if user.is_superuser or user.role == "ceo" or user.role == "super_admin" %}
             <a href="{% url 'settings' %}" class="home-btn">⚙️ Settings</a>
+            <a href="{% url 'module_documentation:manager_home' %}" class="home-btn">📚 Docs</a>
+        {% else %}
+            <a href="{% url 'module_documentation:help_home' %}" class="home-btn">❓ Help</a>
         {% endif %}
     </div>
 
     <div style="display:flex; align-items:center; gap:10px;">
 
         <button onclick="toggleTheme()" class="theme-mini-btn">🌙</button>
+        {% if user.is_authenticated and not user.is_superuser and user.role not in "ceo,super_admin" %}
+        <button onclick="openContextualHelp()" title="Help for this page" style="border:1px solid #cbd7e6;background:#fff;border-radius:99px;width:34px;height:34px;font-weight:800;color:#2563eb;cursor:pointer">?</button>
+        {% endif %}
 
         <div class="profile" onclick="toggleProfile()">
 
@@ -320,5 +326,45 @@
     {% block content %}{% endblock %}
 </div>
 
+<div id="ctx-help-panel" style="display:none;position:fixed;top:0;right:0;width:380px;max-width:92vw;height:100vh;background:#fff;border-left:1px solid #dbe4f0;box-shadow:-12px 0 40px #16345a26;z-index:9999;overflow:auto;padding:22px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <b id="ctx-help-title">Help</b>
+    <button onclick="closeContextualHelp()" style="border:0;background:#f1f5fb;border-radius:8px;width:30px;height:30px;cursor:pointer">✕</button>
+  </div>
+  <div id="ctx-help-body" style="font-size:14px;color:#33445f">Loading…</div>
+</div>
+<script>
+const _HELP_MODULE_MAP = {
+  class_dashboard:'academics', stream_list:'academics', subject_list:'academics', exam_list:'academics',
+  result_list:'academics', upload_marks:'academics', academic_hub:'academics',
+  grading_home:'grading',
+  student_dashboard:'students', add_student:'students', student_list:'students',
+  mark_attendance:'attendance', teacher_attendance:'attendance',
+  fee_structure:'finance', invoices:'finance', record_payment:'finance',
+  staff_management:'payroll', teacher_list:'payroll', payroll_runs:'payroll',
+  bed_allocations:'accommodation', dorm_list:'accommodation',
+  discipline_dashboard:'discipline',
+  library_dashboard:'library',
+  parent_payment_home:'payments',
+  timetable_grid:'academics',
+};
+function openContextualHelp(){
+  const panel = document.getElementById('ctx-help-panel');
+  const urlName = (window.location.pathname && document.body) ? '{{ request.resolver_match.url_name|default:"" }}' : '';
+  const module = _HELP_MODULE_MAP[urlName] || 'getting_started';
+  document.getElementById('ctx-help-title').textContent = 'Help';
+  document.getElementById('ctx-help-body').innerHTML = 'Loading…';
+  panel.style.display = 'block';
+  fetch('/documentation/contextual/' + module + '/')
+    .then(r=>r.json())
+    .then(data=>{
+      document.getElementById('ctx-help-title').textContent = data.module_label || 'Help';
+      const items = (data.articles||[]).map(a=>'<a href="'+a.url+'" style="display:block;padding:9px 0;border-bottom:1px solid #eef2f8;text-decoration:none;color:#14243d">📘 '+a.title+'</a>').join('');
+      document.getElementById('ctx-help-body').innerHTML = items || 'No documentation available yet.';
+    })
+    .catch(()=>{ document.getElementById('ctx-help-body').textContent = 'No documentation available yet.'; });
+}
+function closeContextualHelp(){ document.getElementById('ctx-help-panel').style.display='none'; }
+</script>
 </body>
 </html>

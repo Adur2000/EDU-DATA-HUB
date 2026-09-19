@@ -1,0 +1,54 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Help & Documentation · EduData Hub</title>
+  <style>
+    :root{--navy:#0f2749;--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,Arial,sans-serif}a{color:inherit}
+    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--violet));color:#fff;padding:26px 5vw 60px;text-align:center}
+    .top h1{margin:0 0 6px;font-size:clamp(26px,4vw,40px)}.top p{margin:0;color:#dbeafe}
+    .searchbar{max-width:640px;margin:-30px auto 0;padding:0 16px}
+    .searchbar form{display:flex;box-shadow:0 10px 30px #16345a22;border-radius:12px;overflow:hidden}
+    .searchbar input{flex:1;border:0;padding:15px 16px;font:inherit;outline:none}
+    .searchbar button{border:0;padding:0 24px;background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;font-weight:700;cursor:pointer}
+    .wrap{max-width:1100px;margin:auto;padding:26px 20px 70px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:14px}
+    .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;text-decoration:none;box-shadow:0 5px 18px #16345a0c;transition:transform .12s, box-shadow .12s;display:block}
+    .card:hover{transform:translateY(-2px);box-shadow:0 10px 26px #16345a18}
+    .card .ic{font-size:26px}
+    .card b{display:block;margin-top:6px}
+    .card span{color:var(--muted);font-size:13px}
+    .empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px;background:#fff}
+  </style>
+</head>
+<body>
+<header class="top">
+  <h1>👋 How can we help?</h1>
+  <p>Guides for every module of {{ request.user.school.name|default:"your school" }}'s EduData Hub. {{ total }} published article{{ total|pluralize }}.</p>
+</header>
+<div class="searchbar">
+  <form method="get" action="{% url 'module_documentation:help_search' %}">
+    <input type="search" name="q" placeholder='Search guides — "attendance", "upload marks", "pay fees"…'>
+    <button>Search</button>
+  </form>
+</div>
+<main class="wrap">
+  {% if module_cards %}
+    <div class="grid">
+      {% for card in module_cards %}
+        <a class="card" href="{% url 'module_documentation:help_module' card.key %}">
+          <div class="ic">{% if card.key == 'students' %}🎒{% elif card.key == 'attendance' %}📋{% elif card.key == 'academics' %}📚{% elif card.key == 'grading' %}🎯{% elif card.key == 'curriculum' %}🧠{% elif card.key == 'finance' %}💰{% elif card.key == 'payroll' %}💼{% elif card.key == 'communication' %}💬{% elif card.key == 'accommodation' %}🛏{% elif card.key == 'discipline' %}⚖️{% elif card.key == 'library' %}📖{% elif card.key == 'health' %}🏥{% elif card.key == 'transport' %}🚌{% elif card.key == 'alumni' %}🎓{% elif card.key == 'sports' %}⚽{% elif card.key == 'boardroom' %}🎥{% elif card.key == 'erp' %}🏭{% elif card.key == 'payments' %}💳{% elif card.key == 'reports' %}📈{% elif card.key == 'settings' %}⚙️{% elif card.key == 'control_tower' %}` 🗺{% elif card.key == 'teachers' %}👩‍🏫{% elif card.key == 'parents' %}👨‍👩‍👧{% else %}🚀{% endif %}</div>
+          <b>{{ card.label }}</b>
+          <span>{{ card.count }} article{{ card.count|pluralize }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty">No documentation has been published yet. The Control Tower publishes guides here — check back soon.</div>
+  {% endif %}
+</main>
+</body>
+</html>

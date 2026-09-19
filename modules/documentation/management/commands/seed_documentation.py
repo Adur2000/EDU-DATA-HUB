@@ -1,0 +1,925 @@
+"""Seed real, codebase-accurate draft documentation for every module.
+
+Phase 0 of the documentation system: every article below documents features
+that actually exist in this repository (verified against results/, modules/,
+and the templates). Articles are created with status="draft" and
+visible_to_schools=False so the Control Tower can review, edit and publish
+them. Re-running is idempotent: existing articles are updated only if their
+content changed on disk (seed wins) and untouched in the DB.
+"""
+from django.core.management.base import BaseCommand
+
+from modules.documentation.models import DocumentationArticle, DocumentationVersion
+
+DOCS = [
+# =====================================================================
+{
+"module": "getting_started", "order": 1, "title": "Getting Started with EduData Hub",
+"content": """# Getting Started with EduData Hub
+
+## Overview
+EduData Hub is a multi-tenant school management platform. Every school is an isolated tenant: its students, staff, fees, results and documents are visible only to its own users. The platform is administered centrally by the **Control Tower** (Super Admin/CEO) and day-to-day by each **School Admin**.
+
+## Who Can Use It
+- **Control Tower (CEO / Super Admin)**: manages schools, plans, modules, grading templates and platform-wide content.
+- **School Admin**: full access to their school's modules.
+- **Teachers, Bursars, and other staff**: access only the modules their permissions allow.
+- **Parents & Students**: portals for fees, results and communication.
+
+## Key Features
+- Single sign-on at `/login/` with role-based dashboards.
+- One dashboard per role: School Admin, Teacher, Student, Parent, Control Tower.
+- Sidebar navigation that adapts to your permissions.
+- All modules integrated: Admissions, Academics, Finance, Communication, and more.
+
+## Step-by-Step Guide
+1. **Log in** at `/login/` with the credentials issued by your administrator.
+2. You land on the dashboard for your role.
+3. Use the **sidebar** to move between modules (e.g. Academic Hub, Teachers and Staff, Finance).
+4. School Admins manage staff permissions under **Teachers and Staff → permissions**.
+
+## Common Tasks
+- **Find your school's ID/code**: shown in Settings and on dashboards.
+- **Reset a password**: contact your School Admin or the Control Tower.
+
+## FAQ
+**Q: Who can see our school's data?** A: Only users linked to your school. Cross-school access is blocked at every query level (verified in automated tests).
+**Q: What happens if our subscription expires?** A: Module access is suspended until renewal; no data is deleted.
+**Q: How do I get a new module enabled?** A: The CEO enables modules per school from the Control Tower's School Governance matrix.
+
+## Troubleshooting
+- **Blank page after login**: your account may lack a linked school — contact the Control Tower.
+- **Permission denied messages**: your role has not been granted that module; ask your School Admin.
+
+## Related Modules
+[Settings](/documentation/module/settings/) · [Control Tower](/documentation/module/control_tower/) · [Reports](/documentation/module/reports/)
+""",
+},
+{
+"module": "control_tower", "order": 1, "title": "Control Tower: Platform Administration",
+"content": """# Control Tower: Platform Administration
+
+## Overview
+The Control Tower is the Super Admin's command centre. It governs every school on the platform: subscriptions, module access, plans, global grading templates, curriculum publishing, communication reporting and system settings.
+
+## Who Can Use It
+- CEO / Super Admin only (`role = ceo` or `super_admin`, or superuser).
+
+## Key Features
+- **CEO Dashboard**: platform-wide KPIs and quick links to every module.
+- **School Governance** (`/ceo/schools/`): per-school module matrix, suspension, forced logout.
+- **System Settings** (`/settings/`): subscription plans catalog, plan assignment, global rules (currency, academic year, access control).
+- **Curriculum Centre** (`/modules/curriculum/control-centre/`): curriculum library, versions, documents, textbooks, calendars, AI review queue, adoption analytics.
+- **Communication Report** (`/modules/communication/report/`): per-school SMS/email/in-app breakdown with filters, pagination, CSV/PDF export.
+- **Documentation Manager** (`/documentation/manager/`): draft, edit, version and publish the help articles schools read.
+- **Activity Log** (`/activity-log/`): audit trail of important actions.
+
+## Step-by-Step Guide
+1. Log in as the CEO account — you land on the Control Tower dashboard.
+2. **Enable modules for a school**: School Governance → pick the school → tick modules → save.
+3. **Assign a plan**: System Settings → School Plan Assignments → choose plan → Apply. This updates subscription dates and module visibility everywhere.
+4. **Publish a curriculum version**: Curriculum Centre → Curriculum Library → Publish.
+5. **Review AI-extracted curriculum**: Curriculum Centre → AI Review Queue → open a document → approve/reject sections.
+6. **Publish documentation**: Documentation Manager → open a draft → Publish (+ Visible to Schools).
+
+## Common Tasks
+- Suspend/restore a school (School Governance → suspension toggle).
+- Check AI usage cost (Curriculum Centre → Analytics → AI usage).
+- Export the communication report per school.
+
+## FAQ
+**Q: Can schools edit global grading templates?** A: No — templates are CEO-owned; schools receive editable copies.
+**Q: Does publishing curriculum affect historical reports?** A: Never. Results pin the exact grading/curriculum version used.
+
+## Troubleshooting
+- **A school cannot see a module**: check the School Governance matrix and their plan.
+- **Document processing failed**: re-upload a text-based PDF (scanned images need OCR, not yet enabled).
+
+## Related Modules
+[Settings](/documentation/module/settings/) · [Grading](/documentation/module/grading/) · [Curriculum](/documentation/module/curriculum/) · [Communication](/documentation/module/communication/)
+""",
+},
+{
+"module": "students", "order": 1, "title": "Students & Admissions",
+"content": """# Students & Admissions
+
+## Overview
+The Students module is your admissions office and student registry. It stores every learner's profile — personal details, class/stream placement, parent contacts, and the student photo — and feeds every other module (attendance, results, finance, accommodation, discipline).
+
+## Who Can Use It
+- **School Admin**: full management.
+- **Teachers**: view students in their classes.
+- **Parents/Students**: view their own profiles.
+
+## Key Features
+- Add/edit students with photo upload (image is previewed on the dashboard).
+- Table columns: Photo, Name, Gender, Student Type, Class, Stream, DOB, Parent, Phone, Prefect, Actions.
+- Filters by class, stream and search by name/admission number.
+- Parent contact capture: father/mother phone **and email** (used by Communication and Finance).
+- CSV-style exports where enabled.
+
+## Step-by-Step Guide
+1. Open **Students Dashboard** from the School Admin sidebar.
+2. Click **+ Add Student** and complete the admission form (attach a photo if available).
+3. Assign **Class** and **Stream** — these drive timetable, attendance and results.
+4. Save. The student appears in the table with a photo/avatar.
+5. Use **Edit** on any row to update details, transfer class, or replace the photo.
+
+## Common Tasks
+- **Promote a class at year start**: edit each student's Class field (or use Academic Hub → Classes to manage the classes first).
+- **Update a parent's phone number**: edit the student → Parent section.
+
+## FAQ
+**Q: Why do I see an avatar instead of a photo?** A: No photo uploaded yet — edit the student to add one.
+**Q: Can two students share an admission number?** A: Admission numbers must be unique per school.
+
+## Troubleshooting
+- **Photo not showing**: ensure the file is a JPG/PNG and re-upload; the image field accepts standard formats.
+- **Cannot find a student**: clear class filters or search by admission number.
+
+## Related Modules
+[Academics](/documentation/module/academics/) · [Attendance](/documentation/module/attendance/) · [Finance](/documentation/module/finance/) · [Communication](/documentation/module/communication/)
+""",
+},
+{
+"module": "attendance", "order": 1, "title": "Attendance (Students & Teachers)",
+"content": """# Attendance (Students & Teachers)
+
+## Overview
+Daily attendance registers for students and teachers. Student attendance feeds analytics and alerts; teacher attendance supports payroll and HR oversight.
+
+## Who Can Use It
+- **Teachers**: mark their class register (`can_log_attendance`).
+- **School Admin**: view registers, mark attendance, view teacher attendance.
+- **Control Tower**: platform-wide attendance analytics.
+
+## Key Features
+- **Students Attendance** (`/attendance/`): daily register per class/stream.
+- **Teachers Attendance** (`/teachers-attendance/`): staff sign-in register.
+- Attendance records viewable per student and per date range.
+- Analytics use attendance rates for alerts and reports.
+
+## Step-by-Step Guide
+1. Sidebar → **Students Attendance**.
+2. Choose class and date.
+3. Mark each learner Present/Absent/Late.
+4. Submit — the register saves for that date and can be edited the same day.
+
+## Common Tasks
+- **Correct a wrong register**: reopen the same date and re-mark.
+- **Check a learner's attendance rate**: open the student profile.
+
+## FAQ
+**Q: Can we mark attendance for a past date?** A: Yes, select the date before marking.
+**Q: Do parents get notified of absences?** A: Only if your school sends an SMS via the Communication module.
+
+## Troubleshooting
+- **Register empty**: ensure the class has students and the date is within the current academic year.
+- **Cannot mark**: your permission `can_log_attendance` may be off — ask your admin.
+
+## Related Modules
+[Students](/documentation/module/students/) · [Reports](/documentation/module/reports/) · [Communication](/documentation/module/communication/)
+""",
+},
+{
+"module": "academics", "order": 1, "title": "Academic Hub: Classes, Subjects, Exams, Results & Uploads",
+"content": """# Academic Hub: Classes, Subjects, Exams, Results & Uploads
+
+## Overview
+The Academic Hub consolidates all academic management into one dashboard with 8 tabs: Classes, Manage Stream, Subjects, Exams, Results, Upload Marks, Export Results and Grading System. All original pages remain available at their existing URLs.
+
+## Who Can Use It
+- **School Admin**: everything (`can_manage_classes`, `can_manage_subjects`, `can_manage_exams`, ...).
+- **Teachers**: enter marks for their subjects, view class results.
+- **Students/Parents**: view published results.
+
+## Key Features
+- **Classes & Streams**: create classes (Grade 6 East), manage streams.
+- **Subjects**: per-school subject list used by timetable, marks and schemes.
+- **Exams**: define exam sittings per term (e.g. "Mid Term 1", "End Term 1").
+- **Upload Marks**: bulk mark entry with a confirmation step before saving.
+- **Results**: per-student report cards with grade, points and remark from your school's grading system; dynamic grading legend.
+- **Export Results**: Excel and PDF exports honouring filters and school branding.
+- **Grading System**: tab linking to your school's active grading configuration.
+
+## Step-by-Step Guide
+1. Sidebar → **Academic Hub**.
+2. **Classes tab**: create the class and its streams first.
+3. **Subjects tab**: add subjects offered.
+4. **Exams tab**: create an exam for the term.
+5. **Upload Marks tab**: choose class, subject and exam → enter marks → confirm upload.
+6. **Results tab**: filter to a class/exam to view and open report cards.
+7. **Export tab**: pick filters → Excel or PDF.
+
+## Common Tasks
+- **Re-upload corrected marks**: repeat Upload Marks; the confirmation screen shows what will change.
+- **Change grading mid-year**: use Grading System → create a new version; old reports keep their original grading.
+
+## FAQ
+**Q: Will changing the grading system change old report cards?** A: No — each result stores the grading version it was graded with.
+**Q: Who can upload marks?** A: Teachers for their own subjects, admins for any.
+
+## Troubleshooting
+- **Marks missing in results**: check the exam and term filters match the upload.
+- **Export blank**: apply at least one class/exam filter.
+
+## Related Modules
+[Grading](/documentation/module/grading/) · [Reports](/documentation/module/reports/) · [Curriculum](/documentation/module/curriculum/)
+""",
+},
+{
+"module": "grading", "order": 1, "title": "Grading System (Configurable, Per-School)",
+"content": """# Grading System (Configurable, Per-School)
+
+## Overview
+Every school can run its own grading system. The Control Tower maintains built-in templates (Kenyan CBC, Percentage/Letter, Descriptor); schools copy a template, customise the rules and activate. Historical results always keep the grading they were graded with.
+
+## Who Can Use It
+- **School Admin**: create, customise, activate, archive (own school only).
+- **Teachers**: read-only view of the active rules.
+- **Students/Parents**: see grades + legend on reports.
+- **CEO**: manages the global templates.
+
+## Key Features
+- Template gallery → "Use This Template" creates an editable draft copy.
+- Rule editor: grade code, name, min–max marks, points, remark, colour.
+- Server-side validation: overlapping ranges, inverted ranges, duplicate codes, uncovered 0/max, invalid passing mark — invalid systems cannot activate.
+- Versioning: activating a new version archives the old one; results pin their version.
+- Legacy fallback: schools without an active system keep the classic CBC behaviour.
+
+## Step-by-Step Guide
+1. Sidebar → **Academic Hub → Grading System** (or `/grading/`).
+2. Pick a template → **Use This Template** (creates a draft owned by your school).
+3. Edit rules (e.g. change B+ to start at 75).
+4. Click **Validate** to preview errors before activating.
+5. **Activate** — it becomes your school's live system instantly.
+
+## Common Tasks
+- **New year, new rules**: open the active system → **Create New Version**; edit the draft and activate.
+- **See what grading a report used**: the legend on each report card shows the exact rules.
+
+## FAQ
+**Q: Can two schools share a system?** A: No — each school owns a copy; changes never leak across.
+**Q: What happens to marks if I archive a system?** A: Nothing — archived systems remain available for historical reports.
+
+## Troubleshooting
+- **"Overlapping ranges" error**: two rules claim the same marks; adjust the boundaries listed in the message.
+- **Activate button disabled**: fix all validation errors shown above the rules.
+
+## Related Modules
+[Acedemics](/documentation/module/academics/) · [Reports](/documentation/module/reports/) · [Control Tower](/documentation/module/control_tower/)
+""",
+},
+{
+"module": "curriculum", "order": 1, "title": "Curriculum & Planning (Schemes, Lesson Plans, Coverage)",
+"content": """# Curriculum & Planning
+
+## Overview
+The Curriculum Intelligence module turns uploaded official curriculum PDFs into a searchable knowledge base, then generates grounded Schemes of Work and Lesson Plans for your school. Teachers review rather than type from scratch; admins monitor coverage.
+
+## Who Can Use It
+- **School Admin**: adopt published curriculum/calendars, approve schemes, monitor coverage.
+- **Teachers**: generate schemes/lessons, mark lessons taught.
+- **Control Tower**: uploads curriculum, reviews AI extraction, publishes versions, manages textbooks.
+
+## Key Features
+- **Control Tower Curriculum Centre**: Curriculum Library, Versions, Documents, Textbooks & Resources, Calendars, AI Review Queue, Adoption analytics.
+- **Human-in-the-loop**: AI-extracted sections are *pending* until approved — only approved content enters planning and search.
+- **Adopt Official Content**: school adopts published curriculum version + academic calendar in one click.
+- **Weekly Planner**: built from the existing timetable for the current academic week.
+- **Scheme of Work**: auto-generated per class/subject/term from approved content and calendar weeks.
+- **Lesson Plans**: pre-filled from scheme entries; teachers can mark lessons Taught with reflection.
+- **Coverage analytics**: planned vs taught vs assessed, per subject and teacher.
+
+## Step-by-Step Guide (School Admin)
+1. **Adopt content**: Curriculum & Planning → Adopt Official Content → select published version + calendar → Adopt.
+2. **Approve schemes**: open Analytics → approval queue → review teacher submissions.
+3. **Monitor coverage**: the dashboard shows % taught and teachers behind preparation.
+
+## Step-by-Step Guide (Teacher)
+1. Open **Curriculum & Planning** → Weekly Planner to see this week's timetable lessons.
+2. Open a scheme → submit for approval when ready.
+3. Open a lesson plan → edit → Mark Lesson Taught after class (status, learners reached, reflection).
+
+## FAQ
+**Q: Why does generation say "No approved curriculum content"?** A: The Control Tower has not approved sections for your grade yet.
+**Q: Does regenerating one row affect the rest of the scheme?** A: No — row regeneration is targeted.
+
+## Troubleshooting
+- **Planner shows no weeks**: your school has not adopted a published calendar.
+- **Scheme generation fails**: ensure a calendar with weeks is selected and approved curriculum exists for the grade.
+
+## Related Modules
+[Acedemics](/documentation/module/academics/) · [Grading](/documentation/module/grading/) · [Control Tower](/documentation/module/control_tower/)
+""",
+},
+{
+"module": "finance", "order": 1, "title": "Finance: Fees, Invoices & Payments",
+"content": """# Finance: Fees, Invoices & Payments
+
+## Overview
+The finance suite manages fee structures, invoices, payments, receipts and finance dashboards. Parent-side online payment (M-Pesa STK push) lives in the separate Online Payments module.
+
+## Who Can Use It
+- **Bursar/School Admin**: fee structures, invoices, record payments.
+- **Teachers**: none by default.
+- **Parents**: see invoices/statements and pay online.
+
+## Key Features
+- **Fee Structure** per class and academic year.
+- **Invoices** auto-generated per student with balances.
+- **Record payments** with receipt numbers; receipts feed SMS/Email confirmations.
+- **Finance dashboard**: collections, balances, daily reports.
+- Excel/PDF exports honouring the module matrix.
+
+## Step-by-Step Guide
+1. Sidebar → **Finance**.
+2. Set **Fee Structure** for the year (class → term → amount).
+3. Generate **Invoices** for the term.
+4. Record a payment: open the invoice → **Add Payment** → amount, method → save; the receipt number is assigned automatically.
+5. Optionally tick "Also send as Email/SMS" to notify the parent.
+
+## Common Tasks
+- **Send a payment receipt**: Finance → transaction → Send Email Receipt (idempotent — safe to click twice).
+- **Reconcile daily collections**: Finance → Daily report.
+
+## FAQ
+**Q: Can I edit a recorded payment?** A: Payments are immutable; record a reversal or adjustment entry instead.
+**Q: Do receipts go to parents automatically?** A: Only when you enable the confirmation toggle for that payment.
+
+## Troubleshooting
+- **Invoice totals look wrong**: verify the fee structure for that class/term.
+- **Parent not receiving receipts**: check the student's parent email/phone fields.
+
+## Related Modules
+[Payments](/documentation/module/payments/) · [Communication](/documentation/module/communication/) · [Students](/documentation/module/students/)
+""",
+},
+{
+"module": "payments", "order": 1, "title": "Online Payments (M-Pesa STK Push)",
+"content": """# Online Payments (M-Pesa STK Push)
+
+## Overview
+Parents pay fees online via Safaricom M-Pesa Express (STK push). Transactions are created in a processing state, pushed to the provider, and confirmed by Daraja's callback — accountant feeds update in real time.
+
+## Who Can Use It
+- **Parents**: initiate payments for their children.
+- **Bursar/Accountant**: monitor the live payment feed and confirmations.
+- **Control Tower**: platform payment configuration (keys, environment).
+
+## Key Features
+- Parent portal **Pay Fees** → choose student → amount → phone → STK push prompt.
+- Idempotent duplicate protection (one processing transaction per student per 5 minutes).
+- Automatic callbacks matching payments to invoices.
+- Live accountant feed of pending/successful/failed transactions.
+- School-level payment settings (paybill/till, reference format, receipt prefix).
+
+## Step-by-Step Guide (Parent)
+1. Log in → **Pay Fees**.
+2. Select the student and amount.
+3. Enter your Safaricom number (07XX or 2547XX).
+4. Confirm — an M-Pesa prompt appears on the phone; enter your PIN.
+5. The receipt appears in your payment history once the callback confirms.
+
+## Step-by-Step Guide (School Admin)
+1. Settings → Payment Settings (or `/modules/payments/school/<id>/settings/`).
+2. Set provider, paybill/till, reference format → save.
+3. Watch the **Accountant Feed** for live transactions.
+
+## FAQ
+**Q: The parent never got the M-Pesa prompt.** A: The transaction shows *failed*; they can retry — duplicates within 5 minutes are blocked deliberately.
+**Q: Who provides the M-Pesa credentials?** A: The Control Tower configures them once for the platform.
+
+## Troubleshooting
+- **"Online payments are not enabled for your school yet"**: enable payments in the school payment settings.
+- **Payment stuck in processing**: Daraja callbacks are retried; if it stays stuck >30 minutes, contact support with the transaction reference.
+
+## Related Modules
+[Finance](/documentation/module/finance/) · [Settings](/documentation/module/settings/)
+""",
+},
+{
+"module": "payroll", "order": 1, "title": "Payroll & HR",
+"content": """# Payroll & HR
+
+## Overview
+Payroll & HR manages staff records, pay runs, earnings/deductions, benefits, statutory deductions, leave, salary advances, departments and biometric attendance — all from one sidebar workspace.
+
+## Who Can Use It
+- **School Admin** (HR permission).
+- **Bursar**: pay runs and payment processing where granted.
+
+## Key Features
+- **Payroll runs** per period with start/end dates and closed status.
+- **Pay Runs** list with View/Edit/Delete actions.
+- **Staff & Teachers workspace** (combined "Teachers and Staff" sidebar entry) with add-staff and add-teacher buttons.
+- Leave management, salary advances, departments, imports/exports, biometric attendance tabs.
+
+## Step-by-Step Guide
+1. Sidebar → **Payroll & HR** (opens the payroll workspace).
+2. **+ Run Payroll** to create a pay run for the period.
+3. Open the run → review earnings/deductions → close when finalised.
+4. **Leave Management**: approve/reject staff leave applications.
+5. **Salary Advances**: record advances; they deduct in the configured run.
+
+## Common Tasks
+- **Add a new staff member**: Teachers and Staff → + Add Staff.
+- **Grant module permissions**: Teachers and Staff → permissions icon on a teacher row.
+
+## FAQ
+**Q: Are teachers also staff records?** A: Yes — teacher records sync into the staff registry automatically.
+**Q: Can I re-open a closed pay run?** A: Closed runs are locked to protect history; create an adjustment instead.
+
+## Troubleshooting
+- **Missing staff member**: check they have a StaffRecord linked to your school.
+- **Leave approvals not visible**: requires the HR permission.
+
+## Related Modules
+[Teachers and Staff](/documentation/module/students/) · [Attendance](/documentation/module/attendance/) · [Finance](/documentation/module/finance/)
+""",
+},
+{
+"module": "communication", "order": 1, "title": "Communication: SMS, Email & In-App Chat",
+"content": """# Communication: SMS, Email & In-App Chat
+
+## Overview
+A unified communication hub with three channels: In-App Chat, SMS (Celcom Africa) and Email — organised as tabs. Payment confirmations can automatically notify parents, and the Control Tower gets a per-school communication report.
+
+## Who Can Use It
+- **School Admin / staff**: compose and send on all channels (permission-gated).
+- **Control Tower**: platform-wide Communication Report.
+
+## Key Features
+- **In-App Chat**: conversations per school with members and messages.
+- **SMS tab**: bulk send to student parents or staff using `father_phone`/`mother_phone`, deduplicated.
+- **Email tab**: compose to deduplicated parent/staff email lists; payment receipts with templates and attachments.
+- Payment-confirmation emails are idempotent (`payment_id + tenant_id`), so webhook retries never duplicate.
+- **Communication Report** (Control Tower): per-school SMS sent/failed, emails sent/failed, in-app counts, last activity; filters, 25-per-page pagination, CSV/PDF export.
+
+## Step-by-Step Guide (Bulk SMS)
+1. Sidebar → **Communication & Alerts**.
+2. Open the **SMS** tab → choose recipients (all students, a class, staff).
+3. Compose → **Send**. Delivery status appears in the log.
+
+## Step-by-Step Guide (Email)
+1. Open the **Email** tab → pick recipients (emails are deduplicated automatically).
+2. Choose a template or write fresh → attach a file if needed → **Send**.
+3. Check the email log for delivered/bounced status.
+
+## FAQ
+**Q: Will one parent with two children get duplicate SMS?** A: No — phone numbers are deduplicated per send.
+**Q: What if the email provider is down?** A: Chat and SMS continue working; emails are logged as failed and can be retried.
+
+## Troubleshooting
+- **SMS stuck in queued**: the outbox worker processes periodically; check the provider settings if it persists.
+- **Email bounced**: the address is invalid or the provider was rejected; the log shows the reason.
+
+## Related Modules
+[Finance](/documentation/module/finance/) · [Control Tower](/documentation/module/control_tower/)
+""",
+},
+{
+"module": "accommodation", "order": 1, "title": "Accommodation: Dorms, Rooms, Beds & Allocations",
+"content": """# Accommodation
+
+## Overview
+Boarding management: dormitories, rooms, bed types, beds and bed allocations with live occupancy analytics.
+
+## Who Can Use It
+- **School Admin / boarding staff** (Accommodation permission).
+
+## Key Features
+- **Bed Allocations dashboard**: allocation %, allocated/total beds, rooms, dorms; allocate/change date/download actions.
+- **Dorms** (name, gender, warden, capacity), **Rooms** (number, capacity, maintenance flag), **Beds** (number, type, occupancy), **Bed Types** (single, bunk, double).
+- Allocate a bed to a student via modal; vacate with one click; CSV export of allocations.
+
+## Step-by-Step Guide
+1. Sidebar → **Accommodation** → Bed Allocations.
+2. Create **Dorms** and **Bed Types** first, then **Rooms**, then **Beds**.
+3. **+ Allocate Bed** → pick student → dorm → room → bed → save.
+4. Use **Vacate** on an allocation when a student leaves.
+
+## FAQ
+**Q: Can two students share a bed?** A: No — an active allocation is one-to-one with a bed.
+**Q: What does maintenance status do?** A: Beds/rooms under maintenance cannot be allocated.
+
+## Troubleshooting
+- **Allocation percentage seems off**: occupancy counts active allocations; vacate old ones.
+- **Bed missing from the picker**: it is occupied or under maintenance.
+
+## Related Modules
+[Students](/documentation/module/students/) · [Discipline](/documentation/module/discipline/)
+""",
+},
+{
+"module": "discipline", "order": 1, "title": "Discipline & Behavior Management",
+"content": """# Discipline & Behavior Management
+
+## Overview
+Record and track student behavior incidents, merit/demerit points, and follow-ups, with dashboards and charts for school-wide patterns.
+
+## Who Can Use It
+- **School Admin / discipline teachers** (Discipline permission).
+- **Teachers**: record incidents for their students.
+
+## Key Features
+- Incident recording per student with severity and description.
+- Merit/demerit aggregation per class and student.
+- Dashboard charts (bar + radar) summarising merits vs demerits.
+
+## Step-by-Step Guide
+1. Sidebar → **Discipline & Behavior**.
+2. **Record incident**: choose student → type → description → severity → save.
+3. Review the dashboard charts to spot trends by class.
+
+## FAQ
+**Q: Do parents get notified?** A: Only when you send an SMS/email manually from the incident.
+
+## Troubleshooting
+- **Charts show raw JSON**: refresh the page; the dashboard initialises its charts after load.
+
+## Related Modules
+[Students](/documentation/module/students/) · [Communication](/documentation/module/communication/)
+""",
+},
+{
+"module": "library", "order": 1, "title": "Library Management",
+"content": """# Library Management
+
+## Overview
+Catalogue books, manage copies, issue/return loans and track overdue items.
+
+## Who Can Use It
+- **School Admin / librarian** (Library permission).
+
+## Key Features
+- Book catalogue per school with copies.
+- Issue/return workflow with due dates.
+- Overdue tracking and member history.
+
+## Step-by-Step Guide
+1. Sidebar → **Library Management**.
+2. **Add book**: title, author, category, copies.
+3. **Issue**: pick member + book → set due date.
+4. **Return**: open the loan → mark returned.
+
+## FAQ
+**Q: Can a student have multiple loans?** A: Yes, within your school's limit policy.
+
+## Troubleshooting
+- **Cannot issue**: no available copies or the member is blocked.
+
+## Related Modules
+[Students](/documentation/module/students/)
+""",
+},
+{
+"module": "health", "order": 1, "title": "Health & Medical Records",
+"content": """# Health & Medical Records
+
+## Overview
+Student health passports, sick-bay visits, and medical events — kept private to authorised staff.
+
+## Who Can Use It
+- **School Admin / health staff** (Health permission). Sensitive records are not shown to teachers by default.
+
+## Key Features
+- Health passport per student (conditions, allergies, emergency contact).
+- Sick-bay visit log with treatment notes.
+
+## Step-by-Step Guide
+1. Sidebar → **Health & Medical**.
+2. Open a student → update their health passport.
+3. Record a sick-bay visit with time, complaint and action taken.
+
+## FAQ
+**Q: Who can see health data?** A: Only users with the Health permission in your school.
+
+## Troubleshooting
+- **Missing passport**: create one from the student's profile.
+
+## Related Modules
+[Students](/documentation/module/students/) · [Communication](/documentation/module/communication/)
+""",
+},
+{
+"module": "transport", "order": 1, "title": "Transport & Fleet",
+"content": """# Transport & Fleet
+
+## Overview
+Manage routes, vehicles and student transport assignments.
+
+## Who Can Use It
+- **School Admin / transport staff** (Transport permission).
+
+## Key Features
+- Routes with stops and fees.
+- Vehicle records and capacity.
+- Assign students to routes.
+
+## Step-by-Step Guide
+1. Sidebar → **Transport & Fleet**.
+2. Create routes, then vehicles, then assign students.
+
+## FAQ
+**Q: Does transport fee billing integrate with Finance?** A: Route fees appear in the finance views where enabled.
+
+## Troubleshooting
+- **Student not on a route**: assign them from their profile.
+
+## Related Modules
+[Finance](/documentation/module/finance/) · [Students](/documentation/module/students/)
+""",
+},
+{
+"module": "alumni", "order": 1, "title": "Alumni & Fundraising",
+"content": """# Alumni & Fundraising
+
+## Overview
+Alumni registry with mentorship matching, career events, referrals and M-Pesa donation campaigns.
+
+## Who Can Use It
+- **School Admin / alumni coordinator** (Alumni permission).
+
+## Key Features
+- Alumni profiles with career history.
+- Mentorship matching (career-category aware) with sessions and ratings.
+- Fundraising campaigns with M-Pesa STK donations.
+
+## Step-by-Step Guide
+1. Sidebar → **Alumni & Fundraising**.
+2. Register alumni → run mentorship matching for a student → propose a match.
+3. Create a fundraising campaign and share the donation link.
+
+## FAQ
+**Q: How do donations arrive?** A: Via M-Pesa STK push, recorded against the campaign.
+
+## Troubleshooting
+- **Donation not showing**: check the transaction reference in campaign donations.
+
+## Related Modules
+[Payments](/documentation/module/payments/) · [Communication](/documentation/module/communication/)
+""",
+},
+{
+"module": "sports", "order": 1, "title": "Sports, Clubs & Events",
+"content": """# Sports, Clubs & Events
+
+## Overview
+Clubs, teams and the school events calendar in one place.
+
+## Who Can Use It
+- **School Admin / sports patron** (Sports permission).
+
+## Key Features
+- Clubs and membership.
+- Fixtures and results.
+- School events calendar (sidebar: School Events Calendar).
+
+## Step-by-Step Guide
+1. Sidebar → **Sports & Clubs**.
+2. Create a club → add members → schedule fixtures.
+3. Add events to the calendar for whole-school visibility.
+
+## FAQ
+**Q: Who sees events?** A: All users of your school on their dashboards.
+
+## Troubleshooting
+- **Event missing**: confirm the date and that it was saved.
+
+## Related Modules
+[Attendance](/documentation/module/attendance/)
+""",
+},
+{
+"module": "boardroom", "order": 1, "title": "Boardroom & Meetings",
+"content": """# Boardroom & Meetings
+
+## Overview
+Board and committee meetings: schedules, agendas, minutes and attendance.
+
+## Who Can Use It
+- **School Admin / board secretary**.
+
+## Key Features
+- Meeting scheduling with agendas.
+- Minutes capture and publication to members.
+
+## Step-by-Step Guide
+1. Sidebar → **Boardroom & Meetings**.
+2. Schedule a meeting → build the agenda → after the meeting, record minutes.
+
+## FAQ
+**Q: Can minutes be shared outside the school?** A: Export and share the minutes document manually.
+
+## Troubleshooting
+- **Cannot edit past minutes**: editing may be locked after publication.
+
+## Related Modules
+[Control Tower](/documentation/module/control_tower/)
+""",
+},
+{
+"module": "erp", "order": 1, "title": "ERP & Operations",
+"content": """# ERP & Operations
+
+## Overview
+Operational assets and inventory for the school — asset register, issues and maintenance.
+
+## Who Can Use It
+- **School Admin / operations staff** (ERP permission).
+
+## Key Features
+- Asset register with categories and status.
+- Issue/return tracking for school property.
+
+## Step-by-Step Guide
+1. Sidebar → **ERP & Operations**.
+2. Register assets → assign to staff/rooms → track issues.
+
+## FAQ
+**Q: Can we depreciate assets?** A: Value tracking is manual for now.
+
+## Troubleshooting
+- **Asset not found**: check the category filter.
+
+## Related Modules
+[Finance](/documentation/module/finance/)
+""",
+},
+{
+"module": "reports", "order": 1, "title": "Reports & Exports",
+"content": """# Reports & Exports
+
+## Overview
+PDF and Excel reporting across results, finance, attendance and more — every export respects your permissions and filters.
+
+## Who Can Use It
+- **School Admin**: all permitted reports.
+- **Teachers**: results exports for their classes.
+- **Bursar**: finance reports.
+
+## Key Features
+- Report cards (PDF) with your school's grading legend.
+- Excel exports of marks and results.
+- Finance and attendance reports.
+- Branded PDFs (school name, logo where configured).
+
+## Step-by-Step Guide
+1. Open the relevant module (Academic Hub, Finance, Attendance).
+2. Apply filters (class, exam, date range).
+3. Click **Export PDF** or **Export Excel** — the file downloads with the current filters.
+
+## FAQ
+**Q: Why is an export button missing?** A: Your role lacks that export permission.
+
+## Troubleshooting
+- **PDF looks unstyled**: ensure filters produced rows — empty exports fall back to a notice page.
+- **Large exports time out**: narrow the date range or split by class.
+
+## Related Modules
+[Acedemics](/documentation/module/academics/) · [Finance](/documentation/module/finance/)
+""",
+},
+{
+"module": "settings", "order": 1, "title": "Settings: Branding, Payments & School Configuration",
+"content": """# Settings
+
+## Overview
+School-level configuration: branding with live preview, payment/subscription management, profile and notifications.
+
+## Who Can Use It
+- **School Admin**.
+
+## Key Features
+- **Branding** (live preview): logo, favicon, displayed school name, primary and secondary colours — the preview updates as you type; nothing saves until "Save Changes".
+- **Payment Settings**: current subscription card (plan, price, expiry, status), phone number for M-Pesa STK renewal, payment history, auto-renewal toggle.
+- **Users & Roles**: managed under Teachers and Staff → permissions.
+
+## Step-by-Step Guide (Branding)
+1. Sidebar → **Help & Documentation → Settings → Branding** (or `/documentation/branding/`).
+2. Upload a logo — the preview sidebar updates instantly via file preview.
+3. Pick primary/secondary colours with the colour pickers.
+4. Click **Save Changes** to apply.
+
+## Step-by-Step Guide (Payment Settings)
+1. Settings → **Payment Settings**.
+2. Review the subscription card (plan, expiry, status badge).
+3. Enter the phone number to bill and click **Renew Subscription** — approve the M-Pesa prompt.
+4. Payment history lists every attempt with its transaction reference.
+
+## FAQ
+**Q: Where does the logo appear?** A: In the sidebar/header preview and on branded exports where supported.
+
+## Troubleshooting
+- **Preview not updating**: ensure your browser allows local file previews; colours update without saving.
+
+## Related Modules
+[Payments](/documentation/module/payments/) · [Control Tower](/documentation/module/control_tower/)
+""",
+},
+{
+"module": "teachers", "order": 1, "title": "Teacher Portal",
+"content": """# Teacher Portal
+
+## Overview
+Everything a teacher needs daily: their classes, attendance, marks entry, curriculum planner and communication.
+
+## Who Can Use It
+- **Teachers** (permissions granted by the school admin).
+
+## Key Features
+- Teacher dashboard with classes and timetable.
+- Attendance marking, marks upload (Academic Hub), report viewing.
+- Curriculum & Planning: schemes, lesson plans, weekly planner, mark-as-taught.
+- Communication tools where granted.
+
+## Step-by-Step Guide
+1. Log in → Teacher Dashboard.
+2. **Mark attendance** for your class (if permitted).
+3. **Upload marks** via Academic Hub → Upload Marks.
+4. Open **Curriculum & Planning** → Weekly Planner to see today's lessons and generate/complete lesson plans.
+
+## FAQ
+**Q: Why can't I see another teacher's scheme?** A: Schemes are private to their owner; admins can view all.
+
+## Troubleshooting
+- **Missing sidebar items**: the school admin controls per-teacher permissions.
+
+## Related Modules
+[Acedemics](/documentation/module/academics/) · [Curriculum](/documentation/module/curriculum/) · [Attendance](/documentation/module/attendance/)
+""",
+},
+{
+"module": "parents", "order": 1, "title": "Parent Portal",
+"content": """# Parent Portal
+
+## Overview
+Parents follow their children's school life: fees and online payments, results, attendance and school communication.
+
+## Who Can Use It
+- **Parents** (linked to one or more students).
+
+## Key Features
+- **Pay Fees** (M-Pesa STK push) with payment history.
+- Fee statements and invoices.
+- Results view for your children.
+- School SMS/email notifications.
+
+## Step-by-Step Guide
+1. Log in → Parent dashboard.
+2. **Pay Fees**: choose the student, amount and phone → approve the M-Pesa prompt.
+3. View statements and receipts under payments history.
+
+## FAQ
+**Q: I paid but the balance is unchanged.** A: Wait a minute and refresh — the provider callback confirms payments; the receipt appears with its reference.
+**Q: Can I see all my children?** A: Yes, students linked to your account appear as selectable profiles.
+
+## Troubleshooting
+- **Child not listed**: contact the school office to link your account.
+- **No results showing**: results may not be published for the selected exam yet.
+
+## Related Modules
+[Payments](/documentation/module/payments/) · [Finance](/documentation/module/finance/)
+""",
+},
+]
+
+
+class Command(BaseCommand):
+    help = "Seed draft documentation for every module (Phase 0). Idempotent."
+
+    def handle(self, *args, **options):
+        from django.utils.text import slugify
+
+        created = updated = unchanged = 0
+        for spec in DOCS:
+            slug = slugify(spec["title"])[:240]
+            article = DocumentationArticle.objects.filter(slug=slug).first()
+            if article is None:
+                article = DocumentationArticle.objects.create(
+                    title=spec["title"],
+                    slug=slug,
+                    module=spec["module"],
+                    content=spec["content"],
+                    status="draft",
+                    visible_to_schools=False,
+                    order=spec["order"],
+                )
+                DocumentationVersion.objects.create(
+                    article=article, version_number=1,
+                    content_snapshot=spec["content"], title_snapshot=spec["title"],
+                )
+                created += 1
+            elif article.content != spec["content"]:
+                article.content = spec["content"]
+                article.module = spec["module"]
+                article.order = spec["order"]
+                article.save()
+                updated += 1
+            else:
+                unchanged += 1
+        self.stdout.write(self.style.SUCCESS(
+            f"Documentation seed complete: {created} created, {updated} updated, "
+            f"{unchanged} unchanged ({len(DOCS)} total articles)."
+        ))

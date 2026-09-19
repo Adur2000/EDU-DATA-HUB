@@ -89,6 +89,69 @@ def normalize_phone(raw):
     return ""
 
 
+def initiate_stk_for_subscription(*, school, amount, phone, user):
+    """Start an STK push for a platform subscription renewal.
+
+    Creates the SubscriptionPayment row atomically BEFORE contacting the
+    provider (fee-payment flow untouched). Returns the payment row so the
+    caller can show the reference. Raises ValueError for user errors and the
+    module's configuration/provider errors for infrastructure problems.
+    """
+    from modules.documentation.models import SubscriptionPayment
+
+    amount_decimal = Decimal(str(amount)).quantize(Decimal("0.01"))
+    if amount_decimal < Decimal("1.00"):
+        raise ValueError("Minimum renewal amount is KES 1.00.")
+    phone_digits = normalize_phone(phone)
+    if not phone_digits:
+        raise ValueError("Enter a valid Safaricom number, e.g. 07XX or 2547XX XXX XXX.")
+
+    school_settings = get_school_settings(school)
+    if not (school_settings.is_active and school_settings.payments_enabled):
+        raise PaymentConfigurationError(
+            "Online payments are not enabled for your school yet."
+        )
+    provider = get_provider(school_settings.provider)
+    platform_config = get_active_platform_config(school_settings.provider)
+
+    with transaction.atomic():
+        payment = SubscriptionPayment.objects.create(
+            school=school,
+            amount=amount_decimal,
+            phone_number=phone_digits,
+            status="processing",
+            reference=f"SUB{generate_reference()[3:]}",
+            provider=school_settings.provider,
+            initiated_by=user,
+        )
+
+    # Build a shim with the attributes the Daraja provider reads.
+    class _SubscriptionShim:
+        reference = payment.reference
+        amount = amount_decimal
+        parent_phone = phone_digits
+        currency = "KES"
+        student = None
+
+    try:
+        provider_data = provider.initiate_stk_push(
+            transaction=_SubscriptionShim(),
+            school_settings=school_settings,
+            platform_config=platform_config,
+        )
+    except PaymentProviderError as exc:
+        payment.status = "failed"
+        payment.result_description = str(exc)[:255]
+        payment.completed_at = timezone.now()
+        payment.save(update_fields=["status", "result_description", "completed_at"])
+        raise
+
+    payment.checkout_request_id = str(provider_data.get("checkout_request_id") or "")
+    payment.merchant_request_id = str(provider_data.get("merchant_request_id") or "")
+    payment.save(update_fields=["checkout_request_id", "merchant_request_id"])
+    return payment
+
+
 def initiate_payment(*, parent_user, student, amount, phone):
     """Validate + create a PROCESSING transaction and its pending event in one
     atomic commit, then call the provider STK push (never before commit).

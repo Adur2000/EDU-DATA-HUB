@@ -139,6 +139,8 @@ class SchoolPaymentSettings(models.Model):
 
     def account_reference_for(self, student):
         """Render the account reference template for a student."""
+        if student is None:
+            return "SUBSCRIPTION"
         try:
             return self.account_reference_format.format(
                 student_id=student.student_id or "",

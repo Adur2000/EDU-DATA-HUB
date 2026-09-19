@@ -1,0 +1,168 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if article %}Edit: {{ article.title }}{% else %}New Article{% endif %} · Documentation</title>
+  <style>
+    :root{--navy:#0f2749;--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb;--ok:#14804a;--warn:#b45309}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}a{color:inherit}
+    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--violet));color:#fff;padding:18px 4vw}
+    .top a{color:#fff}.top h1{margin:10px 0 0;font-size:26px}
+    .wrap{max-width:1280px;margin:auto;padding:20px}
+    .cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:16px;align-items:start}
+    .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 5px 18px #16345a0c;margin-bottom:14px}
+    .card h2{margin:0 0 12px;font-size:17px}
+    label{display:block;font-size:12px;font-weight:700;color:#40516c;margin:10px 0 4px}
+    input[type=text],select,textarea{width:100%;border:1px solid #cbd7e6;border-radius:9px;padding:10px;background:#fff;font:inherit}
+    textarea.md{min-height:420px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.55}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+    .btn{border:0;border-radius:10px;padding:11px 18px;background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+    .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+    .btn.save{background:#10804a}
+    .pill{display:inline-block;border-radius:99px;padding:3px 9px;font-size:12px;background:#e8efff;color:#254f9d}
+    .pill.published{background:#e5f6ec;color:var(--ok)}.pill.draft{background:#fff3dc;color:var(--warn)}
+    .preview{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff;max-height:560px;overflow:auto}
+    .preview h1,.preview h2,.preview h3{margin:.6em 0 .35em}
+    .preview pre{background:#0f1b33;color:#dbe7ff;padding:12px;border-radius:9px;overflow:auto}
+    .preview code{background:#eef2fb;padding:1px 5px;border-radius:5px}
+    .preview pre code{background:transparent;padding:0}
+    .preview table{border-collapse:collapse}.preview th,.preview td{border:1px solid var(--line);padding:6px 9px}
+    .preview blockquote{border-left:4px solid var(--blue);margin:0;padding-left:12px;color:var(--muted)}
+    .toggle{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px}
+    .versions table{width:100%}.versions td,.versions th{padding:7px;border-bottom:1px solid var(--line);font-size:13px}
+    .stats{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+    @media(max-width:960px){.cols{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<header class="top">
+  <a href="{% url 'module_documentation:manager_home' %}">← Documentation Manager</a>
+  <h1>{% if article %}Edit article <span class="pill {{ article.status }}">{{ article.get_status_display }} · v{{ article.version }}</span>{% else %}New article{% endif %}</h1>
+</header>
+<main class="wrap">
+  {% if messages %}{% for message in messages %}<div class="card" style="padding:10px 14px;border-left:4px solid var(--blue)">{{ message }}</div>{% endfor %}{% endif %}
+
+  <div class="cols">
+    <div>
+      <div class="card">
+        <h2>Editor (Markdown)</h2>
+        <form method="post" id="editor-form">
+          {% csrf_token %}
+          <label>Title</label>
+          <input type="text" name="title" id="title-input" value="{{ article.title|default:'' }}" placeholder="e.g. How to record attendance" required>
+
+          <label>Module</label>
+          <select name="module">
+            {% for key, label in modules %}<option value="{{ key }}" {% if article.module == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+
+          <label>Sort order within module</label>
+          <input type="text" name="order" value="{{ article.order|default:0 }}">
+
+          <label>Content (Markdown — headings build the reader TOC)</label>
+          <textarea name="content" id="md-editor" class="md">{{ article.content|default:'' }}</textarea>
+
+          {% if article %}
+          <div class="toggle">
+            <label style="margin:0">
+              <input type="checkbox" name="status" value="published" {% if article.status == 'published' %}checked{% endif %} onchange="const s=this.closest('form').querySelector('[name=status_hidden]'); s.value=this.checked?'published':'draft'">
+              Published
+            </label>
+            <input type="hidden" name="status_hidden" value="{{ article.status }}">
+            <label style="margin:0">
+              <input type="checkbox" name="visible_to_schools" {% if article.visible_to_schools %}checked{% endif %} {% if article.status != 'published' %}disabled{% endif %}>
+              Visible to schools <small style="color:var(--muted)">(published only)</small>
+            </label>
+          </div>
+          {% endif %}
+
+          <div class="row">
+            <button class="btn save" name="save" value="1">Save {% if article %}(keeps status){% else %}as Draft{% endif %}</button>
+            {% if not article %}<button class="btn" name="publish" value="1">Save &amp; Publish</button>{% endif %}
+            <a class="btn ghost" href="{% if article %}{% url 'module_documentation:article_edit' article.pk %}{% else %}{% url 'module_documentation:manager_home' %}{% endif %}">Refresh preview</a>
+            <span id="save-hint" style="color:var(--muted)"></span>
+          </div>
+        </form>
+      </div>
+
+      {% if versions %}
+      <div class="card versions">
+        <h2>Version history</h2>
+        <table>
+          <tr><th>Version</th><th>Saved content</th><th>By</th><th>When</th><th></th></tr>
+          {% for v in versions %}
+          <tr>
+            <td>v{{ v.version_number }}</td>
+            <td>{{ v.content_snapshot|truncatechars:60 }}</td>
+            <td>{% if v.edited_by %}{{ v.edited_by.get_full_name|default:v.edited_by.username }}{% else %}—{% endif %}</td>
+            <td>{{ v.created_at|date:"Y-m-d H:i" }}</td>
+            <td>
+              <form method="post" action="{% url 'module_documentation:version_restore' article.pk v.pk %}" onsubmit="return confirm('Restore content from v{{ v.version_number }}?')">
+                {% csrf_token %}<button class="mini">Restore</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </table>
+        <p style="color:var(--muted);font-size:12px">Editing a published article snapshots its content here automatically before applying changes.</p>
+      </div>
+      {% endif %}
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>School-side preview</h2>
+        <div class="stats" style="margin-bottom:10px">
+          {% if article %}
+            <span>👁 {{ view_count }} views</span>
+            <span>👍 {{ feedback_stats.helpful|default:0 }}</span>
+            <span>👎 {{ feedback_stats.not_helpful|default:0 }}</span>
+          {% else %}
+            <span>Live preview of your Markdown below.</span>
+          {% endif %}
+        </div>
+        <div class="preview" id="live-preview">
+          {% if rendered %}{{ rendered }}{% else %}<p style="color:var(--muted)">Start typing Markdown on the left — a live render appears here.</p>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+// Debounced client-side Markdown preview (headings, emphasis, code, lists, links).
+const editor = document.getElementById('md-editor');
+const preview = document.getElementById('live-preview');
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function simpleMd(src){
+  let html = esc(src);
+  html = html.replace(/```([\s\S]*?)```/g, (m,c)=>'<pre><code>'+c.trim()+'</code></pre>');
+  html = html.replace(/^###### (.*)$/gm,'<h6>$1</h6>').replace(/^##### (.*)$/gm,'<h5>$1</h5>')
+       .replace(/^#### (.*)$/gm,'<h4>$1</h4>').replace(/^### (.*)$/gm,'<h3>$1</h3>')
+       .replace(/^## (.*)$/gm,'<h2>$1</h2>').replace(/^# (.*)$/gm,'<h1>$1</h1>');
+  html = html.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\*([^*]+)\*/g,'<i>$1</i>')
+       .replace(/`([^`]+)`/g,'<code>$1</code>')
+       .replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a href="$2">$1</a>');
+  html = html.replace(/^(?:-|\*) (.*)$/gm,'<li>$1</li>').replace(/(<li>[\s\S]*?<\/li>)(?!\s*<li>)/g,'<ul>$1</ul>');
+  html = html.split(/\n{2,}/).map(b=>/^<(h\d|ul|pre|blockquote)/.test(b.trim())?b:'<p>'+b.replace(/\n/g,'<br>')+'</p>').join('\n');
+  return html;
+}
+let timer=null;
+if (editor && preview){
+  editor.addEventListener('input', ()=>{
+    clearTimeout(timer);
+    timer=setTimeout(()=>{ preview.innerHTML = simpleMd(editor.value); }, 250);
+  });
+}
+// Warn before leaving with unsaved edits
+if (editor){
+  let initial = editor.value;
+  window.addEventListener('beforeunload', e=>{
+    if (editor.value !== initial){ e.preventDefault(); e.returnValue=''; }
+  });
+  document.getElementById('editor-form').addEventListener('submit', ()=>{ initial = null; });
+}
+</script>
+</body>
+</html>

@@ -133,6 +133,7 @@
         </a>
     </li>{% endif %}
     {% if sidebar_perms.assets %}<li><a href="{% url 'asset_dashboard' %}">🏷️ Asset Management</a></li>{% endif %}
+    <li><a href="{% url 'module_documentation:help_home' %}">❓ Help &amp; Documentation</a></li>
     {% if sidebar_perms.hr %}<li>
         <a href="{% url 'payroll_runs' %}">💰 Payroll &amp; HR</a>
     </li>{% endif %}

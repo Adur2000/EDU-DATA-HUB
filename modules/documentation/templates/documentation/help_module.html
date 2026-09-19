@@ -1,0 +1,37 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ module_label }} · Help & Documentation</title>
+  <style>
+    :root{--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,Arial,sans-serif}a{color:inherit}
+    .top{background:linear-gradient(120deg,#0f2749,#2563eb,#6d4aff);color:#fff;padding:22px 5vw}
+    .top a{color:#fff}.top h1{margin:8px 0 0;font-size:28px}
+    .wrap{max-width:860px;margin:auto;padding:22px 20px 70px}
+    .card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px 18px;text-decoration:none;box-shadow:0 4px 16px #16345a0a;display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:11px}
+    .card:hover{border-color:var(--blue)}
+    .card b{display:block}.card small{color:var(--muted)}
+    .pill{border-radius:99px;padding:3px 10px;background:#e8efff;color:#254f9d;font-size:12px;white-space:nowrap}
+    .empty{padding:26px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px;background:#fff}
+  </style>
+</head>
+<body>
+<header class="top">
+  <a href="{% url 'module_documentation:help_home' %}">← Help & Documentation</a>
+  <h1>{{ module_label }}</h1>
+</header>
+<main class="wrap">
+  {% for article in articles %}
+    <a class="card" href="{% url 'module_documentation:help_article' article.slug %}">
+      <span><b>{{ article.title }}</b><small>Updated {{ article.updated_at|date:"M j, Y" }} · v{{ article.version }}</small></span>
+      <span class="pill">Read guide →</span>
+    </a>
+  {% empty %}
+    <div class="empty">No published guides for this module yet.</div>
+  {% endfor %}
+</main>
+</body>
+</html>
