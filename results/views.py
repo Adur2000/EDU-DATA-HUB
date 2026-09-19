@@ -11897,6 +11897,101 @@ def approve_budget(request, pk):
 
 
 # =========================================================
+# TEACHERS & STAFF (combined workspace)
+# =========================================================
+@login_required
+@require_perm("can_manage_staff")
+def teachers_and_staff(request):
+    """Combined Teachers & Staff workspace (UI reorganization only).
+
+    Reuses the existing staff_management and teacher_list data-gathering —
+    same models, same tenant scoping, same permission gate. The add buttons
+    open the existing staff modal form (POST handled inline with identical
+    logic) and link to the existing add_teacher page. `?tab=` selects the
+    directory: staff / teachers / non_teaching.
+    """
+    from .models import StaffRecord, sync_teachers_to_staff
+
+    if request.user.role != "admin" and not request.user.is_superuser:
+        return redirect("home")
+
+    school = get_school(request.user)
+
+    # Handle the Add-Staff modal POST exactly as staff_management does.
+    if request.method == "POST" and school:
+        name = request.POST.get("name", "").strip()
+        role = request.POST.get("role", "").strip()
+        email = request.POST.get("email", "").strip()
+        phone = request.POST.get("phone", "").strip()
+        national_id = request.POST.get("national_id", "").strip()
+
+        if not name:
+            messages.error(request, "Staff name is required.")
+        elif role not in dict(StaffRecord.ROLE_CHOICES):
+            messages.error(request, "Please select a valid role.")
+        else:
+            StaffRecord.objects.create(
+                school=school,
+                name=name,
+                role=role,
+                email=email or None,
+                phone=phone or None,
+                national_id=national_id or None,
+                police_clearance=request.FILES.get("police_clearance"),
+                national_id_file=request.FILES.get("national_id_file"),
+            )
+            messages.success(request, f"Staff member '{name}' added successfully.")
+        return redirect("teachers_and_staff")
+
+    tab = request.GET.get("tab", "staff")
+    if tab not in ("staff", "teachers", "non_teaching"):
+        tab = "staff"
+
+    # ---- Staff directory (same queries as staff_management) ----
+    staff_list = StaffRecord.objects.none()
+    docs_on_file = 0
+    if school:
+        sync_teachers_to_staff(school)
+        staff_list = StaffRecord.objects.filter(school=school)
+        if tab == "teachers":
+            staff_list = staff_list.filter(role="Teacher")
+        elif tab == "non_teaching":
+            staff_list = staff_list.exclude(role="Teacher")
+        docs_on_file = sum(
+            1 for s in staff_list if s.police_clearance or s.national_id_file
+        )
+
+    # ---- Teacher directory (same query as teacher_list) ----
+    teachers = Teacher.objects.none()
+    if school:
+        teachers = Teacher.objects.filter(school=school).prefetch_related("classes")
+
+    total_staff = (
+        StaffRecord.objects.filter(school=school).count() if school else 0
+    )
+    teacher_count = (
+        StaffRecord.objects.filter(school=school, role="Teacher").count()
+        if school else 0
+    )
+    non_teaching_count = (
+        StaffRecord.objects.filter(school=school).exclude(role="Teacher").count()
+        if school else 0
+    )
+
+    return render(request, "results/teachers_and_staff.html", {
+        "active_tab": tab,
+        "staff_list": staff_list,
+        "roles": StaffRecord.ROLE_CHOICES,
+        "docs_on_file": docs_on_file,
+        "total_staff": total_staff,
+        "teachers": teachers,
+        "teacher_count": teacher_count,
+        "non_teaching_count": non_teaching_count,
+        "school_name": school.name if school else "",
+    })
+
+
+# =========================================================
 # STAFF MANAGEMENT
 # =========================================================
 @login_required

@@ -98,8 +98,7 @@
     <!-- MENU (ONLY THIS SCROLLS) -->
     <ul class="sidebar-menu">
 
-    {% if sidebar_perms.staff %}<li><a href="{% url 'staff_management' %}">🧑‍💼 Staff</a></li>{% endif %}
-        {% if sidebar_perms.teachers %}<li><a href="{% url 'teacher_list' %}">👩‍🏫 Teachers</a></li>{% endif %}
+    {% if sidebar_perms.staff %}<li><a href="{% url 'teachers_and_staff' %}">👥 Teachers and Staff</a></li>{% endif %}
         {% if sidebar_perms.students %}<li><a href="{% url 'student_list' %}">👨‍🎓Admissions</a></li>{% endif %}
         {% if sidebar_perms.library %}<li>
         <a href="{% url 'module_library:dashboard' %}">
@@ -133,51 +132,16 @@
         </a>
     </li>{% endif %}
     {% if sidebar_perms.assets %}<li><a href="{% url 'asset_dashboard' %}">🏷️ Asset Management</a></li>{% endif %}
-    {% if sidebar_perms.hr %}<li class="has-submenu">
-        <div class="submenu-toggle">
-            <a href="{% url 'payroll_runs' %}">💰 Payroll &amp; HR</a>
-            <button type="button" class="submenu-caret" onclick="toggleSubmenu(this)" aria-label="Toggle Payroll submenu">▾</button>
-        </div>
-        <ul class="submenu">
-            <li><a href="{% url 'payroll_runs' %}">↳ Payroll</a></li>
-            <li><a href="{% url 'payroll_reports' %}">↳ Reports</a></li>
-            <li><a href="{% url 'hr_dashboard' %}#tab-contracts">↳ Contracts</a></li>
-            <li><a href="{% url 'hr_dashboard' %}#tab-leaves">↳ Leave Management</a></li>
-            <li><a href="{% url 'hr_dashboard' %}#advances">↳ Salary Advances</a></li>
-            <li><a href="{% url 'staff_management' %}">↳ Employees</a></li>
-            <li><a href="{% url 'hr_dashboard' %}#departments">↳ Departments</a></li>
-            <li><a href="{% url 'hr_dashboard' %}#biometric">↳ Biometric Attendance</a></li>
-        </ul>
+    {% if sidebar_perms.hr %}<li>
+        <a href="{% url 'payroll_runs' %}">💰 Payroll &amp; HR</a>
     </li>{% endif %}
     {% if sidebar_perms.accountant or sidebar_perms.fees or sidebar_perms.accounting %}<li><a href="{% url 'accountant_dashboard' %}">🧾 Accountant Dashboard</a></li>{% endif %}
     {% if sidebar_perms.transport %}<li><a href="{% url 'module_transport:dashboard' %}">🚌 Transport &amp; Fleet</a></li>{% endif %}
-    {% if sidebar_perms.accommodation %}<li class="has-submenu">
-        <div class="submenu-toggle">
-            <a href="{% url 'module_accommodation:bed_allocations' %}">🛏 Accommodation</a>
-            <button type="button" class="submenu-caret" onclick="toggleSubmenu(this)" aria-label="Toggle Accommodation submenu">▾</button>
-        </div>
-        <ul class="submenu">
-            <li><a href="{% url 'module_accommodation:bed_allocations' %}">↳ Bed Allocation</a></li>
-            <li><a href="{% url 'module_accommodation:dorm_list' %}">↳ Dorms</a></li>
-            <li><a href="{% url 'module_accommodation:room_list' %}">↳ Rooms</a></li>
-            <li><a href="{% url 'module_accommodation:bed_list' %}">↳ Beds</a></li>
-            <li><a href="{% url 'module_accommodation:bedtype_list' %}">↳ Bed Types</a></li>
-        </ul>
+    {% if sidebar_perms.accommodation %}<li>
+        <a href="{% url 'module_accommodation:bed_allocations' %}">🛏 Accommodation</a>
     </li>{% endif %}
-    {% if sidebar_perms.discipline %}<li class="has-submenu">
-        <div class="submenu-toggle">
-            <a href="{% url 'module_discipline:dashboard' %}">⚖️ Discipline &amp; Behavior</a>
-            <button type="button" class="submenu-caret" onclick="toggleSubmenu(this)" aria-label="Toggle Discipline submenu">▾</button>
-        </div>
-        <ul class="submenu">
-            <li><a href="{% url 'module_discipline:dashboard' %}">↳ Overview</a></li>
-            <li><a href="{% url 'module_discipline:log' %}">↳ Merit &amp; Demerit Log</a></li>
-            <li><a href="{% url 'module_discipline:record_behavior' %}">↳ Record Behavior</a></li>
-            <li><a href="{% url 'module_discipline:progressive' %}">↳ Progressive Discipline</a></li>
-            <li><a href="{% url 'module_discipline:interventions' %}">↳ Interventions</a></li>
-            <li><a href="{% url 'module_discipline:reports' %}">↳ Behavior Reports</a></li>
-            <li><a href="{% url 'module_discipline:probation' %}">↳ Probation</a></li>
-        </ul>
+    {% if sidebar_perms.discipline %}<li>
+        <a href="{% url 'module_discipline:dashboard' %}">⚖️ Discipline &amp; Behavior</a>
     </li>{% endif %}
     {% if sidebar_perms.health %}<li><a href="{% url 'module_health:dashboard' %}">🏥 Health &amp; Medical</a></li>{% endif %}
     {% if sidebar_perms.communication %}<li><a href="{% url 'module_communication:dashboard' %}">💬 Communication &amp; Alerts</a></li>{% endif %}

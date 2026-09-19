@@ -376,6 +376,7 @@ urlpatterns = [
 
     # ── STAFF MANAGEMENT ──────────────────────────────────────────
     path("staff/",                          views.staff_management, name="staff_management"),
+    path("teachers-and-staff/",             views.teachers_and_staff, name="teachers_and_staff"),
     path("staff/<int:pk>/edit/",            views.edit_staff,       name="edit_staff"),
     path("staff/<int:pk>/delete/",          views.delete_staff,     name="delete_staff"),
 
