@@ -59,28 +59,43 @@ class DocumentationSystemTests(TestCase):
         response = self.client.get(reverse("module_documentation:manager_home"))
         self.assertEqual(response.status_code, 200)
 
-    def test_publish_makes_visible_only_when_toggled(self):
+    def test_publish_makes_visible_and_edit_can_hide(self):
         self.client.force_login(self.ceo)
         article = DocumentationArticle.objects.create(
             title="Attendance Guide", slug="attendance-guide",
             module="attendance", content="# Attendance\n\nHow to mark registers.",
         )
-        # Publish without visibility -> hidden from schools.
+        # Publishing from the list exposes the article to schools.
         self.client.post(
             reverse("module_documentation:article_status", args=[article.pk]),
             {"action": "publish"},
         )
         article.refresh_from_db()
         self.assertEqual(article.status, "published")
-        self.assertFalse(article.visible_to_schools)
+        self.assertTrue(article.visible_to_schools)
 
         self.client.force_login(self.teacher)
         response = self.client.get(reverse("module_documentation:help_home"))
-        self.assertNotContains(response, "Attendance Guide")
+        # The home page surfaces the module card containing the new article.
+        self.assertContains(response, "Attendance")
+        response = self.client.get(reverse("module_documentation:help_article", args=[article.slug]))
+        self.assertEqual(response.status_code, 200)
+
+        # Explicitly unchecking visibility in the editor hides it again.
+        self.client.force_login(self.ceo)
+        self.client.post(
+            reverse("module_documentation:article_edit", args=[article.pk]),
+            {"title": article.title, "module": article.module,
+             "content": article.content, "order": "1",
+             "status": "published"},
+        )
+        article.refresh_from_db()
+        self.assertFalse(article.visible_to_schools)
+        self.client.force_login(self.teacher)
         response = self.client.get(reverse("module_documentation:help_article", args=[article.slug]))
         self.assertEqual(response.status_code, 404)
 
-        # Toggle visibility -> visible.
+        # Re-publishing with the box ticked makes it visible again.
         self.client.force_login(self.ceo)
         self.client.post(
             reverse("module_documentation:article_edit", args=[article.pk]),
@@ -130,6 +145,35 @@ class DocumentationSystemTests(TestCase):
         article.refresh_from_db()
         self.assertEqual(response.status_code, 302)
         self.assertEqual(article.content, "# Original")
+
+    def test_migration_repairs_published_but_hidden_articles(self):
+        """Data migration 0002 flips previously published articles to visible
+        (regression for the bug where publish never set visible_to_schools)."""
+        DocumentationArticle.objects.create(
+            title="Legacy Doc", slug="legacy-doc", module="finance",
+            content="# Legacy", status="published", visible_to_schools=False,
+        )
+        DocumentationArticle.objects.create(
+            title="Still Draft", slug="still-draft", module="finance",
+            content="# Draft", status="draft", visible_to_schools=False,
+        )
+        import importlib
+        mod = importlib.import_module(
+            "modules.documentation.migrations.0002_fix_published_visibility"
+        )
+
+        class _Apps:
+            @staticmethod
+            def get_model(app_label, model_name):
+                return DocumentationArticle
+
+        mod.fix_published_visibility(_Apps(), None)
+
+        repaired = DocumentationArticle.objects.get(slug="legacy-doc")
+        self.assertTrue(repaired.visible_to_schools)
+        self.assertEqual(repaired.status, "published")
+        # Drafts are left alone — only published rows are repaired.
+        self.assertFalse(DocumentationArticle.objects.get(slug="still-draft").visible_to_schools)
 
     def test_archived_hidden_and_draft_isolation(self):
         article = DocumentationArticle.objects.create(

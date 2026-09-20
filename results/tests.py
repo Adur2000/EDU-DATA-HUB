@@ -2038,6 +2038,9 @@ class ControlTowerGovernanceTests(TestCase):
         self.assertIn('name="class_id"', body)
         self.assertIn('name="student_id"', body)
         self.assertIn('name="exam_id"', body)
+        # The filter form keeps the user inside the Report Cards tab when a
+        # picker auto-submits (regression: it used to bounce back to Classes).
+        self.assertIn('name="tab" value="reportcards"', body)
 
         # With a student picked, the Export Report link targets the
         # same student_report endpoint as before, carrying the filters

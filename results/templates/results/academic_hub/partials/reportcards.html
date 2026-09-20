@@ -80,6 +80,8 @@ endpoint, same permissions gate (`sidebar_perms.analytics`).
   </p>
 
   <form method="get" class="rc-form" id="rcForm">
+    {# Keep the user inside the Report Cards tab when a picker auto-submits. #}
+    <input type="hidden" name="tab" value="reportcards">
     <select name="class_id" aria-label="Class" onchange="this.form.submit()">
       <option value="">Class</option>
       {% for c in classes %}

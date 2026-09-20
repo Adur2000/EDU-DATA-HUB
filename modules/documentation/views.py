@@ -142,7 +142,13 @@ def article_create(request):
             module=request.POST.get("module") or "getting_started",
             content=content,
             status="published" if request.POST.get("publish") else "draft",
-            visible_to_schools=bool(request.POST.get("visible_to_schools")),
+            # Publishing must actually expose the article to schools — the
+            # visibility checkbox is disabled until the article is published,
+            # so "Save & Publish" always implies visible_to_schools=True.
+            visible_to_schools=(
+                bool(request.POST.get("publish"))
+                or bool(request.POST.get("visible_to_schools"))
+            ),
             order=int(request.POST.get("order") or 0),
             created_by=request.user,
         )
@@ -197,7 +203,15 @@ def article_edit(request, pk):
         article.title, article.content = title, content
         article.module, article.order = new_module, order
         article.status = status
-        article.visible_to_schools = visible if status == "published" else False
+        # "Publish" always makes the article visible to schools; only an
+        # explicit uncheck of the box hides a published article. (The checkbox
+        # is disabled in the UI until the article is published.)
+        if status == "published":
+            article.visible_to_schools = (
+                visible or not was_published or bool(request.POST.get("publish"))
+            )
+        else:
+            article.visible_to_schools = False
         if status == "published" and not was_published:
             article.published_at = timezone.now()
             notify_school_admins(article, request.user, created=False)
@@ -232,6 +246,9 @@ def article_status(request, pk):
     action = request.POST.get("action")
     if action == "publish":
         article.status = "published"
+        # Publishing from the list must expose the article to schools — this
+        # was previously left False, so school admins never saw published docs.
+        article.visible_to_schools = True
         article.published_at = timezone.now()
         notify_school_admins(article, request.user, created=True)
         messages.success(request, f"“{article.title}” published to schools.")
