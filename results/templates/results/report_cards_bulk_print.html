@@ -69,9 +69,11 @@ browser printing and server-side PDF generation.
 </head>
 <body>
 
-  {# Notes are for the administrator on screen only. They are never part of
-     the printed output, and the server-side PDF omits them entirely so a
-     printed report card never carries an error banner. #}
+  {% comment %}
+    Notes are for the administrator on screen only. They are never part of
+    the printed output, and the server-side PDF omits them entirely so a
+    printed report card never carries an error banner.
+  {% endcomment %}
   {% if not pdf %}
     {% if error %}
     <div class="bulk-note no-print">{{ error }}</div>

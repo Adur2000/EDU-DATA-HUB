@@ -11,8 +11,10 @@ Never duplicate this markup for bulk. Styling lives in
 Layout is deliberately flat (no nested tables except the fixed-width chart
 bars) so the same markup renders identically in a browser and in xhtml2pdf.
 {% endcomment %}
-{# `rc-dense` tightens the same layout when a school has many subjects so the
-   report always stays on one A4 page without dropping any information. #}
+{% comment %}
+  `rc-dense` tightens the same layout when a school has many subjects so the
+  report always stays on one A4 page without dropping any information.
+{% endcomment %}
 <div class="rc{% if sat > 8 %} rc-dense{% endif %}">
 
   {# ============================ HEADER ============================ #}
@@ -338,7 +340,7 @@ bars) so the same markup renders identically in a browser and in xhtml2pdf.
         {{ generated_at|date:"d/m/Y, g:i A" }} &middot; Student Result Management System
       </td>
       <td class="url">
-        {% if report_url %}{{ report_url }}{% endif %}
+        {% if report_url %}<a href="{{ report_url }}" title="{{ report_url }}">Report URL</a>{% endif %}
       </td>
     </tr>
   </table>
