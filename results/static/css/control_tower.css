@@ -504,3 +504,59 @@
     .ct-kpi-grid { grid-template-columns: 1fr 1fr; }
     .ct-chart-grid { grid-template-columns: 1fr; }
 }
+
+/* =========================================================
+   Compact sidebar — space-efficient executive nav
+   Tighter rhythm, grouped links, slim scrollbar. Applied to
+   every Control Tower page so the sidebar consumes less room
+   while staying readable on laptops and projectors.
+   ========================================================= */
+.ct-sidebar {
+    padding: 14px 10px 24px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(99, 102, 241, 0.45) transparent;
+}
+.ct-sidebar::-webkit-scrollbar { width: 6px; }
+.ct-sidebar::-webkit-scrollbar-track { background: transparent; }
+.ct-sidebar::-webkit-scrollbar-thumb {
+    background: rgba(99, 102, 241, 0.4);
+    border-radius: 99px;
+}
+.ct-sidebar::-webkit-scrollbar-thumb:hover { background: rgba(129, 140, 248, 0.6); }
+
+.ct-brand {
+    padding: 2px 6px 12px;
+    margin-bottom: 10px;
+    gap: 9px;
+}
+.ct-brand img { width: 32px; height: 32px; border-radius: 9px; }
+.ct-brand h2 { font-size: 14px; }
+.ct-brand small { font-size: 9.5px; letter-spacing: 1px; }
+
+.ct-nav-label {
+    font-size: 9.5px;
+    letter-spacing: 1.2px;
+    margin: 12px 8px 5px;
+}
+
+.ct-nav a,
+.ct-nav button {
+    padding: 7px 10px;
+    margin: 1px 0;
+    gap: 9px;
+    font-size: 12.5px;
+    font-weight: 500;
+    border-radius: 9px;
+    border-color: rgba(99, 102, 241, 0.22);
+    background: #131d3d;
+    box-shadow: none;
+}
+.ct-nav a:hover,
+.ct-nav button:hover { transform: translateX(1px); }
+.ct-nav a.active { font-weight: 700; }
+.ct-nav .ic { font-size: 14px; width: 18px; }
+
+/* KPI accent variants (top gradient bar colour) */
+.ct-kpi.green { --ct-accent: var(--ct-emerald); }
+.ct-kpi.gold { --ct-accent: var(--ct-gold); }
+.ct-kpi.red { --ct-accent: var(--ct-red); }

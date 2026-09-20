@@ -1,41 +1,89 @@
-{% extends "base.html" %}
-{% block content %}
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finance — EduData Hub Control Tower</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+</head>
+<body class="ct-body">
 
-<div class="container-fluid mt-3">
+<!-- ================= SIDEBAR ================= -->
+<aside class="ct-sidebar">
+    <div class="ct-brand">
+        <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+        <div>
+            <h2>EduData Hub</h2>
+            <small>Control Tower</small>
+        </div>
+    </div>
+    <div class="ct-nav-label">Command Center</div>
+    <nav class="ct-nav">
+        <a href="{% url 'ceo_dashboard' %}"><span class="ic">🌍</span><span>Control Tower</span></a>
+        <a href="{% url 'ceo_school_control' %}"><span class="ic">🛡️</span><span>School Governance</span></a>
+        <a href="{% url 'schools' %}"><span class="ic">🏫</span><span>Schools</span></a>
+        <a href="{% url 'finance' %}" class="active"><span class="ic">💰</span><span>Finance</span></a>
+        <a href="{% url 'reports' %}"><span class="ic">📈</span><span>Reports &amp; Analytics</span></a>
+        <a href="{% url 'module_communication:ceo_dashboard' %}"><span class="ic">💬</span><span>Communication</span></a>
+        <a href="{% url 'module_curriculum:control_centre' %}"><span class="ic">🧬</span><span>Curriculum Centre</span></a>
+        <a href="{% url 'module_boardroom:meetings' %}"><span class="ic">🎥</span><span>Boardroom &amp; Meetings</span></a>
+        <a href="{% url 'activity_log' %}"><span class="ic">📜</span><span>Activity Log</span></a>
+        <a href="{% url 'module_documentation:manager_home' %}"><span class="ic">📚</span><span>Docs</span></a>
+        <a href="{% url 'settings' %}"><span class="ic">⚙️</span><span>System Settings</span></a>
+    </nav>
+    <div class="ct-nav-label">Quick Actions</div>
+    <nav class="ct-nav">
+        <a href="{% url 'add_school' %}"><span class="ic">➕</span><span>Add School</span></a>
+        <a href="{% url 'add_user' %}"><span class="ic">👤</span><span>Add User</span></a>
+        <a href="{% url 'ceo_pdf_report' %}"><span class="ic">📄</span><span>Executive Report</span></a>
+    </nav>
+</aside>
 
-    <!-- HEADER -->
-    <div class="finance-header">
-        <h3>💰 Finance Dashboard</h3>
-        <p>School subscription revenue tracking & billing overview</p>
+<!-- ================= MAIN ================= -->
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>💰 Finance</h1>
+            <p class="sub">Subscription revenue tracking &amp; billing overview across every school</p>
+        </div>
+        <div class="ct-tools">
+            <span class="ct-live">LIVE</span>
+            <a class="ct-btn gold" href="{% url 'ceo_dashboard' %}">← Control Tower</a>
+            <a class="ct-btn ghost" href="{% url 'schools' %}">🏫 Schools</a>
+        </div>
     </div>
 
-    <!-- SUMMARY CARDS -->
-    <div class="finance-cards">
+    {% if messages %}
+        {% for message in messages %}
+        <div class="ct-msg {{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
 
-        <div class="card-box">
-            <h5>Total Collected</h5>
-            <h3>KES {{ total_collected|default:0 }}</h3>
+    <div class="ct-kpi-grid">
+        <div class="ct-kpi">
+            <div class="k-label">Total Collected</div>
+            <div class="k-value"><small>KES</small> {{ total_collected|default:0 }}</div>
         </div>
-
-        <div class="card-box green">
-            <h5>Active Subscriptions</h5>
-            <h3>{{ active_count|default:0 }}</h3>
+        <div class="ct-kpi green">
+            <div class="k-label">Active Subscriptions</div>
+            <div class="k-value">{{ active_count|default:0 }}</div>
         </div>
-
-        <div class="card-box red">
-            <h5>Expired Subscriptions</h5>
-            <h3>{{ expired_count|default:0 }}</h3>
+        <div class="ct-kpi red">
+            <div class="k-label">Expired Subscriptions</div>
+            <div class="k-value">{{ expired_count|default:0 }}</div>
         </div>
-
+        <div class="ct-kpi">
+            <div class="k-label">Schools Billed</div>
+            <div class="k-value">{{ subscriptions|length }}</div>
+        </div>
     </div>
 
-    <!-- TABLE -->
-    <div class="section-card">
-
-        <div class="table-responsive excel-wrapper">
-
-            <table class="excel-table">
-
+    <div class="ct-panel">
+        <h3>School Subscriptions</h3>
+        <p class="p-sub">Billing window, days remaining and amount collected for every school on a plan.</p>
+        <div class="ct-table-wrap">
+            <table class="ct-table">
                 <thead>
                     <tr>
                         <th>School</th>
@@ -48,159 +96,42 @@
                         <th>Action</th>
                     </tr>
                 </thead>
-
                 <tbody>
-
                     {% for sub in subscriptions %}
-
                     <tr>
                         <td><b>{{ sub.school.name }}</b></td>
                         <td>{{ sub.plan_type }}</td>
-
                         <td>
                             {% if sub.status == "Active" %}
-                                <span class="status good">Active</span>
+                                <span class="ct-badge active">Active</span>
                             {% else %}
-                                <span class="status bad">Expired</span>
+                                <span class="ct-badge expired">Expired</span>
                             {% endif %}
                         </td>
-
                         <td>{{ sub.start_date }}</td>
                         <td>{{ sub.end_date }}</td>
-
-                        <td>{{ sub.days_left }}</td>
-
-                        <td class="money">KES {{ sub.amount_paid|default:0 }}</td>
-
                         <td>
-                            <button class="btn btn-sm btn-dark">View</button>
+                            {% if sub.days_left > 0 %}
+                                <b style="color:#4ade80;">{{ sub.days_left }}</b>
+                            {% else %}
+                                <b style="color:#f87171;">{{ sub.days_left }}</b>
+                            {% endif %}
+                        </td>
+                        <td><b>KES {{ sub.amount_paid|default:0 }}</b></td>
+                        <td>
+                            {% if sub.school %}<a class="ct-btn ghost" style="padding:4px 10px;font-size:12px;" href="{% url 'ceo_school_control' sub.school.id %}">Manage</a>{% endif %}
                         </td>
                     </tr>
-
                     {% empty %}
-
                     <tr>
-                        <td colspan="8" class="empty">
-                            No subscription records found
-                        </td>
+                        <td colspan="8" style="color:var(--ct-muted);padding:24px;">No subscription records found.</td>
                     </tr>
-
                     {% endfor %}
-
                 </tbody>
-
             </table>
-
         </div>
-
     </div>
+</main>
 
-</div>
-
-<!-- ================= STYLES ================= -->
-<style>
-
-/* HEADER */
-.finance-header{
-    background:linear-gradient(135deg,#185a9d,#43cea2);
-    color:white;
-    padding:15px;
-    border-radius:12px;
-    margin-bottom:15px;
-}
-
-/* CARDS */
-.finance-cards{
-    display:grid;
-    grid-template-columns:repeat(3,1fr);
-    gap:10px;
-    margin-bottom:15px;
-}
-
-.card-box{
-    background:white;
-    padding:12px;
-    border-radius:10px;
-    box-shadow:0 2px 8px rgba(0,0,0,0.08);
-    text-align:center;
-}
-
-.card-box h3{
-    margin:0;
-    color:#185a9d;
-}
-
-.card-box.green h3{
-    color:#28a745;
-}
-
-.card-box.red h3{
-    color:#dc3545;
-}
-
-/* SECTION */
-.section-card{
-    background:white;
-    padding:15px;
-    border-radius:12px;
-    box-shadow:0 2px 10px rgba(0,0,0,0.08);
-}
-
-/* EXCEL TABLE */
-.excel-wrapper{
-    max-height:500px;
-    overflow:auto;
-}
-
-.excel-table{
-    width:100%;
-    border-collapse:collapse;
-    font-size:13px;
-}
-
-.excel-table th{
-    position:sticky;
-    top:0;
-    background:#1f4e79;
-    color:white;
-    padding:10px;
-}
-
-.excel-table td{
-    border:1px solid #ddd;
-    padding:8px;
-}
-
-.money{
-    text-align:right;
-    font-family:monospace;
-    font-weight:bold;
-}
-
-/* STATUS */
-.status{
-    padding:4px 8px;
-    border-radius:6px;
-    font-size:12px;
-}
-
-.good{
-    background:#d4edda;
-    color:#155724;
-}
-
-.bad{
-    background:#f8d7da;
-    color:#721c24;
-}
-
-/* EMPTY */
-.empty{
-    text-align:center;
-    padding:15px;
-    color:#777;
-}
-
-</style>
-
-{% endblock %}
+</body>
+</html>
