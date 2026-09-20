@@ -49,6 +49,19 @@
         <a href="{% url 'add_user' %}"><span class="ic">👤</span><span>Add User</span></a>
         <a href="{% url 'ceo_pdf_report' %}"><span class="ic">📄</span><span>Executive Report</span></a>
     </nav>
+    <div class="ct-side-foot">
+        <div class="ct-who">
+            <span class="ct-avatar">{{ user.username|first|upper }}</span>
+            <div>
+                <b>{{ user.get_full_name|default:user.username }}</b>
+                <small>{% if user.role %}{{ user.role|title }}{% else %}Signed in{% endif %}</small>
+            </div>
+        </div>
+        <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="ct-logout"><span class="ic">🚪</span><span>Logout</span></button>
+        </form>
+    </div>
 </aside>
 
 <!-- ================= MAIN ================= -->
