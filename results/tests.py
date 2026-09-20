@@ -3247,3 +3247,251 @@ class PayrollRunsTests(TestCase):
         self.assertIn('id="departments"', body)
         self.assertIn('id="biometric"', body)
         self.assertIn("hr-sub-sidebar", body)
+
+
+def _pdf_page_count(data):
+    """Page count of generated PDF bytes (pypdf when available)."""
+    try:
+        import io
+        from pypdf import PdfReader
+        return len(PdfReader(io.BytesIO(data)).pages)
+    except Exception:
+        import re
+        return len(re.findall(rb"/Type\s*/Page[^s]", data))
+
+
+class ReportCardBulkPrintTests(TestCase):
+    """Bulk Report Cards.
+
+    One report design serves both the individual Export and the bulk print:
+    the bulk document must contain the *same* card markup, exactly one A4 page
+    per student, in ONE document / ONE PDF — and every query must stay inside
+    the signed-in administrator's school.
+    """
+
+    def setUp(self):
+        self.school = School.objects.create(name="Bulk Academy", code="BKA",
+                                            address="P.O. Box 7, Nairobi",
+                                            phone="0711000000", email="bulk@ac.ke")
+        self.other = School.objects.create(name="Other Academy", code="OTA")
+        self.stream = Stream.objects.create(school=self.school, name="East")
+        self.teacher = Teacher.objects.create(school=self.school, full_name="Ms. Achieng")
+        self.cls = SchoolClass.objects.create(name="Grade 9", stream=self.stream,
+                                              school=self.school, teacher=self.teacher)
+        self.term = Term.objects.create(name="Term 1", school=self.school,
+                                        start_date=date(2026, 1, 5),
+                                        end_date=date(2026, 4, 10))
+        self.exam = Exam.objects.create(name="End Year Exam", year=2026, term=self.term,
+                                        school=self.school, max_score=100)
+        self.subjects = [Subject.objects.create(school=self.school, name=n)
+                         for n in ("CAS", "CRE", "ENG", "MAT")]
+
+        self.students = []
+        for i, (name, marks) in enumerate(zip(
+                ("Cynthia Tebian", "Brian Otieno", "Mary Achieng"),
+                ([90, 85, 70, 40], [60, 55, 50, 45], [30, 25, 20, 15]))):
+            student = Student.objects.create(
+                school=self.school, student_id=f"BKA/00{i}", name=name,
+                gender="Female", student_class=self.cls,
+                date_of_birth=date(2011, 5, 27))
+            for subject, mark in zip(self.subjects, marks):
+                Result.objects.create(student=student, subject=subject, exam=self.exam,
+                                      marks=mark, school=self.school)
+            self.students.append(student)
+
+        self.admin = User.objects.create_user(username="bulk_admin", email="b@a.test",
+                                              password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+
+    # ------------------------------------------------------------------ helpers
+    def _ids(self, *students):
+        return ",".join(str(s.id) for s in (students or self.students))
+
+    def _print(self, **params):
+        return self.client.get(reverse("report_cards_bulk_print"), params)
+
+    def _pdf(self, **params):
+        return self.client.get(reverse("report_cards_bulk_pdf"), params)
+
+    def _students_json(self, **params):
+        resp = self.client.get(reverse("report_cards_bulk_students"), params)
+        return resp.status_code, resp.json()
+
+    # ------------------------------------------------------------------ filters
+    def test_students_json_is_live_and_school_scoped(self):
+        status, data = self._students_json(class_name="Grade 9", exam_id=self.exam.id)
+        self.assertEqual(status, 200)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["count"], 3)
+        self.assertEqual({s["name"] for s in data["students"]},
+                         {"Cynthia Tebian", "Brian Otieno", "Mary Achieng"})
+        self.assertTrue(all(s["has_results"] for s in data["students"]))
+
+    def test_stream_filter_narrows_the_selection(self):
+        west = Stream.objects.create(school=self.school, name="West")
+        west_cls = SchoolClass.objects.create(name="Grade 9", stream=west, school=self.school)
+        Student.objects.create(school=self.school, student_id="BKA/900", name="West Kid",
+                               student_class=west_cls)
+        _, data = self._students_json(class_name="Grade 9", stream_id=self.stream.id,
+                                      exam_id=self.exam.id)
+        self.assertEqual(data["count"], 3)
+        self.assertNotIn("West Kid", {s["name"] for s in data["students"]})
+
+    # ------------------------------------------------------------------ document
+    def test_print_document_holds_one_card_per_student_in_one_document(self):
+        resp = self._print(class_name="Grade 9", exam_id=self.exam.id)
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        # ONE document, one card per student (no tab/window per student).
+        self.assertEqual(body.count('class="bulk-report-card"'), 3)
+        self.assertIn("<!DOCTYPE html>", body)
+        self.assertIn("size: A4 portrait", body)
+        for name in ("Cynthia Tebian", "Brian Otieno", "Mary Achieng"):
+            self.assertIn(name, body)
+
+    def test_bulk_card_uses_the_same_design_as_the_individual_report(self):
+        body = self._print(class_name="Grade 9", exam_id=self.exam.id).content.decode()
+        for section in ("STUDENT ACADEMIC REPORT", "STUDENT DETAILS", "OVERALL PERFORMANCE",
+                        "QUICK SUMMARY", "SUBJECT PERFORMANCE", "PERFORMANCE ANALYSIS",
+                        "GRADE DISTRIBUTION (CLASS)", "TERM COMPARISON", "TEACHER'S COMMENT",
+                        "PRINCIPAL'S REMARK", "GRADING SYSTEM"):
+            self.assertIn(section, body)
+
+    def test_bulk_uses_the_shared_report_card_calculations(self):
+        """The bulk page carries the exact values from the shared builder."""
+        from .report_cards import build_report_card_context
+
+        student = self.students[0]
+        ctx = build_report_card_context(student, self.exam, self.school)
+        body = self._print(class_name="Grade 9", exam_id=self.exam.id,
+                           student_ids=str(student.id)).content.decode()
+
+        self.assertEqual(body.count('class="bulk-report-card"'), 1)
+        self.assertIn(ctx["report_no"], body)
+        self.assertIn(f">{ctx['overall_pl']}<", body)              # grade chip
+        self.assertIn(ctx["teacher_comment"], body)
+        self.assertIn(ctx["principal_remark"], body)
+        self.assertIn(f"{ctx['position_class']} / {ctx['class_size']}", body)
+        self.assertIn(f"{ctx['avg_pct']}%", body)
+        self.assertIn(f"{ctx['total_marks']} / {ctx['total_out_of']}", body)
+
+    def test_selected_subset_only_prints_those_students(self):
+        student = self.students[1]
+        body = self._print(class_name="Grade 9", exam_id=self.exam.id,
+                           student_ids=str(student.id)).content.decode()
+        self.assertEqual(body.count('class="bulk-report-card"'), 1)
+        self.assertIn("Brian Otieno", body)
+        self.assertNotIn("Cynthia Tebian", body)
+        pdf = self._pdf(class_name="Grade 9", exam_id=self.exam.id, student_ids=str(student.id))
+        self.assertEqual(_pdf_page_count(pdf.content), 1)
+
+    # ------------------------------------------------------------------ PDF
+    def test_pdf_has_one_a4_page_per_selected_student(self):
+        for count in (1, 3):
+            students = self.students[:count]
+            pdf = self._pdf(class_name="Grade 9", exam_id=self.exam.id,
+                            student_ids=self._ids(*students))
+            self.assertEqual(pdf.status_code, 200)
+            self.assertEqual(pdf["Content-Type"], "application/pdf")
+            self.assertEqual(_pdf_page_count(pdf.content), count,
+                             f"{count} selected students should give {count} pages")
+
+    def test_pdf_filename_is_dynamic_and_includes_stream_when_selected(self):
+        pdf = self._pdf(class_name="Grade 9", exam_id=self.exam.id)
+        self.assertIn('filename="Grade_9_Term_1_2026_Report_Cards.pdf"',
+                      pdf["Content-Disposition"])
+        streamed = self._pdf(class_name="Grade 9", stream_id=self.stream.id, exam_id=self.exam.id)
+        self.assertIn('filename="Grade_9_East_Term_1_2026_Report_Cards.pdf"',
+                      streamed["Content-Disposition"])
+
+    # ------------------------------------------------------------------ states
+    def test_no_students_reports_empty_state_and_disables_generation(self):
+        _, data = self._students_json(class_name="Grade 12", exam_id=self.exam.id)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["count"], 0)
+
+        body = self._print(class_name="Grade 12", exam_id=self.exam.id).content.decode()
+        self.assertIn("No students found for the selected criteria.", body)
+        self.assertEqual(body.count('class="bulk-report-card"'), 0)
+        self.assertEqual(self._pdf(class_name="Grade 12", exam_id=self.exam.id).status_code, 404)
+
+    def test_missing_exam_is_reported_not_rendered(self):
+        resp = self._print(class_name="Grade 9")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.content.decode().count('class="bulk-report-card"'), 0)
+        _, data = self._students_json(class_name="Grade 9")
+        self.assertFalse(data["ok"])
+        self.assertIn("examination", data["error"].lower())
+
+    def test_student_without_marks_is_reported_not_printed_blank(self):
+        Student.objects.create(school=self.school, student_id="BKA/099", name="No Marks Kid",
+                               student_class=self.cls)
+        resp = self._print(class_name="Grade 9", exam_id=self.exam.id)
+        body = resp.content.decode()
+        self.assertEqual(body.count('class="bulk-report-card"'), 3)
+        self.assertIn("could not be generated", body)
+        self.assertIn("No Marks Kid", body)
+        # The other students are still generated — one failure never voids the run.
+        pdf = self._pdf(class_name="Grade 9", exam_id=self.exam.id)
+        self.assertEqual(_pdf_page_count(pdf.content), 3)
+
+    # ------------------------------------------------------------------ security
+    def test_cross_school_cannot_reach_another_schools_students(self):
+        other_admin = User.objects.create_user(username="other_admin_bulk", email="o@a.test",
+                                              password="x", role="admin")
+        other_admin.school = self.other
+        other_admin.save()
+        client = Client()
+        client.force_login(other_admin)
+
+        # Their own exam (so the failure is not merely "exam not available").
+        other_exam = Exam.objects.create(name="Other Exam", year=2026, school=self.other,
+                                        max_score=100)
+
+        # Same class name — must still return nothing.
+        status, data = (lambda r: (r.status_code, r.json()))(
+            client.get(reverse("report_cards_bulk_students"),
+                       {"class_name": "Grade 9", "exam_id": other_exam.id}))
+        self.assertEqual(status, 200)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["count"], 0)
+
+        # Explicitly naming this school's student ids must not leak them.
+        status, data = (lambda r: (r.status_code, r.json()))(
+            client.get(reverse("report_cards_bulk_students"),
+                       {"exam_id": other_exam.id, "student_ids": self._ids()}))
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["count"], 0)
+
+        # This school's exam id is rejected outright.
+        status, data = (lambda r: (r.status_code, r.json()))(
+            client.get(reverse("report_cards_bulk_students"),
+                       {"exam_id": self.exam.id, "student_ids": self._ids()}))
+        self.assertFalse(data["ok"])
+        self.assertEqual(data["count"], 0)
+
+        # The print document renders no cards for them.
+        body = client.get(reverse("report_cards_bulk_print"),
+                          {"class_name": "Grade 9", "exam_id": other_exam.id,
+                           "stream_id": self.stream.id,
+                           "student_ids": self._ids()}).content.decode()
+        self.assertEqual(body.count('class="bulk-report-card"'), 0)
+
+        # And the PDF is refused.
+        pdf = client.get(reverse("report_cards_bulk_pdf"),
+                         {"class_name": "Grade 9", "exam_id": other_exam.id,
+                          "student_ids": self._ids()})
+        self.assertEqual(pdf.status_code, 404)
+
+    # ------------------------------------------------------------------ UI
+    def test_bulk_modal_lives_on_the_report_cards_page(self):
+        body = self.client.get(reverse("academic_hub"), {"tab": "reportcards"}).content.decode()
+        for needle in ("Print Bulk", "Print Bulk Report Cards", "Academic Year",
+                       "Students Found", "Select All", "Cancel", "Preview",
+                       "Print All", "Download PDF",
+                       reverse("report_cards_bulk_students"),
+                       reverse("report_cards_bulk_print"),
+                       reverse("report_cards_bulk_pdf")):
+            self.assertIn(needle, body)

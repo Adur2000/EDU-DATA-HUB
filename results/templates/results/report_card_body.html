@@ -1,0 +1,346 @@
+{% comment %}
+Report Card — single authoritative body (markup only).
+
+Rendered by BOTH:
+  * the individual report card  (results/student_report.html)
+  * the bulk print document     (results/report_cards_bulk_print.html)
+
+Never duplicate this markup for bulk. Styling lives in
+`report_card_style.html`, which each page includes exactly once.
+
+Layout is deliberately flat (no nested tables except the fixed-width chart
+bars) so the same markup renders identically in a browser and in xhtml2pdf.
+{% endcomment %}
+{# `rc-dense` tightens the same layout when a school has many subjects so the
+   report always stays on one A4 page without dropping any information. #}
+<div class="rc{% if sat > 8 %} rc-dense{% endif %}">
+
+  {# ============================ HEADER ============================ #}
+  <table class="rc-head">
+    <tr>
+      <td class="rc-head-left">
+        <table class="rc-brand">
+          <tr>
+            <td class="rc-logo">
+              {% if school.logo %}<img src="{{ school.logo.url }}" alt="Logo">{% else %}&#127891;{% endif %}
+            </td>
+            <td>
+              <div class="rc-school">{{ school.name|default:"School" }}</div>
+              <div class="rc-contact">
+                {% if school.address %}{{ school.address }}{% endif %}
+                {% if school.phone %} &nbsp;&#9742; {{ school.phone }}{% endif %}
+                {% if school.email %} &nbsp;&#9993; {{ school.email }}{% endif %}
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+      <td class="rc-head-right">
+        <div class="rc-info">
+          <div class="rc-info-h">REPORT INFORMATION</div>
+          <table>
+            <tr><td class="k">Report No.</td><td class="v">: {{ report_no }}</td></tr>
+            <tr><td class="k">Class</td><td class="v">: {{ student.student_class.name|default:"&mdash;" }}</td></tr>
+            <tr><td class="k">Date</td><td class="v">: {{ report_date }}</td></tr>
+          </table>
+        </div>
+      </td>
+    </tr>
+  </table>
+
+  {# ============================ TITLE ============================ #}
+  <div class="rc-banner">
+    <div class="t">STUDENT ACADEMIC REPORT</div>
+    <div class="s">{{ term_label }}</div>
+  </div>
+
+  {# ======================= STUDENT DETAILS ======================= #}
+  <div class="rc-sec">STUDENT DETAILS</div>
+  <table class="rc-det">
+    <tr>
+      <td class="k">Name</td><td class="v">{{ student.name }}</td>
+      <td class="k">Class</td><td class="v">{{ student.student_class.name|default:"&mdash;" }}</td>
+      <td class="k">Term</td><td class="v">{{ exam.term.name|default:"&mdash;" }}</td>
+    </tr>
+    <tr>
+      <td class="k">Admission No.</td><td class="v">{{ student.student_id }}</td>
+      <td class="k">Stream</td><td class="v">{{ student.student_class.stream.name|default:"&mdash;" }}</td>
+      <td class="k">Attendance</td><td class="v">{% if attendance %}{{ attendance }}%{% else %}&mdash;{% endif %}</td>
+    </tr>
+    <tr>
+      <td class="k">Date of Birth</td><td class="v">{{ student.date_of_birth|date:"jS F, Y"|default:"&mdash;" }}</td>
+      <td class="k">Class Teacher</td><td class="v">{{ class_teacher }}</td>
+      <td class="k">Exam</td><td class="v">{{ exam.name }}</td>
+    </tr>
+    <tr class="r-last">
+      <td class="k">Gender</td><td class="v">{{ student.gender|default:"&mdash;" }}</td>
+      <td class="k">Year</td><td class="v">{{ exam.year }}</td>
+      <td class="k">Total Points</td><td class="v">{{ total_points }}</td>
+    </tr>
+  </table>
+
+  {# ==================== PERFORMANCE SUMMARY ==================== #}
+  <table class="rc-sum">
+    <tr>
+      <td class="left">
+        <div class="rc-card">
+          <div class="hd">OVERALL PERFORMANCE</div>
+          <div class="bd">
+            <table class="rc-perf">
+              <tr>
+                <td class="g-cell">
+                  <div class="rc-grade-box">
+                    <div class="g" style="color: {{ overall_color }};">{{ overall_pl }}</div>
+                    <div class="p">{{ avg_pct }}%</div>
+                    <div class="l">OVERALL</div>
+                  </div>
+                </td>
+                <td class="t-cell">
+                  <div class="rc-tile">
+                    <div class="l">POSITION IN CLASS</div>
+                    <div class="v">{% if position_class %}{{ position_class }} / {{ class_size }}{% else %}&mdash;{% endif %}</div>
+                  </div>
+                </td>
+                <td class="t-cell">
+                  <div class="rc-tile">
+                    <div class="l">POSITION IN STREAM</div>
+                    <div class="v">{% if position_stream %}{{ position_stream }} / {{ stream_size }}{% else %}&mdash;{% endif %}</div>
+                  </div>
+                </td>
+              </tr>
+            </table>
+          </div>
+        </div>
+      </td>
+      <td>
+        <div class="rc-card">
+          <div class="hd">QUICK SUMMARY</div>
+          <div class="bd">
+            <table class="rc-q">
+              <tr>
+                <td class="l">Average Score</td><td class="v">{{ avg_pct }}%</td>
+                <td class="l">Position in Class</td><td class="v">{% if position_class %}{{ position_class }} / {{ class_size }}{% else %}&mdash;{% endif %}</td>
+              </tr>
+              <tr>
+                <td class="l">Pass Rate</td><td class="v">{{ pass_rate }}%</td>
+                <td class="l">Attendance</td><td class="v">{% if attendance %}{{ attendance }}%{% else %}&mdash;{% endif %}</td>
+              </tr>
+              <tr>
+                <td class="l">Passed</td><td class="v">{{ passed }}/{{ sat }} Subjects</td>
+                <td class="l">Behaviour</td><td class="v">{{ behaviour|default:"&mdash;" }}</td>
+              </tr>
+              <tr class="q-last">
+                <td class="l">Total Marks</td><td class="v">{{ total_marks }} / {{ total_out_of }}</td>
+                <td class="l">Overall Grade</td><td class="v">{{ overall_pl }}</td>
+              </tr>
+            </table>
+          </div>
+        </div>
+      </td>
+    </tr>
+  </table>
+
+  {# ================ SUBJECT PERFORMANCE + ANALYSIS ================ #}
+  <table class="rc-mid">
+    <tr>
+      <td class="subj">
+        <div class="rc-sec">SUBJECT PERFORMANCE</div>
+        <table class="rc-tbl">
+          <thead>
+            <tr>
+              <th class="sub">SUBJECT</th>
+              <th class="n1">MARKS</th>
+              <th class="n1">OUT OF</th>
+              <th class="n2">%</th>
+              <th class="n3">GRADE</th>
+              <th class="n4">REMARKS</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in rows %}
+            <tr class="{% if forloop.counter|divisibleby:2 %}alt{% endif %}">
+              <td>{{ r.subject }}</td>
+              <td class="num">{{ r.marks }}</td>
+              <td class="num">{{ r.out_of }}</td>
+              <td class="num">{{ r.pct }}%</td>
+              <td class="num"><span class="gchip" style="background: {{ r.color }};">{{ r.grade }}</span></td>
+              <td>{{ r.remark }}</td>
+            </tr>
+            {% endfor %}
+            <tr class="rc-total">
+              <td>TOTAL</td>
+              <td class="num">{{ total_marks }}</td>
+              <td class="num">{{ total_out_of }}</td>
+              <td class="num">{{ avg_pct }}%</td>
+              <td class="num"><span class="gchip" style="background: {{ overall_color }};">{{ overall_pl }}</span></td>
+              <td>{{ overall_label }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="rc-partial">{{ sat }} subject{{ sat|pluralize }} assessed &middot; total points {{ total_points }}</div>
+      </td>
+      <td class="charts">
+        <div class="rc-card">
+          <div class="hd">PERFORMANCE ANALYSIS &nbsp;<span class="lite">(student vs class average)</span></div>
+          <div class="bd" style="padding: 4px 6px;">
+            {% if class_avgs %}
+            <table class="rc-ana">
+              <thead>
+                <tr><th class="c-s">SUBJECT</th><th class="c1">STUDENT</th><th class="c2">CLASS AVG</th><th class="c3">SCORES</th></tr>
+              </thead>
+              <tbody>
+                {% for ca in class_avgs %}
+                <tr>
+                  <td class="s">{{ ca.subject }}</td>
+                  <td class="c1">
+                    <table class="rc-bar" style="width: {{ ca.student_mm }}mm;">
+                      <tr><td class="bstu" style="width: {{ ca.student_mm }}mm;">&nbsp;</td></tr>
+                    </table>
+                  </td>
+                  <td class="c2">
+                    <table class="rc-bar" style="width: {{ ca.class_mm }}mm;">
+                      <tr><td class="bcls" style="width: {{ ca.class_mm }}mm;">&nbsp;</td></tr>
+                    </table>
+                  </td>
+                  <td class="sc">{{ ca.student_pct }}% / {{ ca.class_pct }}%</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+            {% else %}
+            <div class="rc-partial">No class comparison data.</div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="rc-card" style="margin-top: 5px;">
+          <div class="hd">GRADE DISTRIBUTION (CLASS)</div>
+          <div class="bd" style="padding: 4px 6px;">
+            {% if grade_dist %}
+            <table class="rc-stack" style="width: {{ dist_total_mm }}mm;">
+              <tr>
+                {% for g in grade_dist %}
+                <td style="width: {{ g.bar_mm }}mm; background: {{ g.color }};">&nbsp;</td>
+                {% endfor %}
+              </tr>
+            </table>
+            <table class="rc-gd">
+              {% for g in grade_dist %}
+              <tr>
+                <td class="t"><span class="rc-sw" style="background: {{ g.color }};">&nbsp;</span> <b>{{ g.level }}</b> &mdash; {{ g.label }}</td>
+                <td class="v">{{ g.count }} ({{ g.pct }}%)</td>
+              </tr>
+              {% endfor %}
+            </table>
+            {% else %}
+            <div class="rc-partial">No distribution data.</div>
+            {% endif %}
+          </div>
+        </div>
+      </td>
+    </tr>
+  </table>
+
+  {# ======================= TERM COMPARISON ======================= #}
+  <div class="rc-sec">TERM COMPARISON</div>
+  {% if term_compare %}
+  <table class="rc-cmp">
+    <thead>
+      <tr><th class="m">METRIC</th><th>PREVIOUS</th><th>THIS TERM</th><th>CHANGE</th></tr>
+    </thead>
+    <tbody>
+      {% for t in term_compare %}
+      <tr>
+        <td>{{ t.metric }}</td>
+        <td>{{ t.prev }}</td>
+        <td class="curr">{{ t.curr }}</td>
+        <td class="{% if t.dir == 'up' %}rc-up{% elif t.dir == 'down' %}rc-down{% else %}rc-same{% endif %}">
+          {% if t.dir == "up" %}&#8593;{% elif t.dir == "down" %}&#8595;{% else %}&ndash;{% endif %} {{ t.change }}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="rc-cmp"><div class="rc-partial">No previous exam data for comparison.</div></div>
+  {% endif %}
+
+  {# =========================== COMMENTS =========================== #}
+  <table class="rc-cmts">
+    <tr>
+      <td class="c-first">
+        <div class="rc-card">
+          <div class="hd">TEACHER'S COMMENT</div>
+          <div class="bd">
+            <div class="rc-cmt-txt">{{ teacher_comment }}</div>
+            <div class="rc-sign">
+              <div class="nm">{{ class_teacher }}</div>
+              <div class="rl">Class Teacher &middot; Signature: ______________________</div>
+            </div>
+          </div>
+        </div>
+      </td>
+      <td>
+        <div class="rc-card">
+          <div class="hd">PRINCIPAL'S REMARK</div>
+          <div class="bd">
+            <div class="rc-cmt-txt">{{ principal_remark }}</div>
+            <div class="rc-sign">
+              <div class="nm">{{ principal_name|default:"&mdash;" }}</div>
+              <div class="rl">Principal &middot; Signature: ______________________</div>
+            </div>
+          </div>
+        </div>
+      </td>
+    </tr>
+  </table>
+
+  {# ========================= GRADING SYSTEM ========================= #}
+  <div class="rc-sec">GRADING SYSTEM{% if grading_system %} &mdash; {{ grading_system.name }}{% else %} &mdash; Kenyan CBC (Competency-Based){% endif %}</div>
+  <table class="rc-grad">
+    <thead>
+      <tr>
+        <th class="w1">GRADE</th><th class="w2">SCORE RANGE</th>
+        <th class="w3">POINTS</th><th class="w4">REMARKS</th>
+        <th class="w1">GRADE</th><th class="w2">SCORE RANGE</th>
+        <th class="w3">POINTS</th><th class="w4">REMARKS</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for pair in grading_rows %}
+      <tr class="{% if forloop.last %}gr-last{% endif %}">
+        <td class="c"><span class="gchip" style="background: {{ pair.0.color }};">{{ pair.0.grade_code }}</span></td>
+        <td class="c">{{ pair.0.range }}</td>
+        <td class="c">{{ pair.0.points }} pt{{ pair.0.points|pluralize }}</td>
+        <td>{{ pair.0.remark|default:pair.0.grade_name }}</td>
+        {% if pair.1 %}
+        <td class="c"><span class="gchip" style="background: {{ pair.1.color }};">{{ pair.1.grade_code }}</span></td>
+        <td class="c">{{ pair.1.range }}</td>
+        <td class="c">{{ pair.1.points }} pt{{ pair.1.points|pluralize }}</td>
+        <td>{{ pair.1.remark|default:pair.1.grade_name }}</td>
+        {% else %}
+        <td></td><td></td><td></td><td></td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {# ============================ FOOTER ============================ #}
+  <table class="rc-foot">
+    <tr>
+      <td class="keys">
+        <span class="rc-up">&#8593; Improvement</span>
+        <span class="rc-down">&#8595; Decline</span>
+        <span class="rc-same">&ndash; No Change</span>
+      </td>
+      <td class="mid">
+        {{ generated_at|date:"d/m/Y, g:i A" }} &middot; Student Result Management System
+      </td>
+      <td class="url">
+        {% if report_url %}{{ report_url }}{% endif %}
+      </td>
+    </tr>
+  </table>
+
+</div>

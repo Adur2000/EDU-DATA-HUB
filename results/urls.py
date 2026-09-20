@@ -318,6 +318,14 @@ urlpatterns = [
     # REPORT
     path("student/report/", views.student_report, name="student_report"),
 
+    # REPORT CARDS — bulk printing (same report design as the individual one)
+    path("report-cards/students/", views.report_cards_bulk_students,
+         name="report_cards_bulk_students"),
+    path("report-cards/print/", views.report_cards_bulk_print,
+         name="report_cards_bulk_print"),
+    path("report-cards/pdf/", views.report_cards_bulk_pdf,
+         name="report_cards_bulk_pdf"),
+
 
 
     # API

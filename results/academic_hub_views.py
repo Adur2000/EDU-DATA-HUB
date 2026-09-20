@@ -178,20 +178,51 @@ def academic_hub(request):
     elif tab == "reportcards":
         # Relocated from the main dashboard: same pickers feeding the same
         # `student_report` endpoint, same permission gate.
+        classes = (
+            SchoolClass.objects.filter(school=school).select_related("stream").order_by("name")
+            if school else SchoolClass.objects.none()
+        )
+        exams = (
+            Exam.objects.filter(school=school).select_related("term").order_by("-year", "name")
+            if school else Exam.objects.none()
+        )
         context.update({
-            "classes": (
-                SchoolClass.objects.filter(school=school).order_by("name")
-                if school else SchoolClass.objects.none()
-            ),
+            "classes": classes,
             "students": (
                 Student.objects.filter(school=school).order_by("name")
                 if school else Student.objects.none()
             ),
-            "exams": (
-                Exam.objects.filter(school=school).order_by("-year", "name")
-                if school else Exam.objects.none()
-            ),
+            "exams": exams,
         })
+
+        # ---- bulk print filter options (school-scoped, never hardcoded) ----
+        if school:
+            stream_classes = {}
+            for c in classes:
+                if c.stream_id:
+                    stream_classes.setdefault(c.stream_id, set()).add(c.name)
+            bulk_options = {
+                "classes": list(classes.values_list("name", flat=True).distinct().order_by("name")),
+                "streams": [
+                    {"id": s.id, "name": s.name,
+                     "classes": sorted(stream_classes.get(s.id, set()))}
+                    for s in Stream.objects.filter(school=school).order_by("name")
+                ],
+                "years": sorted({e.year for e in exams}, reverse=True),
+                "terms": [
+                    {"id": t.id, "name": t.name}
+                    for t in Term.objects.filter(school=school).order_by("name")
+                ],
+                "exams": [
+                    {"id": e.id, "name": e.name, "year": e.year,
+                     "term_id": e.term_id,
+                     "term_name": e.term.name if e.term else ""}
+                    for e in exams
+                ],
+            }
+        else:
+            bulk_options = {"classes": [], "streams": [], "years": [], "terms": [], "exams": []}
+        context["bulk_options"] = bulk_options
 
     # Template vars used by the shared partials under their original names.
     if tab in ("classes",):

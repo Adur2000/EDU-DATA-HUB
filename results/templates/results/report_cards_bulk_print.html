@@ -1,0 +1,101 @@
+{% comment %}
+Bulk print document — one A4 page per student, ONE print dialog, ONE PDF.
+
+Each card is the shared `report_card_body.html` produced by the shared
+builder, so bulk output is byte-for-byte the same design as the individual
+report card. This template is rendered standalone (no site chrome) for both
+browser printing and server-side PDF generation.
+{% endcomment %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ title }}</title>
+{% include "results/report_card_style.html" %}
+<style>
+  @page { size: A4 portrait; margin: 8mm; }
+
+  html, body { margin: 0; padding: 0; background: #FFFFFF; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #17324D; }
+
+  /* One student = exactly one A4 page. The card is never given a fixed
+     height: xhtml2pdf splits a fixed-height frame across pages, which
+     produced a page per fragment. The card keeps its natural height
+     (designed to fit one A4 page) and the break is explicit — with the last
+     card clearing it so no blank page is emitted at the end. */
+  .bulk-report-card {
+    width: 100%;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* The break lives on its own element between cards (never after the last
+     one), so no trailing blank page is produced. xhtml2pdf does not match
+     compound class selectors like `.card.last`, so the break cannot be
+     attached to the card itself. */
+  .rc-pagebreak {
+    height: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 0;
+    line-height: 0;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .bulk-note {
+    font-size: 10pt; padding: 10px 14px;
+    border: 1px solid #FDE8E6; background: #FDE8E6; color: #96281B;
+    margin: 0 0 10px;
+  }
+  .bulk-note ul { margin: 6px 0 0; padding-left: 18px; }
+
+  /* On-screen preview only — the sheet wrapper reproduces A4 proportions.
+     Kept out of the page-break flow so printing is unaffected. */
+  @media screen {
+    body { background: #EEF2F7; padding: 16px 0; }
+    .bulk-sheet {
+      width: 210mm; box-sizing: border-box; padding: 8mm;
+      margin: 0 auto 14px; background: #FFFFFF;
+      box-shadow: 0 6px 22px rgba(6, 78, 137, .18);
+    }
+    .bulk-note { width: 210mm; margin: 0 auto 12px; box-sizing: border-box; }
+  }
+  @media print {
+    .no-print { display: none !important; }
+    .bulk-sheet { padding: 0; margin: 0; box-shadow: none; width: 100%; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+
+  {# Notes are for the administrator on screen only. They are never part of
+     the printed output, and the server-side PDF omits them entirely so a
+     printed report card never carries an error banner. #}
+  {% if not pdf %}
+    {% if error %}
+    <div class="bulk-note no-print">{{ error }}</div>
+    {% endif %}
+
+    {% if failures %}
+    <div class="bulk-note no-print">
+      <b>{{ failures|length }} report{{ failures|length|pluralize }} could not be generated</b>
+      because required result data is missing:
+      <ul>
+        {% for f in failures %}<li>{{ f.name }} &mdash; {{ f.reason }}</li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  {% endif %}
+
+  {% for card in cards %}
+  <div class="bulk-sheet">
+    <div class="bulk-report-card">{{ card|safe }}</div>
+  </div>
+  {% if not forloop.last %}<div class="rc-pagebreak"></div>{% endif %}
+  {% empty %}
+  <div class="bulk-note{% if not pdf %} no-print{% endif %}">No students found for the selected criteria.</div>
+  {% endfor %}
+
+</body>
+</html>

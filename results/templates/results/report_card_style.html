@@ -1,0 +1,255 @@
+{% comment %}
+Report Card — single authoritative stylesheet.
+
+Used by BOTH the individual report (`student_report.html`) and the bulk print
+document (`report_cards_bulk_print.html`) so there is exactly one report-card
+design.
+
+Constraints that keep ONE template valid in both renderers:
+  * layout is table-based (no flex/grid)
+  * colours are literal hex (xhtml2pdf cannot resolve CSS custom properties)
+  * column widths are explicit so nested content always has a definite width
+  * chart bars use absolute mm widths with a deterministic total
+
+Included once per page — never per student.
+{% endcomment %}
+<style>
+  .rc {
+    font-family: Arial, Helvetica, sans-serif;
+    color: #17324D;
+    font-size: 7.5pt;
+    line-height: 1.3;
+    background: #FFFFFF;
+  }
+  .rc table { border-collapse: collapse; width: 100%; }
+  .rc td, .rc th { vertical-align: top; }
+  .rc .rc-up { color: #2E9B55; font-weight: bold; }
+  .rc .rc-down { color: #E74C3C; font-weight: bold; }
+  .rc .rc-same { color: #526779; }
+
+  /* ---------------- header ---------------- */
+  .rc-head { margin-bottom: 3px; }
+  .rc-head > tbody > tr > td { vertical-align: middle; }
+  .rc-head > tbody > tr > td.rc-head-left { width: 62%; }
+  .rc-head > tbody > tr > td.rc-head-right { width: 38%; }
+  .rc-brand { width: 100%; }
+  .rc-brand > tbody > tr > td { vertical-align: middle; }
+  .rc-brand > tbody > tr > td.rc-logo {
+    width: 56px; font-size: 22pt; color: #064E89;
+    text-align: center; vertical-align: middle;
+  }
+  .rc-logo img { max-width: 46px; max-height: 46px; }
+  .rc-school {
+    font-size: 13.5pt; font-weight: bold; color: #073B6F;
+    letter-spacing: .3px; line-height: 1.1;
+  }
+  .rc-contact { font-size: 7pt; color: #526779; margin-top: 2px; }
+  .rc-head-right { text-align: right; }
+  .rc-info {
+    text-align: left; border: 1px solid #064E89;
+    background: #FFFFFF; padding: 4px 7px;
+  }
+  .rc-info-h {
+    font-size: 6.5pt; font-weight: bold; letter-spacing: .8px;
+    color: #073B6F; border-bottom: 1px solid #9BCBFF;
+    padding-bottom: 2px; margin-bottom: 3px;
+  }
+  .rc-info td { font-size: 6.8pt; padding: 0.5px 0; }
+  .rc-info td.k { color: #526779; width: 30%; }
+  .rc-info td.v { width: 70%; }
+
+  /* ---------------- title banner ---------------- */
+  .rc-banner {
+    background: #064E89; color: #FFFFFF;
+    padding: 4px 8px; text-align: center; margin: 0 0 3px;
+  }
+  .rc-banner .t { font-size: 12pt; font-weight: bold; letter-spacing: 1.4px; }
+  .rc-banner .s { font-size: 7.5pt; color: #CFE3FB; letter-spacing: .6px; margin-top: 1px; }
+
+  /* ---------------- section heading ---------------- */
+  .rc-sec {
+    background: #DCEEFF; color: #073B6F;
+    font-size: 7.5pt; font-weight: bold; letter-spacing: .9px;
+    padding: 2.5px 6px; border-left: 3px solid #064E89;
+    margin: 0 0 2px;
+  }
+
+  /* ---------------- student details (flat 6-column grid) ---------------- */
+  .rc-det { border: 1px solid #C9DDF5; }
+  .rc-det td { font-size: 7pt; padding: 1.5px 6px; border-bottom: 1px solid #EDF3FB; }
+  .rc-det tr.r-last td { border-bottom: none; }
+  .rc-det td.k { color: #526779; width: 13%; }
+  .rc-det td.v { font-weight: bold; color: #17324D; width: 20.33%; }
+
+  /* ---------------- performance summary ---------------- */
+  .rc-sum { margin-top: 3px; }
+  .rc-sum > tbody > tr > td { padding: 0; vertical-align: top; }
+  .rc-sum > tbody > tr > td.left { width: 54%; padding-right: 5px; }
+  .rc-card { border: 1px solid #C9DDF5; background: #FFFFFF; }
+  .rc-card .hd {
+    background: #F2F8FF; color: #073B6F;
+    font-size: 7pt; font-weight: bold; letter-spacing: .8px;
+    padding: 3px 7px; border-bottom: 1px solid #C9DDF5;
+  }
+  .rc-card .bd { padding: 4px 6px; }
+  .rc-card .hd .lite { font-weight: normal; color: #526779; }
+
+  .rc-perf { width: 100%; }
+  .rc-perf > tbody > tr > td { vertical-align: middle; padding: 0; }
+  .rc-perf > tbody > tr > td.g-cell { width: 32%; }
+  .rc-perf > tbody > tr > td.t-cell { width: 34%; padding-left: 5px; }
+  .rc-grade-box {
+    border: 1px solid #9BCBFF; background: #E8F7EC;
+    text-align: center; padding: 5px 4px;
+  }
+  .rc-grade-box .g { font-size: 17pt; font-weight: bold; color: #2E9B55; line-height: 1; }
+  .rc-grade-box .p { font-size: 10pt; font-weight: bold; color: #073B6F; }
+  .rc-grade-box .l { font-size: 5.8pt; color: #526779; letter-spacing: .5px; }
+  .rc-tile {
+    border: 1px solid #C9DDF5; background: #F2F8FF;
+    text-align: center; padding: 5px 3px;
+  }
+  .rc-tile .l { font-size: 5.8pt; color: #526779; letter-spacing: .5px; }
+  .rc-tile .v { font-size: 10pt; font-weight: bold; color: #073B6F; }
+
+  /* quick summary — flat 4-column label/value grid */
+  .rc-q { width: 100%; }
+  .rc-q td { font-size: 7pt; padding: 2px 0; border-bottom: 1px solid #DCEEFF; }
+  .rc-q tr.q-last td { border-bottom: none; }
+  .rc-q td.l { color: #526779; width: 26%; }
+  .rc-q td.v { text-align: right; font-weight: bold; color: #073B6F; width: 24%; padding-right: 6px; }
+
+  /* ---------------- subject + analysis ---------------- */
+  .rc-mid { margin-top: 3px; }
+  .rc-mid > tbody > tr > td { padding: 0; vertical-align: top; }
+  .rc-mid > tbody > tr > td.subj { width: 51%; padding-right: 5px; }
+  .rc-mid > tbody > tr > td.charts { width: 49%; }
+
+  .rc-tbl { border: 1px solid #C9DDF5; }
+  .rc-tbl th {
+    background: #064E89; color: #FFFFFF;
+    font-size: 6.5pt; font-weight: bold; letter-spacing: .5px;
+    padding: 3px 5px; text-align: left;
+  }
+  .rc-tbl th.sub { width: 27%; }
+  .rc-tbl th.n1 { width: 12%; }
+  .rc-tbl th.n2 { width: 12%; }
+  .rc-tbl th.n3 { width: 11%; }
+  .rc-tbl th.n4 { width: 13%; }
+  .rc-tbl td { font-size: 7pt; padding: 2px 5px; border-bottom: 1px solid #DCEEFF; }
+  .rc-tbl tr.alt td { background: #F2F8FF; }
+  .rc-tbl td.num { text-align: center; }
+  .rc-tbl .gchip {
+    display: inline-block; padding: 1px 6px;
+    font-size: 6.5pt; font-weight: bold; color: #FFFFFF;
+  }
+  .rc-tbl tr.rc-total td {
+    background: #DCEEFF; font-weight: bold; color: #073B6F;
+    border-top: 1.5px solid #064E89; border-bottom: none;
+  }
+  .rc-partial { font-size: 6pt; color: #526779; padding: 3px 7px; }
+
+  .rc-ana th {
+    background: #F2F8FF; color: #073B6F;
+    font-size: 6pt; font-weight: bold; letter-spacing: .4px;
+    padding: 3px 5px; text-align: left; border-bottom: 1px solid #C9DDF5;
+  }
+  .rc-ana th.c-s { width: 22%; }
+  .rc-ana th.c1 { width: 25%; }
+  .rc-ana th.c2 { width: 25%; }
+  .rc-ana th.c3 { width: 28%; }
+  .rc-ana td { padding: 2px 4px; border-bottom: 1px solid #EDF3FB; font-size: 6.5pt; }
+  .rc-ana td.s { color: #526779; }
+  .rc-ana td.sc { color: #526779; text-align: right; font-size: 6pt; }
+  .rc-bar { background: #E9F0F8; }
+  .rc-bar td { padding: 0; height: 6px; }
+  .rc-bar td.bstu { background: #0B63CE; }
+  .rc-bar td.bcls { background: #2E9B55; }
+  .rc-bval { font-size: 6pt; color: #526779; }
+
+  .rc-stack { height: 9px; margin-bottom: 2px; }
+  .rc-stack td { padding: 0; height: 9px; }
+  .rc-gd { width: 100%; }
+  .rc-gd td { font-size: 6.2pt; padding: 1px 0; border-bottom: 1px solid #EDF3FB; }
+  .rc-gd td.t { width: 62%; }
+  .rc-gd td.v { width: 38%; text-align: right; color: #526779; }
+  .rc-sw { display: inline-block; width: 7px; height: 7px; }
+
+  /* ---------------- term comparison ---------------- */
+  .rc-cmp { border: 1px solid #C9DDF5; margin-top: 5px; }
+  .rc-cmp td, .rc-cmp th { font-size: 7pt; padding: 3px 7px; }
+  .rc-cmp th {
+    background: #F2F8FF; color: #073B6F;
+    font-size: 6pt; font-weight: bold; letter-spacing: .5px;
+    border-bottom: 1px solid #C9DDF5; text-align: left;
+  }
+  .rc-cmp th.m { width: 32%; }
+  .rc-cmp tr + tr td { border-top: 1px solid #EDF3FB; }
+  .rc-cmp td.curr { font-weight: bold; }
+
+  /* ---------------- comments ---------------- */
+  .rc-cmts { margin-top: 3px; }
+  .rc-cmts > tbody > tr > td { width: 50%; padding: 0; vertical-align: top; }
+  .rc-cmts > tbody > tr > td.c-first { padding-right: 5px; }
+  .rc-cmt-txt { font-size: 6.8pt; line-height: 1.4; min-height: 22px; }
+  .rc-sign { margin-top: 6px; border-top: 1px solid #9BCBFF; padding-top: 2px; }
+  .rc-sign .nm { font-size: 7.5pt; font-weight: bold; color: #073B6F; }
+  .rc-sign .rl { font-size: 6pt; color: #526779; }
+
+  /* ---------------- grading system (flat 8 columns) ---------------- */
+  .rc-grad { border: 1px solid #C9DDF5; margin-top: 5px; }
+  .rc-grad td, .rc-grad th { font-size: 6.5pt; padding: 2px 5px; }
+  .rc-grad th {
+    background: #F2F8FF; color: #073B6F;
+    font-size: 6pt; font-weight: bold; letter-spacing: .4px;
+    border-bottom: 1px solid #C9DDF5; text-align: left;
+  }
+  .rc-grad th.w1 { width: 8%; }
+  .rc-grad th.w2 { width: 12%; }
+  .rc-grad th.w3 { width: 9%; }
+  .rc-grad th.w4 { width: 21%; }
+  .rc-grad tr + tr td { border-top: 1px solid #EDF3FB; }
+  .rc-grad tr.gr-last td { border-bottom: none; }
+  .rc-grad .c { text-align: center; }
+  .rc-grad .gchip {
+    display: inline-block; font-size: 6pt; font-weight: bold;
+    color: #FFFFFF; padding: 0 5px;
+  }
+
+  /* ---------------- dense mode --------------
+     Schools with many subjects would push the report past one A4 page.
+     When the subject count is high the same report is rendered with
+     tighter paddings and slightly smaller type instead of dropping any
+     information — the layout never overflows onto a second page. */
+  .rc-dense .rc-head { margin-bottom: 2px; }
+  .rc-dense .rc-school { font-size: 12pt; }
+  .rc-dense .rc-banner { padding: 3px 8px; }
+  .rc-dense .rc-det td { font-size: 6.2pt; padding: 1px 5px; }
+  .rc-dense .rc-q td { font-size: 6.2pt; padding: 1.5px 0; }
+  .rc-dense .rc-card .bd { padding: 3px 5px; }
+  .rc-dense .rc-tbl th { font-size: 5.8pt; padding: 2px 4px; }
+  .rc-dense .rc-tbl td { font-size: 6.1pt; padding: 1px 4px; }
+  .rc-dense .rc-tbl .gchip { font-size: 5.8pt; padding: 0 4px; }
+  .rc-dense .rc-ana th { font-size: 5.4pt; padding: 2px 3px; }
+  .rc-dense .rc-ana td { font-size: 5.9pt; padding: 1px 3px; }
+  .rc-dense .rc-bar td { height: 5px; }
+  .rc-dense .rc-gd td { font-size: 5.7pt; padding: 0.5px 0; }
+  .rc-dense .rc-stack, .rc-dense .rc-stack td { height: 7px; }
+  .rc-dense .rc-cmp td, .rc-dense .rc-cmp th { font-size: 6.2pt; padding: 1.5px 5px; }
+  .rc-dense .rc-cmt-txt { font-size: 6.2pt; line-height: 1.35; min-height: 16px; }
+  .rc-dense .rc-sign { margin-top: 4px; }
+  .rc-dense .rc-grad td, .rc-dense .rc-grad th { font-size: 6pt; padding: 1.5px 4px; }
+  .rc-dense .rc-grad .gchip { font-size: 5.6pt; }
+  .rc-dense .rc-partial { font-size: 5.6pt; padding: 2px 6px; }
+
+  /* ---------------- footer ---------------- */
+  .rc-foot {
+    margin-top: 4px; border-top: 1px solid #064E89;
+    padding-top: 2px; font-size: 6pt; color: #526779;
+  }
+  .rc-foot > tbody > tr > td { vertical-align: middle; }
+  .rc-foot td.keys { width: 34%; }
+  .rc-foot td.keys span { margin-right: 8px; }
+  .rc-foot td.mid { width: 33%; text-align: center; }
+  .rc-foot td.url { width: 33%; text-align: right; }
+</style>

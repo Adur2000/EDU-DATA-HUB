@@ -1,83 +1,168 @@
 {% comment %}
-Report Cards tab — the exact Report Card Generation filter block that used to
-sit on the main School Admin dashboard (class / student / exam pickers →
-per-student printable report card). Same GET params, same `student_report`
-endpoint, same permissions gate (`sidebar_perms.analytics`).
+Report Cards tab.
+
+Two actions on one page:
+  * Generate   — the original pickers (class / student / exam) feeding the
+                 unchanged `student_report` endpoint (one A4 page).
+  * Print Bulk — a same-page modal that selects students and prints the exact
+                 same report design, one A4 page per student, in ONE print
+                 dialog or ONE PDF.
+
+All student data comes from the school-scoped JSON endpoint; the modal never
+navigates away and the backend re-validates every id against the caller's
+school.
 {% endcomment %}
 <div class="rc-wrap">
   <style>
-    .rc-wrap {
-      padding: 14px;
+    .rc-wrap { padding: 14px; }
+    .rc-tophead {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
     }
-    .rc-title {
-      font-size: 13.5pt;
-      font-weight: 700;
-      color: #1e3c72;
-      margin: 0 0 4px;
-    }
-    .rc-sub {
-      color: #64748b;
-      font-size: 9.5pt;
-      margin: 0 0 14px;
-    }
-    .rc-form {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
+    .rc-title { font-size: 13.5pt; font-weight: 700; color: #073B6F; margin: 0 0 4px; }
+    .rc-sub { color: #526779; font-size: 9.5pt; margin: 0; max-width: 620px; }
+    .rc-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .rc-form select {
-      padding: 8px 10px;
-      border-radius: 8px;
-      border: 1px solid #d7dce5;
-      font-size: 12.5px;
-      min-height: 40px;
-      background: #fff;
-      color: #1f2937;
+      padding: 8px 10px; border-radius: 8px; border: 1px solid #d7e2f0;
+      font-size: 12.5px; min-height: 40px; background: #fff; color: #17324D;
     }
-    .rc-form select:focus {
-      outline: 2px solid #4f46e5;
-      outline-offset: 1px;
+    .rc-form select:focus { outline: 2px solid #0B63CE; outline-offset: 1px; }
+    .rc-hint { font-size: 11px; color: #9ca3af; flex-basis: 100%; }
+    .rc-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 9px 16px; border-radius: 8px; font-weight: 600;
+      font-size: 10.5pt; min-height: 40px; cursor: pointer;
+      border: 1px solid transparent; text-decoration: none;
+      transition: all .15s; font-family: inherit;
     }
-    .rc-hint {
-      font-size: 11px;
-      color: #9ca3af;
-      flex-basis: 100%;
+    .rc-btn-primary {
+      background: linear-gradient(135deg, #064E89, #0B63CE); color: #fff;
+      box-shadow: 0 2px 8px rgba(11, 99, 206, .28);
     }
-    .rc-export {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: linear-gradient(135deg, #4f46e5, #7c3aed);
-      color: #fff;
-      text-decoration: none;
-      padding: 9px 16px;
-      border-radius: 8px;
-      font-weight: 600;
-      font-size: 10.5pt;
-      min-height: 40px;
-      transition: all .15s;
-      box-shadow: 0 2px 8px rgba(99, 102, 241, .3);
-    }
-    .rc-export:hover {
-      opacity: .92;
-      transform: translateY(-1px);
-    }
+    .rc-btn-primary:hover { opacity: .93; transform: translateY(-1px); }
+    .rc-btn-primary:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+    .rc-btn-ghost { background: #DCEEFF; color: #073B6F; border-color: #9BCBFF; }
+    .rc-btn-ghost:hover { background: #cbe4ff; }
     .rc-warning {
-      color: #b45309;
-      background: #fef9c3;
-      border: 1px solid #fde68a;
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 10pt;
+      color: #92400e; background: #FFF4D6; border: 1px solid #F3B72F;
+      border-radius: 8px; padding: 8px 12px; font-size: 10pt;
     }
+    .rc-export-row { margin-top: 12px; }
+
+    /* ---------- modal ---------- */
+    .rc-modal { display: none; position: fixed; inset: 0; z-index: 2000; }
+    .rc-modal.open { display: flex; align-items: center; justify-content: center; }
+    .rc-modal-backdrop { position: absolute; inset: 0; background: rgba(7, 30, 55, .55); }
+    .rc-modal-box {
+      position: relative; background: #fff; width: min(1080px, 96vw);
+      max-height: 92vh; border-radius: 14px; display: flex; flex-direction: column;
+      box-shadow: 0 18px 50px rgba(4, 30, 60, .35); overflow: hidden;
+    }
+    .rc-modal-hd {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px; border-bottom: 1px solid #e5eefb;
+      background: linear-gradient(135deg, #073B6F, #0B63CE); color: #fff;
+    }
+    .rc-modal-hd h4 { margin: 0; font-size: 13pt; }
+    .rc-modal-x {
+      background: rgba(255, 255, 255, .16); color: #fff; border: none;
+      width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 13pt;
+    }
+    .rc-modal-x:hover { background: rgba(255, 255, 255, .28); }
+    .rc-modal-bd { padding: 16px 18px; overflow-y: auto; flex: 1 1 auto; }
+    .rc-modal-ft {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 12px 18px; border-top: 1px solid #e5eefb; background: #F7FAFF;
+    }
+    .rc-ft-spacer { flex: 1 1 auto; }
+
+    .rc-filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 900px) { .rc-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .rc-filters label {
+      display: block; font-size: 8.5pt; font-weight: 700; color: #526779;
+      letter-spacing: .4px; text-transform: uppercase; margin-bottom: 4px;
+    }
+    .rc-filters select {
+      width: 100%; padding: 8px 9px; border: 1px solid #d7e2f0; border-radius: 8px;
+      font-size: 12px; background: #fff; color: #17324D; min-height: 38px;
+    }
+
+    .rc-found {
+      margin: 14px 0 8px; font-size: 11.5pt; color: #073B6F; font-weight: 600;
+    }
+    .rc-found b { color: #0B63CE; font-size: 13pt; }
+    .rc-msg { font-size: 10pt; padding: 9px 12px; border-radius: 8px; margin: 8px 0; }
+    .rc-msg.warn { background: #FFF4D6; color: #92400e; border: 1px solid #F3B72F; }
+    .rc-msg.err { background: #FDE8E6; color: #96281B; border: 1px solid #E74C3C; }
+    .rc-msg.info { background: #F2F8FF; color: #526779; border: 1px solid #DCEEFF; }
+
+    .rc-selectbar {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 8px 12px; background: #F2F8FF; border: 1px solid #DCEEFF;
+      border-radius: 8px; margin-bottom: 8px; font-size: 10pt; color: #17324D;
+    }
+    .rc-check { display: flex; align-items: center; gap: 7px; cursor: pointer; font-weight: 600; }
+    .rc-check input { width: 16px; height: 16px; }
+    .rc-selcount { color: #526779; }
+    .rc-selectbar-actions { margin-left: auto; display: flex; gap: 6px; }
+    .rc-mini {
+      padding: 5px 10px; border: 1px solid #9BCBFF; background: #fff; color: #073B6F;
+      border-radius: 6px; font-size: 9pt; font-weight: 600; cursor: pointer;
+    }
+    .rc-mini:hover { background: #DCEEFF; }
+    .rc-mini:disabled { opacity: .45; cursor: not-allowed; }
+
+    .rc-studentlist {
+      max-height: 260px; overflow-y: auto; border: 1px solid #e5eefb;
+      border-radius: 8px; background: #fff;
+    }
+    .rc-studentlist label {
+      display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+      border-bottom: 1px solid #f0f5fc; cursor: pointer; font-size: 10pt;
+    }
+    .rc-studentlist label:last-child { border-bottom: none; }
+    .rc-studentlist label:hover { background: #F7FAFF; }
+    .rc-studentlist input { width: 16px; height: 16px; flex: 0 0 auto; }
+    .rc-studentlist .sname { font-weight: 600; color: #17324D; }
+    .rc-studentlist .smeta { color: #526779; font-size: 9pt; }
+    .rc-studentlist .stag {
+      margin-left: auto; font-size: 8.5pt; padding: 2px 8px; border-radius: 10px;
+      background: #FDE8E6; color: #96281B; white-space: nowrap;
+    }
+
+    .rc-preview { margin-top: 12px; border: 1px solid #e5eefb; border-radius: 10px; overflow: hidden; }
+    .rc-preview-hd {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 12px; background: #F2F8FF; border-bottom: 1px solid #DCEEFF;
+      font-size: 10pt; font-weight: 600; color: #073B6F; flex-wrap: wrap;
+    }
+    .rc-preview-hd .grp { display: flex; gap: 6px; }
+    #rcPreviewFrame { width: 100%; height: 460px; border: 0; background: #eef2f7; }
+
+    .rc-progress {
+      margin-top: 10px; padding: 10px 14px; border-radius: 8px;
+      background: #F2F8FF; border: 1px solid #DCEEFF; color: #073B6F;
+      font-size: 10pt; font-weight: 600;
+    }
+    .rc-spin {
+      display: inline-block; width: 12px; height: 12px; margin-right: 8px;
+      border: 2px solid #9BCBFF; border-top-color: #0B63CE; border-radius: 50%;
+      animation: rc-spin .7s linear infinite; vertical-align: -1px;
+    }
+    @keyframes rc-spin { to { transform: rotate(360deg); } }
   </style>
 
-  <h3 class="rc-title">📄 Report Card Generation</h3>
-  <p class="rc-sub">
-    Pick a class, a student and (optionally) an exam, then export the printable
-    report card. Filters carry over exactly as before.
-  </p>
+  <div class="rc-tophead">
+    <div>
+      <h3 class="rc-title">📄 Report Card Generation</h3>
+      <p class="rc-sub">
+        Pick a class, a student and an exam to generate a professional one-page A4
+        report card — or use <b>Print Bulk</b> to print the exact same report for a
+        whole class.
+      </p>
+    </div>
+    <button type="button" class="rc-btn rc-btn-ghost" id="rcBulkOpen">🖨️ Print Bulk</button>
+  </div>
 
   <form method="get" class="rc-form" id="rcForm">
     {# Keep the user inside the Report Cards tab when a picker auto-submits. #}
@@ -112,17 +197,457 @@ endpoint, same permissions gate (`sidebar_perms.analytics`).
       {% endfor %}
     </select>
 
+    <button type="submit" class="rc-btn rc-btn-primary"
+            formaction="{% url 'student_report' %}">📄 Generate</button>
+
     {% if request.GET.class_id or request.GET.student_id or request.GET.exam_id %}
     <a href="{% url 'academic_hub' %}?tab=reportcards" class="rc-hint">✕ Clear filters</a>
     {% endif %}
   </form>
 
-  <div style="margin-top:12px;">
+  <div class="rc-export-row">
     {% if request.GET.student_id %}
       <a href="{% url 'student_report' %}?class_id={{ request.GET.class_id }}&amp;student_id={{ request.GET.student_id }}&amp;exam_id={{ request.GET.exam_id }}"
-         class="rc-export">📄 Export Report</a>
+         class="rc-btn rc-btn-primary">📄 Export Report</a>
     {% else %}
       <span class="rc-warning">Select a student to export their report card</span>
     {% endif %}
   </div>
 </div>
+
+{# ===================== BULK PRINT MODAL (same page) ===================== #}
+<div class="rc-modal" id="rcBulkModal" aria-hidden="true">
+  <div class="rc-modal-backdrop" data-rc-close></div>
+  <div class="rc-modal-box" role="dialog" aria-modal="true" aria-labelledby="rcBulkTitle">
+    <div class="rc-modal-hd">
+      <h4 id="rcBulkTitle">🖨️ Print Bulk Report Cards</h4>
+      <button type="button" class="rc-modal-x" data-rc-close aria-label="Close">✕</button>
+    </div>
+
+    <div class="rc-modal-bd">
+      <div class="rc-filters">
+        <div>
+          <label for="rcYear">Academic Year</label>
+          <select id="rcYear"></select>
+        </div>
+        <div>
+          <label for="rcClass">Class</label>
+          <select id="rcClass"></select>
+        </div>
+        <div>
+          <label for="rcStream">Stream</label>
+          <select id="rcStream"></select>
+        </div>
+        <div>
+          <label for="rcTerm">Term</label>
+          <select id="rcTerm"></select>
+        </div>
+        <div>
+          <label for="rcExam">Examination</label>
+          <select id="rcExam"></select>
+        </div>
+      </div>
+
+      <div id="rcMessages"></div>
+
+      <div class="rc-found">Students Found: <b id="rcFound">0</b></div>
+
+      <div class="rc-selectbar">
+        <label class="rc-check">
+          <input type="checkbox" id="rcSelectAll" checked>
+          Select All (<span id="rcTotal">0</span>)
+        </label>
+        <span class="rc-selcount" id="rcSelCount">0 of 0 students selected</span>
+        <span class="rc-selectbar-actions">
+          <button type="button" class="rc-mini" id="rcSelAllBtn">Select all</button>
+          <button type="button" class="rc-mini" id="rcSelNoneBtn">Clear</button>
+        </span>
+      </div>
+
+      <div class="rc-studentlist" id="rcList"></div>
+
+      <div class="rc-preview" id="rcPreview" hidden>
+        <div class="rc-preview-hd">
+          <span id="rcPreviewName">Preview</span>
+          <span class="grp">
+            <button type="button" class="rc-mini" id="rcPrev">‹ Previous</button>
+            <button type="button" class="rc-mini" id="rcNext">Next ›</button>
+            <button type="button" class="rc-mini" id="rcPreviewClose">Close preview</button>
+          </span>
+        </div>
+        <iframe id="rcPreviewFrame" title="Report card preview"></iframe>
+      </div>
+
+      <div class="rc-progress" id="rcProgress" hidden></div>
+    </div>
+
+    <div class="rc-modal-ft">
+      <button type="button" class="rc-btn rc-btn-ghost" data-rc-close>Cancel</button>
+      <span class="rc-ft-spacer"></span>
+      <button type="button" class="rc-btn rc-btn-ghost" id="rcPreviewBtn" disabled>👁 Preview</button>
+      <button type="button" class="rc-btn rc-btn-primary" id="rcPrintBtn" disabled>🖨️ Print All</button>
+      <button type="button" class="rc-btn rc-btn-primary" id="rcPdfBtn" disabled>⬇️ Download PDF</button>
+    </div>
+  </div>
+</div>
+
+{{ bulk_options|json_script:"rcBulkOptions" }}
+
+<script>
+(function () {
+  const OPTS = JSON.parse(document.getElementById('rcBulkOptions').textContent || '{}');
+  const URLS = {
+    students: "{% url 'report_cards_bulk_students' %}",
+    print: "{% url 'report_cards_bulk_print' %}",
+    pdf: "{% url 'report_cards_bulk_pdf' %}"
+  };
+
+  const el = {
+    modal: document.getElementById('rcBulkModal'),
+    open: document.getElementById('rcBulkOpen'),
+    year: document.getElementById('rcYear'),
+    cls: document.getElementById('rcClass'),
+    stream: document.getElementById('rcStream'),
+    term: document.getElementById('rcTerm'),
+    exam: document.getElementById('rcExam'),
+    msgs: document.getElementById('rcMessages'),
+    found: document.getElementById('rcFound'),
+    total: document.getElementById('rcTotal'),
+    selAll: document.getElementById('rcSelectAll'),
+    selCount: document.getElementById('rcSelCount'),
+    list: document.getElementById('rcList'),
+    preview: document.getElementById('rcPreview'),
+    previewFrame: document.getElementById('rcPreviewFrame'),
+    previewName: document.getElementById('rcPreviewName'),
+    prev: document.getElementById('rcPrev'),
+    next: document.getElementById('rcNext'),
+    previewClose: document.getElementById('rcPreviewClose'),
+    progress: document.getElementById('rcProgress'),
+    btnPreview: document.getElementById('rcPreviewBtn'),
+    btnPrint: document.getElementById('rcPrintBtn'),
+    btnPdf: document.getElementById('rcPdfBtn')
+  };
+  if (!el.modal || !el.open) return;
+
+  let students = [];
+  let selected = new Set();
+  let previewIndex = 0;
+  let busy = false;
+  let fetchSeq = 0;
+
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function option(value, label) {
+    const o = document.createElement('option');
+    o.value = value;
+    o.textContent = label;
+    return o;
+  }
+
+  function fillSelect(select, items, placeholder) {
+    select.innerHTML = '';
+    select.appendChild(option('', placeholder));
+    items.forEach((it) => select.appendChild(option(it.value, it.label)));
+  }
+
+  function message(kind, text) {
+    el.msgs.innerHTML = text ? '<div class="rc-msg ' + kind + '">' + esc(text) + '</div>' : '';
+  }
+
+  function setProgress(text) {
+    if (text) {
+      el.progress.hidden = false;
+      el.progress.innerHTML = '<span class="rc-spin"></span>' + esc(text);
+    } else {
+      el.progress.hidden = true;
+      el.progress.innerHTML = '';
+    }
+  }
+
+  function setBusy(state) {
+    busy = state;
+    updateButtons();
+  }
+
+  function selectedIds() {
+    return students.filter((s) => selected.has(s.id)).map((s) => s.id);
+  }
+
+  function updateButtons() {
+    const n = selectedIds().length;
+    const ok = n > 0 && !!el.exam.value && !busy;
+    el.btnPreview.disabled = !ok;
+    el.btnPrint.disabled = !ok;
+    el.btnPdf.disabled = !ok;
+    el.selCount.textContent = n + ' of ' + students.length + ' students selected';
+    el.total.textContent = students.length;
+    el.selAll.checked = students.length > 0 && n === students.length;
+  }
+
+  /* ---------------- filter wiring ---------------- */
+
+  function buildFilters() {
+    fillSelect(el.year, (OPTS.years || []).map((y) => ({ value: String(y), label: 'Year ' + y })), 'All Years');
+    fillSelect(el.cls, (OPTS.classes || []).map((c) => ({ value: c, label: c })), 'All Classes');
+    fillSelect(el.term, (OPTS.terms || []).map((t) => ({ value: String(t.id), label: t.name })), 'All Terms');
+    refreshStreams();
+    refreshExams();
+  }
+
+  function refreshStreams() {
+    const cls = el.cls.value;
+    const keep = el.stream.value;
+    const streams = (OPTS.streams || []).filter((s) => {
+      if (!cls) return true;
+      return (s.classes || []).indexOf(cls) !== -1 || (s.classes || []).length === 0;
+    });
+    fillSelect(el.stream, streams.map((s) => ({ value: String(s.id), label: s.name })), 'All Streams');
+    if (keep) el.stream.value = keep;
+  }
+
+  function refreshExams() {
+    const year = el.year.value;
+    const term = el.term.value;
+    const keep = el.exam.value;
+    const exams = (OPTS.exams || []).filter((e) => {
+      if (year && String(e.year) !== String(year)) return false;
+      if (term && String(e.term_id || '') !== String(term)) return false;
+      return true;
+    });
+    fillSelect(el.exam, exams.map((e) => ({
+      value: String(e.id),
+      label: e.name + (e.term_name ? ' — ' + e.term_name : '') + ' ' + e.year
+    })), 'Select Examination');
+    if (keep) el.exam.value = keep;
+    if (!el.exam.value) el.exam.value = '';
+  }
+
+  /* ---------------- student loading ---------------- */
+
+  function queryString(extra) {
+    const p = new URLSearchParams();
+    if (el.cls.value) p.set('class_name', el.cls.value);
+    if (el.stream.value) p.set('stream_id', el.stream.value);
+    if (el.exam.value) p.set('exam_id', el.exam.value);
+    Object.keys(extra || {}).forEach((k) => {
+      if (extra[k] !== '' && extra[k] != null) p.set(k, extra[k]);
+    });
+    return p.toString();
+  }
+
+  function loadStudents() {
+    if (!el.exam.value) {
+      students = [];
+      selected = new Set();
+      el.list.innerHTML = '';
+      el.found.textContent = '0';
+      message('warn', 'No examination available for the selected term.');
+      updateButtons();
+      return;
+    }
+    const seq = ++fetchSeq;
+    el.found.textContent = '…';
+    message('info', 'Loading students…');
+    fetch(URLS.students + '?' + queryString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then((r) => r.json())
+      .then((data) => {
+        if (seq !== fetchSeq) return;
+        if (!data.ok) {
+          students = []; selected = new Set();
+          el.list.innerHTML = '';
+          el.found.textContent = '0';
+          message('err', data.error || 'Could not load students.');
+          updateButtons();
+          return;
+        }
+        students = data.students || [];
+        selected = new Set(students.map((s) => s.id));
+        el.found.textContent = students.length;
+        message(students.length ? '' : 'warn',
+          students.length ? '' : 'No students found for the selected criteria.');
+        renderList();
+        updateButtons();
+      })
+      .catch(() => {
+        if (seq !== fetchSeq) return;
+        message('err', 'Could not load students. Please try again.');
+        updateButtons();
+      });
+  }
+
+  function renderList() {
+    el.list.innerHTML = students.map((s) => {
+      const meta = [s.admission, s.class_name, s.stream].filter(Boolean).join(' · ');
+      return '<label>' +
+        '<input type="checkbox" data-sid="' + s.id + '"' + (selected.has(s.id) ? ' checked' : '') + '>' +
+        '<span><span class="sname">' + esc(s.name) + '</span><br>' +
+        '<span class="smeta">' + esc(meta) + '</span></span>' +
+        (s.has_results ? '' : '<span class="stag">no marks</span>') +
+        '</label>';
+    }).join('');
+    el.list.querySelectorAll('input[data-sid]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        const id = parseInt(cb.getAttribute('data-sid'), 10);
+        if (cb.checked) selected.add(id); else selected.delete(id);
+        updateButtons();
+      });
+    });
+  }
+
+  /* ---------------- URLs ---------------- */
+
+  function bulkQuery(ids) {
+    const p = new URLSearchParams();
+    if (el.cls.value) p.set('class_name', el.cls.value);
+    if (el.stream.value) p.set('stream_id', el.stream.value);
+    p.set('exam_id', el.exam.value);
+    if (ids && ids.length) p.set('student_ids', ids.join(','));
+    return p.toString();
+  }
+
+  /* ---------------- preview ---------------- */
+
+  function showPreview(index) {
+    const ids = selectedIds();
+    if (!ids.length) return;
+    previewIndex = Math.max(0, Math.min(index, ids.length - 1));
+    const student = students.find((s) => s.id === ids[previewIndex]);
+    el.previewName.textContent = 'Previewing ' + (previewIndex + 1) + ' of ' + ids.length +
+      (student ? ' — ' + student.name : '');
+    el.preview.hidden = false;
+    el.previewFrame.src = URLS.print + '?' + bulkQuery([ids[previewIndex]]);
+    el.prev.disabled = previewIndex === 0;
+    el.next.disabled = previewIndex >= ids.length - 1;
+  }
+
+  /* ---------------- print / pdf ---------------- */
+
+  function ensureFrame(id) {
+    let frame = document.getElementById(id);
+    if (!frame) {
+      frame = document.createElement('iframe');
+      frame.id = id;
+      frame.style.position = 'fixed';
+      frame.style.right = '0';
+      frame.style.bottom = '0';
+      frame.style.width = '0';
+      frame.style.height = '0';
+      frame.style.border = '0';
+      frame.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(frame);
+    }
+    return frame;
+  }
+
+  function printAll() {
+    const ids = selectedIds();
+    if (!ids.length || busy) return;
+    const url = URLS.print + '?' + bulkQuery(ids);
+    setBusy(true);
+    setProgress('Preparing ' + ids.length + ' report card' + (ids.length > 1 ? 's' : '') + '…');
+    const frame = ensureFrame('rcPrintFrame');
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      setBusy(false);
+      setProgress('');
+    };
+    frame.onload = function () {
+      setProgress('Preparing print document…');
+      // Give the browser a moment to lay out all pages before the dialog.
+      window.setTimeout(function () {
+        try {
+          frame.contentWindow.focus();
+          frame.contentWindow.print();
+        } catch (err) {
+          window.open(url, '_blank');
+        }
+        window.setTimeout(finish, 400);
+      }, 350);
+    };
+    frame.src = url;
+    // Safety net: never leave the UI stuck if onload is missed.
+    window.setTimeout(finish, 20000);
+  }
+
+  function downloadPdf() {
+    const ids = selectedIds();
+    if (!ids.length || busy) return;
+    setBusy(true);
+    setProgress('Building one PDF with ' + ids.length + ' report card' + (ids.length > 1 ? 's' : '') + '…');
+    const url = URLS.pdf + '?' + bulkQuery(ids);
+    const frame = ensureFrame('rcPdfFrame');
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      setBusy(false);
+      setProgress('');
+    };
+    frame.onload = finish;
+    // Navigate the hidden frame so the attachment downloads without leaving the page.
+    frame.src = url;
+    window.setTimeout(finish, 45000);
+  }
+
+  /* ---------------- open / close ---------------- */
+
+  function openModal() {
+    el.modal.classList.add('open');
+    el.modal.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    if (!el.cls.options.length) buildFilters();
+    loadStudents();
+  }
+
+  function closeModal() {
+    el.modal.classList.remove('open');
+    el.modal.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    el.preview.hidden = true;
+    el.previewFrame.src = 'about:blank';
+  }
+
+  el.open.addEventListener('click', openModal);
+  el.modal.querySelectorAll('[data-rc-close]').forEach((n) => n.addEventListener('click', closeModal));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && el.modal.classList.contains('open')) closeModal();
+  });
+
+  el.year.addEventListener('change', () => { refreshExams(); loadStudents(); });
+  el.term.addEventListener('change', () => { refreshExams(); loadStudents(); });
+  el.cls.addEventListener('change', () => { refreshStreams(); loadStudents(); });
+  el.stream.addEventListener('change', loadStudents);
+  el.exam.addEventListener('change', loadStudents);
+
+  el.selAll.addEventListener('change', () => {
+    selected = el.selAll.checked ? new Set(students.map((s) => s.id)) : new Set();
+    renderList();
+    updateButtons();
+  });
+  document.getElementById('rcSelAllBtn').addEventListener('click', () => {
+    selected = new Set(students.map((s) => s.id));
+    renderList();
+    updateButtons();
+  });
+  document.getElementById('rcSelNoneBtn').addEventListener('click', () => {
+    selected = new Set();
+    renderList();
+    updateButtons();
+  });
+
+  el.btnPreview.addEventListener('click', () => showPreview(0));
+  el.prev.addEventListener('click', () => showPreview(previewIndex - 1));
+  el.next.addEventListener('click', () => showPreview(previewIndex + 1));
+  el.previewClose.addEventListener('click', () => {
+    el.preview.hidden = true;
+    el.previewFrame.src = 'about:blank';
+  });
+  el.btnPrint.addEventListener('click', printAll);
+  el.btnPdf.addEventListener('click', downloadPdf);
+
+  buildFilters();
+})();
+</script>
