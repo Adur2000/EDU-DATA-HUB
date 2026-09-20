@@ -24,10 +24,12 @@ from django.db.models import Sum, Count, Q, Avg
 from results.decorators import subscription_required
 from results.models import School, Student, AcademicYear
 
+from . import tracking
 from .models import (
     Vehicle, Driver, TransportRoute, RouteStop,
     StudentBusAssignment, BoardingRecord,
     MaintenanceRecord, FuelRecord, SafetyChecklist,
+    TripSession, VehicleLocation,
     IncidentReport, VehicleLocation, TransportAnnouncement,
 )
 
@@ -119,6 +121,10 @@ def dashboard(request):
         "incidents": incidents[:30],
         "announcements": announcements,
         "locations": locations,
+        # Intelligent tracking: recent geofence activity for the live feed table
+        "geofence_events": (
+            tracking.recent_geofence_events(school, limit=10) if school else []
+        ),
         # Live map provider: Google Maps when a key is configured,
         # Leaflet/OpenStreetMap fallback otherwise (see dashboard template)
         "google_maps_api_key": os.environ.get("GOOGLE_MAPS_API_KEY", ""),
@@ -683,28 +689,53 @@ def announcement_add(request):
 @csrf_exempt
 def api_update_location(request):
     """
-    POST endpoint for GPS devices / driver app to update vehicle location.
-    Payload: { "vehicle_id": 1, "lat": -1.286389, "lng": 36.817223,
-               "speed": 45.5, "heading": 270.0, "token": "..." }
+    POST endpoint for GPS devices / driver PWA to update vehicle location.
+
+    Accepts both the original compact payload and the spec payload:
+      {"vehicle_id": 1, "lat": -1.286389, "lng": 36.817223,
+       "speed": 45.5, "heading": 270.0}
+      {"vehicle_id": 1, "latitude": -1.2921, "longitude": 36.8219,
+       "speed_kmh": 45.2, "heading": 180.5,
+       "timestamp": "2026-09-20T10:00:00Z"}
+
+    Every ping appends to VehiclePosition, refreshes the upserted
+    VehicleLocation, keeps/starts the active TripSession, and runs the
+    geofence engine (which may queue parent SMS alerts).
     """
     if request.method != "POST":
         return JsonResponse({"error": "POST only"}, status=405)
     try:
         data = json.loads(request.body)
-        vehicle = Vehicle.objects.get(pk=data["vehicle_id"])
-        VehicleLocation.objects.update_or_create(
-            vehicle=vehicle,
-            defaults={
-                "latitude": Decimal(str(data.get("lat", 0))),
-                "longitude": Decimal(str(data.get("lng", 0))),
-                "speed_kmh": Decimal(str(data.get("speed", 0))),
-                "heading": Decimal(str(data.get("heading", 0))),
-                "is_active": True,
-                "timestamp": timezone.now(),
-            },
+        vehicle = Vehicle.objects.select_related("assigned_route").get(
+            pk=data["vehicle_id"]
         )
-        return JsonResponse({"ok": True})
-    except Exception as e:
+        lat = data.get("latitude", data.get("lat"))
+        lng = data.get("longitude", data.get("lng"))
+        if lat is None or lng is None:
+            return JsonResponse({"error": "latitude/longitude required"}, status=400)
+        speed = data.get("speed_kmh", data.get("speed"))
+        heading = data.get("heading")
+
+        result = tracking.process_location(
+            vehicle,
+            lat=float(lat),
+            lng=float(lng),
+            speed_kmh=float(speed) if speed is not None else None,
+            heading=float(heading) if heading is not None else None,
+        )
+        return JsonResponse({
+            "ok": True,
+            "vehicle_id": vehicle.id,
+            "trip_id": result["trip"].id if result["trip"] else None,
+            "trip_type": result["trip"].trip_type if result["trip"] else None,
+            "geofence_events": [
+                {"stop": e.route_stop.stop_name, "type": e.event_type}
+                for e in result["events"]
+            ],
+        })
+    except Vehicle.DoesNotExist:
+        return JsonResponse({"error": "Unknown vehicle_id"}, status=404)
+    except (KeyError, ValueError, json.JSONDecodeError) as e:
         return JsonResponse({"error": str(e)}, status=400)
 
 
@@ -734,3 +765,125 @@ def api_vehicle_locations(request):
             "timestamp": loc.timestamp.strftime("%H:%M:%S"),
         })
     return JsonResponse({"vehicles": data})
+
+
+@login_required
+def api_tracking_feed(request):
+    """Everything the intelligent live map needs in one poll: vehicles
+    (same fields as api_vehicle_locations plus trip/route/stop ETAs),
+    route polylines, stop geofences and recent geofence activity."""
+    school = get_school(request)
+    locations = (
+        VehicleLocation.objects.filter(vehicle__school=school, is_active=True)
+        if school
+        else VehicleLocation.objects.filter(is_active=True)
+    ).select_related("vehicle", "vehicle__assigned_route")
+
+    vehicles, route_ids = [], set()
+    for loc in locations:
+        v = loc.vehicle
+        trip = (
+            TripSession.objects.filter(vehicle=v, is_active=True)
+            .select_related("route", "driver")
+            .first()
+        )
+        route = trip.route if trip else v.assigned_route
+        if route:
+            route_ids.add(route.id)
+        vehicles.append({
+            "id": v.id,
+            "reg": v.registration_number,
+            "make": v.make,
+            "model": v.model,
+            "status": v.status,
+            "lat": float(loc.latitude),
+            "lng": float(loc.longitude),
+            "speed": float(loc.speed_kmh),
+            "heading": float(loc.heading),
+            "timestamp": loc.timestamp.strftime("%H:%M:%S"),
+            "trip": (
+                {
+                    "id": trip.id,
+                    "type": trip.trip_type,
+                    "started": trip.started_at.strftime("%H:%M"),
+                    "driver": trip.driver.name if trip.driver else None,
+                }
+                if trip
+                else None
+            ),
+            "route": {"id": route.id, "name": route.route_name} if route else None,
+            "stops": tracking.stop_eta_list(v),
+        })
+
+    routes = []
+    for route in TransportRoute.objects.filter(id__in=route_ids).prefetch_related("stops"):
+        route_stops = []
+        for stop in route.stops.all():
+            route_stops.append({
+                "id": stop.id,
+                "name": stop.stop_name,
+                "order": stop.stop_order,
+                "lat": float(stop.latitude) if stop.latitude is not None else None,
+                "lng": float(stop.longitude) if stop.longitude is not None else None,
+                "pickup": (
+                    stop.morning_pickup.strftime("%H:%M") if stop.morning_pickup else None
+                ),
+                "dropoff": (
+                    stop.evening_dropoff.strftime("%H:%M") if stop.evening_dropoff else None
+                ),
+            })
+        routes.append({
+            "id": route.id,
+            "name": route.route_name,
+            "start": route.start_location,
+            "end": route.end_location,
+            "stops": route_stops,
+        })
+
+    events = []
+    if school:
+        for ev in tracking.recent_geofence_events(school):
+            events.append({
+                "vehicle": ev.vehicle.registration_number,
+                "stop": ev.route_stop.stop_name,
+                "route": ev.route_stop.route.route_name,
+                "type": ev.event_type,
+                "at": ev.timestamp.strftime("%H:%M:%S"),
+                "notified": ev.notified,
+            })
+
+    return JsonResponse({
+        "vehicles": vehicles,
+        "routes": routes,
+        "geofence_radius_m": tracking.GEOFENCE_RADIUS_M,
+        "events": events,
+        "server_time": timezone.now().strftime("%H:%M:%S"),
+    })
+
+
+@login_required
+@require_POST
+def api_trip_start(request, pk):
+    """Manually start a trip for a vehicle (driver PWA / dashboard)."""
+    vehicle = get_object_or_404(Vehicle, pk=pk)
+    school = get_school(request)
+    if school and vehicle.school_id != school.id:
+        return JsonResponse({"error": "Not your vehicle"}, status=403)
+    trip = tracking.get_or_start_trip(vehicle)
+    return JsonResponse({"ok": True, "trip_id": trip.id, "trip_type": trip.trip_type})
+
+
+@login_required
+@require_POST
+def api_trip_end(request, pk):
+    """Close the vehicle's active trip."""
+    vehicle = get_object_or_404(Vehicle, pk=pk)
+    school = get_school(request)
+    if school and vehicle.school_id != school.id:
+        return JsonResponse({"error": "Not your vehicle"}, status=403)
+    trip = tracking.end_trip(vehicle)
+    return JsonResponse({
+        "ok": True,
+        "ended": trip is not None,
+        "ended_at": trip.ended_at.isoformat() if trip else None,
+    })

@@ -496,3 +496,147 @@ class TransportAnnouncement(models.Model):
 
     def __str__(self):
         return self.title
+
+
+# ─── INTELLIGENT LIVE TRACKING ───────────────────────────────────────────────
+
+class VehiclePosition(models.Model):
+    """Append-only GPS ping history (VehicleLocation keeps only the latest)."""
+
+    vehicle = models.ForeignKey(
+        Vehicle, on_delete=models.CASCADE, related_name="positions"
+    )
+    latitude = models.DecimalField(max_digits=10, decimal_places=7)
+    longitude = models.DecimalField(max_digits=10, decimal_places=7)
+    speed_kmh = models.DecimalField(
+        max_digits=6, decimal_places=2, null=True, blank=True
+    )
+    heading = models.DecimalField(
+        max_digits=5, decimal_places=1, null=True, blank=True,
+        help_text="Direction of travel in degrees (0-360)",
+    )
+    timestamp = models.DateTimeField(auto_now_add=True, db_index=True)
+    route = models.ForeignKey(
+        TransportRoute, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="positions",
+        help_text="Route the vehicle was running when this ping arrived",
+    )
+    is_active_trip = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["-timestamp"]
+        indexes = [
+            models.Index(fields=["vehicle", "-timestamp"]),
+        ]
+
+    def __str__(self):
+        return f"{self.vehicle} @ {self.latitude},{self.longitude}"
+
+
+class GeofenceEvent(models.Model):
+    """Every entry/exit of a vehicle into/out of a route stop's geofence."""
+
+    EVENT_CHOICES = [
+        ("entered", "Entered geofence"),
+        ("exited", "Exited geofence"),
+    ]
+
+    vehicle = models.ForeignKey(
+        Vehicle, on_delete=models.CASCADE, related_name="geofence_events"
+    )
+    route_stop = models.ForeignKey(
+        RouteStop, on_delete=models.CASCADE, related_name="geofence_events"
+    )
+    event_type = models.CharField(max_length=10, choices=EVENT_CHOICES)
+    timestamp = models.DateTimeField(auto_now_add=True, db_index=True)
+    notified = models.BooleanField(
+        default=False,
+        help_text="Whether parents/staff were alerted for this event",
+    )
+
+    class Meta:
+        ordering = ["-timestamp"]
+        indexes = [
+            models.Index(fields=["vehicle", "route_stop", "-timestamp"]),
+        ]
+
+    def __str__(self):
+        return f"{self.vehicle} {self.event_type} {self.route_stop}"
+
+
+class TripSession(models.Model):
+    """One school run (morning pickup or evening drop-off) for a vehicle."""
+
+    TRIP_CHOICES = [
+        ("morning", "Morning run"),
+        ("evening", "Evening run"),
+    ]
+
+    vehicle = models.ForeignKey(
+        Vehicle, on_delete=models.CASCADE, related_name="trip_sessions"
+    )
+    route = models.ForeignKey(
+        TransportRoute, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="trip_sessions",
+    )
+    trip_type = models.CharField(max_length=10, choices=TRIP_CHOICES)
+    started_at = models.DateTimeField(default=timezone.now)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    driver = models.ForeignKey(
+        Driver, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="trip_sessions",
+    )
+
+    class Meta:
+        ordering = ["-started_at"]
+
+    def __str__(self):
+        return f"{self.vehicle} {self.get_trip_type_display()} @ {self.started_at:%Y-%m-%d %H:%M}"
+
+
+class NotificationLog(models.Model):
+    """Audit trail of every tracking alert sent to parents/staff."""
+
+    EVENT_CHOICES = [
+        ("bus_approaching", "Bus approaching stop"),
+        ("bus_arrived", "Bus arrived at stop"),
+        ("student_boarded", "Student boarded"),
+        ("student_alighted", "Student alighted"),
+        ("trip_started", "Trip started"),
+        ("trip_ended", "Trip ended"),
+    ]
+    CHANNEL_CHOICES = [
+        ("sms", "SMS"),
+        ("email", "Email"),
+        ("in_app", "In-app"),
+    ]
+    STATUS_CHOICES = [
+        ("sent", "Sent"),
+        ("failed", "Failed"),
+        ("pending", "Pending"),
+    ]
+
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="transport_notifications",
+    )
+    student = models.ForeignKey(
+        "results.Student", on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="transport_notifications",
+    )
+    event_type = models.CharField(max_length=20, choices=EVENT_CHOICES)
+    message = models.TextField()
+    channel = models.CharField(max_length=10, choices=CHANNEL_CHOICES)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending")
+    timestamp = models.DateTimeField(auto_now_add=True, db_index=True)
+    related_geofence_event = models.ForeignKey(
+        GeofenceEvent, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="notification_logs",
+    )
+
+    class Meta:
+        ordering = ["-timestamp"]
+
+    def __str__(self):
+        return f"{self.get_event_type_display()} → {self.channel}/{self.status}"

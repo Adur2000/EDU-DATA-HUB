@@ -54,4 +54,7 @@ urlpatterns = [
     # GPS / live tracking API
     path("api/location/update/", views.api_update_location, name="api_update_location"),
     path("api/locations/", views.api_vehicle_locations, name="api_locations"),
+    path("api/tracking-feed/", views.api_tracking_feed, name="api_tracking_feed"),
+    path("api/vehicles/<int:pk>/trip/start/", views.api_trip_start, name="api_trip_start"),
+    path("api/vehicles/<int:pk>/trip/end/", views.api_trip_end, name="api_trip_end"),
 ]
