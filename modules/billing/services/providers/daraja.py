@@ -39,9 +39,11 @@ class DarajaAdapter(PaymentProviderInterface):
         school = self.config.get("school")
         school_settings = get_school_settings(school) if school else None
 
+        amount_decimal = self.to_decimal(amount)
+
         class _Shim:
             """Attributes the existing Daraja provider reads off a transaction."""
-            amount = self.to_decimal(amount)
+            amount = amount_decimal
             parent_phone = msisdn
             currency = "KES"
             student = None
@@ -53,12 +55,11 @@ class DarajaAdapter(PaymentProviderInterface):
             # school row is not attached to this provider config (CT-initiated
             # pushes). Uses the platform shortcode as the collection account.
             from types import SimpleNamespace
-            env = getattr(platform, "environment", "sandbox")
-            shortcode = self.config.get("shortcode") or platform.consumer_key[:0] or ""
+            shortcode = self.config.get("shortcode") or self.config.get("paybill", "")
             school_settings = SimpleNamespace(
                 is_active=True, payments_enabled=True, till_number="",
-                paybill_number=shortcode or self.config.get("paybill", ""),
-                effective_short_code=shortcode or self.config.get("paybill", ""),
+                paybill_number=shortcode,
+                effective_short_code=shortcode,
                 default_payment_description=f"Subscription {invoice_ref}",
                 account_reference_for=lambda student: invoice_ref,
             )
