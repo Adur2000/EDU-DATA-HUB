@@ -60,6 +60,7 @@
         </div>
         <div class="ct-tools">
             <span class="ct-live">LIVE</span>
+            {% include "partials/back_button.html" with theme="dark" fallback="/ceo-dashboard/" %}
             <a class="ct-btn ghost" href="{% url 'ceo_dashboard' %}">← Control Tower</a>
         </div>
     </div>

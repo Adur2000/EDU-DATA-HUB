@@ -44,8 +44,19 @@
   .modal-overlay.open{display:flex;}
   .modal-box{background:#101a30;border:1px solid #2b3a5c;border-radius:14px;padding:22px;width:100%;max-width:560px;max-height:90vh;overflow:auto;}
   .modal-title{font-size:16px;font-weight:800;color:#fff;margin-bottom:14px;}
-  .ct-kpi{padding:14px;}
+  .ct-kpi{padding:11px;}
   .plan-compare{font-size:12px;}
+  /* Help Reachout Settings — compact three-column directory */
+  .hx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;}
+  .hx-card{background:linear-gradient(180deg,#15223c,#101a30);border:1px solid #1e2a44;border-radius:12px;padding:13px;}
+  .hx-card h4{margin:0 0 10px;font-size:12.5px;font-weight:700;color:#fff;letter-spacing:.2px;}
+  .hx-field{margin-bottom:9px;}
+  .hx-field label{display:block;font-size:10px;font-weight:700;color:#8ea0bd;text-transform:uppercase;letter-spacing:.7px;margin-bottom:4px;}
+  .hx-in{display:flex;align-items:center;gap:8px;background:#0f172a;border:1px solid #243355;border-radius:9px;padding:0 10px;transition:border-color .15s;}
+  .hx-in:focus-within{border-color:#6366f1;}
+  .hx-in .hx-ic{font-size:13px;opacity:.85;}
+  .hx-in input{flex:1;background:transparent;border:0;outline:none;color:#e2e8f0;font:inherit;font-size:12.5px;padding:8px 0;min-width:0;}
+  .hx-in input::placeholder{color:#5a6b8c;}
   @media(max-width:640px){.mod-grid{grid-template-columns:repeat(2,1fr);} .ct-tbl-wrap{overflow-x:auto;}}
 </style>
 </head>
@@ -103,6 +114,7 @@
         </div>
         <div class="ct-tools">
             <span class="ct-live">LIVE</span>
+            {% include "partials/back_button.html" with theme="dark" fallback="/settings/" %}
             <a class="ct-btn gold" href="{% url 'ceo_dashboard' %}">← Control Tower</a>
         </div>
     </div>
@@ -300,6 +312,82 @@
                 </div>
             </div>
             <button type="submit" class="ct-btn gold" style="margin-top:14px;">💾 Save Global Settings</button>
+        </form>
+
+        <!-- ── Sub-section: Help Reachout Settings ──
+             One directory for the whole platform. It feeds the school-side
+             "Help & Documentation" page, so schools always see the current
+             channels without anyone editing code. -->
+        <form method="post" action="{% url 'save_help_reachout' %}" id="helpReachoutForm">
+            {% csrf_token %}
+            <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:22px 0 10px;border-top:1px solid var(--ct-border);padding-top:16px;">
+                <div>
+                    <h3 style="margin:0;color:#fff;font-size:15px;">🆘 Help Reachout Settings</h3>
+                    <p class="p-sub" style="margin:2px 0 0;">Shown to every school on <b>Help &amp; Documentation</b> — leave a field blank to hide that card.</p>
+                </div>
+                <span style="font-size:11px;color:var(--ct-muted);">{% if help_contact.updated_at %}Updated {{ help_contact.updated_at|date:"d M Y, H:i" }}{% else %}Not configured yet{% endif %}</span>
+            </div>
+
+            <div class="hx-grid">
+                <!-- Company Info -->
+                <div class="hx-card">
+                    <h4>🏢 Company Info</h4>
+                    <div class="hx-field"><label>Company Name</label>
+                        <div class="hx-in"><span class="hx-ic">🏢</span><input name="company_name" value="{{ help_contact.company_name|default:'' }}" placeholder="EdudataHub Ltd"></div>
+                    </div>
+                    <div class="hx-field"><label>Physical Address</label>
+                        <div class="hx-in"><span class="hx-ic">📍</span><input name="physical_address" value="{{ help_contact.physical_address|default:'' }}" placeholder="Westlands, Nairobi"></div>
+                    </div>
+                    <div class="hx-field"><label>Website</label>
+                        <div class="hx-in"><span class="hx-ic">🌐</span><input type="url" name="website_url" value="{{ help_contact.website_url|default:'' }}" placeholder="https://edudatahub.com"></div>
+                    </div>
+                </div>
+
+                <!-- Contact Channels -->
+                <div class="hx-card">
+                    <h4>📞 Contact Channels</h4>
+                    <div class="hx-field"><label>Company Email</label>
+                        <div class="hx-in"><span class="hx-ic">✉️</span><input type="email" name="company_email" value="{{ help_contact.company_email|default:'' }}" placeholder="hello@edudatahub.com"></div>
+                    </div>
+                    <div class="hx-field"><label>Support Email</label>
+                        <div class="hx-in"><span class="hx-ic">🛟</span><input type="email" name="support_email" value="{{ help_contact.support_email|default:'' }}" placeholder="support@edudatahub.com"></div>
+                    </div>
+                    <div class="hx-field"><label>Emergency Email</label>
+                        <div class="hx-in"><span class="hx-ic">🚨</span><input type="email" name="emergency_email" value="{{ help_contact.emergency_email|default:'' }}" placeholder="urgent@edudatahub.com"></div>
+                    </div>
+                    <div class="hx-field"><label>Phone Number</label>
+                        <div class="hx-in"><span class="hx-ic">📱</span><input name="phone_number" value="{{ help_contact.phone_number|default:'' }}" placeholder="+254 700 000 000"></div>
+                    </div>
+                    <div class="hx-field"><label>WhatsApp Number</label>
+                        <div class="hx-in"><span class="hx-ic">💬</span><input name="whatsapp_number" value="{{ help_contact.whatsapp_number|default:'' }}" placeholder="+254700000000"></div>
+                    </div>
+                    <div class="hx-field"><label>Support Hours</label>
+                        <div class="hx-in"><span class="hx-ic">🕘</span><input name="support_hours" value="{{ help_contact.support_hours|default:'' }}" placeholder="Mon–Fri, 8 AM – 6 PM EAT"></div>
+                    </div>
+                </div>
+
+                <!-- Social Media -->
+                <div class="hx-card">
+                    <h4>🌐 Social Media</h4>
+                    <div class="hx-field"><label>Facebook</label>
+                        <div class="hx-in"><span class="hx-ic">📘</span><input type="url" name="facebook_url" value="{{ help_contact.facebook_url|default:'' }}" placeholder="https://facebook.com/edudatahub"></div>
+                    </div>
+                    <div class="hx-field"><label>Twitter / X</label>
+                        <div class="hx-in"><span class="hx-ic">🐦</span><input type="url" name="twitter_url" value="{{ help_contact.twitter_url|default:'' }}" placeholder="https://twitter.com/edudatahub"></div>
+                    </div>
+                    <div class="hx-field"><label>Instagram</label>
+                        <div class="hx-in"><span class="hx-ic">📸</span><input type="url" name="instagram_url" value="{{ help_contact.instagram_url|default:'' }}" placeholder="https://instagram.com/edudatahub"></div>
+                    </div>
+                    <div class="hx-field"><label>LinkedIn</label>
+                        <div class="hx-in"><span class="hx-ic">💼</span><input type="url" name="linkedin_url" value="{{ help_contact.linkedin_url|default:'' }}" placeholder="https://linkedin.com/company/edudatahub"></div>
+                    </div>
+                    <div class="hx-field"><label>YouTube</label>
+                        <div class="hx-in"><span class="hx-ic">▶️</span><input type="url" name="youtube_url" value="{{ help_contact.youtube_url|default:'' }}" placeholder="https://youtube.com/@edudatahub"></div>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="ct-btn gold" style="margin-top:14px;">💾 Save Help Reachout Settings</button>
         </form>
     </div>
 

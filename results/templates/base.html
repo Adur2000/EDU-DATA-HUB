@@ -257,6 +257,8 @@
                 <a href="{% url 'school_admin_dashboard' %}" class="home-btn">
                     🏠 Home
                 </a>
+                {# ← Back next to Home on every page except the dashboards and login #}
+                {% include "partials/back_button.html" with fallback="/dashboard/" %}
             {% endif %}
         {% endwith %}
         {% if user.role == "parent" %}

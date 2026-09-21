@@ -1,0 +1,30 @@
+{% spaceless %}
+{% comment %}
+  Shared "← Back" control.
+
+  Self-contained on purpose (style + handler travel with the markup) so any
+  page — base-shell pages, standalone module pages and Control Tower pages —
+  can drop it into its header with a single include and no extra JS/CSS file.
+
+  Parameters:
+    fallback  URL used when there is no history entry to go back to.
+    home_url  optional; when given, a 🏠 Home link is rendered beside Back.
+    theme     "dark" for the Control Tower theme, "light" (default) otherwise.
+{% endcomment %}
+<style>
+.edu-back-bar{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.edu-back,.edu-home{display:inline-flex;align-items:center;gap:6px;border-radius:999px;
+  padding:6px 14px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;
+  text-decoration:none;line-height:1.2;transition:background .15s,border-color .15s,color .15s}
+.edu-back.on-light,.edu-home.on-light{border:1px solid #cbd7e6;background:#fff;color:#1d4ed8}
+.edu-back.on-light:hover,.edu-home.on-light:hover{background:#eff5ff;border-color:#93b4e6}
+.edu-back.on-dark,.edu-home.on-dark{border:1px solid #243355;background:rgba(99,102,241,.12);color:#c7d6f0}
+.edu-back.on-dark:hover,.edu-home.on-dark:hover{background:rgba(99,102,241,.24);border-color:#6366f1;color:#fff}
+</style>
+<span class="edu-back-bar">
+  <button type="button" class="edu-back {% if theme == 'dark' %}on-dark{% else %}on-light{% endif %}"
+          title="Go back to the previous page"
+          onclick="(function(f){if(window.history.length>1&&document.referrer){window.history.back();}else{window.location.assign(f||'/');}})('{{ fallback|default:''|escapejs }}')">← Back</button>
+  {% if home_url %}<a class="edu-home {% if theme == 'dark' %}on-dark{% else %}on-light{% endif %}" href="{{ home_url }}">🏠 Home</a>{% endif %}
+</span>
+{% endspaceless %}

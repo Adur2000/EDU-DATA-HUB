@@ -104,6 +104,7 @@
         <p class="sub">Per-school messaging activity across SMS, Email and In-App chat</p>
         <div class="ct-tools">
             <span class="ct-live">LIVE</span>
+            {% include "partials/back_button.html" with theme="dark" fallback="/modules/communication/report/" %}
             <div class="cr-actions">
                 <a class="cr-btn cr-btn-green" href="{% url 'module_communication:communication_report_export' 'csv' %}?{{ export_qs }}">⬇ CSV</a>
                 <a class="cr-btn cr-btn-red" href="{% url 'module_communication:communication_report_export' 'pdf' %}?{{ export_qs }}">⬇ PDF</a>

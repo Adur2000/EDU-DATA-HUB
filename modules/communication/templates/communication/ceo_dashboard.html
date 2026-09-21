@@ -137,6 +137,7 @@
         <p class="sub">Every message from every school — reply directly from the Control Tower</p>
         <div class="ct-tools">
             <span class="ct-live">LIVE</span>
+            {% include "partials/back_button.html" with theme="dark" fallback="/modules/communication/ceo/" %}
             <form method="GET" class="ct-search">
                 <select name="school_id" class="ct-select" onchange="this.form.submit()">
                     <option value="">All schools</option>

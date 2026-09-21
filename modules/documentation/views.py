@@ -23,6 +23,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
+from results.help_reachout import get_help_reachout
 from results.models import AuditLog, School, User
 
 from .models import (
@@ -366,18 +367,69 @@ def invalidate_doc_cache():
         cache.delete(_cache_key(key))
 
 
+def _reachout_cards(contact):
+    """Turn the Control Tower's contact directory into renderable cards.
+
+    Only configured channels are returned, and each one carries the right
+    destination (mailto:, tel:, wa.me, or an external link), so the template
+    stays free of contact-link logic.
+    """
+    def digits(value):
+        return "".join(ch for ch in (value or "") if ch.isdigit())
+
+    cards = [
+        ("Company Email", contact.company_email, "✉️",
+         "mailto:" + contact.company_email if contact.company_email else ""),
+        ("Support Email", contact.support_email, "🛟",
+         "mailto:" + contact.support_email if contact.support_email else ""),
+        ("Emergency Email", contact.emergency_email, "🚨",
+         "mailto:" + contact.emergency_email if contact.emergency_email else ""),
+        ("Phone Number", contact.phone_number, "📱",
+         "tel:" + digits(contact.phone_number) if contact.phone_number else ""),
+        ("WhatsApp", contact.whatsapp_number, "💬", contact.whatsapp_link),
+        ("Website", contact.website_url, "🌐", contact.website_url),
+        ("Facebook", contact.facebook_url, "📘", contact.facebook_url),
+        ("Twitter / X", contact.twitter_url, "🐦", contact.twitter_url),
+        ("Instagram", contact.instagram_url, "📸", contact.instagram_url),
+        ("LinkedIn", contact.linkedin_url, "💼", contact.linkedin_url),
+        ("YouTube", contact.youtube_url, "▶️", contact.youtube_url),
+    ]
+    out = [
+        {"label": label, "value": value, "icon": icon, "href": href, "external": True}
+        for label, value, icon, href in cards if value
+    ]
+    if contact.support_hours:
+        out.append({"label": "Support Hours", "value": contact.support_hours,
+                    "icon": "🕘", "href": "", "external": False})
+    if contact.physical_address:
+        out.append({"label": "Physical Address", "value": contact.physical_address,
+                    "icon": "📍", "href": "", "external": False})
+    return out
+
+
 @login_required
 def help_home(request):
+    """Help & Documentation — two in-page tabs sharing one URL.
+
+    Tab 1 (Help) renders the Control Tower's contact directory; tab 2
+    (Documentation) renders the published article library exactly as before.
+    Both live on this page so a school admin never has to hunt for a phone
+    number in a different section.
+    """
     if _is_control(request.user):
         messages.info(request, "You are viewing the school-side help centre.")
     module_cards = []
+    published = published_by_module()
     for key, label in MODULE_CHOICES:
-        articles = [a for a in published_by_module() if a.module == key]
-        if articles:
-            module_cards.append({"key": key, "label": label, "count": len(articles)})
+        count = len([a for a in published if a.module == key])
+        if count:
+            module_cards.append({"key": key, "label": label, "count": count})
+    contact = get_help_reachout()
     return render(request, "documentation/help_home.html", {
         "module_cards": module_cards,
-        "total": len(published_by_module()),
+        "total": len(published),
+        "contact": contact,
+        "contact_cards": _reachout_cards(contact),
     })
 
 

@@ -1212,45 +1212,12 @@ function openAcademicReportExport() {
             </div>
             {% endif %}
         </div>
-<!-- Analytics filters: gated by the CEO's analytics module. Report Card
-     Generation (class/student/exam pickers) now lives in the Academic Hub's
-     "Report Cards" tab; these selects drive this page's own charts. -->
+<!-- Analytics filters: gated by the CEO's analytics module.
+     The class/subject/report-card filter strip that used to sit below the
+     KPIs was removed: report cards are generated in the Academic Hub's
+     "Report Cards" tab, and these selects never received data from the
+     view, so they only cluttered the page. -->
 {% if sidebar_perms.analytics %}
-<!-- Filters -->
-<div class="filters">
-  <form method="get">
-    <!-- Analytics by Class -->
-    <select name="analytics_class_id" onchange="this.form.submit()">
-      <option value="">Analytics by Class</option>
-      {% for c in classes %}
-        <option value="{{ c.id }}"
-          {% if request.GET.analytics_class_id|stringformat:"s" == c.id|stringformat:"s" %}
-            selected
-          {% endif %}>
-          {{ c.name }}
-        </option>
-      {% endfor %}
-    </select>
-
-    <!-- Analytics by Subject -->
-    <select name="analytics_subject_id" onchange="this.form.submit()">
-      <option value="">Analytics by Subject</option>
-      {% for subj in subjects %}
-        <option value="{{ subj.id }}"
-          {% if request.GET.analytics_subject_id|stringformat:"s" == subj.id|stringformat:"s" %}
-            selected
-          {% endif %}>
-          {{ subj.name }}
-        </option>
-      {% endfor %}
-    </select>
-  </form>
-
-  <!-- Report cards moved to the Academic Hub -->
-  <a href="{% url 'academic_hub' %}?tab=reportcards" class="export-btn">📄 Report Cards</a>
-</div>
-
-
 
         <!-- Charts -->
         <div class="charts">

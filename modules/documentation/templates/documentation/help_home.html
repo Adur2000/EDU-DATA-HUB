@@ -8,47 +8,137 @@
   <style>
     :root{--navy:#0f2749;--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,Arial,sans-serif}a{color:inherit}
-    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--violet));color:#fff;padding:26px 5vw 60px;text-align:center}
-    .top h1{margin:0 0 6px;font-size:clamp(26px,4vw,40px)}.top p{margin:0;color:#dbeafe}
-    .searchbar{max-width:640px;margin:-30px auto 0;padding:0 16px}
-    .searchbar form{display:flex;box-shadow:0 10px 30px #16345a22;border-radius:12px;overflow:hidden}
+    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--violet));color:#fff;padding:22px 5vw 58px;text-align:center;position:relative}
+    .top h1{margin:0 0 6px;font-size:clamp(24px,4vw,38px)}.top p{margin:0;color:#dbeafe}
+    .back-bar{position:absolute;top:14px;left:16px;display:flex;gap:8px}
+    .back-btn{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.34);color:#fff;border-radius:999px;padding:7px 15px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;transition:background .15s}
+    .back-btn:hover{background:rgba(255,255,255,.26)}
+    .searchbar{max-width:640px;margin:-30px auto 0;padding:0 16px;position:relative;z-index:2}
+    .searchbar form{display:flex;box-shadow:0 10px 30px #16345a22;border-radius:12px;overflow:hidden;background:#fff}
     .searchbar input{flex:1;border:0;padding:15px 16px;font:inherit;outline:none}
     .searchbar button{border:0;padding:0 24px;background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;font-weight:700;cursor:pointer}
-    .wrap{max-width:1100px;margin:auto;padding:26px 20px 70px}
+    .wrap{max-width:1100px;margin:auto;padding:22px 20px 70px}
+    /* ── Tabs ── */
+    .tabs{display:flex;gap:8px;justify-content:center;margin:22px auto 20px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px;width:max-content;box-shadow:0 6px 18px #16345a10}
+    .tab{border:0;background:transparent;border-radius:999px;padding:9px 26px;font:inherit;font-size:14px;font-weight:700;color:var(--muted);cursor:pointer;transition:.15s}
+    .tab:hover{color:var(--ink)}
+    .tab.active{background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;box-shadow:0 6px 16px #2563eb44}
+    .pane{display:none}.pane.active{display:block}
+    /* ── Contact cards ── */
     .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:14px}
-    .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;text-decoration:none;box-shadow:0 5px 18px #16345a0c;transition:transform .12s, box-shadow .12s;display:block}
+    .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;text-decoration:none;box-shadow:0 5px 18px #16345a0c;transition:transform .12s, box-shadow .12s, border-color .12s;display:block}
     .card:hover{transform:translateY(-2px);box-shadow:0 10px 26px #16345a18}
+    .card.contact{border-color:#dbe4f0;padding:16px}
+    a.card.contact:hover{border-color:var(--blue)}
     .card .ic{font-size:26px}
     .card b{display:block;margin-top:6px}
     .card span{color:var(--muted);font-size:13px}
+    .card.contact .lbl{font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#8496ad;margin-top:8px}
+    .card.contact .val{margin-top:2px;font-size:14px;font-weight:600;color:#16345a;word-break:break-word}
+    .card.contact.static{cursor:default}
+    .hint{background:#fff;border:1px dashed var(--line);border-radius:12px;padding:16px 18px;color:var(--muted);font-size:14px;margin-bottom:16px}
     .empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:12px;background:#fff}
   </style>
 </head>
 <body>
 <header class="top">
+  <div class="back-bar">
+    <button type="button" class="back-btn" onclick="eduGoBack('{% url 'school_admin_dashboard' %}')">← Back</button>
+    <a class="back-btn" href="{% url 'school_admin_dashboard' %}">🏠 Home</a>
+  </div>
   <h1>👋 How can we help?</h1>
-  <p>Guides for every module of {{ request.user.school.name|default:"your school" }}'s EduData Hub. {{ total }} published article{{ total|pluralize }}.</p>
+  <p>Support channels and guides for {{ request.user.school.name|default:"your school" }}'s EduData Hub.</p>
 </header>
-<div class="searchbar">
+
+<div class="searchbar" id="docSearch">
   <form method="get" action="{% url 'module_documentation:help_search' %}">
     <input type="search" name="q" placeholder='Search guides — "attendance", "upload marks", "pay fees"…'>
     <button>Search</button>
   </form>
 </div>
+
 <main class="wrap">
-  {% if module_cards %}
-    <div class="grid">
-      {% for card in module_cards %}
-        <a class="card" href="{% url 'module_documentation:help_module' card.key %}">
-          <div class="ic">{% if card.key == 'students' %}🎒{% elif card.key == 'attendance' %}📋{% elif card.key == 'academics' %}📚{% elif card.key == 'grading' %}🎯{% elif card.key == 'curriculum' %}🧠{% elif card.key == 'finance' %}💰{% elif card.key == 'payroll' %}💼{% elif card.key == 'communication' %}💬{% elif card.key == 'accommodation' %}🛏{% elif card.key == 'discipline' %}⚖️{% elif card.key == 'library' %}📖{% elif card.key == 'health' %}🏥{% elif card.key == 'transport' %}🚌{% elif card.key == 'alumni' %}🎓{% elif card.key == 'sports' %}⚽{% elif card.key == 'boardroom' %}🎥{% elif card.key == 'erp' %}🏭{% elif card.key == 'payments' %}💳{% elif card.key == 'reports' %}📈{% elif card.key == 'settings' %}⚙️{% elif card.key == 'control_tower' %}` 🗺{% elif card.key == 'teachers' %}👩‍🏫{% elif card.key == 'parents' %}👨‍👩‍👧{% else %}🚀{% endif %}</div>
-          <b>{{ card.label }}</b>
-          <span>{{ card.count }} article{{ card.count|pluralize }}</span>
-        </a>
-      {% endfor %}
-    </div>
-  {% else %}
-    <div class="empty">No documentation has been published yet. The Control Tower publishes guides here — check back soon.</div>
-  {% endif %}
+  <div class="tabs" role="tablist">
+    <button class="tab active" id="tab-btn-help" role="tab" aria-controls="pane-help" onclick="eduTab('help')">🆘 Help</button>
+    <button class="tab" id="tab-btn-docs" role="tab" aria-controls="pane-docs" onclick="eduTab('docs')">📚 Documentation</button>
+  </div>
+
+  <!-- ═══════════ TAB 1 — HELP (contact & support) ═══════════ -->
+  <section class="pane active" id="pane-help" role="tabpanel" aria-labelledby="tab-btn-help">
+    {% if contact_cards %}
+      <div class="hint">
+        <b>{{ contact.company_name|default:"EduData Hub Support" }}</b> — reach us on any channel below.
+        {% if contact.support_hours %}Support hours: <b>{{ contact.support_hours }}</b>.{% endif %}
+      </div>
+      <div class="grid">
+        {% for c in contact_cards %}
+          {% if c.href %}
+            <a class="card contact" href="{{ c.href }}"
+               {% if c.external %}target="_blank" rel="noopener noreferrer"{% endif %}>
+              <div class="ic">{{ c.icon }}</div>
+              <div class="lbl">{{ c.label }}</div>
+              <div class="val">{{ c.value }}</div>
+            </a>
+          {% else %}
+            <div class="card contact static">
+              <div class="ic">{{ c.icon }}</div>
+              <div class="lbl">{{ c.label }}</div>
+              <div class="val">{{ c.value }}</div>
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">
+        The Control Tower has not published reachout details yet. Check back soon — or open the
+        <b>Documentation</b> tab for guides that already cover this school's modules.
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- ═══════════ TAB 2 — DOCUMENTATION (existing library) ═══════════ -->
+  <section class="pane" id="pane-docs" role="tabpanel" aria-labelledby="tab-btn-docs">
+    {% if module_cards %}
+      <div class="grid">
+        {% for card in module_cards %}
+          <a class="card" href="{% url 'module_documentation:help_module' card.key %}">
+            <div class="ic">{% if card.key == 'students' %}🎒{% elif card.key == 'attendance' %}📋{% elif card.key == 'academics' %}📚{% elif card.key == 'grading' %}🎯{% elif card.key == 'curriculum' %}🧠{% elif card.key == 'finance' %}💰{% elif card.key == 'payroll' %}💼{% elif card.key == 'communication' %}💬{% elif card.key == 'accommodation' %}🛏{% elif card.key == 'discipline' %}⚖️{% elif card.key == 'library' %}📖{% elif card.key == 'health' %}🏥{% elif card.key == 'transport' %}🚌{% elif card.key == 'alumni' %}🎓{% elif card.key == 'sports' %}⚽{% elif card.key == 'boardroom' %}🎥{% elif card.key == 'erp' %}🏭{% elif card.key == 'payments' %}💳{% elif card.key == 'reports' %}📈{% elif card.key == 'settings' %}⚙️{% elif card.key == 'control_tower' %}🗺{% elif card.key == 'teachers' %}👩‍🏫{% elif card.key == 'parents' %}👨‍👩‍👧{% else %}🚀{% endif %}</div>
+            <b>{{ card.label }}</b>
+            <span>{{ card.count }} article{{ card.count|pluralize }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">No documentation has been published yet. The Control Tower publishes guides here — check back soon.</div>
+    {% endif %}
+  </section>
 </main>
+
+<script>
+// Tabs switch in place (no navigation) and the choice is remembered per browser.
+var EDU_TAB_KEY = 'edudata.help.tab';
+
+function eduTab(name) {
+  var isHelp = name !== 'docs';
+  document.getElementById('pane-help').classList.toggle('active', isHelp);
+  document.getElementById('pane-docs').classList.toggle('active', !isHelp);
+  document.getElementById('tab-btn-help').classList.toggle('active', isHelp);
+  document.getElementById('tab-btn-docs').classList.toggle('active', !isHelp);
+  // The search box belongs to the documentation tab only.
+  document.getElementById('docSearch').style.display = isHelp ? 'none' : 'block';
+  try { localStorage.setItem(EDU_TAB_KEY, isHelp ? 'help' : 'docs'); } catch (e) {}
+}
+
+function eduGoBack(fallback) {
+  if (window.history.length > 1 && document.referrer) { window.history.back(); }
+  else { window.location.assign(fallback); }
+}
+
+(function () {
+  var saved = 'help';
+  try { saved = localStorage.getItem(EDU_TAB_KEY) || 'help'; } catch (e) {}
+  eduTab(saved);
+})();
+</script>
 </body>
 </html>

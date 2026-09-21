@@ -8,6 +8,7 @@ from .demo_views import demo_login
 from .report_exports import report_export
 from . import grading_views
 from . import academic_hub_views
+from .help_reachout import save_help_reachout
 
 urlpatterns = [
 
@@ -120,6 +121,7 @@ urlpatterns = [
     path('communication/delete/<int:pk>/', views.delete_message, name='delete_message'),
     path('reports/', views.reports, name='reports'),
     path('settings/', views.settings, name='settings'),
+    path('settings/help-reachout/', save_help_reachout, name='save_help_reachout'),
     path('activity-log/', views.activity_log, name='activity_log'),
     path('help-support/', views.help_support, name='help_support'),
     path("reports/", views.reports, name="reports"),

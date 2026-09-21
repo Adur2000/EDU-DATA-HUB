@@ -1,6 +1,12 @@
+from .help_reachout import help_reachout_context as _help_reachout_context
 from .utils.permissions import has_access
 from .report_exports import REPORTS
 from .views import _sidebar_perms
+
+#: Help & Reachout contact directory (Control Tower maintained, school facing).
+#: Re-exported so settings.py keeps a single dotted path per context processor.
+help_reachout_context = _help_reachout_context
+
 
 def permission_context(request):
 

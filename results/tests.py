@@ -2054,11 +2054,11 @@ class ControlTowerGovernanceTests(TestCase):
         index_body = self.client.get(reverse("academic_hub")).content.decode()
         self.assertLess(index_body.find("tab=grading"), index_body.find("tab=reportcards"))
 
-        # The main dashboard no longer hosts the report-card pickers,
-        # but links to the new location
+        # The main dashboard no longer hosts the report-card pickers or any
+        # report-card control: generation is entirely in the Academic Hub.
         dash = self.client.get(reverse("school_admin_dashboard")).content.decode()
         self.assertNotIn('name="student_id"', dash)
-        self.assertIn("tab=reportcards", dash)
+        self.assertNotIn("tab=reportcards", dash)
 
 
 class AccountManagementPrivacyTests(TestCase):

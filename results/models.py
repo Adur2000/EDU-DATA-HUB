@@ -2242,6 +2242,62 @@ class SystemSetting(models.Model):
         return self.system_name
 
 
+class HelpReachoutSettings(models.Model):
+    """Platform-wide support contact details (Control Tower singleton).
+
+    The Control Tower maintains these once; every school sees them on the
+    school-side "Help & Documentation" page so parents and staff always reach
+    the right desk. Exactly one row exists for the whole system.
+    """
+
+    company_name = models.CharField(max_length=255, blank=True,
+                                    default="EduData Hub")
+    company_email = models.EmailField(blank=True)
+    support_email = models.EmailField(blank=True)
+    emergency_email = models.EmailField(blank=True)
+    phone_number = models.CharField(max_length=40, blank=True)
+    whatsapp_number = models.CharField(max_length=40, blank=True,
+                                       help_text="Digits only, e.g. +254700000000")
+    support_hours = models.CharField(max_length=120, blank=True)
+    physical_address = models.TextField(blank=True)
+    facebook_url = models.URLField(blank=True)
+    twitter_url = models.URLField(blank=True)
+    instagram_url = models.URLField(blank=True)
+    linkedin_url = models.URLField(blank=True)
+    youtube_url = models.URLField(blank=True)
+    website_url = models.URLField(blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Help & Reachout Settings"
+        verbose_name_plural = "Help & Reachout Settings"
+
+    def __str__(self):
+        return self.company_name or "Help & Reachout Settings"
+
+    @classmethod
+    def load(cls):
+        """Return the singleton row, creating it on first access."""
+        obj = cls.objects.first()
+        return obj or cls.objects.create()
+
+    @property
+    def whatsapp_link(self):
+        digits = "".join(ch for ch in (self.whatsapp_number or "") if ch.isdigit())
+        return f"https://wa.me/{digits}" if digits else ""
+
+    @property
+    def has_any_contact(self):
+        """True when at least one school-facing channel is configured."""
+        return any([
+            self.company_email, self.support_email, self.emergency_email,
+            self.phone_number, self.whatsapp_number, self.support_hours,
+            self.physical_address, self.facebook_url, self.twitter_url,
+            self.instagram_url, self.linkedin_url, self.youtube_url,
+            self.website_url,
+        ])
+
+
 class SchoolBillingConfig(models.Model):
 
     school = models.OneToOneField(

@@ -85,6 +85,7 @@
         </div>
         <div class="ct-tools">
             <span class="ct-live">LIVE</span>
+            {% include "partials/back_button.html" with theme="dark" fallback="/ceo/users/add/" %}
             <a class="ct-btn ghost" href="{% url 'user_list' %}">👥 Manage Users</a>
         </div>
     </div>

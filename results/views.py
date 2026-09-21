@@ -6050,16 +6050,25 @@ from django.shortcuts import render
 from .models import School, Student
 
 
+@login_required
 def students(request):
-
+    """Student directory. Multi-tenant: non-Control-Tower users are pinned to
+    their own school — a crafted ?school= parameter cannot cross tenants."""
     school_id = request.GET.get("school")
+
+    is_control = request.user.is_superuser or getattr(request.user, "role", None) in ("ceo", "super_admin")
+    if not is_control:
+        school_id = request.user.school_id
 
     students_qs = Student.objects.select_related("school", "student_class").all()
 
     if school_id:
         students_qs = students_qs.filter(school_id=school_id)
+    elif not is_control:
+        # Defensive: a user without a school sees nothing rather than everything.
+        students_qs = Student.objects.none()
 
-    schools = School.objects.all()
+    schools = School.objects.all() if is_control else School.objects.filter(pk=school_id)
 
     return render(request, "results/students.html", {
         "students": students_qs,
@@ -6068,14 +6077,23 @@ def students(request):
     })
 
 
+@login_required
 def teachers(request):
+    """Teacher directory — same multi-tenant pinning as the student directory."""
     school_id = request.GET.get("school")
+
+    is_control = request.user.is_superuser or getattr(request.user, "role", None) in ("ceo", "super_admin")
+    if not is_control:
+        school_id = request.user.school_id
+
     teachers = Teacher.objects.select_related("school").all()
 
     if school_id:
         teachers = teachers.filter(school_id=school_id)
+    elif not is_control:
+        teachers = Teacher.objects.none()
 
-    schools = School.objects.all()
+    schools = School.objects.all() if is_control else School.objects.filter(pk=school_id)
 
     context = {
         "teachers": teachers,
@@ -6085,14 +6103,22 @@ def teachers(request):
     return render(request, "results/teachers.html", context)
 
 
+@login_required
 def academics(request):
+    """Academics overview — pinned to the caller's school for school users."""
     school_id = request.GET.get("school")
     exam_id = request.GET.get("exam")
+
+    is_control = request.user.is_superuser or getattr(request.user, "role", None) in ("ceo", "super_admin")
+    if not is_control:
+        school_id = request.user.school_id
 
     # --- Table 1: School Overview ---
     schools = School.objects.all()
     if school_id:
         schools = schools.filter(id=school_id)
+    elif not is_control:
+        schools = School.objects.none()
 
     school_data = []
     for school in schools:
@@ -6112,8 +6138,10 @@ def academics(request):
             "admin": admin_name,
         })
 
-    # --- Table 2: Subject Ranking ---
-    subjects = Subject.objects.filter(school_id=school_id) if school_id else Subject.objects.all()
+    # --- Table 2: Subject Ranking (scoped to the caller's school) ---
+    subjects = Subject.objects.filter(school_id=school_id) if school_id else (
+        Subject.objects.all() if is_control else Subject.objects.none()
+    )
 
     subject_data = []
     for subject in subjects:
@@ -6142,11 +6170,16 @@ def academics(request):
             "trend": trend,
         })
 
+    subjects_qs = Subject.objects.filter(school_id=school_id) if school_id else (
+        Subject.objects.all() if is_control else Subject.objects.none()
+    )
+    exams_qs = Exam.objects.filter(school_id=school_id) if (school_id and not is_control) else Exam.objects.all()
+
     context = {
         "school_data": school_data,
         "subject_data": subject_data,
-        "schools": School.objects.all(),
-        "exams": Exam.objects.all(),
+        "schools": schools,
+        "exams": exams_qs,
         "selected_school": school_id,
         "selected_exam": exam_id,
     }
