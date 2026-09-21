@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.contrib.auth import login, logout, authenticate
 from .models import User
 from .report_cards import build_report_card_context
-from django.contrib.auth.forms import PasswordResetForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 from django.contrib import messages
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
@@ -556,7 +556,13 @@ def login_view(request):
         else:
             messages.error(request, "Invalid username or password")
 
-    return render(request, "results/login.html")
+    # Failed POSTs re-render with a bound form so the template's
+    # {% if form.errors %} block shows the inline error, as before.
+    if request.method == "POST":
+        bound = AuthenticationForm(request, data=request.POST)
+        bound.is_valid()
+        return render(request, "results/login.html", {"form": bound})
+    return render(request, "results/login.html", {"form": AuthenticationForm()})
 
 def logout_view(request):
     logout(request)
@@ -901,7 +907,7 @@ def edit_teacher(request, id):
         "classes": classes,
         "subjects": subjects
     })
-from django.contrib.auth.forms import PasswordResetForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 from django.contrib import messages
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
@@ -1108,7 +1114,13 @@ def login_view(request):
         else:
             messages.error(request, "Invalid username or password")
 
-    return render(request, "results/login.html")
+    # Failed POSTs re-render with a bound form so the template's
+    # {% if form.errors %} block shows the inline error, as before.
+    if request.method == "POST":
+        bound = AuthenticationForm(request, data=request.POST)
+        bound.is_valid()
+        return render(request, "results/login.html", {"form": bound})
+    return render(request, "results/login.html", {"form": AuthenticationForm()})
 
 def logout_view(request):
     logout(request)
