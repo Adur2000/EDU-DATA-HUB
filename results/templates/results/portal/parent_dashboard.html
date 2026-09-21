@@ -1,0 +1,195 @@
+{% extends "results/portal/portal_base.html" %}
+{% load static %}
+
+{% block portal_content %}
+
+{# ---------- Hero ---------- #}
+<div class="hero-banner">
+    <div class="hb-avatar">
+        {% if request.user.image %}<img src="{{ request.user.image.url }}" alt="">{% else %}👪{% endif %}
+    </div>
+    <div>
+        <h2>Welcome, {{ request.user.get_full_name|default:request.user.username }}</h2>
+        <p>Stay connected with your children's education journey.</p>
+    </div>
+    <div class="hb-right">
+        {{ d.today|date:"D, d M Y" }}<br>
+        {% if d.school %}{{ d.school.name }}{% endif %}{% if d.term %} • {{ d.term.name }}{% endif %}
+    </div>
+</div>
+
+{# ---------- No children linked: helpful empty state ---------- #}
+{% if not d.children %}
+    <div class="card">
+        <div class="empty">
+            <span class="e-ic">👨‍👩‍👧‍👦</span>
+            <b>No children linked to your account yet.</b><br>
+            Ask the school office to link your phone number ({{ request.user.username }}) to your child's record.
+        </div>
+    </div>
+{% else %}
+
+{# ---------- Child selector ---------- #}
+<div class="child-chips" id="children">
+    {% for c in d.cards %}
+        <a class="child-chip {% if c.student.pk == d.child.pk %}active{% endif %}"
+           href="?child={{ c.student.student_id|urlencode }}">
+            <span class="c-avatar">{% if c.student.photo %}<img src="{{ c.student.photo.url }}" alt="">{% else %}{{ c.student.name|first|upper }}{% endif %}</span>
+            <span>
+                <b>{{ c.student.name }}</b>
+                <small>{{ c.student.student_class|default:"—" }}{% if c.student.student_class.stream %} • {{ c.student.student_class.stream.name }}{% endif %}</small>
+            </span>
+        </a>
+    {% endfor %}
+</div>
+
+{# ---------- Child summary KPIs ---------- #}
+<div class="kpi-grid">
+    <div class="kpi"><div class="kpi-ic ic-blue">📈</div><div><div class="kpi-num">{% if d.snap.results_summary.average is None %}—{% else %}{{ d.snap.results_summary.average }}%{% endif %}</div><div class="kpi-label">Academic Progress</div></div></div>
+    <div class="kpi"><div class="kpi-ic ic-green">✅</div><div><div class="kpi-num">{% if d.snap.attendance_rate is None %}—{% else %}{{ d.snap.attendance_rate }}%{% endif %}</div><div class="kpi-label">Attendance</div></div></div>
+    <div class="kpi"><div class="kpi-ic ic-amber">🏆</div><div><div class="kpi-num">{% if d.snap.results_summary.position %}{{ d.snap.results_summary.position }} / {{ d.snap.results_summary.cohort_size }}{% else %}—{% endif %}</div><div class="kpi-label">Class Position</div></div></div>
+    <div class="kpi"><div class="kpi-ic {% if d.snap.fees.balance > 0 %}ic-red{% else %}ic-green{% endif %}">💰</div><div><div class="kpi-num">KSh {{ d.snap.fees.balance|floatformat:0 }}</div><div class="kpi-label">Fee Balance</div></div></div>
+</div>
+
+<div class="grid grid-31">
+    {# ---------- Left ---------- #}
+    <div class="grid">
+        <div class="card" id="child">
+            <div class="card-head">
+                <h3>{{ d.child.name }} — {{ d.child.student_class|default:"—" }}{% if d.child.student_class.stream %} {{ d.child.student_class.stream.name }}{% endif %}</h3>
+                <span class="badge b-green">● Active</span>
+            </div>
+            <div class="grid grid-3">
+                <div class="card" style="box-shadow:none;">
+                    <div class="card-head"><h3>Academic</h3></div>
+                    <div class="mini-list">
+                        <div class="row"><span class="grow"><b>Term Average</b><small>{% if d.snap.results_summary.average is None %}No results yet{% else %}{{ d.snap.results_summary.count }} subject results{% endif %}</small></span><span class="badge b-blue">{% if d.snap.results_summary.average is None %}—{% else %}{{ d.snap.results_summary.average }}%{% endif %}</span></div>
+                        {% for s in d.snap.subject_avg %}
+                            <div class="row"><div class="grow"><b>{{ s.name }}</b><small>average score</small></div><span class="badge {% if s.avg >= 50 %}b-green{% else %}b-red{% endif %}">{{ s.avg }}%</span></div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="card" style="box-shadow:none;" id="finance">
+                    <div class="card-head"><h3>Finance</h3></div>
+                    <div class="stat-inline" style="flex-direction:column;gap:10px;">
+                        <div><b {% if d.snap.fees.balance > 0 %}style="color:var(--red);"{% endif %}>KSh {{ d.snap.fees.balance|floatformat:0 }}</b><span>Fee Balance</span></div>
+                        <div><b>KSh {{ d.snap.fees.expected|floatformat:0 }}</b><span>Total Fees</span></div>
+                        <div><b style="color:var(--green);">KSh {{ d.snap.fees.paid|floatformat:0 }}</b><span>Paid</span></div>
+                    </div>
+                    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
+                        <a class="btn btn-primary" href="{% url 'module_payments:parent_payment_home' %}">💳 Make Payment</a>
+                        <a class="btn" href="#child">View Breakdown</a>
+                    </div>
+                    <div class="small muted" style="margin-top:8px;">Paid via M-Pesa, bank or cash — updates in real time.</div>
+                </div>
+                <div class="card" style="box-shadow:none;">
+                    <div class="card-head"><h3>School Life</h3></div>
+                    <div class="mini-list">
+                        <div class="row"><span class="grow"><b>Discipline</b><small>{% if d.snap.discipline %}{{ d.snap.discipline|length }} recent record(s){% else %}Good standing{% endif %}</small></span><span class="badge {% if d.snap.discipline %}b-amber{% else %}b-green{% endif %}">{% if d.snap.discipline %}Review{% else %}Good{% endif %}</span></div>
+                        <div class="row"><span class="grow"><b>Sports</b><small>{% if d.snap.sports %}{% for m in d.snap.sports %}{{ m.team.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}No teams{% endif %}</small></span><span class="badge b-blue">{{ d.snap.sports|length }}</span></div>
+                        <div class="row"><span class="grow"><b>Clubs</b><small>{% if d.snap.clubs %}{% for m in d.snap.clubs %}{{ m.club.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}No clubs{% endif %}</small></span><span class="badge b-blue">{{ d.snap.clubs|length }}</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" id="academics">
+            <div class="card-head"><h3>Recent Results</h3><a href="{% url 'module_payments:parent_payment_home' %}">Receipts</a></div>
+            {% if d.snap.recent_results %}
+                <div class="tbl-wrap">
+                    <table class="p-table">
+                        <thead><tr><th>Exam</th><th>Subject</th><th>Marks</th><th>Date</th></tr></thead>
+                        <tbody>
+                        {% for r in d.snap.recent_results %}
+                            <tr>
+                                <td>{{ r.exam.name }}</td>
+                                <td>{{ r.subject.name }}</td>
+                                <td><span class="badge {% if r.marks >= 50 %}b-green{% else %}b-red{% endif %}">{{ r.marks|floatformat:0 }}</span></td>
+                                <td class="muted small">{{ r.created_at|date:"d M Y" }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty"><span class="e-ic">📊</span>No results published yet.</div>
+            {% endif %}
+        </div>
+
+        {% if d.snap.discipline %}
+            <div class="card">
+                <div class="card-head"><h3>Discipline &amp; Behavior</h3></div>
+                <div class="mini-list">
+                    {% for rec in d.snap.discipline %}
+                        <div class="row">
+                            <span class="dot {% if rec.severity == 'Major' %}dot-r{% elif rec.severity == 'Moderate' %}dot-a{% else %}dot-b{% endif %}"></span>
+                            <div class="grow"><b>{{ rec.offence }}</b><small>{{ rec.incident_date|date:"d M Y" }} • {{ rec.severity }} • {{ rec.status }}</small></div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    {# ---------- Right ---------- #}
+    <div class="grid">
+        <div class="card" id="transport">
+            <div class="card-head"><h3>🚌 Transport</h3></div>
+            {% if d.snap.transport %}
+                <div class="mini-list">
+                    <div class="row"><div class="grow"><b>{{ d.snap.transport.route.route_name|default:"School route" }}</b><small>{{ d.snap.transport.route.start_location|default:"" }} → {{ d.snap.transport.route.end_location|default:"" }}</small></div></div>
+                    <div class="row"><div class="grow"><b>Vehicle {{ d.snap.transport.vehicle.registration_number|default:"—" }}</b><small>Bus</small></div></div>
+                    {% if d.snap.transport.stop %}<div class="row"><div class="grow"><b>{{ d.snap.transport.stop.stop_name }}</b><small>Pick-up point</small></div></div>{% endif %}
+                </div>
+            {% else %}
+                <div class="empty"><span class="e-ic">🚌</span>No transport route assigned.</div>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h3>Recent Updates</h3><a href="{% url 'notifications' %}">View All</a></div>
+            {% if d.announcements %}
+                <div class="mini-list">
+                    {% for n in d.announcements %}
+                        <div class="row">
+                            <span class="dot {% if n.notification_type == 'alert' %}dot-r{% elif n.notification_type == 'warning' %}dot-a{% else %}dot-g{% endif %}"></span>
+                            <div class="grow"><b>{{ n.title }}</b><small>{{ n.created_at|timesince }} ago</small></div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty"><span class="e-ic">🔔</span>No new updates.</div>
+            {% endif %}
+        </div>
+
+        <div class="card" id="events">
+            <div class="card-head"><h3>Upcoming Events</h3></div>
+            {% if d.events %}
+                <div class="mini-list">
+                    {% for e in d.events %}
+                        <div class="row">
+                            <div class="grow"><b>{{ e.title }}</b><small>{{ e.event_date|date:"D, d M — g:i A" }}</small></div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty"><span class="e-ic">📅</span>No upcoming events.</div>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h3>Quick Links</h3></div>
+            <div class="qa-grid">
+                <a class="qa" href="{% url 'module_payments:parent_payment_home' %}"><span class="qa-ic ic-green">💳</span><span class="lbl">Make Payment</span></a>
+                <a class="qa" href="#academics"><span class="qa-ic ic-blue">📊</span><span class="lbl">View Results</span></a>
+                <a class="qa" href="{% url 'notifications' %}"><span class="qa-ic ic-amber">🔔</span><span class="lbl">Notifications</span></a>
+                <a class="qa" href="#events"><span class="qa-ic ic-violet">📅</span><span class="lbl">Calendar</span></a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="quote">💙 Together we build brighter futures.</div>
+
+{% endif %}
+{% endblock %}

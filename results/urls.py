@@ -11,6 +11,7 @@ from . import academic_hub_views
 from .help_reachout import save_help_reachout
 from .decorators import control_tower_required
 from .finance_hub import finance as finance_hub
+from . import portal_views
 
 urlpatterns = [
 
@@ -24,7 +25,11 @@ urlpatterns = [
 
 
     # TEACHER
-    path("teacher/dashboard/", views.teacher_dashboard, name="teacher_dashboard"),
+    path("teacher/dashboard/", portal_views.teacher_dashboard, name="teacher_dashboard"),
+    # PARENT / STUDENT PORTALS
+    path("parent/dashboard/", portal_views.parent_dashboard, name="parent_dashboard"),
+    path("student/dashboard/", portal_views.student_dashboard, name="student_dashboard"),
+    path("portal-login/", portal_views.portal_login, name="portal_login"),
     path("teacher/mark-attendance/", views.mark_attendance, name="mark_attendance"),
     path("teacher/add-result/", views.add_result_admin, name="add_result"),
     path("teacher/export/", views.export_results_excel, name="export_results_excel"),
@@ -58,7 +63,6 @@ urlpatterns = [
     path("attendance/", views.mark_attendance, name="mark_attendance"),
     path("update-teacher-permissions/<int:teacher_id>/", views.update_teacher_permissions, name="update_teacher_permissions"),
     path("school-admin/export/", views.export_selection_page, name="export_selection_page"),
-    path("teacher/dashboard/", views.teacher_dashboard, name="teacher_dashboard"),
     path("update-teacher-permissions/", views.bulk_update_teacher_permissions, name="bulk_update_teacher_permissions"),
     path("bulk-update-staff-permissions/", views.bulk_update_staff_permissions, name="bulk_update_staff_permissions"),
     path("fees/report/", views.fee_report, name="fee_report"),

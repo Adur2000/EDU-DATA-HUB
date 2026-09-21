@@ -6,6 +6,7 @@ from django.conf.urls.static import static
 from django.http import HttpResponse
 from django.views.generic import RedirectView
 from django.views.static import serve as static_serve
+from results import views as results_views
 
 urlpatterns = [
     # Root redirect
@@ -18,8 +19,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
    
 
-    # Auth
-    path("login/", auth_views.LoginView.as_view(template_name="results/login.html"), name="login"),
+    # Auth (project login view: role-based redirects + SaaS trial creation)
+    path("login/", results_views.login_view, name="login"),
     path("logout/", auth_views.LogoutView.as_view(next_page="login"), name="logout"),
 
     # App routes (ALL views handled inside results/urls.py)

@@ -270,6 +270,13 @@ AUTH_USER_MODEL = 'results.User'
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/dashboard/'
 
+# Stock backend first (admin/teacher username logins), portal backend second
+# (CODE:STUDENT-ID student logins, CODE:PHONE parent logins).
+AUTHENTICATION_BACKENDS = [
+    'django.contrib.auth.backends.ModelBackend',
+    'results.portal.PortalBackend',
+]
+
 class SchoolAccessMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response

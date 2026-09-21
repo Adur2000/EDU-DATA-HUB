@@ -13,5 +13,5 @@ from .demo_seed import ensure_demo_data
 def demo_login(request):
     """Log the visitor into the pre-filled demo account."""
     user, school = ensure_demo_data()
-    login(request, user)
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return redirect("school_admin_dashboard")

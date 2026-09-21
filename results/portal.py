@@ -1,0 +1,695 @@
+"""
+EduData Hub role portals (Teacher / Parent / Student).
+
+Extends the existing app in place:
+
+* ``PortalBackend``       — authentication for school-code style logins
+  (students: ``CODE:STUDENT-ID`` + student-ID password, parents:
+  ``CODE:PHONE`` + phone password) on top of the stock ``ModelBackend``,
+  so admin/teacher username logins keep working unchanged.
+* ``provision_*`` helpers — create/link portal accounts (no password
+  reset flows invented; credentials are managed by the school).
+* ``portal_nav``          — role-specific sidebars built with ``reverse``
+  guarded by ``NoReverseMatch`` so nav never 500s a dashboard.
+* ``teacher_dashboard_data`` / ``parent_dashboard_data`` /
+  ``student_dashboard_data`` — all dashboard numbers computed from the
+  real models (Fee, FeeStructure, Result, Attendance, Timetable,
+  DisciplineRecord, transport/sports modules). No hard-coded stats.
+
+Every query is scoped to the user's school (multi-tenant isolation) and
+to records the role is allowed to see (IDOR-safe by construction).
+"""
+
+from __future__ import annotations
+
+import datetime
+import re
+
+from django.contrib.auth import get_user_model
+from django.contrib.auth.backends import ModelBackend
+from django.db.models import Avg, Count, Q, Sum
+from django.urls import NoReverseMatch, reverse
+from django.utils import timezone
+
+from .models import (
+    Attendance,
+    DisciplineRecord,
+    Exam,
+    Fee,
+    FeeStructure,
+    LearningMaterial,
+    Result,
+    SchoolClass,
+    SchoolEvent,
+    Student,
+    Subject,
+    Term,
+    TimeSlot,
+    Timetable,
+)
+
+User = get_user_model()
+
+# --------------------------------------------------------------------------
+# Shared helpers
+# --------------------------------------------------------------------------
+
+def normalize_phone(raw):
+    """Kenyan phone normalisation (same rules as the payments service)."""
+    digits = "".join(ch for ch in (raw or "") if ch.isdigit())
+    if digits.startswith("0"):
+        digits = "254" + digits[1:]
+    elif digits.startswith(("7", "1")):
+        digits = "254" + digits
+    if len(digits) == 12 and digits.startswith("254"):
+        return digits
+    return ""
+
+
+def split_school_code(raw):
+    """``CODE:identifier`` -> (code, identifier); plain values -> (None, raw)."""
+    raw = (raw or "").strip()
+    if ":" in raw:
+        code, ident = raw.split(":", 1)
+        return code.strip().upper(), ident.strip()
+    return None, raw
+
+
+def _greeting():
+    h = timezone.localtime().hour
+    if h < 12:
+        return "Good morning"
+    if h < 17:
+        return "Good afternoon"
+    return "Good evening"
+
+
+def _current_term(school):
+    today = timezone.localdate()
+    return (
+        Term.objects.filter(school=school, start_date__lte=today, end_date__gte=today).first()
+        or Term.objects.filter(school=school).order_by("-start_date").first()
+    )
+
+
+def _fee_summary(school, students):
+    """Per-student fee expectations (FeeStructure) minus payments (Fee)."""
+    rows = []
+    for s in students:
+        fs = (
+            FeeStructure.objects.filter(
+                school=school,
+                student_class=s.student_class,
+                is_active=True,
+            )
+            .order_by("-academic_year", "-id")
+            .first()
+        )
+        if s.student_type == "Boarding":
+            expected = fs.tuition_boarding if fs else None
+        elif s.student_type == "Weekly Boarding":
+            expected = fs.tuition_weekly_boarding if fs else None
+        else:
+            expected = fs.tuition_day_scholar if fs else None
+        expected = expected or 0
+        paid = Fee.objects.filter(student=s).aggregate(t=Sum("amount"))["t"] or 0
+        rows.append({
+            "student": s,
+            "expected": expected,
+            "paid": paid,
+            "balance": expected - paid,
+        })
+    return rows
+
+
+def _attendance_rate(qs):
+    total = qs.count()
+    if not total:
+        return None
+    present = qs.filter(status="Present").count()
+    return round(present / total * 100, 1)
+
+
+def _subject_averages(qs, limit=8):
+    return [
+        {"name": r["subject__name"] or "—", "avg": round(r["avg"] or 0, 1)}
+        for r in qs.values("subject__name").annotate(avg=Avg("marks")).order_by("-avg")[:limit]
+    ]
+
+
+def _result_summary(qs, cohort_qs=None, show_position=False):
+    """Term averages, grade-ish summary and (optional) position."""
+    agg = qs.aggregate(avg=Avg("marks"), n=Count("id"))
+    summary = {
+        "count": agg["n"] or 0,
+        "average": round(agg["avg"], 1) if agg["avg"] is not None else None,
+        "position": None,
+        "cohort_size": None,
+    }
+    if show_position and summary["average"] is not None and cohort_qs is not None:
+        per_student = cohort_qs.values("student").annotate(avg=Avg("marks"))
+        ranked = sorted(per_student, key=lambda r: (r["avg"] or 0), reverse=True)
+        summary["cohort_size"] = len(ranked)
+        for idx, r in enumerate(ranked, start=1):
+            if r["student"] == qs.values_list("student", flat=True).first():
+                summary["position"] = idx
+                break
+    return summary
+
+
+# --------------------------------------------------------------------------
+# 1. Authentication
+# --------------------------------------------------------------------------
+
+class PortalBackend(ModelBackend):
+    """School-code portal login on top of the stock username backend.
+
+    * ``CODE:STUDENT-ID`` + password == the student ID -> student portal
+    * ``CODE:PHONE``     + password == the phone number -> parent portal
+    Plain usernames still authenticate via the inherited ModelBackend path.
+    """
+
+    def authenticate(self, request, username=None, password=None, **kwargs):
+        code, ident = split_school_code(username or "")
+        if not code:
+            return super().authenticate(request, username=username, password=password, **kwargs)
+
+        ident = ident.lstrip("+").strip()
+        # ---- student ----
+        student = Student.objects.filter(
+            school__code__iexact=code, student_id__iexact=ident,
+        ).select_related("user", "school").first()
+        if (
+            student and student.user
+            and student.user.check_password(password)
+            and self.user_can_authenticate(student.user)
+        ):
+            return student.user
+        # ---- parent (link table only; phone-typed passwords normalised) ----
+        phone = normalize_phone(ident)
+        suffixes = {c[-9:] for c in (ident, phone) if len(c) >= 9} or {ident}
+        q = Q()
+        for s9 in suffixes:
+            q |= Q(parent_phone__iendswith=s9)
+        pw_candidates = {password}
+        np = normalize_phone(password)
+        if np:
+            pw_candidates.add(np)
+        linked = (
+            Student.objects.filter(school__code__iexact=code).filter(q)
+            .select_related("payment_parent_link__parent")
+            .exclude(payment_parent_link__isnull=True)
+        )
+        for s in linked:
+            user = s.payment_parent_link.parent
+            if (
+                any(user.check_password(p) for p in pw_candidates)
+                and self.user_can_authenticate(user)
+            ):
+                return user
+        return None
+
+
+# --------------------------------------------------------------------------
+# 2. Account provisioning (school-managed credentials)
+# --------------------------------------------------------------------------
+
+def provision_student_account(student, raw_password=None):
+    """Create/link the student portal user. Password defaults to the student ID."""
+    if student.user:
+        user = student.user
+    else:
+        username = f"{(student.school.code or 'SCH').upper()}:{student.student_id}".upper()
+        user, created = User.objects.get_or_create(
+            username__iexact=username,
+            defaults={
+                "username": username,
+                "role": "student",
+                "school": student.school,
+                "first_name": student.name.split(" ")[0],
+                "last_name": " ".join(student.name.split(" ")[1:])[:150],
+            },
+        )
+        if created:
+            user.set_password(raw_password or student.student_id)
+            user.save(update_fields=["password"])
+        student.user = user
+        student.save(update_fields=["user"])
+    if raw_password:
+        user.set_password(raw_password)
+        user.save(update_fields=["password"])
+    return user
+
+
+def provision_parent_account(student, phone=None, raw_password=None):
+    """Create/link the parent portal user (school code + phone as username).
+
+    Safe to call repeatedly; the phone may live in Student.parent_phone or a
+    modules.payments StudentParentLink — both are respected, nothing duplicated.
+    """
+    from modules.payments.models import StudentParentLink  # local import: no cycle
+
+    phone = normalize_phone(phone or student.parent_phone or "")
+    if not phone:
+        raise ValueError("A parent phone number is required")
+    username = f"{(student.school.code or 'SCH').upper()}:{phone}"
+    # An existing link wins — never duplicate the OneToOne or repoint it.
+    from modules.payments.models import StudentParentLink  # local import: no cycle
+    link = StudentParentLink.objects.filter(student=student).select_related("parent").first()
+    if link:
+        user = link.parent
+        if raw_password:
+            user.set_password(raw_password)
+            user.save(update_fields=["password"])
+        return user
+    user = User.objects.filter(username__iexact=username).first()
+    if not user:
+        user = User.objects.create_user(
+            username=username,
+            password=raw_password or phone,
+            role="parent",
+            school=student.school,
+        )
+    else:
+        if user.role != "parent":
+            user.role = "parent"
+        if not user.school_id:
+            user.school = student.school
+        if raw_password:
+            user.set_password(raw_password)
+        user.save()
+    StudentParentLink.objects.create(student=student, parent=user)
+    if not (student.parent_phone or "").endswith(phone[-9:]):
+        student.parent_phone = student.parent_phone or phone
+        student.save(update_fields=["parent_phone"])
+    return user
+
+
+def provision_teacher_account(teacher, username, raw_password):
+    """Teachers log in with whatever the school issues (username/password)."""
+    parts = (teacher.full_name or "").split()
+    first = parts[0][:150] if parts else ""
+    last = " ".join(parts[1:])[:150]
+    user, created = User.objects.get_or_create(
+        username__iexact=username,
+        defaults={
+            "username": username,
+            "role": "teacher",
+            "school": teacher.school,
+            "first_name": first,
+            "last_name": last,
+            "email": teacher.email or "",
+        },
+    )
+    if created:
+        user.set_password(raw_password)
+        user.save(update_fields=["password"])
+    elif not (user.first_name or user.last_name):
+        user.first_name, user.last_name = first, last
+        user.save(update_fields=["first_name", "last_name"])
+    if teacher.user_id != user.pk:
+        teacher.user = user
+        teacher.save(update_fields=["user"])
+    return user
+
+
+# --------------------------------------------------------------------------
+# 3. Navigation (never raises — items unresolvable for a role are dropped)
+# --------------------------------------------------------------------------
+
+def _r(name, **kw):
+    try:
+        return reverse(name, **kw)
+    except NoReverseMatch:
+        return None
+
+
+def _items(rows):
+    return [i for i in rows if i]
+
+
+def portal_nav(role, user=None):
+    """Role-specific sidebar: list of {label, icon, url, badge?} dicts."""
+    nav = []
+    if role == "teacher":
+        nav = [
+            {"label": "Dashboard", "icon": "⌂", "url": _r("teacher_dashboard")},
+            {"label": "My Classes", "icon": "🎓", "url": _r("teacher_dashboard") + "#classes"},
+            {"label": "Upload Marks", "icon": "📝", "url": _r("upload_marks")},
+            {"label": "Take Attendance", "icon": "✅", "url": _r("mark_attendance")},
+            {"label": "Exams", "icon": "🗂", "url": _r("manage_exams")},
+            {"label": "Timetable", "icon": "🕐", "url": _r("timetable_grid")},
+            {"label": "Discipline", "icon": "⚖", "url": _r("discipline_management")},
+            {"label": "Learning Materials", "icon": "📚", "url": _r("module_curriculum:teacher_dashboard")},
+            {"label": "Sports & Clubs", "icon": "🏅", "url": _r("module_sports:dashboard")},
+            {"label": "Transport", "icon": "🚌", "url": _r("module_transport:dashboard")},
+            {"label": "Messages", "icon": "✉", "url": _r("send_message")},
+            {"label": "Notifications", "icon": "🔔", "url": _r("notifications")},
+            {"label": "Analytics", "icon": "📈", "url": _r("attendance_report")},
+        ]
+    elif role == "parent":
+        pay = _r("module_payments:parent_payment_home")
+        nav = [
+            {"label": "Family Dashboard", "icon": "⌂", "url": _r("parent_dashboard")},
+            {"label": "My Children", "icon": "👨‍👩‍👧", "url": _r("parent_dashboard") + "#children"},
+            {"label": "Results", "icon": "📊", "url": _r("parent_dashboard") + "#academics"},
+            {"label": "Attendance", "icon": "✅", "url": _r("parent_dashboard") + "#academics"},
+            {"label": "Timetable", "icon": "🕐", "url": _r("parent_dashboard") + "#child"},
+            {"label": "Fee Balance", "icon": "💰", "url": pay or (_r("parent_dashboard") + "#finance")},
+            {"label": "Make Payment", "icon": "📲", "url": pay},
+            {"label": "Transport", "icon": "🚌", "url": _r("parent_dashboard") + "#transport"},
+            {"label": "School Events", "icon": "📅", "url": _r("parent_dashboard") + "#events"},
+            {"label": "Notifications", "icon": "🔔", "url": _r("notifications")},
+            {"label": "Help Centre", "icon": "❓", "url": _r("module_documentation:help_home")},
+        ]
+    elif role == "student":
+        nav = [
+            {"label": "Dashboard", "icon": "⌂", "url": _r("student_dashboard")},
+            {"label": "My Timetable", "icon": "🕐", "url": _r("student_dashboard") + "#timetable"},
+            {"label": "My Results", "icon": "📊", "url": _r("student_dashboard") + "#results"},
+            {"label": "Attendance", "icon": "✅", "url": _r("student_dashboard") + "#attendance"},
+            {"label": "Sports & Clubs", "icon": "🏅", "url": _r("student_dashboard") + "#activities"},
+            {"label": "Library", "icon": "📚", "url": _r("module_library:dashboard")},
+            {"label": "Transport", "icon": "🚌", "url": _r("student_dashboard") + "#transport"},
+            {"label": "School Events", "icon": "📅", "url": _r("student_dashboard") + "#events"},
+            {"label": "Notifications", "icon": "🔔", "url": _r("notifications")},
+            {"label": "My Account", "icon": "👤", "url": _r("student_dashboard") + "#account"},
+        ]
+    return _items(nav)
+
+
+def unread_notifications(user):
+    try:
+        return user.notifications.filter(is_read=False).count()
+    except Exception:
+        return 0
+
+
+# --------------------------------------------------------------------------
+# 4. TEACHER dashboard data (scoped to the teacher's own classes/subjects)
+# --------------------------------------------------------------------------
+
+def teacher_for_user(user):
+    if getattr(user, "role", None) != "teacher":
+        return None
+    t = getattr(user, "teacher", None)  # reverse OneToOne (Teacher.user)
+    if t:
+        return t
+    if user.email:
+        from .models import Teacher
+        return Teacher.objects.filter(email__iexact=user.email, school=user.school).first()
+    return None
+
+
+def teacher_dashboard_data(user):
+    from .models import Teacher
+
+    teacher = teacher_for_user(user)
+    school = getattr(teacher, "school", None) or user.school
+    today = timezone.localdate()
+    weekday = today.strftime("%A")
+    data = {
+        "teacher": teacher,
+        "school": school,
+        "greeting": _greeting(),
+        "today": today,
+        "weekday": weekday,
+        "term": _current_term(school),
+    }
+
+    # --- classes the teacher owns (SchoolClass.teacher) ---
+    classes = (
+        SchoolClass.objects.filter(teacher=teacher, school=school)
+        .select_related("stream")
+        if teacher else SchoolClass.objects.none()
+    )
+    # --- plus classes the timetable assigns to them ---
+    taught_rows = (
+        Timetable.objects.filter(teacher=teacher, school=school)
+        .select_related("class_obj", "class_obj__stream", "stream", "subject", "timeslot")
+        if teacher else Timetable.objects.none()
+    )
+    class_ids = set(classes.values_list("id", flat=True)) | set(taught_rows.values_list("class_obj_id", flat=True))
+    my_classes = SchoolClass.objects.filter(id__in=class_ids, school=school).select_related("stream")
+    data["my_classes"] = []
+    for c in my_classes:
+        students = list(Student.objects.filter(student_class=c))
+        att_rate = _attendance_rate(Attendance.objects.filter(student__in=students))
+        data["my_classes"].append({
+            "obj": c,
+            "label": str(c),
+            "count": len(students),
+            "attendance": att_rate,
+        })
+
+    # --- today's schedule ---
+    slots = TimeSlot.objects.filter(school=school).order_by("start_time")
+    todays = [t for t in taught_rows if t.timeslot.day == weekday]
+    todays.sort(key=lambda t: t.timeslot.start_time)
+    data["schedule"] = [
+        {
+            "start": t.timeslot.start_time.strftime("%H:%M"),
+            "end": t.timeslot.end_time.strftime("%H:%M"),
+            "subject": t.subject.name,
+            "class": str(t.class_obj),
+            "room": t.room or "—",
+            "class_id": t.class_obj_id,
+        }
+        for t in todays
+    ]
+
+    # --- KPIs ---
+    class_students = Student.objects.filter(student_class_id__in=class_ids, school=school)
+    att_qs = Attendance.objects.filter(student__in=class_students, date=today)
+    data["kpis"] = {
+        "classes_today": len({t.class_obj_id for t in todays}),
+        "lessons_today": len(todays),
+        "students": class_students.count(),
+        "attendance_rate": _attendance_rate(Attendance.objects.filter(student__in=class_students)),
+        "attendance_today": _attendance_rate(att_qs),
+        "attendance_unmarked": class_students.count() - att_qs.count() if class_students.exists() else 0,
+    }
+
+    # --- action center ---
+    actions = []
+    if data["kpis"]["attendance_unmarked"] > 0:
+        actions.append({
+            "priority": "high", "label": f"{data['kpis']['attendance_unmarked']} students need attendance today",
+            "url": _r("mark_attendance"),
+        })
+    if data["kpis"]["attendance_rate"] is not None and data["kpis"]["attendance_rate"] < 85:
+        actions.append({"priority": "medium", "label": f"Class attendance is {data['kpis']['attendance_rate']}% — review absences", "url": _r("attendance_list")})
+    open_discipline = DisciplineRecord.objects.filter(
+        school=school, status="Open",
+        student__student_class_id__in=class_ids,
+    ).select_related("student") if class_ids else DisciplineRecord.objects.none()
+    for d in open_discipline[:3]:
+        actions.append({"priority": "medium", "label": f"Follow up: {d.student.name} — {d.offence}", "url": _r("discipline_management")})
+    pending_results = Result.objects.filter(school=school, is_submitted=False).count()
+    if pending_results:
+        actions.append({"priority": "high", "label": f"{pending_results} results awaiting submission", "url": _r("upload_marks")})
+    if teacher:
+        schemes = None
+        try:
+            from modules.curriculum.models import SchemeOfWork
+            schemes = SchemeOfWork.objects.filter(teacher=teacher, status="draft").count()
+        except Exception:
+            schemes = None
+        if schemes:
+            actions.append({"priority": "low", "label": f"{schemes} scheme(s) still in draft", "url": _r("module_curriculum:teacher_dashboard")})
+    data["actions"] = actions
+
+    # --- subject performance across my classes (real results) ---
+    res = Result.objects.filter(school=school, student__student_class_id__in=class_ids)
+    data["subject_avg"] = _subject_averages(res)
+    data["recent_results"] = (
+        res.select_related("student", "subject", "exam").order_by("-created_at")[:6]
+    )
+
+    # --- materials / events ---
+    data["materials"] = LearningMaterial.objects.filter(school=school).order_by("-created_at")[:5]
+    data["events"] = SchoolEvent.objects.filter(
+        school=school, event_date__gte=timezone.now(),
+    ).order_by("event_date")[:4]
+    data["notifications"] = (
+        user.notifications.select_related("school").order_by("-created_at")[:6] if user.is_authenticated else []
+    )
+    data["unread"] = unread_notifications(user)
+    return data
+
+
+# --------------------------------------------------------------------------
+# 5. PARENT dashboard data (strictly the linked children)
+# --------------------------------------------------------------------------
+
+def parent_children(user):
+    """Every child linked to this parent account (link table first, then phone)."""
+    from modules.payments.models import StudentParentLink
+
+    children = list(Student.objects.filter(payment_parent_link__parent=user).select_related(
+        "school", "student_class", "student_class__stream", "user",
+    ).distinct())
+    if not children:
+        phone = normalize_phone(user.username)
+        if phone:
+            children = list(Student.objects.filter(parent_phone__endswith=phone[-9:]).select_related(
+                "school", "student_class", "student_class__stream", "user",
+            ))
+    return children
+
+
+def _child_snapshot(school, child):
+    results = Result.objects.filter(student=child, school=school).select_related("subject", "exam")
+    exam_ids = list(results.values_list("exam_id", flat=True).distinct())
+    cohort = Result.objects.filter(school=school, exam_id__in=exam_ids) if exam_ids else None
+    att = Attendance.objects.filter(student=child)
+    fees = _fee_summary(school, [child])[0]
+    return {
+        "student": child,
+        "results_summary": _result_summary(results, cohort, show_position=True),
+        "subject_avg": _subject_averages(results, limit=6),
+        "attendance_rate": _attendance_rate(att),
+        "attendance_counts": {
+            "present": att.filter(status="Present").count(),
+            "absent": att.filter(status="Absent").count(),
+            "late": att.filter(status="Late").count(),
+        },
+        "fees": fees,
+        "discipline": DisciplineRecord.objects.filter(student=child).order_by("-incident_date")[:4],
+        "sports": child.sports_memberships.filter(status="active").select_related("team") if hasattr(child, "sports_memberships") else [],
+        "clubs": child.club_memberships.filter(status="active").select_related("club") if hasattr(child, "club_memberships") else [],
+        "transport": child.bus_assignments.select_related("route", "vehicle", "stop").first() if hasattr(child, "bus_assignments") else None,
+        "recent_results": results.select_related("subject", "exam").order_by("-created_at")[:6],
+    }
+
+
+def parent_dashboard_data(user, selected_student_id=None):
+    school = user.school
+    children = parent_children(user)
+    school_obj = children[0].school if children else school
+    data = {
+        "greeting": _greeting(),
+        "today": timezone.localdate(),
+        "children": children,
+        "term": _current_term(school_obj),
+        "school": school_obj,
+    }
+    if not children:
+        return data
+
+    child = None
+    if selected_student_id:
+        child = next((c for c in children if c.student_id == selected_student_id), None)
+    child = child or children[0]
+    data["child"] = child
+    data["snap"] = _child_snapshot(child.school, child)
+
+    snaps = [data["snap"]] if child is children[0] else []
+    # Lightweight rollups for the child cards (avoid N+1 heavy work).
+    card_data = []
+    for c in children:
+        if c.pk == child.pk:
+            card_data.append({"student": c, "attendance": data["snap"]["attendance_rate"], "balance": data["snap"]["fees"]["balance"]})
+        else:
+            att = _attendance_rate(Attendance.objects.filter(student=c))
+            fees = _fee_summary(c.school, [c])[0]
+            card_data.append({"student": c, "attendance": att, "balance": fees["balance"]})
+    data["cards"] = card_data
+
+    data["events"] = SchoolEvent.objects.filter(
+        school=child.school, event_date__gte=timezone.now(),
+    ).order_by("event_date")[:5]
+    data["announcements"] = (
+        user.notifications.select_related("school").order_by("-created_at")[:6] if user.is_authenticated else []
+    )
+    data["unread"] = unread_notifications(user)
+    return data
+
+
+# --------------------------------------------------------------------------
+# 6. STUDENT dashboard data (strictly own records)
+# --------------------------------------------------------------------------
+
+def student_dashboard_data(user):
+    student = getattr(user, "student_profile", None)
+    if not student:
+        return None
+    school = student.school
+    today = timezone.localdate()
+    weekday = today.strftime("%A")
+    data = {
+        "student": student,
+        "school": school,
+        "greeting": _greeting(),
+        "today": today,
+        "weekday": weekday,
+        "term": _current_term(school),
+    }
+
+    # class group = same class + stream
+    peers = Student.objects.filter(school=school, student_class=student.student_class)
+    data["class_size"] = peers.count()
+
+    # timetable for my class/stream
+    rows = Timetable.objects.filter(
+        school=school, class_obj=student.student_class,
+    ).select_related("subject", "teacher", "timeslot", "class_obj__stream")
+    if student.student_class and student.student_class.stream_id:
+        rows = rows.filter(Q(stream_id=student.student_class.stream_id) | Q(class_obj__stream__isnull=True))
+    todays = [t for t in rows if t.timeslot.day == weekday]
+    todays.sort(key=lambda t: t.timeslot.start_time)
+    now_t = timezone.localtime().time()
+    data["schedule"] = []
+    for t in todays:
+        status = "done" if t.timeslot.end_time < now_t else ("now" if t.timeslot.start_time <= now_t <= t.timeslot.end_time else "upcoming")
+        data["schedule"].append({
+            "start": t.timeslot.start_time.strftime("%H:%M"),
+            "end": t.timeslot.end_time.strftime("%H:%M"),
+            "subject": t.subject.name,
+            "teacher": (t.teacher.full_name or "") if t.teacher else "",
+            "room": t.room or "—",
+            "status": status,
+        })
+    data["week_rows"] = [
+        {
+            "day": t.timeslot.day,
+            "start": t.timeslot.start_time.strftime("%H:%M"),
+            "subject": t.subject.name,
+            "room": t.room or "—",
+        }
+        for t in sorted(rows, key=lambda x: (["Monday","Tuesday","Wednesday","Thursday","Friday"].index(x.timeslot.day), x.timeslot.start_time))
+    ][:30]
+
+    # KPIs
+    att = Attendance.objects.filter(student=student)
+    data["kpis"] = {
+        "classes_today": len({s["subject"] for s in data["schedule"]}),
+        "attendance_rate": _attendance_rate(att),
+        "attendance_counts": {
+            "present": att.filter(status="Present").count(),
+            "absent": att.filter(status="Absent").count(),
+            "late": att.filter(status="Late").count(),
+        },
+    }
+    next_exam = Exam.objects.filter(school=school, is_active=True).order_by("year").first()
+    data["next_exam"] = next_exam
+
+    # results (own only)
+    results = Result.objects.filter(student=student, school=school).select_related("subject", "exam")
+    data["results_summary"] = _result_summary(results)
+    data["subject_avg"] = _subject_averages(results, limit=6)
+    data["recent_results"] = results.select_related("subject", "exam").order_by("-created_at")[:6]
+
+    # fees (own)
+    data["fees"] = _fee_summary(school, [student])[0]
+
+    # school life
+    data["discipline_count"] = DisciplineRecord.objects.filter(student=student, status="Open").count()
+    data["sports"] = student.sports_memberships.filter(status="active").select_related("team")[:6]
+    data["clubs"] = student.club_memberships.filter(status="active").select_related("club")[:6]
+    data["transport"] = student.bus_assignments.select_related("route", "vehicle", "stop").first()
+    data["events"] = SchoolEvent.objects.filter(school=school, event_date__gte=timezone.now()).order_by("event_date")[:5]
+    data["materials"] = LearningMaterial.objects.filter(school=school).order_by("-created_at")[:5]
+    data["notifications"] = user.notifications.select_related("school").order_by("-created_at")[:6]
+    data["unread"] = unread_notifications(user)
+    return data

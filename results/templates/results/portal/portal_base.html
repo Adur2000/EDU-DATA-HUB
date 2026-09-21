@@ -1,0 +1,89 @@
+{# Shared authenticated portal layout: Teacher / Parent / Student #}
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ page_title|default:"Dashboard" }} — EduData Hub</title>
+    <link rel="stylesheet" href="{% static 'portal/portal.css' %}">
+    <link rel="icon" href="{% static 'images/EduData Hub logo design.png' %}">
+</head>
+<body class="portal">
+<div class="portal-shell">
+
+    <aside class="portal-sidebar" id="portalSidebar" aria-label="Main navigation">
+        {% for item in nav %}
+            <a href="{{ item.url }}"{% if item.active %} class="active"{% endif %}>
+                <span class="ic">{{ item.icon }}</span><span>{{ item.label }}</span>
+            </a>
+        {% endfor %}
+        <div class="side-foot">
+            {{ d.school.name|default:"EduData Hub" }}<br>
+            {% if d.term %}{{ d.term.name }}{% else %}EduData Hub{% endif %}
+        </div>
+    </aside>
+    <div class="sidebar-backdrop" id="portalBackdrop" aria-hidden="true"></div>
+
+    <div class="portal-main">
+        <header class="portal-header">
+            <button class="p-hamburger" id="portalBurger" aria-label="Toggle navigation">☰</button>
+            <a class="p-brand" href="{% url 'login' %}">
+                <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+                <span>EduData Hub</span>
+            </a>
+            <div class="p-search">
+                <input type="search" placeholder="Search…" aria-label="Search">
+            </div>
+            <div class="p-header-right">
+                <a class="p-bell" href="{% url 'notifications' %}" aria-label="Notifications">
+                    🔔
+                    {% if unread %}<span class="badge-count">{{ unread }}</span>{% endif %}
+                </a>
+                <div class="p-user">
+                    {% if request.user.image %}
+                        <img src="{{ request.user.image.url }}" alt="">
+                    {% else %}
+                        <span class="p-avatar">{{ request.user.first_name|default:request.user.username|first|upper }}</span>
+                    {% endif %}
+                    <div class="meta">
+                        <b>{{ request.user.get_full_name|default:request.user.username }}</b>
+                        <span>{{ portal_role|title }}</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="portal-content">
+            {% if messages %}
+                <div class="p-messages">
+                    {% for message in messages %}
+                        <div class="msg msg-{{ message.tags|default:'info' }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            {% block portal_content %}{% endblock %}
+        </main>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var burger = document.getElementById('portalBurger');
+        var backdrop = document.getElementById('portalBackdrop');
+        if (burger) burger.addEventListener('click', function () {
+            document.body.classList.toggle('sidebar-open');
+        });
+        if (backdrop) backdrop.addEventListener('click', function () {
+            document.body.classList.remove('sidebar-open');
+        });
+        // Mark the current path (before hash) as active in the sidebar.
+        var here = location.pathname;
+        document.querySelectorAll('.portal-sidebar a').forEach(function (a) {
+            var href = a.getAttribute('href') || '';
+            if (href.split('#')[0] === here) a.classList.add('active');
+        });
+    })();
+</script>
+</body>
+</html>

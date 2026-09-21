@@ -143,6 +143,17 @@ class Student(models.Model):
         verbose_name="Student photo",
     )
 
+    # Additive: optional portal login account for the student dashboard
+    # (created by results.portal.provision_student_account).
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="student_profile",
+        verbose_name="Portal login user",
+    )
+
     parent_name = models.CharField(
         max_length=100,
         null=True,

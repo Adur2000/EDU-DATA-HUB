@@ -1,0 +1,32 @@
+{% extends "results/portal/portal_base.html" %}
+{% load static %}
+
+{% block portal_content %}
+<div style="max-width:520px;margin:30px auto;">
+    <div class="card">
+        <div class="card-head"><h3>Sign in to your portal</h3></div>
+        <form method="post">
+            {% csrf_token %}
+            <div style="margin-bottom:12px;">
+                <label class="small muted" for="username">School code : ID or phone</label>
+                <input id="username" name="username" required
+                       placeholder="e.g. GREENWD:S001 or GREENWD:0712345678"
+                       style="width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--line);font-size:14px;">
+            </div>
+            <div style="margin-bottom:16px;">
+                <label class="small muted" for="password">Password</label>
+                <input id="password" name="password" type="password" required
+                       placeholder="Your password"
+                       style="width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--line);font-size:14px;">
+            </div>
+            <button class="btn btn-primary" type="submit" style="width:100%;">Sign in</button>
+        </form>
+        <div class="small muted" style="margin-top:14px;line-height:1.7;">
+            <b>How to sign in</b><br>
+            🎓 <b>Students</b> — <code>SchoolCode:StudentID</code>, password = your Student ID<br>
+            👪 <b>Parents</b> — <code>SchoolCode:PhoneNumber</code>, password = your phone number<br>
+            🧑‍🏫 <b>Teachers</b> — use the username &amp; password your school issued
+        </div>
+    </div>
+</div>
+{% endblock %}

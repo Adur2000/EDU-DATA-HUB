@@ -534,10 +534,19 @@ def login_view(request):
                 return redirect("teacher_dashboard")
 
             # =========================
+            # STUDENT / PARENT PORTALS
+            # =========================
+            if hasattr(user, "role") and user.role == "student":
+                return redirect("student_dashboard")
+
+            if hasattr(user, "role") and user.role == "parent":
+                return redirect("parent_dashboard")
+
+            # =========================
             # SCHOOL ADMIN
             # =========================
             if hasattr(user, "role") and user.role == "admin":
-                return redirect("school_dashboard")
+                return redirect("school_admin_dashboard")
 
             # =========================
             # DEFAULT FALLBACK
@@ -559,7 +568,7 @@ def register_view(request):
         password = request.POST["password"]
         # create user
         user = User.objects.create_user(username=username, password=password)
-        login(request, user)
+        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         return redirect("dashboard")
     return render(request, "results/register.html")
 
@@ -1077,10 +1086,19 @@ def login_view(request):
                 return redirect("teacher_dashboard")
 
             # =========================
+            # STUDENT / PARENT PORTALS
+            # =========================
+            if hasattr(user, "role") and user.role == "student":
+                return redirect("student_dashboard")
+
+            if hasattr(user, "role") and user.role == "parent":
+                return redirect("parent_dashboard")
+
+            # =========================
             # SCHOOL ADMIN
             # =========================
             if hasattr(user, "role") and user.role == "admin":
-                return redirect("school_dashboard")
+                return redirect("school_admin_dashboard")
 
             # =========================
             # DEFAULT FALLBACK
@@ -1102,7 +1120,7 @@ def register_view(request):
         password = request.POST["password"]
         # create user
         user = User.objects.create_user(username=username, password=password)
-        login(request, user)
+        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         return redirect("dashboard")
     return render(request, "results/register.html")
 
@@ -3127,7 +3145,11 @@ def dashboard(request):
     # =========================================================
     # FALLBACK
     # =========================================================
-    return redirect("home")
+    if getattr(user, "role", "") == "student":
+        return redirect("student_dashboard")
+    if getattr(user, "role", "") == "parent":
+        return redirect("parent_dashboard")
+    return redirect("dashboard")
 
 
 @login_required

@@ -1,0 +1,230 @@
+{% extends "results/portal/portal_base.html" %}
+{% load static %}
+
+{% block portal_content %}
+
+{# ---------- Hero ---------- #}
+<div class="hero-banner">
+    <div class="hb-avatar">
+        {% if d.student.photo %}<img src="{{ d.student.photo.url }}" alt="">{% else %}🎓{% endif %}
+    </div>
+    <div>
+        <h2>{{ d.greeting }}, {{ d.student.name }} 👋</h2>
+        <p>{{ d.student.student_class|default:"—" }}{% if d.student.student_class.stream %} • {{ d.student.student_class.stream.name }} Stream{% endif %}{% if d.term %} • {{ d.term.name }}{% endif %}</p>
+    </div>
+    <div class="hb-right">
+        {{ d.today|date:"D, d M Y" }}<br>
+        {{ d.school.name }}
+    </div>
+</div>
+
+{# ---------- KPIs ---------- #}
+<div class="kpi-grid">
+    <div class="kpi"><div class="kpi-ic ic-blue">📅</div><div><div class="kpi-num">{{ d.kpis.classes_today }}</div><div class="kpi-label">Classes Today</div></div></div>
+    <div class="kpi"><div class="kpi-ic ic-violet">📗</div><div><div class="kpi-num">{{ d.class_size }}</div><div class="kpi-label">Classmates</div></div></div>
+    <div class="kpi"><div class="kpi-ic ic-green">✅</div><div><div class="kpi-num">{% if d.kpis.attendance_rate is None %}—{% else %}{{ d.kpis.attendance_rate }}%{% endif %}</div><div class="kpi-label">My Attendance</div></div></div>
+    <div class="kpi"><div class="kpi-ic {% if d.fees.balance > 0 %}ic-red{% else %}ic-green{% endif %}">💰</div><div><div class="kpi-num">KSh {{ d.fees.balance|floatformat:0 }}</div><div class="kpi-label">Fee Balance</div></div></div>
+    <div class="kpi"><div class="kpi-ic ic-amber">🏅</div><div><div class="kpi-num">{{ d.sports|length }}/{{ d.clubs|length }}</div><div class="kpi-label">Teams / Clubs</div></div></div>
+</div>
+
+<div class="grid grid-31">
+    {# ---------- Left ---------- #}
+    <div class="grid">
+        <div class="card" id="timetable">
+            <div class="card-head"><h3>My Timetable — Today</h3><a href="#week">Full Week</a></div>
+            {% if d.schedule %}
+                <div class="tbl-wrap">
+                    <table class="p-table">
+                        <thead><tr><th>Time</th><th>Subject</th><th>Teacher</th><th>Room</th><th>Status</th></tr></thead>
+                        <tbody>
+                        {% for s in d.schedule %}
+                            <tr>
+                                <td><b>{{ s.start }}</b> – {{ s.end }}</td>
+                                <td>{{ s.subject }}</td>
+                                <td>{{ s.teacher|default:"—" }}</td>
+                                <td>{{ s.room }}</td>
+                                <td>
+                                    {% if s.status == 'now' %}<span class="badge b-green">● Now</span>
+                                    {% elif s.status == 'done' %}<span class="badge b-gray">Done</span>
+                                    {% else %}<span class="badge b-blue">Upcoming</span>{% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty"><span class="e-ic">🗓</span>No classes scheduled today.</div>
+            {% endif %}
+        </div>
+
+        <div class="card" id="results">
+            <div class="card-head"><h3>My Results{% if d.term %} — {{ d.term.name }}{% endif %}</h3><a href="#performance">Subject Performance</a></div>
+            {% if d.results_summary.average is not None %}
+                <div class="stat-inline" style="margin-bottom:14px;">
+                    <div><b>{{ d.results_summary.average }}%</b><span>Average</span></div>
+                    <div><b>{{ d.results_summary.count }}</b><span>Subjects Assessed</span></div>
+                    <div><b>{% if d.results_summary.average >= 75 %}A{% elif d.results_summary.average >= 65 %}B{% elif d.results_summary.average >= 50 %}C{% elif d.results_summary.average >= 40 %}D{% else %}E{% endif %}</b><span>Grade</span></div>
+                </div>
+            {% endif %}
+            {% if d.recent_results %}
+                <div class="tbl-wrap">
+                    <table class="p-table">
+                        <thead><tr><th>Exam</th><th>Subject</th><th>Marks</th><th>Date</th></tr></thead>
+                        <tbody>
+                        {% for r in d.recent_results %}
+                            <tr>
+                                <td>{{ r.exam.name }}</td>
+                                <td>{{ r.subject.name }}</td>
+                                <td><span class="badge {% if r.marks >= 50 %}b-green{% else %}b-red{% endif %}">{{ r.marks|floatformat:0 }}</span></td>
+                                <td class="muted small">{{ r.created_at|date:"d M Y" }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty"><span class="e-ic">📊</span>No results published yet — check back after your next exam.</div>
+            {% endif %}
+        </div>
+
+        <div class="card" id="performance">
+            <div class="card-head"><h3>Subject Performance</h3></div>
+            {% if d.subject_avg %}
+                {% for s in d.subject_avg %}
+                    <div class="bar-row">
+                        <div class="bar-label">{{ s.name }}</div>
+                        <div class="bar-track"><div class="progress"><span style="width:{% widthratio s.avg 100 100 %}%"></span></div></div>
+                        <div class="bar-val">{{ s.avg }}%</div>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty"><span class="e-ic">📈</span>No performance data yet.</div>
+            {% endif %}
+        </div>
+
+        <div class="card" id="week">
+            <div class="card-head"><h3>This Week</h3></div>
+            {% if d.week_rows %}
+                <div class="tbl-wrap">
+                    <table class="p-table">
+                        <thead><tr><th>Day</th><th>Time</th><th>Subject</th><th>Room</th></tr></thead>
+                        <tbody>
+                        {% for w in d.week_rows %}
+                            <tr><td>{{ w.day }}</td><td><b>{{ w.start }}</b></td><td>{{ w.subject }}</td><td>{{ w.room }}</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty"><span class="e-ic">🗓</span>Timetable not published yet.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    {# ---------- Right ---------- #}
+    <div class="grid">
+        <div class="card" id="attendance">
+            <div class="card-head"><h3>My Attendance</h3></div>
+            <div class="stat-inline" style="flex-direction:column;gap:10px;">
+                <div><b style="color:var(--green);">{{ d.kpis.attendance_counts.present }}</b><span>✅ Present</span></div>
+                <div><b style="color:var(--amber);">{{ d.kpis.attendance_counts.late }}</b><span>⏰ Late</span></div>
+                <div><b style="color:var(--red);">{{ d.kpis.attendance_counts.absent }}</b><span>❌ Absent</span></div>
+            </div>
+            {% if d.kpis.attendance_rate is not None %}
+                <div style="margin-top:12px;">
+                    <div class="progress"><span style="width:{{ d.kpis.attendance_rate }}%"></span></div>
+                    <div class="small muted" style="margin-top:6px;">{{ d.kpis.attendance_rate }}% attendance rate</div>
+                </div>
+            {% else %}
+                <div class="empty">No attendance records yet.</div>
+            {% endif %}
+        </div>
+
+        <div class="card" id="transport">
+            <div class="card-head"><h3>My Transport</h3></div>
+            {% if d.transport %}
+                <div class="mini-list">
+                    <div class="row"><div class="grow"><b>{{ d.transport.route.route_name|default:"School route" }}</b><small>{{ d.transport.route.start_location|default:"" }} → {{ d.transport.route.end_location|default:"" }}</small></div></div>
+                    <div class="row"><div class="grow"><b>Vehicle {{ d.transport.vehicle.registration_number|default:"—" }}</b><small>Bus</small></div></div>
+                    {% if d.transport.stop %}<div class="row"><div class="grow"><b>{{ d.transport.stop.stop_name }}</b><small>My stop</small></div></div>{% endif %}
+                </div>
+            {% else %}
+                <div class="empty"><span class="e-ic">🚌</span>No transport route assigned.</div>
+            {% endif %}
+        </div>
+
+        <div class="card" id="activities">
+            <div class="card-head"><h3>Sports &amp; Clubs</h3></div>
+            {% if d.sports or d.clubs %}
+                <div class="mini-list">
+                    {% for m in d.sports %}
+                        <div class="row"><div class="grow"><b>🏅 {{ m.team.name }}</b><small>{{ m.team.get_sport_display }}{% if m.is_captain %} • Captain{% endif %}</small></div><span class="badge b-green">Member</span></div>
+                    {% endfor %}
+                    {% for m in d.clubs %}
+                        <div class="row"><div class="grow"><b>🧩 {{ m.club.name }}</b><small>{{ m.role|title }}</small></div><span class="badge b-blue">Member</span></div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty"><span class="e-ic">🏅</span>Not joined any teams or clubs yet.</div>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h3>Discipline &amp; Standing</h3></div>
+            {% if d.discipline_count %}
+                <div class="action-item"><span class="prio prio-medium"></span><span class="grow">{{ d.discipline_count }} open record(s) — please see your class teacher.</span></div>
+            {% else %}
+                <div class="mini-list">
+                    <div class="row"><span class="dot dot-g"></span><div class="grow"><b>Good Standing</b><small>No open behaviour records 🌟</small></div></div>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="card" id="events">
+            <div class="card-head"><h3>Upcoming Events</h3></div>
+            {% if d.events %}
+                <div class="mini-list">
+                    {% for e in d.events %}
+                        <div class="row"><div class="grow"><b>{{ e.title }}</b><small>{{ e.event_date|date:"D, d M — g:i A" }}</small></div></div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty"><span class="e-ic">📅</span>No upcoming events.</div>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h3>Learning Resources</h3></div>
+            {% if d.materials %}
+                <div class="mini-list">
+                    {% for m in d.materials %}
+                        <div class="row"><div class="grow"><b>{{ m.title }}</b><small>{{ m.get_material_type_display }} • {{ m.created_at|date:"d M" }}</small></div><a class="btn btn-sm" href="{{ m.file.url }}">Open</a></div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty"><span class="e-ic">📚</span>No materials uploaded yet.</div>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h3>Notifications</h3><a href="{% url 'notifications' %}">View All</a></div>
+            {% if d.notifications %}
+                <div class="mini-list">
+                    {% for n in d.notifications %}
+                        <div class="row">
+                            <span class="dot {% if n.notification_type == 'alert' %}dot-r{% elif n.notification_type == 'warning' %}dot-a{% else %}dot-b{% endif %}"></span>
+                            <div class="grow"><b>{{ n.title }}</b><small>{{ n.created_at|timesince }} ago</small></div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty"><span class="e-ic">🔔</span>No notifications.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="quote">🏆 Small steps every day lead to big results.</div>
+
+{% endblock %}

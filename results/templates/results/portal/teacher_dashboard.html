@@ -1,0 +1,197 @@
+{% extends "results/portal/portal_base.html" %}
+{% load static %}
+
+{% block portal_content %}
+
+{# ---------- Hero greeting ---------- #}
+<div class="hero-banner">
+    <div class="hb-avatar">
+        {% if request.user.image %}<img src="{{ request.user.image.url }}" alt="">{% else %}🧑‍🏫{% endif %}
+    </div>
+    <div>
+        <h2>{{ d.greeting }}, {{ request.user.get_full_name|default:request.user.username }}</h2>
+        <p>Here is your teaching overview for today.</p>
+    </div>
+    <div class="hb-right">
+        {{ d.today|date:"D, d M Y" }}<br>
+        {{ d.school.name|default:"—" }}{% if d.term %} • {{ d.term.name }}{% endif %}
+    </div>
+</div>
+
+{# ---------- KPI cards ---------- #}
+<div class="kpi-grid">
+    <div class="kpi"><div class="kpi-ic ic-blue">📅</div><div><div class="kpi-num">{{ d.kpis.classes_today }}</div><div class="kpi-label">Classes Today</div></div></div>
+    <div class="kpi"><div class="kpi-ic ic-green">📗</div><div><div class="kpi-num">{{ d.kpis.lessons_today }}</div><div class="kpi-label">Lessons Today</div></div></div>
+    <div class="kpi"><div class="kpi-ic ic-amber">🗂</div><div><div class="kpi-num">{{ d.actions|length }}</div><div class="kpi-label">Tasks Pending</div></div></div>
+    <div class="kpi"><div class="kpi-ic ic-cyan">✅</div><div><div class="kpi-num">{% if d.kpis.attendance_rate is None %}—{% else %}{{ d.kpis.attendance_rate }}%{% endif %}</div><div class="kpi-label">Attendance (All)</div></div></div>
+    <div class="kpi"><div class="kpi-ic ic-violet">👥</div><div><div class="kpi-num">{{ d.kpis.students }}</div><div class="kpi-label">Students</div></div></div>
+    <div class="kpi"><div class="kpi-ic ic-red">📝</div><div><div class="kpi-num">{{ d.kpis.attendance_unmarked }}</div><div class="kpi-label">Attendance Unmarked</div></div></div>
+</div>
+
+<div class="grid grid-31">
+    {# ---------- Left column ---------- #}
+    <div class="grid">
+        <div class="card" id="schedule">
+            <div class="card-head">
+                <h3>Today's Schedule</h3>
+                <a href="{% url 'timetable_grid' %}">View Full Timetable</a>
+            </div>
+            {% if d.schedule %}
+                <div class="tbl-wrap">
+                    <table class="p-table">
+                        <thead><tr><th>Time</th><th>Subject</th><th>Class</th><th>Room</th><th>Actions</th></tr></thead>
+                        <tbody>
+                        {% for s in d.schedule %}
+                            <tr>
+                                <td><b>{{ s.start }}</b> – {{ s.end }}</td>
+                                <td>{{ s.subject }}</td>
+                                <td>{{ s.class }}</td>
+                                <td>{{ s.room }}</td>
+                                <td style="white-space:nowrap;">
+                                    <a class="btn btn-sm" href="{% url 'mark_attendance' %}">Attendance</a>
+                                    <a class="btn btn-sm btn-primary" href="{% url 'upload_marks' %}">Marks</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty"><span class="e-ic">🗓</span>No classes scheduled today.</div>
+            {% endif %}
+        </div>
+
+        <div class="card" id="classes">
+            <div class="card-head"><h3>My Classes</h3><a href="{% url 'timetable_grid' %}">View All</a></div>
+            {% if d.my_classes %}
+                {% for c in d.my_classes %}
+                    <div class="class-card">
+                        <div class="cc-ic">{{ c.label|cut:" "|truncatechars:2|upper }}</div>
+                        <div class="grow">
+                            <b>{{ c.label }}</b>
+                            <small>{{ c.count }} students • Attendance: {% if c.attendance is None %}—{% else %}{{ c.attendance }}%{% endif %}</small>
+                        </div>
+                        <a class="btn btn-sm" href="{% url 'mark_attendance' %}">Attendance</a>
+                        <a class="btn btn-sm btn-primary" href="{% url 'upload_marks' %}">Results</a>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty"><span class="e-ic">🎓</span>No classes assigned yet — ask your school admin to assign you on the timetable.</div>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h3>Teaching Progress</h3><a href="{% url 'module_curriculum:teacher_dashboard' %}">Open Curriculum</a></div>
+            {% if d.subject_avg %}
+                {% for s in d.subject_avg %}
+                    <div class="bar-row">
+                        <div class="bar-label">{{ s.name }}</div>
+                        <div class="bar-track"><div class="progress"><span style="width:{% widthratio s.avg 100 100 %}%"></span></div></div>
+                        <div class="bar-val">{{ s.avg }}%</div>
+                    </div>
+                {% endfor %}
+                <div class="small muted">Average score per subject across your classes (real results).</div>
+            {% else %}
+                <div class="empty"><span class="e-ic">📈</span>No results recorded yet.</div>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h3>Discipline &amp; Behavior</h3><a href="{% url 'discipline_management' %}">View All</a></div>
+            {% if d.actions %}
+                {% for a in d.actions %}
+                    <div class="action-item">
+                        <span class="prio prio-{{ a.priority }}"></span>
+                        <span class="grow">{{ a.label }}</span>
+                        {% if a.url %}<a class="btn btn-sm" href="{{ a.url }}">Open</a>{% endif %}
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty"><span class="e-ic">🌟</span>No open follow-ups — all clear.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    {# ---------- Right column ---------- #}
+    <div class="grid">
+        <div class="card">
+            <div class="card-head"><h3>Action Center</h3></div>
+            {% if d.actions %}
+                {% for a in d.actions|slice:":5" %}
+                    <div class="action-item">
+                        <span class="prio prio-{{ a.priority }}"></span>
+                        <span class="grow">{{ a.label }}</span>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty"><span class="e-ic">✅</span>You're all caught up!</div>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h3>Quick Actions</h3></div>
+            <div class="qa-grid">
+                <a class="qa" href="{% url 'mark_attendance' %}"><span class="qa-ic ic-blue">✅</span><span class="lbl">Take Attendance</span></a>
+                <a class="qa" href="{% url 'upload_marks' %}"><span class="qa-ic ic-green">📝</span><span class="lbl">Upload Marks</span></a>
+                <a class="qa" href="{% url 'manage_exams' %}"><span class="qa-ic ic-amber">🗂</span><span class="lbl">Manage Exams</span></a>
+                <a class="qa" href="{% url 'module_curriculum:teacher_dashboard' %}"><span class="qa-ic ic-violet">📚</span><span class="lbl">Curriculum</span></a>
+                <a class="qa" href="{% url 'discipline_management' %}"><span class="qa-ic ic-red">⚖</span><span class="lbl">Behaviour</span></a>
+                <a class="qa" href="{% url 'send_message' %}"><span class="qa-ic ic-cyan">✉</span><span class="lbl">Message</span></a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h3>Recent Results</h3><a href="{% url 'upload_summary' %}">View All</a></div>
+            {% if d.recent_results %}
+                <div class="mini-list">
+                    {% for r in d.recent_results %}
+                        <div class="row">
+                            <div class="grow">
+                                <b>{{ r.student.name }} — {{ r.subject.name }}</b>
+                                <small>{{ r.exam.name }} • {{ r.created_at|date:"d M" }}</small>
+                            </div>
+                            <span class="badge {% if r.marks >= 50 %}b-green{% else %}b-red{% endif %}">{{ r.marks|floatformat:0 }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty"><span class="e-ic">📭</span>No results recorded yet.</div>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h3>Notifications</h3><a href="{% url 'notifications' %}">View All</a></div>
+            {% if d.notifications %}
+                <div class="mini-list">
+                    {% for n in d.notifications %}
+                        <div class="row">
+                            <span class="dot {% if n.notification_type == 'alert' %}dot-r{% elif n.notification_type == 'warning' %}dot-a{% else %}dot-b{% endif %}"></span>
+                            <div class="grow"><b>{{ n.title }}</b><small>{{ n.created_at|timesince }} ago</small></div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty"><span class="e-ic">🔔</span>No notifications.</div>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h3>Upcoming Events</h3></div>
+            {% if d.events %}
+                <div class="mini-list">
+                    {% for e in d.events %}
+                        <div class="row">
+                            <div class="grow"><b>{{ e.title }}</b><small>{{ e.event_date|date:"D, d M Y — g:i A" }}</small></div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty"><span class="e-ic">📅</span>No upcoming events.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="quote">💡 “A great teacher can inspire hope, ignite the imagination, and instill a love of learning.”</div>
+
+{% endblock %}
