@@ -6,6 +6,42 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Finance — EduData Hub Control Tower</title>
 <link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<style>
+  /* Tab bar (same pattern as System Settings) */
+  .ct-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0;border-bottom:1px solid #1e2a44;padding-bottom:10px;}
+  .ct-tab{padding:9px 18px;border:none;border-radius:9px;background:#15223c;color:#8ea0bd;cursor:pointer;font-weight:600;font-size:13px;text-decoration:none;display:inline-block;}
+  .ct-tab.active,.ct-tab:hover{background:#1d3a5f;color:#fff;}
+  .ct-pane{display:block;}
+  /* Revenue tab */
+  .ct-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  @media (max-width: 1100px) { .ct-grid-2 { grid-template-columns: 1fr; } }
+  .ct-bar-row { margin: 10px 0; }
+  .ct-bar-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+  .ct-bar { height: 8px; border-radius: 99px; background: #e2e8f0; overflow: hidden; }
+  .ct-bar > div { height: 100%; background: linear-gradient(90deg, #6366f1, #4338ca); border-radius: 99px; }
+  .ct-alert-warn { background: #fef9c3; border: 1px solid #fde047; color: #854d0e;
+                   padding: 10px 12px; border-radius: 8px; font-size: 13px; }
+  .ct-alert-warn a { color: #854d0e; font-weight: 700; }
+  .k-sub { font-size: 10px; color: var(--ct-muted, #94a3b8); margin-top: 2px; }
+  /* Pending activations */
+  .ct-btn.indigo { background: #4338ca; color: #fff; border: none; padding: 7px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+  .ct-btn.danger { background: #b91c1c; color: #fff; border: none; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+  .ct-table select { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #cbd5e1; }
+  /* Reconciliation */
+  .recon-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+  @media (max-width: 1000px) { .recon-grid { grid-template-columns: 1fr; } }
+  .recon-box { border-radius: 10px; padding: 12px 14px; max-height: 320px; overflow: auto; font-size: 12px; }
+  .recon-box h4 { margin: 0 0 8px; font-size: 13px; }
+  .recon-box.ok { background: #f0fdf4; border: 1px solid #bbf7d0; }
+  .recon-box.warn { background: #fefce8; border: 1px solid #fde047; }
+  .recon-box.bad { background: #fef2f2; border: 1px solid #fecaca; }
+  .recon-box ul { margin: 0; padding-left: 18px; }
+  /* Platform config */
+  .pc-label{display:block;font-size:12px;font-weight:700;color:#8ea0bd;margin:12px 0 4px;}
+  .pc-input{display:block;width:100%;max-width:460px;padding:10px;border:1px solid #24314f;border-radius:8px;background:#101a30;color:#e6edf7;}
+  .pc-notice{padding:10px 12px;border-radius:8px;font-size:13px;background:#0c2416;color:#4ade80;border:1px solid #14532d;margin-top:10px;}
+  .pc-notice.warn{background:#2a1e05;color:#fbbf24;border-color:#713f12;}
+</style>
 </head>
 <body class="ct-body">
 
@@ -58,13 +94,12 @@
     <div class="ct-topbar">
         <div>
             <h1>💰 Finance</h1>
-            <p class="sub">Subscription revenue tracking &amp; billing overview across every school</p>
+            <p class="sub">Revenue, activations, reconciliation &amp; payment platform configuration</p>
         </div>
         <div class="ct-tools">
             <span class="ct-live">LIVE</span>
             {% include "partials/back_button.html" with theme="dark" fallback="/finance/" %}
             <a class="ct-btn gold" href="{% url 'ceo_dashboard' %}">← Control Tower</a>
-            <a class="ct-btn ghost" href="{% url 'schools' %}">🏫 Schools</a>
         </div>
     </div>
 
@@ -74,78 +109,396 @@
         {% endfor %}
     {% endif %}
 
-    <div class="ct-kpi-grid">
-        <div class="ct-kpi">
-            <div class="k-label">Total Collected</div>
-            <div class="k-value"><small>KES</small> {{ total_collected|default:0 }}</div>
-        </div>
-        <div class="ct-kpi green">
-            <div class="k-label">Active Subscriptions</div>
-            <div class="k-value">{{ active_count|default:0 }}</div>
-        </div>
-        <div class="ct-kpi red">
-            <div class="k-label">Expired Subscriptions</div>
-            <div class="k-value">{{ expired_count|default:0 }}</div>
-        </div>
-        <div class="ct-kpi">
-            <div class="k-label">Schools Billed</div>
-            <div class="k-value">{{ subscriptions|length }}</div>
-        </div>
+    <!-- ── TAB BAR ── -->
+    <div class="ct-tabs">
+        <a class="ct-tab {% if tab == 'overview' %}active{% endif %}" href="?tab=overview">📊 Overview</a>
+        <a class="ct-tab {% if tab == 'revenue' %}active{% endif %}" href="?tab=revenue">💵 Revenue (MTD)</a>
+        <a class="ct-tab {% if tab == 'pending' %}active{% endif %}" href="?tab=pending">⏳ Pending Activations{% if pending_count %} ({{ pending_count }}){% endif %}</a>
+        <a class="ct-tab {% if tab == 'activations' %}active{% endif %}" href="?tab=activations">🗂️ Activation Log</a>
+        <a class="ct-tab {% if tab == 'recon' %}active{% endif %}" href="?tab=recon">🔄 Reconciliation</a>
+        <a class="ct-tab {% if tab == 'platform' %}active{% endif %}" href="?tab=platform">⚙️ Platform Config</a>
     </div>
 
-    <div class="ct-panel">
-        <h3>School Subscriptions</h3>
-        <p class="p-sub">Billing window, days remaining and amount collected for every school on a plan.</p>
-        <div class="ct-table-wrap">
-            <table class="ct-table">
-                <thead>
-                    <tr>
-                        <th>School</th>
-                        <th>Plan</th>
-                        <th>Status</th>
-                        <th>Start Date</th>
-                        <th>End Date</th>
-                        <th>Days Left</th>
-                        <th>Amount Paid</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for sub in subscriptions %}
-                    <tr>
-                        <td><b>{{ sub.school.name }}</b></td>
-                        <td>{{ sub.plan_type }}</td>
-                        <td>
-                            {% if sub.status == "Active" %}
-                                <span class="ct-badge active">Active</span>
-                            {% else %}
-                                <span class="ct-badge expired">Expired</span>
-                            {% endif %}
-                        </td>
-                        <td>{{ sub.start_date }}</td>
-                        <td>{{ sub.end_date }}</td>
-                        <td>
-                            {% if sub.days_left > 0 %}
-                                <b style="color:#4ade80;">{{ sub.days_left }}</b>
-                            {% else %}
-                                <b style="color:#f87171;">{{ sub.days_left }}</b>
-                            {% endif %}
-                        </td>
-                        <td><b>KES {{ sub.amount_paid|default:0 }}</b></td>
-                        <td>
-                            {% if sub.school %}<a class="ct-btn ghost" style="padding:4px 10px;font-size:12px;" href="{% url 'ceo_school_control' sub.school.id %}">Manage</a>{% endif %}
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="8" style="color:var(--ct-muted);padding:24px;">No subscription records found.</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+    <!-- ══════════ TAB: OVERVIEW ══════════ -->
+    {% if tab == 'overview' %}
+    <div class="ct-pane">
+        <div class="ct-kpi-grid">
+            <div class="ct-kpi">
+                <div class="k-label">Total Collected</div>
+                <div class="k-value"><small>KES</small> {{ total_collected|default:0 }}</div>
+            </div>
+            <div class="ct-kpi green">
+                <div class="k-label">Active Subscriptions</div>
+                <div class="k-value">{{ active_count|default:0 }}</div>
+            </div>
+            <div class="ct-kpi red">
+                <div class="k-label">Expired Subscriptions</div>
+                <div class="k-value">{{ expired_count|default:0 }}</div>
+            </div>
+            <div class="ct-kpi">
+                <div class="k-label">Schools Billed</div>
+                <div class="k-value">{{ subscriptions|length }}</div>
+            </div>
+        </div>
+
+        <div class="ct-panel">
+            <h3>School Subscriptions</h3>
+            <p class="p-sub">Billing window, days remaining and amount collected for every school on a plan.</p>
+            <div class="ct-table-wrap">
+                <table class="ct-table">
+                    <thead>
+                        <tr>
+                            <th>School</th>
+                            <th>Plan</th>
+                            <th>Status</th>
+                            <th>Start Date</th>
+                            <th>End Date</th>
+                            <th>Days Left</th>
+                            <th>Amount Paid</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sub in subscriptions %}
+                        <tr>
+                            <td><b>{{ sub.school.name }}</b></td>
+                            <td>{{ sub.plan_type }}</td>
+                            <td>
+                                {% if sub.status == "Active" %}
+                                    <span class="ct-badge active">Active</span>
+                                {% else %}
+                                    <span class="ct-badge expired">Expired</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ sub.start_date }}</td>
+                            <td>{{ sub.end_date }}</td>
+                            <td>
+                                {% if sub.days_left > 0 %}
+                                    <b style="color:#4ade80;">{{ sub.days_left }}</b>
+                                {% else %}
+                                    <b style="color:#f87171;">{{ sub.days_left }}</b>
+                                {% endif %}
+                            </td>
+                            <td><b>KES {{ sub.amount_paid|default:0 }}</b></td>
+                            <td>
+                                {% if sub.school %}<a class="ct-btn ghost" style="padding:4px 10px;font-size:12px;" href="{% url 'ceo_school_control' sub.school.id %}">Manage</a>{% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" style="color:var(--ct-muted);padding:24px;">No subscription records found.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
+    {% endif %}
+
+    <!-- ══════════ TAB: REVENUE (MTD) ══════════ -->
+    {% if tab == 'revenue' %}
+    <div class="ct-pane">
+        <div class="ct-kpi-grid">
+            <div class="ct-kpi">
+                <div class="k-label">MRR — {{ month_label }}</div>
+                <div class="k-value"><small>KES</small> {{ mtd_revenue }}</div>
+            </div>
+            <div class="ct-kpi green">
+                <div class="k-label">Collected (MTD)</div>
+                <div class="k-value"><small>KES</small> {{ collected }}</div>
+            </div>
+            <div class="ct-kpi gold">
+                <div class="k-label">Outstanding (AR)</div>
+                <div class="k-value"><small>KES</small> {{ outstanding }}</div>
+            </div>
+            <div class="ct-kpi red">
+                <div class="k-label">Failed Payments (MTD)</div>
+                <div class="k-value">{{ failed_count }}</div>
+                <div class="k-sub">Recovery rate {{ recovery_rate }}%</div>
+            </div>
+        </div>
+
+        <div class="ct-grid-2">
+            <div class="ct-panel">
+                <h3>Payment Method Breakdown — {{ month_label }}</h3>
+                <p class="p-sub">Share of collected cash by channel.</p>
+                {% for row in breakdown %}
+                <div class="ct-bar-row">
+                    <div class="ct-bar-head">
+                        <span>{{ row.method }}</span>
+                        <b>KES {{ row.total }} · {{ row.pct }}%</b>
+                    </div>
+                    <div class="ct-bar"><div style="width: {{ row.pct }}%;"></div></div>
+                </div>
+                {% empty %}
+                <p class="p-sub" style="padding:18px 0;">No payments collected yet this month.</p>
+                {% endfor %}
+            </div>
+
+            <div class="ct-panel">
+                <h3>Recent Activations</h3>
+                <p class="p-sub">Latest automated plan changes across all schools.</p>
+                <div class="ct-table-wrap">
+                    <table class="ct-table">
+                        <thead><tr><th>School</th><th>Plan</th><th>Amount</th><th>Until</th></tr></thead>
+                        <tbody>
+                            {% for log in recent_activations %}
+                            <tr>
+                                <td><b>{{ log.school.name }}</b></td>
+                                <td>{{ log.plan.name }}</td>
+                                <td>KES {{ log.amount_paid }}</td>
+                                <td>{{ log.new_expiry|date:"d M Y" }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="4" style="padding:20px;color:var(--ct-muted);">No activations yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if pending_count %}
+                <div class="ct-alert-warn" style="margin-top:12px;">
+                    ⏳ {{ pending_count }} payment{{ pending_count|pluralize }} awaiting manual review —
+                    <a href="?tab=pending">open the Pending Activations tab</a>.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ══════════ TAB: PENDING ACTIVATIONS ══════════ -->
+    {% if tab == 'pending' %}
+    <div class="ct-pane">
+        <div class="ct-panel">
+            <h3>⏳ Pending Activations</h3>
+            <p class="p-sub">Payments the detector could not match automatically. Resolve manually by
+               picking the school and plan — activation, ledger and emails run as normal.</p>
+
+            <div class="ct-table-wrap">
+                <table class="ct-table">
+                    <thead><tr>
+                        <th>Date</th><th>Amount</th><th>Provider</th><th>Detected School</th><th>Notes</th><th>Actions</th>
+                    </tr></thead>
+                    <tbody>
+                        {% for row in pending_rows %}
+                        <tr>
+                            <td>{{ row.created_at|date:"d M Y H:i" }}</td>
+                            <td><b>KES {{ row.amount|default:"?" }}</b></td>
+                            <td>{{ row.provider|default:"—" }}</td>
+                            <td>{{ row.school.name|default:"—" }}</td>
+                            <td style="max-width:220px;">{{ row.notes|truncatechars:80|default:"—" }}</td>
+                            <td>
+                                <details>
+                                    <summary class="ct-btn ghost" style="display:inline-block;padding:4px 10px;font-size:12px;cursor:pointer;">Resolve</summary>
+                                    <form method="post" action="{% url 'module_billing:pending_activations' %}" style="margin-top:8px;display:grid;gap:6px;min-width:230px;">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="pk" value="{{ row.pk }}">
+                                        <input type="hidden" name="action" value="resolve">
+                                        <input type="hidden" name="return_to" value="finance_hub">
+                                        <select name="school" required>
+                                            <option value="">— School —</option>
+                                            {% for s in schools %}
+                                            <option value="{{ s.pk }}" {% if row.school_id == s.pk %}selected{% endif %}>{{ s.name }}</option>
+                                            {% endfor %}
+                                        </select>
+                                        <select name="plan" required>
+                                            <option value="">— Plan —</option>
+                                            {% for p in plans %}
+                                            <option value="{{ p.pk }}" {% if row.plan_id == p.pk %}selected{% endif %}>{{ p.name }} (KES {{ p.price }})</option>
+                                            {% endfor %}
+                                        </select>
+                                        <button type="submit" class="ct-btn indigo">⚡ Activate Plan</button>
+                                    </form>
+                                    <form method="post" action="{% url 'module_billing:pending_activations' %}" style="margin-top:6px;">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="pk" value="{{ row.pk }}">
+                                        <input type="hidden" name="action" value="reject">
+                                        <input type="hidden" name="return_to" value="finance_hub">
+                                        <button type="submit" class="ct-btn danger">✖ Reject</button>
+                                    </form>
+                                </details>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6" style="padding:24px;color:var(--ct-muted);">
+                            🎉 No unmatched payments — the queue is clear.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ══════════ TAB: ACTIVATION LOG ══════════ -->
+    {% if tab == 'activations' %}
+    <div class="ct-pane">
+        <div class="ct-panel">
+            <h3>🗂️ Activation Log</h3>
+            <p class="p-sub">Immutable audit trail of every automated (or manual) plan activation.</p>
+
+            <div class="ct-table-wrap">
+                <table class="ct-table">
+                    <thead><tr>
+                        <th>Date</th><th>School</th><th>Plan</th><th>Previous Plan</th>
+                        <th>Amount Paid</th><th>Method</th><th>New Expiry</th><th>Activated By</th>
+                    </tr></thead>
+                    <tbody>
+                        {% for row in activation_rows %}
+                        <tr>
+                            <td>{{ row.activated_at|date:"d M Y H:i" }}</td>
+                            <td><b>{{ row.school.name }}</b></td>
+                            <td>{{ row.plan.name|default:"—" }}</td>
+                            <td>{{ row.previous_plan.name|default:"—" }}</td>
+                            <td><b>KES {{ row.amount_paid }}</b></td>
+                            <td>{{ row.payment_method|default:"—" }}</td>
+                            <td>{{ row.new_expiry|date:"d M Y" }}</td>
+                            <td><code>{{ row.activated_by }}</code></td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="8" style="padding:24px;color:var(--ct-muted);">No activations recorded yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if not show_all %}
+            <a class="ct-btn ghost" style="margin-top:10px;" href="?tab=activations&amp;all=1">Show more than {{ page_size }} rows</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ══════════ TAB: RECONCILIATION ══════════ -->
+    {% if tab == 'recon' %}
+    <div class="ct-pane">
+        <div class="ct-panel">
+            <h3>🔄 Reconciliation</h3>
+            <p class="p-sub">Upload a provider settlement CSV (M-Pesa / KCB). Every line is matched
+               against the ledger by transaction id: ✅ matched in both, ⚠️ in ledger only,
+               ❌ in settlement only.</p>
+
+            <form method="post" enctype="multipart/form-data" style="margin:14px 0;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="recon_upload">
+                <input type="file" name="settlement" accept=".csv,text/csv" required
+                       style="padding:8px;border:1px dashed #cbd5e1;border-radius:8px;background:#f8fafc;">
+                <button type="submit" class="ct-btn indigo">Upload &amp; Match</button>
+            </form>
+
+            {% if recon_result %}
+            <div class="recon-grid">
+                <div class="recon-box ok">
+                    <h4>✅ Matched ({{ recon_result.counts.0 }})</h4>
+                    <ul>{% for t in recon_result.matched %}<li><code>{{ t }}</code></li>{% endfor %}</ul>
+                </div>
+                <div class="recon-box warn">
+                    <h4>⚠️ In Ledger, Not in Settlement ({{ recon_result.counts.2 }})</h4>
+                    <ul>{% for t in recon_result.in_ledger_only %}<li><code>{{ t }}</code></li>{% endfor %}</ul>
+                </div>
+                <div class="recon-box bad">
+                    <h4>❌ In Settlement, Not in Ledger ({{ recon_result.counts.1 }})</h4>
+                    <ul>{% for t in recon_result.orphaned %}<li><code>{{ t }}</code></li>{% endfor %}</ul>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ══════════ TAB: PLATFORM CONFIG ══════════ -->
+    {% if tab == 'platform' %}
+    <div class="ct-pane">
+        <div class="ct-panel">
+            <h3>⚙️ Platform Payment Configuration</h3>
+            <p class="p-sub">Global provider credentials for EduData Hub. Stored encrypted; never shown
+               again after saving. Only Super Admins can access this tab.</p>
+
+            {% if pay_config %}
+                <div class="pc-notice">
+                    Active configuration: <strong>{{ pay_config.get_provider_display }}</strong>
+                    &middot; {{ pay_config.get_environment_display }}
+                    {% if not pay_config.is_complete %}
+                        <div class="pc-notice warn" style="margin-top:8px;">
+                            Configuration is incomplete — fill the missing credentials below.
+                        </div>
+                    {% endif %}
+                </div>
+            {% endif %}
+
+            <form method="post" action="{% url 'module_payments:platform_config' %}" style="margin-top:14px;">
+                {% csrf_token %}
+                <input type="hidden" name="return_to" value="finance_hub">
+
+                <label class="pc-label">Payment Provider</label>
+                <select name="provider" class="pc-input">
+                    <option value="mpesa_daraja" {% if pay_config and pay_config.provider == 'mpesa_daraja' %}selected{% endif %}>M-Pesa (Safaricom Daraja)</option>
+                </select>
+
+                <label class="pc-label">Environment</label>
+                <select name="environment" class="pc-input">
+                    <option value="sandbox" {% if pay_config and pay_config.environment == 'sandbox' %}selected{% endif %}>Sandbox</option>
+                    <option value="production" {% if pay_config and pay_config.environment == 'production' %}selected{% endif %}>Production</option>
+                </select>
+
+                <label class="pc-label">Consumer Key</label>
+                <input type="password" name="consumer_key" autocomplete="off" class="pc-input"
+                       placeholder="{{ masked.consumer_key|default:'Not set' }}">
+
+                <label class="pc-label">Consumer Secret</label>
+                <input type="password" name="consumer_secret" autocomplete="off" class="pc-input"
+                       placeholder="{{ masked.consumer_secret|default:'Not set' }}">
+
+                <label class="pc-label">Passkey</label>
+                <input type="password" name="passkey" autocomplete="off" class="pc-input"
+                       placeholder="{{ masked.passkey|default:'Not set' }}">
+
+                <label class="pc-label">Callback URL</label>
+                <input type="url" name="callback_url" class="pc-input"
+                       value="{{ pay_config.callback_url|default:'' }}"
+                       placeholder="https://your-domain/modules/payments/callback/mpesa/">
+
+                <label class="pc-label">Token Cache Seconds</label>
+                <input type="number" name="token_cache_seconds" min="60" class="pc-input"
+                       value="{{ pay_config.token_cache_seconds|default:3500 }}">
+
+                <div style="display:flex; gap:10px; margin-top:16px;">
+                    <button type="submit" class="ct-btn gold">💾 Save Configuration</button>
+                    <button type="button" class="ct-btn ghost" id="pay-test-btn">🔌 Test Connection</button>
+                </div>
+                <div id="pay-test-result" style="margin-top:12px;"></div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
 </main>
+
+{% if tab == 'platform' %}
+<script>
+  (function () {
+    var btn = document.getElementById("pay-test-btn");
+    if (!btn) return;
+    btn.addEventListener("click", function () {
+      var out = document.getElementById("pay-test-result");
+      out.innerHTML = "Testing…";
+      fetch("{% url 'module_payments:test_platform_connection' %}", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "X-CSRFToken": "{{ csrf_token }}" },
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          out.innerHTML = '<div class="pc-notice ' +
+            (data.ok ? '' : 'warn') + '">' + data.message + '</div>';
+        })
+        .catch(function () {
+          out.innerHTML = '<div class="pc-notice warn">Test failed.</div>';
+        });
+    });
+  })();
+</script>
+{% endif %}
 
 </body>
 </html>

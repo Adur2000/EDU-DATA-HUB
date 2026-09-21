@@ -79,6 +79,8 @@ if DEBUG:
         'https://*.replit.app',
         'https://*.daytonaproxy01.net',
         'http://*.daytonaproxy01.net',
+        'https://*.e2b.app',   # Freebuff sandbox preview proxies
+        'http://*.e2b.app',
         'http://localhost:5000',
         'http://127.0.0.1:5000',
     ]

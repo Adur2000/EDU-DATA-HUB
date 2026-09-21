@@ -119,11 +119,19 @@
                     <tr>
                         <td>
                             <div style="display:flex;align-items:center;gap:8px;">
+                                {% if log.user %}
                                 <span class="av">{{ log.user.username|first|upper|default:"?" }}</span>
                                 <div>
                                     <b style="color:#fff;">{{ log.user.get_full_name|default:log.user.username }}</b><br>
                                     <small style="color:#8ea0bd;">{{ log.user.role|title|default:"User" }}</small>
                                 </div>
+                                {% else %}
+                                <span class="av">⚙</span>
+                                <div>
+                                    <b style="color:#fff;">System</b><br>
+                                    <small style="color:#8ea0bd;">Automated</small>
+                                </div>
+                                {% endif %}
                             </div>
                         </td>
                         <td>

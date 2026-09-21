@@ -267,8 +267,6 @@
         {% if user.is_superuser or user.role == "ceo" or user.role == "super_admin" %}
             <a href="{% url 'settings' %}" class="home-btn">⚙️ Settings</a>
             <a href="{% url 'module_documentation:manager_home' %}" class="home-btn">📚 Docs</a>
-        {% else %}
-            <a href="{% url 'module_documentation:help_home' %}" class="home-btn">❓ Help</a>
         {% endif %}
     </div>
 

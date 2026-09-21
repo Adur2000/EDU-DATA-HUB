@@ -10,6 +10,24 @@ from .models import SchoolSubscription
 GRACE_DAYS = 3
 
 
+def control_tower_required(view_func):
+    """Allow only Control Tower users (CEO / Super Admin). School staff are
+    redirected to their dashboard — cross-school revenue, ledger and platform
+    payment configuration must never leak into a school tenancy."""
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect("login")
+        if not (request.user.is_superuser
+                or getattr(request.user, "role", None) in ("ceo", "super_admin")):
+            from django.contrib import messages
+            messages.error(request, "Control Tower access required.")
+            return redirect("dashboard")
+        return view_func(request, *args, **kwargs)
+
+    return wrapper
+
+
 def subscription_required(view_func):
     @wraps(view_func)
     def wrapper(request, *args, **kwargs):

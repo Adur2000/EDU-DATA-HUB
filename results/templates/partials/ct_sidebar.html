@@ -21,13 +21,6 @@
         <a href="{% url 'module_documentation:manager_home' %}"><span class="ic">📚</span><span>Docs</span></a>
         <a href="{% url 'settings' %}"><span class="ic">⚙️</span><span>System Settings</span></a>
     </nav>
-    <div class="ct-nav-label">Billing</div>
-    <nav class="ct-nav">
-        <a href="{% url 'module_billing:revenue_dashboard' %}" class="{% if ct_section == 'revenue' %}active{% endif %}"><span class="ic">📊</span><span>Revenue (MTD)</span></a>
-        <a href="{% url 'module_billing:pending_activations' %}" class="{% if ct_section == 'pending' %}active{% endif %}"><span class="ic">⏳</span><span>Pending Activations</span></a>
-        <a href="{% url 'module_billing:activation_log' %}" class="{% if ct_section == 'activations' %}active{% endif %}"><span class="ic">🗂️</span><span>Activation Log</span></a>
-        <a href="{% url 'module_billing:reconciliation' %}" class="{% if ct_section == 'recon' %}active{% endif %}"><span class="ic">🔄</span><span>Reconciliation</span></a>
-    </nav>
     <div class="ct-nav-label">Quick Actions</div>
     <nav class="ct-nav">
         <a href="{% url 'add_school' %}"><span class="ic">➕</span><span>Add School</span></a>

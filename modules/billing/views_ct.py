@@ -199,6 +199,13 @@ def pending_activations(request):
         "school", "plan", "invoice").order_by("-created_at")
 
     if request.method == "POST":
+        # The Finance hub tabbed page posts here with return_to set; keep the
+        # user on that page instead of bouncing to the standalone URL.
+        success_redirect = (
+            redirect("/finance/?tab=pending")
+            if request.POST.get("return_to") == "finance_hub"
+            else redirect("module_billing:pending_activations")
+        )
         row = get_object_or_404(PendingActivation, pk=request.POST.get("pk"),
                                 status="pending")
         action = request.POST.get("action")
@@ -209,7 +216,7 @@ def pending_activations(request):
             row.notes = (request.POST.get("notes") or row.notes)[:2000]
             row.save()
             messages.success(request, "Payment rejected and archived.")
-            return redirect("module_billing:pending_activations")
+            return success_redirect
 
         if action == "resolve":
             from results.models import School, SubscriptionPlan
@@ -219,7 +226,7 @@ def pending_activations(request):
             plan = SubscriptionPlan.objects.filter(pk=request.POST.get("plan"), is_active=True).first()
             if school is None or plan is None:
                 messages.error(request, "Pick both a school and a plan to resolve.")
-                return redirect("module_billing:pending_activations")
+                return success_redirect
             try:
                 PlanActivator.activate(
                     school=school, plan=plan, invoice=row.invoice,
@@ -228,7 +235,7 @@ def pending_activations(request):
                 )
             except Exception as exc:  # noqa: BLE001
                 messages.error(request, f"Activation failed: {exc}")
-                return redirect("module_billing:pending_activations")
+                return success_redirect
             row.status = "resolved"
             row.school = school
             row.plan = plan
@@ -236,7 +243,7 @@ def pending_activations(request):
             row.resolved_at = timezone.now()
             row.save()
             messages.success(request, f"Activated {plan.name} for {school.name}.")
-            return redirect("module_billing:pending_activations")
+            return success_redirect
 
     from results.models import School, SubscriptionPlan
 

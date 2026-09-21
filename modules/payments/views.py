@@ -256,6 +256,10 @@ def platform_config(request):
             object_id=str(config.pk),
         )
         messages.success(request, "Payment configuration saved.")
+        # The Finance hub tabbed page posts here with return_to set; keep the
+        # user on that tab instead of the standalone page.
+        if request.POST.get("return_to") == "finance_hub":
+            return redirect("/finance/?tab=platform")
         return redirect("module_payments:platform_config")
     masked = {}
     if config:

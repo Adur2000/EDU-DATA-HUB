@@ -9,6 +9,8 @@ from .report_exports import report_export
 from . import grading_views
 from . import academic_hub_views
 from .help_reachout import save_help_reachout
+from .decorators import control_tower_required
+from .finance_hub import finance as finance_hub
 
 urlpatterns = [
 
@@ -112,7 +114,7 @@ urlpatterns = [
     path('students/', views.students, name='students'),
     path('teachers/', views.teachers, name='teachers'),
     path('academics/', views.academics, name='academics'),
-    path('finance/', views.finance, name='finance'),
+    path('finance/', control_tower_required(finance_hub), name='finance'),
     path("attendance/", views.attendance, name="attendance"),
     path('examinations/', views.examinations, name='examinations'),
     path('communication/', views.communication, name='communication'),

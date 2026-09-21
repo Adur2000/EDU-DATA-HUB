@@ -153,6 +153,28 @@
     {% if sidebar_perms.erp %}<li><a href="{% url 'module_erp:dashboard' %}">🏭 ERP &amp; Operations</a></li>{% endif %}
     {% if sidebar_perms.sports %}<li><a href="{% url 'module_sports:dashboard' %}">⚽ Sports &amp; Clubs</a></li>{% endif %}
 
+    <li class="nav-divider" role="separator"></li>
+    <!-- ⚙️ Settings — subscription & payment management (Payment Settings inside) -->
+    <li class="has-submenu">
+        <a href="{% url 'module_documentation:payment_settings' %}" onclick="toggleSettingsSubmenu(event)">⚙️ Settings <span class="submenu-arrow" id="settingsArrow">▾</span></a>
+        <ul class="submenu" id="settingsSubmenu">
+            <li><a href="{% url 'module_documentation:payment_settings' %}">💳 Payment Settings</a></li>
+        </ul>
+    </li>
+    <script>
+    /* ⚙️ Settings submenu — first click expands, second navigates */
+    function toggleSettingsSubmenu(e) {
+        var menu = document.getElementById('settingsSubmenu');
+        var arrow = document.getElementById('settingsArrow');
+        if (!menu) return;
+        if (!menu.classList.contains('open')) {
+            e.preventDefault();
+            menu.classList.add('open');
+            if (arrow) arrow.classList.add('rotated');
+        }
+    }
+    </script>
+
 </ul>
 
     <!-- THEME BUTTON -->
@@ -248,6 +270,38 @@ function toggleSubmenu(caret) {
     background: #1e293b;
     color: #fff;
     transform: translateX(2px);
+}
+
+/* ⚙️ Settings submenu — Payment Settings lives inside */
+.sidebar-menu .submenu {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: none;
+}
+
+.sidebar-menu .submenu.open {
+    display: block;
+}
+
+.sidebar-menu .submenu a {
+    padding-left: 26px;
+    font-size: 12px;
+    color: #9fb3d1;
+}
+
+.sidebar-menu .submenu a:hover {
+    color: #fff;
+}
+
+.sidebar-menu .submenu-arrow {
+    margin-left: auto;
+    font-size: 10px;
+    transition: transform 0.2s ease;
+}
+
+.sidebar-menu .submenu-arrow.rotated {
+    transform: rotate(180deg);
 }
 
 .sidebar-menu li a.active {
