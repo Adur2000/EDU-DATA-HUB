@@ -147,7 +147,9 @@
 
     <form method="post" id="loginForm">
         {% csrf_token %}
-        {{ form.as_p }}
+        {# Explicit inputs: login fields can never disappear, regardless of form context #}
+        <input type="text" name="username" id="id_username" autocomplete="username" placeholder="Username (or SchoolCode:ID / SchoolCode:Phone)" required style="width:100%;padding:10px 12px;margin-bottom:10px;border:1px solid #d7dbff;border-radius:8px;font-size:14px;box-sizing:border-box;">
+        <input type="password" name="password" id="id_password" autocomplete="current-password" placeholder="Password" required style="width:100%;padding:10px 12px;margin-bottom:14px;border:1px solid #d7dbff;border-radius:8px;font-size:14px;box-sizing:border-box;">
         <button type="submit" class="btn btn-login">Login</button>
     </form>
     <div class="login-links">
