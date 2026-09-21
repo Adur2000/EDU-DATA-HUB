@@ -1,0 +1,83 @@
+{% extends "billing/ct_base.html" %}
+{% block content %}
+
+<div class="ct-kpi-grid">
+    <div class="ct-kpi">
+        <div class="k-label">MRR — {{ month_label }}</div>
+        <div class="k-value"><small>KES</small> {{ mtd_revenue }}</div>
+    </div>
+    <div class="ct-kpi green">
+        <div class="k-label">Collected (MTD)</div>
+        <div class="k-value"><small>KES</small> {{ collected }}</div>
+    </div>
+    <div class="ct-kpi gold">
+        <div class="k-label">Outstanding (AR)</div>
+        <div class="k-value"><small>KES</small> {{ outstanding }}</div>
+    </div>
+    <div class="ct-kpi red">
+        <div class="k-label">Failed Payments (MTD)</div>
+        <div class="k-value">{{ failed_count }}</div>
+        <div class="k-sub">Recovery rate {{ recovery_rate }}%</div>
+    </div>
+</div>
+
+<div class="ct-grid-2">
+    <div class="ct-panel">
+        <h3>Payment Method Breakdown — {{ month_label }}</h3>
+        <p class="p-sub">Share of collected cash by channel.</p>
+        {% for row in breakdown %}
+        <div class="ct-bar-row">
+            <div class="ct-bar-head">
+                <span>{{ row.method }}</span>
+                <b>KES {{ row.total }} · {{ row.pct }}%</b>
+            </div>
+            <div class="ct-bar"><div style="width: {{ row.pct }}%;"></div></div>
+        </div>
+        {% empty %}
+        <p class="p-sub" style="padding:18px 0;">No payments collected yet this month.</p>
+        {% endfor %}
+    </div>
+
+    <div class="ct-panel">
+        <h3>Recent Activations</h3>
+        <p class="p-sub">Latest automated plan changes across all schools.</p>
+        <div class="ct-table-wrap">
+            <table class="ct-table">
+                <thead><tr><th>School</th><th>Plan</th><th>Amount</th><th>Until</th></tr></thead>
+                <tbody>
+                    {% for log in recent_activations %}
+                    <tr>
+                        <td><b>{{ log.school.name }}</b></td>
+                        <td>{{ log.plan.name }}</td>
+                        <td>KES {{ log.amount_paid }}</td>
+                        <td>{{ log.new_expiry|date:"d M Y" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" style="padding:20px;color:var(--ct-muted);">No activations yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if pending_count %}
+        <div class="ct-alert-warn" style="margin-top:12px;">
+            ⏳ {{ pending_count }} payment{{ pending_count|pluralize }} awaiting manual review —
+            <a href="{% url 'module_billing:pending_activations' %}">open the Pending Activations queue</a>.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+  .ct-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  @media (max-width: 1100px) { .ct-grid-2 { grid-template-columns: 1fr; } }
+  .ct-bar-row { margin: 10px 0; }
+  .ct-bar-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+  .ct-bar { height: 8px; border-radius: 99px; background: #e2e8f0; overflow: hidden; }
+  .ct-bar > div { height: 100%; background: linear-gradient(90deg, #6366f1, #4338ca); border-radius: 99px; }
+  .ct-alert-warn { background: #fef9c3; border: 1px solid #fde047; color: #854d0e;
+                   padding: 10px 12px; border-radius: 8px; font-size: 13px; }
+  .ct-alert-warn a { color: #854d0e; font-weight: 700; }
+  .k-sub { font-size: 10px; color: var(--ct-muted, #94a3b8); margin-top: 2px; }
+</style>
+
+{% endblock %}

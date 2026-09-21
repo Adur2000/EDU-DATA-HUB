@@ -1,0 +1,47 @@
+{% extends "billing/ct_base.html" %}
+{% block content %}
+
+<div class="ct-panel">
+    <h3>🔄 Reconciliation</h3>
+    <p class="p-sub">Upload a provider settlement CSV (M-Pesa / KCB). Every line is matched
+       against the ledger by transaction id: ✅ matched in both, ⚠️ in ledger only,
+       ❌ in settlement only.</p>
+
+    <form method="post" enctype="multipart/form-data" style="margin:14px 0;">
+        {% csrf_token %}
+        <input type="file" name="settlement" accept=".csv,text/csv" required
+               style="padding:8px;border:1px dashed #cbd5e1;border-radius:8px;background:#f8fafc;">
+        <button type="submit" class="ct-btn indigo">Upload &amp; Match</button>
+    </form>
+
+    {% if result %}
+    <div class="recon-grid">
+        <div class="recon-box ok">
+            <h4>✅ Matched ({{ result.counts.0 }})</h4>
+            <ul>{% for t in result.matched %}<li><code>{{ t }}</code></li>{% endfor %}</ul>
+        </div>
+        <div class="recon-box warn">
+            <h4>⚠️ In Ledger, Not in Settlement ({{ result.counts.2 }})</h4>
+            <ul>{% for t in result.in_ledger_only %}<li><code>{{ t }}</code></li>{% endfor %}</ul>
+        </div>
+        <div class="recon-box bad">
+            <h4>❌ In Settlement, Not in Ledger ({{ result.counts.1 }})</h4>
+            <ul>{% for t in result.orphaned %}<li><code>{{ t }}</code></li>{% endfor %}</ul>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+  .recon-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+  @media (max-width: 1000px) { .recon-grid { grid-template-columns: 1fr; } }
+  .recon-box { border-radius: 10px; padding: 12px 14px; max-height: 320px; overflow: auto; font-size: 12px; }
+  .recon-box h4 { margin: 0 0 8px; font-size: 13px; }
+  .recon-box.ok { background: #f0fdf4; border: 1px solid #bbf7d0; }
+  .recon-box.warn { background: #fefce8; border: 1px solid #fde047; }
+  .recon-box.bad { background: #fef2f2; border: 1px solid #fecaca; }
+  .recon-box ul { margin: 0; padding-left: 18px; }
+  .ct-btn.indigo { background: #4338ca; color: #fff; border: none; padding: 9px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+</style>
+
+{% endblock %}

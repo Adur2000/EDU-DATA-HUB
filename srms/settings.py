@@ -107,6 +107,7 @@ INSTALLED_APPS = [
     'modules.payments.apps.PaymentsConfig',
     'modules.sms.apps.SmsConfig',
     'modules.email.apps.EmailConfig',
+    'modules.billing.apps.BillingConfig',
     'modules.accommodation.apps.AccommodationConfig',
     'modules.discipline.apps.DisciplineConfig',
     'modules.documentation.apps.DocumentationConfig',
@@ -125,6 +126,9 @@ MIDDLEWARE = [
     'results.middleware.AuditMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',     # required
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # Subscription enforcement: expired plans get redirected to Payment
+    # Settings; request.school_plan is attached for module gating.
+    'modules.billing.middleware.plan_limit.PlanLimitMiddleware',
     
 ]
 

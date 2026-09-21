@@ -1,0 +1,67 @@
+{% extends "billing/ct_base.html" %}
+{% block content %}
+
+<div class="ct-panel">
+    <h3>⏳ Pending Activations</h3>
+    <p class="p-sub">Payments the detector could not match automatically. Resolve manually by
+       picking the school and plan — activation, ledger and emails run as normal.</p>
+
+    <div class="ct-table-wrap">
+        <table class="ct-table">
+            <thead><tr>
+                <th>Date</th><th>Amount</th><th>Provider</th><th>Detected School</th><th>Notes</th><th>Actions</th>
+            </tr></thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td>{{ row.created_at|date:"d M Y H:i" }}</td>
+                    <td><b>KES {{ row.amount|default:"?" }}</b></td>
+                    <td>{{ row.provider|default:"—" }}</td>
+                    <td>{{ row.school.name|default:"—" }}</td>
+                    <td style="max-width:220px;">{{ row.notes|truncatechars:80|default:"—" }}</td>
+                    <td>
+                        <details>
+                            <summary class="ct-btn ghost" style="display:inline-block;padding:4px 10px;font-size:12px;cursor:pointer;">Resolve</summary>
+                            <form method="post" style="margin-top:8px;display:grid;gap:6px;min-width:230px;">
+                                {% csrf_token %}
+                                <input type="hidden" name="pk" value="{{ row.pk }}">
+                                <input type="hidden" name="action" value="resolve">
+                                <select name="school" required>
+                                    <option value="">— School —</option>
+                                    {% for s in schools %}
+                                    <option value="{{ s.pk }}" {% if row.school_id == s.pk %}selected{% endif %}>{{ s.name }}</option>
+                                    {% endfor %}
+                                </select>
+                                <select name="plan" required>
+                                    <option value="">— Plan —</option>
+                                    {% for p in plans %}
+                                    <option value="{{ p.pk }}" {% if row.plan_id == p.pk %}selected{% endif %}>{{ p.name }} (KES {{ p.price }})</option>
+                                    {% endfor %}
+                                </select>
+                                <button type="submit" class="ct-btn indigo">⚡ Activate Plan</button>
+                            </form>
+                            <form method="post" style="margin-top:6px;">
+                                {% csrf_token %}
+                                <input type="hidden" name="pk" value="{{ row.pk }}">
+                                <input type="hidden" name="action" value="reject">
+                                <button type="submit" class="ct-btn danger">✖ Reject</button>
+                            </form>
+                        </details>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" style="padding:24px;color:var(--ct-muted);">
+                    🎉 No unmatched payments — the queue is clear.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<style>
+  .ct-btn.indigo { background: #4338ca; color: #fff; border: none; padding: 7px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+  .ct-btn.danger { background: #b91c1c; color: #fff; border: none; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+  .ct-table select { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #cbd5e1; }
+</style>
+
+{% endblock %}

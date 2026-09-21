@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="margin:0;padding:0;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="560" cellpadding="0" cellspacing="0"
+             style="max-width:560px;background:#ffffff;border-radius:10px;border:1px solid #fecaca;">
+        <tr><td style="background:#b91c1c;padding:16px 24px;color:#fff;font-weight:bold;font-size:15px;">
+          Payment Issue — Action Needed</td></tr>
+        <tr><td style="padding:20px 24px;font-size:13px;color:#374151;line-height:1.7;">
+          Dear {{ attempt.school.name }} Administrator,<br/><br/>
+          Your subscription payment of <strong>KES {{ attempt.amount }}</strong>
+          could not be completed after several attempts.
+          <br/><br/>
+          Reason: <em>{{ attempt.failure_reason|default:"The provider rejected the transaction." }}</em><br/>
+          Reference: {{ attempt.provider_reference|default:attempt.idempotency_key|truncatechars:24 }}<br/><br/>
+          Your plan features may stop working if the balance is not settled.
+          Tap below to retry the payment from Payment Settings.
+          <div style="margin-top:16px;">
+            <a href="{{ payment_url }}" style="display:inline-block;background:#b91c1c;color:#fff;
+               text-decoration:none;padding:10px 24px;border-radius:8px;font-size:13px;font-weight:bold;">
+              Retry Payment</a>
+          </div>
+        </td></tr>
+        <tr><td style="background:#f9fafb;border-top:1px solid #e5e7eb;padding:12px 24px;font-size:10px;color:#9ca3af;">
+          {% if contact.support_email %}Support: {{ contact.support_email }}{% endif %}
+          {% if contact.phone_number %} · {{ contact.phone_number }}{% endif %}
+          {% if contact.whatsapp_number %} · WhatsApp: {{ contact.whatsapp_number }}{% endif %}</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

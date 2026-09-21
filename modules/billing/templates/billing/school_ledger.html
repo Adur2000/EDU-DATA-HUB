@@ -1,0 +1,111 @@
+{% extends "billing/ct_base.html" %}
+{% block content %}
+
+<div class="ct-panel">
+    <h3>{{ school.name }} — Financial Drill-Down</h3>
+    <p class="p-sub">Every ledger movement, payment attempt and invoice for this school.</p>
+
+    <div class="ct-tabs">
+        <a class="ct-tab {% if tab == 'ledger' %}active{% endif %}"
+           href="?tab=ledger">📒 Ledger Entries</a>
+        <a class="ct-tab {% if tab == 'attempts' %}active{% endif %}"
+           href="?tab=attempts">💳 Payment Attempts</a>
+        <a class="ct-tab {% if tab == 'invoices' %}active{% endif %}"
+           href="?tab=invoices">🧾 Invoices</a>
+    </div>
+
+    {% if tab == 'ledger' %}
+    <div class="ct-table-wrap">
+        <table class="ct-table">
+            <thead><tr>
+                <th>Date</th><th>Account</th><th>Debit</th><th>Credit</th>
+                <th>Reference</th><th>Method</th><th>Transaction ID</th>
+            </tr></thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td>{{ row.posted_at|date:"d M Y H:i" }}</td>
+                    <td><b>{{ row.get_account_display }}</b></td>
+                    <td style="color:#16a34a;">{{ row.debit_amount|default:"—" }}</td>
+                    <td style="color:#dc2626;">{{ row.credit_amount|default:"—" }}</td>
+                    <td>{{ row.reference_type }}</td>
+                    <td>{{ row.get_payment_method_display|default:"—" }}</td>
+                    <td><code>{{ row.transaction_id|default:"—" }}</code></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" style="padding:20px;color:var(--ct-muted);">No ledger entries yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% elif tab == 'attempts' %}
+    <div class="ct-table-wrap">
+        <table class="ct-table">
+            <thead><tr>
+                <th>Date</th><th>Method</th><th>Status</th><th>Amount</th>
+                <th>Provider Ref</th><th>Failure Reason</th><th>Retry #</th>
+            </tr></thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td>{{ row.initiated_at|date:"d M Y H:i" }}</td>
+                    <td>{{ row.get_payment_method_display }}</td>
+                    <td>
+                        {% if row.status == 'succeeded' %}<span class="ct-badge active">{{ row.status }}</span>
+                        {% elif row.status == 'failed' %}<span class="ct-badge expired">{{ row.status }}</span>
+                        {% else %}<span class="ct-badge">{{ row.status }}</span>{% endif %}
+                    </td>
+                    <td>KES {{ row.amount }}</td>
+                    <td><code>{{ row.provider_reference|truncatechars:22 }}</code></td>
+                    <td>{{ row.failure_reason|default:"—" }}</td>
+                    <td>{{ row.retry_count }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" style="padding:20px;color:var(--ct-muted);">No payment attempts yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% else %}
+    <div class="ct-table-wrap">
+        <table class="ct-table">
+            <thead><tr>
+                <th>Invoice #</th><th>Amount</th><th>Status</th><th>Issued</th><th>Due</th><th>Paid</th>
+            </tr></thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td><b>{{ row.invoice_number }}</b></td>
+                    <td>KES {{ row.amount }}</td>
+                    <td>
+                        {% if row.status == 'paid' %}<span class="ct-badge active">Paid</span>
+                        {% elif row.status == 'overdue' %}<span class="ct-badge expired">Overdue</span>
+                        {% else %}<span class="ct-badge">{{ row.status }}</span>{% endif %}
+                    </td>
+                    <td>{{ row.issued_at|date:"d M Y" }}</td>
+                    <td>{{ row.due_at|date:"d M Y"|default:"—" }}</td>
+                    <td>{{ row.paid_at|date:"d M Y"|default:"—" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" style="padding:20px;color:var(--ct-muted);">No invoices yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    {% if not show_all %}
+    <a class="ct-btn ghost" style="margin-top:10px;" href="?tab={{ tab }}&all=1">Show more than {{ page_size }} rows</a>
+    {% endif %}
+</div>
+
+<style>
+  .ct-tabs { display: flex; gap: 6px; margin: 12px 0; flex-wrap: wrap; }
+  .ct-tab { padding: 7px 14px; border-radius: 8px; font-size: 13px; text-decoration: none;
+            background: rgba(148,163,184,.12); color: inherit; }
+  .ct-tab.active { background: #4338ca; color: #fff; font-weight: 700; }
+</style>
+
+{% endblock %}

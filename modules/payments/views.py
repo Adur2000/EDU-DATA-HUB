@@ -197,6 +197,16 @@ def daraja_callback(request):
         )
     except (ValueError, TypeError):
         logger.exception("Invalid Daraja callback: %s", body)
+
+    # Subscription renewals travel through the same Daraja endpoint. Forward
+    # the payload to the billing orchestrator, which is idempotent — fee
+    # payments never match a billing PaymentAttempt and vice versa.
+    try:
+        from modules.billing.services.payment_orchestrator import PaymentOrchestrator
+
+        PaymentOrchestrator.handle_callback("daraja", body)
+    except Exception:
+        logger.exception("Billing orchestrator callback failed: %s", body)
     return _ack()
 
 

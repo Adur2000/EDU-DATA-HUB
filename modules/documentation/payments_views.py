@@ -51,9 +51,11 @@ def payment_settings(request):
             return redirect("module_documentation:payment_settings")
 
         if action == "renew":
-            from modules.payments.services import (
-                PaymentConfigurationError, PaymentProviderError, initiate_stk_for_subscription,
-            )
+            # Preferred path: the billing orchestrator (creates a Subscription
+            # Invoice with a machine-readable payment_reference, then an STK
+            # push through the selected provider adapter).
+            from modules.billing.models import SubscriptionInvoice
+            from modules.billing.services.payment_orchestrator import PaymentOrchestrator
 
             phone = (request.POST.get("phone_number") or "").strip()
             amount_raw = (request.POST.get("amount") or "").strip()
@@ -62,6 +64,7 @@ def payment_settings(request):
             profile.updated_by = request.user
             profile.save()
 
+            plan = getattr(subscription, "plan", None)
             amount = None
             if amount_raw:
                 try:
@@ -69,7 +72,6 @@ def payment_settings(request):
                 except Exception:
                     amount = None
             if not amount or amount <= 0:
-                plan = getattr(subscription, "plan", None)
                 amount = getattr(plan, "price", None) or Decimal("0")
 
             if amount <= 0:
@@ -81,15 +83,15 @@ def payment_settings(request):
                 return redirect("module_documentation:payment_settings")
 
             try:
-                payment = initiate_stk_for_subscription(
-                    school=school, amount=amount, phone=phone, user=request.user,
+                invoice = SubscriptionInvoice.create_for(
+                    school=school, plan=plan, amount=amount,
+                    description=f"Subscription renewal — {school.name}",
+                )
+                result = PaymentOrchestrator.initiate_payment(
+                    school=school, invoice=invoice, phone=phone, user=request.user,
                 )
             except ValueError as exc:
                 messages.error(request, str(exc))
-            except PaymentConfigurationError as exc:
-                messages.error(request, f"Online payments are not configured: {exc}")
-            except PaymentProviderError as exc:
-                messages.error(request, f"The payment provider rejected the request: {exc}")
             except Exception as exc:  # never leak raw errors to users
                 logger.exception("Subscription renewal push failed")
                 messages.error(
@@ -97,11 +99,14 @@ def payment_settings(request):
                     "We could not start the payment right now. Please try again shortly.",
                 )
             else:
-                messages.success(
-                    request,
-                    f"An M-Pesa prompt was sent to {phone}. Approve it to renew "
-                    f"(reference {payment.reference}).",
-                )
+                if result.get("success"):
+                    messages.success(
+                        request,
+                        f"An M-Pesa prompt was sent to {phone}. Approve it to renew "
+                        f"(invoice {invoice.invoice_number}).",
+                    )
+                else:
+                    messages.error(request, result.get("message", "Payment could not be started."))
             return redirect("module_documentation:payment_settings")
 
     status_badge = "Inactive"

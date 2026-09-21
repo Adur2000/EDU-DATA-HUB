@@ -629,8 +629,9 @@ class DefaultersDashboardTests(TestCase):
             resp = self.client.get(reverse("defaulters"))
         self.assertEqual(resp.status_code, 200)
         # 10 students used to trigger 20+ per-student aggregate queries; the
-        # bulk version must keep the whole page well under 25 queries.
-        self.assertLess(len(ctx.captured_queries), 25,
+        # bulk version keeps the page lean. The PlanLimitMiddleware adds one
+        # indexed subscription lookup per school-side request, hence < 26.
+        self.assertLess(len(ctx.captured_queries), 26,
                         f"too many queries: {len(ctx.captured_queries)}")
 
 
@@ -2160,11 +2161,13 @@ class SubscriptionStatusTests(TestCase):
     def test_expired_subscription_redirects_away(self):
         from datetime import date, timedelta
         sub = self.school.schoolsubscription
-        sub.end_date = date.today() - timedelta(days=1)
+        # Beyond the 3-day grace window (billing spec), expiry hard-blocks.
+        sub.end_date = date.today() - timedelta(days=10)
         sub.save()
         resp = self.client.get(reverse("dashboard"))
         self.assertEqual(resp.status_code, 302)
-        self.assertEqual(resp.url, reverse("subscription_expired"))
+        # PlanLimitMiddleware funnels expired schools to Payment Settings.
+        self.assertIn("payment-settings", resp.url)
 
 
 class DataImportOnboardingTests(TestCase):

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="margin:0;padding:0;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="560" cellpadding="0" cellspacing="0"
+             style="max-width:560px;background:#ffffff;border-radius:10px;border:1px solid #e5e7eb;">
+        <tr><td style="background:{% if tone == 'urgent' or tone == 'expired' %}#b91c1c{% elif tone == 'suspended' %}#111827{% else %}#b45309{% endif %};
+                        padding:16px 24px;color:#fff;font-weight:bold;font-size:15px;">
+          {% if offset > 0 %}⏰ Renewal Reminder{% elif offset == 0 %}⚠️ Plan Expired{% else %}🚫 Account Suspended{% endif %}</td></tr>
+        <tr><td style="padding:20px 24px;font-size:13px;color:#374151;line-height:1.7;">
+          Dear {{ school.name }} Administrator,<br/><br/>
+          {% if offset > 0 %}
+            Your <strong>{{ plan.name }}</strong> plan expires in
+            <strong>{{ offset }} day{{ offset|pluralize }}</strong>
+            ({{ sub.end_date|date:"d M Y" }}). Renew now to keep every module,
+            report and student record fully available — no interruption.
+          {% elif offset == 0 %}
+            Your <strong>{{ plan.name }}</strong> plan has expired today. Renew now
+            to avoid losing access to your school's workspace.
+          {% else %}
+            Your school's account is now <strong>suspended</strong> after expiry.
+            Renew to reactivate all features immediately — your data is safe
+            and waiting.
+          {% endif %}
+          <div style="margin-top:16px;">
+            <a href="{{ payment_url }}" style="display:inline-block;background:#4338ca;color:#fff;
+               text-decoration:none;padding:10px 24px;border-radius:8px;font-size:13px;font-weight:bold;">
+              Renew Subscription</a>
+          </div>
+        </td></tr>
+        <tr><td style="background:#f9fafb;border-top:1px solid #e5e7eb;padding:12px 24px;font-size:10px;color:#9ca3af;">
+          {% if contact.support_email %}Support: {{ contact.support_email }}{% endif %}
+          {% if contact.phone_number %} · {{ contact.phone_number }}{% endif %}
+          {% if contact.whatsapp_number %} · WhatsApp: {{ contact.whatsapp_number }}{% endif %}
+          {% if contact.physical_address %} · {{ contact.physical_address }}{% endif %}</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

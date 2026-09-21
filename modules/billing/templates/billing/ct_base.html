@@ -1,0 +1,37 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} — EduData Hub Control Tower</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+</head>
+<body class="ct-body">
+
+{% include "partials/ct_sidebar.html" %}
+
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>{{ title }}</h1>
+            <p class="sub">{{ subtitle }}</p>
+        </div>
+        <div class="ct-tools">
+            <span class="ct-live">LIVE</span>
+            {% include "partials/back_button.html" with theme="dark" fallback="/modules/billing/revenue/" %}
+            <a class="ct-btn ghost" href="{% url 'finance' %}">💰 Finance</a>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+        <div class="ct-msg {{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    {% block content %}{% endblock %}
+</main>
+
+</body>
+</html>

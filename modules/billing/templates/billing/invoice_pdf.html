@@ -1,0 +1,88 @@
+"""Branded subscription invoice PDF (A4, xhtml2pdf-safe inline styles)."""
+{% load static %}
+<html>
+<head>
+  <style>
+    @page { size: A4; margin: 14mm; }
+    body { font-family: Helvetica, Arial, sans-serif; color: #111827; font-size: 11px; }
+    .head { border-bottom: 3px solid #4338ca; padding-bottom: 8px; margin-bottom: 14px; }
+    .brand { font-size: 20px; font-weight: bold; color: #4338ca; }
+    .muted { color: #6b7280; }
+    h2 { font-size: 15px; margin: 14px 0 6px; color: #111827; }
+    table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+    th { background: #eef2ff; text-align: left; padding: 6px 8px; font-size: 10px;
+         text-transform: uppercase; color: #3730a3; border: 1px solid #e0e7ff; }
+    td { padding: 6px 8px; border: 1px solid #e5e7eb; }
+    .right { text-align: right; }
+    .total td { background: #f9fafb; font-weight: bold; }
+    .foot { margin-top: 22px; border-top: 1px solid #e5e7eb; padding-top: 8px;
+            color: #6b7280; font-size: 9px; }
+  </style>
+</head>
+<body>
+  <div class="head">
+    <div class="brand">EdudataHub</div>
+    <div class="muted">School Management Platform</div>
+  </div>
+
+  <table>
+    <tr>
+      <td>
+        <strong>Billed to</strong><br/>
+        {{ school.name }}<br/>
+        {% if school.address %}{{ school.address }}<br/>{% endif %}
+        {% if school.email %}{{ school.email }}{% endif %}
+      </td>
+      <td class="right">
+        <strong>{% if invoice %}Invoice {{ invoice.invoice_number }}{% else %}Payment Receipt{% endif %}</strong><br/>
+        Issued: {{ log.activated_at|date:"d M Y" }}<br/>
+        {% if invoice and invoice.due_at %}Due: {{ invoice.due_at|date:"d M Y" }}<br/>{% endif %}
+        Reference: {{ log.payment_attempt.provider_reference|default:log.payment_method }}
+      </td>
+    </tr>
+  </table>
+
+  <h2>Subscription Details</h2>
+  <table>
+    <tr><th>Description</th><th>Plan</th><th>Billing Cycle</th><th class="right">Amount</th></tr>
+    <tr>
+      <td>{{ plan.description|default:"Platform subscription" }}</td>
+      <td>{{ plan.name }}</td>
+      <td>{{ plan.get_billing_cycle_display }}</td>
+      <td class="right">KES {{ amount }}</td>
+    </tr>
+    <tr class="total">
+      <td colspan="3" class="right">Total Paid</td>
+      <td class="right">KES {{ amount }}</td>
+    </tr>
+  </table>
+
+  <h2>Payment</h2>
+  <table>
+    <tr><th>Method</th><th>Transaction Reference</th><th class="right">Status</th></tr>
+    <tr>
+      <td>{{ method }}</td>
+      <td>{{ transaction_id }}</td>
+      <td class="right">PAID</td>
+    </tr>
+  </table>
+
+  <h2>Validity</h2>
+  <table>
+    <tr><th>Plan Active From</th><th>Plan Active Until</th></tr>
+    <tr><td>{{ log.previous_expiry|date:"d M Y"|default:"—" }}</td><td>{{ log.new_expiry|date:"d M Y" }}</td></tr>
+  </table>
+
+  <div class="foot">
+    {% if contact %}
+      {{ contact.company_name|default:"EdudataHub" }} ·
+      {{ contact.support_email|default:contact.company_email }} ·
+      {{ contact.phone_number }}{% if contact.whatsapp_number %} · WhatsApp {{ contact.whatsapp_number }}{% endif %}
+      {% if contact.physical_address %} · {{ contact.physical_address }}{% endif %}
+    {% else %}
+      EdudataHub Support · billing@edudatahub.com
+    {% endif %}
+    <br/>This receipt was generated automatically by EdudataHub. Keep it for your records.
+  </div>
+</body>
+</html>

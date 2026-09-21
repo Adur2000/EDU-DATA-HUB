@@ -1,0 +1,38 @@
+{% extends "billing/ct_base.html" %}
+{% block content %}
+
+<div class="ct-panel">
+    <h3>🗂️ Activation Log</h3>
+    <p class="p-sub">Immutable audit trail of every automated (or manual) plan activation.</p>
+
+    <div class="ct-table-wrap">
+        <table class="ct-table">
+            <thead><tr>
+                <th>Date</th><th>School</th><th>Plan</th><th>Previous Plan</th>
+                <th>Amount Paid</th><th>Method</th><th>New Expiry</th><th>Activated By</th>
+            </tr></thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td>{{ row.activated_at|date:"d M Y H:i" }}</td>
+                    <td><b>{{ row.school.name }}</b></td>
+                    <td>{{ row.plan.name|default:"—" }}</td>
+                    <td>{{ row.previous_plan.name|default:"—" }}</td>
+                    <td><b>KES {{ row.amount_paid }}</b></td>
+                    <td>{{ row.payment_method|default:"—" }}</td>
+                    <td>{{ row.new_expiry|date:"d M Y" }}</td>
+                    <td><code>{{ row.activated_by }}</code></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="8" style="padding:24px;color:var(--ct-muted);">No activations recorded yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if not show_all %}
+    <a class="ct-btn ghost" style="margin-top:10px;" href="?all=1">Show more than {{ page_size }} rows</a>
+    {% endif %}
+</div>
+
+{% endblock %}
