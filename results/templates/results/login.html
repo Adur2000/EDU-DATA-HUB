@@ -72,10 +72,10 @@
         .choice-overlay.open { display: flex; }
         .choice-box {
             background: #fff;
-            border-radius: 16px;
-            max-width: 460px;
+            border-radius: 14px;
+            max-width: 330px;
             width: 100%;
-            padding: 2rem 1.75rem;
+            padding: 1.15rem 1.15rem 1rem;
             text-align: center;
             box-shadow: 0 20px 60px rgba(0,0,0,.35);
             animation: pop-in .25s ease;
@@ -84,19 +84,19 @@
             from { transform: scale(.92); opacity: 0; }
             to   { transform: scale(1);   opacity: 1; }
         }
-        .choice-box .choice-icon { font-size: 2.4rem; }
-        .choice-box h3 { color: #1a3c5e; margin: .5rem 0 .4rem; }
-        .choice-box p  { color: #6b7280; font-size: .92rem; margin: 0 0 1.2rem; }
+        .choice-box .choice-icon { font-size: 1.6rem; }
+        .choice-box h3 { color: #1a3c5e; margin: .3rem 0 .2rem; font-size: 1.02rem; }
+        .choice-box p  { color: #6b7280; font-size: .78rem; line-height: 1.4; margin: 0 0 .85rem; }
         .choice-btn {
             display: block;
             width: 100%;
             border: none;
-            border-radius: 10px;
-            padding: .85rem;
-            font-size: 1rem;
+            border-radius: 9px;
+            padding: .58rem;
+            font-size: .85rem;
             font-weight: 700;
             cursor: pointer;
-            margin-bottom: .65rem;
+            margin-bottom: .45rem;
             transition: transform .12s ease, box-shadow .12s ease;
         }
         .choice-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0,0,0,.15); }
@@ -106,9 +106,9 @@
             background: none;
             border: none;
             color: #9ca3af;
-            font-size: .85rem;
+            font-size: .75rem;
             cursor: pointer;
-            margin-top: .35rem;
+            margin-top: .2rem;
         }
         .choice-cancel:hover { color: #6b7280; text-decoration: underline; }
         .demo-hint {
@@ -177,7 +177,7 @@
     <div class="choice-box">
         <div class="choice-icon">👋</div>
         <h3>How would you like to sign in?</h3>
-        <p>Sign into your own account, or explore the system in demo mode with fully populated sample data.</p>
+        <p>Sign into your account, or explore demo mode with sample data.</p>
         <button type="button" class="choice-btn account" onclick="proceedToAccount()">
             ✅ Proceed to my account
         </button>

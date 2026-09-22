@@ -43,10 +43,10 @@
     {% if sidebar_perms.exams %}<a class="ah-tab {% if active_tab == 'exams' %}active{% endif %}" href="?tab=exams">📘 Exams</a>{% endif %}
     {% if sidebar_perms.results %}<a class="ah-tab {% if active_tab == 'results' %}active{% endif %}" href="?tab=results">📊 Results</a>{% endif %}
     {% if sidebar_perms.upload %}<a class="ah-tab {% if active_tab == 'upload' %}active{% endif %}" href="?tab=upload">📂 Upload Marks</a>{% endif %}
-    {% if sidebar_perms.export_results %}<a class="ah-tab {% if active_tab == 'export' %}active{% endif %}" href="?tab=export">📄 Export Results</a>{% endif %}
-    {% if sidebar_perms.analytics %}<a class="ah-tab {% if active_tab == 'reportcards' %}active{% endif %}" href="?tab=reportcards">📄 Report Cards</a>{% endif %}
-    <a class="ah-tab {% if active_tab == 'grading' %}active{% endif %}" href="?tab=grading">🎯 Grading System</a>
     <a class="ah-tab {% if active_tab == 'marksentry' %}active{% endif %}" href="{% url 'admin_marks_entry' %}">✏️ Marks Entry</a>
+    {% if sidebar_perms.export_results %}<a class="ah-tab {% if active_tab == 'export' %}active{% endif %}" href="?tab=export">📄 Export Results</a>{% endif %}
+    <a class="ah-tab {% if active_tab == 'grading' %}active{% endif %}" href="?tab=grading">🎯 Grading System</a>
+    {% if sidebar_perms.analytics %}<a class="ah-tab {% if active_tab == 'reportcards' %}active{% endif %}" href="?tab=reportcards">📄 Report Cards</a>{% endif %}
     <a class="ah-tab {% if active_tab == 'publish' %}active{% endif %}" href="{% url 'admin_publish_results' %}">📣 Publish Results</a>
   </div>
 

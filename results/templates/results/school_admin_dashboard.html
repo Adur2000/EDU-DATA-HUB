@@ -396,6 +396,7 @@ a.locked-link { opacity: .6; cursor: pointer; transition: opacity .15s ease; }
 .sidebar-menu li.locked-module > a:hover,
 a.locked-link:hover { opacity: 1; }
 .lock-ic { float: right; font-size: .85em; }
+.button-group .lock-ic { float: none; margin-left: 4px; }
 
 </style>
     <!-- Main -->
@@ -1216,29 +1217,30 @@ function openAcademicReportExport() {
 </script>
 
            <div class="button-group">
-    <!-- Main action buttons follow the same permission map as the sidebar,
-         so the CEO's School Governance module matrix hides them too. -->
+    <!-- Main action buttons follow the same permission map as the sidebar.
+         Denying a module in Control Tower keeps the button visible but it
+         opens the Access-Denied upgrade popup instead of navigating. -->
     {% if sidebar_perms.analytics %}
     <a href="{% url 'analytics_dashboard' %}" class="dashboard-button btn-indigo">📊 Analytics</a>
-    {% endif %}
+    {% else %}<a href="{% url 'module_locked' 'analytics' %}" class="dashboard-button btn-indigo locked-link">📊 Analytics <span class="lock-ic">🔒</span></a>{% endif %}
     {% if sidebar_perms.exam_results %}
     <a href="{% url 'exam_history' %}" class="dashboard-button btn-teal">Exam Results</a>
-    {% endif %}
+    {% else %}<a href="{% url 'module_locked' 'results' %}" class="dashboard-button btn-teal locked-link">Exam Results <span class="lock-ic">🔒</span></a>{% endif %}
     {% if sidebar_perms.teacher_records %}
     <a href="{% url 'teacher_history' %}" class="dashboard-button btn-red">Teacher Records</a>
-    {% endif %}
+    {% else %}<a href="{% url 'module_locked' 'teachers' %}" class="dashboard-button btn-red locked-link">Teacher Records <span class="lock-ic">🔒</span></a>{% endif %}
     {% if sidebar_perms.attendance_records %}
     <a href="{% url 'attendance_list' %}" class="dashboard-button btn-purple">Attendance Records</a>
-    {% endif %}
+    {% else %}<a href="{% url 'module_locked' 'attendance' %}" class="dashboard-button btn-purple locked-link">Attendance Records <span class="lock-ic">🔒</span></a>{% endif %}
     {% if sidebar_perms.elections %}
     <a href="{% url 'election_list' %}" class="dashboard-button btn-blue">Elections</a>
-    {% endif %}
+    {% else %}<a href="{% url 'module_locked' 'elections' %}" class="dashboard-button btn-blue locked-link">Elections <span class="lock-ic">🔒</span></a>{% endif %}
     {% if sidebar_perms.upload_summary %}
     <a href="{% url 'upload_summary' %}" class="dashboard-button btn-green">Upload Summary</a>
-    {% endif %}
+    {% else %}<a href="{% url 'module_locked' 'results' %}" class="dashboard-button btn-green locked-link">Upload Summary <span class="lock-ic">🔒</span></a>{% endif %}
     {% if sidebar_perms.approvals %}
     <a href="{% url 'approval_dashboard' %}" class="dashboard-button btn-blue">✔ Exam Approval</a>
-    {% endif %}
+    {% else %}<a href="{% url 'module_locked' 'approvals' %}" class="dashboard-button btn-blue locked-link">✔ Exam Approval <span class="lock-ic">🔒</span></a>{% endif %}
 </div>
 
 

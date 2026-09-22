@@ -1992,12 +1992,13 @@ class ControlTowerGovernanceTests(TestCase):
 
         self.client.force_login(self.admin)
         body = self.client.get(reverse("school_admin_dashboard")).content.decode()
-        # Main action buttons gated by the results module disappear
+        # Main action buttons gated by the results module stay visible but
+        # locked (they open the Access-Denied popup instead of navigating)
         # (button classes are unique to the main button-group, unlike the
         # Staff Permissions table headers which reuse the same labels)
         # (CSS rules reuse the bare class names, so assert the full markup)
-        self.assertNotIn('class="dashboard-button btn-teal"', body)   # Exam Results
-        self.assertNotIn('class="dashboard-button btn-green"', body)  # Upload Summary
+        self.assertIn('href="/upgrade/results/" class="dashboard-button btn-teal locked-link"', body)   # Exam Results
+        self.assertIn('href="/upgrade/results/" class="dashboard-button btn-green locked-link"', body)  # Upload Summary
         # Results KPI card hidden, Students KPI still visible
         self.assertNotIn("<p>Results</p>", body)
         self.assertIn("<p>Students</p>", body)
@@ -3670,3 +3671,41 @@ class LockedModuleKeyCoverageTests(TestCase):
         body = resp.content.decode()
         self.assertIn("Access Denied", body)
         self.assertNotIn("Unknown module", body)
+
+
+class LockedMainButtonsTests(TestCase):
+    """The main dashboard action buttons stay visible when the CEO denies
+    their module; clicking opens the Access-Denied popup instead."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Main Buttons Academy")
+        self.admin = User.objects.create_user(
+            username="mb_admin", email="mb@s.test", password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+
+    def test_denied_modules_render_locked_buttons(self):
+        from results.models import SchoolFeatureAccess
+        acc, _ = SchoolFeatureAccess.objects.get_or_create(school=self.school)
+        acc.analytics = False
+        acc.teachers = False
+        acc.attendance = False
+        acc.elections = False
+        acc.approvals = False
+        acc.save()
+        body = self.client.get(reverse("school_admin_dashboard")).content.decode()
+        for key, cls in (("analytics", "btn-indigo"), ("teachers", "btn-red"),
+                         ("attendance", "btn-purple"), ("elections", "btn-blue"),
+                         ("approvals", "btn-blue")):
+            needle = f'href="/upgrade/{key}/" class="dashboard-button {cls} locked-link"'
+            self.assertIn(needle, body, key)
+        # Results still enabled -> normal links, not locked
+        self.assertIn('class="dashboard-button btn-teal">Exam Results</a>', body)
+
+    def test_every_main_button_module_key_has_popup(self):
+        for key in ("analytics", "results", "teachers", "attendance",
+                    "elections", "approvals"):
+            resp = self.client.get(reverse("module_locked", args=[key]))
+            self.assertEqual(resp.status_code, 200, key)
+            self.assertIn("Access Denied", resp.content.decode(), key)
