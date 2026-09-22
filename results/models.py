@@ -3125,9 +3125,9 @@ class TuitionRoomAssessment(models.Model):
 class TuitionLiveClass(models.Model):
     """A live (synchronous) tuition class.
 
-    Every class gets a unique Jitsi room so tutors can hold real-time video
-    classes with students — audio, video, screen sharing and chat — straight
-    from the tuition room.
+    Every class gets a unique La Suite Meet room so tutors can hold real-time
+    video classes with students — audio, video, screen sharing and chat —
+    straight from the tuition room.
     """
 
     STATUS_CHOICES = [

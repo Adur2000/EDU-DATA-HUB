@@ -243,6 +243,16 @@ PAYMENT_ENCRYPTION_KEY = os.environ.get('PAYMENT_ENCRYPTION_KEY', '')
 # keyword retrieval - everything keeps working.
 OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY')
 
+# ------------------------------------------------------------------
+# Live video conferencing — self-hosted La Suite Meet
+# (replaces the public Jitsi service). Set LA_SUITE_MEET_URL to the
+# instance base URL, e.g. https://meet.edudatahub.com. The API key/secret
+# enable JWT-signed moderator tokens; without them rooms still work via
+# the public meet.jit.si fallback so nothing breaks before go-live.
+LA_SUITE_MEET_URL = os.environ.get('LA_SUITE_MEET_URL', '')
+LA_SUITE_MEET_API_KEY = os.environ.get('LA_SUITE_MEET_API_KEY', '')
+LA_SUITE_MEET_SECRET = os.environ.get('LA_SUITE_MEET_SECRET', '')
+
 FILE_UPLOAD_MAX_MEMORY_SIZE = env_int('DJANGO_FILE_UPLOAD_MAX_MEMORY_SIZE', 5 * 1024 * 1024)
 DATA_UPLOAD_MAX_MEMORY_SIZE = env_int('DJANGO_DATA_UPLOAD_MAX_MEMORY_SIZE', 10 * 1024 * 1024)
 DATA_UPLOAD_MAX_NUMBER_FIELDS = env_int('DJANGO_DATA_UPLOAD_MAX_NUMBER_FIELDS', 5000)

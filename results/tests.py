@@ -2713,7 +2713,7 @@ class ControlTowerSchoolsDirectoryTests(TestCase):
 
 
 class BoardroomMeetingsTests(TestCase):
-    """Boardroom & Meetings: scheduling, live Jitsi rooms, secretary
+    """Boardroom & Meetings: scheduling, live La Suite Meet rooms, secretary
     assignment, minutes and role-based scoping for admins and the CEO."""
 
     def setUp(self):
@@ -2769,7 +2769,7 @@ class BoardroomMeetingsTests(TestCase):
         body = self.client.get(reverse("module_boardroom:meetings")).content.decode()
         self.assertIn("CEO Summit", body)
 
-    def test_room_page_embeds_jitsi_and_marks_live_attended(self):
+    def test_room_page_embeds_meet_and_marks_live_attended(self):
         from datetime import timedelta
         from django.utils import timezone
         from modules.boardroom.models import BoardroomMeeting, BoardroomAttendee
@@ -2780,7 +2780,7 @@ class BoardroomMeetingsTests(TestCase):
         room = self.client.get(reverse("module_boardroom:meeting_room", args=[m.pk]))
         self.assertEqual(room.status_code, 200)
         body = room.content.decode()
-        self.assertIn("meet.jit.si/" + m.room_name, body)
+        self.assertIn(m.room_name, body)
         m.refresh_from_db()
         self.assertEqual(m.status, "live")
         att = BoardroomAttendee.objects.get(meeting=m, user=self.admin)

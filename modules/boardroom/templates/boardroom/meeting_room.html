@@ -42,7 +42,7 @@ body{background:#0a0f1e;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif;h
 <div class="stage">
     {% if meeting.video_enabled %}
     <iframe
-        src="{{ jitsi_url }}"
+        src="{{ meet_url }}"
         allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write; speaker"
         allowfullscreen></iframe>
     {% else %}
@@ -53,7 +53,7 @@ body{background:#0a0f1e;color:#e2e8f0;font-family:'Inter',system-ui,sans-serif;h
 </div>
 
 <div class="foot">
-    <span>🎥 <b>Audio &amp; video</b> — Jitsi powered</span>
+    <span>🎥 <b>Audio &amp; video</b> — La Suite Meet powered</span>
     <span>🖥️ <b>Screen sharing</b> available in the room toolbar</span>
     <span>💬 <b>Chat &amp; raise hand</b> inside the room</span>
     <span class="tip">Meeting room: {{ meeting.room_name }}</span>

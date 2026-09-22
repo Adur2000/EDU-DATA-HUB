@@ -7,7 +7,7 @@ class BoardroomMeeting(models.Model):
 
     ``school`` is null for Control Tower (CEO) meetings and set for school
     meetings. Every meeting gets a globally-unique ``room_name`` used as the
-    Jitsi Meet room id for the live audio/video conference.
+    La Suite Meet room id for the live audio/video conference.
     """
 
     STATUS_CHOICES = [

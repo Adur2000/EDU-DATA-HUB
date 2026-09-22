@@ -1138,16 +1138,47 @@ def teacher_report_card_print(request):
 # PART 10 — Admin: Publish Results
 # =========================================================================
 
-def _publish_checklist(school, klass, exam):
-    """Pre-publish verification (Part 10.2)."""
-    students = Student.objects.filter(school=school, student_class=klass)
-    total = students.count()
+def _resolve_selection_target(school, sel_class, sel_stream):
+    """Resolve the class/stream dropdown into (kind, target).
+
+    kind is "class" (target = SchoolClass) or "stream" (target = Stream).
+    Falls back to (None, None) when the ids do not belong to this school.
+    """
+    if sel_stream:
+        stream = Stream.objects.filter(pk=sel_stream, school=school).first()
+        if stream:
+            return "stream", stream
+    if sel_class:
+        klass = SchoolClass.objects.filter(pk=sel_class, school=school).first()
+        if klass:
+            return "class", klass
+    return None, None
+
+
+def _publish_checklist(school, target_kind, target, exam):
+    """Pre-publish verification (Part 10.2).
+
+    target may be a SchoolClass or a Stream; for a Stream the checklist
+    aggregates every class in that stream.
+    """
     if exam is None:
         exam = Exam.objects.filter(school=school).order_by("-id").first()
-    marks_qs = MarkEntry.objects.filter(school_class=klass, exam=exam)
+
+    if target_kind == "stream":
+        classes_in_stream = SchoolClass.objects.filter(school=school, stream=target)
+        students = Student.objects.filter(
+            school=school, student_class__in=classes_in_stream)
+        marks_qs = MarkEntry.objects.filter(
+            exam=exam, school_class__in=classes_in_stream)
+        label = target.name
+    else:
+        students = Student.objects.filter(school=school, student_class=target)
+        marks_qs = MarkEntry.objects.filter(school_class=target, exam=exam)
+        label = target.name if target else ""
+
+    total = students.count()
     approved = marks_qs.filter(status="approved").count()
     pending = marks_qs.exclude(status="approved").count()
-    # Per-student completeness: each student should have >=1 approved mark
     students_with_approved = set(
         marks_qs.filter(status="approved").values_list("student_id", flat=True))
     incomplete = [s for s in students if s.id not in students_with_approved]
@@ -1158,6 +1189,7 @@ def _publish_checklist(school, klass, exam):
         "incomplete_students": incomplete,
         "can_publish": total > 0 and approved > 0 and len(incomplete) == 0 and pending == 0,
         "subjects_required": subjects_required,
+        "label": label,
     }
 
 
@@ -1169,29 +1201,36 @@ def admin_publish_results(request):
         return golive
     school = _admin_school(request)
     classes = SchoolClass.objects.filter(school=school)
-    exams = Exam.objects.filter(school=school).order_by("-year", "-id")[:30]
+    streams = Stream.objects.filter(school=school).order_by("name")
+    # Un-sliced queryset for lookups; the template dropdown uses the
+    # separately-sliced exams_dd below (a sliced qs cannot be re-filtered).
+    exams_all = Exam.objects.filter(school=school).order_by("-year", "-id")
+    exams_dd = exams_all[:30]
 
     ctx = {
-        "classes": classes, "exams": exams,
+        "classes": classes, "exams": exams_dd, "streams": streams,
         "page_title": "Publish Results",
         "page_subtitle": "Checklist • Publish • Notify • Log",
     }
-    sel_class = request.GET.get("class")
-    sel_exam = request.GET.get("exam")
-    if sel_class:
-        klass = classes.filter(pk=sel_class).first()
-        if klass:
-            exam = exams.filter(pk=sel_exam).first() if sel_exam else None
-            ctx.update({
-                "klass": klass,
-                "exam_sel": exam,
-                "checklist": _publish_checklist(school, klass, exam),
-                "publication": ResultPublication.objects.filter(
-                    school=school, school_class=klass).first(),
-            })
+    sel_class = request.GET.get("class") or ""
+    sel_stream = request.GET.get("stream") or ""
+    sel_exam = request.GET.get("exam") or ""
+    target_kind, target = _resolve_selection_target(school, sel_class, sel_stream)
+    if target is not None:
+        exam = exams_all.filter(pk=sel_exam).first() if sel_exam else None
+        ctx.update({
+            "target_kind": target_kind,
+            "target": target,
+            "sel_stream": target.pk if target_kind == "stream" else "",
+            "exam_sel": exam,
+            "checklist": _publish_checklist(school, target_kind, target, exam),
+            "publication": ResultPublication.objects.filter(
+                school=school, school_class=target).first() if target_kind == "class" else None,
+        })
     ctx["log"] = (ResultNotification.objects.filter(
         publication__school=school).select_related("student", "publication")[:100])
     return render(request, "results/portal/admin_publish_results.html", ctx)
+
 
 
 @login_required
@@ -1202,22 +1241,33 @@ def admin_publish_confirm(request):
     if golive:
         return golive
     school = _admin_school(request)
-    klass = SchoolClass.objects.filter(pk=request.POST.get("class"), school=school).first()
+    sel_class = request.POST.get("class") or ""
+    sel_stream = request.POST.get("stream") or ""
+    target_kind, target = _resolve_selection_target(school, sel_class, sel_stream)
     exam = Exam.objects.filter(pk=request.POST.get("exam"), school=school).first()
-    if not klass:
+    if target is None:
         return redirect("admin_publish_results")
-    check = _publish_checklist(school, klass, exam)
+    check = _publish_checklist(school, target_kind, target, exam)
     if not check["can_publish"]:
         messages.error(request, "Cannot publish — resolve the checklist issues first.")
-        return redirect(f"/school-admin/publish-results/?class={klass.id}")
+        back = (f"stream={target.id}" if target_kind == "stream"
+                else f"class={target.id}")
+        return redirect(f"/school-admin/publish-results/?{back}")
     with transaction.atomic():
         pub = ResultPublication.objects.create(
-            school=school, school_class=klass, exam=exam,
+            school=school,
+            school_class=target if target_kind == "class" else None,
+            exam=exam,
             term=(exam.term.name if exam and exam.term else ""),
             year=(exam.year if exam else timezone.localdate().year),
             published_by=user, status="published")
         # Build notification rows (batched, missing contact info = skipped)
-        students = Student.objects.filter(school=school, student_class=klass)
+        if target_kind == "stream":
+            classes_in_stream = SchoolClass.objects.filter(school=school, stream=target)
+            students = Student.objects.filter(
+                school=school, student_class__in=classes_in_stream)
+        else:
+            students = Student.objects.filter(school=school, student_class=target)
         rows = []
         for s in students:
             for ch in ("sms", "email", "in_app"):
@@ -1225,8 +1275,11 @@ def admin_publish_confirm(request):
                     publication=pub, student=s, channel=ch,
                     status="pending", recipient_label=s.parent_name or s.name))
         ResultNotification.objects.bulk_create(rows)
-    messages.success(request, f"Results published for {klass.name}. Send notifications below.")
-    return redirect(f"/school-admin/publish-results/?class={klass.id}")
+    label = check.get("label") or target.name
+    messages.success(request, f"Results published for {label}. Send notifications below.")
+    back = (f"stream={target.id}" if target_kind == "stream"
+            else f"class={target.id}")
+    return redirect(f"/school-admin/publish-results/?{back}")
 
 
 @login_required

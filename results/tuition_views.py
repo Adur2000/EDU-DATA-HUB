@@ -773,8 +773,8 @@ def tuition_analytics(request):
         'school':           school,
     })
 # ─── live classes ────────────────────────────────────────────────────────────
-# Live (synchronous) tuition classes with a Jitsi video room: tutors and
-# students meet in real time with audio, video, screen sharing and chat.
+# Live (synchronous) tuition classes with a La Suite Meet video room: tutors
+# and students meet in real time with audio, video, screen sharing and chat.
 
 def _live_room_name(title):
     import secrets
@@ -885,14 +885,14 @@ def tuition_live_room(request, pk):
         cls.status = "live"
         cls.save(update_fields=["status"])
     display_name = (request.user.get_full_name() or request.user.username)
-    jitsi_url = (
-        f"https://meet.jit.si/{cls.room_name}"
-        f"?userInfo.displayName={display_name.replace(' ', '%20')}"
-        f"#config.prejoinPageEnabled=false&config.startWithAudioMuted=false"
-    )
+    from results.utils.meet import build_meet_url
+    # TuitionRoomTeacher is not a login account, so match the moderator by
+    # name (the tutor's display name is what La Suite Meet receives).
+    is_tutor = bool(cls.teacher and cls.teacher.name == display_name)
+    meet_url = build_meet_url(cls.room_name, display_name, moderator=is_tutor)
     context = {
         'cls':         cls,
-        'jitsi_url':   jitsi_url,
+        'meet_url':    meet_url,
         'display_name': display_name,
     }
     return render(request, "results/tuition/live_room.html", context)

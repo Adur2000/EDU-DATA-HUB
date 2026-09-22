@@ -230,14 +230,14 @@ def meeting_room(request, pk):
     _ensure_attendee(meeting, request.user)
 
     display_name = (request.user.get_full_name() or request.user.username)
-    jitsi_url = (
-        f"https://meet.jit.si/{meeting.room_name}"
-        f"?userInfo.displayName={display_name.replace(' ', '%20')}"
-        f"#config.prejoinPageEnabled=false&config.startWithAudioMuted=false"
+    from results.utils.meet import build_meet_url
+    meet_url = build_meet_url(
+        meeting.room_name, display_name,
+        moderator=(request.user.pk == meeting.host_id),
     )
     context = {
         "meeting": meeting,
-        "jitsi_url": jitsi_url,
+        "meet_url": meet_url,
         "display_name": display_name,
         "is_ceo": _is_ceo(request.user),
     }

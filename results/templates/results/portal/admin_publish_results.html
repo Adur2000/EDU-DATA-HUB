@@ -34,19 +34,21 @@
   <div class="pm-hdr"><h2>📣 {{ page_title }}</h2><div class="sub">{{ page_subtitle }}</div></div>
 
   <div class="pm-card">
-    <h3>Step 1 — Select class & exam</h3>
+    <h3>Step 1 — Select class / stream &amp; exam</h3>
     <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
-      <label>Class<br><select name="class" required><option value="">—</option>
-        {% for c in classes %}<option value="{{ c.id }}" {% if klass and klass.id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+      <label>Class<br><select name="class"><option value="">— all classes —</option>
+        {% for c in classes %}<option value="{{ c.id }}" {% if target_kind == 'class' and target.id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+      <label>Stream<br><select name="stream"><option value="">— none —</option>
+        {% for s in streams %}<option value="{{ s.id }}" {% if target_kind == 'stream' and target.id == s.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
       <label>Exam<br><select name="exam"><option value="">(latest)</option>
         {% for e in exams %}<option value="{{ e.id }}" {% if exam_sel and exam_sel.id == e.id %}selected{% endif %}>{{ e.name }} ({{ e.year }})</option>{% endfor %}</select></label>
       <button class="btn btn-p">Run Pre-Publish Checklist</button>
     </form>
   </div>
 
-  {% if klass %}
+  {% if target %}
     <div class="pm-card">
-      <h3>Step 2 — Pre-Publish Checklist · {{ klass.name }}{% if exam_sel %} · {{ exam_sel.name }}{% endif %}</h3>
+      <h3>Step 2 — Pre-Publish Checklist · {{ checklist.label }}{% if exam_sel %} · {{ exam_sel.name }}{% endif %}</h3>
       <div class="pm-grid">
         <div class="pm-stat"><b>{{ checklist.total }}</b><span>Students</span></div>
         <div class="pm-stat"><b>{{ checklist.approved }}</b><span>Marks Approved</span></div>
@@ -72,7 +74,11 @@
         <form method="post" action="{% url 'admin_publish_confirm' %}"
               onsubmit="return confirm('This will make results visible to parents and students. Continue?')">
           {% csrf_token %}
-          <input type="hidden" name="class" value="{{ klass.id }}">
+          {% if target_kind == 'stream' %}
+          <input type="hidden" name="stream" value="{{ target.id }}">
+          {% else %}
+          <input type="hidden" name="class" value="{{ target.id }}">
+          {% endif %}
           <input type="hidden" name="exam" value="{{ exam_sel.id|default:'' }}">
           <button class="btn btn-g">🚀 Publish Results</button>
         </form>
