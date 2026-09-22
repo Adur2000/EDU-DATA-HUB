@@ -1,0 +1,46 @@
+{% load static %}
+<div class="lm-overlay" onclick="if(event.target===this)closeLockModal()" role="presentation">
+  <div class="lm-card" role="dialog" aria-modal="true" aria-label="{{ module.label }} — Access denied">
+    <button class="lm-close" type="button" aria-label="Close" onclick="closeLockModal()">✕</button>
+    <div class="lm-icon">{{ module.icon }}</div>
+    <h3>Access Denied</h3>
+    <p class="lm-sub"><b>{{ module.label }}</b> is not included in your <b>{{ plan_name }}</b> plan.</p>
+    <div class="lm-mock" aria-hidden="true">
+      <div class="lm-mock-top"><span></span><span></span><span></span></div>
+      <div class="lm-mock-body">
+        <div class="lm-row s"></div><div class="lm-row g"></div><div class="lm-row"></div><div class="lm-row g"></div><div class="lm-row"></div>
+      </div>
+    </div>
+    <ul class="lm-feats">
+      {% for f in module.features %}<li>✨ {{ f }}</li>{% endfor %}
+    </ul>
+    <div class="lm-actions">
+      <a class="lm-btn lm-btn-p" href="{% url 'module_documentation:payment_settings' %}">🚀 Upgrade My Plan</a>
+      <a class="lm-btn lm-btn-s" href="{% url 'module_documentation:help_home' %}">💬 Contact Support</a>
+    </div>
+  </div>
+</div>
+<style>
+  .lm-overlay{position:fixed;inset:0;background:rgba(10,18,38,.62);backdrop-filter:blur(3px);z-index:10000;display:flex;align-items:center;justify-content:center;padding:18px;animation:lmFade .16s ease;}
+  .lm-card{position:relative;background:#fff;border-radius:18px;padding:30px 28px 26px;max-width:480px;width:100%;max-height:90vh;overflow:auto;text-align:center;box-shadow:0 22px 70px rgba(10,18,38,.4);animation:lmPop .18s ease;}
+  .lm-close{position:absolute;top:12px;right:12px;border:0;background:#f1f5f9;width:32px;height:32px;border-radius:8px;cursor:pointer;font-size:13px;color:#475569;}
+  .lm-close:hover{background:#e2e8f0;}
+  .lm-icon{font-size:34pt;line-height:1;}
+  .lm-card h3{margin:10px 0 4px;font-size:15pt;color:#1e293b;}
+  .lm-sub{color:#64748b;font-size:10pt;margin:0 0 14px;}
+  .lm-mock{margin:0 auto 14px;max-width:330px;border:1px solid #e5e9f0;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,.06);}
+  .lm-mock-top{background:linear-gradient(135deg,#1e3c72,#2a5298);height:28px;display:flex;align-items:center;padding:0 12px;gap:5px;}
+  .lm-mock-top span{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.5);}
+  .lm-mock-body{padding:12px;}
+  .lm-row{height:9px;border-radius:5px;background:#eef2f7;margin-bottom:7px;}
+  .lm-row.s{width:60%;} .lm-row.g{width:85%;background:#dbe7ff;}
+  .lm-feats{text-align:left;max-width:360px;margin:0 auto 18px;padding:0;list-style:none;}
+  .lm-feats li{padding:7px 0;font-size:9.5pt;color:#334155;border-bottom:1px dashed #eef2f7;}
+  .lm-feats li:last-child{border-bottom:none;}
+  .lm-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;}
+  .lm-btn{display:inline-block;padding:10px 20px;border-radius:10px;font-size:9.5pt;font-weight:700;text-decoration:none;}
+  .lm-btn-p{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;box-shadow:0 4px 14px rgba(99,102,241,.35);}
+  .lm-btn-s{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0;}
+  @keyframes lmFade{from{opacity:0}to{opacity:1}}
+  @keyframes lmPop{from{transform:scale(.94);opacity:0}to{transform:scale(1);opacity:1}}
+</style>

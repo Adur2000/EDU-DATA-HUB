@@ -3508,3 +3508,135 @@ class ReportCardBulkPrintTests(TestCase):
                        reverse("report_cards_bulk_print"),
                        reverse("report_cards_bulk_pdf")):
             self.assertIn(needle, body)
+
+
+class LockedModulePopupTests(TestCase):
+    """Locked modules stay visible in the sidebar; clicking opens the
+    Access-Denied upgrade popup (AJAX card) instead of navigating away.
+    Direct visits still get the full upgrade page."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Popup Academy")
+        self.admin = User.objects.create_user(
+            username="popup_admin", email="p@s.test", password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+
+    def test_direct_visit_renders_full_upgrade_page(self):
+        resp = self.client.get(reverse("module_locked", args=["transport"]))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("not included in your", body.lower())
+
+    def test_ajax_visit_renders_popup_card(self):
+        resp = self.client.get(
+            reverse("module_locked", args=["transport"]),
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Access Denied", body)
+        self.assertIn("lm-overlay", body)
+        self.assertNotIn("<html", body.lower())
+
+    def test_sidebar_locked_links_carry_click_intercept_class(self):
+        body = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn("locked-link", body)
+        self.assertIn("openLockModal", body)
+
+
+class AttendanceOverviewMarkingTests(TestCase):
+    """Attendance Overview lets the school admin mark the student register
+    (class + stream + date) using the same Attendance records as the former
+    Students Attendance page, so marks reflect across the system."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Register Academy")
+        self.admin = User.objects.create_user(
+            username="reg_admin", email="r@s.test", password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+        self.stream_a = Stream.objects.create(school=self.school, name="Blue")
+        self.stream_b = Stream.objects.create(school=self.school, name="Green")
+        self.cls_a = SchoolClass.objects.create(name="Grade 9 Blue", school=self.school,
+                                                stream=self.stream_a)
+        self.cls_b = SchoolClass.objects.create(name="Grade 9 Green", school=self.school,
+                                                stream=self.stream_b)
+        self.s1 = Student.objects.create(school=self.school, student_id="RG/001",
+                                         name="AMY Student", gender="Female",
+                                         student_class=self.cls_a)
+        self.s2 = Student.objects.create(school=self.school, student_id="RG/002",
+                                         name="BRIAN Student", gender="Male",
+                                         student_class=self.cls_a)
+        self.s3 = Student.objects.create(school=self.school, student_id="RG/003",
+                                         name="CINDY Student", gender="Female",
+                                         student_class=self.cls_b)
+
+    def test_register_loads_with_stream_filter(self):
+        url = (reverse("admin_attendance_overview")
+               + f"?tab=students&mark_class={self.cls_a.id}&stream={self.stream_a.id}")
+        body = self.client.get(url).content.decode()
+        self.assertIn("Mark Attendance Register", body)
+        self.assertIn("AMY Student", body)
+        self.assertNotIn("CINDY Student", body)  # other stream's class
+
+    def test_marked_attendance_persists_and_reflects_in_overview(self):
+        url = reverse("admin_attendance_overview")
+        resp = self.client.post(url, {
+            "mark_class": str(self.cls_a.id),
+            "date": "2026-09-21",
+            f"status_{self.s1.id}": "Present",
+            f"status_{self.s2.id}": "Late",
+        })
+        self.assertEqual(resp.status_code, 302)
+        a1 = Attendance.objects.get(student=self.s1, date=date(2026, 9, 21))
+        a2 = Attendance.objects.get(student=self.s2, date=date(2026, 9, 21))
+        self.assertEqual(a1.status, "Present")
+        self.assertEqual(a2.status, "Late")
+        self.assertEqual(a1.updated_by, self.admin)
+
+    def test_remark_same_date_updates_instead_of_duplicating(self):
+        url = reverse("admin_attendance_overview")
+        self.client.post(url, {"mark_class": str(self.cls_a.id),
+                               "date": "2026-09-21",
+                               f"status_{self.s1.id}": "Absent"})
+        self.client.post(url, {"mark_class": str(self.cls_a.id),
+                               "date": "2026-09-21",
+                               f"status_{self.s1.id}": "Present"})
+        self.assertEqual(Attendance.objects.filter(
+            student=self.s1, date=date(2026, 9, 21)).count(), 1)
+        self.assertEqual(Attendance.objects.get(
+            student=self.s1, date=date(2026, 9, 21)).status, "Present")
+
+    def test_attendance_date_field_accepts_backdating(self):
+        # Regression guard for auto_now_add (which silently overwrote dates).
+        a = Attendance.objects.create(student=self.s1, date=date(2026, 9, 1),
+                                      status="Present")
+        self.assertEqual(a.date, date(2026, 9, 1))
+
+    def test_students_attendance_sidebar_button_removed(self):
+        body = self.client.get(reverse("dashboard")).content.decode()
+        self.assertNotIn("Students Attendance", body)
+        self.assertIn("Attendance Overview", body)
+
+
+class PublishResultsSlicedQuerysetTests(TestCase):
+    """Regression: /school-admin/publish-results/?class=&exam= crashed with
+    'Cannot filter a query once a slice has been taken'."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Publish Academy")
+        self.admin = User.objects.create_user(
+            username="pub_admin", email="p2@s.test", password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+        self.cls = SchoolClass.objects.create(name="Grade 8", school=self.school)
+        self.exam = Exam.objects.create(school=self.school, name="Opener", year=2026)
+
+    def test_publish_results_with_class_and_exam_returns_200(self):
+        url = (reverse("admin_publish_results")
+               + f"?class={self.cls.id}&exam={self.exam.id}")
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)

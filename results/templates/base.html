@@ -366,5 +366,33 @@ function openContextualHelp(){
 }
 function closeContextualHelp(){ document.getElementById('ctx-help-panel').style.display='none'; }
 </script>
+<div id="lm-modal-root" style="display:none"></div>
+<script>
+(function(){
+  // Any "locked module" sidebar link opens the Access-Denied popup instead of
+  // navigating, so schools keep seeing every feature while access is denied.
+  document.addEventListener("click", function(e){
+    const a = e.target.closest("a.locked-link");
+    if (!a) return;
+    e.preventDefault();
+    openLockModal(a.href);
+  });
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeLockModal(); });
+})();
+function openLockModal(url){
+  const root = document.getElementById("lm-modal-root");
+  if (!root) { window.location.href = url; return; }
+  root.style.display = "block";
+  root.innerHTML = '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,18,38,.45);color:#fff;font-size:14px">Loading…</div>';
+  fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } })
+    .then(function(r){ if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then(function(html){ root.innerHTML = html; })
+    .catch(function(){ window.location.href = url; });
+}
+function closeLockModal(){
+  const root = document.getElementById("lm-modal-root");
+  if (root) { root.style.display = "none"; root.innerHTML = ""; }
+}
+</script>
 </body>
 </html>

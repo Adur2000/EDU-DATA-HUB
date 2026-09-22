@@ -546,6 +546,59 @@ def admin_attendance_overview(request):
         if status_f:
             student_qs = student_qs.filter(status=status_f)
 
+    # ── Marking register (same mechanics as the former Students Attendance
+    # page: Attendance.update_or_create keyed by student+date). The admin
+    # picks class + stream + date; stream narrows the classes listed. ──
+    streams = Stream.objects.filter(school=school).order_by("name")
+    sel_stream = request.GET.get("stream") or ""
+    mark_classes = SchoolClass.objects.filter(school=school).order_by("name")
+    if sel_stream:
+        mark_classes = mark_classes.filter(stream_id=sel_stream)
+
+    sel_mark_class = request.GET.get("mark_class") or ""
+    marking_students = []
+    existing_marks = {}
+    sel_mark_class_obj = None
+    if sel_mark_class:
+        sel_mark_class_obj = SchoolClass.objects.filter(
+            pk=sel_mark_class, school=school).first()
+        if sel_mark_class_obj:
+            marking_students = list(
+                Student.objects.filter(
+                    school=school, student_class=sel_mark_class_obj
+                ).order_by("name"))
+            existing_marks = {
+                a.student_id: a.status
+                for a in Attendance.objects.filter(
+                    student__in=marking_students, date=day)}
+
+    if request.method == "POST":
+        post_class = SchoolClass.objects.filter(
+            pk=request.POST.get("mark_class") or "", school=school).first()
+        post_day = day
+        pd = request.POST.get("date")
+        try:
+            post_day = datetime.strptime(pd, "%Y-%m-%d").date() if pd else day
+        except ValueError:
+            pass
+        if post_class is None:
+            messages.error(request, "Choose a class before saving the register.")
+            return redirect(f"{reverse('admin_attendance_overview')}?tab=students&date={post_day:%Y-%m-%d}")
+        saved = 0
+        for student in Student.objects.filter(school=school, student_class=post_class):
+            status = request.POST.get(f"status_{student.id}")
+            if status in {"Present", "Absent", "Late"}:
+                Attendance.objects.update_or_create(
+                    student=student, date=post_day,
+                    defaults={"status": status, "updated_by": user})
+                saved += 1
+        messages.success(
+            request,
+            f"Attendance saved for {saved} student(s) in {post_class.name} on {post_day:%d %b %Y}.")
+        return redirect(
+            f"{reverse('admin_attendance_overview')}?tab=students&date={post_day:%Y-%m-%d}"
+            f"&mark_class={post_class.pk}")
+
     ctx = {
         "tab": tab,
         "day": day,
@@ -554,6 +607,12 @@ def admin_attendance_overview(request):
         "classes": SchoolClass.objects.filter(school=school),
         "statuses": ["Present", "Absent", "Late"],
         "sel_class": klass or "", "sel_status": status_f or "",
+        "streams": streams, "sel_stream": sel_stream,
+        "mark_classes": mark_classes,
+        "sel_mark_class": sel_mark_class,
+        "sel_mark_class_obj": sel_mark_class_obj,
+        "marking_students": marking_students,
+        "existing_marks": existing_marks,
         "stats": {
             "teachers_present": teacher_rows.filter(status="Present").count(),
             "teachers_absent": teacher_rows.filter(status="Absent").count(),
@@ -563,7 +622,7 @@ def admin_attendance_overview(request):
             "on_leave": LeaveRequestCount(school, day),
         },
         "page_title": "Attendance Overview",
-        "page_subtitle": "Teachers • Students • Daily summary",
+        "page_subtitle": "Teachers • Students • Mark register • Daily summary",
     }
     return render(request, "results/portal/admin_attendance_overview.html", ctx)
 
@@ -963,7 +1022,12 @@ def module_locked(request, key):
     if user.is_authenticated and school:
         ModuleAccessLog.objects.create(
             school=school, user=user, module_clicked=key, was_locked=locked)
-    return render(request, "results/portal/module_locked.html", {
+    # Sidebar clicks open this as a popup (fetch + X-Requested-With); direct
+    # visits still get the full upgrade page.
+    template = "results/portal/partials/module_locked_card.html" \
+        if request.headers.get("x-requested-with") == "XMLHttpRequest" \
+        else "results/portal/module_locked.html"
+    return render(request, template, {
         "module": meta, "module_key": key, "locked": locked,
         "plan_name": getattr(plan, "name", None) or "current",
         "page_title": f"{meta['label']} — Upgrade",

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load custom_tags %}
 {% block content %}
 <style>
   .pm-wrap{max-width:1450px;margin:18px auto;padding:0 16px 40px;}
@@ -22,6 +23,15 @@
   .btn{display:inline-block;padding:8px 16px;border-radius:8px;font-size:9.5pt;font-weight:600;text-decoration:none;border:none;cursor:pointer;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;}
   select,input[type=date]{padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;}
   .pm-empty{padding:28px;text-align:center;color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;}
+  .pm-mark{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:18px;margin-bottom:16px;}
+  .pm-mark h3{margin:0 0 12px;font-size:11.5pt;color:#1e3c72;display:flex;align-items:center;gap:8px;}
+  .pm-mark select,.pm-mark input[type=date]{padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;}
+  .pm-rowbar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid #eef2f7;}
+  .pm-rowbar label{display:flex;flex-direction:column;gap:4px;font-size:8.5pt;font-weight:700;color:#64748b;text-transform:uppercase;}
+  table.pm-m td{padding:6px 10px;border-bottom:1px solid #eef2f7;font-size:9.5pt;}
+  .pm-quick{display:flex;gap:6px;}
+  .pm-quick button{border:1px solid #d7dce5;background:#f8fafc;border-radius:6px;padding:4px 10px;font-size:8.5pt;cursor:pointer;color:#334155;font-weight:600;}
+  .pm-quick button:hover{background:#eef2ff;border-color:#c7d2fe;}
 </style>
 
 <div class="pm-wrap">
@@ -71,6 +81,52 @@
       </table>
       {% else %}<div class="pm-empty">No teacher attendance recorded for {{ day }}.</div>{% endif %}
     {% else %}
+      {# ── Mark register (admin marks attendance: class + stream + date) ── #}
+      <div class="pm-mark">
+        <h3>✏️ Mark Attendance Register</h3>
+        <form method="get" class="pm-rowbar">
+          <input type="hidden" name="tab" value="students">
+          <label>Date <input type="date" name="date" value="{{ day|date:'Y-m-d' }}"></label>
+          <label>Stream <select name="stream" onchange="this.form.submit()"><option value="">All streams</option>
+            {% for s in streams %}<option value="{{ s.id }}" {% if sel_stream == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
+          <label>Class <select name="mark_class" onchange="this.form.submit()"><option value="">— Choose class —</option>
+            {% for c in mark_classes %}<option value="{{ c.id }}" {% if sel_mark_class == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+        </form>
+        {% if marking_students %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="mark_class" value="{{ sel_mark_class }}">
+          <input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
+          <table class="pm-m">
+            <thead><tr><th>Student</th><th style="width:280px">Status</th></tr></thead>
+            <tbody>
+            {% for st in marking_students %}
+              <tr>
+                <td>{{ st.name }}</td>
+                <td>
+                  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                    <label style="font-weight:400;text-transform:none;font-size:9.5pt;color:#334155;display:flex;gap:4px;align-items:center;">
+                      <input type="radio" name="status_{{ st.id }}" value="Present" {% if existing_marks|get_item:st.id == 'Present' %}checked{% endif %}> Present</label>
+                    <label style="font-weight:400;text-transform:none;font-size:9.5pt;color:#334155;display:flex;gap:4px;align-items:center;">
+                      <input type="radio" name="status_{{ st.id }}" value="Absent" {% if existing_marks|get_item:st.id == 'Absent' %}checked{% endif %}> Absent</label>
+                    <label style="font-weight:400;text-transform:none;font-size:9.5pt;color:#334155;display:flex;gap:4px;align-items:center;">
+                      <input type="radio" name="status_{{ st.id }}" value="Late" {% if existing_marks|get_item:st.id == 'Late' %}checked{% endif %}> Late</label>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+          <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <button class="btn" type="submit">💾 Save Register ({{ day|date:'d M Y' }})</button>
+            <span style="font-size:8.5pt;color:#64748b;">Marked for the selected date — re-saving updates existing records.</span>
+          </div>
+        </form>
+        {% else %}
+          <div class="pm-empty" style="padding:16px;">{% if sel_mark_class %}No students found in this class.{% else %}Choose a class above to load the register for {{ day }}.{% endif %}</div>
+        {% endif %}
+      </div>
+
       {% if student_rows %}
       <table class="pm-t">
         <thead><tr><th>Student</th><th>Class</th><th>Status</th><th>Marked By</th></tr></thead>

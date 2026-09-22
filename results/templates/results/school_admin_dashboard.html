@@ -115,7 +115,6 @@
         {% if sidebar_perms.events %}<li><a href="{% url 'module_sports:events' %}">📅 Calendar</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'sports' %}" class="locked-link">📅 Calendar <span class="lock-ic">🔒</span></a></li>{% endif %}
         {% if sidebar_perms.alumni %}<li><a href="{% url 'module_alumni:dashboard' %}">🎓 Alumni &amp; Fundraising</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'alumni' %}" class="locked-link">🎓 Alumni &amp; Fundraising <span class="lock-ic">🔒</span></a></li>{% endif %}
 
-        {% if sidebar_perms.attendance %}<li><a href="{% url 'mark_attendance' %}">📋 Students Attendance</a></li>{% endif %}
         <li><a href="{% url 'admin_attendance_overview' %}">🗓 Attendance Overview</a></li>
 
         {% if sidebar_perms.teacher_attendance %}{% if request.user.is_superuser or request.user.userprofile.role == "School Admin" %}
