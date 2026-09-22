@@ -2937,9 +2937,21 @@ def dashboard(request):
             status="approved"
         )
 
-        audit_logs = AuditLog.objects.filter(
+        audit_logs_all = AuditLog.objects.filter(
             user__school=school
-        ).order_by("-timestamp")[:10]
+        ).order_by("-timestamp")
+
+        # ---- Pagination: 10 rows per page for the big dashboard tables ----
+        # `page` drives the Student Matrix AND Weekly Attendance tables,
+        # `perm_page` the Staff Permissions table, `log_page` Recent
+        # Activity. Each keeps its own query param so paging one table
+        # never resets the others.
+        students_page = Paginator(students.order_by("name"), 10) \
+            .get_page(request.GET.get("page"))
+        perm_page = Paginator(perm_entries, 10) \
+            .get_page(request.GET.get("perm_page"))
+        log_page = Paginator(audit_logs_all, 10) \
+            .get_page(request.GET.get("log_page"))
 
         # =========================================================
         # FILTERS
@@ -3113,6 +3125,15 @@ def dashboard(request):
                 record = attendance_qs.filter(student=s, date=d).first()
                 attendance_lookup[s.id][d] = record.status if record else None
 
+        # Weekly attendance grid is paginated with the Student Matrix
+        # (same `page` param): keep only the visible page's students so
+        # large schools don't render hundreds of rows.
+        visible_ids = {s.id for s in students_page}
+        attendance_lookup = {
+            sid: status for sid, status in attendance_lookup.items()
+            if sid in visible_ids
+        }
+
         return render(request, "results/school_admin_dashboard.html", {
 
             "teachers": teachers,
@@ -3152,7 +3173,11 @@ def dashboard(request):
 
             "teacher_records": teacher_records,
             "perm_entries": perm_entries,
-            "audit_logs": audit_logs,
+            "audit_logs": log_page,
+
+            "students_page": students_page,
+            "perm_page": perm_page,
+            "log_page": log_page,
 
             "pending_approvals": pending_approvals,
             "checked_results": checked_results,
@@ -4086,14 +4111,32 @@ grant themselves curriculum access from a crafted POST.
     grant_curriculum = request.user.is_superuser or request.user.role in ("ceo", "admin")
     if request.method == "POST":
         school = request.user.school
-        for teacher in Teacher.objects.filter(school=school):
+        # The dashboard table is paginated, so only the rows visible on the
+        # posted page have checkboxes in request.POST. Save ONLY those rows —
+        # updating every teacher/staff in the school would silently clear the
+        # permissions of everyone on other pages (absent checkbox == False).
+        def _posted_ids(kind):
+            ids = set()
+            for key in request.POST:
+                for prefix, _field in _PERM_FIELDS:
+                    if key.startswith(f"{prefix}_{kind}_"):
+                        tail = key[len(prefix) + len(kind) + 2:]
+                        if tail.isdigit():
+                            ids.add(int(tail))
+                        break
+            return ids
+
+        teacher_ids = _posted_ids("t")
+        staff_ids = _posted_ids("s")
+
+        for teacher in Teacher.objects.filter(school=school, pk__in=teacher_ids):
             perm = teacher.teacherpermission
             _set_perm_fields(perm, teacher.id, request.POST, kind="t")
             if grant_curriculum:
                 perm.can_access_curriculum = f"curriculum_t_{teacher.id}" in request.POST
                 perm.can_manage_curriculum = f"curriculum_manage_t_{teacher.id}" in request.POST
             perm.save()
-        for staff_rec in StaffRecord.objects.filter(school=school):
+        for staff_rec in StaffRecord.objects.filter(school=school, pk__in=staff_ids):
             perm, _ = StaffPermission.objects.get_or_create(staff=staff_rec)
             _set_perm_fields(perm, staff_rec.id, request.POST, kind="s")
             if grant_curriculum:

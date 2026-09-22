@@ -1,0 +1,26 @@
+{% comment %}
+Reusable pagination bar for dashboard tables.
+Params: page_obj (Django Page), param (query param controlling this table),
+        request (for URL building), label (optional section name).
+{% endcomment %}
+{% load custom_tags %}
+{% if page_obj and page_obj.paginator.num_pages > 1 %}
+<nav class="ana-pager" aria-label="Pagination{% if label %} for {{ label }}{% endif %}">
+    <span class="ana-pager-info">
+        Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+        · {{ page_obj.paginator.count }} record{{ page_obj.paginator.count|pluralize }}
+    </span>
+    <span class="ana-pager-btns">
+        {% if page_obj.has_previous %}
+            <a class="ana-pager-btn" href="{% page_url request param page_obj.previous_page_number %}">&lsaquo; Prev</a>
+        {% else %}
+            <span class="ana-pager-btn disabled">&lsaquo; Prev</span>
+        {% endif %}
+        {% if page_obj.has_next %}
+            <a class="ana-pager-btn" href="{% page_url request param page_obj.next_page_number %}">Next &rsaquo;</a>
+        {% else %}
+            <span class="ana-pager-btn disabled">Next &rsaquo;</span>
+        {% endif %}
+    </span>
+</nav>
+{% endif %}

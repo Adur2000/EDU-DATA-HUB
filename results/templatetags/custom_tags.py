@@ -1,6 +1,8 @@
 from django import template
+from urllib.parse import urlencode
 
 register = template.Library()
+
 
 @register.filter
 def get_item(dictionary, key):
@@ -8,6 +10,23 @@ def get_item(dictionary, key):
     if isinstance(dictionary, dict):
         return dictionary.get(key)
     return None
+
+
+@register.simple_tag
+def page_url(request, param, number):
+    """URL for page `number` of the paginated table identified by `param`,
+    preserving every other query parameter (filters, other tables' pages)."""
+    qs = request.GET.copy()
+    try:
+        number = int(number)
+    except (TypeError, ValueError):
+        number = 1
+    if number <= 1:
+        qs.pop(param, None)
+    else:
+        qs[param] = number
+    encoded = qs.urlencode()
+    return request.path + ("?" + encoded if encoded else "")
 
 
 @register.filter

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load custom_tags %}
-{% load static %}
+{% load static custom_tags %}
 
 {% block content %}
 
@@ -1315,6 +1315,32 @@ body.dark-mode .report-exam-row select { background: #1e293b; color: #f1f5f9; bo
     color: #fff;
 }
 
+/* Pagination bars (Student Matrix, Attendance, Permissions, Activity) */
+.ana-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    font-size: 12px;
+    color: #64748b;
+}
+.ana-pager-btns { display: flex; gap: 6px; }
+.ana-pager-btn {
+    display: inline-block;
+    padding: 4px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #fff;
+    color: #2575fc;
+    font-weight: 700;
+    font-size: 12px;
+    text-decoration: none;
+}
+.ana-pager-btn:hover:not(.disabled) { border-color: #2575fc; background: #eff6ff; }
+.ana-pager-btn.disabled { color: #cbd5e1; cursor: not-allowed; }
+
 /* Rank lists (top / weakest students) */
 .ana-rank-list { display: grid; gap: 6px; align-content: start; min-height: 120px; min-width: 0; }
 .ana-rank-row {
@@ -1746,7 +1772,7 @@ function openAcademicReportExport() {
                     </tr>
                 </thead>
                 <tbody>
-                    {% for s in students %}
+                    {% for s in students_page %}
                     <tr>
                         <td class="ana-who"><span class="ana-avatar" aria-hidden="true">{{ s.name|slice:":2"|upper }}</span><span class="ana-name">{{ s.name|default:"—" }}</span></td>
                         <td>{{ s.student_id|default:"—" }}</td>
@@ -1767,6 +1793,7 @@ function openAcademicReportExport() {
                 </tbody>
             </table>
             </div>
+            {% include "results/partials/pager.html" with page_obj=students_page param="page" request=request label="Student Matrix" %}
         </div>
 
 
@@ -1785,7 +1812,7 @@ function openAcademicReportExport() {
         </thead>
 
         <tbody>
-            {% for student in students %}
+            {% for student in students_page %}
                 <tr>
                     <td class="ana-who">{{ student.name|default:"—" }}</td>
 
@@ -1815,6 +1842,7 @@ function openAcademicReportExport() {
         </tbody>
     </table>
     </div>
+    {% include "results/partials/pager.html" with page_obj=students_page param="page" request=request label="Weekly Attendance" %}
 </div>
 {% endif %}
 
@@ -2251,7 +2279,7 @@ new Chart(document.getElementById('attendanceChart'), {
                 </tr>
             </thead>
             <tbody>
-                {% for entry in perm_entries %}
+                {% for entry in perm_page %}
                 <tr>
                     <td><strong>{{ entry.name }}</strong></td>
                     <td>
@@ -2312,6 +2340,7 @@ new Chart(document.getElementById('attendanceChart'), {
             </tbody>
         </table>
     </div>
+    {% include "results/partials/pager.html" with page_obj=perm_page param="perm_page" request=request label="Staff Permissions" %}
     <button type="submit" class="btn btn-primary mt-2">Save Permissions</button>
 </form>
 
@@ -2333,7 +2362,7 @@ new Chart(document.getElementById('attendanceChart'), {
                 <th>Details</th>
                 <th>Time</th>
             </tr>
-            {% for log in audit_logs %}
+            {% for log in log_page %}
             <tr>
                 <td>{{ log.user.username }}</td>
                 <td>{{ log.action }}</td>
@@ -2346,7 +2375,8 @@ new Chart(document.getElementById('attendanceChart'), {
             </tr>
             {% endfor %}
         </table>
-     
+        {% include "results/partials/pager.html" with page_obj=log_page param="log_page" request=request label="Recent Activity" %}
+
                     
             
 
