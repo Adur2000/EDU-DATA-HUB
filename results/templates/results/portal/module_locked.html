@@ -5,6 +5,7 @@
   .up-card{background:#fff;border:1px solid #e5e9f0;border-radius:18px;padding:40px;box-shadow:0 10px 40px rgba(15,23,42,.08);text-align:center;}
   .up-icon{font-size:44pt;line-height:1;}
   .up-card h1{font-size:17pt;color:#1e293b;margin:14px 0 6px;}
+  .up-denied{display:inline-block;margin-top:14px;padding:4px 14px;border-radius:999px;background:#fee2e2;color:#991b1b;font-size:9pt;font-weight:800;letter-spacing:.06em;text-transform:uppercase;}
   .up-card .plan{color:#64748b;font-size:10.5pt;margin-bottom:22px;}
   .up-feats{text-align:left;max-width:400px;margin:0 auto 26px;padding:0;list-style:none;}
   .up-feats li{padding:8px 0;font-size:10.5pt;color:#334155;border-bottom:1px dashed #eef2f7;}
@@ -25,6 +26,7 @@
   <a class="back" href="javascript:history.back()">← Back</a>
   <div class="up-card">
     <div class="up-icon">{{ module.icon }}</div>
+    <div class="up-denied">🚫 Access Denied</div>
     <h1>{{ module.label }}</h1>
     <div class="plan">This module is not included in your <b>{{ plan_name }}</b> plan.</div>
     <div class="mockup" aria-hidden="true">

@@ -978,6 +978,14 @@ LOCKABLE_MODULES = {
                      "Video links",
                      "Governance reports"],
     },
+    "communication": {
+        "label": "Communication & Alerts",
+        "icon": "💬",
+        "features": ["Direct, group and broadcast messaging",
+                     "Automated alert triggers",
+                     "In-app notifications",
+                     "Delivery logs and read receipts"],
+    },
     "sms": {
         "label": "SMS Channel",
         "icon": "📩",
@@ -1010,7 +1018,15 @@ def module_locked(request, key):
     user = request.user
     meta = LOCKABLE_MODULES.get(key)
     if meta is None:
-        raise Http404("Unknown module")
+        # Never 404: a locked click must always land on the Access-Denied
+        # experience, so unknown/stale keys get a generic card instead.
+        meta = {
+            "label": "This module",
+            "icon": "🔒",
+            "features": ["Full access to every feature on upgrade",
+                         "Onboarding and data migration support",
+                         "Priority support channel"],
+        }
     school = _school_of(user)
     locked = school_module_locked(user, key)
     plan = None
@@ -1021,7 +1037,7 @@ def module_locked(request, key):
         pass
     if user.is_authenticated and school:
         ModuleAccessLog.objects.create(
-            school=school, user=user, module_clicked=key, was_locked=locked)
+            school=school, user=user, module_clicked=key[:60], was_locked=locked)
     # Sidebar clicks open this as a popup (fetch + X-Requested-With); direct
     # visits still get the full upgrade page.
     template = "results/portal/partials/module_locked_card.html" \

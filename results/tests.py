@@ -3640,3 +3640,33 @@ class PublishResultsSlicedQuerysetTests(TestCase):
                + f"?class={self.cls.id}&exam={self.exam.id}")
         resp = self.client.get(url)
         self.assertEqual(resp.status_code, 200)
+
+
+class LockedModuleKeyCoverageTests(TestCase):
+    """Every module key the sidebar can link to must resolve to the
+    Access-Denied experience — never a 404 'Unknown module'."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Key Cover Academy")
+        self.admin = User.objects.create_user(
+            username="kc_admin", email="kc@s.test", password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+
+    def test_every_sidebar_module_key_resolves(self):
+        # Keys actually used by the school-admin sidebar templates.
+        for key in ("accommodation", "alumni", "communication", "discipline",
+                    "erp", "health", "library", "sports", "transport"):
+            resp = self.client.get(reverse("module_locked", args=[key]))
+            self.assertEqual(resp.status_code, 200, f"{key} -> {resp.status_code}")
+            body = resp.content.decode()
+            self.assertIn("Access Denied", body, key)
+            self.assertNotIn("Unknown module", body, key)
+
+    def test_unknown_key_gets_generic_access_denied_card(self):
+        resp = self.client.get(reverse("module_locked", args=["something_new"]))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Access Denied", body)
+        self.assertNotIn("Unknown module", body)
