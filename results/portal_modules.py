@@ -35,6 +35,7 @@ from .models import (
     School, SchoolClass, Stream, Subject, Student, Teacher, Exam, Result,
     Attendance, TeacherAttendance, LearningMaterial, Timetable, Term,
     MarkEntry, MarkEntryBatch, ResultPublication, ResultNotification,
+    ResultApproval,
     MaterialDownloadLog, MemoReadReceipt, ModuleAccessLog, AuditLog,
 )
 from .portal import teacher_for_user
@@ -1288,6 +1289,16 @@ def _publish_checklist(school, target_kind, target, exam):
 
     target may be a SchoolClass or a Stream; for a Stream the checklist
     aggregates every class in that stream.
+
+    Marks are reconciled from BOTH approval pipelines so manual entry,
+    structured marks entry, and Excel uploads are treated identically:
+
+      - ``Result`` rows approved via ``ResultApproval`` (created by manual
+        "Add Result" AND by the Excel "Upload Marks" flow), and
+      - ``MarkEntry`` rows with status="approved" (structured marks entry).
+
+    A mark counts as approved when either pipeline approves it; a mark is
+    pending only when it exists but is approved in neither.
     """
     if exam is None:
         exam = Exam.objects.filter(school=school).order_by("-id").first()
@@ -1296,20 +1307,42 @@ def _publish_checklist(school, target_kind, target, exam):
         classes_in_stream = SchoolClass.objects.filter(school=school, stream=target)
         students = Student.objects.filter(
             school=school, student_class__in=classes_in_stream)
-        marks_qs = MarkEntry.objects.filter(
+        mark_entries = MarkEntry.objects.filter(
             exam=exam, school_class__in=classes_in_stream)
         label = target.name
     else:
         students = Student.objects.filter(school=school, student_class=target)
-        marks_qs = MarkEntry.objects.filter(school_class=target, exam=exam)
+        mark_entries = MarkEntry.objects.filter(school_class=target, exam=exam)
         label = target.name if target else ""
 
-    total = students.count()
-    approved = marks_qs.filter(status="approved").count()
-    pending = marks_qs.exclude(status="approved").count()
-    students_with_approved = set(
-        marks_qs.filter(status="approved").values_list("student_id", flat=True))
-    incomplete = [s for s in students if s.id not in students_with_approved]
+    student_ids = set(students.values_list("id", flat=True))
+
+    # Pipeline 1: Result rows carrying a ResultApproval decision.
+    # Result rows themselves are existence evidence for both the manual
+    # entry flow and the Excel upload flow (upload_marks upserts Results).
+    result_rows = Result.objects.filter(exam=exam, student_id__in=student_ids)
+    result_approved_ids = set(
+        ResultApproval.objects.filter(
+            result__in=result_rows, status="approved",
+        ).values_list("result__student_id", flat=True)
+    )
+    result_any_ids = set(result_rows.values_list("student_id", flat=True))
+
+    # Pipeline 2: structured MarkEntry workflow.
+    me_approved_ids = set(
+        mark_entries.filter(status="approved").values_list("student_id", flat=True)
+    )
+    me_any_ids = set(mark_entries.values_list("student_id", flat=True))
+
+    # Union: a student is "complete" when approved in either pipeline.
+    approved_union = result_approved_ids | me_approved_ids
+    # Pending = marks exist somewhere but neither pipeline approved them yet.
+    pending = len((result_any_ids | me_any_ids) - approved_union)
+    # Incomplete = students with NO mark anywhere for this exam.
+    incomplete = [s for s in students if s.id not in (result_any_ids | me_any_ids)]
+
+    total = len(student_ids)
+    approved = len(approved_union)
     subjects_required = Subject.objects.filter(school=school).count()
     return {
         "exam": exam, "total": total, "approved": approved,
@@ -1319,6 +1352,11 @@ def _publish_checklist(school, target_kind, target, exam):
         "subjects_required": subjects_required,
         "label": label,
     }
+
+
+def _publish_back_url(pub):
+    """Redirect back to the Publish Results page for the publication's scope."""
+    return f"/school-admin/publish-results/?class={pub.school_class_id}"
 
 
 @login_required
@@ -1381,28 +1419,54 @@ def admin_publish_confirm(request):
         back = (f"stream={target.id}" if target_kind == "stream"
                 else f"class={target.id}")
         return redirect(f"/school-admin/publish-results/?{back}")
+    # ResultPublication.school_class is NOT NULL, so a stream publish fans
+    # out into one publication per class in the stream — every student keeps
+    # a class-scoped publication row that the portals' is_published() check
+    # understands.
     with transaction.atomic():
-        pub = ResultPublication.objects.create(
-            school=school,
-            school_class=target if target_kind == "class" else None,
-            exam=exam,
-            term=(exam.term.name if exam and exam.term else ""),
-            year=(exam.year if exam else timezone.localdate().year),
-            published_by=user, status="published")
-        # Build notification rows (batched, missing contact info = skipped)
         if target_kind == "stream":
-            classes_in_stream = SchoolClass.objects.filter(school=school, stream=target)
+            classes_in_stream = list(
+                SchoolClass.objects.filter(school=school, stream=target)
+            )
+            pubs_by_class_id = {}
+            for klass in classes_in_stream:
+                pub = ResultPublication.objects.create(
+                    school=school,
+                    school_class=klass,
+                    exam=exam,
+                    term=(exam.term.name if exam and exam.term else ""),
+                    year=(exam.year if exam else timezone.localdate().year),
+                    published_by=user, status="published")
+                pubs_by_class_id[klass.id] = pub
             students = Student.objects.filter(
-                school=school, student_class__in=classes_in_stream)
+                school=school, student_class__in=classes_in_stream
+            ).select_related("student_class")
+            rows = []
+            for s in students:
+                pub = pubs_by_class_id.get(s.student_class_id)
+                if pub is None:
+                    continue
+                for ch in ("sms", "email", "in_app"):
+                    rows.append(ResultNotification(
+                        publication=pub, student=s, channel=ch,
+                        status="pending", recipient_label=s.parent_name or s.name))
+            ResultNotification.objects.bulk_create(rows)
         else:
+            pub = ResultPublication.objects.create(
+                school=school,
+                school_class=target,
+                exam=exam,
+                term=(exam.term.name if exam and exam.term else ""),
+                year=(exam.year if exam else timezone.localdate().year),
+                published_by=user, status="published")
             students = Student.objects.filter(school=school, student_class=target)
-        rows = []
-        for s in students:
-            for ch in ("sms", "email", "in_app"):
-                rows.append(ResultNotification(
-                    publication=pub, student=s, channel=ch,
-                    status="pending", recipient_label=s.parent_name or s.name))
-        ResultNotification.objects.bulk_create(rows)
+            rows = []
+            for s in students:
+                for ch in ("sms", "email", "in_app"):
+                    rows.append(ResultNotification(
+                        publication=pub, student=s, channel=ch,
+                        status="pending", recipient_label=s.parent_name or s.name))
+            ResultNotification.objects.bulk_create(rows)
     label = check.get("label") or target.name
     messages.success(request, f"Results published for {label}. Send notifications below.")
     back = (f"stream={target.id}" if target_kind == "stream"
@@ -1490,7 +1554,7 @@ def admin_send_notifications(request, pub_id):
                 failed += 1
             n.save()
     messages.success(request, f"Notifications: {sent} sent · {failed} failed · {skipped} skipped.")
-    return redirect(f"/school-admin/publish-results/?class={pub.school_class_id}")
+    return redirect(_publish_back_url(pub))
 
 
 @login_required
@@ -1504,7 +1568,7 @@ def admin_retry_notifications(request, pub_id):
     pub = get_object_or_404(ResultPublication, pk=pub_id, school=school)
     pub.notifications.filter(status__in=("failed", "pending")).update(status="pending", error="")
     messages.info(request, "Failed notifications queued for retry.")
-    return redirect(f"/school-admin/publish-results/?class={pub.school_class_id}")
+    return redirect(_publish_back_url(pub))
 
 
 @login_required
@@ -1530,7 +1594,7 @@ def admin_unpublish(request, pub_id):
         user=user, school=school, action=f"Unpublished results for {pub.school_class}",
         action_type="update", model_name="ResultPublication", object_id=str(pub.id))
     messages.success(request, "Results unpublished (hidden from portals).")
-    return redirect(f"/school-admin/publish-results/?class={pub.school_class_id}")
+    return redirect(_publish_back_url(pub))
 
 
 # =========================================================================

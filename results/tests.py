@@ -3643,6 +3643,66 @@ class PublishResultsSlicedQuerysetTests(TestCase):
         self.assertEqual(resp.status_code, 200)
 
 
+class PublishResultsStreamTests(TestCase):
+    """Regression: publishing a whole stream crashed with
+    IntegrityError - NOT NULL constraint failed:
+    results_resultpublication.school_class_id because the view passed
+    school_class=None for stream targets. ResultPublication.school_class
+    is NOT NULL, so a stream publish fans out into one publication per
+    class in the stream."""
+
+    def setUp(self):
+        from .models import ResultApproval, ResultNotification, ResultPublication
+        self.ResultApproval = ResultApproval
+        self.ResultNotification = ResultNotification
+        self.ResultPublication = ResultPublication
+        self.school = School.objects.create(name="Stream Academy")
+        self.admin = User.objects.create_user(
+            username="stream_admin", email="s3@s.test", password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+        self.stream = Stream.objects.create(school=self.school, name="Red")
+        self.cls_a = SchoolClass.objects.create(name="8A", school=self.school, stream=self.stream)
+        self.cls_b = SchoolClass.objects.create(name="8B", school=self.school, stream=self.stream)
+        self.exam = Exam.objects.create(school=self.school, name="Opener", year=2026)
+        self.subj = Subject.objects.create(school=self.school, name="MAT")
+        for klass in (self.cls_a, self.cls_b):
+            s = Student.objects.create(
+                school=self.school, student_id=f"S-{klass.name}",
+                name=f"Learner {klass.name}", student_class=klass)
+            r = Result.objects.create(
+                student=s, subject=self.subj, exam=self.exam,
+                marks=70.0, school=self.school)
+            self.ResultApproval.objects.create(
+                result=r, submitted_by=self.admin, status="approved",
+                approved_by=self.admin)
+
+    def test_stream_publish_creates_one_publication_per_class(self):
+        resp = self.client.post(reverse("admin_publish_confirm"), {
+            "stream": self.stream.id, "exam": self.exam.id,
+        })
+        self.assertEqual(resp.status_code, 302)
+        pubs = self.ResultPublication.objects.filter(school=self.school)
+        self.assertEqual(pubs.count(), 2)
+        self.assertEqual(
+            set(pubs.values_list("school_class_id", flat=True)),
+            {self.cls_a.id, self.cls_b.id})
+        self.assertFalse(pubs.filter(school_class__isnull=True).exists())
+        # One notification row per student per channel (sms/email/in_app)
+        self.assertEqual(self.ResultNotification.objects.count(), 2 * 3)
+
+    def test_stream_publish_blocked_until_all_approved(self):
+        self.ResultApproval.objects.filter(
+            result__student__student_class=self.cls_b).delete()
+        resp = self.client.post(reverse("admin_publish_confirm"), {
+            "stream": self.stream.id, "exam": self.exam.id,
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(
+            self.ResultPublication.objects.filter(school=self.school).exists())
+
+
 class LockedModuleKeyCoverageTests(TestCase):
     """Every module key the sidebar can link to must resolve to the
     Access-Denied experience — never a 404 'Unknown module'."""

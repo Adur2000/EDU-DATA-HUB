@@ -221,8 +221,10 @@ class TeacherDashboardTests(TestCase):
             school=self.school, class_obj=self.cls, stream=self.cls.stream,
             subject=subject, teacher=self.teacher, timeslot=ts, room="Room 4")
 
-        Attendance.objects.create(student=self.s1, status="Present")
-        Attendance.objects.create(student=self.s2, status="Absent")
+        Attendance.objects.create(student=self.s1, status="Present",
+                                  date=timezone.localdate())
+        Attendance.objects.create(student=self.s2, status="Absent",
+                                  date=timezone.localdate())
 
     def test_teacher_dashboard_renders_live_data(self):
         self.client.login(username="otieno", password="teachpass1")

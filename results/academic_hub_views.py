@@ -159,6 +159,15 @@ def academic_hub(request):
             .select_related("term").order_by("-year", "name")
             if school else Exam.objects.none()
         )
+        context["classes"] = (
+            SchoolClass.objects.filter(school=school)
+            .select_related("stream").order_by("name")
+            if school else SchoolClass.objects.none()
+        )
+        context["streams"] = (
+            Stream.objects.filter(school=school).order_by("name")
+            if school else Stream.objects.none()
+        )
 
     elif tab == "export":
         context["exams"] = (

@@ -852,14 +852,25 @@ def edit_teacher(request, id):
         if form.is_valid():
             teacher = form.save()
 
-            class_id = request.POST.get("class")
+            class_id = (request.POST.get("class") or "").strip()
 
-            teacher_class = SchoolClass.objects.filter(
-                id=class_id,
-                school=school
-            ).first()
+            teacher_class = None
+            if class_id.isdigit():
+                teacher_class = SchoolClass.objects.filter(
+                    id=class_id,
+                    school=school
+                ).first()
 
-            teacher.assigned_class = teacher_class
+            # The class relation lives on SchoolClass.teacher, so persist it
+            # there (Teacher has no assigned_class column) and clear any
+            # previous class this teacher led so switching works.
+            SchoolClass.objects.filter(teacher=teacher).exclude(
+                pk=teacher_class.pk if teacher_class else None
+            ).update(teacher=None)
+            if teacher_class is not None:
+                SchoolClass.objects.filter(pk=teacher_class.pk).update(
+                    teacher=teacher
+                )
             teacher.save()
 
             return redirect("teacher_list")
@@ -1122,7 +1133,7 @@ def teacher_list(request):
     })
 
 @login_required
-def add_teacher(request):
+def add_teacher(request, school_id=None):
 
     form = TeacherForm(request.POST or None)
 
@@ -1141,6 +1152,14 @@ def add_teacher(request):
                     sa = SchoolAdmin.objects.filter(user=request.user).first()
                     if sa:
                         school = sa.school
+                if school is None and (
+                        str(getattr(request.user, "role", "")).lower() == "ceo"
+                        or request.user.is_superuser):
+                    # Control Tower admins pick the school explicitly
+                    # (the school selector is hidden for school admins).
+                    school = School.objects.filter(
+                        id=(request.POST.get("school") or school_id or 0)
+                    ).first()
                 if not school:
                     form.add_error(None, "School not found for this user. Contact support.")
                     raise ValueError("no-school")
@@ -1204,12 +1223,19 @@ def add_teacher(request):
                 form.add_error(None, f"Could not save teacher: {e}")
 
         if not form.errors:
-            return redirect("teacher_list")
+            return redirect("/teachers-and-staff/?tab=teachers")
 
     elif request.method == "POST":
         messages.error(request, "Please fix the highlighted errors below.")
 
-    return render(request, "results/add_teacher.html", {"form": form})
+    is_ceo = (str(getattr(request.user, "role", "")).lower() == "ceo"
+              or request.user.is_superuser)
+    if is_ceo and school_id and not request.POST:
+        form.fields["school"].initial = school_id
+    return render(request, "results/add_teacher.html", {
+        "form": form,
+        "is_ceo": is_ceo,
+    })
 
 @login_required
 def edit_teacher(request, id):
@@ -1230,6 +1256,13 @@ def edit_teacher(request, id):
 
     teacher = get_object_or_404(Teacher, pk=id, school=school)
 
+    # Capture the tenant school BEFORE binding the form: form.is_valid() runs
+    # _post_clean(), which assigns cleaned_data['school'] (None when the POST
+    # carries no school field, as with school admins) onto the same instance
+    # in place. Capturing afterwards would read that nulled value and the
+    # save below would wipe the teacher's school.
+    keep_school_id = teacher.school_id
+
     form = TeacherForm(request.POST or None, instance=teacher)
 
     classes = SchoolClass.objects.filter(school=school)
@@ -1237,16 +1270,34 @@ def edit_teacher(request, id):
 
     if request.method == "POST":
         if form.is_valid():
-            teacher = form.save()
+            # Keep the tenant school: TeacherForm posts no school value for
+            # school admins, and a bound ModelForm would blank it on save.
+            teacher.school_id = keep_school_id
 
-            class_id = request.POST.get("class")
+            teacher = form.save(commit=False)
+            teacher.school_id = keep_school_id
+            teacher.save()
+            form.save_m2m()
 
-            teacher_class = SchoolClass.objects.filter(
-                id=class_id,
-                school=school
-            ).first()
+            class_id = (request.POST.get("class") or "").strip()
 
-            teacher.assigned_class = teacher_class
+            teacher_class = None
+            if class_id.isdigit():
+                teacher_class = SchoolClass.objects.filter(
+                    id=class_id,
+                    school=school
+                ).first()
+
+            # The class relation lives on SchoolClass.teacher, so persist it
+            # there (Teacher has no assigned_class column) and clear any
+            # previous class this teacher led so switching works.
+            SchoolClass.objects.filter(teacher=teacher).exclude(
+                pk=teacher_class.pk if teacher_class else None
+            ).update(teacher=None)
+            if teacher_class is not None:
+                SchoolClass.objects.filter(pk=teacher_class.pk).update(
+                    teacher=teacher
+                )
             teacher.save()
 
             # ✅ Audit Log
@@ -1255,12 +1306,12 @@ def edit_teacher(request, id):
                 school=school,
                 action="Edited teacher",
                 action_type="edit",
-                action_details=f"Edited Teacher: {teacher.name}",
+                action_details=f"Edited Teacher: {teacher.full_name}",
                 model_name="Teacher",
                 object_id=str(teacher.id),
             )
 
-            return redirect("teacher_list")
+            return redirect("/teachers-and-staff/?tab=teachers")
 
     return render(request, "results/edit_teacher.html", {
         "form": form,
@@ -1271,7 +1322,15 @@ def edit_teacher(request, id):
 
 @login_required
 def delete_teacher(request, teacher_id):
-    teacher = get_object_or_404(Teacher, pk=teacher_id)
+    user = request.user
+    school = getattr(user, "school", None)
+    if school is None and hasattr(user, "schooladmin") and user.schooladmin:
+        school = user.schooladmin.school
+
+    if str(getattr(user, "role", "")).lower() == "ceo" or user.is_superuser:
+        teacher = get_object_or_404(Teacher, pk=teacher_id)
+    else:
+        teacher = get_object_or_404(Teacher, pk=teacher_id, school=school)
     if request.method == "POST":
         # ✅ Audit Log (before delete so we still have the data)
         AuditLog.objects.create(
@@ -1279,12 +1338,12 @@ def delete_teacher(request, teacher_id):
             school=teacher.school,
             action="Deleted teacher",
             action_type="delete",
-            action_details=f"Deleted Teacher: {teacher.name}",
+            action_details=f"Deleted Teacher: {teacher.full_name}",
             model_name="Teacher",
             object_id=str(teacher.id),
         )
         teacher.delete()
-        return redirect("teacher_list")
+        return redirect("/teachers-and-staff/?tab=teachers")
     return render(request, "results/delete_teacher.html", {"teacher": teacher})
 
 # ---------------- EXAMS LIST ----------------
@@ -3361,9 +3420,13 @@ def upload_marks(request):
                 return redirect("upload_marks")
             file_bytes = base64.b64decode(stored["file_bytes"])
             exam_id = stored["exam_id"]
+            class_id = stored.get("class_id", "")
+            stream_id = stored.get("stream_id", "")
         else:
             file = request.FILES.get("marks_file")
             exam_id = request.POST.get("exam_id", "").strip()
+            class_id = request.POST.get("class_id", "").strip()
+            stream_id = request.POST.get("stream_id", "").strip()
 
             if not file:
                 messages.error(request, "No file selected.")
@@ -3374,6 +3437,29 @@ def upload_marks(request):
                 return redirect("upload_marks")
 
             file_bytes = file.read()
+
+        # Optional class scope: when provided, student-name matching is
+        # restricted to this class (tenant-safe), so identical names in
+        # different classes can never collide.
+        scope_class = None
+        if class_id:
+            scope_class = SchoolClass.objects.filter(
+                pk=class_id, school=school
+            ).first()
+            if scope_class is None:
+                messages.error(request, "Selected class is invalid.")
+                return redirect("upload_marks")
+
+        # Optional stream scope: used when a stream is picked without a
+        # specific class — matching is restricted to all classes in it.
+        scope_stream = None
+        if stream_id and scope_class is None:
+            scope_stream = Stream.objects.filter(
+                pk=stream_id, school=school
+            ).first()
+            if scope_stream is None:
+                messages.error(request, "Selected stream is invalid.")
+                return redirect("upload_marks")
 
         # =====================================================
         # RESOLVE EXAM
@@ -3393,6 +3479,8 @@ def upload_marks(request):
                 request.session["pending_upload"] = {
                     "file_bytes": base64.b64encode(file_bytes).decode("utf-8"),
                     "exam_id": exam_id,
+                    "class_id": class_id,
+                    "stream_id": stream_id,
                 }
                 return render(request, "results/upload_marks_confirm.html", {
                     "exam": exam,
@@ -3462,12 +3550,18 @@ def upload_marks(request):
                     .strip()
                 )
 
-                student = Student.objects.filter(
+                student_qs = Student.objects.filter(school=school)
+                if scope_class is not None:
+                    student_qs = student_qs.filter(student_class=scope_class)
+                elif scope_stream is not None:
+                    student_qs = student_qs.filter(
+                        student_class__stream=scope_stream)
+                student = student_qs.filter(
                     name__iexact=normalized_name
                 ).first()
 
                 if not student:
-                    student = Student.objects.filter(
+                    student = student_qs.filter(
                         name__icontains=normalized_name
                     ).first()
 
@@ -3497,7 +3591,7 @@ def upload_marks(request):
                     normalized_subject = str(subj_name).strip()
 
                     subject = Subject.objects.filter(
-                        name__iexact=normalized_subject
+                        name__iexact=normalized_subject, school=school
                     ).first()
 
                     if not subject:
@@ -3602,6 +3696,37 @@ def upload_marks(request):
                         saved_count += 1
                     else:
                         updated_count += 1
+                        # Approval safety net: the post_save signal only
+                        # fires on CREATE, so an overwritten mark would
+                        # otherwise bypass the approval queue.
+                        #   - no approval row      -> create one (pending)
+                        #   - mark value changed   -> reset to pending so
+    #                             the new value is re-reviewed
+                        #   - mark value unchanged -> keep the decision
+                        try:
+                            mark_changed = (
+                                existing is not None
+                                and float(existing.marks or 0)
+                                != float(result.marks or 0)
+                            )
+                        except Exception:
+                            mark_changed = False
+                        approval_row = ResultApproval.objects.filter(
+                            result=result
+                        ).first()
+                        if approval_row is None:
+                            ResultApproval.objects.create(
+                                result=result,
+                                submitted_by=request.user,
+                                status="pending",
+                            )
+                        elif mark_changed and approval_row.status != "pending":
+                            approval_row.status = "pending"
+                            approval_row.approved_by = None
+                            approval_row.checked_by = None
+                            approval_row.approved_at = None
+                            approval_row.remarks = ""
+                            approval_row.save()
 
                     # =============================================
                     # PERFORMANCE
@@ -3706,6 +3831,14 @@ def upload_marks(request):
     # GET REQUEST
     # =========================================================
     subjects = Subject.objects.values_list("name", flat=True)
+    classes = (
+        SchoolClass.objects.filter(school=school).select_related("stream").order_by("name")
+        if school else SchoolClass.objects.none()
+    )
+    streams = (
+        Stream.objects.filter(school=school).order_by("name")
+        if school else Stream.objects.none()
+    )
 
     return render(
         request,
@@ -3713,6 +3846,8 @@ def upload_marks(request):
         {
             "subjects": subjects,
             "active_exams": active_exams,
+            "classes": classes,
+            "streams": streams,
         }
     )
 
@@ -3878,7 +4013,7 @@ def update_teacher_permissions(request, teacher_id):
         # Example: toggle is_staff or assign roles
         teacher.user.is_staff = request.POST.get("is_staff") == "on"
         teacher.user.save()
-        messages.success(request, f"Permissions updated for {teacher.name}.")
+        messages.success(request, f"Permissions updated for {teacher.full_name}.")
         return redirect("teacher_list")
 
     return render(request, "results/update_teacher_permissions.html", {"teacher": teacher})

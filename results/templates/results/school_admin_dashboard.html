@@ -1117,6 +1117,328 @@ body.dark-mode .report-exam-row select { background: #1e293b; color: #f1f5f9; bo
     opacity: .45;
     pointer-events: none;
 }
+
+/* ============================================================
+   Analytics section styling (avatars, badges, cards, lists)
+   These classes were added by the analytics redesign but had no
+   stylesheet, so initials badges rendered inline before the name
+   ("MIMike Ochieng") and cards/lists appeared unstyled.
+   ============================================================ */
+
+/* Name cell: circular initials badge + name with a gap */
+.ana-who {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+}
+.ana-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+.ana-avatar {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #2575fc, #6a11cb);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    user-select: none;
+}
+.ana-user-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* Matrix / permission badges */
+.ana-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+.ana-badge.green { background: #dcfce7; color: #166534; }
+.ana-badge.red { background: #fee2e2; color: #991b1b; }
+
+/* Chips (assigned classes/subjects in workload table) */
+.ana-chip {
+    display: inline-block;
+    padding: 2px 8px;
+    margin: 1px 2px 1px 0;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #3730a3;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+.ana-none { color: #94a3b8; font-size: 12.5px; }
+
+/* Rank cell medals (added by analytics_ui.js) */
+.ana-rank { white-space: nowrap; }
+.ana-rank .med { margin-right: 4px; }
+
+/* Stat tiles */
+.ana-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+}
+.ana-stat {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px 14px;
+}
+.ana-stat-ic {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    font-size: 17px;
+    flex: 0 0 auto;
+}
+.ana-stat-ic.ok { background: #dcfce7; }
+.ana-stat-ic.warn { background: #fef3c7; }
+.ana-stat-ic.bad { background: #fee2e2; }
+.ana-stat-ic.rate { background: #e0f2fe; }
+.ana-stat-body p { margin: 0; font-size: 12px; color: #64748b; }
+.ana-stat-body strong { font-size: 16px; color: #0f172a; }
+
+/* Card titles in the analytics section */
+.ana-card-title,
+.ana-card-title-lg {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0 0 12px;
+}
+.ana-card-title-lg { font-size: 17px; }
+.ana-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.ana-ic { font-size: 17px; }
+.ana-sub { font-size: 12px; font-weight: 600; color: #64748b; }
+
+/* Horizontal scroll wrapper for wide tables */
+.ana-scroll { overflow-x: auto; }
+.ana-table { width: 100%; border-collapse: collapse; }
+.ana-table td, .ana-table th { white-space: normal; }
+
+/* Performance level distribution stack */
+.ana-stack {
+    display: flex;
+    width: 100%;
+    height: 26px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #f1f5f9;
+}
+.ana-seg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+}
+.ana-seg.lvl1 { background: #22c55e; }
+.ana-seg.lvl2 { background: #84cc16; }
+.ana-seg.lvl3 { background: #eab308; }
+.ana-seg.lvl4 { background: #f97316; }
+.ana-seg.lvl5 { background: #ef4444; }
+.ana-seg.lvl6 { background: #7c3aed; }
+.ana-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 10px;
+    font-size: 12.5px;
+    color: #475569;
+}
+.ana-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.ana-legend b { color: #0f172a; }
+.ana-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+.ana-dot.lvl1 { background: #22c55e; }
+.ana-dot.lvl2 { background: #84cc16; }
+.ana-dot.lvl3 { background: #eab308; }
+.ana-dot.lvl4 { background: #f97316; }
+.ana-dot.lvl5 { background: #ef4444; }
+.ana-dot.lvl6 { background: #7c3aed; }
+
+/* Attendance range buttons */
+.ana-range { display: inline-flex; gap: 4px; }
+.ana-range-btn {
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #475569;
+    border-radius: 7px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.ana-range-btn:hover { border-color: #2575fc; color: #2575fc; }
+.ana-range-btn.active {
+    background: #2575fc;
+    border-color: #2575fc;
+    color: #fff;
+}
+
+/* Rank lists (top / weakest students) */
+.ana-rank-list { display: grid; gap: 6px; align-content: start; min-height: 120px; }
+.ana-rank-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border: 1px solid #eef2f8;
+    border-radius: 10px;
+    background: #fbfcfe;
+}
+.ana-rank-list.warn .ana-rank-row { background: #fef7f7; border-color: #fdeaea; }
+.ana-rank-pos {
+    min-width: 34px;
+    font-weight: 800;
+    font-size: 12px;
+    color: #334155;
+    text-align: center;
+}
+.ana-rank-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+    font-size: 12.5px;
+    color: #1e293b;
+}
+.ana-rank-bar {
+    width: 110px;
+    height: 6px;
+    border-radius: 999px;
+    background: #eef2f8;
+    overflow: hidden;
+    flex: none;
+}
+.ana-rank-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #16a34a, #22c55e);
+}
+.ana-rank-list.warn .ana-rank-bar i { background: linear-gradient(90deg, #f97316, #ef4444); }
+.ana-rank-score {
+    min-width: 42px;
+    text-align: right;
+    font-weight: 800;
+    font-size: 12px;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+}
+.ana-rank-list .med { margin-right: 3px; }
+
+/* Workload mini bars (filled by analytics_ui.js) */
+.ana-mini {
+    display: block;
+    height: 6px;
+    border-radius: 999px;
+    background: #eef2f8;
+    overflow: hidden;
+    margin-top: 4px;
+    min-width: 80px;
+}
+.ana-mini i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #2575fc, #6a11cb);
+}
+
+/* Recent activity enrichment (filled by analytics_ui.js) */
+.ana-act-ic {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    margin-right: 8px;
+    font-size: 13px;
+    flex: 0 0 auto;
+}
+.ana-details {
+    display: inline-block;
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+.ana-time {
+    display: inline-block;
+    color: #64748b;
+    font-size: 12.5px;
+}
+.ana-dash { color: #cbd5e1; }
+
+/* Empty state shared with partials */
+.ana-empty {
+    text-align: center;
+    padding: 26px 12px;
+    color: #94a3b8;
+}
+.ana-empty .ic { font-size: 26px; margin-bottom: 6px; }
+.ana-empty p { margin: 0; font-weight: 600; color: #64748b; }
+.ana-empty small { font-size: 12px; }
+
+/* Column select-all labels (permissions table) */
+.ana-col-all {
+    display: inline-flex;
+    margin-right: 6px;
+    vertical-align: middle;
+}
+
+body.dark-mode .ana-stat { background: #1e293b; border-color: #334155; }
+body.dark-mode .ana-stat-body strong { color: #f1f5f9; }
+body.dark-mode .ana-card-title,
+body.dark-mode .ana-card-title-lg { color: #f1f5f9; }
+body.dark-mode .ana-chip { background: #312e81; color: #c7d2fe; }
+body.dark-mode .ana-range-btn { background: #1e293b; border-color: #475569; color: #cbd5e1; }
+body.dark-mode .ana-stack { background: #334155; }
+body.dark-mode .ana-legend { color: #94a3b8; }
+body.dark-mode .ana-legend b { color: #f1f5f9; }
 </style>
 
 <script>
@@ -1284,120 +1606,118 @@ function openAcademicReportExport() {
 
         <!-- Charts -->
         <div class="charts">
-            <div class="chart-card">
-                <h4>📘 Subject Performance</h4><canvas id="subjectChart"></canvas>
+            <div class="chart-card loading">
+                <h4 class="ana-card-title"><span class="ana-ic">📘</span> Subject Performance</h4><canvas id="subjectChart"></canvas>
+            </div>
+            <div class="chart-card loading">
+                <h4 class="ana-card-title"><span class="ana-ic">📈</span> Performance Trend</h4><canvas id="trendChart"></canvas>
             </div>
             <div class="chart-card">
-                <h4>📈 Performance Trend</h4><canvas id="trendChart"></canvas>
-            </div>
-            <div class="chart-card">
-                <h4>📊 Performance Level Distribution</h4>
-                <table class="table table-striped table-bordered">
-                    <thead class="table-dark">
-                        <tr>
-                            <th>Performance Level</th>
-                            <th>Count of Students</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for level, count in pl_counts_items %}
-                        <tr>
-                            <td>{{ level }}</td>
-                            <td>{{ count }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                <h4 class="ana-card-title"><span class="ana-ic">📊</span> Performance Level Distribution</h4>
+                <div class="ana-stack">
+                    {% for level, count in pl_counts_items %}
+                    {% widthratio count total_students 100 as pct %}
+                    {% if count %}
+                    <div class="ana-seg lvl{{ forloop.counter }}" style="width: {{ pct }}%"
+                         title="{{ level }}: {{ count }} students ({{ pct }}%)">
+                        <span>{{ count }} · {{ pct }}%</span>
+                    </div>
+                    {% endif %}
+                    {% empty %}
+                    {% include "results/partials/empty_state.html" with title="No performance data yet" subtitle="Publish exam results to see the distribution." %}
+                    {% endfor %}
+                </div>
+                <div class="ana-legend">
+                    {% for level, count in pl_counts_items %}
+                    <span><i class="ana-dot lvl{{ forloop.counter }}"></i>{{ level }} <b>{{ count }}</b></span>
+                    {% endfor %}
+                </div>
             </div>
 
             <div class="chart-card">
-                <h4>🏆 Top 10 Students</h4><canvas id="topStudentsChart"></canvas>
+                <h4 class="ana-card-title"><span class="ana-ic">🏅</span> Top 10 Students</h4>
+                <div class="ana-rank-list" id="topStudentsList"></div>
             </div>
             <div class="chart-card">
-                <h4>⚠️ Weakest 10 Students</h4><canvas id="weakStudentsChart"></canvas>
+                <h4 class="ana-card-title"><span class="ana-ic">⚠️</span> Weakest 10 Students</h4>
+                <div class="ana-rank-list warn" id="weakStudentsList"></div>
+            </div>
+            <div class="chart-card loading">
+                <h4 class="ana-card-title"><span class="ana-ic">💰</span> Fees Collection Overview</h4><canvas id="feesChart"></canvas>
+            </div>
+            <div class="chart-card loading">
+                <div class="ana-card-head">
+                    <h4 class="ana-card-title"><span class="ana-ic">📅</span> Attendance Analytics
+                        <span class="ana-sub">{{ attendance_period_label|default:"trend" }}</span>
+                    </h4>
+                    <div class="ana-range" role="group" aria-label="Attendance range">
+                        <button type="button" class="ana-range-btn" data-range="7">7d</button>
+                        <button type="button" class="ana-range-btn active" data-range="30">30d</button>
+                        <button type="button" class="ana-range-btn" data-range="90">90d</button>
+                    </div>
+                </div>
+                <canvas id="attendanceChart"></canvas>
             </div>
             <div class="chart-card">
-                <h4>💰 Fees Collection Overview</h4><canvas id="feesChart"></canvas>
-            </div>
-            <div class="chart-card">
-                <h4>📅 Attendance Analytics
-                    <span style="font-size:11px;color:#64748b;font-weight:400;">
-                        {{ attendance_period_label|default:"trend" }}
-                    </span>
-                </h4><canvas id="attendanceChart"></canvas>
-            </div>
-            <div class="chart-card">
-                <h4>👩‍🏫 Teacher Workload</h4>
-<table class="table table-bordered table-hover">
-    <thead class="table-light">
+                <h4 class="ana-card-title"><span class="ana-ic">👩‍🏫</span> Teacher Workload</h4>
+                <div class="ana-scroll">
+                <table class="table ana-table ana-workload">
+    <thead>
         <tr>
             <th>Teacher</th>
             <th>Classes</th>
             <th>Subjects</th>
         </tr>
     </thead>
-    <tbody>
+    <tbody id="workloadBody">
         {% for teacher in teachers %}
-        <tr>
-            <td>{{ teacher.full_name }}</td>
+        <tr data-classes="{% with n=teacher.classes.all|length %}{{ n }}{% endwith %}"
+            data-subjects="{% with n=teacher.subjects.all|length %}{{ n }}{% endwith %}">
+            <td class="ana-who"><span class="ana-avatar" aria-hidden="true">{{ teacher.full_name|slice:":2"|upper }}</span><span class="ana-name">{{ teacher.full_name|default:"—" }}</span></td>
             <td>
-                {% for c in teacher.classes.all %}
-                    {{ c.name }}{% if not forloop.last %}, {% endif %}
-                {% empty %}
-                    None
-                {% endfor %}
+                {% for c in teacher.classes.all %}<span class="ana-chip">{{ c.name }}</span>
+                {% empty %}<span class="ana-none">Not assigned</span>{% endfor %}
+                <span class="ana-mini"></span>
             </td>
             <td>
-                {% for s in teacher.subjects.all %}
-                    {{ s.name }}{% if not forloop.last %}, {% endif %}
-                {% empty %}
-                    None
-                {% endfor %}
+                {% for s in teacher.subjects.all %}<span class="ana-chip alt">{{ s.name }}</span>
+                {% empty %}<span class="ana-none">Not assigned</span>{% endfor %}
+                <span class="ana-mini"></span>
             </td>
         </tr>
         {% empty %}
-        <tr>
-            <td colspan="3">No teacher workload data available</td>
-        </tr>
+        <tr><td colspan="3">{% include "results/partials/empty_state.html" with title="No teacher workload data" subtitle="Add teachers and assign classes or subjects to see loads here." %}</td></tr>
         {% endfor %}
     </tbody>
 </table>
-
+                </div>
             </div>
 
             <!-- Attendance Summary Card -->
-            <div class="chart-card mt-4">
-                <h4 style="color:#185a9d;">📋 Attendance Summary</h4>
-                <table class="table table-hover table-bordered align-middle text-center">
-                    <thead class="table-dark">
-                        <tr>
-                            <th>Metric</th>
-                            <th>Count</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td>Total Students</td>
-                            <td>{{ total_students }}</td>
-                        </tr>
-                        <tr>
-                            <td>Present Today</td>
-                            <td style="color:#16a34a;font-weight:700;">{{ present_today }}</td>
-                        </tr>
-                        <tr>
-                            <td>Absent Today</td>
-                            <td style="color:#dc2626;font-weight:700;">{{ absent_today }}</td>
-                        </tr>
-                        <tr>
-                            <td>Late Today</td>
-                            <td style="color:#d97706;font-weight:700;">{{ late_today|default:0 }}</td>
-                        </tr>
-                        <tr>
-                            <td>Today's Rate</td>
-                            <td style="font-weight:700;">{{ today_rate|default:0 }}%</td>
-                        </tr>
-                    </tbody>
-                </table>
+            <div class="chart-card">
+                <h4 class="ana-card-title"><span class="ana-ic">📋</span> Attendance Summary</h4>
+                <div class="ana-stats">
+                    <div class="ana-stat">
+                        <span class="ana-stat-ic neutral">👥</span>
+                        <div class="ana-stat-body"><p>Total Students</p><strong>{{ total_students }}</strong></div>
+                    </div>
+                    <div class="ana-stat">
+                        <span class="ana-stat-ic ok">✅</span>
+                        <div class="ana-stat-body"><p>Present Today</p><strong>{{ present_today }}</strong></div>
+                    </div>
+                    <div class="ana-stat">
+                        <span class="ana-stat-ic no">🚫</span>
+                        <div class="ana-stat-body"><p>Absent Today</p><strong>{{ absent_today }}</strong></div>
+                    </div>
+                    <div class="ana-stat">
+                        <span class="ana-stat-ic warn">🕐</span>
+                        <div class="ana-stat-body"><p>Late Today</p><strong>{{ late_today|default:0 }}</strong></div>
+                    </div>
+                    <div class="ana-stat wide">
+                        <span class="ana-stat-ic rate">📈</span>
+                        <div class="ana-stat-body"><p>Today's Rate</p><strong>{{ today_rate|default:0 }}%</strong></div>
+                    </div>
+                </div>
             </div>
 
         </div>
@@ -1405,8 +1725,9 @@ function openAcademicReportExport() {
 
         <!-- Student Matrix -->
         <div class="table-card">
-            <h3>👨‍🎓 Student Matrix</h3>
-            <table>
+            <h3 class="ana-card-title-lg"><span class="ana-ic">👨‍🎓</span> Student Matrix</h3>
+            <div class="ana-scroll">
+            <table class="table ana-table ana-matrix">
                 <thead>
                     <tr>
                         <th>Name</th>
@@ -1419,33 +1740,38 @@ function openAcademicReportExport() {
                 <tbody>
                     {% for s in students %}
                     <tr>
-                        <td>{{ s.name }}</td>
-                        <td>{{ s.student_id }}</td>
-                        <td>{{ s.student_class.name }}</td>
+                        <td class="ana-who"><span class="ana-avatar" aria-hidden="true">{{ s.name|slice:":2"|upper }}</span><span class="ana-name">{{ s.name|default:"—" }}</span></td>
+                        <td>{{ s.student_id|default:"—" }}</td>
+                        <td>{{ s.student_class.name|default:"—" }}</td>
                         <td>
                             {% if s.fee_set.exists %}
-                            {{ s.fee_set.last.amount }} ({{ s.fee_set.last.paid|yesno:"Paid,Pending" }})
+                                {% if s.fee_set.last.paid %}<span class="ana-badge green">Paid</span>
+                                {% else %}<span class="ana-badge red">Unpaid</span>{% endif %}
                             {% else %}
-                            No record
+                                <span class="ana-dash">—</span>
                             {% endif %}
                         </td>
-                        <td>{{ s.rank|default:"-" }}</td>
+                        <td class="ana-rank" data-rank="{{ s.rank|default:'' }}">{{ s.rank|default:"—" }}</td>
                     </tr>
+                    {% empty %}
+                    <tr><td colspan="5">{% include "results/partials/empty_state.html" with title="No students in this school" subtitle="Register students to populate the matrix." %}</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
+            </div>
         </div>
 
 
         <!-- Weekly Attendance Overview -->
 <div class="table-card mt-4">
-    <h3>📅 Weekly Attendance Overview</h3>
-    <table class="table table-bordered text-center">
-        <thead class="table-dark">
+    <h3 class="ana-card-title-lg"><span class="ana-ic">📅</span> Weekly Attendance Overview</h3>
+    <div class="ana-scroll">
+    <table class="table table-bordered text-center ana-weekly">
+        <thead>
             <tr>
                 <th>Student</th>
                 {% for day in week_days_display %}
-                    <th>{{ day|date:"D d M" }}</th>
+                    <th class="{% if day|date:'N' > '5' %}ana-weekend{% endif %}">{{ day|date:"D d M" }}</th>
                 {% endfor %}
             </tr>
         </thead>
@@ -1453,20 +1779,20 @@ function openAcademicReportExport() {
         <tbody>
             {% for student in students %}
                 <tr>
-                    <td>{{ student.name }}</td>
+                    <td class="ana-who">{{ student.name|default:"—" }}</td>
 
                     {% for day in week_days_display %}
 
                         {% with student_data=attendance_lookup|get_item:student.id %}
                             {% with status=student_data|get_item:day %}
 
-                                <td>
+                                <td class="{% if day|date:'N' > '5' %}ana-weekend {% endif %}{% if status == 'Present' %}ana-cell-ok{% elif status == 'Absent' %}ana-cell-no{% else %}ana-cell-na{% endif %}">
                                     {% if status == "Present" %}
-                                        ✔
+                                        ✓
                                     {% elif status == "Absent" %}
-                                        ✘
+                                        ✗
                                     {% else %}
-                                        -
+                                        —
                                     {% endif %}
                                 </td>
 
@@ -1475,9 +1801,12 @@ function openAcademicReportExport() {
 
                     {% endfor %}
                 </tr>
+            {% empty %}
+            <tr><td colspan="6">{% include "results/partials/empty_state.html" with title="No attendance recorded this week" subtitle="Mark attendance to fill this grid." %}</td></tr>
             {% endfor %}
         </tbody>
     </table>
+    </div>
 </div>
 {% endif %}
 
@@ -1745,46 +2074,40 @@ if (examLabels.length && examScores.length) {
 }
 
 // =========================
-// TOP STUDENTS
+// TOP / WEAK STUDENTS — rank lists (server data, no canvas)
 // =========================
 const topLabels = safeParse('{{ top_labels_json|default:"[]"|escapejs }}', []);
 const topScores = safeParse('{{ top_scores_json|default:"[]"|escapejs }}', []);
-
-if (topLabels.length && topScores.length) {
-    new Chart(document.getElementById('topStudentsChart'), {
-        type: 'bar',
-        data: {
-            labels: topLabels,
-            datasets: [{
-                label: 'Top Students',
-                data: topScores,
-                backgroundColor: '#22c55e'
-            }]
-        }
-    });
-}
-
-// =========================
-// WEAK STUDENTS
-// =========================
 const weakLabels = safeParse('{{ weak_labels_json|default:"[]"|escapejs }}', []);
 const weakScores = safeParse('{{ weak_scores_json|default:"[]"|escapejs }}', []);
 
-if (weakLabels.length && weakScores.length) {
-    new Chart(document.getElementById('weakStudentsChart'), {
-        type: 'bar',
-        data: {
-            labels: weakLabels,
-            datasets: [{
-                label: 'Weak Students',
-                data: weakScores,
-                backgroundColor: '#ef4444'
-            }]
-        }
-    });
+function renderRankList(listEl, names, scores, warn) {
+    if (!listEl) return;
+    if (!names.length || !scores.length) return; // analytics_ui.js shows the empty state
+    const maxScore = Math.max.apply(null, scores.concat([1]));
+    const medals = ['\u{1F947}', '\u{1F948}', '\u{1F949}'];
+    listEl.innerHTML = names.map(function (name, i) {
+        const score = Number(scores[i] || 0);
+        const pct = Math.max(6, Math.round((score / maxScore) * 100));
+        const rank = i + 1;
+        const medal = (!warn && rank <= 3)
+            ? '<span class="med">' + medals[rank - 1] + '</span>' : '';
+        const ini = String(name).trim().split(/\s+/).slice(0, 2)
+            .map(function (p) { return (p[0] || '').toUpperCase(); }).join('');
+        const safeName = String(name).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+        return '<div class="ana-rank-row">' +
+            '<span class="ana-rank-pos">' + medal + rank + '</span>' +
+            '<span class="ana-avatar">' + ini + '</span>' +
+            '<span class="ana-rank-name" title="' + safeName + '">' + safeName + '</span>' +
+            '<span class="ana-rank-bar"><i style="width:' + pct + '%"></i></span>' +
+            '<span class="ana-rank-score">' + score.toFixed(1) + '</span>' +
+            '</div>';
+    }).join('');
 }
 
-// =========================
+renderRankList(document.getElementById('topStudentsList'), topLabels, topScores, false);
+renderRankList(document.getElementById('weakStudentsList'), weakLabels, weakScores, true);
+
 // FEES
 // =========================
 const feeLabels = safeParse('{{ fee_labels_json|default:"[]"|escapejs }}', []);
@@ -2307,4 +2630,8 @@ document.addEventListener('click', function (e) {
     }
 })();
 </script>
+
+<!-- Analytics presentation helpers: avatars, workload bars, medals,
+     reltime, empty states. Presentation only. -->
+<script src="{% static 'results/analytics_ui.js' %}" defer></script>
  {% endblock %}    

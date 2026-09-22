@@ -272,7 +272,7 @@ class Part4AttendanceTests(TestCase):
         self.assertEqual(Attendance.objects.filter(date=date.today()).count(), 0)
 
     def test_admin_overview(self):
-        Attendance.objects.create(student=self.students[0], status="Present")
+        Attendance.objects.create(student=self.students[0], status="Present", date=date.today())
         admin = make_admin(self.school, username="admin4", password="pass12345")
         c = Client(); c.force_login(admin)
         r = c.get(reverse("admin_attendance_overview"))

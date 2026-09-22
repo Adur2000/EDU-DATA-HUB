@@ -1,209 +1,233 @@
 <style>
-    body {
-        background: linear-gradient(135deg, #ff6a00, #ee0979);
-        min-height: 100vh;
-        display: flex;
-        flex-direction: column;
-        font-family: 'Segoe UI', sans-serif;
-    }
-
-    .navbar {
-        background: linear-gradient(135deg, #6a11cb, #2575fc);
-        color: #fff;
-        padding: 1rem;
-        text-align: center;
-        font-weight: bold;
-        position: fixed;
-        top: 0; left: 0;
-        width: 100%;
-        z-index: 1000;
-    }
-    .navbar a { color: #fff; margin: 0 1rem; text-decoration: none; }
-    .navbar a:hover { text-decoration: underline; }
-
-    .upload-wrapper {
-        flex: 1;
-        display: flex;
-        align-items: flex-start;
-        justify-content: center;
-        padding-top: 6rem;
-        padding-bottom: 2rem;
-    }
-
+    /* Compact upload card — sized to sit inside the Academic Hub tab
+       instead of taking over the whole viewport. */
     .upload-card {
-        background: rgba(255,255,255,0.08);
-        backdrop-filter: blur(12px);
-        border-radius: 16px;
-        border: 1px solid rgba(255,255,255,0.2);
-        box-shadow: 0 8px 25px rgba(0,0,0,0.3);
-        padding: 2rem;
-        color: #fff;
-        max-width: 900px;
-        width: 100%;
-    }
-
-    h2 {
-        font-weight: bold;
-        margin-bottom: 1.5rem;
-        color: #ffdd00;
-        font-size: 22pt;
-        text-align: center;
-    }
-
-    /* ── Exam selector section ── */
-    .exam-selector {
-        background: rgba(0,0,0,0.25);
+        background: #fff;
+        border: 1px solid #e2e8f0;
         border-radius: 12px;
-        padding: 1.25rem 1.5rem;
-        margin-bottom: 1.5rem;
-        border: 1px solid rgba(255,255,255,0.15);
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        padding: 18px 20px;
+        max-width: 640px;
+        margin: 0 auto;
+        color: #1e293b;
     }
-    .exam-selector label {
+    .upload-card h2 {
+        font-size: 15pt;
         font-weight: 700;
-        font-size: 11pt;
-        text-transform: uppercase;
-        letter-spacing: .05em;
-        color: #ffdd00;
-        display: block;
-        margin-bottom: .4rem;
+        color: #1e3c72;
+        margin: 0 0 12px;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        gap: 8px;
     }
-    .exam-selector select {
-        width: 100%;
-        padding: .6rem .9rem;
-        border-radius: 8px;
-        background: rgba(255,255,255,0.12);
-        color: #fff;
-        border: 1px solid rgba(255,255,255,0.3);
-        font-size: 11pt;
-        appearance: none;
-        cursor: pointer;
-        margin-bottom: .75rem;
+    .upload-hint {
+        font-size: 12px;
+        color: #64748b;
+        margin: 0 0 14px;
     }
-    .exam-selector select option { background: #2a2a4a; color: #fff; }
-    .exam-selector select:focus { outline: none; border-color: #ffdd00; }
 
-    /* Exam detail pill strip */
+    /* Selector row: class + exam side by side */
+    .pickers {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-bottom: 12px;
+    }
+    .pickers label {
+        display: block;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        color: #475569;
+        margin-bottom: 4px;
+    }
+    .pickers select {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 8px;
+        font-size: 13px;
+        background: #fff;
+        color: #1e293b;
+        box-sizing: border-box;
+    }
+    .pickers select:focus { outline: none; border-color: #2575fc; }
+
+    /* Exam detail pills */
     #exam-detail {
         display: none;
-        gap: .6rem;
+        gap: 6px;
         flex-wrap: wrap;
-        margin-top: .5rem;
+        margin: 0 0 12px;
+        align-items: center;
     }
     .exam-pill {
-        background: rgba(255,255,255,0.15);
-        border-radius: 20px;
-        padding: .3rem .85rem;
-        font-size: 10pt;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        border-radius: 999px;
+        padding: 3px 10px;
+        font-size: 11.5px;
         font-weight: 600;
+        color: #334155;
         white-space: nowrap;
     }
-    .exam-pill span { color: #ffdd00; margin-right: .25rem; }
+    .exam-pill span { color: #64748b; font-weight: 600; margin-right: 3px; }
 
-    /* ── File input ── */
-    .file-row { margin: 1rem 0; }
+    /* File row + actions */
+    .file-row { margin: 0 0 12px; }
+    .file-row > label {
+        display: block;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        color: #475569;
+        margin-bottom: 4px;
+    }
     input[type="file"] {
         display: block;
         width: 100%;
-        padding: .5rem;
+        padding: 6px;
+        border: 1.5px dashed #cbd5e1;
         border-radius: 8px;
-        background: rgba(255,255,255,0.12);
-        color: #fff;
-        cursor: pointer;
-        border: 1px solid rgba(255,255,255,0.2);
+        background: #f8fafc;
+        font-size: 13px;
+        box-sizing: border-box;
     }
     input[type="file"]::file-selector-button {
         background: linear-gradient(135deg, #6a11cb, #2575fc);
         color: #fff;
         border: none;
-        padding: .45rem 1rem;
-        border-radius: 8px;
+        padding: 6px 14px;
+        border-radius: 6px;
         cursor: pointer;
-        transition: background .3s;
-        margin-right: .75rem;
+        font-weight: 600;
+        margin-right: 10px;
     }
-    input[type="file"]::file-selector-button:hover {
-        background: linear-gradient(135deg, #ff6a00, #ee0979);
+    .upload-actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
     }
-
-    /* ── Submit button ── */
     .btn-upload {
-        width: 100%;
-        padding: .75rem;
+        flex: 1;
+        min-width: 180px;
+        padding: 9px 14px;
         border-radius: 8px;
         border: none;
-        font-weight: bold;
+        font-weight: 700;
+        font-size: 13px;
         background: linear-gradient(135deg, #3b82f6, #6366f1);
         color: #fff;
-        transition: background .3s;
         cursor: pointer;
-        font-size: 13pt;
-        margin-top: .5rem;
     }
-    .btn-upload:hover { background: linear-gradient(135deg, #22c55e, #16a34a); }
+    .btn-upload:hover { filter: brightness(1.08); }
+    #template-btn {
+        padding: 9px 14px;
+        background: #ecfdf5;
+        border: 1px solid #10b981;
+        color: #065f46;
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 12.5px;
+        text-decoration: none;
+        white-space: nowrap;
+    }
 
-    /* ── Instructions table ── */
-    .instructions { margin-top: 1.75rem; text-align: left; }
-    .instructions p { margin-bottom: .5rem; font-weight: 600; }
-    table {
+    /* Collapsible format guide */
+    .format-guide { margin-top: 12px; }
+    .format-guide summary {
+        cursor: pointer;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: #2563eb;
+        user-select: none;
+    }
+    .format-guide table {
         width: 100%;
         border-collapse: collapse;
-        margin-top: 12px;
-        font-size: 12pt;
-        background: rgba(255,255,255,0.08);
+        margin-top: 8px;
+        font-size: 11.5px;
     }
-    th, td { border: 1px solid rgba(255,255,255,0.4); padding: 7px 10px; text-align: center; }
-    th { background: rgba(255,255,255,0.18); color: #ffdd00; }
-
-    .hint-text {
-        margin-top: 12px;
-        font-size: 11pt;
-        color: rgba(255,255,255,0.85);
-        line-height: 1.6;
+    .format-guide th, .format-guide td {
+        border: 1px solid #e2e8f0;
+        padding: 5px 8px;
+        text-align: center;
+        color: #334155;
+    }
+    .format-guide th { background: #f1f5f9; font-weight: 700; }
+    .format-guide .hint-text {
+        margin-top: 8px;
+        font-size: 11.5px;
+        color: #64748b;
+        line-height: 1.55;
     }
 
-    /* ── Messages ── */
-    .msg { border-radius: 8px; padding: .65rem 1rem; margin-bottom: .75rem; font-weight: 600; }
-    .msg-error   { background: rgba(220,53,69,.35);  border: 1px solid #dc3545; }
-    .msg-warning { background: rgba(255,193,7,.25);  border: 1px solid #ffc107; color: #fff8d6; }
-    .msg-success { background: rgba(34,197,94,.25);  border: 1px solid #22c55e; }
+    /* Messages */
+    .msg { border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; font-weight: 600; font-size: 13px; }
+    .msg-error   { background: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; }
+    .msg-warning { background: #fef3c7; border: 1px solid #fcd34d; color: #92400e; }
+    .msg-success { background: #dcfce7; border: 1px solid #86efac; color: #166534; }
 
     @media (max-width: 640px) {
-        .upload-wrapper { padding-top: 5rem; }
-        .upload-card { padding: 1.25rem; }
-        h2 { font-size: 16pt; }
+        .pickers { grid-template-columns: 1fr; }
+        .upload-card { padding: 14px; }
     }
 </style>
 
-<div class="navbar">
-    <a href="{% url 'dashboard' %}">Dashboard</a> |
-    <a href="{% url 'add_result' %}">Add Result</a> |
-    <a href="{% url 'export_results_excel' %}">Export Results</a> |
-    <a href="{% url 'login' %}">Logout</a>
-</div>
+<div class="upload-card">
+    <h2>📂 Upload Marks</h2>
+    <p class="upload-hint">
+        Upload the Excel marks sheet — the same flow as the dashboard upload:
+        preview, confirm, then approve from the Results Approval page.
+    </p>
 
-<div class="upload-wrapper">
-    <div class="upload-card">
-        <h2>📂 Upload Marks</h2>
+    <!-- Django messages -->
+    {% for message in messages %}
+        <div class="msg {% if message.tags == 'error' %}msg-error{% elif message.tags == 'warning' %}msg-warning{% else %}msg-success{% endif %}">
+            {{ message }}
+        </div>
+    {% endfor %}
 
-        <!-- Django messages -->
-        {% for message in messages %}
-            <div class="msg {% if message.tags == 'error' %}msg-error{% elif message.tags == 'warning' %}msg-warning{% else %}msg-success{% endif %}">
-                {{ message }}
+    {% if not active_exams %}
+        <div class="msg msg-warning" style="text-align:center;">
+            ⚠️ No active exams found. Create or activate an exam first (Exams tab).
+        </div>
+    {% else %}
+
+    <!-- IMPORTANT: posts to the real upload_marks view, which validates,
+         shows the confirm preview, then saves. The hub view itself does not
+         handle POSTs, so this form must never post back to the hub URL. -->
+    <form method="post" action="{% url 'upload_marks' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+
+        <!-- ── Class + Stream + Exam selectors (side by side) ── -->
+        <div class="pickers">
+            <div>
+                <label for="stream_id">Stream <span style="color:#94a3b8; text-transform:none; font-weight:600;">(optional)</span></label>
+                <select name="stream_id" id="stream_id">
+                    <option value="">— All streams —</option>
+                    {% for st in streams %}
+                        <option value="{{ st.pk }}">{{ st.name }}</option>
+                    {% endfor %}
+                </select>
             </div>
-        {% endfor %}
-
-        {% if not active_exams %}
-            <div class="msg msg-warning" style="text-align:center;">
-                ⚠️ No active exams found. Please ask your administrator to create or activate an exam before uploading marks.
+            <div>
+                <label for="class_id">Class <span style="color:#94a3b8; text-transform:none; font-weight:600;">(optional)</span></label>
+                <select name="class_id" id="class_id" data-stream-options="{% if streams %}1{% endif %}">
+                    <option value="">— All classes —</option>
+                    {% for klass in classes %}
+                        <option value="{{ klass.pk }}" data-stream-id="{{ klass.stream_id|default:'' }}">
+                            {{ klass.name }}{% if klass.stream %} · {{ klass.stream.name }}{% endif %}
+                        </option>
+                    {% endfor %}
+                </select>
             </div>
-        {% else %}
-
-        <form method="post" enctype="multipart/form-data">
-            {% csrf_token %}
-
-            <!-- ── Exam selector ── -->
-            <div class="exam-selector">
-                <label for="exam_id">Select Exam <span style="color:#ee0979">*</span></label>
+            <div>
+                <label for="exam_id">Select Exam <span style="color:#dc2626;">*</span></label>
                 <select name="exam_id" id="exam_id" required>
                     <option value="">— Choose an exam —</option>
                     {% for exam in active_exams %}
@@ -216,107 +240,111 @@
                         </option>
                     {% endfor %}
                 </select>
-
-                <!-- Exam detail pill strip (shown after selection) -->
-                <div id="exam-detail" style="display:none; gap:.6rem; flex-wrap:wrap; margin-top:.5rem; align-items:center;">
-                    <div class="exam-pill"><span>📋 Exam:</span><strong id="d-name">—</strong></div>
-                    <div class="exam-pill"><span>📅 Term:</span><strong id="d-term">—</strong></div>
-                    <div class="exam-pill"><span>🗓 Year:</span><strong id="d-year">—</strong></div>
-                    <div class="exam-pill"><span>🎯 Max Score:</span><strong id="d-max">—</strong></div>
-                    <a id="template-btn"
-                       href="#"
-                       style="display:inline-block; margin-left:auto; padding:.35rem 1rem;
-                              background:linear-gradient(135deg,#22c55e,#16a34a);
-                              color:#fff; border-radius:8px; font-weight:700;
-                              font-size:10pt; text-decoration:none; white-space:nowrap;">
-                        ⬇️ Download Template
-                    </a>
-                </div>
             </div>
-
-            <!-- ── File upload ── -->
-            <div class="file-row">
-                <label style="font-weight:700; color:#ffdd00; font-size:11pt; text-transform:uppercase; letter-spacing:.05em;">
-                    Excel File <span style="color:#ee0979">*</span>
-                </label>
-                <input type="file" name="marks_file" accept=".xlsx,.xls" required>
-            </div>
-
-            <button type="submit" class="btn-upload">⬆️ Upload Marks</button>
-        </form>
-
-        {% endif %}
-
-        <!-- ── Format instructions ── -->
-        <div class="instructions">
-            <p>📄 Required Excel format:</p>
-            <table>
-                <thead>
-                    <tr>
-                        <th>S/No</th>
-                        <th>Name</th>
-                        <th>ENG</th>
-                        <th>KIS</th>
-                        <th>MAT</th>
-                        <th>INTSCI</th>
-                        <th>PRETECH</th>
-                        <th>CRE</th>
-                        <th>SST</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>1</td><td>John Doe</td>
-                        <td>56</td><td>67</td><td>78</td><td>45</td><td>66</td><td>72</td><td>59</td>
-                    </tr>
-                    <tr>
-                        <td>2</td><td>Jane Smith</td>
-                        <td>61</td><td>52</td><td>80</td><td>49</td><td>70</td><td>68</td><td>60</td>
-                    </tr>
-                </tbody>
-            </table>
-            <p class="hint-text">
-                ➤ First row must be headers: <em>S/No, Name, then each subject name</em>.<br>
-                ➤ Subject column names must exactly match those defined in the system (e.g. ENG, KIS, MAT).<br>
-                ➤ Marks must be numeric and must not exceed the exam's maximum score.<br>
-                ➤ If a student/subject entry already exists for the selected exam it will be overwritten and logged.
-            </p>
         </div>
-    </div>
-</div>
 
-<!-- Back button -->
-<div style="margin-top:16px; text-align:center; padding-bottom:2rem;">
-    <a href="{% url 'school_admin_dashboard' %}"
-       style="background:rgba(0,0,0,0.4); color:#fff; padding:8px 18px; text-decoration:none; border-radius:6px; border:1px solid rgba(255,255,255,0.3);">
-       ← Back to Dashboard
-    </a>
+        <!-- Exam detail pill strip (shown after selection) -->
+        <div id="exam-detail">
+            <div class="exam-pill"><span>📋</span><strong id="d-name">—</strong></div>
+            <div class="exam-pill"><span>📅 Term:</span><strong id="d-term">—</strong></div>
+            <div class="exam-pill"><span>🗓 Year:</span><strong id="d-year">—</strong></div>
+            <div class="exam-pill"><span>🎯 Max:</span><strong id="d-max">—</strong></div>
+        </div>
+
+        <!-- ── File upload ── -->
+        <div class="file-row">
+            <label for="marks_file">Excel File <span style="color:#dc2626;">*</span> (.xlsx / .xls)</label>
+            <input type="file" name="marks_file" id="marks_file" accept=".xlsx,.xls" required>
+        </div>
+
+        <div class="upload-actions">
+            <button type="submit" class="btn-upload">⬆️ Upload &amp; Preview</button>
+            <a id="template-btn" href="{% url 'download_marks_template' %}">⬇️ Template</a>
+        </div>
+    </form>
+
+    {% endif %}
+
+    <!-- ── Collapsible format guide ── -->
+    <details class="format-guide">
+        <summary>📄 Required Excel format &amp; rules</summary>
+        <table>
+            <thead>
+                <tr>
+                    <th>S/No</th><th>Name</th><th>ENG</th><th>KIS</th><th>MAT</th>
+                    <th>INTSCI</th><th>PRETECH</th><th>CRE</th><th>SST</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td>1</td><td>John Doe</td><td>56</td><td>67</td><td>78</td><td>45</td><td>66</td><td>72</td><td>59</td></tr>
+                <tr><td>2</td><td>Jane Smith</td><td>61</td><td>52</td><td>80</td><td>49</td><td>70</td><td>68</td><td>60</td></tr>
+            </tbody>
+        </table>
+        <p class="hint-text">
+            ➤ First row must be headers: <em>S/No, Name, then each subject name</em>.<br>
+            ➤ Subject columns must exactly match subjects in the system (ENG, KIS, MAT…).<br>
+            ➤ Marks must be numeric and within the exam's maximum score.<br>
+            ➤ A class choice narrows student matching — use it when names repeat across classes.<br>
+            ➤ A stream choice matches students from every class in that stream (class wins if both are set).<br>
+            ➤ Existing entries for the selected exam are overwritten and logged.
+        </p>
+    </details>
 </div>
 
 <script>
 (function () {
-    const sel    = document.getElementById('exam_id');
-    const detail = document.getElementById('exam-detail');
-    const tplBtn = document.getElementById('template-btn');
+    var sel = document.getElementById('exam_id');
+    var detail = document.getElementById('exam-detail');
+    var tplBtn = document.getElementById('template-btn');
     if (!sel) return;
 
-    const baseUrl = "{% url 'download_marks_template' %}";
+    var baseUrl = "{% url 'download_marks_template' %}";
+
+    function syncTemplate() {
+        if (!tplBtn) return;
+        var opt = sel.options[sel.selectedIndex];
+        var examId = (opt && opt.value) ? opt.value : '';
+        tplBtn.href = baseUrl + (examId ? '?exam_id=' + encodeURIComponent(examId) : '');
+    }
 
     sel.addEventListener('change', function () {
-        const opt = sel.options[sel.selectedIndex];
-        if (!opt || !opt.value) { detail.style.display = 'none'; return; }
-
-        document.getElementById('d-name').textContent = opt.dataset.name  || '—';
-        document.getElementById('d-term').textContent = opt.dataset.term  || '—';
-        document.getElementById('d-year').textContent = opt.dataset.year  || '—';
-        document.getElementById('d-max').textContent  = opt.dataset.max   || '—';
-
-        // Point the download button at the correct exam
-        if (tplBtn) {
-            tplBtn.href = baseUrl + '?exam_id=' + encodeURIComponent(opt.value);
+        var opt = sel.options[sel.selectedIndex];
+        if (!opt || !opt.value) {
+            detail.style.display = 'none';
+            syncTemplate();
+            return;
         }
-
+        document.getElementById('d-name').textContent = opt.dataset.name || '—';
+        document.getElementById('d-term').textContent = opt.dataset.term || '—';
+        document.getElementById('d-year').textContent = opt.dataset.year || '—';
+        document.getElementById('d-max').textContent = opt.dataset.max || '—';
         detail.style.display = 'flex';
+        syncTemplate();
     });
+
+    /* Stream <-> Class linking: picking a stream narrows the class list
+       to that stream's classes; picking a class auto-selects its stream. */
+    var streamSel = document.getElementById('stream_id');
+    var classSel = document.getElementById('class_id');
+    if (streamSel && classSel) {
+        var allClassOptions = Array.prototype.slice.call(classSel.options);
+        streamSel.addEventListener('change', function () {
+            var sid = streamSel.value;
+            classSel.value = '';
+            allClassOptions.forEach(function (opt, i) {
+                if (i === 0) return; // keep the "All classes" option
+                var show = !sid || opt.dataset.streamId === sid;
+                opt.hidden = !show;
+            });
+        });
+        classSel.addEventListener('change', function () {
+            var opt = classSel.options[classSel.selectedIndex];
+            if (opt && opt.dataset.streamId) {
+                streamSel.value = opt.dataset.streamId;
+            }
+        });
+    }
+
+    syncTemplate();
 })();
 </script>
