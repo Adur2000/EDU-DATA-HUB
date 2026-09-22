@@ -1,0 +1,98 @@
+{% extends "results/portal/portal_base.html" %}
+{% load custom_tags %}
+{% block portal_content %}
+<style>
+  .me-wrap{max-width:1150px;margin:0 auto;}
+  .card{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:18px;margin-bottom:14px;}
+  .card h3{margin:0 0 12px;font-size:12pt;color:#1e293b;}
+  table.t{width:100%;border-collapse:collapse;font-size:9.5pt;}
+  table.t th{background:#f1f5f9;color:#334155;text-align:left;padding:8px 10px;border-bottom:2px solid #e2e8f0;font-size:8.7pt;text-transform:uppercase;}
+  table.t td{padding:8px 10px;border-bottom:1px solid #eef2f7;}
+  .btn{display:inline-block;padding:8px 16px;border-radius:8px;font-size:9.5pt;font-weight:600;text-decoration:none;border:none;cursor:pointer;}
+  .btn-p{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;}
+  .btn-g{background:#059669;color:#fff;} .btn-s{background:#e2e8f0;color:#334155;}
+  select{padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;}
+  .score-in{width:70px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:7px;text-align:center;}
+  .empty{padding:26px;text-align:center;color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;}
+  .toolbar{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;}
+</style>
+
+<div class="me-wrap">
+  <div class="card">
+    <h3>Step 1 — Select class, exam & subject</h3>
+    <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
+      <label>Class<br><select name="class" required><option value="">—</option>
+        {% for c in classes %}<option value="{{ c.id }}" {% if klass and klass.id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+      <label>Exam<br><select name="exam" required><option value="">—</option>
+        {% for e in exams %}<option value="{{ e.id }}">{{ e.name }} ({{ e.year }})</option>{% endfor %}</select></label>
+      <label>Subject<br><select name="subject" required><option value="">—</option>
+        {% for s in subjects %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
+      <button class="btn btn-p">Load Students</button>
+    </form>
+    <small style="color:#64748b;">Only your assigned classes and subjects are listed.</small>
+  </div>
+
+  {% if students %}
+  <div class="card">
+    <h3>Step 2 — {{ klass.name }} · {{ exam.name }} · {{ subject.name }}</h3>
+    <form method="post" id="marksForm">
+      {% csrf_token %}
+      <input type="hidden" name="class" value="{{ klass.id }}">
+      <input type="hidden" name="exam" value="{{ exam.id }}">
+      <input type="hidden" name="subject" value="{{ subject.id }}">
+      <div class="toolbar">
+        <button type="button" class="btn btn-s" onclick="bulkSet('')">🚫 Mark All Absent</button>
+        <button type="button" class="btn btn-s" onclick="bulkSet('50')">Fill Default (50)</button>
+        <button type="button" class="btn btn-s" onclick="clearAll()">Clear All</button>
+      </div>
+      <table class="t">
+        <thead><tr><th>#</th><th>Student</th><th>Adm. #</th><th>Score (0-100)</th><th>Grade</th><th>Remark</th></tr></thead>
+        <tbody>
+        {% for s in students %}
+          <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ s.name }}</td><td>{{ s.student_id }}</td>
+            <td><input class="score-in" type="number" min="0" max="100" step="0.5" name="score_{{ s.id }}"
+                       value="{{ existing|get_item:s.id|attr:'score' }}" oninput="liveGrade(this)"></td>
+            <td id="grade_{{ s.id }}">{{ existing|get_item:s.id|attr:'grade' }}</td>
+            <td><input type="text" name="remark_{{ s.id }}" style="width:170px"
+                       value="{{ existing|get_item:s.id|attr:'remark' }}" placeholder="e.g. absent"></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <div style="margin-top:14px;display:flex;gap:10px;">
+        <button class="btn btn-s" name="action" value="draft">💾 Save as Draft</button>
+        <button class="btn btn-g" name="action" value="submit" onclick="return confirm('Submit for approval? Editing locks until the admin returns it.')">📤 Submit for Approval</button>
+      </div>
+    </form>
+  </div>
+  {% elif klass %}
+    <div class="empty">No students in {{ klass.name }}.</div>
+  {% endif %}
+</div>
+
+<script>
+  // Legacy CBC fallback boundaries mirror grading.calculate_grade; server
+  // recalculates the authoritative grade on save.
+  function gradeOf(v) {
+    if (v === "" || isNaN(v)) return "";
+    v = parseFloat(v);
+    if (v >= 90) return "EE1"; if (v >= 75) return "ME1"; if (v >= 58) return "ME2";
+    if (v >= 41) return "AE1"; if (v >= 31) return "AE2"; if (v >= 21) return "BE1";
+    return "BE2";
+  }
+  function liveGrade(inp) {
+    var tr = inp.closest("tr");
+    var cell = tr ? tr.querySelector("[id^='grade_']") : null;
+    if (cell) cell.textContent = gradeOf(inp.value);
+  }
+  function bulkSet(v) {
+    document.querySelectorAll(".score-in").forEach(function (i) {
+      i.value = v; i.value === "" ? null : liveGrade(i);
+      if (v === "") { var g = i.closest("tr").querySelector("[id^='grade_']"); if (g) g.textContent = ""; }
+    });
+  }
+  function clearAll() { bulkSet(""); }
+</script>
+{% endblock %}

@@ -233,7 +233,10 @@ class ExamForm(forms.ModelForm):
 # TEACHER FORM
 # =====================================================
 class TeacherForm(forms.ModelForm):
-    password = forms.CharField(widget=forms.PasswordInput, required=False)
+    password = forms.CharField(
+        widget=forms.PasswordInput, required=False,
+        help_text="Login password for the teacher's portal account (optional).",
+    )
 
     class Meta:
         model = Teacher
@@ -243,18 +246,19 @@ class TeacherForm(forms.ModelForm):
             "subjects": forms.SelectMultiple(attrs={"class": "form-control"}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # School admins never pick a school — the view enforces their own.
+        self.fields["school"].required = False
+        self.fields["school"].empty_label = "(auto — your school)"
+
     def save(self, commit=True):
         teacher = super().save(commit=False)
-
-        # only update password if provided
-        password = self.cleaned_data.get("password")
-        if password:
-            teacher.password = make_password(password)
-
+        # NOTE: Teacher has no password column — the login password belongs to
+        # the linked User account, created atomically in the add_teacher view.
         if commit:
             teacher.save()
             self.save_m2m()
-
         return teacher
 
 

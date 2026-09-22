@@ -46,21 +46,34 @@ body {
 
 .stats {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 12px;
-    margin-bottom: 20px;
+    margin-bottom: 16px;
 }
+
+@media(min-width:768px){ .stats{ grid-template-columns: repeat(3, 1fr); } }
+@media(min-width:1024px){ .stats{ grid-template-columns: repeat(5, 1fr); } }
 
 .stat-card {
     background: rgba(255,255,255,0.15);
-    padding: 15px;
+    padding: 12px;
     border-radius: 12px;
     text-align: center;
     backdrop-filter: blur(10px);
 }
 
+.stat-card p {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    opacity: .8;
+    margin: 0;
+}
+
 .stat-card h3 {
-    margin: 5px 0;
+    margin: 3px 0 0;
+    font-size: 18px;
+    font-weight: 700;
 }
 
 .card {
@@ -87,8 +100,8 @@ thead th {
 }
 
 th, td {
-    padding: 10px;
-    font-size: 13px;
+    padding: 8px 12px;
+    font-size: 12px;
     text-align: left;
     white-space: nowrap;
 }
@@ -189,7 +202,7 @@ td {
 
         <div class="stat-card">
             <p>Total Students</p>
-            <h3>{{ students|length }}</h3>
+            <h3>{{ total_students }}</h3>
         </div>
 
         <div class="stat-card">
@@ -204,7 +217,7 @@ td {
 
         <div class="stat-card">
             <p>School</p>
-            {{ request.user.school.name }}
+            <h3 style="font-size:14px;">{{ request.user.school.name }}</h3>
         </div>
 
         <div class="stat-card">
@@ -364,6 +377,8 @@ td {
             </tbody>
 
         </table>
+
+        {% include "results/partials/pagination.html" with page_obj=page_obj item_name="students" %}
 
     </div>
 

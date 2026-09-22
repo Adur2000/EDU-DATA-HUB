@@ -1940,7 +1940,9 @@ class ControlTowerGovernanceTests(TestCase):
         self.assertIn('name="transport"', body)
         self.assertIn('name="hr"', body)
 
-    def test_ceo_disabled_module_removes_sidebar_from_school(self):
+    def test_ceo_disabled_module_shows_locked_in_sidebar(self):
+        """Part 8: disabled modules stay visible with a lock icon and route
+        to the upgrade page — they are no longer hidden from the sidebar."""
         from results.views import _sidebar_perms
         self.client.force_login(self.ceo)
         data = {f: "on" for f in self._ALL_MODULES if f != "transport"}
@@ -1953,12 +1955,20 @@ class ControlTowerGovernanceTests(TestCase):
         self.assertTrue(perms["results"])
         self.assertFalse(perms["transport"])
 
-        # And the admin dashboard no longer renders the Transport sidebar item
+        # The admin dashboard renders Transport as a LOCKED sidebar item
+        # pointing at the professional upgrade page (not a 403).
         self.client.force_login(self.admin)
         page = self.client.get(reverse("school_admin_dashboard"))
         body = page.content.decode()
-        self.assertNotIn("Transport &amp; Fleet", body)
+        self.assertIn("Transport &amp; Fleet", body)
+        self.assertIn("/upgrade/transport/", body)
+        self.assertIn("locked-link", body)
         self.assertIn("Results", body)
+
+        # The upgrade page itself renders (200) and markets the module.
+        up = self.client.get(reverse("module_locked", args=["transport"]))
+        self.assertEqual(up.status_code, 200)
+        self.assertIn("not included in your", up.content.decode().lower())
 
     def test_suspended_school_loses_all_sidebar_access(self):
         from results.models import SchoolControl

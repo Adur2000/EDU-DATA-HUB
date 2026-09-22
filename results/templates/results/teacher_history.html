@@ -1,96 +1,246 @@
-<!DOCTYPE html>
-<html>
+{% load static %}<!DOCTYPE html>
+<html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Teacher Records</title>
-
+    <title>Teacher Records — EduData Hub</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
     <style>
-        body { font-family: Arial, sans-serif; margin: 20px; }
-        h2 { color: #185a9d; margin-bottom: 15px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-        th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
-        th { background: #2b6cb0; color: white; }
-        tr:nth-child(even) { background: #f7fafc; }
-        .filter-form { margin-bottom: 15px; }
-        .filter-form input, .filter-form select { padding: 6px; margin-right: 8px; }
-        .filter-form button { padding: 6px 12px; background: #2b6cb0; color: white; border: none; border-radius: 4px; cursor: pointer; }
-        .back-btn { margin-top: 20px; display: inline-block; background: gray; color: white; padding: 6px 12px; text-decoration: none; border-radius: 4px; }
+        body { background: #f9fafb; font-family: 'Segoe UI', Arial, sans-serif; color: #111827; }
+        .tr-wrap { max-width: 1280px; margin: 0 auto; padding: 18px 16px 40px; }
+
+        /* Header */
+        .tr-crumbs { font-size: .7rem; color: #6b7280; margin-bottom: 4px; }
+        .tr-crumbs a { color: #6b7280; text-decoration: none; }
+        .tr-crumbs a:hover { color: #0f172a; }
+        .tr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+        .tr-head h1 { font-size: 1.25rem; font-weight: 800; margin: 0; }
+        .tr-head .sub { font-size: .72rem; color: #6b7280; margin-top: 2px; }
+        .tr-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px; font-size: .75rem; font-weight: 600; text-decoration: none; border: 1px solid #d1d5db; background: #fff; color: #374151; cursor: pointer; }
+        .tr-btn:hover { background: #f3f4f6; color: #111827; }
+        .tr-btn.primary { background: #0f172a; border-color: #0f172a; color: #fff; }
+        .tr-btn.primary:hover { background: #1e293b; color: #fff; }
+
+        /* Stats cards */
+        .tr-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+        @media (min-width: 992px) { .tr-stats { grid-template-columns: repeat(4, 1fr); } }
+        .tr-stat { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.04); max-height: 72px; }
+        .tr-stat .ic { width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0; }
+        .tr-stat .num { font-size: 1.15rem; font-weight: 800; line-height: 1.1; }
+        .tr-stat .lbl { font-size: .62rem; text-transform: uppercase; letter-spacing: .06em; color: #6b7280; }
+
+        /* Filter bar */
+        .tr-filter { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; box-shadow: 0 1px 2px rgba(0,0,0,.04); margin-bottom: 14px; }
+        .tr-filter .fld { min-width: 170px; flex: 1; }
+        .tr-filter label { font-size: .62rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: #6b7280; margin-bottom: 3px; }
+        .tr-filter .form-control, .tr-filter .form-select { font-size: .75rem; padding: 6px 9px; border-radius: 7px; border-color: #d1d5db; height: 34px; }
+
+        /* Table card */
+        .tr-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.05); overflow: hidden; }
+        .tr-card-head { padding: 10px 14px; border-bottom: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .tr-card-head h5 { margin: 0; font-size: .85rem; font-weight: 700; }
+        .tr-count { font-size: .68rem; background: #f3f4f6; color: #374151; border-radius: 999px; padding: 2px 10px; font-weight: 700; }
+        .table thead th { background: #f9fafb; color: #374151; font-size: .65rem; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; padding: 9px 12px; border-bottom: 1px solid #e5e7eb; white-space: nowrap; }
+        .table tbody td { font-size: .78rem; padding: 9px 12px; vertical-align: middle; color: #1f2937; }
+        .table tbody tr:hover td { background: #f9fafb; }
+
+        /* Avatar */
+        .tr-av { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1px solid #e5e7eb; }
+        .tr-av-fb { width: 32px; height: 32px; border-radius: 50%; background: #eef2ff; color: #4338ca; font-size: .72rem; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+        .tr-name-cell { display: flex; align-items: center; gap: 9px; min-width: 190px; }
+        .tr-name-cell .nm { font-weight: 700; font-size: .8rem; }
+        .tr-name-cell .em { font-size: .66rem; color: #6b7280; }
+
+        /* Badges */
+        .tr-badge { display: inline-flex; align-items: center; gap: 5px; font-size: .65rem; font-weight: 700; padding: 2px 10px; border-radius: 999px; }
+        .tr-badge.active { background: #dcfce7; color: #166534; }
+        .tr-badge.inactive { background: #f3f4f6; color: #4b5563; }
+        .tr-badge.leave { background: #fef3c7; color: #92400e; }
+
+        /* Missing-data styling */
+        .tr-none { color: #9ca3af; }
+        .tr-unassigned { color: #9ca3af; font-style: italic; }
+
+        /* Icon action buttons */
+        .tr-actions { display: flex; gap: 5px; }
+        .tr-act { width: 27px; height: 27px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #e5e7eb; background: #fff; color: #4b5563; font-size: .75rem; text-decoration: none; }
+        .tr-act:hover { background: #f3f4f6; color: #111827; }
+        .tr-act.danger:hover { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
+
+        /* Empty state */
+        .tr-empty { text-align: center; padding: 52px 16px; color: #6b7280; }
+        .tr-empty .big { font-size: 2.4rem; margin-bottom: 8px; }
+        .tr-empty .t { font-weight: 700; color: #374151; font-size: .9rem; }
+
+        @media (max-width: 575px) { .tr-wrap { padding: 12px 10px 30px; } .tr-head h1 { font-size: 1.05rem; } }
     </style>
 </head>
-
 <body>
+<div class="tr-wrap">
 
-    <h2>Teacher Records</h2>
+    <!-- Breadcrumb -->
+    <div class="tr-crumbs">
+        <a href="{% url 'school_admin_dashboard' %}">Home</a> &gt; Teachers &gt; Teacher Records
+    </div>
 
-    <!-- Search & Filter Form -->
-    <form method="get" class="filter-form">
-        <input type="text" name="teacher_name" placeholder="Search by Teacher Name" value="{{ teacher_name }}">
+    <!-- Header -->
+    <div class="tr-head">
+        <div>
+            <h1>Teachers &amp; Staff</h1>
+            <div class="sub">Manage all teaching and support staff</div>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'school_admin_dashboard' %}" class="tr-btn"><i class="bi bi-arrow-left"></i> Back</a>
+            <a href="{% url 'add_teacher' %}" class="tr-btn primary"><i class="bi bi-person-plus"></i> Add Teacher</a>        </div>
 
+    <!-- Stats cards -->
+    <div class="tr-stats">
+        <div class="tr-stat">
+            <div class="ic" style="background:#eef2ff;color:#4338ca;">👥</div>
+            <div>
+                <div class="num">{{ total_teachers }}</div>
+                <div class="lbl">Total Teachers</div>
+            </div>
+        </div>
+        <div class="tr-stat">
+            <div class="ic" style="background:#dcfce7;color:#166534;">✅</div>
+            <div>
+                <div class="num">{{ active_count }}</div>
+            <div class="lbl">Active</div>
+        </div>
+    </div>
+        <div class="tr-stat">
+            <div class="ic" style="background:#fef3c7;color:#92400e;">🏖️</div>
+            <div>
+                <div class="num">{{ on_leave_count }}</div>
+                <div class="lbl">On Leave</div>
+            </div>
+        </div>
+        <div class="tr-stat">
+            <div class="ic" style="background:#f1f5f9;color:#334155;">🏢</div>
+            <div>
+                <div class="num">{{ department_count }}</div>
+                <div class="lbl">Departments</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter bar -->
+    <form method="get" class="tr-filter">
+        <div class="fld">
+            <label>Search by name</label>
+            <input type="text" name="teacher_name" class="form-control" placeholder="e.g. John Otieno" value="{{ teacher_name }}">
+        </div>
         {% if request.user.role == "ceo" or request.user.is_superuser %}
-        <select name="school_id">
-            <option value="">Filter by School</option>
-            {% for school in schools %}
-            <option value="{{ school.id }}" {% if school.id|stringformat:"s" == school_id %}selected{% endif %}>
-                {{ school.name }}
-            </option>
-            {% endfor %}
-        </select>
+        <div class="fld">
+            <label>School</label>
+            <select name="school_id" class="form-select">
+                <option value="">All schools</option>
+                {% for school in schools %}
+                <option value="{{ school.id }}" {% if school.id|stringformat:"s" == school_id %}selected{% endif %}>{{ school.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
         {% endif %}
-
-        <button type="submit">Apply</button>
+        <div class="fld" style="max-width:170px;">
+            <label>Status</label>
+            <select name="status" class="form-select">
+                <option value="">All statuses</option>
+                <option value="active" {% if status == 'active' %}selected{% endif %}>Active</option>
+                <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>Inactive</option>
+                <option value="on_leave" {% if status == 'on_leave' %}selected{% endif %}>On Leave</option>
+            </select>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="submit" class="tr-btn primary"><i class="bi bi-funnel"></i> Apply</button>
+            <a href="{% url 'teacher_history' %}" class="tr-btn">Reset</a>
+        </div>
     </form>
 
-    <!-- Teacher Table -->
-    <table>
-        <thead>
-            <tr>
-                <th>Name</th>
-                {% if request.user.role == "ceo" or request.user.is_superuser %}
-                <th>School</th>
-                {% endif %}
-                <th>Email</th>
-                <th>Subjects</th>
-                <th>Date Joined</th>
-            </tr>
-        </thead>
+    <!-- Directory table -->
+    <div class="tr-card">
+        <div class="tr-card-head">
+            <h5><i class="bi bi-people me-1"></i> Teacher Directory</h5>
+            <span class="tr-count">{{ total_teachers }} record{{ total_teachers|pluralize }}</span>
+        </div>
 
-        <tbody>
-            {% for teacher in teacher_records %}
-            <tr>
-                <td>{{ teacher.full_name }}</td>
-                {% if request.user.role == "ceo" or request.user.is_superuser %}
-                <td>{{ teacher.school.name }}</td>
-                {% endif %}
-                <td>{{ teacher.email }}</td>
-                <td>
-                    {% for subject in teacher.subjects.all %}
-                        {{ subject.name }}{% if not forloop.last %}, {% endif %}
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th>Teacher</th>
+                        <th>Email</th>
+                        <th>Subjects</th>
+                        <th>Role</th>
+                        <th>Date Joined</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in page_obj %}
+                    <tr>
+                        <td>
+                            <div class="tr-name-cell">
+                                {% if t.photo %}
+                                    <img src="{{ t.photo.url }}" class="tr-av" alt="">
+                                {% else %}
+                                    <div class="tr-av-fb">{{ t.full_name|default:"?"|slice:":1" }}</div>
+                                {% endif %}
+                                <div>
+                                    <div class="nm">{{ t.full_name|default:"—" }}</div>
+                                    <div class="em">{{ t.teacher_type|title|default:"—" }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>{% if t.email %}{{ t.email }}{% else %}<span class="tr-none">—</span>{% endif %}</td>
+                        <td>
+                            {% with subjects=t.subjects.all %}
+                            {% if subjects %}{{ subjects|join:", " }}{% else %}<span class="tr-unassigned">Not assigned</span>{% endif %}
+                            {% endwith %}
+                        </td>
+                        <td>{{ t.teacher_type|title|default:"—" }}</td>
+                        <td>{% if t.created_at %}{{ t.created_at|date:"d M Y" }}{% else %}<span class="tr-none">—</span>{% endif %}</td>
+                        <td>
+                            {% if t.on_leave %}
+                                <span class="tr-badge leave">On Leave</span>
+                            {% elif t.date_left %}
+                                <span class="tr-badge inactive">Inactive</span>
+                            {% else %}
+                                <span class="tr-badge active">Active</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="tr-actions justify-content-end">
+                                {% if t.pk %}
+                                <a class="tr-act" href="{% url 'teacher_detail' t.pk %}" title="View"><i class="bi bi-eye"></i></a>
+                                <a class="tr-act" href="{% url 'edit_teacher' t.pk %}" title="Edit"><i class="bi bi-pencil"></i></a>
+                                <a class="tr-act danger" href="{% url 'delete_teacher' t.pk %}" title="Delete"><i class="bi bi-trash"></i></a>
+                                {% else %}
+                                <span class="tr-none">—</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
                     {% empty %}
-                        No subjects
+                    <tr>
+                        <td colspan="7">
+                            <div class="tr-empty">
+                                <div class="big">🎓</div>
+                                <div class="t">No teachers added yet.</div>
+                                <div style="font-size:.75rem;">Click "Add Teacher" to get started.</div>
+                            </div>
+                        </td>
+                    </tr>
                     {% endfor %}
-                </td>
-                <td>
-                    {% if teacher.created_at %}
-                        {{ teacher.created_at }}
-                    {% else %}
-                        N/A
-                    {% endif %}
-                </td>
-            </tr>
-            {% empty %}
-            <tr>
-                <td colspan="5">No teacher records found.</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+                </tbody>
+            </table>
+        </div>
 
-    <!-- Back Button -->
-    {% if request.user.role == "ceo" or request.user.is_superuser %}
-        <a href="{% url 'dashboard' %}" class="back-btn">← Back to CEO Dashboard</a>
-    {% else %}
-        <a href="{% url 'school_admin_dashboard' %}" class="back-btn">← Back to School Admin Dashboard</a>
-    {% endif %}
+        {% include "results/partials/pagination.html" with page_obj=page_obj item_name="teachers" %}
+    </div>
 
+</div>
 </body>
 </html>

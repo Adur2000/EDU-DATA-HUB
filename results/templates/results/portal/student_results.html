@@ -1,0 +1,24 @@
+{% extends "results/portal/portal_base.html" %}
+{% block portal_content %}
+<style>
+  .sr-wrap{max-width:900px;margin:0 auto;}
+  .card{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:20px;margin-bottom:14px;}
+  .btn{display:inline-block;padding:8px 16px;border-radius:8px;font-size:9.5pt;font-weight:600;text-decoration:none;border:none;cursor:pointer;}
+  .btn-p{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;}
+  .empty{padding:26px;text-align:center;color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;}
+</style>
+
+<div class="sr-wrap">
+  {% if card %}
+    <div class="card">
+      <h3 style="margin:0 0 12px;">My Report Card</h3>
+      {% include "results/report_card_body.html" %}
+    </div>
+  {% else %}
+    <div class="empty">
+      {% if student %}Results for this term have not been published yet — you'll get a notification when they are.
+      {% else %}No student profile is linked to this account.{% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

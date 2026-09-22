@@ -104,7 +104,7 @@
         <a href="{% url 'module_library:dashboard' %}">
             📚 Library Management
         </a>
-    </li>{% endif %}
+    </li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'library' %}" class="locked-link">📚 Library Management <span class="lock-ic">🔒</span></a></li>{% endif %}
         {% if sidebar_perms.timetable %}<li><a href="{% url 'timetable_grid' %}">📅 Timetable Dashboard</a></li>{% endif %}
 
         <li class="nav-divider" role="separator"></li>
@@ -112,10 +112,11 @@
         <li><a href="{% url 'academic_hub' %}">📚 Academic Hub</a></li>
         {% endif %}
         <li><a href="{% url 'module_curriculum:dashboard' %}">🧠 Curriculum &amp; Planning</a></li>
-        {% if sidebar_perms.events %}<li><a href="{% url 'module_sports:events' %}">📅 School Events Calendar</a></li>{% endif %}
-        {% if sidebar_perms.alumni %}<li><a href="{% url 'module_alumni:dashboard' %}">🎓 Alumni &amp; Fundraising</a></li>{% endif %}
+        {% if sidebar_perms.events %}<li><a href="{% url 'module_sports:events' %}">📅 Calendar</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'sports' %}" class="locked-link">📅 Calendar <span class="lock-ic">🔒</span></a></li>{% endif %}
+        {% if sidebar_perms.alumni %}<li><a href="{% url 'module_alumni:dashboard' %}">🎓 Alumni &amp; Fundraising</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'alumni' %}" class="locked-link">🎓 Alumni &amp; Fundraising <span class="lock-ic">🔒</span></a></li>{% endif %}
 
         {% if sidebar_perms.attendance %}<li><a href="{% url 'mark_attendance' %}">📋 Students Attendance</a></li>{% endif %}
+        <li><a href="{% url 'admin_attendance_overview' %}">🗓 Attendance Overview</a></li>
 
         {% if sidebar_perms.teacher_attendance %}{% if request.user.is_superuser or request.user.userprofile.role == "School Admin" %}
             <li><a href="{% url 'teacher_attendance' %}">👩‍🏫 Teachers Attendance</a></li>
@@ -140,18 +141,18 @@
         <a href="{% url 'payroll_runs' %}">💰 Payroll &amp; HR</a>
     </li>{% endif %}
     {% if sidebar_perms.accountant or sidebar_perms.fees or sidebar_perms.accounting %}<li><a href="{% url 'accountant_dashboard' %}">🧾 Accountant Dashboard</a></li>{% endif %}
-    {% if sidebar_perms.transport %}<li><a href="{% url 'module_transport:dashboard' %}">🚌 Transport &amp; Fleet</a></li>{% endif %}
+    {% if sidebar_perms.transport %}<li><a href="{% url 'module_transport:dashboard' %}">🚌 Transport &amp; Fleet</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'transport' %}" class="locked-link">🚌 Transport &amp; Fleet <span class="lock-ic">🔒</span></a></li>{% endif %}
     {% if sidebar_perms.accommodation %}<li>
         <a href="{% url 'module_accommodation:bed_allocations' %}">🛏 Accommodation</a>
-    </li>{% endif %}
+    </li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'accommodation' %}" class="locked-link">🛏 Accommodation <span class="lock-ic">🔒</span></a></li>{% endif %}
     {% if sidebar_perms.discipline %}<li>
         <a href="{% url 'module_discipline:dashboard' %}">⚖️ Discipline &amp; Behavior</a>
-    </li>{% endif %}
-    {% if sidebar_perms.health %}<li><a href="{% url 'module_health:dashboard' %}">🏥 Health &amp; Medical</a></li>{% endif %}
-    {% if sidebar_perms.communication %}<li><a href="{% url 'module_communication:dashboard' %}">💬 Communication &amp; Alerts</a></li>{% endif %}
+    </li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'discipline' %}" class="locked-link">⚖️ Discipline &amp; Behavior <span class="lock-ic">🔒</span></a></li>{% endif %}
+    {% if sidebar_perms.health %}<li><a href="{% url 'module_health:dashboard' %}">🏥 Health &amp; Medical</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'health' %}" class="locked-link">🏥 Health &amp; Medical <span class="lock-ic">🔒</span></a></li>{% endif %}
+    {% if sidebar_perms.communication %}<li><a href="{% url 'module_communication:dashboard' %}">💬 Communication &amp; Alerts</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'communication' %}" class="locked-link">💬 Communication &amp; Alerts <span class="lock-ic">🔒</span></a></li>{% endif %}
     <li><a href="{% url 'module_boardroom:meetings' %}">🎥 Boardroom &amp; Meetings</a></li>
-    {% if sidebar_perms.erp %}<li><a href="{% url 'module_erp:dashboard' %}">🏭 ERP &amp; Operations</a></li>{% endif %}
-    {% if sidebar_perms.sports %}<li><a href="{% url 'module_sports:dashboard' %}">⚽ Sports &amp; Clubs</a></li>{% endif %}
+    {% if sidebar_perms.erp %}<li><a href="{% url 'module_erp:dashboard' %}">🏭 ERP &amp; Operations</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'erp' %}" class="locked-link">🏭 ERP &amp; Operations <span class="lock-ic">🔒</span></a></li>{% endif %}
+    {% if sidebar_perms.sports %}<li><a href="{% url 'module_sports:dashboard' %}">⚽ Sports &amp; Clubs</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'sports' %}" class="locked-link">⚽ Sports &amp; Clubs <span class="lock-ic">🔒</span></a></li>{% endif %}
 
     <li class="nav-divider" role="separator"></li>
     <!-- ⚙️ Settings — subscription & payment management (Payment Settings inside) -->
@@ -389,6 +390,13 @@ function toggleSubmenu(caret) {
     cursor: pointer;
     transition: all 0.2s ease;
 }
+
+/* Locked module sidebar buttons (Part 8) */
+.sidebar-menu li.locked-module > a,
+a.locked-link { opacity: .6; cursor: pointer; transition: opacity .15s ease; }
+.sidebar-menu li.locked-module > a:hover,
+a.locked-link:hover { opacity: 1; }
+.lock-ic { float: right; font-size: .85em; }
 
 </style>
     <!-- Main -->

@@ -1,0 +1,17 @@
+{# Shared sidebar item: renders a normal link when perm is truthy, otherwise a locked upgrade link. Params: perm, url_name, icon, label, module_key #}
+{% if perm %}
+  <li><a href="{% url url_name %}">{{ icon }} {{ label|safe }}</a></li>
+{% else %}
+  <li class="locked-module" title="Not included in your current plan. Click to learn more.">
+    <a href="{% url 'module_locked' module_key %}" class="locked-link">
+      {{ icon }} {{ label|safe }} <span class="lock-ic">🔒</span>
+    </a>
+  </li>
+{% endif %}
+<style>
+  .sidebar-menu li.locked-module > a,
+  a.locked-link { opacity: .6; cursor: pointer; transition: opacity .15s ease; }
+  .sidebar-menu li.locked-module > a:hover,
+  a.locked-link:hover { opacity: 1; }
+  .lock-ic { float: right; font-size: .85em; }
+</style>

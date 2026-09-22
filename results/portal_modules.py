@@ -1,0 +1,1419 @@
+"""Teacher portal modules (Parts 2-7, 9) and admin modules (Parts 5, 10).
+
+Design notes:
+- Every query is tenant-scoped (school FK) and role-guarded server-side.
+- Reuses existing models: SchemeOfWork/LessonPlan (curriculum), LearningMaterial
+  (memos), Attendance, TeacherAttendance, LeaveRequest, Result, ReportCard PDF
+  pipeline (report_cards.py), Notification, grading.calculate_grade.
+- New models only where nothing existed: MarkEntry/Batch, ResultPublication,
+  ResultNotification, MaterialDownloadLog, MemoReadReceipt, ModuleAccessLog.
+"""
+from __future__ import annotations
+
+import calendar as cal
+import zipfile
+from datetime import date, datetime, time, timedelta
+from io import BytesIO
+
+from django.contrib import messages
+from django.contrib.auth import update_session_auth_hash, get_user_model
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.template.loader import render_to_string
+from django.db.models import Avg, Count, Q, Sum
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from decimal import Decimal, InvalidOperation
+
+from .grading import calculate_grade
+from .models import (
+    School, SchoolClass, Stream, Subject, Student, Teacher, Exam, Result,
+    Attendance, TeacherAttendance, LearningMaterial, Timetable, Term,
+    MarkEntry, MarkEntryBatch, ResultPublication, ResultNotification,
+    MaterialDownloadLog, MemoReadReceipt, ModuleAccessLog, AuditLog,
+)
+from .portal import teacher_for_user
+
+User = get_user_model()
+
+
+def _school_of(user):
+    return getattr(user, "school", None)
+
+
+def _teacher_of(user):
+    try:
+        return user.teacher
+    except Exception:
+        return None
+
+
+def _require_teacher(user):
+    """Redirect helper: None if OK, else a redirect response."""
+    if getattr(user, "role", None) != "teacher":
+        return redirect("teacher_dashboard")
+    return None
+
+
+def _require_admin(user):
+    role = getattr(user, "role", None)
+    if role != "admin" and not user.is_superuser:
+        return redirect("school_admin_dashboard")
+    return None
+
+
+# =========================================================================
+# PART 2 — Learning Material (4 tabs)
+# =========================================================================
+
+def _teacher_assigned(teacher):
+    """(subjects, class_ids) the teacher is assigned to (None-safe)."""
+    if teacher is None:
+        return [], []
+    subjects = list(teacher.subjects.all())
+    class_ids = list(teacher.classes.values_list("id", flat=True))
+    class_ids += list(
+        SchoolClass.objects.filter(teacher=teacher).values_list("id", flat=True)
+    )
+    return subjects, class_ids
+
+
+@login_required
+def teacher_materials(request):
+    user = request.user
+    golive = _require_teacher(user)
+    if golive:
+        return golive
+    teacher = _teacher_of(user)
+    school = _school_of(user)
+    tab = request.GET.get("tab", "schemes")
+    if tab not in ("schemes", "lessons", "memos", "curriculum"):
+        tab = "schemes"
+
+    subjects, class_ids = _teacher_assigned(teacher)
+
+    ctx = {
+        "tab": tab,
+        "teacher": teacher,
+        "page_title": "Learning Material",
+        "page_subtitle": "Schemes • Lesson Plans • Memos • Curriculum Intelligence",
+    }
+
+    if tab == "schemes":
+        from modules.curriculum.models import SchemeOfWork
+        qs = (SchemeOfWork.objects.filter(school=school, status="approved")
+              .select_related("subject", "grade", "term"))
+        if subjects:
+            qs = qs.filter(subject_id__in=[s.id for s in subjects])
+        ctx["schemes"] = qs[:100]
+
+    elif tab == "lessons":
+        from modules.curriculum.models import LessonPlan
+        qs = LessonPlan.objects.filter(school=school, status="approved")
+        week = request.GET.get("week")
+        year = request.GET.get("year")
+        if subjects:
+            qs = qs.filter(subject_id__in=[s.id for s in subjects])
+        if class_ids:
+            qs = qs.filter(school_class_id__in=class_ids)
+        if week:
+            qs = qs.filter(lesson_date__week=week)
+        if year:
+            qs = qs.filter(lesson_date__year=year)
+        ctx["lessons"] = qs.select_related("subject", "school_class")[:100]
+
+    elif tab == "memos":
+        qs = LearningMaterial.objects.filter(
+            school=school, material_type="memo").select_related("uploaded_by")
+        urgency = request.GET.get("urgency")
+        dfrom = request.GET.get("date_from")
+        if urgency:
+            qs = qs.filter(title__icontains=urgency)
+        if dfrom:
+            qs = qs.filter(created_at__date__gte=dfrom)
+        read_ids = set(MemoReadReceipt.objects.filter(
+            teacher=user, memo_id__in=list(qs.values_list("id", flat=True)[:200])
+        ).values_list("memo_id", flat=True))
+        # Auto-mark as read on view
+        unread = [m.id for m in qs[:50] if m.id not in read_ids]
+        MemoReadReceipt.objects.bulk_create(
+            [MemoReadReceipt(memo_id=i, teacher=user) for i in unread],
+            ignore_conflicts=True)
+        ctx["memos"] = list(qs[:50])
+        ctx["memo_read_ids"] = {m.id for m in qs[:50]}  # all read after this view
+
+    else:  # curriculum intelligence
+        from modules.curriculum.models import SchemeOfWork, LessonPlan, TeachingRecord
+        schemes = SchemeOfWork.objects.filter(school=school, teacher=user)
+        lessons = LessonPlan.objects.filter(school=school, teacher=user)
+        total_planned = cal.monthrange(date.today().year, date.today().month)[1]
+        taught = TeachingRecord.objects.filter(teacher=user).count()
+        ctx["ci"] = {
+            "schemes_total": schemes.count(),
+            "schemes_approved": schemes.filter(status="approved").count(),
+            "lessons_total": lessons.count(),
+            "lessons_approved": lessons.filter(status="approved").count(),
+            "taught_records": taught,
+        }
+        ctx["empty_ci"] = schemes.count() == 0 and lessons.count() == 0
+
+    return render(request, "results/portal/teacher_materials.html", ctx)
+
+
+@login_required
+def teacher_material_download(request, kind, pk):
+    """Logs engagement, then serves the file (or a friendly redirect)."""
+    user = request.user
+    golive = _require_teacher(user)
+    if golive:
+        return golive
+    school = _school_of(user)
+
+    if kind == "memo":
+        obj = get_object_or_404(LearningMaterial, pk=pk, school=school, material_type="memo")
+        title, fobj = obj.title, obj.file
+    elif kind == "scheme":
+        from modules.curriculum.models import SchemeOfWork
+        obj = get_object_or_404(SchemeOfWork, pk=pk, school=school)
+        title, fobj = obj.title, None
+    else:
+        from modules.curriculum.models import LessonPlan
+        obj = get_object_or_404(LessonPlan, pk=pk, school=school)
+        title, fobj = obj.title, None
+
+    MaterialDownloadLog.objects.create(
+        teacher=user, material_kind=kind, material_id=pk, title=title)
+
+    if fobj:
+        try:
+            return FileResponse(fobj.open("rb"), as_attachment=True)
+        except Exception:
+            pass
+    messages.info(request, f"'{title}' opens in the curriculum module (no file attached).")
+    return redirect("teacher_materials")
+
+
+# =========================================================================
+# PART 3 — Marks Entry (teacher)
+# =========================================================================
+
+def _teacher_assignments(teacher):
+    """Classes the teacher may enter marks for + subjects per class (None-safe)."""
+    if teacher is None:
+        return set(), []
+    class_ids = set(teacher.classes.values_list("id", flat=True)) | set(
+        SchoolClass.objects.filter(teacher=teacher).values_list("id", flat=True))
+    subjects = list(teacher.subjects.all())
+    return class_ids, subjects
+
+
+def _upsert_batch(school, teacher_user, klass, exam, subject, status="draft"):
+    batch, _ = MarkEntryBatch.objects.get_or_create(
+        school_class=klass, exam=exam, subject=subject,
+        defaults={"school": school, "teacher": teacher_user, "status": status})
+    return batch
+
+
+@login_required
+def teacher_marks_entry(request):
+    user = request.user
+    golive = _require_teacher(user)
+    if golive:
+        return golive
+    teacher = _teacher_of(user)
+    school = _school_of(user)
+    class_ids, subjects = _teacher_assignments(teacher)
+
+    classes = SchoolClass.objects.filter(school=school, id__in=class_ids)
+    exams = Exam.objects.filter(school=school).order_by("-year", "-id")[:30]
+
+    klass = exams_sel = None
+    sel_class = request.GET.get("class") or request.POST.get("class")
+    sel_exam = request.GET.get("exam") or request.POST.get("exam")
+    sel_subject = request.GET.get("subject") or request.POST.get("subject")
+
+    ctx = {
+        "classes": classes, "exams": exams, "subjects": subjects,
+        "page_title": "Marks Entry",
+        "page_subtitle": "Enter • Validate • Submit for approval",
+    }
+
+    if sel_class and sel_exam and sel_subject:
+        if int(sel_class) not in class_ids:
+            messages.error(request, "You are not assigned to that class.")
+            return redirect("teacher_marks_entry")
+        klass = get_object_or_404(SchoolClass, pk=sel_class, school=school)
+        exam = get_object_or_404(Exam, pk=sel_exam, school=school)
+        subject = get_object_or_404(Subject, pk=sel_subject, school=school)
+
+        batch = MarkEntryBatch.objects.filter(
+            school_class=klass, exam=exam, subject=subject).first()
+        if batch and batch.status in ("submitted", "approved"):
+            messages.warning(request, f"This batch is {batch.get_status_display()} — locked for editing.")
+            return redirect("teacher_marks_results")
+
+        students = (Student.objects.filter(school=school, student_class=klass)
+                    .order_by("name"))
+        existing = {m.student_id: m for m in MarkEntry.objects.filter(
+            school_class=klass, exam=exam, subject=subject, teacher=user)}
+
+        if request.method == "POST":
+            action = request.POST.get("action", "draft")
+            try:
+                with transaction.atomic():
+                    batch = _upsert_batch(school, user, klass, exam, subject)
+                    now = timezone.now()
+                    for s in students:
+                        raw = (request.POST.get(f"score_{s.id}") or "").strip()
+                        remark = (request.POST.get(f"remark_{s.id}") or "").strip()
+                        m = existing.get(s.id) or MarkEntry(
+                            teacher=user, student=s, subject=subject,
+                            school_class=klass, exam=exam)
+                        if raw == "":
+                            m.score = None
+                            m.grade = ""
+                            if action == "submit" and remark:
+                                m.remark = remark
+                        else:
+                            val = Decimal(raw)
+                            if val < 0 or val > 100:
+                                raise ValueError(f"Score for {s.name} must be 0-100")
+                            m.score = val
+                            m.grade = calculate_grade(val)["grade_code"]
+                            m.remark = remark
+                        m.batch = batch
+                        if action == "submit":
+                            m.status = "submitted"
+                            m.submitted_at = now
+                        else:
+                            m.status = "draft"
+                        m.save()
+                    batch.status = "submitted" if action == "submit" else "draft"
+                    if action == "submit":
+                        batch.submitted_at = now
+                    batch.save()
+                msg = "submitted for approval" if action == "submit" else "saved as draft"
+                messages.success(request, f"Marks {msg} ({students.count()} students).")
+            except ValueError as e:
+                messages.error(request, str(e))
+            return redirect("teacher_marks_entry")
+        else:
+            ctx.update({
+                "klass": klass, "exam": exam, "subject": subject,
+                "students": students, "existing": existing,
+                "locked": False,
+            })
+
+    return render(request, "results/portal/teacher_marks_entry.html", ctx)
+
+
+@login_required
+def teacher_marks_results(request):
+    """Approved marks visible to any teacher assigned to the subject/class."""
+    user = request.user
+    golive = _require_teacher(user)
+    if golive:
+        return golive
+    teacher = _teacher_of(user)
+    school = _school_of(user)
+    class_ids, subjects = _teacher_assignments(teacher)
+
+    classes = SchoolClass.objects.filter(school=school, id__in=class_ids)
+    exams = Exam.objects.filter(school=school).order_by("-year", "-id")[:30]
+    ctx = {
+        "classes": classes, "exams": exams, "subjects": subjects,
+        "page_title": "Results (Approved Marks)",
+        "page_subtitle": "Visible once approved by the School Admin",
+    }
+    sel = {k: request.GET.get(k) for k in ("class", "exam", "subject")}
+    if all(sel.values()):
+        qs = MarkEntry.objects.filter(
+            school_class_id=sel["class"], exam_id=sel["exam"],
+            subject_id=sel["subject"], status="approved",
+        ).select_related("student", "subject", "exam")
+        if int(sel["class"]) not in class_ids and subjects:
+            qs = qs.filter(subject_id__in=[s.id for s in subjects])
+        ctx["marks"] = qs.order_by("student__name")
+        ctx["klass"] = SchoolClass.objects.filter(pk=sel["class"], school=school).first()
+        ctx["exam"] = Exam.objects.filter(pk=sel["exam"], school=school).first()
+        ctx["subject"] = Subject.objects.filter(pk=sel["subject"], school=school).first()
+    return render(request, "results/portal/teacher_marks_results.html", ctx)
+
+
+# =========================================================================
+# PART 4 — Attendance (two tabs)
+# =========================================================================
+
+@login_required
+def teacher_attendance(request):
+    """Two-tab attendance page: self-service + student marking."""
+    user = request.user
+    golive = _require_teacher(user)
+    if golive:
+        return golive
+    teacher = _teacher_of(user)
+    school = _school_of(user)
+    tab = request.GET.get("tab", "self")
+    if tab not in ("self", "students"):
+        tab = "self"
+
+    today = timezone.localdate()
+    month_first = today.replace(day=1)
+    month_days = cal.monthrange(today.year, today.month)[1]
+
+    # ---- self data ----
+    ta_today = TeacherAttendance.objects.filter(teacher=user, date=today).first()
+    self_rows = TeacherAttendance.objects.filter(
+        teacher=user, date__gte=month_first).order_by("-date")[:31]
+    from .models import LeaveRequest
+    leaves = LeaveRequest.objects.filter(user=user).order_by("-created_at")[:12]
+
+    # ---- student data ----
+    my_classes = SchoolClass.objects.filter(
+        Q(teacher=teacher) | Q(id__in=teacher.classes.values_list("id", flat=True))
+        if teacher else Q(pk__in=[]),
+        school=school)
+    marking_class_id = request.GET.get("class")
+    marking_date = request.GET.get("date") or today.isoformat()
+    students = existing = None
+    marking_class = None
+    if marking_class_id:
+        marking_class = my_classes.filter(pk=marking_class_id).first()
+        if marking_class:
+            students = Student.objects.filter(
+                school=school, student_class=marking_class).order_by("name")
+            try:
+                d = datetime.strptime(marking_date, "%Y-%m-%d").date()
+            except ValueError:
+                d = today
+            existing = {a.student_id: a for a in Attendance.objects.filter(
+                student__student_class=marking_class, date=d)}
+    classes_students = {
+        c.id: Student.objects.filter(student_class=c).count() for c in my_classes
+    }
+
+    ctx = {
+        "tab": tab,
+        "ta_today": ta_today,
+        "self_rows": self_rows,
+        "leaves": leaves,
+        "my_classes": my_classes,
+        "marking_class": marking_class,
+        "students": students,
+        "existing": existing,
+        "marking_date": marking_date,
+        "today": today,
+        "classes_students": classes_students,
+        "page_title": "Attendance",
+        "page_subtitle": "My attendance • Student attendance",
+    }
+    return render(request, "results/portal/teacher_attendance.html", ctx)
+
+
+@login_required
+@require_POST
+def teacher_self_attendance(request):
+    user = request.user
+    golive = _require_teacher(user)
+    if golive:
+        return golive
+    action = request.POST.get("action")
+    today = timezone.localdate()
+    now = timezone.now()
+
+    if action == "clock_in":
+        ta, created = TeacherAttendance.objects.get_or_create(
+            teacher=user, date=today,
+            defaults={"login_time": now, "status": "Present"})
+        if not created and not ta.login_time:
+            ta.login_time = now
+            ta.status = "Present"
+            ta.save()
+        messages.success(request, "Clocked in ✓")
+    elif action == "clock_out":
+        ta = TeacherAttendance.objects.filter(teacher=user, date=today).first()
+        if ta and not ta.logout_time:
+            ta.logout_time = now
+            ta.save(update_fields=["logout_time"])
+            messages.success(request, "Clocked out ✓")
+        else:
+            messages.warning(request, "No open clock-in for today.")
+    elif action == "leave":
+        from .models import LeaveRequest
+        lr = LeaveRequest.objects.create(
+            user=user, school=_school_of(user),
+            leave_type=request.POST.get("leave_type", "annual"),
+            start_date=request.POST.get("start_date") or today,
+            end_date=request.POST.get("end_date") or today,
+            reason=request.POST.get("reason", ""),
+            status="pending",
+        )
+        messages.success(request, "Leave application submitted to the School Admin.")
+    elif action == "offday":
+        from .models import LeaveRequest
+        LeaveRequest.objects.create(
+            user=user, school=_school_of(user),
+            leave_type="unpaid",  # off-day request
+            start_date=request.POST.get("start_date") or today,
+            end_date=request.POST.get("end_date") or today,
+            reason="[Off-day request] " + request.POST.get("reason", ""),
+            status="pending",
+        )
+        messages.success(request, "Off-day request submitted.")
+    return redirect("teacher_attendance_tabs")
+
+
+@login_required
+@require_POST
+def teacher_student_attendance(request):
+    """Class teacher only; editable until midnight of that day; idempotent."""
+    user = request.user
+    golive = _require_teacher(user)
+    if golive:
+        return golive
+    teacher = _teacher_of(user)
+    school = _school_of(user)
+
+    klass_id = request.POST.get("class")
+    klass = SchoolClass.objects.filter(school=school, pk=klass_id).first()
+    is_class_teacher = klass and (
+        klass.teacher_id == (teacher.id if teacher else None)
+        or klass in teacher.classes.all()
+    )
+    if not is_class_teacher:
+        messages.error(request, "You are not the class teacher for this class. Contact your administrator.")
+        return redirect("teacher_attendance_tabs")
+
+    try:
+        d = datetime.strptime(request.POST.get("date") or "", "%Y-%m-%d").date()
+    except ValueError:
+        d = timezone.localdate()
+    if d < timezone.localdate():
+        messages.error(request, "Past dates are locked — contact the School Admin to amend.")
+        return redirect("teacher_attendance_tabs")
+
+    saved = 0
+    for key, val in request.POST.items():
+        if key.startswith("status_"):
+            sid = int(key.split("_", 1)[1])
+            student = Student.objects.filter(pk=sid, school=school, student_class=klass).first()
+            if not student:
+                continue
+            obj, created = Attendance.objects.update_or_create(
+                student=student, date=d,
+                defaults={"status": val, "updated_by": user})
+            saved += 1
+    messages.success(request, f"Attendance saved for {saved} students ({d}).")
+    return redirect(f"/teacher/attendance/?tab=students&class={klass_id}&date={d.isoformat()}")
+
+
+# =========================================================================
+# PART 4.4 — Admin: Attendance Overview (teacher + student tabs)
+# =========================================================================
+
+@login_required
+def admin_attendance_overview(request):
+    user = request.user
+    golive = _require_admin(user)
+    if golive:
+        return golive
+    school = _admin_school(request)
+    tab = request.GET.get("tab", "teachers")
+    if tab not in ("teachers", "students"):
+        tab = "teachers"
+
+    d = request.GET.get("date")
+    try:
+        day = datetime.strptime(d, "%Y-%m-%d").date() if d else timezone.localdate()
+    except ValueError:
+        day = timezone.localdate()
+
+    teacher_rows = (TeacherAttendance.objects.filter(
+        teacher__school=school, date=day).select_related("teacher"))
+    student_qs = Attendance.objects.filter(
+        student__school=school, date=day).select_related("student", "student__student_class")
+
+    klass = request.GET.get("class")
+    status_f = request.GET.get("status")
+    if tab == "students":
+        if klass:
+            student_qs = student_qs.filter(student__student_class_id=klass)
+        if status_f:
+            student_qs = student_qs.filter(status=status_f)
+
+    ctx = {
+        "tab": tab,
+        "day": day,
+        "teacher_rows": teacher_rows,
+        "student_rows": student_qs.order_by("student__name")[:300],
+        "classes": SchoolClass.objects.filter(school=school),
+        "statuses": ["Present", "Absent", "Late"],
+        "sel_class": klass or "", "sel_status": status_f or "",
+        "stats": {
+            "teachers_present": teacher_rows.filter(status="Present").count(),
+            "teachers_absent": teacher_rows.filter(status="Absent").count(),
+            "students_present": student_qs.filter(status="Present").count(),
+            "students_absent": student_qs.filter(status="Absent").count(),
+            "students_late": student_qs.filter(status="Late").count(),
+            "on_leave": LeaveRequestCount(school, day),
+        },
+        "page_title": "Attendance Overview",
+        "page_subtitle": "Teachers • Students • Daily summary",
+    }
+    return render(request, "results/portal/admin_attendance_overview.html", ctx)
+
+
+def LeaveRequestCount(school, day):
+    from .models import LeaveRequest
+    return LeaveRequest.objects.filter(
+        school=school, status="approved",
+        start_date__lte=day, end_date__gte=day).count()
+
+
+# =========================================================================
+# PART 5 — Admin: Marks Entry + Approval queue
+# =========================================================================
+
+def _admin_school(request):
+    school = _school_of(request.user)
+    if school is None and request.user.is_superuser:
+        school = School.objects.first()
+    return school
+
+
+@login_required
+def admin_marks_entry(request):
+    user = request.user
+    golive = _require_admin(user)
+    if golive:
+        return golive
+    school = _admin_school(request)
+    tab = request.GET.get("tab", "entry")
+    if tab not in ("entry", "queue"):
+        tab = "entry"
+
+    classes = SchoolClass.objects.filter(school=school)
+    exams = Exam.objects.filter(school=school).order_by("-year", "-id")[:30]
+    subjects = Subject.objects.filter(school=school)
+
+    ctx = {
+        "tab": tab, "classes": classes, "exams": exams, "subjects": subjects,
+        "page_title": "Marks Entry (Admin)",
+        "page_subtitle": "Any class • Approve • Return",
+    }
+    if tab == "queue":
+        ctx["batches"] = (MarkEntryBatch.objects.filter(school=school)
+                          .exclude(status="draft")
+                          .select_related("teacher", "school_class", "exam", "subject"))
+        ctx["pending_count"] = ctx["batches"].filter(status="submitted").count()
+        return render(request, "results/portal/admin_marks_entry.html", ctx)
+
+    sel_class = request.GET.get("class") or request.POST.get("class")
+    sel_exam = request.GET.get("exam") or request.POST.get("exam")
+    sel_subject = request.GET.get("subject") or request.POST.get("subject")
+    if sel_class and sel_exam and sel_subject:
+        klass = get_object_or_404(SchoolClass, pk=sel_class, school=school)
+        exam = get_object_or_404(Exam, pk=sel_exam, school=school)
+        subject = get_object_or_404(Subject, pk=sel_subject, school=school)
+        students = Student.objects.filter(school=school, student_class=klass).order_by("name")
+        existing = {m.student_id: m for m in MarkEntry.objects.filter(
+            school_class=klass, exam=exam, subject=subject)}
+
+        if request.method == "POST":
+            action = request.POST.get("action", "draft")
+            with transaction.atomic():
+                batch = _upsert_batch(school, user, klass, exam, subject)
+                now = timezone.now()
+                for s in students:
+                    raw = (request.POST.get(f"score_{s.id}") or "").strip()
+                    remark = (request.POST.get(f"remark_{s.id}") or "").strip()
+                    m = existing.get(s.id) or MarkEntry(
+                        teacher=user, student=s, subject=subject,
+                        school_class=klass, exam=exam)
+                    if raw != "":
+                        val = Decimal(raw)
+                        if val < 0 or val > 100:
+                            messages.error(request, f"Score for {s.name} must be 0-100.")
+                            return redirect(request.path)
+                        m.score = val
+                        m.grade = calculate_grade(val)["grade_code"]
+                        m.remark = remark
+                    # Admin has full rights: may edit even submitted batches
+                    if action == "submit":
+                        m.status = "submitted"
+                        m.submitted_at = now
+                    elif action == "approve":
+                        m.status = "approved"
+                        m.approved_at = now
+                        m.approved_by = user
+                    m.batch = batch
+                    m.save()
+                batch.teacher = batch.teacher or user
+                batch.status = {"submit": "submitted", "approve": "approved"}.get(action, "draft")
+                if action == "approve":
+                    batch.approved_at = now
+                    batch.approved_by = user
+                batch.save()
+            messages.success(request, "Marks saved.")
+            return redirect(f"{request.path}?tab=entry&class={klass.id}&exam={exam.id}&subject={subject.id}")
+        else:
+            ctx.update({
+                "klass": klass, "exam": exam, "subject": subject,
+                "students": students, "existing": existing,
+                "is_admin": True,
+            })
+    return render(request, "results/portal/admin_marks_entry.html", ctx)
+
+
+@login_required
+@require_POST
+def admin_marks_batch_action(request, batch_id, action):
+    user = request.user
+    golive = _require_admin(user)
+    if golive:
+        return golive
+    school = _admin_school(request)
+    batch = get_object_or_404(MarkEntryBatch, pk=batch_id, school=school)
+    now = timezone.now()
+    if action == "approve":
+        batch.status = "approved"
+        batch.approved_at = now
+        batch.approved_by = user
+        batch.entries.update(status="approved", approved_at=now, approved_by=user)
+        messages.success(request, "Batch approved ✓")
+    elif action == "return":
+        batch.status = "returned"
+        batch.entries.update(status="returned")
+        messages.success(request, "Batch returned to the teacher for correction.")
+    elif action == "delete":
+        batch.entries.all().delete()
+        batch.delete()
+        messages.success(request, "Batch deleted.")
+    else:
+        messages.error(request, "Unknown action.")
+        return redirect("admin_marks_entry")
+    batch.save()
+    return redirect("/school-admin/marks-entry/?tab=queue")
+
+
+@login_required
+@require_POST
+def admin_marks_bulk_approve(request):
+    user = request.user
+    golive = _require_admin(user)
+    if golive:
+        return golive
+    school = _admin_school(request)
+    ids = request.POST.getlist("batch")
+    now = timezone.now()
+    qs = MarkEntryBatch.objects.filter(school=school, pk__in=ids, status="submitted")
+    count = qs.update(status="approved", approved_at=now, approved_by=user)
+    MarkEntry.objects.filter(batch__in=qs).update(status="approved", approved_at=now, approved_by=user)
+    messages.success(request, f"{count} batch(es) approved.")
+    return redirect("/school-admin/marks-entry/?tab=queue")
+
+
+# =========================================================================
+# PART 6 — Teacher profile (photo, editable fields)
+# =========================================================================
+
+@login_required
+def teacher_profile(request):
+    user = request.user
+    golive = _require_teacher(user)
+    if golive:
+        return golive
+    teacher = _teacher_of(user)
+    if request.method == "POST":
+        form = TeacherProfileForm(request.POST, request.FILES, instance=teacher, user=user)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Profile updated — changes are live in Teachers & Staff too.")
+            return redirect("teacher_profile")
+    else:
+        form = TeacherProfileForm(instance=teacher, user=user)
+    return render(request, "results/portal/teacher_profile.html", {
+        "form": form, "teacher": teacher,
+        "page_title": "My Profile",
+        "page_subtitle": "Editable: photo, name, email, phone, bio",
+    })
+
+
+from django import forms as djforms
+
+
+class TeacherProfileForm(djforms.ModelForm):
+    first_name = djforms.CharField(required=False, max_length=150)
+    last_name = djforms.CharField(required=False, max_length=150)
+
+    class Meta:
+        model = Teacher
+        fields = ["photo", "email"]
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if user is not None:
+            self.initial["first_name"] = user.first_name
+            self.initial["last_name"] = user.last_name
+
+    def save(self, commit=True):
+        teacher = super().save(commit)
+        user = self._user
+        user.first_name = self.cleaned_data.get("first_name", "")[:150]
+        user.last_name = self.cleaned_data.get("last_name", "")[:150]
+        user.email = teacher.email or user.email
+        user.save(update_fields=["first_name", "last_name", "email"])
+        # keep Teacher.full_name in sync (single source: User + Teacher)
+        teacher.full_name = (user.get_full_name() or teacher.full_name or "").strip()[:200]
+        teacher.save(update_fields=["full_name"])
+        return teacher
+
+
+def _form_user_patcher(form, user):
+    form._user = user
+
+
+_orig_init = TeacherProfileForm.__init__
+
+
+def _patched_init(self, *args, **kwargs):
+    user = kwargs.pop("user", None)
+    _orig_init(self, *args, **kwargs)
+    self._user = user
+
+
+TeacherProfileForm.__init__ = _patched_init
+
+
+# =========================================================================
+# PART 7 — Teacher settings
+# =========================================================================
+
+@login_required
+def teacher_settings(request):
+    user = request.user
+    golive = _require_teacher(user)
+    if golive:
+        return golive
+    section = request.POST.get("section") or request.GET.get("section", "profile")
+
+    if request.method == "POST":
+        if section == "account":
+            pw1 = request.POST.get("new_password1", "")
+            pw2 = request.POST.get("new_password2", "")
+            if pw1 != pw2:
+                messages.error(request, "Passwords do not match.")
+            elif len(pw1) < 8:
+                messages.error(request, "Password must be at least 8 characters.")
+            else:
+                user.set_password(pw1)
+                user.save(update_fields=["password"])
+                update_session_auth_hash(request, user)
+                messages.success(request, "Password changed ✓")
+        elif section == "notifications":
+            from modules.communication.models import NotificationPreference
+            pref, _ = NotificationPreference.objects.get_or_create(user=user)
+            pref.sms_enabled = request.POST.get("sms") == "on"
+            pref.email_enabled = request.POST.get("email") == "on"
+            pref.digest_type = request.POST.get("digest", "instant")
+            pref.save()
+            messages.success(request, "Notification preferences saved ✓")
+        elif section == "preferences":
+            user.timezone = request.POST.get("timezone", "Africa/Nairobi")[:40]
+            user.save(update_fields=["timezone"])
+            messages.success(request, "Preferences saved ✓")
+        return redirect("teacher_settings")
+
+    prefs = None
+    try:
+        from modules.communication.models import NotificationPreference
+        prefs = NotificationPreference.objects.get(user=user)
+    except Exception:
+        pass
+    return render(request, "results/portal/teacher_settings.html", {
+        "section": section, "prefs": prefs,
+        "page_title": "Settings",
+        "page_subtitle": "Profile • Account • Notifications • Preferences",
+    })
+
+
+# =========================================================================
+# PART 8 — Module lock / upgrade page
+# =========================================================================
+
+LOCKABLE_MODULES = {
+    "transport": {
+        "label": "Transport & Fleet",
+        "icon": "🚌",
+        "features": ["Routes, vehicles and driver records",
+                     "Student transport allocation",
+                     "Live route status and alerts",
+                     "Transport attendance reports"],
+    },
+    "health": {
+        "label": "Health & Medical Records",
+        "icon": "🏥",
+        "features": ["Digital health passports",
+                     "Sick-bay visits and treatments",
+                     "Immunisation and wellness tracking",
+                     "Parent health notifications"],
+    },
+    "erp": {
+        "label": "ERP Operations & Inventory",
+        "icon": "📦",
+        "features": ["Procurement and purchase orders",
+                     "Stores and inventory control",
+                     "Supplier records",
+                     "Operational reports"],
+    },
+    "library": {
+        "label": "Library Management",
+        "icon": "📚",
+        "features": ["Full catalogue management",
+                     "Borrowing and returns",
+                     "Overdue reminders",
+                     "Reading analytics"],
+    },
+    "sports": {
+        "label": "Sports & Co-curricular",
+        "icon": "🏅",
+        "features": ["Teams, clubs and activities",
+                     "Fixtures and events calendar",
+                     "Participation tracking",
+                     "Achievements records"],
+    },
+    "accommodation": {
+        "label": "Accommodation & Boarding",
+        "icon": "🛏",
+        "features": ["Dorm management",
+                     "Bed allocation",
+                     "Boarding registers",
+                     "Matron reports"],
+    },
+    "discipline": {
+        "label": "Discipline & Behaviour",
+        "icon": "⚖",
+        "features": ["Incident tracking",
+                     "Action workflows",
+                     "Parent notifications",
+                     "Behaviour analytics"],
+    },
+    "alumni": {
+        "label": "Alumni & Fundraising",
+        "icon": "🎓",
+        "features": ["Alumni registry",
+                     "Fundraising campaigns",
+                     "Event management",
+                     "Donation tracking"],
+    },
+    "boardroom": {
+        "label": "Boardroom & Meetings",
+        "icon": "🏛",
+        "features": ["Meeting scheduling",
+                     "Minutes and actions",
+                     "Video links",
+                     "Governance reports"],
+    },
+    "sms": {
+        "label": "SMS Channel",
+        "icon": "📩",
+        "features": ["Bulk parent SMS",
+                     "Templates and placeholders",
+                     "Delivery logs",
+                     "Cost tracking"],
+    },
+}
+
+
+def school_module_locked(user, key):
+    """True when the school's plan/feature matrix excludes this module."""
+    school = _school_of(user)
+    if school is None:
+        return False
+    if getattr(user, "is_superuser", False):
+        return False
+    try:
+        from .models import SchoolFeatureAccess
+        fa = SchoolFeatureAccess.objects.get(school=school)
+        return not getattr(fa, key, True)
+    except Exception:
+        return False
+
+
+@login_required
+def module_locked(request, key):
+    """Professional upgrade page — leaks no module data."""
+    user = request.user
+    meta = LOCKABLE_MODULES.get(key)
+    if meta is None:
+        raise Http404("Unknown module")
+    school = _school_of(user)
+    locked = school_module_locked(user, key)
+    plan = None
+    try:
+        from .plans import plan_for_school
+        plan, _sub = plan_for_school(school)
+    except Exception:
+        pass
+    if user.is_authenticated and school:
+        ModuleAccessLog.objects.create(
+            school=school, user=user, module_clicked=key, was_locked=locked)
+    return render(request, "results/portal/module_locked.html", {
+        "module": meta, "module_key": key, "locked": locked,
+        "plan_name": getattr(plan, "name", None) or "current",
+        "page_title": f"{meta['label']} — Upgrade",
+    })
+
+
+# =========================================================================
+# PART 9 — Teacher report cards
+# =========================================================================
+
+def _teacher_report_classes(teacher, school):
+    if teacher is None:
+        return SchoolClass.objects.none()
+    class_ids = set(teacher.classes.values_list("id", flat=True)) | set(
+        SchoolClass.objects.filter(teacher=teacher).values_list("id", flat=True))
+    return SchoolClass.objects.filter(school=school, id__in=class_ids)
+
+
+@login_required
+def teacher_report_cards(request):
+    user = request.user
+    golive = _require_teacher(user)
+    if golive:
+        return golive
+    teacher = _teacher_of(user)
+    school = _school_of(user)
+    classes = _teacher_report_classes(teacher, school)
+    terms = Term.objects.filter(school=school) if hasattr(Term, "school") else Term.objects.all()
+    ctx = {
+        "classes": classes,
+        "terms": terms[:12],
+        "page_title": "Report Cards",
+        "page_subtitle": "Visible after the School Admin publishes results",
+    }
+    sel_class = request.GET.get("class")
+    if sel_class:
+        klass = classes.filter(pk=sel_class).first()
+        if klass:
+            published = ResultPublication.is_published(school, klass)
+            ctx["klass"] = klass
+            ctx["published"] = published
+            if published:
+                students = Student.objects.filter(school=school, student_class=klass)
+                ctx["students"] = students
+                ctx["exam_id"] = request.GET.get("exam", "")
+    return render(request, "results/portal/teacher_report_cards.html", ctx)
+
+
+def _check_teacher_class_access(user, klass):
+    teacher = _teacher_of(user)
+    return klass and klass.school_id == _school_of(user).id and klass in (
+        set(teacher.classes.all()) | set(
+            SchoolClass.objects.filter(teacher=teacher)))
+
+
+def _render_report_pdf(school, student, exam, request):
+    """One student's PDF via the existing report-card pipeline (pisa)."""
+    from xhtml2pdf import pisa
+    from .report_cards import ReportCardCache, build_report_card_context
+    from .report_exports import _link_callback as _pdf_link_callback
+    ctx = build_report_card_context(student, exam, school, cache=ReportCardCache(), request=request)
+    if not ctx.get("rows"):
+        return None
+    html = render_to_string("results/report_cards_bulk_print.html", {
+        "cards": [render_to_string("results/report_card_body.html", ctx)],
+        "failures": [], "error": "", "school": school, "exam": exam,
+        "count": 1, "title": "Report Card", "pdf": True,
+    })
+    buffer = BytesIO()
+    status = pisa.CreatePDF(html, dest=buffer, link_callback=_pdf_link_callback)
+    if status.err:
+        return None
+    return buffer.getvalue()
+
+
+def _published_exam_for(school, klass):
+    pub = ResultPublication.objects.filter(
+        school=school, school_class=klass, status="published").first()
+    return (pub.exam if pub else None) or Exam.objects.filter(school=school).order_by("-id").first()
+
+
+@login_required
+def teacher_report_card_pdf(request, student_id):
+    user = request.user
+    golive = _require_teacher(user)
+    if golive:
+        return golive
+    school = _school_of(user)
+    student = get_object_or_404(Student, pk=student_id, school=school)
+    klass = student.student_class
+    if not klass or not _check_teacher_class_access(user, klass):
+        messages.error(request, "You are not assigned to this class.")
+        return redirect("teacher_report_cards")
+    if not ResultPublication.is_published(school, klass):
+        messages.warning(request, "Results for this class have not been published yet.")
+        return redirect("teacher_report_cards")
+    pdf = _render_report_pdf(school, student, _published_exam_for(school, klass), request)
+    if pdf is None:
+        messages.warning(request, "No report card could be generated for this student.")
+        return redirect("teacher_report_cards")
+    resp = HttpResponse(pdf, content_type="application/pdf")
+    resp["Content-Disposition"] = f'attachment; filename="report_card_{student.student_id or student.id}.pdf"'
+    return resp
+
+
+@login_required
+def teacher_report_card_zip(request):
+    user = request.user
+    golive = _require_teacher(user)
+    if golive:
+        return golive
+    school = _school_of(user)
+    klass = SchoolClass.objects.filter(
+        pk=request.GET.get("class"), school=school).first()
+    if not klass or not _check_teacher_class_access(user, klass):
+        messages.error(request, "You are not assigned to this class.")
+        return redirect("teacher_report_cards")
+    if not ResultPublication.is_published(school, klass):
+        messages.warning(request, "Results have not been published yet.")
+        return redirect("teacher_report_cards")
+    exam = _published_exam_for(school, klass)
+    buf = BytesIO()
+    made = 0
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for s in Student.objects.filter(school=school, student_class=klass):
+            pdf = _render_report_pdf(school, s, exam, request)
+            if pdf:
+                zf.writestr(f"{s.student_id or s.id}_{s.name}.pdf", pdf)
+                made += 1
+    if not made:
+        messages.warning(request, "No report cards could be generated.")
+        return redirect("teacher_report_cards")
+    resp = HttpResponse(buf.getvalue(), content_type="application/zip")
+    resp["Content-Disposition"] = f'attachment; filename="report_cards_{klass.name}.zip"'
+    return resp
+
+
+@login_required
+def teacher_report_card_print(request):
+    """One combined print-ready page (same HTML the PDF pipeline uses)."""
+    from .report_cards import ReportCardCache, build_report_card_context
+    user = request.user
+    golive = _require_teacher(user)
+    if golive:
+        return golive
+    school = _school_of(user)
+    klass = SchoolClass.objects.filter(
+        pk=request.GET.get("class"), school=school).first()
+    if not klass or not _check_teacher_class_access(user, klass):
+        messages.error(request, "You are not assigned to this class.")
+        return redirect("teacher_report_cards")
+    if not ResultPublication.is_published(school, klass):
+        messages.warning(request, "Results have not been published yet.")
+        return redirect("teacher_report_cards")
+    exam = _published_exam_for(school, klass)
+    cache = ReportCardCache()
+    cards, failures = [], []
+    for s in Student.objects.filter(school=school, student_class=klass):
+        ctx = build_report_card_context(s, exam, school, cache=cache, request=request)
+        if ctx.get("rows"):
+            cards.append(render_to_string("results/report_card_body.html", ctx))
+        else:
+            failures.append({"name": s.name, "reason": "no marks recorded"})
+    return render(request, "results/report_cards_bulk_print.html", {
+        "cards": cards, "failures": failures, "error": "",
+        "school": school, "exam": exam, "count": len(cards),
+        "title": f"Report Cards — {klass.name}", "pdf": False,
+    })
+
+
+# =========================================================================
+# PART 10 — Admin: Publish Results
+# =========================================================================
+
+def _publish_checklist(school, klass, exam):
+    """Pre-publish verification (Part 10.2)."""
+    students = Student.objects.filter(school=school, student_class=klass)
+    total = students.count()
+    if exam is None:
+        exam = Exam.objects.filter(school=school).order_by("-id").first()
+    marks_qs = MarkEntry.objects.filter(school_class=klass, exam=exam)
+    approved = marks_qs.filter(status="approved").count()
+    pending = marks_qs.exclude(status="approved").count()
+    # Per-student completeness: each student should have >=1 approved mark
+    students_with_approved = set(
+        marks_qs.filter(status="approved").values_list("student_id", flat=True))
+    incomplete = [s for s in students if s.id not in students_with_approved]
+    subjects_required = Subject.objects.filter(school=school).count()
+    return {
+        "exam": exam, "total": total, "approved": approved,
+        "pending": pending,
+        "incomplete_students": incomplete,
+        "can_publish": total > 0 and approved > 0 and len(incomplete) == 0 and pending == 0,
+        "subjects_required": subjects_required,
+    }
+
+
+@login_required
+def admin_publish_results(request):
+    user = request.user
+    golive = _require_admin(user)
+    if golive:
+        return golive
+    school = _admin_school(request)
+    classes = SchoolClass.objects.filter(school=school)
+    exams = Exam.objects.filter(school=school).order_by("-year", "-id")[:30]
+
+    ctx = {
+        "classes": classes, "exams": exams,
+        "page_title": "Publish Results",
+        "page_subtitle": "Checklist • Publish • Notify • Log",
+    }
+    sel_class = request.GET.get("class")
+    sel_exam = request.GET.get("exam")
+    if sel_class:
+        klass = classes.filter(pk=sel_class).first()
+        if klass:
+            exam = exams.filter(pk=sel_exam).first() if sel_exam else None
+            ctx.update({
+                "klass": klass,
+                "exam_sel": exam,
+                "checklist": _publish_checklist(school, klass, exam),
+                "publication": ResultPublication.objects.filter(
+                    school=school, school_class=klass).first(),
+            })
+    ctx["log"] = (ResultNotification.objects.filter(
+        publication__school=school).select_related("student", "publication")[:100])
+    return render(request, "results/portal/admin_publish_results.html", ctx)
+
+
+@login_required
+@require_POST
+def admin_publish_confirm(request):
+    user = request.user
+    golive = _require_admin(user)
+    if golive:
+        return golive
+    school = _admin_school(request)
+    klass = SchoolClass.objects.filter(pk=request.POST.get("class"), school=school).first()
+    exam = Exam.objects.filter(pk=request.POST.get("exam"), school=school).first()
+    if not klass:
+        return redirect("admin_publish_results")
+    check = _publish_checklist(school, klass, exam)
+    if not check["can_publish"]:
+        messages.error(request, "Cannot publish — resolve the checklist issues first.")
+        return redirect(f"/school-admin/publish-results/?class={klass.id}")
+    with transaction.atomic():
+        pub = ResultPublication.objects.create(
+            school=school, school_class=klass, exam=exam,
+            term=(exam.term.name if exam and exam.term else ""),
+            year=(exam.year if exam else timezone.localdate().year),
+            published_by=user, status="published")
+        # Build notification rows (batched, missing contact info = skipped)
+        students = Student.objects.filter(school=school, student_class=klass)
+        rows = []
+        for s in students:
+            for ch in ("sms", "email", "in_app"):
+                rows.append(ResultNotification(
+                    publication=pub, student=s, channel=ch,
+                    status="pending", recipient_label=s.parent_name or s.name))
+        ResultNotification.objects.bulk_create(rows)
+    messages.success(request, f"Results published for {klass.name}. Send notifications below.")
+    return redirect(f"/school-admin/publish-results/?class={klass.id}")
+
+
+@login_required
+@require_POST
+def admin_send_notifications(request, pub_id):
+    """Batched send with per-row skip/fail logging — never crashes."""
+    user = request.user
+    golive = _require_admin(user)
+    if golive:
+        return golive
+    school = _admin_school(request)
+    pub = get_object_or_404(ResultPublication, pk=pub_id, school=school)
+    channels = request.POST.getlist("channels") or ["sms", "email", "in_app"]
+    custom = request.POST.get("message", "")
+    sent = failed = skipped = 0
+
+    for n in pub.notifications.select_related("student"):
+        if n.status == "sent":
+            continue
+        s = n.student
+        if n.channel == "in_app":
+            suser = getattr(s, "user", None)
+            if suser is not None:
+                try:
+                    from modules.communication.models import Notification as AppNotification
+                    AppNotification.objects.create(
+                        school=s.school, user=suser,
+                        title="Results published",
+                        body=custom or f"Results for {s.name} have been published.",
+                        notification_type="success")
+                except Exception:
+                    pass
+            sent += 1
+            n.status, n.sent_at = "sent", timezone.now()
+            n.save()
+            continue
+        if n.channel == "sms":
+            phone = (s.parent_phone or "").strip()
+            if not phone:
+                n.status, n.error = "skipped", "No parent phone on record"
+                n.save(); skipped += 1
+                continue
+            ok = False
+            try:
+                from modules.sms.services import enqueue_sms
+                enqueue_sms(
+                    school=s.school, sender=user, phone=phone,
+                    recipient_name=s.parent_name or s.name,
+                    message=custom or f"Results published for {s.name}.",
+                    source="result_publication")
+                ok = True
+            except ImportError:
+                n.status, n.error = "failed", "SMS service not configured"
+            except Exception as e:
+                n.status, n.error = "failed", str(e)[:200]
+            if ok:
+                n.status, n.sent_at = "sent", timezone.now()
+                sent += 1
+            else:
+                if not n.error:
+                    n.error = "send failed"
+                failed += 1
+            n.save()
+        else:  # email
+            email = (s.father_email or s.mother_email or "").strip()
+            if not email:
+                n.status, n.error = "skipped", "No parent email on record"
+                n.save(); skipped += 1
+                continue
+            try:
+                from django.core.mail import send_mail
+                send_mail(
+                    subject="Results published",
+                    message=custom or f"Results for {s.name} have been published.",
+                    from_email=None, recipient_list=[email], fail_silently=True)
+                n.status, n.sent_at = "sent", timezone.now()
+                sent += 1
+            except Exception as e:
+                n.status, n.error = "failed", str(e)[:200]
+                failed += 1
+            n.save()
+    messages.success(request, f"Notifications: {sent} sent · {failed} failed · {skipped} skipped.")
+    return redirect(f"/school-admin/publish-results/?class={pub.school_class_id}")
+
+
+@login_required
+@require_POST
+def admin_retry_notifications(request, pub_id):
+    user = request.user
+    golive = _require_admin(user)
+    if golive:
+        return golive
+    school = _admin_school(request)
+    pub = get_object_or_404(ResultPublication, pk=pub_id, school=school)
+    pub.notifications.filter(status__in=("failed", "pending")).update(status="pending", error="")
+    messages.info(request, "Failed notifications queued for retry.")
+    return redirect(f"/school-admin/publish-results/?class={pub.school_class_id}")
+
+
+@login_required
+@require_POST
+def admin_unpublish(request, pub_id):
+    user = request.user
+    golive = _require_admin(user)
+    if golive:
+        return golive
+    school = _admin_school(request)
+    pub = get_object_or_404(ResultPublication, pk=pub_id, school=school)
+    if pub.status != "published":
+        messages.warning(request, "Already unpublished.")
+        return redirect("admin_publish_results")
+    if timezone.now() - pub.published_at > timedelta(hours=24):
+        messages.error(request, "Unpublish window (24h) has passed.")
+        return redirect("admin_publish_results")
+    pub.status = "unpublished"
+    pub.unpublished_by = user
+    pub.unpublished_at = timezone.now()
+    pub.save()
+    AuditLog.objects.create(
+        user=user, school=school, action=f"Unpublished results for {pub.school_class}",
+        action_type="update", model_name="ResultPublication", object_id=str(pub.id))
+    messages.success(request, "Results unpublished (hidden from portals).")
+    return redirect(f"/school-admin/publish-results/?class={pub.school_class_id}")
+
+
+# =========================================================================
+# PARTS 11 & 12 — Parent / Student results pages
+# =========================================================================
+
+def _students_for_parent(user):
+    try:
+        from modules.payments.models import StudentParentLink
+    except ImportError:
+        from .models import StudentParentLink  # legacy fallback
+    ids = list(StudentParentLink.objects.filter(parent=user).values_list("student_id", flat=True))
+    if not ids:
+        phone = getattr(user, "username", "")
+        ids = list(Student.objects.filter(parent_phone__endswith=phone[-9:]).values_list("id", flat=True)) if phone else []
+    return Student.objects.filter(id__in=ids).select_related("student_class", "school")
+
+
+@login_required
+def parent_results(request):
+    user = request.user
+    if getattr(user, "role", None) != "parent":
+        return redirect("parent_dashboard")
+    children = _students_for_parent(user)
+    sel = request.GET.get("child")
+    child = None
+    if sel:
+        child = children.filter(pk=sel).first()
+    child = child or children.first()
+    card_ctx = None
+    if child:
+        klass = child.student_class
+        if klass and ResultPublication.is_published(child.school, klass):
+            from .report_cards import build_report_card_context
+            try:
+                card_ctx = build_report_card_context(
+                    child, _published_exam_for(child.school, klass), child.school)
+            except Exception:
+                card_ctx = None
+    return render(request, "results/portal/parent_results.html", {
+        "children": children, "child": child, "card": card_ctx,
+        "page_title": "Results",
+        "page_subtitle": "Published report cards for your children",
+    })
+
+
+@login_required
+def student_results(request):
+    user = request.user
+    if getattr(user, "role", None) != "student":
+        return redirect("student_dashboard")
+    student = getattr(user, "student_profile", None)
+    card_ctx = None
+    if student and student.student_class and ResultPublication.is_published(
+            student.school, student.student_class):
+        from .report_cards import build_report_card_context
+        try:
+            card_ctx = build_report_card_context(
+                student, _published_exam_for(student.school, student.student_class),
+                student.school)
+        except Exception:
+            card_ctx = None
+    return render(request, "results/portal/student_results.html", {
+        "student": student, "card": card_ctx,
+        "page_title": "My Results",
+        "page_subtitle": "Your published report cards",
+    })

@@ -1,0 +1,37 @@
+{% extends "results/portal/portal_base.html" %}
+{% block portal_content %}
+<style>
+  .pr-wrap{max-width:900px;margin:0 auto;}
+  .pr-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+  .chip{padding:8px 16px;border-radius:999px;border:1px solid #dfe4ee;background:#fff;color:#334155;font-weight:600;font-size:9.5pt;text-decoration:none;}
+  .chip.active{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;border-color:transparent;}
+  .card{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:20px;margin-bottom:14px;}
+  .btn{display:inline-block;padding:8px 16px;border-radius:8px;font-size:9.5pt;font-weight:600;text-decoration:none;border:none;cursor:pointer;}
+  .btn-p{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;}
+  .btn-s{background:#e2e8f0;color:#334155;}
+  .empty{padding:26px;text-align:center;color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;}
+</style>
+
+<div class="pr-wrap">
+  {% if children|length > 1 %}
+  <div class="pr-tabs">
+    {% for c in children %}
+      <a class="chip {% if child and child.id == c.id %}active{% endif %}" href="?child={{ c.id }}">{{ c.name }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if child %}
+    {% if card %}
+      <div class="card">
+        <h3 style="margin:0 0 12px;">Report Card — {{ child.name }}</h3>
+        {% include "results/report_card_body.html" with show_actions=1 %}
+      </div>
+    {% else %}
+      <div class="empty">Results for this term have not been published yet.</div>
+    {% endif %}
+  {% else %}
+    <div class="empty">No children are linked to your account. Contact the school office.</div>
+  {% endif %}
+</div>
+{% endblock %}

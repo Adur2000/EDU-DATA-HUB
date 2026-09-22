@@ -1,539 +1,426 @@
-
 <style>
+/* Exams tab — light professional theme. Scoped .ex-* names so styles never bleed into other tabs. */
 
-body{
-    background:linear-gradient(135deg,#667eea,#764ba2);
-    min-height:100vh;
-    font-family:'Segoe UI',sans-serif;
-}
-
-/* ================= CONTAINER ================= */
-.exam-container{
-    padding:2rem;
+.ex-wrap{
     max-width:1400px;
-    margin:auto;
+    margin:0 auto;
+    padding:12px 6px 8px;
+    color:#111827;
+    font-size:12px;
+    background:transparent;
 }
 
 /* ================= HEADER ================= */
-.page-header{
-    background:rgba(255,255,255,0.12);
-    backdrop-filter:blur(12px);
-    border-radius:18px;
-    padding:22px;
-    margin-bottom:22px;
-    box-shadow:0 6px 20px rgba(0,0,0,0.15);
-    color:white;
-}
-
-.page-header h2{
-    margin:0;
-    font-weight:700;
-}
-
-.header-buttons{
-    display:flex;
-    gap:10px;
-    flex-wrap:wrap;
-}
-
-.add-btn{
-    background:#10b981;
-    color:white;
-    padding:10px 16px;
-    border-radius:10px;
-    text-decoration:none;
-    font-weight:600;
-    transition:0.3s;
-}
-
-.add-btn:hover{
-    background:#059669;
-    transform:translateY(-2px);
-}
-
-.download-btn{
-    background:#2563eb;
-    color:white;
-    padding:10px 16px;
-    border-radius:10px;
-    text-decoration:none;
-    font-weight:600;
-    transition:0.3s;
-    border:none;
-    cursor:pointer;
-}
-
-.download-btn:hover{
-    background:#1d4ed8;
-    transform:translateY(-2px);
-}
-
-/* ================= STATS ================= */
-.stats-grid{
-    display:grid;
-    grid-template-columns:repeat(4,1fr);
-    gap:15px;
-    margin-bottom:20px;
-}
-
-.stat-card{
-    background:rgba(255,255,255,0.14);
-    backdrop-filter:blur(10px);
-    border-radius:16px;
-    padding:20px;
-    text-align:center;
-    color:white;
-    box-shadow:0 4px 15px rgba(0,0,0,0.12);
-    transition:0.3s;
-}
-
-.stat-card:hover{
-    transform:translateY(-4px);
-}
-
-.stat-card h3{
-    margin:0;
-    font-size:28px;
-    font-weight:700;
-}
-
-.stat-card p{
-    margin-top:8px;
-    font-size:13px;
-    opacity:0.9;
-}
-
-/* ================= TABLE BOX ================= */
-.table-box{
-    background:rgba(255,255,255,0.12);
-    backdrop-filter:blur(12px);
-    border-radius:18px;
-    padding:20px;
-    box-shadow:0 4px 15px rgba(0,0,0,0.15);
-}
-
-/* ================= FILTER ================= */
-.filter-bar{
+.ex-header{
     display:flex;
     justify-content:space-between;
     align-items:center;
-    margin-bottom:15px;
-    gap:10px;
     flex-wrap:wrap;
+    gap:10px;
+    padding-bottom:10px;
+    border-bottom:1px solid #e5e7eb;
+    margin-bottom:12px;
 }
 
-.search-input{
-    padding:12px;
-    border:none;
-    border-radius:12px;
-    width:300px;
+.ex-header h2{
+    margin:0;
+    font-size:18px;
+    font-weight:700;
+    color:#111827;
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+
+.ex-header .ex-sub{
+    margin-top:3px;
+    font-size:11px;
+    color:#6b7280;
+}
+
+.ex-header-btns{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    margin-left:auto;
+}
+
+.ex-btn{
+    padding:7px 12px;
+    border-radius:6px;
+    font-size:12px;
+    font-weight:600;
+    text-decoration:none;
+    border:1px solid transparent;
+    cursor:pointer;
+    transition:background .15s;
+    line-height:1.2;
+}
+
+.ex-btn.add{
+    background:#4f46e5;
+    color:#fff;
+}
+
+.ex-btn.add:hover{
+    background:#4338ca;
+    color:#fff;
+}
+
+.ex-btn.download{
+    background:#fff;
+    color:#374151;
+    border-color:#d1d5db;
+}
+
+.ex-btn.download:hover{
+    background:#f3f4f6;
+}
+
+/* ================= STAT CARDS ================= */
+.ex-stats{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:10px;
+    margin-bottom:12px;
+}
+
+.ex-stat{
+    background:#fff;
+    border:1px solid #e5e7eb;
+    border-radius:8px;
+    box-shadow:0 1px 2px rgba(0,0,0,.04);
+    padding:10px 12px;
+    transition:box-shadow .15s;
+}
+
+.ex-stat:hover{
+    box-shadow:0 3px 8px rgba(0,0,0,.08);
+}
+
+.ex-stat .ex-num{
+    font-size:20px;
+    font-weight:700;
+    color:#111827;
+    line-height:1.2;
+}
+
+.ex-stat .ex-label{
+    margin-top:2px;
+    font-size:10px;
+    text-transform:uppercase;
+    letter-spacing:.05em;
+    color:#6b7280;
+    font-weight:600;
+}
+
+/* ================= SEARCH ================= */
+.ex-toolbar{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:10px;
+}
+
+.ex-search{
+    width:280px;
+    max-width:100%;
+    padding:7px 10px;
+    font-size:12px;
+    color:#111827;
+    background:#fff;
+    border:1px solid #d1d5db;
+    border-radius:6px;
     outline:none;
-    font-size:14px;
+}
+
+.ex-search:focus{
+    border-color:#4f46e5;
+    box-shadow:0 0 0 2px rgba(79,70,229,.12);
 }
 
 /* ================= TABLE ================= */
-.table{
-    margin-bottom:0;
+.ex-table-box{
+    background:#fff;
+    border:1px solid #e5e7eb;
+    border-radius:8px;
+    box-shadow:0 1px 2px rgba(0,0,0,.04);
     overflow:hidden;
-    border-radius:12px;
 }
 
-.table thead{
-    background:#111827;
+.ex-table{
+    width:100%;
+    border-collapse:collapse;
+    background:#fff;
 }
 
-.table thead th{
-    color:white !important;
-    font-size:13px;
-    padding:14px !important;
-    border:none;
+.ex-table thead th{
+    background:#f3f4f6;
+    color:#374151;
+    font-size:11px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:.03em;
+    padding:8px 12px;
+    text-align:left;
+    border-bottom:1px solid #e5e7eb;
+    white-space:nowrap;
 }
 
-.table tbody tr{
-    transition:0.3s;
-}
-
-.table tbody tr:hover{
-    background:rgba(255,255,255,0.08);
-}
-
-.table td{
-    color:white;
-    padding:14px !important;
+.ex-table tbody td{
+    padding:8px 12px;
+    font-size:12px;
+    color:#1f2937;
+    background:#fff;
+    border-bottom:1px solid #f3f4f6;
     vertical-align:middle;
-    border-color:rgba(255,255,255,0.08);
 }
 
-.exam-name{
-    color:#facc15;
-    font-weight:700;
+.ex-table tbody tr:hover td{
+    background:#f9fafb;
 }
 
-.year-badge{
-    background:#06b6d4;
-    padding:6px 12px;
-    border-radius:20px;
-    font-size:12px;
+.ex-name{
     font-weight:600;
-    color:white;
+    color:#111827;
 }
 
-.school-badge{
-    background:#8b5cf6;
-    padding:6px 12px;
-    border-radius:20px;
-    font-size:12px;
+.ex-pill{
+    display:inline-block;
+    padding:2px 10px;
+    border-radius:999px;
+    font-size:11px;
     font-weight:600;
-    color:white;
 }
 
-.score-badge{
-    background:#f59e0b;
-    padding:5px 11px;
-    border-radius:20px;
-    font-size:12px;
+.ex-pill.year{
+    background:#e0f2fe;
+    color:#075985;
+}
+
+.ex-pill.school{
+    background:#ede9fe;
+    color:#5b21b6;
+}
+
+.ex-pill.score{
+    background:#fef3c7;
+    color:#92400e;
+}
+
+/* ================= STATUS BADGES ================= */
+.ex-status{
+    display:inline-block;
+    padding:2px 10px;
+    border-radius:999px;
+    font-size:11px;
     font-weight:700;
-    color:white;
-}
-
-/* ================= STATUS TOGGLE ================= */
-.status-toggle-form{
-    display:inline;
-}
-
-.toggle-btn{
     border:none;
-    padding:6px 14px;
-    border-radius:20px;
-    font-size:12px;
-    font-weight:700;
     cursor:pointer;
-    transition:0.25s;
-    letter-spacing:0.3px;
+    transition:filter .15s;
 }
 
-.toggle-btn.active{
-    background:#10b981;
-    color:white;
+.ex-status.on{
+    background:#dcfce7;
+    color:#166534;
 }
 
-.toggle-btn.active:hover{
-    background:#059669;
+.ex-status.on:hover{
+    filter:brightness(.95);
 }
 
-.toggle-btn.inactive{
-    background:#6b7280;
-    color:white;
+.ex-status.off{
+    background:#f3f4f6;
+    color:#4b5563;
 }
 
-.toggle-btn.inactive:hover{
-    background:#4b5563;
+.ex-status.off:hover{
+    filter:brightness(.95);
 }
 
-/* ================= BUTTONS ================= */
-.action-buttons{
+.ex-status.static{
+    cursor:default;
+}
+
+/* ================= ACTION BUTTONS ================= */
+.ex-actions{
     display:flex;
+    gap:6px;
     justify-content:center;
-    gap:8px;
-    flex-wrap:wrap;
 }
 
-.edit-btn{
-    background:#f59e0b;
-    color:white;
-    border:none;
-    padding:6px 12px;
-    border-radius:8px;
-    text-decoration:none;
-    font-size:12px;
+.ex-act{
+    padding:4px 10px;
+    border-radius:6px;
+    font-size:11px;
     font-weight:600;
+    text-decoration:none;
+    border:none;
+    transition:background .15s;
 }
 
-.edit-btn:hover{
+.ex-act.edit{
+    background:#fbbf24;
+    color:#1f2937;
+}
+
+.ex-act.edit:hover{
     background:#d97706;
-    color:white;
+    color:#fff;
 }
 
-.delete-btn{
+.ex-act.delete{
     background:#ef4444;
-    color:white;
-    border:none;
-    padding:6px 12px;
-    border-radius:8px;
-    text-decoration:none;
-    font-size:12px;
-    font-weight:600;
+    color:#fff;
 }
 
-.delete-btn:hover{
+.ex-act.delete:hover{
     background:#dc2626;
-    color:white;
 }
 
-/* ================= EMPTY ================= */
-.empty-row{
+/* ================= EMPTY / FOOTER ================= */
+.ex-empty{
     text-align:center;
-    color:white;
-    padding:25px !important;
-    font-weight:600;
-}
-
-/* ================= FOOTER ================= */
-.footer-note{
-    text-align:center;
-    color:white;
-    margin-top:18px;
+    padding:28px 10px !important;
+    color:#6b7280;
     font-weight:500;
-    opacity:0.9;
+}
+
+.ex-footer{
+    text-align:center;
+    color:#9ca3af;
+    font-size:11px;
+    margin-top:10px;
 }
 
 /* ================= RESPONSIVE ================= */
-@media(max-width:992px){
-    .stats-grid{
-        grid-template-columns:1fr 1fr;
-    }
+@media(max-width:900px){
+    .ex-stats{grid-template-columns:repeat(2,1fr);}
+    .ex-header-btns{margin-left:0;}
 }
 
 @media(max-width:600px){
-
-    .stats-grid{
-        grid-template-columns:1fr;
-    }
-
-    .search-input{
-        width:100%;
-    }
-
-    .page-header{
-        text-align:center;
-    }
-
-    .header-buttons{
-        justify-content:center;
-        margin-top:15px;
-    }
+    .ex-stats{grid-template-columns:1fr;}
+    .ex-search{width:100%;}
 }
-
 </style>
 
-<div class="container-fluid py-4">
+<div class="ex-wrap">
 
-<div class="exam-container">
-
-    <!-- ================= HEADER ================= -->
-    <div class="page-header d-flex justify-content-between align-items-center flex-wrap">
-
+    <!-- HEADER -->
+    <div class="ex-header">
         <div>
             <h2>📝 Exams Dashboard</h2>
-            <small>Manage all school examinations professionally</small>
+            <div class="ex-sub">Manage all school examinations</div>
         </div>
-
-        <div class="header-buttons">
-
-            <a href="{% url 'add_exam' %}" class="add-btn">
-                ➕ Add Exam
-            </a>
-
-            <button onclick="window.print()" class="download-btn">
-                ⬇ Download List
-            </button>
-
+        <div class="ex-header-btns">
+            <a href="{% url 'add_exam' %}" class="ex-btn add">➕ Add Exam</a>
+            <button type="button" onclick="window.print()" class="ex-btn download">⬇ Download List</button>
         </div>
-
     </div>
 
-    <!-- ================= MESSAGES ================= -->
-    {% if messages %}
-        {% for message in messages %}
-        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
-            {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <!-- STATS -->
+    <div class="ex-stats">
+        <div class="ex-stat">
+            <div class="ex-num">{{ exams|length }}</div>
+            <div class="ex-label">Total Exams</div>
         </div>
-        {% endfor %}
-    {% endif %}
-
-    <!-- ================= STATS ================= -->
-    <div class="stats-grid">
-
-        <div class="stat-card">
-            <h3>{{ exams|length }}</h3>
-            <p>Total Exams</p>
+        <div class="ex-stat">
+            <div class="ex-num">{{ active_count }}</div>
+            <div class="ex-label">Active Exams</div>
         </div>
-
-        <div class="stat-card">
-            <h3>{{ active_count }}</h3>
-            <p>Active Exams</p>
+        <div class="ex-stat">
+            <div class="ex-num">{% if user.is_superuser %}CEO{% else %}School{% endif %}</div>
+            <div class="ex-label">Access Level</div>
         </div>
-
-        <div class="stat-card">
-            <h3>
-                {% if user.is_superuser %}
-                    CEO
-                {% else %}
-                    School
-                {% endif %}
-            </h3>
-            <p>Access Level</p>
+        <div class="ex-stat">
+            <div class="ex-num">📊</div>
+            <div class="ex-label">Performance Tracking</div>
         </div>
-
-        <div class="stat-card">
-            <h3>📊</h3>
-            <p>Performance Tracking</p>
-        </div>
-
     </div>
 
-    <!-- ================= TABLE ================= -->
-    <div class="table-box">
+    <!-- SEARCH -->
+    <div class="ex-toolbar">
+        <input type="text" id="exSearchInput" class="ex-search"
+               placeholder="🔍 Search exams by name or year...">
+    </div>
 
-        <!-- SEARCH -->
-        <div class="filter-bar">
-
-            <input type="text"
-                   id="searchInput"
-                   class="search-input"
-                   placeholder="🔍 Search exams by name or year...">
-
-        </div>
-
-        <div class="table-responsive">
-
-            <table class="table align-middle table-hover" id="examTable">
-
+    <!-- TABLE -->
+    <div class="ex-table-box">
+        <div style="overflow-x:auto;">
+            <table class="ex-table" id="exTable">
                 <thead>
                     <tr>
-
                         <th>#</th>
-
-                        {% if user.is_superuser %}
-                        <th>🏫 School</th>
-                        {% endif %}
-
-                        <th>📘 Exam Name</th>
-                        <th>📅 Year</th>
-                        <th>🏆 Max Score</th>
-                        <th class="text-center">✅ Status</th>
-                        <th class="text-center">⚙ Actions</th>
-
+                        {% if user.is_superuser %}<th>School</th>{% endif %}
+                        <th>Exam Name</th>
+                        <th>Year</th>
+                        <th>Max Score</th>
+                        <th style="text-align:center;">Status</th>
+                        <th style="text-align:center;">Actions</th>
                     </tr>
                 </thead>
-
                 <tbody>
-
                     {% for exam in exams %}
                     <tr>
-
                         <td>{{ forloop.counter }}</td>
-
                         {% if user.is_superuser %}
-                        <td>
-                            <span class="school-badge">
-                                {{ exam.school.name }}
-                            </span>
-                        </td>
+                        <td><span class="ex-pill school">{{ exam.school.name }}</span></td>
                         {% endif %}
-
-                        <td class="exam-name">
-                            {{ exam.name }}
-                        </td>
-
-                        <td>
-                            <span class="year-badge">
-                                {{ exam.year }}
-                            </span>
-                        </td>
-
-                        <td>
-                            <span class="score-badge">
-                                {{ exam.max_score }}
-                            </span>
-                        </td>
-
-                        <td class="text-center">
+                        <td class="ex-name">{{ exam.name }}</td>
+                        <td><span class="ex-pill year">{{ exam.year }}</span></td>
+                        <td><span class="ex-pill score">{{ exam.max_score }}</span></td>
+                        <td style="text-align:center;">
                             {% if user.role == "admin" %}
-                            {# School admins can toggle exam status #}
-                            <form class="status-toggle-form"
-                                  method="POST"
-                                  action="{% url 'toggle_exam_active' exam.id %}">
+                            <form method="POST" action="{% url 'toggle_exam_active' exam.id %}" style="display:inline;">
                                 {% csrf_token %}
                                 <button type="submit"
-                                        class="toggle-btn {% if exam.is_active %}active{% else %}inactive{% endif %}"
+                                        class="ex-status {% if exam.is_active %}on{% else %}off{% endif %}"
                                         title="Click to {% if exam.is_active %}deactivate{% else %}activate{% endif %}">
                                     {% if exam.is_active %}✅ Active{% else %}⛔ Inactive{% endif %}
                                 </button>
                             </form>
                             {% else %}
-                            {# Superusers and non-admin roles see a read-only badge #}
-                                {% if exam.is_active %}
-                                    <span class="toggle-btn active" style="cursor:default">✅ Active</span>
-                                {% else %}
-                                    <span class="toggle-btn inactive" style="cursor:default">⛔ Inactive</span>
-                                {% endif %}
+                                <span class="ex-status {% if exam.is_active %}on{% else %}off{% endif %} static">
+                                    {% if exam.is_active %}✅ Active{% else %}⛔ Inactive{% endif %}
+                                </span>
                             {% endif %}
                         </td>
-
                         <td>
-
-                            <div class="action-buttons">
-
-                                <a href="{% url 'edit_exam' exam.id %}"
-                                   class="edit-btn">
-                                   ✏ Edit
-                                </a>
-
-                                <a href="{% url 'delete_exam' exam.id %}"
-                                   class="delete-btn"
-                                   onclick="return confirm('⚠️ Delete this exam permanently?');">
-                                   🗑 Delete
-                                </a>
-
+                            <div class="ex-actions">
+                                <a href="{% url 'edit_exam' exam.id %}" class="ex-act edit">✏ Edit</a>
+                                <a href="{% url 'delete_exam' exam.id %}" class="ex-act delete"
+                                   onclick="return confirm('⚠️ Delete this exam permanently?');">🗑 Delete</a>
                             </div>
-
                         </td>
-
                     </tr>
-
                     {% empty %}
                     <tr>
-                        <td colspan="7" class="empty-row">
-                            📭 No exams found.
+                        <td colspan="7" class="ex-empty">
+                            📭 No exams found. Click "➕ Add Exam" to create your first exam.
                         </td>
                     </tr>
                     {% endfor %}
-
                 </tbody>
-
             </table>
-
         </div>
-
     </div>
 
-    <!-- FOOTER -->
-    <div class="footer-note">
-        📚 Smart examination management system
-    </div>
+    <div class="ex-footer">📚 Smart examination management system</div>
 
 </div>
 
-</div>
-
-<!-- ================= SEARCH SCRIPT ================= -->
+<!-- SEARCH SCRIPT (scoped to this tab) -->
 <script>
-
-document.getElementById("searchInput").addEventListener("keyup", function(){
-
-    let value = this.value.toLowerCase();
-
-    document.querySelectorAll("#examTable tbody tr").forEach(function(row){
-
-        row.style.display =
-            row.innerText.toLowerCase().includes(value)
-            ? ""
-            : "none";
-
+(function(){
+    var input = document.getElementById("exSearchInput");
+    var table = document.getElementById("exTable");
+    if(!input || !table) return;
+    input.addEventListener("keyup", function(){
+        var value = this.value.toLowerCase();
+        table.querySelectorAll("tbody tr").forEach(function(row){
+            row.style.display = row.innerText.toLowerCase().includes(value) ? "" : "none";
+        });
     });
-
-});
-
+})();
 </script>

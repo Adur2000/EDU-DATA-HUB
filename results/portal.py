@@ -328,6 +328,18 @@ def _items(rows):
     return [i for i in rows if i]
 
 
+def _locked(user, key, label, icon):
+    """Nav item for a plan-locked module: routes to the upgrade page."""
+    try:
+        from .portal_modules import school_module_locked
+        if school_module_locked(user, key):
+            url = _r("module_locked", key=key)
+            return {"label": label, "icon": icon, "url": url, "locked": True, "key": key}
+    except Exception:
+        pass
+    return None
+
+
 def portal_nav(role, user=None):
     """Role-specific sidebar: list of {label, icon, url, badge?} dicts."""
     nav = []
@@ -335,24 +347,38 @@ def portal_nav(role, user=None):
         nav = [
             {"label": "Dashboard", "icon": "⌂", "url": _r("teacher_dashboard")},
             {"label": "My Classes", "icon": "🎓", "url": _r("teacher_dashboard") + "#classes"},
-            {"label": "Upload Marks", "icon": "📝", "url": _r("upload_marks")},
-            {"label": "Take Attendance", "icon": "✅", "url": _r("mark_attendance")},
+            {"label": "Marks Entry", "icon": "✏️", "url": _r("teacher_marks_entry")},
+            {"label": "Results (Approved)", "icon": "📊", "url": _r("teacher_marks_results")},
+            {"label": "Report Cards", "icon": "📄", "url": _r("teacher_report_cards")},
+            {"label": "Attendance", "icon": "✅", "url": _r("teacher_attendance_tabs")},
             {"label": "Exams", "icon": "🗂", "url": _r("manage_exams")},
             {"label": "Timetable", "icon": "🕐", "url": _r("timetable_grid")},
-            {"label": "Discipline", "icon": "⚖", "url": _r("discipline_management")},
-            {"label": "Learning Materials", "icon": "📚", "url": _r("module_curriculum:teacher_dashboard")},
-            {"label": "Sports & Clubs", "icon": "🏅", "url": _r("module_sports:dashboard")},
-            {"label": "Transport", "icon": "🚌", "url": _r("module_transport:dashboard")},
+            {"label": "Learning Material", "icon": "📚", "url": _r("teacher_materials")},
             {"label": "Messages", "icon": "✉", "url": _r("send_message")},
             {"label": "Notifications", "icon": "🔔", "url": _r("notifications")},
             {"label": "Analytics", "icon": "📈", "url": _r("attendance_report")},
         ]
+        for key, label, icon in (
+            ("sports", "Sports & Clubs", "🏅"),
+            ("transport", "Transport", "🚌"),
+            ("discipline", "Discipline", "⚖"),
+            ("library", "Library", "📚"),
+        ):
+            item = _locked(user, key, label, icon) if user else None
+            nav.append(item or {
+                "label": label, "icon": icon,
+                "url": _r({"sports": "module_sports:dashboard",
+                            "transport": "module_transport:dashboard",
+                            "discipline": "discipline_management",
+                            "library": "module_library:dashboard"}[key]) or "#",
+            })
+        nav.append({"label": "Settings", "icon": "⚙️", "url": _r("teacher_settings")})
     elif role == "parent":
         pay = _r("module_payments:parent_payment_home")
         nav = [
             {"label": "Family Dashboard", "icon": "⌂", "url": _r("parent_dashboard")},
             {"label": "My Children", "icon": "👨‍👩‍👧", "url": _r("parent_dashboard") + "#children"},
-            {"label": "Results", "icon": "📊", "url": _r("parent_dashboard") + "#academics"},
+            {"label": "Results", "icon": "📊", "url": _r("parent_results")},
             {"label": "Attendance", "icon": "✅", "url": _r("parent_dashboard") + "#academics"},
             {"label": "Timetable", "icon": "🕐", "url": _r("parent_dashboard") + "#child"},
             {"label": "Fee Balance", "icon": "💰", "url": pay or (_r("parent_dashboard") + "#finance")},
@@ -366,7 +392,7 @@ def portal_nav(role, user=None):
         nav = [
             {"label": "Dashboard", "icon": "⌂", "url": _r("student_dashboard")},
             {"label": "My Timetable", "icon": "🕐", "url": _r("student_dashboard") + "#timetable"},
-            {"label": "My Results", "icon": "📊", "url": _r("student_dashboard") + "#results"},
+            {"label": "My Results", "icon": "📊", "url": _r("student_results")},
             {"label": "Attendance", "icon": "✅", "url": _r("student_dashboard") + "#attendance"},
             {"label": "Sports & Clubs", "icon": "🏅", "url": _r("student_dashboard") + "#activities"},
             {"label": "Library", "icon": "📚", "url": _r("module_library:dashboard")},

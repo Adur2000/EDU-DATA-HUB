@@ -584,22 +584,19 @@ def register_view(request):
 @require_perm("can_manage_students")
 def student_list(request):
 
-    print("Logged in user:", request.user.username)
-    print("User school:", request.user.school)
-
     students = Student.objects.filter(
         school=request.user.school
     )
 
-    # Gender Filter
+    # Gender Filter (preserved across pagination via query string)
     gender = request.GET.get("gender")
 
     if gender:
         students = students.filter(gender=gender)
 
-    print("Number of students found:", students.count())
+    students = students.select_related("student_class", "student_class__stream").order_by("name")
 
-    # Gender Statistics
+    # Gender Statistics (school-wide, independent of the filter)
     male_count = Student.objects.filter(
         school=request.user.school,
         gender="Male"
@@ -610,11 +607,18 @@ def student_list(request):
         gender="Female"
     ).count()
 
+    # ---- Pagination: 50 records per page (FIX 1.2) ----
+    from django.core.paginator import Paginator
+    paginator = Paginator(students, 50)
+    page_obj = paginator.get_page(request.GET.get("page", 1))
+
     return render(
         request,
         "results/student_list.html",
         {
-            "students": students,
+            "page_obj": page_obj,
+            "students": page_obj.object_list,
+            "total_students": paginator.count,
             "male_count": male_count,
             "female_count": female_count,
             "selected_gender": gender,
@@ -819,47 +823,6 @@ def teacher_list(request):
     return render(request, "results/teacher_list.html", {
         "teachers": teachers
     })
-
-@login_required
-def add_teacher(request):
-
-    form = TeacherForm(request.POST or None)
-
-    if form.is_valid():
-        teacher = form.save(commit=False)
-
-        # =========================
-        # SAFE SCHOOL RESOLUTION
-        # =========================
-        school = None
-
-        if hasattr(request.user, "school") and request.user.school:
-            school = request.user.school
-
-        else:
-            school_admin = SchoolAdmin.objects.filter(user=request.user).first()
-            if school_admin:
-                school = school_admin.school
-
-        # 🚨 HARD STOP IF SCHOOL NOT FOUND
-        if not school:
-            form.add_error(None, "School not found for this user.")
-            return render(request, "results/add_teacher.html", {"form": form})
-
-        teacher.school = school
-        teacher.save()
-
-        # Only needed if M2M exists
-        if hasattr(form, "save_m2m"):
-            form.save_m2m()
-
-        return redirect("teacher_list")
-
-    else:
-        # 🔥 CRITICAL: show why it failed
-        print("FORM ERRORS:", form.errors)
-
-    return render(request, "results/add_teacher.html", {"form": form})
 
 @login_required
 def edit_teacher(request, id):
@@ -1163,62 +1126,88 @@ def add_teacher(request):
 
     form = TeacherForm(request.POST or None)
 
-    if form.is_valid():
-        teacher = form.save(commit=False)
+    if request.method == "POST" and form.is_valid():
+        from django.db import transaction
+        from django.contrib.auth import get_user_model
+        from django.utils.crypto import get_random_string
 
-        # =========================
-        # SAFE SCHOOL RESOLUTION
-        # =========================
-        school = None
+        try:
+            with transaction.atomic():
+                teacher = form.save(commit=False)
 
-        if hasattr(request.user, "school") and request.user.school:
-            school = request.user.school
+                # ---- school resolution (tenant isolation) ----
+                school = getattr(request.user, "school", None)
+                if school is None:
+                    sa = SchoolAdmin.objects.filter(user=request.user).first()
+                    if sa:
+                        school = sa.school
+                if not school:
+                    form.add_error(None, "School not found for this user. Contact support.")
+                    raise ValueError("no-school")
 
-        else:
-            school_admin = SchoolAdmin.objects.filter(user=request.user).first()
-            if school_admin:
-                school = school_admin.school
+                # ---- visible duplicate-email validation ----
+                if teacher.email and Teacher.objects.filter(
+                        email__iexact=teacher.email).exists():
+                    form.add_error(
+                        "email",
+                        "A teacher with this email already exists in the system.")
+                    raise ValueError("dup-email")
 
-        # 🚨 HARD STOP IF SCHOOL NOT FOUND
-        if not school:
-            form.add_error(None, "School not found for this user.")
-            return render(request, "results/add_teacher.html", {"form": form})
+                # ---- unique username from the email ----
+                UserM = get_user_model()
+                raw_password = form.cleaned_data.get("password") or get_random_string(10)
+                base_u = (teacher.email or teacher.full_name or "teacher").split("@")[0].split()[0][:140] or "teacher"
+                username, i = base_u, 2
+                while UserM.objects.filter(username__iexact=username).exclude(
+                        email=(teacher.email or "")).exists():
+                    username = f"{base_u}{i}"
+                    i += 1
 
-        teacher.school = school
+                try:
+                    user = UserM.objects.create_user(
+                        username=username,
+                        email=teacher.email or "",
+                        password=raw_password,
+                        role="teacher",
+                        school=school,
+                        first_name=(teacher.full_name or "").split()[0][:150] if teacher.full_name else "",
+                        last_name=" ".join((teacher.full_name or "").split()[1:])[:150],
+                    )
+                except Exception:
+                    user = None  # email collision or similar — teacher record still saves
 
-        # PLAN LIMIT ENFORCEMENT (CEO plans)
-        from .plans import plan_limit_reached
+                teacher.school = school
+                teacher.user = user
+                teacher.save()
+                form.save_m2m()
 
-        if plan_limit_reached(school, "teachers"):
-            messages.error(
+                if user:
+                    from .portal import provision_teacher_account
+                    provision_teacher_account(teacher, username, raw_password)
+
+            messages.success(
                 request,
-                "Teacher limit reached for this school's subscription plan. "
-                "Ask the CEO to upgrade the plan."
+                f"Teacher '{teacher.full_name}' saved. Login — username: {username}"
+                + (" (password as entered)" if form.cleaned_data.get("password")
+                   else f", temporary password: {raw_password}"),
             )
+        except ValueError as e:
+            if str(e) not in ("no-school", "dup-email"):
+                form.add_error(None, f"Could not save teacher: {e}")
+        except Exception as e:
+            from django.db import IntegrityError
+            if isinstance(e, IntegrityError):
+                form.add_error(
+                    None,
+                    "A teacher with these details already exists — check the email address.")
+            else:
+                form.add_error(None, f"Could not save teacher: {e}")
+
+        if not form.errors:
             return redirect("teacher_list")
 
-        teacher.save()
-
-        # Only needed if M2M exists
-        if hasattr(form, "save_m2m"):
-            form.save_m2m()
-
-        # ✅ Audit Log
-        AuditLog.objects.create(
-            user=request.user,
-            school=school,
-            action="Added teacher",
-            action_type="create",
-            action_details=f"Added Teacher: {teacher.name}",
-            model_name="Teacher",
-            object_id=str(teacher.id),
-        )
-
-        return redirect("teacher_list")
-
-    else:
-        # 🔥 CRITICAL: show why it failed
-        print("FORM ERRORS:", form.errors)
+    elif request.method == "POST":
+        messages.error(request, "Please fix the highlighted errors below.")
 
     return render(request, "results/add_teacher.html", {"form": form})
 
@@ -2211,7 +2200,15 @@ def dashboard(request):
 
     user = request.user
 
-    if user.is_superuser:
+    # Superusers land on the Control Tower from /dashboard/ and /ceo-dashboard/,
+    # but /school-admin/dashboard/ must show the SCHOOL-ADMIN dashboard so
+    # Academic Hub (marks entry, publish results) stays reachable for them.
+    _superuser_wants_school_admin = (
+        user.is_superuser
+        and request.resolver_match.url_name == "school_admin_dashboard"
+    )
+
+    if user.is_superuser and not _superuser_wants_school_admin:
 
         # =====================================================
         # GLOBAL DATA
@@ -2800,9 +2797,12 @@ def dashboard(request):
     # =========================================================
     # SCHOOL ADMIN DASHBOARD
     # =========================================================
-    elif hasattr(user, "role") and user.role == "admin":
+    elif hasattr(user, "role") and (
+            user.role == "admin" or _superuser_wants_school_admin):
 
-        school = user.school
+        # Superusers opening /school-admin/dashboard/ explicitly get the
+        # school-admin view (their Control Tower stays on /ceo-dashboard/).
+        school = user.school or School.objects.first()
 
         # Live subscription status shown in the dashboard header
         subscription = getattr(school, "schoolsubscription", None)
@@ -4192,25 +4192,49 @@ def exam_history(request):
 @login_required
 @require_perm("can_view_teacher_records")
 def teacher_history(request):
-    # CEO or superuser sees all schools
+    from django.core.paginator import Paginator
+
+    # CEO or superuser sees all schools; everyone else is tenant-locked
     if request.user.role == "ceo" or request.user.is_superuser:
         teacher_records = Teacher.objects.select_related("school").all().order_by("full_name")
     else:
         teacher_records = Teacher.objects.filter(school=request.user.school).order_by("full_name")
 
     # Filters
-    teacher_name = request.GET.get("teacher_name", "")
-    school_id = request.GET.get("school_id", "")
+    teacher_name = request.GET.get("teacher_name", "").strip()
+    school_id = request.GET.get("school_id", "").strip()
+    status = request.GET.get("status", "").strip()
 
     if teacher_name:
         teacher_records = teacher_records.filter(full_name__icontains=teacher_name)
     if school_id:
         teacher_records = teacher_records.filter(school_id=school_id)
+    if status == "active":
+        teacher_records = teacher_records.filter(date_left__isnull=True)
+    elif status == "inactive":
+        teacher_records = teacher_records.filter(date_left__isnull=False)
+
+    # Stats (computed on the pre-pagination queryset)
+    total_teachers = teacher_records.count()
+    active_count = teacher_records.filter(date_left__isnull=True).count()
+    inactive_count = teacher_records.filter(date_left__isnull=False).count()
+    department_count = teacher_records.order_by().values("teacher_type").distinct().count()
+
+    # Paginate 25 per page
+    paginator = Paginator(teacher_records, 25)
+    page_number = request.GET.get("page", 1)
+    page_obj = paginator.get_page(page_number)
 
     context = {
-        "teacher_records": teacher_records,
+        "page_obj": page_obj,
+        "total_teachers": total_teachers,
+        "active_count": active_count,
+        "inactive_count": inactive_count,
+        "on_leave_count": 0,
+        "department_count": department_count,
         "teacher_name": teacher_name,
         "school_id": school_id,
+        "status": status,
         "schools": School.objects.all(),
     }
     return render(request, "results/teacher_history.html", context)
@@ -4270,7 +4294,7 @@ def attendance_list(request):
     total_count = len(records) if not filters_active else records.count()
 
     # Paginate 100 per page
-    paginator = Paginator(records, 100)
+    paginator = Paginator(records, 25)
     page_number = request.GET.get("page", 1)
     page_obj = paginator.get_page(page_number)
 

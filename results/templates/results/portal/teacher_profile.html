@@ -1,0 +1,46 @@
+{% extends "results/portal/portal_base.html" %}
+{% load static %}
+{% block portal_content %}
+<style>
+  .pf-wrap{max-width:760px;margin:0 auto;}
+  .card{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:20px;margin-bottom:14px;}
+  .card h3{margin:0 0 14px;font-size:12pt;color:#1e293b;}
+  label{display:block;font-size:9pt;color:#64748b;font-weight:600;margin:10px 0 4px;}
+  input[type=text],input[type=email]{width:100%;padding:9px 12px;border:1px solid #d7dce5;border-radius:8px;font-size:9.5pt;box-sizing:border-box;}
+  .btn{display:inline-block;padding:9px 18px;border-radius:8px;font-size:9.5pt;font-weight:600;text-decoration:none;border:none;cursor:pointer;background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;margin-top:14px;}
+  .ro{background:#f8fafc;border:1px solid #eef2f7;border-radius:8px;padding:8px 12px;color:#334155;font-size:9.5pt;}
+  .avatar{width:88px;height:88px;border-radius:50%;object-fit:cover;border:3px solid #dbe4f3;}
+  .avatar-ph{width:88px;height:88px;border-radius:50%;background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;display:flex;align-items:center;justify-content:center;font-size:24pt;font-weight:800;}
+</style>
+
+<div class="pf-wrap">
+  <div class="card">
+    <h3>My Profile</h3>
+    <div style="display:flex;gap:18px;align-items:center;margin-bottom:8px;">
+      {% if teacher.photo %}
+        <img class="avatar" src="{{ teacher.photo.url }}" alt="Profile photo">
+      {% else %}
+        <div class="avatar-ph">{{ request.user.first_name|default:request.user.username|first|upper }}</div>
+      {% endif %}
+      <div>
+        <b style="font-size:12pt;color:#1e293b;">{{ request.user.get_full_name|default:request.user.username }}</b>
+        <div style="color:#64748b;font-size:9pt;">Teacher · {{ request.user.school.name|default:"" }}</div>
+      </div>
+    </div>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <label>Profile Photo</label>{{ form.photo }}
+      <label>First Name</label>{{ form.first_name }}
+      <label>Last Name</label>{{ form.last_name }}
+      <label>Email</label>{{ form.email }} {{ form.email.errors }}
+      {% if form.errors %}<small style="color:#dc2626;">{{ form.errors }}</small>{% endif %}
+      <label>Subjects Taught (set by Admin)</label>
+      <div class="ro">{% for s in teacher.subjects.all %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</div>
+      <label>Classes Assigned (set by Admin)</label>
+      <div class="ro">{% for c in teacher.classes.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</div>
+      <button class="btn">Save Changes</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

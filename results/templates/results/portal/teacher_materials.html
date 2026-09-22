@@ -1,0 +1,116 @@
+{% extends "results/portal/portal_base.html" %}
+{% block portal_content %}
+<style>
+  .tm-wrap{max-width:1200px;margin:0 auto;}
+  .tm-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;}
+  .tm-tab{padding:9px 18px;border-radius:9px;border:1px solid var(--line,#dfe4ee);background:#fff;color:#374151;font-weight:600;font-size:9.5pt;text-decoration:none;}
+  .tm-tab:hover{background:#f1f5f9;}
+  .tm-tab.active{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;border-color:transparent;}
+  .card{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:18px;margin-bottom:14px;}
+  table.t{width:100%;border-collapse:collapse;font-size:9.5pt;}
+  table.t th{background:#f1f5f9;color:#334155;text-align:left;padding:8px 10px;border-bottom:2px solid #e2e8f0;font-size:8.7pt;text-transform:uppercase;}
+  table.t td{padding:9px 10px;border-bottom:1px solid #eef2f7;color:#1e293b;}
+  .tm-badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:8pt;font-weight:700;background:#dcfce7;color:#166534;}
+  .tm-badge.unread{background:#fef3c7;color:#92400e;}
+  .btn{display:inline-block;padding:7px 14px;border-radius:8px;font-size:9pt;font-weight:600;text-decoration:none;border:none;cursor:pointer;}
+  .btn-p{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;}
+  .btn-s{background:#e2e8f0;color:#334155;}
+  select,input[type=number],input[type=date]{padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;}
+  .empty{padding:26px;text-align:center;color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;}
+  .ci-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;}
+  .ci-stat{background:#f8fafc;border:1px solid #e5e9f0;border-radius:12px;padding:14px;text-align:center;}
+  .ci-stat b{display:block;font-size:16pt;color:#1e3c72;}
+  .ci-stat span{font-size:8.5pt;color:#64748b;text-transform:uppercase;}
+  .bar{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin-top:6px;}
+  .bar>i{display:block;height:100%;background:linear-gradient(90deg,#1e3c72,#2a5298);}
+</style>
+
+<div class="tm-wrap">
+  <div class="tm-tabs">
+    <a class="tm-tab {% if tab == 'schemes' %}active{% endif %}" href="?tab=schemes">📋 Schemes of Work</a>
+    <a class="tm-tab {% if tab == 'lessons' %}active{% endif %}" href="?tab=lessons">📝 Lesson Plans</a>
+    <a class="tm-tab {% if tab == 'memos' %}active{% endif %}" href="?tab=memos">📢 Memos & Circulars</a>
+    <a class="tm-tab {% if tab == 'curriculum' %}active{% endif %}" href="?tab=curriculum">🧠 Curriculum Intelligence</a>
+  </div>
+
+  {% if tab == 'schemes' %}
+    <div class="card">
+      <table class="t">
+        <thead><tr><th>Title</th><th>Subject</th><th>Class/Grade</th><th>Term</th><th>Approved</th><th>Actions</th></tr></thead>
+        <tbody>
+        {% for s in schemes %}
+          <tr><td>{{ s.title }}</td><td>{{ s.subject.name }}</td><td>{{ s.grade }}</td>
+              <td>{{ s.term.name|default:"—" }}</td>
+              <td>{{ s.approved_at|date:"d M Y"|default:"—" }}</td>
+              <td><a class="btn btn-p" href="{% url 'teacher_material_download' 'scheme' s.id %}">⬇ Download</a></td></tr>
+        {% empty %}
+          <tr><td colspan="6"><div class="empty">No approved schemes for your assigned subjects yet.</div></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+  {% elif tab == 'lessons' %}
+    <div class="card">
+      <form method="get" style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+        <input type="hidden" name="tab" value="lessons">
+        <label>Week <input type="number" name="week" min="1" max="53" style="width:80px;" value="{{ request.GET.week }}"></label>
+        <label>Year <input type="number" name="year" min="2020" max="2035" style="width:100px;" value="{{ request.GET.year }}"></label>
+        <button class="btn btn-p">Filter</button>
+      </form>
+      <table class="t">
+        <thead><tr><th>Title</th><th>Subject</th><th>Class</th><th>Date</th><th>Actions</th></tr></thead>
+        <tbody>
+        {% for l in lessons %}
+          <tr><td>{{ l.title }}</td><td>{{ l.subject.name }}</td><td>{{ l.school_class.name }}</td>
+              <td>{{ l.lesson_date }}</td>
+              <td><a class="btn btn-p" href="{% url 'teacher_material_download' 'lesson' l.id %}">⬇ Download</a></td></tr>
+        {% empty %}
+          <tr><td colspan="5"><div class="empty">No approved lesson plans found{% if request.GET.week %} for that week{% endif %}.</div></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+  {% elif tab == 'memos' %}
+    <div class="card">
+      <form method="get" style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+        <input type="hidden" name="tab" value="memos">
+        <label>Contains <input type="text" name="urgency" value="{{ request.GET.urgency }}" placeholder="keyword / urgency"></label>
+        <label>From <input type="date" name="date_from" value="{{ request.GET.date_from }}"></label>
+        <button class="btn btn-p">Filter</button>
+      </form>
+      <table class="t">
+        <thead><tr><th>Memo</th><th>From</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+        {% for m in memos %}
+          <tr><td>{{ m.title }}</td><td>{{ m.uploaded_by.get_full_name|default:m.uploaded_by.username|default:"Admin" }}</td>
+              <td>{{ m.created_at|date:"d M Y" }}</td>
+              <td><span class="tm-badge">read</span></td>
+              <td><a class="btn btn-p" href="{% url 'teacher_material_download' 'memo' m.id %}">⬇ Download</a></td></tr>
+        {% empty %}
+          <tr><td colspan="5"><div class="empty">No memos from the School Admin.</div></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+  {% else %}
+    {% if empty_ci %}
+      <div class="empty">No curriculum data yet. Generate schemes and lesson plans in the Curriculum module to see pacing, coverage and gap analysis here.</div>
+    {% else %}
+      <div class="ci-grid">
+        <div class="ci-stat"><b>{{ ci.schemes_approved }}/{{ ci.schemes_total }}</b><span>Schemes Approved</span></div>
+        <div class="ci-stat"><b>{{ ci.lessons_approved }}/{{ ci.lessons_total }}</b><span>Lesson Plans Approved</span></div>
+        <div class="ci-stat"><b>{{ ci.taught_records }}</b><span>Lessons Taught</span></div>
+      </div>
+      <div class="card" style="margin-top:14px;">
+        <b>Scheme approval progress</b>
+        <div class="bar"><i style="width:{% widthratio ci.schemes_approved ci.schemes_total 100 %}%"></i></div>
+        <b style="display:block;margin-top:12px;">Lesson plan approval progress</b>
+        <div class="bar"><i style="width:{% widthratio ci.lessons_approved ci.lessons_total 100 %}%"></i></div>
+      </div>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

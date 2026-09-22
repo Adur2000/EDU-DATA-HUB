@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% load custom_tags %}
+{% block content %}
+<style>
+  .pm-wrap{max-width:1450px;margin:18px auto;padding:0 16px 40px;}
+  .pm-hdr{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;border-radius:12px;padding:16px 22px;margin-bottom:14px;}
+  .pm-hdr h2{margin:0;font-size:15.5pt;display:flex;align-items:center;gap:10px;}
+  .pm-hdr .sub{color:#c7d7ee;font-size:9.5pt;margin-top:3px;}
+  .pm-card{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 1px 4px rgba(15,23,42,.06);}
+  .pm-card h3{margin:0 0 12px;font-size:12pt;color:#1e293b;}
+  table.pm-t{width:100%;border-collapse:collapse;font-size:9.5pt;}
+  table.pm-t th{background:#f1f5f9;color:#334155;text-align:left;padding:8px 10px;border-bottom:2px solid #e2e8f0;font-size:8.7pt;text-transform:uppercase;}
+  table.pm-t td{padding:8px 10px;border-bottom:1px solid #eef2f7;}
+  .pm-badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:8pt;font-weight:700;}
+  .b-published{background:#dcfce7;color:#166534;} .b-unpublished{background:#e2e8f0;color:#334155;}
+  .b-sent{background:#dcfce7;color:#166534;} .b-failed{background:#fee2e2;color:#991b1b;}
+  .b-pending{background:#fef3c7;color:#92400e;} .b-skipped{background:#f3e8ff;color:#6b21a8;}
+  .btn{display:inline-block;padding:8px 16px;border-radius:8px;font-size:9.5pt;font-weight:600;text-decoration:none;border:none;cursor:pointer;}
+  .btn-p{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;}
+  .btn-g{background:#059669;color:#fff;} .btn-r{background:#dc2626;color:#fff;} .btn-s{background:#e2e8f0;color:#334155;}
+  select,input[type=text]{padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;font-size:9.5pt;}
+  .pm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px;}
+  .pm-stat{background:#f8fafc;border:1px solid #e5e9f0;border-radius:12px;padding:14px;text-align:center;}
+  .pm-stat b{display:block;font-size:16pt;color:#1e3c72;}
+  .pm-stat span{font-size:8.5pt;color:#64748b;text-transform:uppercase;}
+  .pm-empty{padding:28px;text-align:center;color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;}
+  .checklist li{padding:6px 0;list-style:none;font-size:10pt;}
+  .ck-ok{color:#059669;font-weight:700;} .ck-bad{color:#dc2626;font-weight:700;}
+  .warn{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;padding:10px 14px;border-radius:10px;margin-bottom:12px;font-size:9.5pt;}
+  textarea{width:100%;min-height:70px;border:1px solid #d7dce5;border-radius:8px;padding:10px;font-size:9.5pt;}
+</style>
+
+<div class="pm-wrap">
+  <div class="pm-hdr"><h2>📣 {{ page_title }}</h2><div class="sub">{{ page_subtitle }}</div></div>
+
+  <div class="pm-card">
+    <h3>Step 1 — Select class & exam</h3>
+    <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
+      <label>Class<br><select name="class" required><option value="">—</option>
+        {% for c in classes %}<option value="{{ c.id }}" {% if klass and klass.id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+      <label>Exam<br><select name="exam"><option value="">(latest)</option>
+        {% for e in exams %}<option value="{{ e.id }}" {% if exam_sel and exam_sel.id == e.id %}selected{% endif %}>{{ e.name }} ({{ e.year }})</option>{% endfor %}</select></label>
+      <button class="btn btn-p">Run Pre-Publish Checklist</button>
+    </form>
+  </div>
+
+  {% if klass %}
+    <div class="pm-card">
+      <h3>Step 2 — Pre-Publish Checklist · {{ klass.name }}{% if exam_sel %} · {{ exam_sel.name }}{% endif %}</h3>
+      <div class="pm-grid">
+        <div class="pm-stat"><b>{{ checklist.total }}</b><span>Students</span></div>
+        <div class="pm-stat"><b>{{ checklist.approved }}</b><span>Marks Approved</span></div>
+        <div class="pm-stat"><b>{{ checklist.pending }}</b><span>Marks Pending</span></div>
+        <div class="pm-stat"><b>{{ checklist.incomplete_students|length }}</b><span>Students Incomplete</span></div>
+      </div>
+      <ul class="checklist">
+        <li class="{% if checklist.approved %}ck-ok{% else %}ck-bad{% endif %}">
+          {% if checklist.approved %}✓{% else %}✗{% endif %} At least one approved mark exists</li>
+        <li class="{% if checklist.pending == 0 %}ck-ok{% else %}ck-bad{% endif %}">
+          {% if checklist.pending == 0 %}✓{% else %}✗{% endif %} No unapproved marks</li>
+        <li class="{% if checklist.incomplete_students|length == 0 %}ck-ok{% else %}ck-bad{% endif %}">
+          {% if checklist.incomplete_students|length == 0 %}✓{% else %}✗{% endif %} Every student has an approved mark</li>
+      </ul>
+      {% if checklist.incomplete_students %}
+        <div class="warn"><b>Missing marks for:</b>
+          {% for s in checklist.incomplete_students|slice:":20" %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+          {% if checklist.incomplete_students|length > 20 %} … and {{ checklist.incomplete_students|length|add:"-20" }} more{% endif %}
+        </div>
+      {% endif %}
+
+      {% if checklist.can_publish %}
+        <form method="post" action="{% url 'admin_publish_confirm' %}"
+              onsubmit="return confirm('This will make results visible to parents and students. Continue?')">
+          {% csrf_token %}
+          <input type="hidden" name="class" value="{{ klass.id }}">
+          <input type="hidden" name="exam" value="{{ exam_sel.id|default:'' }}">
+          <button class="btn btn-g">🚀 Publish Results</button>
+        </form>
+      {% else %}
+        <div class="warn">Publishing is blocked until every issue above is resolved (Part 10.6 safety rules).</div>
+      {% endif %}
+    </div>
+
+    {% if publication %}
+    <div class="pm-card">
+      <h3>Publication status: <span class="pm-badge b-{{ publication.status }}">{{ publication.get_status_display }}</span>
+        <small style="color:#64748b;font-weight:400;">{{ publication.published_at|date:"d M Y H:i" }} by {{ publication.published_by.get_full_name|default:publication.published_by.username }}</small></h3>
+
+      {% if publication.status == 'published' %}
+      <h3 style="margin-top:14px;">Step 4 — Notify</h3>
+      <form method="post" action="{% url 'admin_send_notifications' publication.id %}">
+        {% csrf_token %}
+        <label style="margin-right:14px;"><input type="checkbox" name="channels" value="sms" checked> Send SMS to Parents</label>
+        <label style="margin-right:14px;"><input type="checkbox" name="channels" value="email" checked> Send Email to Parents</label>
+        <label style="margin-right:14px;"><input type="checkbox" name="channels" value="in_app" checked> In-App Notification to Students</label>
+        <div style="margin:10px 0;">
+          <textarea name="message" placeholder="Custom message. Placeholders: {student_name}, {class}, {term}, {school_name}">Dear Parent, results for {student_name} ({class}) — {term} have been published. — {school_name}</textarea>
+        </div>
+        <button class="btn btn-p">📨 Send Notifications</button>
+        <small style="color:#64748b;">Missing contact info is skipped and logged — never crashes.</small>
+      </form>
+
+      <form method="post" action="{% url 'admin_unpublish' publication.id %}" style="margin-top:12px;"
+            onsubmit="return confirm('Unpublish? Results will be hidden from portals (24h window only).')">
+        {% csrf_token %}
+        <button class="btn btn-r">↩ Unpublish (24h window)</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if log %}
+    <div class="pm-card">
+      <h3>Step 5 — Notification Log</h3>
+      <table class="pm-t">
+        <thead><tr><th>Recipient</th><th>Channel</th><th>Status</th><th>Sent At</th><th>Error</th></tr></thead>
+        <tbody>
+        {% for n in log %}
+          <tr><td>{{ n.student.name }}</td>
+              <td>{{ n.get_channel_display }}</td>
+              <td><span class="pm-badge b-{{ n.status }}">{{ n.status }}</span></td>
+              <td>{{ n.sent_at|date:"d M H:i"|default:"—" }}</td>
+              <td>{{ n.error|default:"—" }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% if publication and publication.status == 'published' %}
+      <form method="post" action="{% url 'admin_retry_notifications' publication.id %}" style="margin-top:10px;">
+        {% csrf_token %}<button class="btn btn-s">🔁 Retry Failed</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

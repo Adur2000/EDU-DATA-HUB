@@ -123,7 +123,7 @@ th { background: rgba(255,255,255,0.1); }
 
         {% if request.user.is_superuser or request.user.is_staff %}
         <hr>
-        <a href="{% url 'teacher_attendance_report' %}" class="btn btn-primary w-100 mb-2">
+        <a href="{% url 'teacher_attendance' %}" class="btn btn-primary w-100 mb-2">
             📋 Teachers Attendance
         </a>
         {% endif %}

@@ -730,6 +730,11 @@ class Teacher(models.Model):
 
     subjects = models.ManyToManyField("Subject", blank=True)
 
+    # Additive: profile photo for the teacher portal (Part 6)
+    photo = models.ImageField(
+        upload_to="teacher_photos/", null=True, blank=True
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     date_left = models.DateField(null=True, blank=True)
 
@@ -3554,3 +3559,225 @@ class StaffPermission(models.Model):
 @receiver(post_save, sender=StaffRecord)
 def create_staff_permission(sender, instance, created, **kwargs):
     StaffPermission.objects.get_or_create(staff=instance)
+
+
+# =========================================================================
+# TEACHER PORTAL EXTENSIONS (additive — no existing model touched)
+# =========================================================================
+
+class MaterialDownloadLog(models.Model):
+    """Engagement tracker: a teacher viewed/downloaded a scheme/lesson/memo."""
+
+    teacher = models.ForeignKey(
+        "User", on_delete=models.CASCADE, related_name="material_downloads"
+    )
+    material_kind = models.CharField(max_length=20)  # scheme | lesson | memo
+    material_id = models.PositiveIntegerField()
+    title = models.CharField(max_length=255, blank=True)
+    downloaded_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-downloaded_at"]
+
+    def __str__(self):
+        return f"{self.teacher.username} → {self.material_kind}#{self.material_id}"
+
+
+class MemoReadReceipt(models.Model):
+    """Auto-marked when a teacher views a memo (Learning Material → Memos tab)."""
+
+    memo = models.ForeignKey(
+        LearningMaterial, on_delete=models.CASCADE, related_name="read_receipts"
+    )
+    teacher = models.ForeignKey(
+        "User", on_delete=models.CASCADE, related_name="memo_receipts"
+    )
+    read_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("memo", "teacher")]
+
+    def __str__(self):
+        return f"{self.teacher.username} read memo#{self.memo_id}"
+
+
+class MarkEntry(models.Model):
+    """One student's score in the structured marks-entry workflow.
+
+    Lifecycle: draft → submitted (locked) → approved / returned.
+    Approved marks are visible to every teacher assigned to the subject/class.
+    """
+
+    STATUS_CHOICES = [
+        ("draft", "Draft"),
+        ("submitted", "Submitted for Approval"),
+        ("approved", "Approved"),
+        ("returned", "Returned for Correction"),
+    ]
+
+    teacher = models.ForeignKey(
+        "User", on_delete=models.CASCADE, related_name="mark_entries"
+    )
+    student = models.ForeignKey(
+        Student, on_delete=models.CASCADE, related_name="mark_entries"
+    )
+    subject = models.ForeignKey(
+        Subject, on_delete=models.CASCADE, related_name="mark_entries"
+    )
+    school_class = models.ForeignKey(
+        SchoolClass, on_delete=models.CASCADE, related_name="mark_entries"
+    )
+    exam = models.ForeignKey(
+        Exam, on_delete=models.CASCADE, related_name="mark_entries"
+    )
+    score = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    grade = models.CharField(max_length=10, blank=True)
+    remark = models.CharField(max_length=255, blank=True)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="draft", db_index=True)
+    batch = models.ForeignKey(
+        "MarkEntryBatch", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="entries",
+    )
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="mark_entries_approved",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["student__name"]
+        indexes = [
+            models.Index(fields=["status"]),
+            models.Index(fields=["school_class", "exam", "subject"]),
+        ]
+        unique_together = [("student", "subject", "exam")]
+
+    def __str__(self):
+        return f"{self.student} · {self.subject} · {self.exam} · {self.score}"
+
+
+class MarkEntryBatch(models.Model):
+    """Groups one (class + exam + subject) submission for approval."""
+
+    STATUS_CHOICES = MarkEntry.STATUS_CHOICES
+
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="mark_batches")
+    teacher = models.ForeignKey(
+        "User", on_delete=models.CASCADE, related_name="mark_batches"
+    )
+    school_class = models.ForeignKey(
+        SchoolClass, on_delete=models.CASCADE, related_name="mark_batches"
+    )
+    exam = models.ForeignKey(Exam, on_delete=models.CASCADE, related_name="mark_batches")
+    subject = models.ForeignKey(Subject, on_delete=models.CASCADE, related_name="mark_batches")
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="draft", db_index=True)
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="mark_batches_approved",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["status"])]
+        unique_together = [("school_class", "exam", "subject")]
+
+    def __str__(self):
+        return f"{self.school_class} · {self.exam} · {self.subject} ({self.status})"
+
+
+class ResultPublication(models.Model):
+    """Immutable-once-published gate between approved marks and the portals."""
+
+    STATUS_CHOICES = [
+        ("published", "Published"),
+        ("unpublished", "Unpublished"),
+    ]
+
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="result_publications")
+    school_class = models.ForeignKey(
+        SchoolClass, on_delete=models.CASCADE, related_name="result_publications"
+    )
+    term = models.CharField(max_length=30, blank=True)
+    year = models.PositiveIntegerField(default=2026)
+    exam = models.ForeignKey(
+        Exam, on_delete=models.SET_NULL, null=True, blank=True, related_name="result_publications"
+    )
+    published_by = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, related_name="result_publications_made"
+    )
+    published_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    unpublished_by = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="result_publications_revoked",
+    )
+    unpublished_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="published")
+
+    class Meta:
+        ordering = ["-published_at"]
+        indexes = [models.Index(fields=["school", "status"])]
+
+    def __str__(self):
+        return f"{self.school_class} · {self.term} {self.year} ({self.status})"
+
+    @classmethod
+    def is_published(cls, school, school_class, exam=None):
+        """True when the latest publication for this class is live."""
+        qs = cls.objects.filter(school=school, school_class=school_class)
+        if exam is not None:
+            qs = qs.filter(exam=exam)
+        latest = qs.first()
+        return bool(latest and latest.status == "published")
+
+
+class ResultNotification(models.Model):
+    """One outbound result-publish notification (batched + retryable)."""
+
+    CHANNEL_CHOICES = [("sms", "SMS"), ("email", "Email"), ("in_app", "In-App")]
+    STATUS_CHOICES = [
+        ("pending", "Pending"), ("sent", "Sent"),
+        ("failed", "Failed"), ("skipped", "Skipped — no contact info"),
+    ]
+
+    publication = models.ForeignKey(
+        ResultPublication, on_delete=models.CASCADE, related_name="notifications"
+    )
+    student = models.ForeignKey(
+        Student, on_delete=models.CASCADE, related_name="result_notifications"
+    )
+    channel = models.CharField(max_length=10, choices=CHANNEL_CHOICES)
+    recipient_label = models.CharField(max_length=200, blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="pending", db_index=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    error = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-sent_at", "id"]
+        indexes = [models.Index(fields=["status"])]
+
+    def __str__(self):
+        return f"{self.student} · {self.channel} · {self.status}"
+
+
+class ModuleAccessLog(models.Model):
+    """Analytics for the lock/upgrade funnel (Part 8)."""
+
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="module_access_logs")
+    user = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True, related_name="module_access_logs"
+    )
+    module_clicked = models.CharField(max_length=60)
+    was_locked = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.module_clicked} locked={self.was_locked}"

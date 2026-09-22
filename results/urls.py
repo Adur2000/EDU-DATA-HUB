@@ -12,6 +12,7 @@ from .help_reachout import save_help_reachout
 from .decorators import control_tower_required
 from .finance_hub import finance as finance_hub
 from . import portal_views
+from . import portal_modules
 
 urlpatterns = [
 
@@ -30,6 +31,44 @@ urlpatterns = [
     path("parent/dashboard/", portal_views.parent_dashboard, name="parent_dashboard"),
     path("student/dashboard/", portal_views.student_dashboard, name="student_dashboard"),
     path("portal-login/", portal_views.portal_login, name="portal_login"),
+
+    # ---- TEACHER PORTAL MODULES (Parts 2-7, 9) ----
+    path("teacher/materials/download/<str:kind>/<int:pk>/",
+         portal_modules.teacher_material_download, name="teacher_material_download"),
+    path("teacher/marks-entry/", portal_modules.teacher_marks_entry, name="teacher_marks_entry"),
+    path("teacher/marks-results/", portal_modules.teacher_marks_results, name="teacher_marks_results"),
+    path("teacher/attendance/", portal_modules.teacher_attendance, name="teacher_attendance_tabs"),
+    path("teacher/attendance/self/", portal_modules.teacher_self_attendance, name="teacher_self_attendance"),
+    path("teacher/attendance/students/", portal_modules.teacher_student_attendance, name="teacher_student_attendance"),
+    path("teacher/profile/", portal_modules.teacher_profile, name="teacher_profile"),
+    path("teacher/settings/", portal_modules.teacher_settings, name="teacher_settings"),
+    path("teacher/report-cards/", portal_modules.teacher_report_cards, name="teacher_report_cards"),
+    path("teacher/report-cards/pdf/<int:student_id>/",
+         portal_modules.teacher_report_card_pdf, name="teacher_report_card_pdf"),
+    path("teacher/report-cards/zip/", portal_modules.teacher_report_card_zip, name="teacher_report_card_zip"),
+    path("teacher/report-cards/print/", portal_modules.teacher_report_card_print, name="teacher_report_card_print"),
+
+    # ---- SCHOOL ADMIN MODULES (Parts 4.4, 5, 10) ----
+    path("school-admin/attendance-overview/", portal_modules.admin_attendance_overview, name="admin_attendance_overview"),
+    path("school-admin/marks-entry/", portal_modules.admin_marks_entry, name="admin_marks_entry"),
+    path("school-admin/marks-batch/<int:batch_id>/<str:action>/",
+         portal_modules.admin_marks_batch_action, name="admin_marks_batch_action"),
+    path("school-admin/marks-bulk-approve/", portal_modules.admin_marks_bulk_approve, name="admin_marks_bulk_approve"),
+    path("school-admin/publish-results/", portal_modules.admin_publish_results, name="admin_publish_results"),
+    path("school-admin/publish-results/confirm/", portal_modules.admin_publish_confirm, name="admin_publish_confirm"),
+    path("school-admin/publish-results/<int:pub_id>/notify/",
+         portal_modules.admin_send_notifications, name="admin_send_notifications"),
+    path("school-admin/publish-results/<int:pub_id>/retry/",
+         portal_modules.admin_retry_notifications, name="admin_retry_notifications"),
+    path("school-admin/publish-results/<int:pub_id>/unpublish/",
+         portal_modules.admin_unpublish, name="admin_unpublish"),
+
+    # ---- PORTAL RESULTS (Parts 11-12) ----
+    path("parent/results/", portal_modules.parent_results, name="parent_results"),
+    path("student/results/", portal_modules.student_results, name="student_results"),
+
+    # ---- MODULE LOCK / UPGRADE PAGE (Part 8) ----
+    path("upgrade/<str:key>/", portal_modules.module_locked, name="module_locked"),
     path("teacher/mark-attendance/", views.mark_attendance, name="mark_attendance"),
     path("teacher/add-result/", views.add_result_admin, name="add_result"),
     path("teacher/export/", views.export_results_excel, name="export_results_excel"),
@@ -37,7 +76,7 @@ urlpatterns = [
     path("school-admin/upload-marks/template/", views.download_marks_template, name="download_marks_template"),
     path("exams/create/", views.create_exam, name="create_exam"),
     path("exams/manage/", views.manage_exams, name="manage_exams"),
-    path("teacher/materials/", views.teacher_materials, name="teacher_materials"),
+    path("teacher/materials/", portal_modules.teacher_materials, name="teacher_materials"),
     path("teacher/<int:teacher_id>/detail/", views.teacher_detail, name="teacher_detail"),
     path("receipt/pdf/<int:fee_id>/", views.download_receipt_pdf, name="download_receipt_pdf"),
     path("receipts/", views.receipt_history, name="receipt_history"),

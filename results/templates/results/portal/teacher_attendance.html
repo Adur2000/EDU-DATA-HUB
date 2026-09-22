@@ -1,0 +1,177 @@
+{% extends "results/portal/portal_base.html" %}
+{% load custom_tags %}
+{% block portal_content %}
+<style>
+  .at-wrap{max-width:1150px;margin:0 auto;}
+  .at-tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;}
+  .at-tab{padding:9px 18px;border-radius:9px;border:1px solid #dfe4ee;background:#fff;color:#374151;font-weight:600;font-size:9.5pt;text-decoration:none;}
+  .at-tab.active{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;border-color:transparent;}
+  .card{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:18px;margin-bottom:14px;}
+  .card h3{margin:0 0 12px;font-size:12pt;color:#1e293b;}
+  table.t{width:100%;border-collapse:collapse;font-size:9.5pt;}
+  table.t th{background:#f1f5f9;color:#334155;text-align:left;padding:8px 10px;border-bottom:2px solid #e2e8f0;font-size:8.7pt;text-transform:uppercase;}
+  table.t td{padding:8px 10px;border-bottom:1px solid #eef2f7;}
+  .btn{display:inline-block;padding:8px 16px;border-radius:8px;font-size:9.5pt;font-weight:600;text-decoration:none;border:none;cursor:pointer;background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;}
+  .btn-g{background:#059669;color:#fff;} .btn-s{background:#e2e8f0;color:#334155;}
+  select,input[type=date],input[type=time]{padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;}
+  .clockbox{display:flex;gap:14px;align-items:center;flex-wrap:wrap;}
+  .bigtime{font-size:16pt;font-weight:800;color:#1e3c72;}
+  .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:8.5pt;font-weight:700;}
+  .st-Present{background:#dcfce7;color:#166534;} .st-Absent{background:#fee2e2;color:#991b1b;}
+  .st-Late{background:#fef3c7;color:#92400e;} .st-OffDuty{background:#e2e8f0;color:#334155;}
+  .st-pending{background:#fef3c7;color:#92400e;} .st-approved{background:#dcfce7;color:#166534;}
+  .st-rejected{background:#fee2e2;color:#991b1b;} .st-cancelled{background:#e2e8f0;color:#334155;}
+  .empty{padding:24px;text-align:center;color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;}
+  .rad{display:inline-flex;gap:12px;margin-right:14px;font-size:9.5pt;}
+  form.inline{display:inline;}
+</style>
+
+<div class="at-wrap">
+  <div class="at-tabs">
+    <a class="at-tab {% if tab == 'self' %}active{% endif %}" href="?tab=self">🕐 My Attendance</a>
+    <a class="at-tab {% if tab == 'students' %}active{% endif %}" href="?tab=students">🎓 Student Attendance</a>
+  </div>
+
+  {% if tab == 'self' %}
+    <div class="card">
+      <h3>Clock In / Clock Out</h3>
+      <div class="clockbox">
+        <div>
+          <div class="bigtime">{% now "H:i" %}</div>
+          <small style="color:#64748b;">{% now "l, d F Y" %}</small>
+        </div>
+        {% if ta_today and ta_today.login_time %}
+          <span class="badge st-Present">In: {{ ta_today.login_time|time:"H:i" }}</span>
+        {% endif %}
+        {% if ta_today and ta_today.logout_time %}
+          <span class="badge st-OffDuty">Out: {{ ta_today.logout_time|time:"H:i" }}</span>
+        {% endif %}
+        <form method="post" action="{% url 'teacher_self_attendance' %}" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="clock_in">
+          <button class="btn btn-g" {% if ta_today and ta_today.login_time %}disabled style="opacity:.5"{% endif %}>🟢 Clock In</button>
+        </form>
+        <form method="post" action="{% url 'teacher_self_attendance' %}" class="inline">{% csrf_token %}
+          <input type="hidden" name="action" value="clock_out">
+          <button class="btn" {% if not ta_today or not ta_today.login_time or ta_today.logout_time %}disabled style="opacity:.5"{% endif %}>🔴 Clock Out</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Leave / Off-Day Application</h3>
+      <form method="post" action="{% url 'teacher_self_attendance' %}" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="leave">
+        <label>Type<br><select name="leave_type">
+          <option value="annual">Annual</option><option value="sick">Sick</option>
+          <option value="study">Study</option><option value="compassionate">Compassionate</option>
+          <option value="maternity">Maternity</option><option value="paternity">Paternity</option>
+        </select></label>
+        <label>From<br><input type="date" name="start_date" required></label>
+        <label>To<br><input type="date" name="end_date" required></label>
+        <label style="flex:1;min-width:200px;">Reason<br><input type="text" name="reason" style="width:100%;"></label>
+        <button class="btn">Apply</button>
+      </form>
+      <form method="post" action="{% url 'teacher_self_attendance' %}" style="margin-top:10px;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="offday">
+        <input type="hidden" name="start_date" value="{{ today|date:'Y-m-d' }}">
+        <input type="hidden" name="end_date" value="{{ today|date:'Y-m-d' }}">
+        <label>Off-day reason <input type="text" name="reason" placeholder="e.g. family commitment" size="30"></label>
+        <button class="btn btn-s">Request Off-Day (today)</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>My Leave Requests</h3>
+      {% if leaves %}
+      <table class="t">
+        <thead><tr><th>Type</th><th>From</th><th>To</th><th>Status</th><th>Reason</th></tr></thead>
+        <tbody>
+        {% for l in leaves %}
+          <tr><td>{{ l.get_leave_type_display }}</td><td>{{ l.start_date }}</td><td>{{ l.end_date }}</td>
+              <td><span class="badge st-{{ l.status }}">{{ l.get_status_display }}</span></td>
+              <td>{{ l.reason|truncatechars:60 }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<div class="empty">No leave applications yet.</div>{% endif %}
+    </div>
+
+    <div class="card">
+      <h3>This Month</h3>
+      {% if self_rows %}
+      <table class="t">
+        <thead><tr><th>Date</th><th>Clock In</th><th>Clock Out</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for r in self_rows %}
+          <tr><td>{{ r.date }}</td>
+              <td>{{ r.login_time|time:"H:i"|default:"—" }}</td>
+              <td>{{ r.logout_time|time:"H:i"|default:"—" }}</td>
+              <td><span class="badge st-{{ r.status }}">{{ r.status }}</span></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<div class="empty">No attendance records this month.</div>{% endif %}
+    </div>
+
+  {% else %}
+    <div class="card">
+      <h3>Mark Student Attendance</h3>
+      {% if my_classes %}
+      <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
+        <input type="hidden" name="tab" value="students">
+        <label>Class<br><select name="class" onchange="this.form.submit()"><option value="">—</option>
+          {% for c in my_classes %}<option value="{{ c.id }}" {% if marking_class and marking_class.id == c.id %}selected{% endif %}>
+            {{ c.name }}{% if classes_students %} ({{ classes_students|get_item:c.id }} students){% endif %}</option>{% endfor %}</select></label>
+        <label>Date<br><input type="date" name="date" value="{{ marking_date }}" max="{{ today|date:'Y-m-d' }}"></label>
+        <button class="btn">Load Students</button>
+      </form>
+      <small style="color:#64748b;display:block;margin-top:6px;">
+        Only classes where you are the class teacher can be marked. Records lock at midnight.</small>
+      {% else %}
+        <div class="empty">You are not the class teacher for any class. Contact your administrator.</div>
+      {% endif %}
+    </div>
+
+    {% if students %}
+    <div class="card">
+      <form method="post" action="{% url 'teacher_student_attendance' %}">
+        {% csrf_token %}
+        <input type="hidden" name="class" value="{{ marking_class.id }}">
+        <input type="hidden" name="date" value="{{ marking_date }}">
+        <div class="toolbar" style="margin-bottom:8px;">
+          <button type="button" class="btn btn-g" onclick="markAll('Present')">✓ Mark All Present</button>
+        </div>
+        <table class="t">
+          <thead><tr><th>#</th><th>Student</th><th>Adm. #</th><th>Status</th></tr></thead>
+          <tbody>
+          {% for s in students %}
+            <tr>
+              <td>{{ forloop.counter }}</td><td>{{ s.name }}</td><td>{{ s.student_id }}</td>
+              <td>
+                {% with ex=existing|get_item:s.id %}
+                <label class="rad"><input type="radio" name="status_{{ s.id }}" value="Present"
+                  {% if ex and ex.status == 'Present' or not ex %}checked{% endif %}> Present</label>
+                <label class="rad"><input type="radio" name="status_{{ s.id }}" value="Absent"
+                  {% if ex and ex.status == 'Absent' %}checked{% endif %}> Absent</label>
+                <label class="rad"><input type="radio" name="status_{{ s.id }}" value="Late"
+                  {% if ex and ex.status == 'Late' %}checked{% endif %}> Late</label>
+                {% endwith %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <button class="btn" style="margin-top:12px;">💾 Save Attendance</button>
+      </form>
+    </div>
+    {% endif %}
+  {% endif %}
+</div>
+<script>
+  function markAll(v) {
+    document.querySelectorAll("input[type=radio][value='" + v + "']").forEach(function (r) { r.checked = true; });
+  }
+</script>
+{% endblock %}

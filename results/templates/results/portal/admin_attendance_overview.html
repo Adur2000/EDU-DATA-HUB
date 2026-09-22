@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  .pm-wrap{max-width:1450px;margin:18px auto;padding:0 16px 40px;}
+  .pm-hdr{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;border-radius:12px;padding:16px 22px;margin-bottom:14px;}
+  .pm-hdr h2{margin:0;font-size:15.5pt;display:flex;align-items:center;gap:10px;}
+  .pm-hdr .sub{color:#c7d7ee;font-size:9.5pt;margin-top:3px;}
+  .pm-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;}
+  .pm-tab{padding:9px 18px;border-radius:8px;border:1px solid #d7dce5;background:#fff;color:#374151;font-weight:600;font-size:10pt;text-decoration:none;}
+  .pm-tab.active{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border-color:transparent;}
+  .pm-card{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:18px;margin-bottom:16px;}
+  table.pm-t{width:100%;border-collapse:collapse;font-size:9.5pt;}
+  table.pm-t th{background:#f1f5f9;color:#334155;text-align:left;padding:8px 10px;border-bottom:2px solid #e2e8f0;font-size:8.7pt;text-transform:uppercase;}
+  table.pm-t td{padding:8px 10px;border-bottom:1px solid #eef2f7;}
+  .pm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px;}
+  .pm-stat{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:14px;text-align:center;}
+  .pm-stat b{display:block;font-size:17pt;color:#1e3c72;}
+  .pm-stat span{font-size:8.5pt;color:#64748b;text-transform:uppercase;}
+  .pm-badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:8pt;font-weight:700;}
+  .st-Present{background:#dcfce7;color:#166534;} .st-Absent{background:#fee2e2;color:#991b1b;}
+  .st-Late{background:#fef3c7;color:#92400e;} .st-OffDuty{background:#e2e8f0;color:#334155;}
+  .btn{display:inline-block;padding:8px 16px;border-radius:8px;font-size:9.5pt;font-weight:600;text-decoration:none;border:none;cursor:pointer;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;}
+  select,input[type=date]{padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;}
+  .pm-empty{padding:28px;text-align:center;color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;}
+</style>
+
+<div class="pm-wrap">
+  <div class="pm-hdr"><h2>🗓 {{ page_title }}</h2><div class="sub">{{ page_subtitle }}</div></div>
+
+  <div class="pm-grid">
+    <div class="pm-stat"><b>{{ stats.teachers_present }}</b><span>Teachers Present</span></div>
+    <div class="pm-stat"><b>{{ stats.teachers_absent }}</b><span>Teachers Absent</span></div>
+    <div class="pm-stat"><b>{{ stats.students_present }}</b><span>Students Present</span></div>
+    <div class="pm-stat"><b>{{ stats.students_absent }}</b><span>Students Absent</span></div>
+    <div class="pm-stat"><b>{{ stats.students_late }}</b><span>Late Today</span></div>
+    <div class="pm-stat"><b>{{ stats.on_leave }}</b><span>On Leave</span></div>
+  </div>
+
+  <div class="pm-tabs">
+    <a class="pm-tab {% if tab == 'teachers' %}active{% endif %}" href="?tab=teachers&date={{ day|date:'Y-m-d' }}">👩‍🏫 Teacher Attendance</a>
+    <a class="pm-tab {% if tab == 'students' %}active{% endif %}" href="?tab=students&date={{ day|date:'Y-m-d' }}">🎓 Student Attendance</a>
+  </div>
+
+  <div class="pm-card">
+    <form method="get" style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+      <input type="hidden" name="tab" value="{{ tab }}">
+      <label>Date <input type="date" name="date" value="{{ day|date:'Y-m-d' }}"></label>
+      {% if tab == 'students' %}
+        <label>Class <select name="class"><option value="">All</option>
+          {% for c in classes %}<option value="{{ c.id }}" {% if sel_class == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+        <label>Status <select name="status"><option value="">All</option>
+          {% for s in statuses %}<option value="{{ s }}" {% if sel_status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+      {% endif %}
+      <button class="btn">Apply</button>
+    </form>
+
+    {% if tab == 'teachers' %}
+      {% if teacher_rows %}
+      <table class="pm-t">
+        <thead><tr><th>Teacher</th><th>Date</th><th>Clock In</th><th>Clock Out</th><th>Status</th><th>Reason</th></tr></thead>
+        <tbody>
+        {% for t in teacher_rows %}
+          <tr><td>{{ t.teacher.get_full_name|default:t.teacher.username }}</td>
+              <td>{{ t.date }}</td>
+              <td>{{ t.login_time|time:"H:i"|default:"—" }}</td>
+              <td>{{ t.logout_time|time:"H:i"|default:"—" }}</td>
+              <td><span class="pm-badge st-{{ t.status }}">{{ t.status }}</span></td>
+              <td>{{ t.reason|default:"—" }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<div class="pm-empty">No teacher attendance recorded for {{ day }}.</div>{% endif %}
+    {% else %}
+      {% if student_rows %}
+      <table class="pm-t">
+        <thead><tr><th>Student</th><th>Class</th><th>Status</th><th>Marked By</th></tr></thead>
+        <tbody>
+        {% for a in student_rows %}
+          <tr><td>{{ a.student.name }}</td><td>{{ a.student.student_class.name|default:"—" }}</td>
+              <td><span class="pm-badge st-{{ a.status }}">{{ a.status }}</span></td>
+              <td>{{ a.updated_by.get_full_name|default:a.updated_by.username|default:"system" }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<div class="pm-empty">No student attendance recorded for {{ day }}.</div>{% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

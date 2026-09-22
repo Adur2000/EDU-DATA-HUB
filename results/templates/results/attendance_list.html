@@ -11,34 +11,34 @@
   body { background: #f0f4f8; font-family: 'Segoe UI', Arial, sans-serif; }
   .page-header {
     background: linear-gradient(135deg, #1a3a6b 0%, #2b6cb0 100%);
-    color: #fff; padding: 18px 28px; border-radius: 12px;
+    color: #fff; padding: 12px 18px; border-radius: 12px;
     display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 24px; box-shadow: 0 4px 18px rgba(43,108,176,.25);
+    margin-bottom: 14px; box-shadow: 0 4px 18px rgba(43,108,176,.25);
   }
-  .page-header h2 { margin: 0; font-size: 1.5rem; font-weight: 700; }
-  .page-header .sub { font-size: 0.85rem; opacity: .8; margin-top: 2px; }
+  .page-header h2 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+  .page-header .sub { font-size: .72rem; opacity: .8; margin-top: 2px; }
   .card { border: none; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
-  .filter-label { font-size: .78rem; font-weight: 600; color: #4a5568; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 3px; }
-  .form-control, .form-select { font-size: .88rem; border-radius: 7px; }
-  .btn-apply  { background: #2b6cb0; color: #fff; border: none; border-radius: 7px; padding: 7px 20px; font-weight: 600; }
+  .filter-label { font-size: .65rem; font-weight: 600; color: #4a5568; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+  .form-control, .form-select { font-size: .75rem; border-radius: 6px; padding: 6px 8px; }
+  .btn-apply  { background: #2b6cb0; color: #fff; border: none; border-radius: 7px; padding: 6px 14px; font-weight: 600; font-size: .75rem; }
   .btn-apply:hover { background: #1a3a6b; color: #fff; }
-  .btn-reset  { background: #e2e8f0; color: #2d3748; border: none; border-radius: 7px; padding: 7px 14px; font-weight: 600; }
+  .btn-reset  { background: #e2e8f0; color: #2d3748; border: none; border-radius: 7px; padding: 6px 12px; font-weight: 600; font-size: .75rem; }
   .btn-reset:hover { background: #cbd5e0; color: #2d3748; }
-  .btn-excel  { background: #276749; color: #fff; border: none; border-radius: 7px; padding: 7px 14px; font-size: .82rem; font-weight: 600; }
+  .btn-excel  { background: #276749; color: #fff; border: none; border-radius: 7px; padding: 5px 12px; font-size: .72rem; font-weight: 600; }
   .btn-excel:hover { background: #1c4532; color: #fff; }
-  .btn-pdf    { background: #9b2c2c; color: #fff; border: none; border-radius: 7px; padding: 7px 14px; font-size: .82rem; font-weight: 600; }
+  .btn-pdf    { background: #9b2c2c; color: #fff; border: none; border-radius: 7px; padding: 5px 12px; font-size: .72rem; font-weight: 600; }
   .btn-pdf:hover { background: #742a2a; color: #fff; }
   .table-card { border-radius: 12px; overflow: hidden; }
   .table thead th {
-    background: #2b6cb0; color: #fff; font-size: .8rem;
+    background: #2b6cb0; color: #fff; font-size: .72rem;
     font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
-    padding: 11px 12px; border: none; white-space: nowrap;
+    padding: 8px 12px; border: none; white-space: nowrap;
   }
-  .table tbody td { font-size: .88rem; padding: 9px 12px; vertical-align: middle; border-color: #e8f0fe; }
+  .table tbody td { font-size: .75rem; padding: 7px 12px; vertical-align: middle; border-color: #e8f0fe; }
   .table tbody tr:hover { background: #ebf4ff; }
-  .badge-present { background: #c6f6d5; color: #276749; font-weight: 600; padding: 4px 11px; border-radius: 20px; font-size: .8rem; }
-  .badge-absent  { background: #fed7d7; color: #9b2c2c; font-weight: 600; padding: 4px 11px; border-radius: 20px; font-size: .8rem; }
-  .badge-late    { background: #fefcbf; color: #744210; font-weight: 600; padding: 4px 11px; border-radius: 20px; font-size: .8rem; }
+  .badge-present { background: #c6f6d5; color: #276749; font-weight: 600; padding: 2px 9px; border-radius: 20px; font-size: .65rem; }
+  .badge-absent  { background: #fed7d7; color: #9b2c2c; font-weight: 600; padding: 2px 9px; border-radius: 20px; font-size: .65rem; }
+  .badge-late    { background: #fefcbf; color: #744210; font-weight: 600; padding: 2px 9px; border-radius: 20px; font-size: .65rem; }
   .count-badge {
     background: #fff; border: 1px solid #bee3f8; color: #2b6cb0;
     border-radius: 20px; font-size: .82rem; font-weight: 700; padding: 4px 14px;
@@ -188,7 +188,7 @@
           {% if filters_active %}
             {{ total_count }} record{{ total_count|pluralize }} found
           {% else %}
-            Showing latest 200 records — use filters to search all
+            Showing latest records — use filters to search all
           {% endif %}
         </span>
         <small class="text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</small>
@@ -253,39 +253,7 @@
       </div><!-- table-responsive -->
 
       <!-- Pagination -->
-      {% if page_obj.paginator.num_pages > 1 %}
-      <div class="d-flex justify-content-center py-3 border-top">
-        <nav>
-          <ul class="pagination pagination-sm mb-0">
-            {% if page_obj.has_previous %}
-            <li class="page-item">
-              <a class="page-link" href="?{% for k,v in request.GET.items %}{% if k != 'page' %}{{ k }}={{ v }}&{% endif %}{% endfor %}page={{ page_obj.previous_page_number }}">
-                <i class="bi bi-chevron-left"></i>
-              </a>
-            </li>
-            {% endif %}
-
-            {% for num in page_obj.paginator.page_range %}
-              {% if num == page_obj.number %}
-                <li class="page-item active"><span class="page-link">{{ num }}</span></li>
-              {% elif num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
-                <li class="page-item">
-                  <a class="page-link" href="?{% for k,v in request.GET.items %}{% if k != 'page' %}{{ k }}={{ v }}&{% endif %}{% endfor %}page={{ num }}">{{ num }}</a>
-                </li>
-              {% endif %}
-            {% endfor %}
-
-            {% if page_obj.has_next %}
-            <li class="page-item">
-              <a class="page-link" href="?{% for k,v in request.GET.items %}{% if k != 'page' %}{{ k }}={{ v }}&{% endif %}{% endfor %}page={{ page_obj.next_page_number }}">
-                <i class="bi bi-chevron-right"></i>
-              </a>
-            </li>
-            {% endif %}
-          </ul>
-        </nav>
-      </div>
-      {% endif %}
+      {% include "results/partials/pagination.html" with page_obj=page_obj item_name="records" %}
 
     </div><!-- card-body -->
   </div><!-- card -->

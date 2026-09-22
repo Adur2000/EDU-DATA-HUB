@@ -1,0 +1,75 @@
+{% extends "results/portal/portal_base.html" %}
+{% block portal_content %}
+<style>
+  .st-wrap{max-width:820px;margin:0 auto;}
+  .st-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;}
+  .st-tab{padding:9px 18px;border-radius:9px;border:1px solid #dfe4ee;background:#fff;color:#374151;font-weight:600;font-size:9.5pt;text-decoration:none;}
+  .st-tab.active{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;border-color:transparent;}
+  .card{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:20px;margin-bottom:14px;}
+  .card h3{margin:0 0 14px;font-size:12pt;color:#1e293b;}
+  label{display:block;font-size:9pt;color:#64748b;font-weight:600;margin:10px 0 4px;}
+  input[type=text],input[type=password],select{width:100%;max-width:340px;padding:9px 12px;border:1px solid #d7dce5;border-radius:8px;font-size:9.5pt;box-sizing:border-box;}
+  .btn{display:inline-block;padding:9px 18px;border-radius:8px;font-size:9.5pt;font-weight:600;border:none;cursor:pointer;background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;margin-top:14px;}
+  .toggle{margin-right:14px;font-size:9.5pt;color:#334155;}
+</style>
+
+<div class="st-wrap">
+  <div class="st-tabs">
+    <a class="st-tab {% if section == 'profile' %}active{% endif %}" href="?section=profile">👤 Profile</a>
+    <a class="st-tab {% if section == 'account' %}active{% endif %}" href="?section=account">🔐 Account</a>
+    <a class="st-tab {% if section == 'notifications' %}active{% endif %}" href="?section=notifications">🔔 Notifications</a>
+    <a class="st-tab {% if section == 'preferences' %}active{% endif %}" href="?section=preferences">🎨 Preferences</a>
+  </div>
+
+  {% if section == 'profile' %}
+    <div class="card">
+      <h3>Profile</h3>
+      <p style="font-size:9.5pt;color:#64748b;">Edit your details on the Profile page — they sync instantly to the school's Teachers &amp; Staff records.</p>
+      <a class="btn" href="{% url 'teacher_profile' %}">Open My Profile →</a>
+    </div>
+  {% elif section == 'account' %}
+    <div class="card">
+      <h3>Account</h3>
+      <p><b>Username:</b> {{ request.user.username }}</p>
+      <form method="post">
+        {% csrf_token %}<input type="hidden" name="section" value="account">
+        <label>New Password</label><input type="password" name="new_password1" required minlength="8">
+        <label>Confirm New Password</label><input type="password" name="new_password2" required>
+        <button class="btn">Change Password</button>
+      </form>
+      <p style="margin-top:16px;color:#64748b;font-size:9pt;">🔒 Two-factor authentication: coming soon (contact your administrator).</p>
+    </div>
+  {% elif section == 'notifications' %}
+    <div class="card">
+      <h3>Notifications</h3>
+      <form method="post">
+        {% csrf_token %}<input type="hidden" name="section" value="notifications">
+        <label class="toggle"><input type="checkbox" name="sms" {% if prefs and prefs.sms_enabled %}checked{% endif %}> SMS notifications</label>
+        <label class="toggle"><input type="checkbox" name="email" {% if prefs and prefs.email_enabled %}checked{% endif %}> Email notifications</label>
+        <label>Daily digest</label>
+        <select name="digest">
+          <option value="instant" {% if prefs and prefs.digest_type == 'instant' %}selected{% endif %}>Instant</option>
+          <option value="daily" {% if prefs and prefs.digest_type == 'daily' %}selected{% endif %}>Daily</option>
+          <option value="weekly" {% if prefs and prefs.digest_type == 'weekly' %}selected{% endif %}>Weekly</option>
+        </select>
+        <button class="btn">Save Preferences</button>
+      </form>
+    </div>
+  {% else %}
+    <div class="card">
+      <h3>Preferences</h3>
+      <form method="post">
+        {% csrf_token %}<input type="hidden" name="section" value="preferences">
+        <label>Timezone</label>
+        <select name="timezone">
+          <option value="Africa/Nairobi" {% if request.user.timezone == 'Africa/Nairobi' %}selected{% endif %}>Africa/Nairobi</option>
+          <option value="UTC" {% if request.user.timezone == 'UTC' %}selected{% endif %}>UTC</option>
+          <option value="Europe/London" {% if request.user.timezone == 'Europe/London' %}selected{% endif %}>Europe/London</option>
+        </select>
+        <p style="color:#64748b;font-size:9pt;">Theme and language follow the school-wide appearance settings.</p>
+        <button class="btn">Save Preferences</button>
+      </form>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% comment %}
+Reusable pagination partial.
+
+Usage:
+    {% include "results/partials/pagination.html" with page_obj=page_obj %}
+
+Requires in context:
+    page_obj — a Django Paginator page object
+Optional:
+    item_name — label used in the "Showing X to Y of Z items" line (default "records")
+{% endcomment %}
+{% if page_obj.paginator.num_pages > 1 %}
+<div class="pgn-wrap">
+  <div class="pgn-info">
+    Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of
+    <b>{{ page_obj.paginator.count }}</b> {{ item_name|default:"records" }}
+  </div>
+  <nav class="pgn-nav" aria-label="Pagination">
+    {% if page_obj.has_previous %}
+    <a class="pgn-btn" href="?{% for k,v in request.GET.items %}{% if k != 'page' %}{{ k|urlencode }}={{ v|urlencode }}&{% endif %}{% endfor %}page=1" title="First page">« First</a>
+    <a class="pgn-btn" href="?{% for k,v in request.GET.items %}{% if k != 'page' %}{{ k|urlencode }}={{ v|urlencode }}&{% endif %}{% endfor %}page={{ page_obj.previous_page_number }}" title="Previous page">‹ Prev</a>
+    {% else %}
+    <span class="pgn-btn pgn-disabled">« First</span>
+    <span class="pgn-btn pgn-disabled">‹ Prev</span>
+    {% endif %}
+
+    {% for num in page_obj.paginator.page_range %}
+      {% if num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+        {% if num == page_obj.number %}
+        <span class="pgn-btn pgn-current">{{ num }}</span>
+        {% else %}
+        <a class="pgn-btn" href="?{% for k,v in request.GET.items %}{% if k != 'page' %}{{ k|urlencode }}={{ v|urlencode }}&{% endif %}{% endfor %}page={{ num }}">{{ num }}</a>
+        {% endif %}
+      {% elif num == 1 or num == page_obj.paginator.num_pages %}
+        <a class="pgn-btn" href="?{% for k,v in request.GET.items %}{% if k != 'page' %}{{ k|urlencode }}={{ v|urlencode }}&{% endif %}{% endfor %}page={{ num }}">{{ num }}</a>
+      {% elif num == page_obj.number|add:"-3" or num == page_obj.number|add:"3" %}
+        <span class="pgn-ellipsis">…</span>
+      {% endif %}
+    {% endfor %}
+
+    {% if page_obj.has_next %}
+    <a class="pgn-btn" href="?{% for k,v in request.GET.items %}{% if k != 'page' %}{{ k|urlencode }}={{ v|urlencode }}&{% endif %}{% endfor %}page={{ page_obj.next_page_number }}" title="Next page">Next ›</a>
+    <a class="pgn-btn" href="?{% for k,v in request.GET.items %}{% if k != 'page' %}{{ k|urlencode }}={{ v|urlencode }}&{% endif %}{% endfor %}page={{ page_obj.paginator.num_pages }}" title="Last page">Last »</a>
+    {% else %}
+    <span class="pgn-btn pgn-disabled">Next ›</span>
+    <span class="pgn-btn pgn-disabled">Last »</span>
+    {% endif %}
+  </nav>
+</div>
+<style>
+.pgn-wrap { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:10px 12px; border-top:1px solid #e5e7eb; background:#fff; }
+.pgn-info { font-size:12px; color:#6b7280; }
+.pgn-info b { color:#111827; }
+.pgn-nav { display:flex; align-items:center; gap:4px; flex-wrap:wrap; }
+.pgn-btn { display:inline-block; padding:5px 11px; font-size:12px; line-height:1.4; border:1px solid #d1d5db; border-radius:6px; background:#fff; color:#374151; text-decoration:none; cursor:pointer; white-space:nowrap; }
+a.pgn-btn:hover { background:#f3f4f6; border-color:#9ca3af; }
+.pgn-btn.pgn-current { background:#0f172a; border-color:#0f172a; color:#fff; font-weight:600; cursor:default; }
+.pgn-btn.pgn-disabled { opacity:.45; cursor:not-allowed; }
+.pgn-ellipsis { color:#9ca3af; padding:0 2px; font-size:12px; }
+@media (max-width:640px){ .pgn-wrap{flex-direction:column;align-items:center;} }
+</style>
+{% endif %}

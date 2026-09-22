@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% load custom_tags %}
+{% block content %}
+<style>
+  .pm-wrap{max-width:1450px;margin:18px auto;padding:0 16px 40px;}
+  .pm-hdr{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;border-radius:12px;padding:16px 22px;margin-bottom:14px;box-shadow:0 3px 12px rgba(30,60,114,.25);}
+  .pm-hdr h2{margin:0;font-size:15.5pt;display:flex;align-items:center;gap:10px;}
+  .pm-hdr .sub{color:#c7d7ee;font-size:9.5pt;margin-top:3px;}
+  .pm-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;}
+  .pm-tab{padding:9px 18px;border-radius:8px;border:1px solid #d7dce5;background:#fff;color:#374151;font-weight:600;font-size:10pt;text-decoration:none;white-space:nowrap;}
+  .pm-tab:hover{background:#f1f5f9;}
+  .pm-tab.active{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border-color:transparent;box-shadow:0 2px 8px rgba(99,102,241,.35);}
+  .pm-card{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 1px 4px rgba(15,23,42,.06);}
+  .pm-card h3{margin:0 0 12px;font-size:12pt;color:#1e293b;}
+  table.pm-t{width:100%;border-collapse:collapse;font-size:9.5pt;}
+  table.pm-t th{background:#f1f5f9;color:#334155;text-align:left;padding:8px 10px;border-bottom:2px solid #e2e8f0;font-size:8.7pt;text-transform:uppercase;letter-spacing:.03em;}
+  table.pm-t td{padding:8px 10px;border-bottom:1px solid #eef2f7;color:#1e293b;}
+  table.pm-t tr:hover td{background:#f8fafc;}
+  .pm-badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:8pt;font-weight:700;}
+  .b-pending{background:#fef3c7;color:#92400e;} .b-submitted{background:#dbeafe;color:#1e40af;}
+  .b-approved{background:#dcfce7;color:#166534;} .b-returned{background:#fee2e2;color:#991b1b;}
+  .b-draft{background:#e2e8f0;color:#334155;} .b-sent{background:#dcfce7;color:#166534;}
+  .b-failed{background:#fee2e2;color:#991b1b;} .b-skipped{background:#fef3c7;color:#92400e;}
+  .btn{display:inline-block;padding:8px 16px;border-radius:8px;font-size:9.5pt;font-weight:600;text-decoration:none;border:none;cursor:pointer;}
+  .btn-p{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;}
+  .btn-g{background:#059669;color:#fff;} .btn-r{background:#dc2626;color:#fff;}
+  .btn-s{background:#e2e8f0;color:#334155;}
+  select,input[type=date],input[type=text],input[type=number]{padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;font-size:9.5pt;}
+  .pm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px;}
+  .pm-stat{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:14px;text-align:center;}
+  .pm-stat b{display:block;font-size:17pt;color:#1e3c72;}
+  .pm-stat span{font-size:8.5pt;color:#64748b;text-transform:uppercase;letter-spacing:.04em;}
+  .pm-empty{padding:28px;text-align:center;color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;}
+  .score-in{width:70px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:7px;text-align:center;font-size:9.5pt;}
+  .checklist li{padding:6px 0;color:#1e293b;list-style:none;}
+  .ck-ok{color:#059669;} .ck-bad{color:#dc2626;}
+</style>
+
+<div class="pm-wrap">
+  <div class="pm-hdr">
+    <h2>🏆 {{ page_title }}</h2>
+    <div class="sub">{{ page_subtitle }}</div>
+  </div>
+
+  <div class="pm-tabs">
+    <a class="pm-tab {% if tab == 'entry' %}active{% endif %}" href="?tab=entry">✏️ Marks Entry</a>
+    <a class="pm-tab {% if tab == 'queue' %}active{% endif %}" href="?tab=queue">📥 Approval Queue
+      {% if pending_count %}<span class="pm-badge b-pending">{{ pending_count }}</span>{% endif %}</a>
+  </div>
+
+  {% if tab == 'queue' %}
+    <div class="pm-card">
+      <h3>Submitted Batches</h3>
+      {% if batches %}
+      <form method="post" action="{% url 'admin_marks_bulk_approve' %}">
+        {% csrf_token %}
+        <table class="pm-t">
+          <thead><tr><th></th><th>Class</th><th>Exam</th><th>Subject</th><th>Teacher</th><th>Submitted</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+          {% for b in batches %}
+            <tr>
+              <td>{% if b.status == 'submitted' %}<input type="checkbox" name="batch" value="{{ b.id }}">{% endif %}</td>
+              <td>{{ b.school_class }}</td><td>{{ b.exam }}</td><td>{{ b.subject }}</td>
+              <td>{{ b.teacher.get_full_name|default:b.teacher.username }}</td>
+              <td>{{ b.submitted_at|date:"d M Y H:i" }}</td>
+              <td><span class="pm-badge b-{{ b.status }}">{{ b.get_status_display }}</span></td>
+              <td>
+                {% if b.status == 'submitted' %}
+                  <form method="post" action="{% url 'admin_marks_batch_action' b.id 'approve' %}" style="display:inline">{% csrf_token %}
+                    <button class="btn btn-g" style="padding:5px 12px;">✓ Approve</button></form>
+                  <form method="post" action="{% url 'admin_marks_batch_action' b.id 'return' %}" style="display:inline">{% csrf_token %}
+                    <button class="btn btn-s" style="padding:5px 12px;">↩ Return</button></form>
+                {% elif b.status == 'approved' %}
+                  <form method="post" action="{% url 'admin_marks_batch_action' b.id 'delete' %}" style="display:inline"
+                        onsubmit="return confirm('Delete this approved batch? This cannot be undone.')">{% csrf_token %}
+                    <button class="btn btn-r" style="padding:5px 12px;">🗑 Delete</button></form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <div style="margin-top:12px;"><button class="btn btn-p">✓ Bulk Approve Selected</button></div>
+      </form>
+      {% else %}<div class="pm-empty">No submissions awaiting approval.</div>{% endif %}
+    </div>
+
+  {% else %}
+    <div class="pm-card">
+      <h3>Step 1 — Select class, exam & subject</h3>
+      <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
+        <input type="hidden" name="tab" value="entry">
+        <label>Class<br><select name="class" required><option value="">—</option>
+          {% for c in classes %}<option value="{{ c.id }}" {% if sel_class == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+        <label>Exam<br><select name="exam" required><option value="">—</option>
+          {% for e in exams %}<option value="{{ e.id }}">{{ e.name }} ({{ e.year }})</option>{% endfor %}</select></label>
+        <label>Subject<br><select name="subject" required><option value="">—</option>
+          {% for s in subjects %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
+        <button class="btn btn-p">Load Students</button>
+      </form>
+    </div>
+
+    {% if students %}
+    <div class="pm-card">
+      <h3>{{ klass.name }} · {{ exam.name }} · {{ subject.name }}</h3>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="class" value="{{ klass.id }}">
+        <input type="hidden" name="exam" value="{{ exam.id }}">
+        <input type="hidden" name="subject" value="{{ subject.id }}">
+        <table class="pm-t">
+          <thead><tr><th>#</th><th>Student</th><th>Adm. #</th><th>Score</th><th>Grade</th><th>Remark</th></tr></thead>
+          <tbody>
+          {% for s in students %}
+            <tr>
+              <td>{{ forloop.counter }}</td>
+              <td>{{ s.name }}</td><td>{{ s.student_id }}</td>
+              <td><input class="score-in" type="number" min="0" max="100" step="0.5"
+                         name="score_{{ s.id }}" value="{{ existing|get_item:s.id|attr:'score' }}"></td>
+              <td>{{ existing|get_item:s.id|attr:'grade' }}</td>
+              <td><input type="text" name="remark_{{ s.id }}" style="width:180px"
+                         value="{{ existing|get_item:s.id|attr:'remark' }}"></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <div style="margin-top:14px;display:flex;gap:10px;">
+          <button class="btn btn-s" name="action" value="draft">💾 Save as Draft</button>
+          <button class="btn btn-g" name="action" value="submit">📤 Submit for Approval</button>
+          <button class="btn btn-p" name="action" value="approve">✓ Approve Now (full rights)</button>
+        </div>
+      </form>
+    </div>
+    {% elif klass %}
+      <div class="pm-empty">No students in {{ klass.name }}.</div>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

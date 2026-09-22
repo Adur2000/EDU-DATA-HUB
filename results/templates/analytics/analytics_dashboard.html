@@ -291,9 +291,9 @@ body {
 <div id="results" class="tab-content active">
 
     <div class="card-grid">
-        <div class="card"><h4>📊 Avg Score by Gender</h4><canvas id="genderChart"></canvas></div>
-        <div class="card"><h4>🏫 Avg Score by Class</h4><canvas id="classChart"></canvas></div>
-        <div class="card"><h4>📚 Avg Score by Subject</h4><canvas id="subjectChart"></canvas></div>
+        <div class="card"><h4>📊 Avg Score by Gender</h4><canvas id="genderChart" style="max-height:200px;"></canvas></div>
+        <div class="card"><h4>🏫 Avg Score by Class</h4><canvas id="classChart" style="max-height:200px;"></canvas></div>
+        <div class="card"><h4>📚 Avg Score by Subject</h4><canvas id="subjectChart" style="max-height:200px;"></canvas></div>
     </div>
 
     <div class="compare-toggle" style="margin-top:28px;">
@@ -858,33 +858,38 @@ function toggleAccordion(btn) {
 }
 
 // ── Chart defaults ──
-Chart.defaults.font.size = 12;
+Chart.defaults.font.size = 10;
 const baseOpts = {
     responsive: true,
+    aspectRatio: 1.9,
     plugins: { legend: { display: false } },
-    scales: { y: { beginAtZero: true, max: 100, ticks: { color: "#64748b" } }, x: { ticks: { color: "#64748b" } } }
+    scales: {
+        y: { beginAtZero: true, ticks: { color: "#64748b", font: { size: 10 } }, grid: { color: "rgba(0,0,0,0.05)" } },
+        x: { ticks: { color: "#64748b", font: { size: 10 }, maxRotation: 45, minRotation: 0, autoSkip: true }, grid: { display: false } }
+    }
 };
 
-// Results tab charts
+// Results tab charts (compact: maxBarThickness 30, muted colors)
+const mutedBars = (colors) => colors.map(c => c + "d9");
 new Chart(document.getElementById("genderChart"), {
     type: "bar",
     data: {
         labels: [{% for g in gender_stats %}"{{ g.student__gender|default:'Unknown' }}",{% endfor %}],
-        datasets: [{ data: [{% for g in gender_stats %}{{ g.avg_score|floatformat:1|default:0 }},{% endfor %}], backgroundColor: ["#3b82f6","#ec4899","#8b5cf6"], borderRadius: 6 }]
+        datasets: [{ data: [{% for g in gender_stats %}{{ g.avg_score|floatformat:1|default:0 }},{% endfor %}], backgroundColor: mutedBars(["#3b82f6","#ec4899","#8b5cf6"]), maxBarThickness: 30, borderRadius: 6 }]
     }, options: baseOpts
 });
 new Chart(document.getElementById("classChart"), {
     type: "bar",
     data: {
         labels: [{% for c in class_stats %}"{{ c.student__student_class__name|default:'Unknown' }}",{% endfor %}],
-        datasets: [{ data: [{% for c in class_stats %}{{ c.avg_score|floatformat:1|default:0 }},{% endfor %}], backgroundColor: "#f59e0b", borderRadius: 6 }]
+        datasets: [{ data: [{% for c in class_stats %}{{ c.avg_score|floatformat:1|default:0 }},{% endfor %}], backgroundColor: mutedBars(["#f59e0b"])[0], maxBarThickness: 30, borderRadius: 6 }]
     }, options: baseOpts
 });
 new Chart(document.getElementById("subjectChart"), {
     type: "bar",
     data: {
         labels: [{% for s in subject_stats %}"{{ s.subject__name }}",{% endfor %}],
-        datasets: [{ data: [{% for s in subject_stats %}{{ s.avg_score|floatformat:1|default:0 }},{% endfor %}], backgroundColor: "#22c55e", borderRadius: 6 }]
+        datasets: [{ data: [{% for s in subject_stats %}{{ s.avg_score|floatformat:1|default:0 }},{% endfor %}], backgroundColor: mutedBars(["#22c55e"])[0], maxBarThickness: 30, borderRadius: 6 }]
     }, options: baseOpts
 });
 

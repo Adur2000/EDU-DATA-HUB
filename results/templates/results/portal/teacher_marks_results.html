@@ -1,0 +1,48 @@
+{% extends "results/portal/portal_base.html" %}
+{% load custom_tags %}
+{% block portal_content %}
+<style>
+  .me-wrap{max-width:1150px;margin:0 auto;}
+  .card{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:18px;margin-bottom:14px;}
+  table.t{width:100%;border-collapse:collapse;font-size:9.5pt;}
+  table.t th{background:#f1f5f9;color:#334155;text-align:left;padding:8px 10px;border-bottom:2px solid #e2e8f0;font-size:8.7pt;text-transform:uppercase;}
+  table.t td{padding:8px 10px;border-bottom:1px solid #eef2f7;}
+  .btn{display:inline-block;padding:8px 16px;border-radius:8px;font-size:9.5pt;font-weight:600;text-decoration:none;border:none;cursor:pointer;background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;}
+  select{padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;}
+  .empty{padding:26px;text-align:center;color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;}
+  .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:8pt;font-weight:700;background:#dcfce7;color:#166534;}
+</style>
+
+<div class="me-wrap">
+  <div class="card">
+    <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
+      <label>Class<br><select name="class" required><option value="">—</option>
+        {% for c in classes %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+      <label>Exam<br><select name="exam" required><option value="">—</option>
+        {% for e in exams %}<option value="{{ e.id }}">{{ e.name }} ({{ e.year }})</option>{% endfor %}</select></label>
+      <label>Subject<br><select name="subject" required><option value="">—</option>
+        {% for s in subjects %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
+      <button class="btn">View Results</button>
+    </form>
+  </div>
+
+  {% if marks %}
+  <div class="card">
+    <table class="t">
+      <thead><tr><th>#</th><th>Student</th><th>Adm. #</th><th>Score</th><th>Grade</th><th>Status</th><th>Remark</th></tr></thead>
+      <tbody>
+      {% for m in marks %}
+        <tr><td>{{ forloop.counter }}</td>
+            <td>{{ m.student.name }}</td><td>{{ m.student.student_id }}</td>
+            <td>{{ m.score }}</td><td>{{ m.grade }}</td>
+            <td><span class="badge">{{ m.get_status_display }}</span></td>
+            <td>{{ m.remark|default:"—" }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif klass %}
+    <div class="empty">No approved marks yet for {{ klass.name }} — visible once the School Admin approves.</div>
+  {% endif %}
+</div>
+{% endblock %}
