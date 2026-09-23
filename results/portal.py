@@ -421,7 +421,7 @@ def portal_nav(role, user=None):
             {"label": "School Events", "icon": "📅", "url": _r("parent_dashboard") + "#events", "group": "Academic"},
             {"label": "Fee Balance", "icon": "💰", "url": pay or (_r("parent_dashboard") + "#finance"), "group": "Finance"},
             {"label": "Make Payment", "icon": "📲", "url": pay, "group": "Finance"},
-            {"label": "Receipts", "icon": "🧾", "url": _r("receipt_history"), "group": "Finance"},
+            {"label": "Receipts", "icon": "🧾", "url": _r("parent_fee_statement") or (pay or "#"), "group": "Finance"},
             {"label": "Transport", "icon": "🚌", "url": _r("parent_dashboard") + "#transport", "group": "School Life"},
             {"label": "Notifications", "icon": "🔔", "url": _r("notifications"), "group": "School Life"},
             {"label": "Help Centre", "icon": "❓", "url": _r("module_documentation:help_home"), "group": "School Life"},

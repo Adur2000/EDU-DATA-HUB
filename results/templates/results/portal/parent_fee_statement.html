@@ -1,75 +1,121 @@
 {% extends "results/portal/portal_base.html" %}
+{% load humanize %}
 {% block portal_content %}
-<div class="pp-wrap">
+<style>
+  .fex-hero{background:linear-gradient(120deg,#0f172a,#0ea5e9 150%);border-radius:16px;color:#fff;
+    padding:20px 24px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center;
+    margin-bottom:16px;box-shadow:0 10px 30px rgba(14,165,233,.18);}
+  .fex-hero h2{margin:0 0 4px;font-size:22px;letter-spacing:-.01em;display:flex;align-items:center;gap:9px;}
+  .fex-hero .sub{font-size:.8rem;color:rgba(255,255,255,.78);}
+  .fex-hero .who{display:flex;align-items:center;gap:12px;}
+  .fex-hero .who .av{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.16);
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.1rem;
+    border:2px solid rgba(255,255,255,.35);overflow:hidden;}
+  .fex-hero .who .av img{width:100%;height:100%;object-fit:cover;}
+  .fex-hero .balance{text-align:right;}
+  .fex-hero .balance .num{font-size:1.7rem;font-weight:800;line-height:1.1;}
+  .fex-hero .balance .lbl{font-size:.7rem;color:rgba(255,255,255,.75);text-transform:uppercase;letter-spacing:.1em;font-weight:700;}
+  .fex-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;}
+  .fex-kpi{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;position:relative;
+    box-shadow:0 1px 3px rgba(15,23,42,.06);transition:box-shadow .2s,transform .2s;}
+  .fex-kpi:hover{box-shadow:0 8px 24px rgba(15,23,42,.09);transform:translateY(-2px);}
+  .fex-kpi .ic{position:absolute;top:12px;right:12px;font-size:1rem;}
+  .fex-kpi .num{font-size:24px;font-weight:800;color:#0f172a;line-height:1.15;}
+  .fex-kpi .lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:#64748b;font-weight:700;margin-top:2px;}
+  .fex-progress{height:8px;border-radius:999px;background:#f1f5f9;overflow:hidden;margin-top:10px;}
+  .fex-progress div{height:100%;border-radius:999px;background:linear-gradient(90deg,#10b981,#34d399);transition:width .5s ease;}
+  .fex-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  .fex-table th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:#64748b;
+    padding:8px 6px;border-bottom:1.5px solid #e2e8f0;font-weight:800;white-space:nowrap;}
+  .fex-table td{padding:10px 6px;border-bottom:1px solid #f1f5f9;color:#0f172a;}
+  .fex-table tbody tr{transition:background .12s;}
+  .fex-table tbody tr:hover{background:#f8fafc;}
+  .fex-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.7rem;font-weight:800;white-space:nowrap;}
+  .fex-badge.paid{background:#dcfce7;color:#166534;}
+  .fex-badge.partial{background:#fef9c3;color:#854d0e;}
+  .fex-badge.pending{background:#fee2e2;color:#991b1b;}
+  .fex-bar{height:6px;border-radius:999px;background:#f1f5f9;overflow:hidden;min-width:70px;}
+  .fex-bar div{height:100%;border-radius:999px;background:linear-gradient(90deg,#10b981,#34d399);}
+  .fex-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;box-shadow:0 1px 3px rgba(15,23,42,.06);}
+  .fex-card h3{margin:0 0 4px;font-size:15px;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:7px;}
+  .fex-card .hint{font-size:.75rem;color:#64748b;margin-bottom:12px;}
+  @media (max-width:860px){.fex-kpis{grid-template-columns:repeat(2,1fr);}}
+  @media (max-width:560px){.fex-hero{padding:16px;}.fex-hero .balance{text-align:left;}}
+</style>
 
+<div class="pp-wrap">
   {% if no_child %}
-    <div class="pp-card">
+    <div class="fex-card">
       {% include "results/portal/partials/empty_state.html" with icon="👨‍👩‍👧‍👦" title="No children linked to your account yet" sub="Ask the school office to link your phone number to your child's record." cta_href=home_url cta_label="Back to Dashboard" %}
     </div>
   {% else %}
 
-  {# ---------- Page head + child switcher ---------- #}
-  <div class="pp-hero" style="min-height:auto;padding:14px 18px;">
-    <div class="pp-hero-id">
+  {# ---------- Hero: child + outstanding balance ---------- #}
+  <div class="fex-hero">
+    <div class="who">
       <div class="av">{% if child.photo %}<img src="{{ child.photo.url }}" alt="">{% else %}{{ child.name|first|upper }}{% endif %}</div>
       <div>
-        <h2>💰 Fees Statement — {{ child.name }}</h2>
-        <div class="sub">{{ child.student_class|default:"—" }}{% if child.student_class.stream %} {{ child.student_class.stream.name }}{% endif %} • {{ child.student_type|default:"Day Scholar" }} • {{ child.school.name }}</div>
+        <h2>💰 Fees Statement</h2>
+        <div class="sub"><b>{{ child.name }}</b> · {{ child.student_class|default:"—" }}{% if child.student_class.stream %} {{ child.student_class.stream.name }}{% endif %} · {{ child.student_type|default:"Day Scholar" }} · {{ child.school.name }}</div>
       </div>
     </div>
-    {% if children|length > 1 %}
-    <div class="pp-hero-date" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
-      {% for c in children %}
-      <a class="pill {% if c.pk == child.pk %}pill-primary{% else %}pill-outline{% endif %}"
-         href="?child={{ c.student_id|urlencode }}" style="text-decoration:none;font-size:.72rem;">{{ c.name }}</a>
-      {% endfor %}
+    <div class="balance">
+      <div class="num">KES {% if in_credit %}0{% else %}{{ outstanding|intcomma }}{% endif %}</div>
+      <div class="lbl">{% if in_credit %}In credit — nothing due{% else %}Outstanding balance{% endif %}</div>
     </div>
-    {% endif %}
   </div>
 
+  {# ---------- Child switcher ---------- #}
+  {% if children|length > 1 %}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+    {% for c in children %}
+    <a class="pill {% if c.pk == child.pk %}pill-primary{% else %}pill-outline{% endif %}"
+       href="?child={{ c.student_id|urlencode }}" style="text-decoration:none;font-size:.74rem;">{{ c.name }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
   {# ---------- KPI strip ---------- #}
-  <div class="pp-kpis">
-    <div class="th-kpi pp-kpi">
-      <div class="ic ic-blue" style="position:absolute;top:14px;right:14px;margin:0;">🧾</div>
-      <div class="num">{{ billed_total|floatformat:0 }}</div>
-      <div class="lbl">Total Billed (KES)</div>
+  <div class="fex-kpis">
+    <div class="fex-kpi"><span class="ic">🧾</span>
+      <div class="num">KES {{ billed_total|floatformat:0|intcomma }}</div>
+      <div class="lbl">Total Billed</div>
     </div>
-    <div class="th-kpi pp-kpi">
-      <div class="ic ic-green" style="position:absolute;top:14px;right:14px;margin:0;">✅</div>
-      <div class="num">{{ paid_total|floatformat:0 }}</div>
-      <div class="lbl">Total Paid (KES)</div>
+    <div class="fex-kpi"><span class="ic">✅</span>
+      <div class="num" style="color:#10b981;">KES {{ paid_total|floatformat:0|intcomma }}</div>
+      <div class="lbl">Total Paid</div>
+      <div class="fex-progress"><div style="width:{% if billed_total %}{% widthratio paid_total billed_total 100 %}{% else %}0{% endif %}%;max-width:100%;"></div></div>
     </div>
-    <div class="th-kpi pp-kpi">
-      <div class="ic {% if in_credit %}ic-green{% else %}ic-red{% endif %}" style="position:absolute;top:14px;right:14px;margin:0;">💰</div>
-      <div class="num">{{ outstanding }}</div>
-      <div class="lbl">{% if in_credit %}In Credit (KES){% else %}Outstanding (KES){% endif %}</div>
+    <div class="fex-kpi"><span class="ic">{% if in_credit %}🎉{% else %}💰{% endif %}</span>
+      <div class="num" style="color:{% if in_credit %}#10b981{% else %}#ef4444{% endif %};">KES {% if in_credit %}{{ in_credit_amount|floatformat:0|intcomma }}{% else %}{{ outstanding|intcomma }}{% endif %}</div>
+      <div class="lbl">{% if in_credit %}In Credit{% else %}Outstanding{% endif %}</div>
     </div>
-    <div class="th-kpi pp-kpi">
-      <div class="ic ic-violet" style="position:absolute;top:14px;right:14px;margin:0;">🗂</div>
+    <div class="fex-kpi"><span class="ic">🗂</span>
       <div class="num">{{ invoices|length }}</div>
-      <div class="lbl">Invoices</div>
+      <div class="lbl">Invoices · {{ payments|length }} payments</div>
     </div>
   </div>
 
   <div class="pp-grid">
     {# ===== LEFT: invoices + payment history ===== #}
     <div class="pp-col">
-      <div class="pp-card">
-        <div class="pp-card-head"><h3>🧾 Invoices</h3></div>
+      <div class="fex-card">
+        <h3>🧾 Invoices</h3>
+        <div class="hint">Every invoice issued for {{ child.name }} — balances update as payments post.</div>
         {% if invoices %}
           <div style="overflow-x:auto;">
-            <table class="pp-table">
-              <thead><tr><th>Invoice</th><th>Term</th><th>Year</th><th>Billed</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead>
+            <table class="fex-table">
+              <thead><tr><th>Invoice</th><th>Term</th><th>Billed</th><th>Paid</th><th>Progress</th><th>Balance</th><th>Status</th></tr></thead>
               <tbody>
               {% for inv in invoices %}
                 <tr>
-                  <td><b>{{ inv.invoice_number }}</b></td>
-                  <td>{{ inv.term|default:"—" }}</td>
-                  <td>{{ inv.academic_year|default:"—" }}</td>
-                  <td>KES {{ inv.grand_total|floatformat:0 }}</td>
-                  <td style="color:#10b981;">KES {{ inv.paid_amount|floatformat:0 }}</td>
-                  <td style="color:{% if inv.balance > 0 %}#ef4444{% else %}#10b981{% endif %};">KES {{ inv.balance|floatformat:0 }}</td>
-                  <td><span class="pill {% if inv.status == 'Paid' %}pill-open{% elif inv.status == 'Partial' %}pill-progress{% else %}pill-pending{% endif %}">{{ inv.status|default:"Pending" }}</span></td>
+                  <td><b>{{ inv.invoice_number }}</b><br><small style="color:#94a3b8;">{% if inv.due_date %}Due {{ inv.due_date|date:"d M Y" }}{% else %}—{% endif %}</small></td>
+                  <td>{{ inv.term|default:"—" }}{% if inv.academic_year %} <small style="color:#94a3b8;">{{ inv.academic_year }}</small>{% endif %}</td>
+                  <td>KES {{ inv.grand_total|floatformat:0|intcomma }}</td>
+                  <td style="color:#10b981;font-weight:700;">KES {{ inv.paid_amount|floatformat:0|intcomma }}</td>
+                  <td><div class="fex-bar"><div style="width:{% if inv.grand_total %}{% widthratio inv.paid_amount inv.grand_total 100 %}{% else %}0{% endif %}%;max-width:100%;"></div></div></td>
+                  <td style="font-weight:700;color:{% if inv.balance > 0 %}#ef4444{% else %}#10b981{% endif %};">KES {{ inv.balance|floatformat:0|intcomma }}</td>
+                  <td><span class="fex-badge {% if inv.status == 'Paid' %}paid{% elif inv.status == 'Partial' %}partial{% else %}pending{% endif %}">{{ inv.status|default:"Pending" }}</span></td>
                 </tr>
               {% endfor %}
               </tbody>
@@ -80,17 +126,18 @@
         {% endif %}
       </div>
 
-      <div class="pp-card">
-        <div class="pp-card-head"><h3>💳 Payment History</h3></div>
+      <div class="fex-card">
+        <h3>💳 Payment History</h3>
+        <div class="hint">Every shilling received — office and M-Pesa payments combined.</div>
         {% if payments %}
           <div style="overflow-x:auto;">
-            <table class="pp-table">
+            <table class="fex-table">
               <thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Term</th></tr></thead>
               <tbody>
               {% for p in payments %}
                 <tr>
                   <td class="when">{{ p.date_paid|date:"d M Y" }}</td>
-                  <td><b style="color:#10b981;">KES {{ p.amount|floatformat:0 }}</b></td>
+                  <td><b style="color:#10b981;">KES {{ p.amount|floatformat:0|intcomma }}</b></td>
                   <td>{{ p.payment_method|default:"—" }}</td>
                   <td>{{ p.transaction_code|default:"—" }}</td>
                   <td>{{ p.term|default:"—" }}</td>
@@ -107,8 +154,9 @@
 
     {# ===== RIGHT: fee structure + actions ===== #}
     <div class="pp-col">
-      <div class="pp-card" id="structure">
-        <div class="pp-card-head"><h3>📋 Fee Structure</h3></div>
+      <div class="fex-card" id="structure">
+        <h3>📋 Fee Structure</h3>
+        <div class="hint">Official rates published by {{ child.school.name }}.</div>
         {% if structures %}
           {% for fs in structures %}
           <div class="pp-row">
@@ -116,9 +164,9 @@
             <div class="grow">
               <b>{{ fs.academic_year }} — {{ fs.term }}</b>
               <small>
-                Day: KES {{ fs.tuition_day_scholar|floatformat:0 }}
-                · Boarding: KES {{ fs.tuition_boarding|floatformat:0 }}
-                · Weekly Boarding: KES {{ fs.tuition_weekly_boarding|floatformat:0 }}
+                Day: KES {{ fs.tuition_day_scholar|floatformat:0|intcomma }}
+                · Boarding: KES {{ fs.tuition_boarding|floatformat:0|intcomma }}
+                · Weekly: KES {{ fs.tuition_weekly_boarding|floatformat:0|intcomma }}
               </small>
               {% if fs.notes %}<small>{{ fs.notes }}</small>{% endif %}
             </div>
@@ -129,17 +177,17 @@
         {% endif %}
       </div>
 
-      <div class="pp-card">
-        <div class="pp-card-head"><h3>⚡ Quick Actions</h3></div>
-        <div class="pp-qa">
-          <a class="pill pill-primary" href="{% url 'module_payments:parent_payment_home' %}">💳 Make Payment</a>
-          <a class="pill pill-outline" href="{% url 'parent_dashboard' %}{% if child %}?child={{ child.student_id|urlencode }}{% endif %}">⌂ Back to Dashboard</a>
+      <div class="fex-card">
+        <h3>⚡ Quick Actions</h3>
+        <div class="pp-qa" style="display:grid;gap:8px;">
+          <a class="pill pill-primary" style="text-align:center;" href="{% url 'module_payments:parent_payment_home' %}">💳 Make Payment</a>
+          <a class="pill pill-outline" style="text-align:center;" href="{% url 'parent_dashboard' %}{% if child %}?child={{ child.student_id|urlencode }}{% endif %}">⌂ Back to Dashboard</a>
         </div>
-        <div style="font-size:.68rem;color:#94a3b8;margin-top:8px;">Questions about a charge? Contact the school office — details in the footer.</div>
+        <div style="font-size:.68rem;color:#94a3b8;margin-top:10px;">Questions about a charge? Contact the school office — details in the footer.</div>
       </div>
     </div>
   </div>
 
   {% endif %}
 </div>
-{% endblock %}
+{% endblock portal_content %}

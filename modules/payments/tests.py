@@ -270,7 +270,7 @@ class ParentViewTests(PaymentsTestBase):
         self.client.force_login(self.parent)
         response = self.client.get(reverse("module_payments:parent_payment_home"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Initiate Payment")
+        self.assertContains(response, "Send STK Push")
 
     def test_initiate_api_returns_coming_soon_when_disabled(self):
         self.settings_row.payments_enabled = False

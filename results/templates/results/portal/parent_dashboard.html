@@ -240,7 +240,7 @@
       </div>
       {% endif %}
 
-      {# ---------- Fill the empty space: Events / Updates / Quick Actions ---------- #}
+      {# ---------- Fill the empty space: Events / Updates ---------- #}
       <div class="pp-card" id="events">
         <div class="pp-card-head"><h3>📅 Upcoming Events</h3></div>
         {% if d.events %}
@@ -269,15 +269,6 @@
         {% else %}
           {% include "results/portal/partials/empty_state.html" with icon="🔔" title="You're all caught up" sub="New announcements will appear here." cta_href=notifications_url cta_label="View All Notifications" %}
         {% endif %}
-      </div>
-
-      <div class="pp-card">
-        <div class="pp-card-head"><h3>⚡ Quick Actions</h3></div>
-        <div class="pp-qa">
-          <a class="pill pill-primary" href="{% url 'module_payments:parent_payment_home' %}">💳 Make Payment</a>
-          <a class="pill pill-outline" href="{% url 'parent_results' %}">📄 Download Report Card</a>
-          <a class="pill pill-outline" href="{% url 'send_message' %}">✉️ Contact Teacher</a>
-        </div>
       </div>
     </div>
 
@@ -345,6 +336,15 @@
         {% else %}
           {% include "results/portal/partials/empty_state.html" with icon="📋" title="No fee structure published" sub="The school has not published fees for this class yet." %}
         {% endif %}
+      </div>
+
+      <div class="pp-card">
+        <div class="pp-card-head"><h3>⚡ Quick Actions</h3></div>
+        <div class="pp-qa">
+          <a class="pill pill-primary" href="{% url 'module_payments:parent_payment_home' %}">💳 Make Payment</a>
+          <a class="pill pill-outline" href="{% url 'parent_results' %}">📄 Download Report Card</a>
+          <a class="pill pill-outline" href="{% url 'send_message' %}">✉️ Contact Teacher</a>
+        </div>
       </div>
     </div>
   </div>

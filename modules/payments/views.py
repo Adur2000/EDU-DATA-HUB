@@ -13,6 +13,7 @@ from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
+from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
@@ -72,11 +73,41 @@ def parent_payment_home(request):
     transactions = []
     if student:
         transactions = PaymentTransaction.objects.filter(student=student)[:10]
+
+    # Real fee position for the KPI strip (same ledger the statement uses).
+    fee_ctx = None
+    is_portal = request.user.role == "parent" or request.user.role == "student"
+    if student:
+        from results.models import Fee, Invoice
+        invoices = Invoice.objects.filter(student=student)
+        billed = invoices.aggregate(t=Sum("grand_total"))["t"] or 0
+        paid = invoices.aggregate(t=Sum("paid_amount"))["t"] or 0
+        direct = (
+            Fee.objects.filter(student=student, invoice_id__isnull=True)
+            .aggregate(t=Sum("amount"))["t"] or 0
+        )
+        paid_total = paid + direct
+        outstanding = max(int(round(billed - paid_total)), 0)
+        fee_ctx = {
+            "billed": billed,
+            "paid": paid_total,
+            "outstanding": outstanding,
+            "in_credit": paid_total > billed,
+            "percent": int(round(paid_total / billed * 100)) if billed else 0,
+        }
     return render(request, "payments/parent.html", {
         "student": student,
         "school_settings": school_settings,
         "enabled": enabled,
         "transactions": transactions,
+        "fee_ctx": fee_ctx,
+        "is_portal": is_portal,
+        "base_template": (
+            "results/portal/portal_base.html"
+            if is_portal else "base.html"
+        ),
+        "page_title": "Pay Fees",
+        "page_subtitle": "Secure M-Pesa payments • Instant receipts",
     })
 
 

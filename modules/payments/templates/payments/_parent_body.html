@@ -1,0 +1,269 @@
+{% load static %}{% load humanize %}
+<style>
+  .payx-wrap{max-width:960px;margin:0 auto;}
+  .payx-hero{background:linear-gradient(120deg,#0f172a,#0ea5e9 140%);border-radius:16px;color:#fff;
+    padding:22px 24px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center;
+    margin-bottom:16px;box-shadow:0 10px 30px rgba(14,165,233,.18);}
+  .payx-hero h2{margin:0 0 4px;font-size:22px;letter-spacing:-.01em;}
+  .payx-hero .sub{font-size:.82rem;color:rgba(255,255,255,.78);}
+  .payx-hero .who{display:flex;align-items:center;gap:12px;}
+  .payx-hero .who .av{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.16);
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.1rem;border:2px solid rgba(255,255,255,.35);}
+  .payx-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px;}
+  .payx-kpi{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;box-shadow:0 1px 3px rgba(15,23,42,.06);
+    transition:box-shadow .2s,transform .2s;position:relative;}
+  .payx-kpi:hover{box-shadow:0 8px 24px rgba(15,23,42,.09);transform:translateY(-2px);}
+  .payx-kpi .ic{position:absolute;top:12px;right:12px;font-size:1rem;}
+  .payx-kpi .num{font-size:24px;font-weight:800;color:#0f172a;line-height:1.15;}
+  .payx-kpi .lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:#64748b;font-weight:700;margin-top:2px;}
+  .payx-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:14px;align-items:start;}
+  .payx-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;box-shadow:0 1px 3px rgba(15,23,42,.06);}
+  .payx-card h3{margin:0 0 4px;font-size:15px;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:7px;}
+  .payx-card .hint{font-size:.75rem;color:#64748b;margin-bottom:12px;}
+  .payx-field label{display:block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:#64748b;margin-bottom:5px;}
+  .payx-field input{width:100%;box-sizing:border-box;padding:11px 12px;border:1.5px solid #e2e8f0;border-radius:10px;
+    font:inherit;font-size:14px;color:#0f172a;transition:border-color .15s,box-shadow .15s;}
+  .payx-field input:focus{outline:none;border-color:#0ea5e9;box-shadow:0 0 0 3px rgba(14,165,233,.15);}
+  .payx-chips{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 14px;}
+  .payx-chip{background:#f1f5f9;border:1px solid #e2e8f0;color:#0f172a;border-radius:999px;padding:5px 12px;
+    font-size:.74rem;font-weight:700;cursor:pointer;transition:all .15s;}
+  .payx-chip:hover{border-color:#0ea5e9;color:#0ea5e9;background:#f0f9ff;}
+  .payx-btn{width:100%;background:linear-gradient(120deg,#0ea5e9,#0284c7);color:#fff;border:none;border-radius:10px;
+    padding:12px;font:inherit;font-size:14.5px;font-weight:800;cursor:pointer;box-shadow:0 6px 18px rgba(14,165,233,.3);
+    transition:transform .15s,box-shadow .15s,opacity .15s;}
+  .payx-btn:hover{transform:translateY(-1px);box-shadow:0 9px 24px rgba(14,165,233,.38);}
+  .payx-btn:disabled{opacity:.6;cursor:wait;transform:none;}
+  .payx-steps{list-style:none;margin:0;padding:0;}
+  .payx-steps li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:.8rem;color:#334155;line-height:1.45;}
+  .payx-steps .n{width:22px;height:22px;border-radius:50%;background:#f0f9ff;color:#0284c7;border:1px solid #bae6fd;
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.72rem;flex-shrink:0;}
+  .payx-secure{display:flex;align-items:center;gap:7px;font-size:.72rem;color:#64748b;margin-top:12px;
+    padding-top:12px;border-top:1px dashed #e2e8f0;}
+  .payx-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  .payx-table th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:#64748b;
+    padding:8px 6px;border-bottom:1.5px solid #e2e8f0;font-weight:800;}
+  .payx-table td{padding:9px 6px;border-bottom:1px solid #f1f5f9;color:#0f172a;}
+  .payx-table tr:hover td{background:#f8fafc;}
+  .payx-badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.7rem;font-weight:800;}
+  .payx-badge.ok{background:#dcfce7;color:#166534;}
+  .payx-badge.wait{background:#fef9c3;color:#854d0e;}
+  .payx-badge.bad{background:#fee2e2;color:#991b1b;}
+  .payx-progress{height:8px;border-radius:999px;background:#f1f5f9;overflow:hidden;margin-top:10px;}
+  .payx-progress div{height:100%;border-radius:999px;background:linear-gradient(90deg,#10b981,#34d399);transition:width .5s ease;}
+  @media (max-width:860px){.payx-grid{grid-template-columns:1fr;}.payx-kpis{grid-template-columns:repeat(3,1fr);}}
+  @media (max-width:560px){.payx-kpis{grid-template-columns:1fr 1fr;}.payx-hero{padding:18px;}}
+</style>
+
+<div class="payx-wrap">
+  {# ---------- Hero ---------- #}
+  <div class="payx-hero">
+    <div class="who">
+      <div class="av">{{ student.name|default:"👤"|first|upper }}</div>
+      <div>
+        <h2>Pay Fees Online</h2>
+        <div class="sub">
+          {% if student %}Paying for <b>{{ student.name }}</b> · Adm {{ student.student_id }} · {{ student.school.name }}{% else %}Secure M-Pesa fee payments{% endif %}
+        </div>
+      </div>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-size:1.05rem;font-weight:800;">{% if fee_ctx %}KES {{ fee_ctx.outstanding|floatformat:0|intcomma }}{% endif %}</div>
+      <div style="font-size:.72rem;color:rgba(255,255,255,.75);">Outstanding balance</div>
+    </div>
+  </div>
+
+  {% if not student %}
+    <div class="payx-card">
+      <div class="pay-notice pay-notice--warn">
+        No student is linked to your account yet. Please contact the school office
+        to link your parent account to your child's record.
+      </div>
+    </div>
+  {% else %}
+
+  {# ---------- KPI strip (real ledger) ---------- #}
+  {% if fee_ctx %}
+  <div class="payx-kpis">
+    <div class="payx-kpi"><span class="ic">🧾</span>
+      <div class="num">KES {{ fee_ctx.billed|floatformat:0|intcomma }}</div><div class="lbl">Total Billed</div>
+      <div class="payx-progress"><div style="width:100%;"></div></div>
+    </div>
+    <div class="payx-kpi"><span class="ic">✅</span>
+      <div class="num" style="color:#10b981;">KES {{ fee_ctx.paid|floatformat:0|intcomma }}</div><div class="lbl">Total Paid</div>
+      <div class="payx-progress"><div style="width:{{ fee_ctx.percent }}%;max-width:100%;"></div></div>
+    </div>
+    <div class="payx-kpi"><span class="ic">{% if fee_ctx.in_credit %}🎉{% else %}💰{% endif %}</span>
+      <div class="num" style="color:{% if fee_ctx.outstanding > 0 %}#ef4444{% else %}#10b981{% endif %};">KES {{ fee_ctx.outstanding|floatformat:0|intcomma }}</div>
+      <div class="lbl">{% if fee_ctx.in_credit %}In Credit{% else %}Outstanding{% endif %}</div>
+      <div style="font-size:.7rem;color:#94a3b8;margin-top:3px;">{{ fee_ctx.percent }}% paid</div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="payx-grid">
+    {# ===== LEFT: payment panel ===== #}
+    <div class="payx-card">
+      {% if enabled %}
+        <h3>📱 M-Pesa Express</h3>
+        <div class="hint">Enter the amount and your Safaricom number — you'll get an STK push prompt on your phone. Enter your PIN to confirm.</div>
+        <form id="pay-form" method="post" action="{% url 'module_payments:initiate_payment' %}">
+          {% csrf_token %}
+          <div class="payx-field">
+            <label>Amount (KES)</label>
+            <input type="number" name="amount" min="1" step="0.01" required placeholder="e.g. 10000">
+          </div>
+          <div class="payx-chips" id="pay-chips">
+            {% if fee_ctx and fee_ctx.outstanding > 0 %}
+              <span class="payx-chip" data-amt="{{ fee_ctx.outstanding }}">Full balance</span>
+              <span class="payx-chip" data-amt="{% widthratio fee_ctx.outstanding 2 1 %}">Half</span>
+              <span class="payx-chip" data-amt="1000">KES 1,000</span>
+            {% endif %}
+          </div>
+          <div class="payx-field">
+            <label>M-Pesa Phone Number</label>
+            <input type="text" name="phone" placeholder="07XX XXX XXX" required>
+          </div>
+          <button type="submit" class="payx-btn" id="pay-submit">💬 Send STK Push</button>
+        </form>
+        <div id="pay-result" style="margin-top:14px;"></div>
+        <div class="payx-secure">🔒 Secured by Safaricom Daraja · Your PIN is never seen by the school</div>
+      {% else %}
+        <h3>📲 Online payments</h3>
+        <div class="hint">M-Pesa fee payments for <b>{{ student.school.name }}</b> are being activated.</div>
+        <button id="pay-coming-soon-btn" class="payx-btn" type="button">💳 Pay Fees</button>
+        <div class="payx-secure">Meanwhile, pay at the school office or via bank — every payment appears in your statement automatically.</div>
+      {% endif %}
+    </div>
+
+    {# ===== RIGHT: how it works + support ===== #}
+    <div class="payx-col" style="display:grid;gap:14px;">
+      <div class="payx-card">
+        <h3>🧭 How it works</h3>
+        <ul class="payx-steps">
+          <li><span class="n">1</span> Enter the amount and your M-Pesa number</li>
+          <li><span class="n">2</span> Confirm the prompt on your phone with your PIN</li>
+          <li><span class="n">3</span> Your receipt appears instantly in Fees Statement</li>
+          <li><span class="n">4</span> The school's bursar sees it in real time</li>
+        </ul>
+      </div>
+      <div class="payx-card">
+        <h3>🏦 Other channels</h3>
+        {% if school_settings %}
+          {% if school_settings.paybill_number %}<div class="pp-fee-row" style="font-size:.8rem;"><span>Paybill</span><b>{{ school_settings.paybill_number }}</b></div>{% endif %}
+          {% if school_settings.till_number %}<div class="pp-fee-row" style="font-size:.8rem;"><span>Till Number</span><b>{{ school_settings.till_number }}</b></div>{% endif %}
+          <div class="pp-fee-row" style="font-size:.8rem;"><span>Account</span><b>{{ student.student_id }}</b></div>
+        {% else %}
+          <div style="font-size:.8rem;color:#64748b;">Pay at the school office — cash, cheque or bank transfer.</div>
+        {% endif %}
+        <a class="payx-btn" style="display:block;text-align:center;text-decoration:none;margin-top:12px;background:#f1f5f9;color:#0f172a;box-shadow:none;border:1px solid #e2e8f0;" href="{% url 'parent_fee_statement' %}{% if student %}?child={{ student.student_id|urlencode }}{% endif %}">🧾 View Fees Statement</a>
+      </div>
+    </div>
+  </div>
+
+  {# ---------- Recent online payments ---------- #}
+  {% if transactions %}
+  <div class="payx-card" style="margin-top:14px;">
+    <h3>🧾 Recent Online Payments</h3>
+    <div class="hint">Latest M-Pesa attempts on your account</div>
+    <div style="overflow-x:auto;">
+      <table class="payx-table">
+        <thead><tr><th>Reference</th><th>Amount</th><th>Status</th><th>Receipt</th><th>Date</th></tr></thead>
+        <tbody>
+          {% for tx in transactions %}
+          <tr>
+            <td><b>{{ tx.reference }}</b></td>
+            <td>KES {{ tx.amount|floatformat:0|intcomma }}</td>
+            <td><span class="payx-badge {% if tx.status == 'success' %}ok{% elif tx.status == 'processing' %}wait{% else %}bad{% endif %}">{{ tx.get_status_display }}</span></td>
+            <td>{{ tx.mpesa_receipt_number|default:"—" }}</td>
+            <td class="when">{{ tx.initiated_at|date:"d M Y, g:i A" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+  {% endif %}
+</div>
+
+{# ---- Professional "coming soon" modal ---- #}
+<div class="pay-modal-overlay" id="pay-coming-soon-modal" role="dialog" aria-modal="true"
+     aria-labelledby="pay-coming-soon-title">
+  <div class="pay-modal">
+    <div class="pay-modal__icon">📱</div>
+    <h3 id="pay-coming-soon-title">Online payments are coming soon</h3>
+    <p>
+      We're putting the finishing touches on M-Pesa fee payments for
+      <strong>{{ student.school.name|default:"your school" }}</strong>. You'll be
+      able to pay directly from your phone with a simple prompt — no queues,
+      no manual receipts.
+    </p>
+    <p style="font-size:.9em;">
+      Meanwhile, visit the school office or use the existing payment channels.
+      Your receipt history stays available here.
+    </p>
+    <div class="pay-modal__actions">
+      <button class="pay-btn pay-btn--ghost" type="button" data-close-modal>Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var overlay = document.getElementById("pay-coming-soon-modal");
+    var openBtn = document.getElementById("pay-coming-soon-btn");
+    if (openBtn && overlay) {
+      openBtn.addEventListener("click", function () {
+        overlay.classList.add("pay-modal--open");
+      });
+      overlay.addEventListener("click", function (e) {
+        if (e.target === overlay) overlay.classList.remove("pay-modal--open");
+      });
+      overlay.querySelectorAll("[data-close-modal]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          overlay.classList.remove("pay-modal--open");
+        });
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") overlay.classList.remove("pay-modal--open");
+      });
+    }
+    // Amount quick-chips
+    document.querySelectorAll("#pay-chips .payx-chip").forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        var input = document.querySelector('#pay-form input[name="amount"]');
+        if (input && chip.dataset.amt) input.value = chip.dataset.amt;
+      });
+    });
+    var form = document.getElementById("pay-form");
+    if (form) {
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var result = document.getElementById("pay-result");
+        var btn = document.getElementById("pay-submit");
+        if (btn) { btn.disabled = true; btn.textContent = "Sending prompt…"; }
+        var fd = new FormData(form);
+        fetch(form.action, { method: "POST", body: fd, credentials: "same-origin" })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (btn) { btn.disabled = false; btn.textContent = "💬 Send STK Push"; }
+            if (data.ok) {
+              result.innerHTML = '<div class="pay-notice">✅ Check your phone for the ' +
+                'M-Pesa prompt and enter your PIN. Reference: <strong>' +
+                data.transaction_id + '</strong></div>';
+            } else if (data.coming_soon) {
+              if (overlay) overlay.classList.add("pay-modal--open");
+            } else {
+              result.innerHTML = '<div class="pay-notice pay-notice--warn">' +
+                (data.message || "Payment could not be started.") + '</div>';
+            }
+          })
+          .catch(function () {
+            if (btn) { btn.disabled = false; btn.textContent = "💬 Send STK Push"; }
+            result.innerHTML = '<div class="pay-notice pay-notice--warn">' +
+              'Network error. Please try again.</div>';
+          });
+      });
+    }
+  })();
+</script>

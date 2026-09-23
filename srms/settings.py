@@ -94,6 +94,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.humanize',
     'results.apps.ResultsConfig',  # your custom app
     # Feature modules (see docs/ARCHITECTURE.md)
     'modules.example.apps.ExampleConfig',

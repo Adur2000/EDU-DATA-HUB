@@ -169,6 +169,7 @@ def parent_fee_statement(request):
         "paid_total": paid_total,
         "outstanding": max(int(round(billed - paid_total)), 0),
         "in_credit": paid_total > billed,
+        "in_credit_amount": max(int(round(paid_total - billed)), 0),
         "student_type": child.student_type,
     })
     return render(request, "results/portal/parent_fee_statement.html", ctx)
