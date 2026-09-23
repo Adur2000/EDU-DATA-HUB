@@ -403,6 +403,9 @@ def interventions(request):
 def intervention_add(request):
     school = _user_school(request.user)
     if request.method == "POST":
+        if not _is_admin(request.user):
+            messages.error(request, "Only school admins can create intervention plans.")
+            return redirect("module_discipline:interventions")
         form = InterventionPlanForm(request.POST, school=school)
         if form.is_valid():
             plan = form.save(commit=False)
@@ -424,6 +427,9 @@ def intervention_update(request, plan_id):
     plan = get_object_or_404(InterventionPlan, pk=plan_id, school=school)
     if request.method == "POST":
         action = request.POST.get("action")
+        if action in ("complete", "cancel") and not _is_admin(request.user):
+            messages.error(request, "Only school admins can complete or cancel intervention plans.")
+            return redirect("module_discipline:interventions")
         if action == "complete":
             plan.status = "Completed"
             plan.outcome = request.POST.get("outcome") or plan.outcome
@@ -462,6 +468,9 @@ def probation(request):
 def probation_add(request):
     school = _user_school(request.user)
     if request.method == "POST":
+        if not _is_admin(request.user):
+            messages.error(request, "Only school admins can create probation records.")
+            return redirect("module_discipline:probation")
         form = ProbationRecordForm(request.POST, school=school)
         if form.is_valid():
             rec = form.save(commit=False)

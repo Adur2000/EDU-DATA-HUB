@@ -45,6 +45,7 @@ urlpatterns = [
     path("teacher/attendance/students/", portal_modules.teacher_student_attendance, name="teacher_student_attendance"),
     path("teacher/profile/", portal_modules.teacher_profile, name="teacher_profile"),
     path("teacher/settings/", portal_modules.teacher_settings, name="teacher_settings"),
+    path("teacher/analytics/", portal_modules.teacher_analytics, name="teacher_analytics"),
     path("teacher/report-cards/", portal_modules.teacher_report_cards, name="teacher_report_cards"),
     path("teacher/report-cards/pdf/<int:student_id>/",
          portal_modules.teacher_report_card_pdf, name="teacher_report_card_pdf"),

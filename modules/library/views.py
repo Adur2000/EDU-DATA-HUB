@@ -133,6 +133,11 @@ def _complete_return(loan, request, settings, days_overdue=None):
 @require_perm("can_access_library")
 @library_gate
 def dashboard(request):
+    # Teachers get the teacher-facing Academic hub (recommendations,
+    # reading assignments, classroom reservations) — not the librarian desk.
+    if (getattr(request.user, "role", None) == "teacher"
+            and not request.user.is_superuser):
+        return redirect("module_library:academic")
     school = school_for(request)
     today = timezone.localdate()
     settings = library_settings_for(school)
@@ -266,6 +271,10 @@ def book_detail(request, book_id):
 def add_book(request):
     if request.method != "POST":
         return redirect("module_library:dashboard")
+    if getattr(request.user, "role", None) == "teacher" and not (
+            request.user.is_superuser):
+        messages.error(request, "Library desk operations are handled by the school admin / librarian.")
+        return redirect("module_library:academic")
     school = school_for(request)
     if not school:
         messages.error(request, "A school must be selected before adding a library book.")
@@ -300,6 +309,10 @@ def add_book(request):
 
 @library_gate
 def add_copy(request, book_id):
+    if getattr(request.user, "role", None) == "teacher" and not (
+            request.user.is_superuser):
+        messages.error(request, "Library desk operations are handled by the school admin / librarian.")
+        return redirect("module_library:academic")
     school = school_for(request)
     book = get_object_or_404(Book, pk=book_id) if school is None else get_object_or_404(Book, pk=book_id, school=school)
     if request.method == "POST":
@@ -415,6 +428,10 @@ def checkout(request):
     school = school_for(request)
     settings = library_settings_for(school)
     if request.method == "POST":
+        if getattr(request.user, "role", None) == "teacher" and not (
+                request.user.is_superuser):
+            messages.error(request, "Library desk operations are handled by the school admin / librarian.")
+            return redirect("module_library:academic")
         student = resolve_student_identifier(request.POST.get("student"), school)
         copy = resolve_copy_barcode(request.POST.get("barcode"))
         loan_type = request.POST.get("loan_type", "student")
@@ -471,6 +488,10 @@ def returns(request):
 @require_POST
 def issue_copy(request, copy_id):
     """Existing direct-issue route (from catalog buttons)."""
+    if getattr(request.user, "role", None) == "teacher" and not (
+            request.user.is_superuser):
+        messages.error(request, "Library desk operations are handled by the school admin / librarian.")
+        return redirect("module_library:academic")
     school = school_for(request)
     copy = get_object_or_404(BookCopy, pk=copy_id) if school is None else get_object_or_404(BookCopy, pk=copy_id, book__school=school)
     settings = library_settings_for(school)
@@ -495,6 +516,10 @@ def issue_copy(request, copy_id):
 @library_gate
 @require_POST
 def return_loan(request, loan_id):
+    if getattr(request.user, "role", None) == "teacher" and not (
+            request.user.is_superuser):
+        messages.error(request, "Library desk operations are handled by the school admin / librarian.")
+        return redirect("module_library:academic")
     school = school_for(request)
     loan = get_object_or_404(BookLoan, pk=loan_id) if school is None else get_object_or_404(BookLoan, pk=loan_id, school=school)
     if loan.status != "borrowed":
@@ -511,6 +536,10 @@ def return_loan(request, loan_id):
 @library_gate
 @require_POST
 def renew_loan(request, loan_id):
+    if getattr(request.user, "role", None) == "teacher" and not (
+            request.user.is_superuser):
+        messages.error(request, "Library desk operations are handled by the school admin / librarian.")
+        return redirect("module_library:academic")
     school = school_for(request)
     loan = get_object_or_404(BookLoan, pk=loan_id) if school is None else get_object_or_404(BookLoan, pk=loan_id, school=school)
     settings = library_settings_for(school)
@@ -536,6 +565,10 @@ def renew_loan(request, loan_id):
 @library_gate
 @require_POST
 def mark_lost(request, loan_id):
+    if getattr(request.user, "role", None) == "teacher" and not (
+            request.user.is_superuser):
+        messages.error(request, "Library desk operations are handled by the school admin / librarian.")
+        return redirect("module_library:academic")
     school = school_for(request)
     loan = get_object_or_404(BookLoan, pk=loan_id) if school is None else get_object_or_404(BookLoan, pk=loan_id, school=school)
     if loan.status != "borrowed":
@@ -1104,6 +1137,10 @@ def academic(request):
 # =========================================================
 @library_gate
 def settings_view(request):
+    if (getattr(request.user, "role", None) == "teacher"
+            and not request.user.is_superuser):
+        messages.error(request, "Library settings are managed by the school admin.")
+        return redirect("module_library:academic")
     school = school_for(request)
     if not school and request.user.is_superuser:
         school = School.objects.first()

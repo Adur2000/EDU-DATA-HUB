@@ -1,18 +1,54 @@
-{# Persistent shell: portal roles get the sidebar + topbar; admins keep base.html. #}
+{# Compose Message — persistent portal shell, current design. #}
 {% extends shell_base|default:"base.html" %}
 {% block portal_content %}{% block content %}
-<div class="container mt-4">
-  <h3>✉️ Send Message</h3>
-  <form method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit" class="btn btn-primary">Send</button>
-  </form>
 
-  <div class="mt-3">
-    <a href="{% url 'school_admin_dashboard' %}" class="btn btn-secondary">
-      ← Back to Dashboard
-    </a>
-  </div>
+<style>
+    .sm-wrap{max-width:640px;}
+    .sm-card{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(15,23,42,.07);padding:24px;}
+    .sm-card h2{margin:0 0 4px;color:#0f172a;font-size:1.25rem;}
+    .sm-card .sub{color:#64748b;font-size:.86rem;margin:0 0 18px;}
+    .sm-field{margin-bottom:14px;}
+    .sm-field label{display:block;font-size:.78rem;font-weight:700;color:#475569;margin-bottom:5px;}
+    .sm-field input,.sm-field select,.sm-field textarea{width:100%;box-sizing:border-box;padding:10px 12px;
+        border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:.9rem;background:#fff;}
+    .sm-field textarea{min-height:130px;resize:vertical;}
+    .sm-field input:focus,.sm-field select:focus,.sm-field textarea:focus{outline:none;border-color:#1d4ed8;box-shadow:0 0 0 3px rgba(29,78,216,.12);}
+    .sm-actions{display:flex;gap:10px;margin-top:6px;flex-wrap:wrap;}
+    .sm-btn{border:0;border-radius:8px;padding:10px 18px;font-weight:600;font-size:.88rem;cursor:pointer;text-decoration:none;display:inline-block;}
+    .sm-send{background:#1d4ed8;color:#fff;} .sm-send:hover{background:#1e40af;}
+    .sm-draft{background:#f1f5f9;color:#334155;} .sm-draft:hover{background:#e2e8f0;}
+    .sm-err{color:#b91c1c;font-size:.78rem;margin-top:4px;}
+</style>
+
+<div class="sm-wrap">
+    <div class="sm-card">
+        <h2>✉️ Compose Message</h2>
+        <p class="sub">Send a direct message within your school.</p>
+
+        <form method="post">
+            {% csrf_token %}
+            <div class="sm-field">
+                <label>To</label>
+                {{ form.recipient }}
+                {% for e in form.recipient.errors %}<p class="sm-err">{{ e }}</p>{% endfor %}
+            </div>
+            <div class="sm-field">
+                <label>Subject</label>
+                {{ form.subject }}
+                {% for e in form.subject.errors %}<p class="sm-err">{{ e }}</p>{% endfor %}
+            </div>
+            <div class="sm-field">
+                <label>Message</label>
+                {{ form.body }}
+                {% for e in form.body.errors %}<p class="sm-err">{{ e }}</p>{% endfor %}
+            </div>
+            <div class="sm-actions">
+                <button type="submit" class="sm-btn sm-send">📨 Send Message</button>
+                <button type="submit" name="save_draft" value="1" class="sm-btn sm-draft">💾 Save as Draft</button>
+                <a class="sm-btn sm-draft" href="{% url 'notifications' %}">← Back to Inbox</a>
+            </div>
+        </form>
+    </div>
 </div>
+
 {% endblock %}{% endblock %}

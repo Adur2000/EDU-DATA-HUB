@@ -1189,8 +1189,11 @@ class SidebarPermissionsTests(TestCase):
         self.assertEqual(resp.url, reverse("teacher_dashboard"))
         self.teacher.teacherpermission.can_access_library = True
         self.teacher.teacherpermission.save()
+        # Teachers are routed to the teacher-facing Academic hub,
+        # not the librarian desk (teachers create, admins approve).
         resp = self.client.get(reverse("module_library:dashboard"))
-        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.url, reverse("module_library:academic"))
 
 
 class FeeStructureInvoiceTests(TestCase):

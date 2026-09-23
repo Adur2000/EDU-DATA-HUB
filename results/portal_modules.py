@@ -1680,3 +1680,103 @@ def student_results(request):
         "page_title": "My Results",
         "page_subtitle": "Your published report cards",
     })
+
+
+# =========================================================================
+# Teacher Analytics — real performance/attendance numbers for MY classes
+# =========================================================================
+@login_required
+def teacher_analytics(request):
+    user = request.user
+    golive = _require_teacher(user)
+    if golive:
+        return golive
+    school = _school_of(user)
+    teacher = _teacher_of(user)
+    subjects, class_ids = _teacher_assigned(teacher)
+
+    classes = SchoolClass.objects.filter(school=school, id__in=class_ids) \
+        if class_ids else SchoolClass.objects.none()
+    exams = Exam.objects.filter(school=school).order_by("-year", "-id")[:8]
+
+    # --- Marks analysis (approved entries only) -----------------------------
+    # MarkEntry has no school FK: scope through exam and class.
+    marks = MarkEntry.objects.filter(
+        status="approved",
+        exam__school=school,
+        school_class_id__in=class_ids,
+    ) if class_ids else MarkEntry.objects.none()
+
+    subject_rows = []
+    for s in subjects:
+        m = marks.filter(subject=s)
+        agg = m.aggregate(avg=Avg("score"), n=Count("id"))
+        subject_rows.append({
+            "subject": s,
+            "avg": round(agg["avg"], 1) if agg["avg"] is not None else None,
+            "count": agg["n"],
+        })
+
+    exam_rows = []
+    for e in exams:
+        m = marks.filter(exam=e)
+        agg = m.aggregate(avg=Avg("score"), n=Count("id"))
+        exam_rows.append({
+            "exam": e,
+            "avg": round(agg["avg"], 1) if agg["avg"] is not None else None,
+            "count": agg["n"],
+        })
+
+    # --- Class overview -----------------------------------------------------
+    class_rows = []
+    for k in classes:
+        students_n = Student.objects.filter(school=school, student_class=k).count()
+        m = marks.filter(school_class=k)
+        agg = m.aggregate(avg=Avg("score"), n=Count("id"))
+        att = Attendance.objects.filter(student__student_class=k)
+        att_agg = att.aggregate(
+            total=Count("id"),
+            present=Count("id", filter=Q(status__iexact="present")),
+        )
+        rate = round(100 * att_agg["present"] / att_agg["total"]) if att_agg["total"] else None
+        class_rows.append({
+            "klass": k,
+            "students": students_n,
+            "avg": round(agg["avg"], 1) if agg["avg"] is not None else None,
+            "marks": agg["n"],
+            "attendance": rate,
+        })
+
+    # --- Top & needing-support students across my classes -------------------
+    top = (marks.values("student__name", "student__id")
+           .annotate(avg=Avg("score"), n=Count("id"))
+           .order_by("-avg")[:8])
+    support = (marks.values("student__name", "student__id")
+               .annotate(avg=Avg("score"), n=Count("id"))
+               .order_by("avg")[:8])
+
+    # --- My attendance as a staff member -------------------------------------
+    my_att = TeacherAttendance.objects.filter(teacher=user).order_by("-date")[:30]
+    my_att_agg = TeacherAttendance.objects.filter(teacher=user).aggregate(
+        total=Count("id"),
+        present=Count("id", filter=Q(status__iexact="present")),
+    )
+    my_rate = (round(100 * my_att_agg["present"] / my_att_agg["total"])
+               if my_att_agg["total"] else None)
+
+    ctx = {
+        "page_title": "Analytics",
+        "page_subtitle": "Performance & attendance across my classes",
+        "classes": classes,
+        "subject_rows": subject_rows,
+        "exam_rows": exam_rows,
+        "class_rows": class_rows,
+        "top": top,
+        "support": support,
+        "my_rate": my_rate,
+        "my_att": my_att,
+        "total_marks": marks.count(),
+        "pending": MarkEntryBatch.objects.filter(
+            school=school, status="pending").count(),
+    }
+    return render(request, "results/portal/teacher_analytics.html", ctx)

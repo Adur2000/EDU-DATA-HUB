@@ -604,10 +604,17 @@ def tournament_detail(request, tournament_id):
 # =========================================================
 # EQUIPMENT & FACILITIES
 # =========================================================
+def _is_admin(user):
+    return user.is_superuser or getattr(user, "role", None) in ("ceo", "admin")
+
+
 @sports_gate
 def equipment(request):
     school = school_for(request)
     if request.method == "POST":
+        if not _is_admin(request.user):
+            messages.error(request, "Only school admins can manage equipment.")
+            return redirect("module_sports:equipment")
         school = school_or_first(request)
         action = request.POST.get("action")
         if action == "add_item":
@@ -653,6 +660,9 @@ def equipment(request):
 def facilities(request):
     school = school_for(request)
     if request.method == "POST":
+        if not _is_admin(request.user):
+            messages.error(request, "Only school admins can manage facilities.")
+            return redirect("module_sports:facilities")
         school = school_or_first(request)
         action = request.POST.get("action")
         if action == "add_facility":

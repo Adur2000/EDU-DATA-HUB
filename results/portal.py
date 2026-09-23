@@ -391,11 +391,10 @@ def portal_nav(role, user=None):
             {"label": "Learning Material", "icon": "📚", "url": _r("teacher_materials")},
             {"label": "Messages", "icon": "✉", "url": _r("send_message")},
             {"label": "Notifications", "icon": "🔔", "url": _r("notifications")},
-            {"label": "Analytics", "icon": "📈", "url": _r("attendance_report")},
+            {"label": "Analytics", "icon": "📈", "url": _r("teacher_analytics")},
         ]
         for key, label, icon in (
             ("sports", "Sports & Clubs", "🏅"),
-            ("transport", "Transport", "🚌"),
             ("discipline", "Discipline", "⚖"),
             ("library", "Library", "📚"),
         ):
@@ -403,8 +402,7 @@ def portal_nav(role, user=None):
             nav.append(item or {
                 "label": label, "icon": icon,
                 "url": _r({"sports": "module_sports:dashboard",
-                            "transport": "module_transport:dashboard",
-                            "discipline": "discipline_management",
+                            "discipline": "module_discipline:dashboard",
                             "library": "module_library:dashboard"}[key]) or "#",
             })
         nav.append({"label": "Settings", "icon": "⚙️", "url": _r("teacher_settings")})

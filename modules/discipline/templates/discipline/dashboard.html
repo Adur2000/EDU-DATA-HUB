@@ -1,8 +1,11 @@
-{% extends "base.html" %}
+{# Persistent shell: portal roles get the sidebar + topbar; admins keep base.html. #}
+{% extends shell_base|default:"base.html" %}
 {% load custom_tags %}
-{% block content %}
+{% block portal_content %}{% block content %}
+{% include "discipline/includes/sub_tabs_css.html" %}
+
 <style>
-  body{background:#f0f2f5;}
+  /* full-page bg removed (shell) */
   .disc-layout{display:flex;min-height:calc(100vh - 60px);}
   .disc-sidebar{width:230px;background:#0f172a;color:#e2e8f0;flex-shrink:0;padding-top:6px;}
   .disc-sidebar-brand{padding:14px 16px;font-weight:700;color:#fbbf24;border-bottom:1px solid #1e293b;font-size:10.5pt;}
@@ -46,7 +49,7 @@
   .top-student{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#fef3c7,#fde68a);border-radius:10px;padding:14px 18px;}
 </style>
 
-<div class="disc-layout">
+<div>
     {% include "discipline/includes/sub_sidebar.html" with active="dashboard" %}
 
     <main class="disc-main">
@@ -212,4 +215,4 @@
     });
   })();
 </script>
-{% endblock %}
+{% endblock %}{% endblock %}

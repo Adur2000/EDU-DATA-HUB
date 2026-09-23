@@ -1,8 +1,11 @@
-{% extends "base.html" %}
+{# Persistent shell: portal roles get the sidebar + topbar; admins keep base.html. #}
+{% extends shell_base|default:"base.html" %}
 {% load custom_tags %}
-{% block content %}
+{% block portal_content %}{% block content %}
+{% include "discipline/includes/sub_tabs_css.html" %}
+
 <style>
-  body{background:#f0f2f5;}
+  /* full-page bg removed (shell) */
   .pb-wrap{max-width:900px;margin:26px auto;padding:0 16px;}
   .pb-card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:22px;margin-bottom:18px;}
   .pb-hdr{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
@@ -93,4 +96,4 @@
     </div>
     {% endif %}
 </div>
-{% endblock %}
+{% endblock %}{% endblock %}

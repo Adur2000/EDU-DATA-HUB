@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, Client
 from django.urls import reverse
 
+from .portal import portal_nav
 from .models import (
     School, SchoolClass, Subject, Student, Teacher, Exam, Result, Stream,
     Attendance, TeacherAttendance, LearningMaterial, MarkEntry, MarkEntryBatch,
@@ -338,8 +339,8 @@ class SidebarPersistenceTests(TestCase):
 
     NAV_CORE = ("Marks Entry", "Report Cards", "Timetable", "Analytics", "Settings")
 
-    def _assert_persistent(self, url):
-        r = self.client.get(url)
+    def _assert_persistent(self, url, follow=False):
+        r = self.client.get(url, follow=follow)
         body = r.content.decode()
         self.assertEqual(r.status_code, 200, f"{url} -> {r.status_code}")
         # Sidebar + topbar shell present
@@ -378,6 +379,8 @@ class SidebarPersistenceTests(TestCase):
         self._assert_persistent(reverse("manage_exams"))
 
     def test_module_dashboards_keep_sidebar(self):
+        # Library redirects teachers to its Academic hub — follow it and
+        # assert the sidebar on the destination page.
         for name, ns in (
             ("dashboard", "module_sports"),
             ("dashboard", "module_transport"),
@@ -385,7 +388,7 @@ class SidebarPersistenceTests(TestCase):
             ("discipline_management", None),
         ):
             url = reverse(f"{ns}:{name}") if ns else reverse(name)
-            self._assert_persistent(url)
+            self._assert_persistent(url, follow=True)
 
     def test_admin_pages_keep_legacy_chrome(self):
         """Admins have no portal nav branch: they keep the legacy base chrome
@@ -405,3 +408,112 @@ class SidebarPersistenceTests(TestCase):
         body = self.client.get(reverse("manage_exams")).content.decode()
         self.assertIn("Mid Term", body)
         self.assertNotIn("Foreign Exam", body)
+
+
+class TeacherAnalyticsPageTests(TestCase):
+    """The Analytics nav item serves the teacher analytics page (real
+    averages/attendance for my classes), not the attendance records page."""
+
+    def setUp(self):
+        self.school = make_school()
+        self.user = make_teacher_user(self.school)
+        self.teacher = make_teacher(self.school, user=self.user)
+        self.teacher.email = self.user.email
+        self.teacher.save()
+        self.klass = SchoolClass.objects.create(
+            name="Form 2", school=self.school, teacher=self.teacher)
+        self.subject = Subject.objects.create(school=self.school, name="Biology")
+        self.teacher.subjects.add(self.subject)
+        self.exam = Exam.objects.create(name="Mid Term", year=2026, school=self.school)
+        s = Student.objects.create(school=self.school, student_id="AN001",
+                                   name="Ana Lytics", student_class=self.klass)
+        MarkEntry.objects.create(
+            exam=self.exam, student=s, subject=self.subject,
+            school_class=self.klass, teacher=self.user, score="75", status="approved")
+        self.client = Client()
+        self.client.force_login(self.user)
+
+    def test_analytics_page_renders_real_data(self):
+        r = self.client.get(reverse("teacher_analytics"))
+        self.assertEqual(r.status_code, 200)
+        body = r.content.decode()
+        self.assertIn("Analytics", body)
+        self.assertIn("Ana Lytics", body)          # top/support lists from real marks
+        self.assertIn("portal-sidebar", body)       # persistent shell
+
+    def test_nav_points_to_analytics_not_attendance(self):
+        nav = portal_nav("teacher", self.user)
+        analytics = [i for i in nav if i["label"] == "Analytics"]
+        self.assertEqual(len(analytics), 1)
+        self.assertEqual(analytics[0]["url"], reverse("teacher_analytics"))
+
+    def test_other_roles_blocked(self):
+        admin = make_admin(self.school, username="anax")
+        c = Client()
+        c.force_login(admin)
+        r = c.get(reverse("teacher_analytics"))
+        self.assertEqual(r.status_code, 302)
+
+
+class TeacherCreateAdminApproveTests(TestCase):
+    """Teachers create; admins approve — enforced server-side."""
+
+    def setUp(self):
+        self.school = make_school()
+        self.admin = make_admin(self.school, username="appr1")
+        self.tuser = make_teacher_user(self.school, username="appr2")
+        self.teacher = make_teacher(self.school, user=self.tuser)
+        self.teacher.email = self.tuser.email
+        self.teacher.save()
+        tp = self.teacher.teacherpermission
+        for f in tp._meta.get_fields():
+            if f.name.startswith("can_"):
+                setattr(tp, f.name, True)
+        tp.save()
+        self.tclient = Client(); self.tclient.force_login(self.tuser)
+        self.aclient = Client(); self.aclient.force_login(self.admin)
+
+    def test_discipline_approve_blocked_for_teacher(self):
+        from modules.discipline.models import BehaviorCategory, BehaviorRecord
+        cat = BehaviorCategory.objects.create(school=self.school, name="Merit", default_points=2)
+        s = Student.objects.create(school=self.school, student_id="AP001", name="Approvee")
+        rec = BehaviorRecord.objects.create(
+            school=self.school, student=s, category=cat,
+            recorded_by=self.tuser, points=2, status="Pending")
+        r = self.tclient.get(reverse("module_discipline:approve_record", args=[rec.id]))
+        rec.refresh_from_db()
+        self.assertEqual(rec.status, "Pending")     # unchanged
+        r = self.aclient.get(reverse("module_discipline:approve_record", args=[rec.id]))
+        rec.refresh_from_db()
+        self.assertEqual(rec.status, "Approved")    # admin can approve
+
+    def test_discipline_probation_blocked_for_teacher(self):
+        r = self.tclient.post(reverse("module_discipline:probation_add"), {})
+        self.assertEqual(r.status_code, 302)  # redirect with error, not created
+        from modules.discipline.models import ProbationRecord
+        self.assertEqual(ProbationRecord.objects.filter(school=self.school).count(), 0)
+
+    def test_sports_equipment_post_blocked_for_teacher(self):
+        r = self.tclient.post(reverse("module_sports:equipment"),
+                              {"action": "add_item", "name": "Jersey", "quantity": "5"})
+        from modules.sports.models import EquipmentItem
+        self.assertEqual(EquipmentItem.objects.filter(name="Jersey").count(), 0)
+
+    def test_library_desk_blocked_teacher_allowed_admin(self):
+        # Teacher cannot add a book
+        self.tclient.post(reverse("module_library:add_book"),
+                          {"title": "Blocked Book", "isbn": "1234567890123"})
+        from modules.library.models import Book
+        self.assertEqual(Book.objects.filter(title="Blocked Book").count(), 0)
+        # Superuser librarian can (role defaults to teacher for superusers)
+        from django.contrib.auth import get_user_model
+        lib = get_user_model().objects.create_superuser(
+            username="librarian2", email="lib2@test.local", password="x")
+        c = Client(); c.force_login(lib)
+        c.post(reverse("module_library:add_book"),
+               {"title": "Allowed Book", "isbn": "2234567890123"})
+        self.assertTrue(Book.objects.filter(title="Allowed Book").exists())
+
+    def test_teacher_transport_nav_absent(self):
+        nav = portal_nav("teacher", self.tuser)
+        self.assertNotIn("Transport", [i["label"] for i in nav])

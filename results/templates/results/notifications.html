@@ -1,436 +1,90 @@
-{# Persistent shell: teachers/parents/students get the portal sidebar + topbar
-   on this page; admins keep the legacy base chrome (portal nav has no admin branch). #}
+{# Inbox + System Notifications — persistent portal shell, current design.
+   Portal roles get the sidebar + topbar; admins keep base.html. #}
 {% extends shell_base|default:"base.html" %}
 {% load static %}
 {% block portal_content %}{% block content %}
 
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-
 <style>
-
-/* ================= MAIN LAYOUT ================= */
-
-.message-dashboard{
-    display: flex;
-    height: 92vh;
-    background: #f4f6fb;
-    border-radius: 20px;
-    overflow: hidden;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.08);
-    margin-top: 10px;
-}
-
-/* ================= SIDEBAR ================= */
-
-.message-sidebar{
-    width: 240px;
-    background: linear-gradient(180deg,#251047,#34195e);
-    color: white;
-    padding: 25px 18px;
-}
-
-.logo-title{
-    font-size: 24px;
-    font-weight: 800;
-    margin-bottom: 35px;
-    letter-spacing: 1px;
-}
-
-.message-sidebar ul{
-    list-style: none;
-    padding: 0;
-    margin: 0;
-}
-
-.message-sidebar ul li{
-    margin-bottom: 10px;
-}
-
-.message-sidebar ul li a{
-    text-decoration: none;
-    color: #d9d4f1;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 14px;
-    border-radius: 12px;
-    transition: 0.3s;
-    font-size: 15px;
-}
-
-.message-sidebar ul li a:hover,
-.message-sidebar ul li.active a{
-    background: rgba(255,255,255,0.12);
-    color: white;
-}
-
-/* ================= CONTENT ================= */
-
-.message-content{
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    background: #f7f8fc;
-}
-
-/* ================= TOPBAR ================= */
-
-.topbar{
-    height: 70px;
-    background: white;
-    padding: 0 25px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    border-bottom: 1px solid #eee;
-}
-
-.search-box{
-    background: #f4f5f8;
-    padding: 10px 15px;
-    border-radius: 12px;
-    width: 350px;
-    display: flex;
-    align-items: center;
-}
-
-.search-box input{
-    border: none;
-    background: transparent;
-    width: 100%;
-    outline: none;
-    margin-left: 10px;
-}
-
-.user-info{
-    display: flex;
-    align-items: center;
-    gap: 18px;
-}
-
-.user-avatar{
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-}
-
-/* ================= BODY ================= */
-
-.message-body{
-    display: flex;
-    flex: 1;
-    overflow: hidden;
-}
-
-/* ================= LEFT PANEL ================= */
-
-.left-panel{
-    width: 380px;
-    background: white;
-    border-right: 1px solid #eee;
-    padding: 20px;
-    overflow-y: auto;
-}
-
-/* ================= COMPOSE BUTTON ================= */
-
-.compose-btn{
-    width: 100%;
-    background: linear-gradient(135deg,#6a11cb,#2575fc);
-    color: white !important;
-    padding: 14px;
-    border-radius: 14px;
-    font-weight: 700;
-    margin-bottom: 25px;
-    transition: 0.3s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    text-decoration: none;
-}
-
-/* ================= MESSAGE MENU ================= */
-
-.message-menu a{
-    display: flex;
-    justify-content: space-between;
-    text-decoration: none;
-    color: #555;
-    padding: 10px 8px;
-    border-radius: 8px;
-}
-
-/* badge */
-.message-menu span{
-    background: #2575fc;
-    color: white;
-    padding: 2px 8px;
-    border-radius: 20px;
-    font-size: 12px;
-}
-
-/* ================= MESSAGE CARD ================= */
-
-.message-card{
-    display: flex;
-    gap: 12px;
-    padding: 16px;
-    border-radius: 18px;
-    margin-bottom: 14px;
-    cursor: pointer;
-    transition: 0.3s ease;
-    border-left: 4px solid transparent;
-    background: #f7f9ff;
-    overflow: hidden;
-}
-
-.message-card:hover{
-    transform: translateY(-2px);
-    box-shadow: 0 6px 18px rgba(0,0,0,0.08);
-}
-
-.message-card.unread{
-    background: #eef4ff;
-    border-left: 4px solid #2575fc;
-}
-
-.avatar{
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-    background: #d9e3ff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 20px;
-    font-weight: bold;
-    color: #2575fc;
-    flex-shrink: 0;
-}
-
-.message-info{
-    flex: 1;
-    min-width: 0;
-}
-
-.message-info h6,
-.message-info strong,
-.preview-text,
-.full-message p{
-    overflow-wrap: break-word;
-    word-break: break-word;
-}
-
-.message-info .d-flex{
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
-}
-
-.message-time{
-    font-size: 12px;
-    color: #888;
-    white-space: nowrap;
-}
-
-.preview-text{
-    color: #666;
-    margin-top: 6px;
-    font-size: 14px;
-    line-height: 1.5;
-}
-
-/* expandable */
-.full-message{
-    max-height: 0;
-    overflow: hidden;
-    opacity: 0;
-    transition: all 0.4s ease;
-}
-
-.full-message.active{
-    max-height: 500px;
-    opacity: 1;
-    margin-top: 15px;
-}
-
-/* ================= RIGHT PANEL ================= */
-
-.right-panel{
-    flex: 1;
-    padding: 30px;
-    overflow-y: auto;
-}
-
-.section-title{
-    font-size: 22px;
-    font-weight: 700;
-    margin-bottom: 20px;
-}
-
-/* ================= NOTIFICATIONS ================= */
-
-.system-notification{
-    background: white;
-    border-left: 5px solid #28a745;
-    padding: 18px;
-    border-radius: 14px;
-    margin-bottom: 18px;
-    cursor: pointer;
-}
-
-.notification-body{
-    max-height: 0;
-    overflow: hidden;
-    opacity: 0;
-    transition: all 0.4s ease;
-}
-
-.notification-body.active{
-    max-height: 300px;
-    opacity: 1;
-    margin-top: 10px;
-}
-
+    .nb-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:16px;flex-wrap:wrap;}
+    .nb-head h2{margin:0;color:#0f172a;font-size:1.35rem;}
+    .nb-head p{margin:4px 0 0;color:#64748b;font-size:.86rem;}
+    .nb-compose{display:inline-flex;align-items:center;gap:7px;background:#1d4ed8;color:#fff;border-radius:9px;
+        padding:9px 15px;font-weight:600;font-size:.85rem;text-decoration:none;}
+    .nb-compose:hover{background:#1e40af;}
+    .nb-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;align-items:start;}
+    @media(max-width:900px){.nb-grid{grid-template-columns:1fr;}}
+    .nb-card{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(15,23,42,.07);padding:20px;}
+    .nb-card h3{margin:0 0 14px;font-size:.95rem;color:#0f172a;display:flex;justify-content:space-between;align-items:center;}
+    .nb-count{background:#eff6ff;color:#1d4ed8;border-radius:999px;padding:2px 10px;font-size:.72rem;font-weight:700;}
+    .nb-msg{border:1px solid #eef2f7;border-left:4px solid transparent;border-radius:10px;padding:13px 15px;
+        margin-bottom:10px;cursor:pointer;transition:box-shadow .15s,background .15s;background:#fbfdff;}
+    .nb-msg:hover{box-shadow:0 4px 14px rgba(15,23,42,.08);}
+    .nb-msg.unread{background:#eff6ff;border-left-color:#1d4ed8;}
+    .nb-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline;}
+    .nb-top b{color:#0f172a;font-size:.88rem;}
+    .nb-top .subj{color:#334155;font-weight:600;}
+    .nb-time{color:#94a3b8;font-size:.74rem;white-space:nowrap;}
+    .nb-prev{color:#64748b;font-size:.83rem;margin-top:5px;}
+    .nb-full{max-height:0;overflow:hidden;opacity:0;transition:all .35s ease;}
+    .nb-full.active{max-height:420px;opacity:1;margin-top:10px;border-top:1px dashed #e2e8f0;padding-top:10px;}
+    .nb-full p{color:#334155;font-size:.86rem;line-height:1.6;margin:0 0 6px;}
+    .nb-full small{color:#94a3b8;}
+    .nb-sys{background:#fff;border-left:4px solid #16a34a;border-radius:10px;padding:14px 16px;
+        margin-bottom:10px;cursor:pointer;box-shadow:0 1px 6px rgba(15,23,42,.05);transition:box-shadow .15s;}
+    .nb-sys:hover{box-shadow:0 4px 14px rgba(15,23,42,.09);}
+    .nb-sys h6{margin:0 0 4px;color:#065f46;font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;}
+    .nb-sys .body{max-height:0;overflow:hidden;opacity:0;transition:all .35s ease;}
+    .nb-sys .body.active{max-height:300px;opacity:1;margin-top:8px;}
+    .nb-sys .body p{color:#334155;font-size:.86rem;line-height:1.6;}
+    .nb-sys .body small{color:#94a3b8;}
+    .nb-empty{color:#94a3b8;font-size:.85rem;padding:14px 0;}
 </style>
 
-<div class="message-dashboard">
+<div class="nb-head">
+    <div>
+        <h2>🔔 Messages &amp; Notifications</h2>
+        <p>Your inbox and school-wide system updates.</p>
+    </div>
+    <a class="nb-compose" href="{% url 'send_message' %}">✉️ Compose Message</a>
+</div>
 
-    <!-- SIDEBAR -->
-    <div class="message-sidebar">
-        <div class="logo-title">EduData Hub</div>
+<div class="nb-grid">
+    <div class="nb-card">
+        <h3>📥 Inbox <span class="nb-count">{{ unread_count }} unread</span></h3>
 
-        <ul>
-            <li><a href="{% url 'school_admin_dashboard' %}"><i class="fa fa-home"></i> Home</a></li>
-            <li><a href="{% url 'school_admin_dashboard' %}"><i class="fa fa-chart-line"></i> Dashboard</a></li>
-            <li class="active"><a href="#"><i class="fa fa-envelope"></i> Inbox</a></li>
-        </ul>
+        {% for msg in messages %}
+        <div class="nb-msg {% if not msg.is_read %}unread{% endif %}"
+             onclick="toggleMessage('msg{{ msg.id }}')">
+            <div class="nb-top">
+                <div><b>{{ msg.sender.username }}</b> <span class="subj">· {{ msg.subject }}</span></div>
+                <span class="nb-time">{{ msg.created_at|date:"M d" }}</span>
+            </div>
+            <p class="nb-prev">{{ msg.body|truncatechars:70 }}</p>
+            <div class="nb-full" id="msg{{ msg.id }}">
+                <p>{{ msg.body }}</p>
+                <small>Sent on {{ msg.created_at|date:"D d M Y H:i" }}</small>
+            </div>
+        </div>
+        {% empty %}
+        <p class="nb-empty">No messages yet — compose one to get started.</p>
+        {% endfor %}
     </div>
 
-    <!-- CONTENT -->
-    <div class="message-content">
+    <div class="nb-card">
+        <h3>⚙️ System Notifications <span class="nb-count">{{ system_notifications|length }}</span></h3>
 
-        <!-- TOPBAR -->
-        <div class="topbar">
-            <div class="search-box">
-                <i class="fa fa-search text-muted"></i>
-                <input type="text" placeholder="Search messages...">
-            </div>
-
-            <div class="user-info">
-                <i class="fa fa-bell"></i>
-                <i class="fa fa-envelope"></i>
-                <span>{{ request.user.username }}</span>
-                <img src="https://ui-avatars.com/api/?name={{ request.user.username }}" class="user-avatar">
+        {% for notif in system_notifications %}
+        <div class="nb-sys" onclick="toggleNotification('notif{{ notif.id }}')">
+            <h6>System Update</h6>
+            <p class="nb-prev">{{ notif.message|truncatechars:80 }}</p>
+            <div class="body" id="notif{{ notif.id }}">
+                <p>{{ notif.message }}</p>
+                <small>{{ notif.created_at|date:"D d M Y H:i" }}</small>
             </div>
         </div>
-
-        <!-- BODY -->
-        <div class="message-body">
-
-            <!-- LEFT PANEL -->
-            <div class="left-panel">
-
-                <a href="{% url 'send_message' %}" class="compose-btn">
-                    <i class="fa fa-pen"></i> Compose
-                </a>
-
-                <div class="message-menu">
-
-                    <a href="#">
-                        Inbox
-                        <span>{{ unread_count }}</span>
-                    </a>
-
-                    <a href="#">
-                        Sent
-                        <span>{{ sent_count }}</span>
-                    </a>
-
-                    <a href="#">
-                        Draft
-                        <span>{{ draft_count }}</span>
-                    </a>
-
-                    <a href="#">
-                        Important
-                        <span>{{ important_count }}</span>
-                    </a>
-
-                </div>
-
-                {% for msg in messages %}
-
-                <div class="message-card {% if not msg.is_read %}unread{% endif %}"
-                     onclick="toggleMessage('msg{{ msg.id }}')">
-
-                    <div class="avatar">
-                        {{ msg.sender.username|slice:":1"|upper }}
-                    </div>
-
-                    <div class="message-info">
-
-                        <div class="d-flex">
-                            <div>
-                                <h6>{{ msg.sender.username }}</h6>
-                                <strong>{{ msg.subject }}</strong>
-                            </div>
-
-                            <span class="message-time">
-                                {{ msg.created_at|date:"M d" }}
-                            </span>
-                        </div>
-
-                        <p class="preview-text">
-                            {{ msg.body|truncatechars:60 }}
-                        </p>
-
-                        <div class="full-message" id="msg{{ msg.id }}">
-                            <hr>
-                            <p>{{ msg.body }}</p>
-                            <small class="text-muted">
-                                Sent on {{ msg.created_at|date:"D d M Y H:i" }}
-                            </small>
-                        </div>
-
-                    </div>
-                </div>
-
-                {% empty %}
-                    <p class="text-muted">No messages available.</p>
-                {% endfor %}
-
-            </div>
-
-            <!-- RIGHT PANEL -->
-            <div class="right-panel">
-
-                <h3 class="section-title">⚙️ System Notifications</h3>
-
-                {% for notif in system_notifications %}
-
-                <div class="system-notification"
-                     onclick="toggleNotification('notif{{ notif.id }}')">
-
-                    <h6>System Update</h6>
-                    <p>{{ notif.message|truncatechars:80 }}</p>
-
-                    <div class="notification-body" id="notif{{ notif.id }}">
-                        <hr>
-                        <p>{{ notif.message }}</p>
-                        <small>{{ notif.created_at|date:"D d M Y H:i" }}</small>
-                    </div>
-
-                </div>
-
-                {% empty %}
-                    <p class="text-muted">No notifications available.</p>
-                {% endfor %}
-
-            </div>
-
-        </div>
+        {% empty %}
+        <p class="nb-empty">No system notifications available.</p>
+        {% endfor %}
     </div>
 </div>
 
@@ -438,7 +92,6 @@
 function toggleMessage(id){
     document.getElementById(id).classList.toggle("active");
 }
-
 function toggleNotification(id){
     document.getElementById(id).classList.toggle("active");
 }
