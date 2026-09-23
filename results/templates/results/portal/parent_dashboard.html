@@ -2,194 +2,380 @@
 {% load static %}
 
 {% block portal_content %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js">
+<style>
+  /* ═══════════ Parent Portal — sky design system ═══════════ */
+  .pp-wrap{font-size:13px;color:#0f172a;}
+  .pp-wrap h1{font-size:20px;font-weight:800;margin:0;}
 
-{# ---------- Hero ---------- #}
-<div class="hero-banner">
-    <div class="hb-avatar">
-        {% if request.user.image %}<img src="{{ request.user.image.url }}" alt="">{% else %}👪{% endif %}
-    </div>
-    <div>
-        <h2>Welcome, {{ request.user.get_full_name|default:request.user.username }}</h2>
-        <p>Stay connected with your children's education journey.</p>
-    </div>
-    <div class="hb-right">
-        {{ d.today|date:"D, d M Y" }}<br>
-        {% if d.school %}{{ d.school.name }}{% endif %}{% if d.term %} • {{ d.term.name }}{% endif %}
-    </div>
-</div>
+  /* Hero — compact (≤80px) */
+  .pp-hero{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+    background:linear-gradient(115deg,#0c4a6e 0%,#0284c7 60%,#0ea5e9 100%);
+    border-radius:14px;padding:14px 20px;color:#fff;margin-bottom:14px;
+    box-shadow:0 8px 22px rgba(14,165,233,.28);}
+  .pp-hero-id{display:flex;align-items:center;gap:12px;}
+  .pp-hero .av{width:46px;height:46px;border-radius:50%;overflow:hidden;flex-shrink:0;
+    border:2px solid rgba(255,255,255,.7);background:#fff;display:flex;align-items:center;justify-content:center;
+    font-weight:800;color:#0284c7;font-size:1.1rem;}
+  .pp-hero .av img{width:100%;height:100%;object-fit:cover;}
+  .pp-hero h2{margin:0;font-size:1.05rem;font-weight:800;}
+  .pp-hero .sub{font-size:.78rem;opacity:.92;margin-top:1px;}
+  .pp-hero-date{text-align:right;font-size:.78rem;opacity:.95;line-height:1.6;}
 
-{# ---------- No children linked: helpful empty state ---------- #}
-{% if not d.children %}
-    <div class="card">
-        <div class="empty">
-            <span class="e-ic">👨‍👩‍👧‍👦</span>
-            <b>No children linked to your account yet.</b><br>
-            Ask the school office to link your phone number ({{ request.user.username }}) to your child's record.
+  /* Child selector */
+  .pp-childstrip{margin-bottom:14px;}
+  .pp-childcards{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;}
+  .pp-childcard{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid #e2e8f0;
+    border-radius:14px;padding:10px 14px;text-decoration:none;flex-shrink:0;transition:.18s;min-width:200px;}
+  .pp-childcard:hover{border-color:#7dd3fc;box-shadow:0 6px 16px rgba(14,165,233,.14);transform:translateY(-1px);}
+  .pp-childcard.active{border-color:#0ea5e9;background:#f0f9ff;box-shadow:0 6px 16px rgba(14,165,233,.18);}
+  .pp-childchip{display:inline-flex;align-items:center;gap:9px;background:#fff;border:1px solid #e2e8f0;
+    border-radius:20px;padding:7px 16px 7px 8px;box-shadow:0 2px 8px rgba(15,23,42,.05);}
+  .pp-childcard .c-avatar,.pp-childchip .c-avatar{width:34px;height:34px;border-radius:50%;overflow:hidden;
+    background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:.8rem;flex-shrink:0;}
+  .pp-childcard .c-avatar img,.pp-childchip .c-avatar img{width:100%;height:100%;object-fit:cover;}
+  .pp-cc-body b{display:block;font-size:.8rem;color:#0f172a;}
+  .pp-cc-body small{font-size:.7rem;color:#64748b;}
+
+  /* Cards */
+  .pp-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;
+    box-shadow:0 1px 3px rgba(15,23,42,.06);transition:box-shadow .2s;}
+  .pp-card:hover{box-shadow:0 6px 18px rgba(15,23,42,.09);}
+  .pp-card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+  .pp-card-head h3{margin:0;font-size:14px;font-weight:700;color:#0f172a;}
+  .pp-card-head a{font-size:.75rem;font-weight:700;color:#0ea5e9;text-decoration:none;}
+  .pp-card-head a:hover{text-decoration:underline;}
+
+  /* KPI strip */
+  .pp-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;}
+  .pp-kpi{position:relative;}
+  .pp-kpi .num{font-size:28px;font-weight:800;line-height:1.1;}
+  .pp-kpi .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#64748b;font-weight:700;margin-top:2px;}
+  .pp-kpi .delta{font-size:.72rem;font-weight:700;margin-top:6px;}
+
+  /* Grid */
+  .pp-grid{display:grid;grid-template-columns:2fr 1fr;gap:14px;align-items:start;}
+  .pp-col{display:grid;gap:14px;}
+
+  /* Bars */
+  .pp-bar-row{display:flex;align-items:center;gap:10px;margin-bottom:9px;}
+  .pp-bar-label{width:110px;font-size:.76rem;font-weight:600;color:#334155;flex-shrink:0;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .pp-bar-track{flex:1;height:10px;background:#f1f5f9;border-radius:6px;overflow:hidden;}
+  .pp-bar-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,#0ea5e9,#38bdf8);
+    transition:width .4s cubic-bezier(.25,1,.5,1);}
+  .pp-bar-val{width:44px;text-align:right;font-size:.76rem;font-weight:800;color:#0f172a;}
+
+  /* Tables */
+  .pp-table{width:100%;border-collapse:collapse;font-size:12px;}
+  .pp-table thead th{background:#f8fafc;color:#64748b;font-size:.66rem;text-transform:uppercase;
+    letter-spacing:.07em;font-weight:700;padding:8px 10px;text-align:left;border-bottom:1px solid #e2e8f0;}
+  .pp-table tbody td{padding:8px 10px;border-bottom:1px solid #f1f5f9;}
+  .pp-table tbody tr:hover{background:#f8fafc;}
+  .subj-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;}
+  .dot-c1{background:#0ea5e9;} .dot-c2{background:#10b981;} .dot-c3{background:#f59e0b;}
+  .dot-c4{background:#8b5cf6;} .dot-c5{background:#ef4444;} .dot-c6{background:#14b8a6;}
+  .score{display:inline-block;padding:3px 10px;border-radius:8px;font-weight:800;font-size:.72rem;}
+  .score-hi{background:#d1fae5;color:#047857;} .score-mid{background:#fef3c7;color:#92400e;}
+  .score-lo{background:#fee2e2;color:#b91c1c;}
+  .pill{display:inline-block;padding:5px 14px;border-radius:9px;font-size:.75rem;font-weight:700;
+    text-decoration:none;border:1px solid transparent;white-space:nowrap;transition:.15s;}
+  .pill-primary{background:#0ea5e9;color:#fff;} .pill-primary:hover{background:#0284c7;color:#fff;}
+  .pill-outline{background:#fff;color:#0ea5e9;border-color:#bae6fd;} .pill-outline:hover{background:#f0f9ff;color:#0284c7;}
+
+  /* Fees */
+  .pp-fee-big{font-size:26px;font-weight:800;color:#0f172a;}
+  .pp-fee-row{display:flex;justify-content:space-between;font-size:.78rem;padding:5px 0;color:#475569;}
+  .pp-fee-row b{color:#0f172a;}
+  .pp-progress{height:9px;background:#f1f5f9;border-radius:6px;overflow:hidden;margin:10px 0 4px;}
+  .pp-progress-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,#10b981,#34d399);transition:width .4s ease-out;}
+
+  /* Mini rows */
+  .pp-row{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid #f1f5f9;}
+  .pp-row:last-child{border-bottom:none;}
+  .pp-row .av{width:32px;height:32px;border-radius:9px;background:#f0f9ff;display:flex;align-items:center;
+    justify-content:center;font-size:.95rem;flex-shrink:0;}
+  .pp-row .grow{flex:1;min-width:0;}
+  .pp-row b{font-size:.8rem;display:block;color:#0f172a;}
+  .pp-row small{color:#64748b;font-size:.72rem;}
+  .when{font-size:.68rem;color:#94a3b8;flex-shrink:0;}
+
+  /* Empty states */
+  .pp-empty{text-align:center;padding:22px 10px;}
+  .pp-empty-ic{font-size:32px;filter:grayscale(1);opacity:.55;animation:ppFade .5s ease;}
+  .pp-empty-title{font-size:13px;font-weight:600;color:#334155;margin-top:8px;}
+  .pp-empty-sub{font-size:11px;color:#64748b;margin-top:3px;}
+  .pp-empty-cta{display:inline-block;font-size:.75rem;font-weight:700;color:#0ea5e9;text-decoration:none;margin-top:8px;}
+  .pp-empty-cta:hover{text-decoration:underline;}
+  @keyframes ppFade{from{opacity:0;transform:translateY(4px);}to{opacity:.55;transform:none;}}
+
+  /* Quick actions */
+  .pp-qa{display:flex;gap:10px;flex-wrap:wrap;}
+  .pp-qa .pill{padding:9px 18px;font-size:.8rem;}
+
+  /* Footer */
+  .portal-footer{margin-top:22px;padding:14px 4px;border-top:1px solid #e2e8f0;
+    font-size:.72rem;color:#94a3b8;text-align:center;}
+  .portal-footer b{color:#0ea5e9;}
+
+  .pp-kpi, .pp-card{animation:ppIn .3s ease both;}
+  @keyframes ppIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+
+  @media(max-width:1365px){
+    .pp-kpis{grid-template-columns:repeat(2,1fr);}
+  }
+  @media(max-width:900px){
+    .pp-grid{grid-template-columns:1fr;}
+  }
+  @media(max-width:640px){
+    .pp-hero{padding:12px 14px;} .pp-hero-date{display:none;}
+    .pp-kpis{grid-template-columns:repeat(2,1fr);gap:9px;}
+    .pp-kpi .num{font-size:22px;}
+    .pp-qa .pill{flex:1;text-align:center;}
+    .pp-bar-label{width:84px;}
+  }
+</style>
+
+<div class="pp-wrap">
+
+  {# ---------- No children linked ---------- #}
+  {% if not d.children %}
+    <div class="pp-card">
+      {% include "results/portal/partials/empty_state.html" with icon="👨‍👩‍👧‍👦" title="No children linked to your account yet" sub="Ask the school office to link your phone number to your child's record." %}
+    </div>
+  {% else %}
+
+  {# ---------- 1. Compact welcome banner (child chip lives here) ---------- #}
+  <div class="pp-hero" id="children">
+    <div class="pp-hero-id">
+      <div class="av">{% if d.child.photo %}<img src="{{ d.child.photo.url }}" alt="">{% else %}{{ d.child.name|first|upper }}{% endif %}</div>
+      <div>
+        <h2>{{ d.greeting }}, {{ request.user.get_full_name|default:request.user.username }}</h2>
+        <div class="sub">💙 {{ d.child.name }} — {{ d.child.student_class|default:"—" }}{% if d.child.student_class.stream %} {{ d.child.student_class.stream.name }}{% endif %} • Together we build brighter futures.</div>
+      </div>
+    </div>
+    <div class="pp-hero-date">
+      {{ d.today|date:"D, d M Y" }}<br>
+      {% if d.school %}{{ d.school.name }}{% endif %}{% if d.term %} • {{ d.term.name }}{% endif %}
+    </div>
+  </div>
+
+  {# ---------- 2. KPI strip (real data: latest-exam rank, invoice fees) ---------- #}
+  <div class="pp-kpis">
+    {% include "results/portal/partials/parent_kpi_card.html" with icon="📈" tone="ic-blue" label="Academic Progress" value=academic_display context_text="Latest term average" %}
+    {% include "results/portal/partials/parent_kpi_card.html" with icon="✅" tone="ic-cyan" label="Attendance" value=attendance_display context_text=attendance_context %}
+    {% if position_exam %}
+    {% include "results/portal/partials/parent_kpi_card.html" with icon="🏆" tone="ic-violet" label="Class Position" value=position_display context_text=position_exam %}
+    {% else %}
+    {% include "results/portal/partials/parent_kpi_card.html" with icon="🏆" tone="ic-violet" label="Class Position" value=position_display %}
+    {% endif %}
+    {% include "results/portal/partials/parent_kpi_card.html" with icon="💰" tone=fee_tone label="Fee Outstanding (KES)" value=outstanding_display context_text=fee_context cta_href=pay_url cta_label="Pay Now" %}
+  </div>
+
+  {# ---------- 4. Main grid ---------- #}
+  <div class="pp-grid">
+
+    {# ===== LEFT (2/3) ===== #}
+    <div class="pp-col">
+      <div class="pp-card" id="academics">
+        <div class="pp-card-head">
+          <h3>📊 Academic Performance</h3>
+          <a href="{% url 'parent_results' %}">All Results →</a>
         </div>
-    </div>
-{% else %}
-
-{# ---------- Child selector ---------- #}
-<div class="child-chips" id="children">
-    {% for c in d.cards %}
-        <a class="child-chip {% if c.student.pk == d.child.pk %}active{% endif %}"
-           href="?child={{ c.student.student_id|urlencode }}">
-            <span class="c-avatar">{% if c.student.photo %}<img src="{{ c.student.photo.url }}" alt="">{% else %}{{ c.student.name|first|upper }}{% endif %}</span>
-            <span>
-                <b>{{ c.student.name }}</b>
-                <small>{{ c.student.student_class|default:"—" }}{% if c.student.student_class.stream %} • {{ c.student.student_class.stream.name }}{% endif %}</small>
-            </span>
-        </a>
-    {% endfor %}
-</div>
-
-{# ---------- Child summary KPIs ---------- #}
-<div class="kpi-grid">
-    <div class="kpi"><div class="kpi-ic ic-blue">📈</div><div><div class="kpi-num">{% if d.snap.results_summary.average is None %}—{% else %}{{ d.snap.results_summary.average }}%{% endif %}</div><div class="kpi-label">Academic Progress</div></div></div>
-    <div class="kpi"><div class="kpi-ic ic-green">✅</div><div><div class="kpi-num">{% if d.snap.attendance_rate is None %}—{% else %}{{ d.snap.attendance_rate }}%{% endif %}</div><div class="kpi-label">Attendance</div></div></div>
-    <div class="kpi"><div class="kpi-ic ic-amber">🏆</div><div><div class="kpi-num">{% if d.snap.results_summary.position %}{{ d.snap.results_summary.position }} / {{ d.snap.results_summary.cohort_size }}{% else %}—{% endif %}</div><div class="kpi-label">Class Position</div></div></div>
-    <div class="kpi"><div class="kpi-ic {% if d.snap.fees.balance > 0 %}ic-red{% else %}ic-green{% endif %}">💰</div><div><div class="kpi-num">KSh {{ d.snap.fees.balance|floatformat:0 }}</div><div class="kpi-label">Fee Balance</div></div></div>
-</div>
-
-<div class="grid grid-31">
-    {# ---------- Left ---------- #}
-    <div class="grid">
-        <div class="card" id="child">
-            <div class="card-head">
-                <h3>{{ d.child.name }} — {{ d.child.student_class|default:"—" }}{% if d.child.student_class.stream %} {{ d.child.student_class.stream.name }}{% endif %}</h3>
-                <span class="badge b-green">● Active</span>
-            </div>
-            <div class="grid grid-3">
-                <div class="card" style="box-shadow:none;">
-                    <div class="card-head"><h3>Academic</h3></div>
-                    <div class="mini-list">
-                        <div class="row"><span class="grow"><b>Term Average</b><small>{% if d.snap.results_summary.average is None %}No results yet{% else %}{{ d.snap.results_summary.count }} subject results{% endif %}</small></span><span class="badge b-blue">{% if d.snap.results_summary.average is None %}—{% else %}{{ d.snap.results_summary.average }}%{% endif %}</span></div>
-                        {% for s in d.snap.subject_avg %}
-                            <div class="row"><div class="grow"><b>{{ s.name }}</b><small>average score</small></div><span class="badge {% if s.avg >= 50 %}b-green{% else %}b-red{% endif %}">{{ s.avg }}%</span></div>
-                        {% endfor %}
-                    </div>
-                </div>
-                <div class="card" style="box-shadow:none;" id="finance">
-                    <div class="card-head"><h3>Finance</h3></div>
-                    <div class="stat-inline" style="flex-direction:column;gap:10px;">
-                        <div><b {% if d.snap.fees.balance > 0 %}style="color:var(--red);"{% endif %}>KSh {{ d.snap.fees.balance|floatformat:0 }}</b><span>Fee Balance</span></div>
-                        <div><b>KSh {{ d.snap.fees.expected|floatformat:0 }}</b><span>Total Fees</span></div>
-                        <div><b style="color:var(--green);">KSh {{ d.snap.fees.paid|floatformat:0 }}</b><span>Paid</span></div>
-                    </div>
-                    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
-                        <a class="btn btn-primary" href="{% url 'module_payments:parent_payment_home' %}">💳 Make Payment</a>
-                        <a class="btn" href="#child">View Breakdown</a>
-                    </div>
-                    <div class="small muted" style="margin-top:8px;">Paid via M-Pesa, bank or cash — updates in real time.</div>
-                </div>
-                <div class="card" style="box-shadow:none;">
-                    <div class="card-head"><h3>School Life</h3></div>
-                    <div class="mini-list">
-                        <div class="row"><span class="grow"><b>Discipline</b><small>{% if d.snap.discipline %}{{ d.snap.discipline|length }} recent record(s){% else %}Good standing{% endif %}</small></span><span class="badge {% if d.snap.discipline %}b-amber{% else %}b-green{% endif %}">{% if d.snap.discipline %}Review{% else %}Good{% endif %}</span></div>
-                        <div class="row"><span class="grow"><b>Sports</b><small>{% if d.snap.sports %}{% for m in d.snap.sports %}{{ m.team.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}No teams{% endif %}</small></span><span class="badge b-blue">{{ d.snap.sports|length }}</span></div>
-                        <div class="row"><span class="grow"><b>Clubs</b><small>{% if d.snap.clubs %}{% for m in d.snap.clubs %}{{ m.club.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}No clubs{% endif %}</small></span><span class="badge b-blue">{{ d.snap.clubs|length }}</span></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="card" id="academics">
-            <div class="card-head"><h3>Recent Results</h3><a href="{% url 'module_payments:parent_payment_home' %}">Receipts</a></div>
-            {% if d.snap.recent_results %}
-                <div class="tbl-wrap">
-                    <table class="p-table">
-                        <thead><tr><th>Exam</th><th>Subject</th><th>Marks</th><th>Date</th></tr></thead>
-                        <tbody>
-                        {% for r in d.snap.recent_results %}
-                            <tr>
-                                <td>{{ r.exam.name }}</td>
-                                <td>{{ r.subject.name }}</td>
-                                <td><span class="badge {% if r.marks >= 50 %}b-green{% else %}b-red{% endif %}">{{ r.marks|floatformat:0 }}</span></td>
-                                <td class="muted small">{{ r.created_at|date:"d M Y" }}</td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% else %}
-                <div class="empty"><span class="e-ic">📊</span>No results published yet.</div>
-            {% endif %}
-        </div>
-
-        {% if d.snap.discipline %}
-            <div class="card">
-                <div class="card-head"><h3>Discipline &amp; Behavior</h3></div>
-                <div class="mini-list">
-                    {% for rec in d.snap.discipline %}
-                        <div class="row">
-                            <span class="dot {% if rec.severity == 'Major' %}dot-r{% elif rec.severity == 'Moderate' %}dot-a{% else %}dot-b{% endif %}"></span>
-                            <div class="grow"><b>{{ rec.offence }}</b><small>{{ rec.incident_date|date:"d M Y" }} • {{ rec.severity }} • {{ rec.status }}</small></div>
-                        </div>
-                    {% endfor %}
-                </div>
-            </div>
+        {% if d.snap.subject_avg %}
+          {% for s in d.snap.subject_avg|slice:":5" %}
+          <div class="pp-bar-row">
+            <div class="pp-bar-label">{{ s.name }}</div>
+            <div class="pp-bar-track"><div class="pp-bar-fill" style="width:{% widthratio s.avg 100 100 %}%"></div></div>
+            <div class="pp-bar-val">{{ s.avg }}%</div>
+          </div>
+          {% endfor %}
+          {% if d.snap.subject_avg|length > 5 %}
+            <a href="{{ results_url }}" style="font-size:.75rem;font-weight:700;color:#0ea5e9;text-decoration:none;">
+              + {{ d.snap.subject_avg|length|add:"-5" }} more subjects →</a>
+          {% endif %}
+        {% else %}
+          {% include "results/portal/partials/empty_state.html" with icon="📊" title="No results published yet" sub="Check back after your child's next exam." cta_href=results_url cta_label="View Results" %}
         {% endif %}
+      </div>
+
+      <div class="pp-card">
+        <div class="pp-card-head">
+          <h3>📝 Recent Results</h3>
+          <a href="{% url 'parent_results' %}">View All →</a>
+        </div>
+        {% if d.snap.recent_results %}
+          <div style="overflow-x:auto;">
+            <table class="pp-table">
+              <thead><tr><th>Exam</th><th>Subject</th><th>Marks</th><th>Grade</th><th>Date</th></tr></thead>
+              <tbody>
+              {% for r in d.snap.recent_results %}
+                <tr>
+                  <td>{{ r.exam.name }}</td>
+                  <td><span class="subj-dot {% cycle 'dot-c1' 'dot-c2' 'dot-c3' 'dot-c4' 'dot-c5' 'dot-c6' %}"></span>{{ r.subject.name }}</td>
+                  <td><span class="score {% if r.marks >= 70 %}score-hi{% elif r.marks >= 50 %}score-mid{% else %}score-lo{% endif %}">{{ r.marks|floatformat:0 }}</span></td>
+                  <td>{% if r.marks >= 70 %}A{% elif r.marks >= 60 %}B{% elif r.marks >= 50 %}C{% elif r.marks >= 40 %}D{% else %}E{% endif %}</td>
+                  <td class="when">{{ r.created_at|date:"d M Y" }}</td>
+                </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          {% include "results/portal/partials/empty_state.html" with icon="📝" title="No results published yet" sub="Check back after your child's next exam." cta_href=results_url cta_label="View Results" %}
+        {% endif %}
+      </div>
+
+      {% if d.snap.discipline %}
+      <div class="pp-card">
+        <div class="pp-card-head"><h3>⚖ Discipline &amp; Behavior</h3></div>
+        {% for rec in d.snap.discipline %}
+        <div class="pp-row">
+          <div class="av">⚖️</div>
+          <div class="grow"><b>{{ rec.offence }}</b>
+            <small>{{ rec.incident_date|date:"d M Y" }} • {{ rec.severity }} • {{ rec.status }}</small></div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {# ---------- Fill the empty space: Events / Updates / Quick Actions ---------- #}
+      <div class="pp-card" id="events">
+        <div class="pp-card-head"><h3>📅 Upcoming Events</h3></div>
+        {% if d.events %}
+          {% for e in d.events|slice:":3" %}
+          <div class="pp-row">
+            <div class="av" style="flex-direction:column;font-size:.62rem;font-weight:800;color:#0ea5e9;line-height:1.1;">
+              {{ e.event_date|date:"d" }}<br>{{ e.event_date|date:"M" }}</div>
+            <div class="grow"><b>{{ e.title }}</b>
+              <small>{{ e.event_date|date:"D, d M — g:i A" }}</small></div>
+          </div>
+          {% endfor %}
+        {% else %}
+          {% include "results/portal/partials/empty_state.html" with icon="📅" title="No upcoming events" sub="School activities will appear here." %}
+        {% endif %}
+      </div>
+
+      <div class="pp-card">
+        <div class="pp-card-head"><h3>🔔 Recent Updates</h3><a href="{% url 'notifications' %}">View All →</a></div>
+        {% if d.announcements %}
+          {% for n in d.announcements|slice:":3" %}
+          <div class="pp-row">
+            <div class="av">{% if n.notification_type == 'alert' %}🚨{% elif n.notification_type == 'warning' %}⚠️{% else %}ℹ️{% endif %}</div>
+            <div class="grow"><b>{{ n.title }}</b><small>{{ n.created_at|timesince }} ago</small></div>
+          </div>
+          {% endfor %}
+        {% else %}
+          {% include "results/portal/partials/empty_state.html" with icon="🔔" title="You're all caught up" sub="New announcements will appear here." cta_href=notifications_url cta_label="View All Notifications" %}
+        {% endif %}
+      </div>
+
+      <div class="pp-card">
+        <div class="pp-card-head"><h3>⚡ Quick Actions</h3></div>
+        <div class="pp-qa">
+          <a class="pill pill-primary" href="{% url 'module_payments:parent_payment_home' %}">💳 Make Payment</a>
+          <a class="pill pill-outline" href="{% url 'parent_results' %}">📄 Download Report Card</a>
+          <a class="pill pill-outline" href="{% url 'send_message' %}">✉️ Contact Teacher</a>
+        </div>
+      </div>
     </div>
 
-    {# ---------- Right ---------- #}
-    <div class="grid">
-        <div class="card" id="transport">
-            <div class="card-head"><h3>🚌 Transport</h3></div>
-            {% if d.snap.transport %}
-                <div class="mini-list">
-                    <div class="row"><div class="grow"><b>{{ d.snap.transport.route.route_name|default:"School route" }}</b><small>{{ d.snap.transport.route.start_location|default:"" }} → {{ d.snap.transport.route.end_location|default:"" }}</small></div></div>
-                    <div class="row"><div class="grow"><b>Vehicle {{ d.snap.transport.vehicle.registration_number|default:"—" }}</b><small>Bus</small></div></div>
-                    {% if d.snap.transport.stop %}<div class="row"><div class="grow"><b>{{ d.snap.transport.stop.stop_name }}</b><small>Pick-up point</small></div></div>{% endif %}
-                </div>
-            {% else %}
-                <div class="empty"><span class="e-ic">🚌</span>No transport route assigned.</div>
-            {% endif %}
+    {# ===== RIGHT (1/3) ===== #}
+    <div class="pp-col">
+      <div class="pp-card" id="finance">
+        <div class="pp-card-head"><h3>💰 Fees Snapshot</h3></div>
+        <div class="pp-fee-big">Outstanding: KES {{ outstanding_display }}</div>
+        <div style="font-size:.72rem;color:#64748b;margin-top:2px;">
+          {% if d.snap.fees.credit and d.snap.fees.credit > 0 %}In credit by KES {{ d.snap.fees.credit }} — no payment needed{% elif d.snap.fees.balance > 0 %}Due this term{% else %}Fully paid 🎉{% endif %}
         </div>
+        {% with total=d.snap.fees.expected paid=d.snap.fees.paid %}
+        <div class="pp-fee-row" style="margin-top:10px;">
+          <span>Total Fees</span><b>KES {{ total|floatformat:0 }}</b></div>
+        <div class="pp-fee-row"><span>Paid</span><b style="color:#10b981;">KES {{ paid|floatformat:0 }}</b></div>
+        <div class="pp-fee-row"><span>Remaining</span><b style="color:#ef4444;">KES {{ outstanding_display }}</b></div>
+        {% if total > 0 %}
+        <div class="pp-progress"><div class="pp-progress-fill" style="width:{% widthratio paid total 100 %}%;max-width:100%;"></div></div>
+        <div style="font-size:.68rem;color:#94a3b8;text-align:right;">{% widthratio paid total 100 %}% paid</div>
+        {% endif %}
+        {% endwith %}
+        <div style="display:grid;gap:8px;margin-top:12px;">
+          <a class="pill pill-primary" style="text-align:center;" href="{% url 'module_payments:parent_payment_home' %}">💳 Make Payment</a>
+          <a class="pill pill-outline" style="text-align:center;" href="{% url 'parent_fee_statement' %}{% if d.child %}?child={{ d.child.student_id|urlencode }}{% endif %}">🧾 View Breakdown</a>
+        </div>
+        <div style="font-size:.68rem;color:#94a3b8;margin-top:8px;">Paid via M-Pesa, bank or cash — updates in real time. <a href="{% url 'parent_fee_statement' %}{% if d.child %}?child={{ d.child.student_id|urlencode }}{% endif %}" style="color:#0ea5e9;font-weight:700;text-decoration:none;">Full statement →</a></div>
+      </div>
 
-        <div class="card">
-            <div class="card-head"><h3>Recent Updates</h3><a href="{% url 'notifications' %}">View All</a></div>
-            {% if d.announcements %}
-                <div class="mini-list">
-                    {% for n in d.announcements %}
-                        <div class="row">
-                            <span class="dot {% if n.notification_type == 'alert' %}dot-r{% elif n.notification_type == 'warning' %}dot-a{% else %}dot-g{% endif %}"></span>
-                            <div class="grow"><b>{{ n.title }}</b><small>{{ n.created_at|timesince }} ago</small></div>
-                        </div>
-                    {% endfor %}
-                </div>
-            {% else %}
-                <div class="empty"><span class="e-ic">🔔</span>No new updates.</div>
-            {% endif %}
-        </div>
+      <div class="pp-card" id="transport">
+        <div class="pp-card-head"><h3>🚌 Transport</h3></div>
+        {% if d.snap.transport %}
+          <div class="pp-row"><div class="av">📍</div>
+            <div class="grow"><b>{{ d.snap.transport.route.route_name|default:"School route" }}</b>
+              <small>{{ d.snap.transport.route.start_location|default:"—" }} → {{ d.snap.transport.route.end_location|default:"—" }}</small></div></div>
+          <div class="pp-row"><div class="av">🚐</div>
+            <div class="grow"><b>{{ d.snap.transport.vehicle.registration_number|default:"—" }}</b>
+              <small>{{ d.snap.transport.vehicle.make|default:"Bus" }} {{ d.snap.transport.vehicle.model|default:"" }}{% if d.snap.transport.seat_number %} • Seat {{ d.snap.transport.seat_number }}{% endif %}</small></div></div>
+          {% if driver_info %}
+          <div class="pp-row"><div class="av">🧑‍✈️</div>
+            <div class="grow"><b>{{ driver_info.name }}</b>
+              <small>Driver{% if driver_info.contact %} • 📞 {{ driver_info.contact }}{% endif %}</small></div></div>
+          {% endif %}
+          {% if d.snap.transport.stop %}
+          <div class="pp-row"><div class="av">🚏</div>
+            <div class="grow"><b>{{ d.snap.transport.stop.stop_name }}</b><small>Pick-up point</small></div></div>
+          {% endif %}
+          <a class="pill pill-primary" style="display:block;text-align:center;margin-top:10px;" href="{% url 'module_transport:dashboard' %}">🛰 Track Bus</a>
+        {% else %}
+          {% include "results/portal/partials/empty_state.html" with icon="🚌" title="No transport route assigned" sub="Contact the school office to enrol in the bus service." %}
+        {% endif %}
+      </div>
 
-        <div class="card" id="events">
-            <div class="card-head"><h3>Upcoming Events</h3></div>
-            {% if d.events %}
-                <div class="mini-list">
-                    {% for e in d.events %}
-                        <div class="row">
-                            <div class="grow"><b>{{ e.title }}</b><small>{{ e.event_date|date:"D, d M — g:i A" }}</small></div>
-                        </div>
-                    {% endfor %}
-                </div>
-            {% else %}
-                <div class="empty"><span class="e-ic">📅</span>No upcoming events.</div>
-            {% endif %}
-        </div>
-
-        <div class="card">
-            <div class="card-head"><h3>Quick Links</h3></div>
-            <div class="qa-grid">
-                <a class="qa" href="{% url 'module_payments:parent_payment_home' %}"><span class="qa-ic ic-green">💳</span><span class="lbl">Make Payment</span></a>
-                <a class="qa" href="#academics"><span class="qa-ic ic-blue">📊</span><span class="lbl">View Results</span></a>
-                <a class="qa" href="{% url 'notifications' %}"><span class="qa-ic ic-amber">🔔</span><span class="lbl">Notifications</span></a>
-                <a class="qa" href="#events"><span class="qa-ic ic-violet">📅</span><span class="lbl">Calendar</span></a>
-            </div>
-        </div>
+      <div class="pp-card" id="structure">
+        <div class="pp-card-head"><h3>📋 Fee Structure</h3><a href="{% url 'parent_fee_statement' %}{% if d.child %}?child={{ d.child.student_id|urlencode }}{% endif %}">Full Statement →</a></div>
+        {% if d.fee_structure %}
+          <div class="pp-row">
+            <div class="av">🏫</div>
+            <div class="grow"><b>{{ d.fee_structure.academic_year }} — {{ d.fee_structure.term }}</b>
+              <small>
+                Day: KES {{ d.fee_structure.tuition_day_scholar|floatformat:0 }}
+                · Boarding: KES {{ d.fee_structure.tuition_boarding|floatformat:0 }}
+                · Weekly: KES {{ d.fee_structure.tuition_weekly_boarding|floatformat:0 }}
+              </small></div>
+          </div>
+        {% else %}
+          {% include "results/portal/partials/empty_state.html" with icon="📋" title="No fee structure published" sub="The school has not published fees for this class yet." %}
+        {% endif %}
+      </div>
     </div>
+  </div>
+
+  {# ---------- Compact footer (in base) ---------- #}
+  {% endif %}
 </div>
 
-<div class="quote">💙 Together we build brighter futures.</div>
-
-{% endif %}
+<script>
+  (function () {
+    // Count-up animation for KPI numbers (200ms)
+    document.querySelectorAll('.pp-kpi .num').forEach(function (el) {
+      var raw = el.textContent.trim();
+      var m = raw.match(/^([\d.]+)(.*)$/);
+      if (!m || isNaN(parseFloat(m[1]))) return;
+      var target = parseFloat(m[1]), suffix = m[2], decimals = (m[1].split('.')[1] || '').length;
+      var t0 = null, dur = 200;
+      function step(ts) {
+        if (!t0) t0 = ts;
+        var p = Math.min((ts - t0) / dur, 1);
+        el.textContent = (target * p).toFixed(decimals) + suffix;
+        if (p < 1) requestAnimationFrame(step);
+        else el.textContent = raw;
+      }
+      requestAnimationFrame(step);
+    });
+    // Animate bars in
+    document.querySelectorAll('.pp-bar-fill').forEach(function (el, i) {
+      var w = el.style.width; el.style.width = '0%';
+      setTimeout(function () { el.style.width = w; }, 60 + i * 70);
+    });
+  })();
+</script>
 {% endblock %}

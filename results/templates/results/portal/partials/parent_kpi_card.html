@@ -1,0 +1,14 @@
+{# Reusable KPI card: value + label + trend + context + corner icon. #}
+{# Params: icon, tone(ic-blue|ic-green|ic-amber|ic-red|ic-cyan|ic-violet), #}
+{#         value, label, trend_text, trend_dir(up|down|flat), context_text, #}
+{#         context_tone(sev-high|sev-med|sev-low), cta_href, cta_label #}
+<div class="th-kpi pp-kpi" data-countup="{{ value }}">
+    <div class="ic {{ tone }}" style="position:absolute;top:14px;right:14px;margin:0;">{{ icon }}</div>
+    <div class="num">{{ value }}</div>
+    <div class="lbl">{{ label }}</div>
+    {% if trend_text %}<div class="delta {{ trend_dir }}">{{ trend_text }}</div>{% endif %}
+    {% if context_text %}
+        <div class="delta {{ context_tone|default:'' }}" style="margin-top:3px;">{{ context_text }}</div>
+    {% endif %}
+    {% if cta_href %}<a class="pill pill-open" style="margin-top:9px;display:inline-block;" href="{{ cta_href }}">{{ cta_label }}</a>{% endif %}
+</div>

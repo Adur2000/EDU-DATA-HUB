@@ -6,21 +6,56 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ page_title|default:"Dashboard" }} — EduData Hub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'portal/portal.css' %}">
     <link rel="icon" href="{% static 'images/EduData Hub logo design.png' %}">
+    <style>
+        /* ── Grouped sidebar (roles whose nav items carry a `group` key) ── */
+        .nav-group-label{font-size:.62rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+            color:#64748b;padding:14px 14px 5px;}
+        .side-foot{margin-top:auto;padding:14px 16px;border-top:1px solid #e2e8f0;font-size:.72rem;color:#64748b;line-height:1.6;}
+        .side-foot b{color:#0f172a;font-size:.78rem;display:block;}
+        /* ── Header quick-nav buttons: Home / Back / Logout ── */
+        .p-quicknav{display:flex;align-items:center;gap:6px;}
+        .p-navbtn{display:inline-flex;align-items:center;gap:5px;background:#fff;border:1px solid #e2e8f0;
+            color:#0f172a;font:inherit;font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:9px;
+            cursor:pointer;text-decoration:none;transition:background .15s,border-color .15s,box-shadow .15s;
+            white-space:nowrap;line-height:1.2;}
+        .p-navbtn:hover{background:#f1f5f9;border-color:#cbd5e1;box-shadow:0 2px 8px rgba(15,23,42,.06);}
+        .p-navbtn.p-logout{color:#b91c1c;border-color:#fecaca;background:#fef2f2;}
+        .p-navbtn.p-logout:hover{background:#fee2e2;}
+        .p-logoutform{display:inline;margin:0;}
+        @media (max-width:768px){
+            .p-navbtn span.txt{display:none;}
+            .p-navbtn{padding:7px 9px;}
+        }
+    </style>
 </head>
 <body class="portal">
 <div class="portal-shell">
 
     <aside class="portal-sidebar" id="portalSidebar" aria-label="Main navigation">
-        {% for item in nav %}
-            <a href="{{ item.url }}"{% if item.active %} class="active"{% endif %}>
-                <span class="ic">{{ item.icon }}</span><span>{{ item.label }}</span>
-            </a>
-        {% endfor %}
+        {% if nav_grouped %}
+            {% for g in nav_grouped %}
+                <div class="nav-group-label">{{ g.label }}</div>
+                {% for item in g.items %}
+                    <a href="{{ item.url }}"{% if item.active %} class="active"{% endif %}>
+                        <span class="ic">{{ item.icon }}</span><span>{{ item.label }}</span>
+                    </a>
+                {% endfor %}
+            {% endfor %}
+        {% else %}
+            {% for item in nav %}
+                <a href="{{ item.url }}"{% if item.active %} class="active"{% endif %}>
+                    <span class="ic">{{ item.icon }}</span><span>{{ item.label }}</span>
+                </a>
+            {% endfor %}
+        {% endif %}
         <div class="side-foot">
-            {{ d.school.name|default:"EduData Hub" }}<br>
-            {% if d.term %}{{ d.term.name }}{% else %}EduData Hub{% endif %}
+            <b>{{ d.school.name|default:"EduData Hub" }}</b>
+            {% if d.term %}{{ d.term.name }} · {% endif %}Powered by EduData Hub
         </div>
     </aside>
     <div class="sidebar-backdrop" id="portalBackdrop" aria-hidden="true"></div>
@@ -28,7 +63,7 @@
     <div class="portal-main">
         <header class="portal-header">
             <button class="p-hamburger" id="portalBurger" aria-label="Toggle navigation">☰</button>
-            <a class="p-brand" href="{% url 'login' %}">
+            <a class="p-brand" href="{{ home_url }}">
                 <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
                 <span>EduData Hub</span>
             </a>
@@ -36,6 +71,14 @@
                 <input type="search" placeholder="Search…" aria-label="Search">
             </div>
             <div class="p-header-right">
+                <div class="p-quicknav">
+                    <a class="p-navbtn" href="{{ home_url }}" title="Home">🏠<span class="txt">Home</span></a>
+                    <button class="p-navbtn" type="button" id="portalBackBtn" title="Go back">←<span class="txt">Back</span></button>
+                    <form class="p-logoutform" method="post" action="{% url 'logout' %}">
+                        {% csrf_token %}
+                        <button class="p-navbtn p-logout" type="submit" title="Log out">⏻<span class="txt">Logout</span></button>
+                    </form>
+                </div>
                 <a class="p-bell" href="{% url 'notifications' %}" aria-label="Notifications">
                     🔔
                     {% if unread %}<span class="badge-count">{{ unread }}</span>{% endif %}
@@ -63,6 +106,17 @@
                 </div>
             {% endif %}
             {% block portal_content %}{% endblock %}
+
+            <footer class="portal-footer">
+                {% if help_contact %}
+                    <span>{{ help_contact.company_name|default:"EduData Hub" }}</span>
+                    {% if help_contact.phone_number %} · 📞 {{ help_contact.phone_number }}{% endif %}
+                    {% if help_contact.support_email %} · ✉️ {{ help_contact.support_email }}{% endif %}
+                {% else %}
+                    <span>{{ d.school.name|default:"EduData Hub" }}</span>
+                {% endif %}
+                · Powered by <b>EduData Hub</b>
+            </footer>
         </main>
     </div>
 </div>
@@ -77,12 +131,37 @@
         if (backdrop) backdrop.addEventListener('click', function () {
             document.body.classList.remove('sidebar-open');
         });
-        // Mark the current path (before hash) as active in the sidebar.
-        var here = location.pathname;
-        document.querySelectorAll('.portal-sidebar a').forEach(function (a) {
-            var href = a.getAttribute('href') || '';
-            if (href.split('#')[0] === here) a.classList.add('active');
+        var backBtn = document.getElementById('portalBackBtn');
+        if (backBtn) backBtn.addEventListener('click', function () {
+            if (history.length > 1) history.back();
         });
+
+        /* Single-active sidebar marking: only ONE button highlights — the one
+           whose path AND hash match the current location. Multiple nav items
+           sharing a path but pointing at different in-page sections stay plain
+           (no pile-up of blue buttons) until their section is actually open. */
+        function markActive() {
+            var here = location.pathname;
+            var hash = location.hash;
+            var links = Array.prototype.slice.call(
+                document.querySelectorAll('.portal-sidebar a'));
+            var hashOwner = links.some(function (b) {
+                var bp = (b.getAttribute('href') || '').split('#');
+                return bp[0] === here && bp[1] && ('#' + bp[1]) === hash;
+            });
+            links.forEach(function (a) {
+                var href = a.getAttribute('href') || '';
+                var parts = href.split('#');
+                var path = parts[0];
+                var h = parts[1] ? '#' + parts[1] : '';
+                var isActive = path === here;
+                if (isActive && h) isActive = (hash === h);
+                if (isActive && !h && hashOwner) isActive = false;
+                a.classList.toggle('active', isActive);
+            });
+        }
+        markActive();
+        window.addEventListener('hashchange', markActive);
     })();
 </script>
 </body>

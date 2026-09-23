@@ -256,7 +256,7 @@
   <div id="tab-notifications" class="tab-panel">
     <div class="section-card" style="padding:0;overflow:hidden;">
       <div style="padding:14px 18px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f0f0f0;">
-        <div class="section-title" style="margin:0;">🔔 Notifications</div>
+        <div class="section-title" style="margin:0;">🔔 My Notifications</div>
         {% if unread_count %}
         <form method="post" action="{% url 'module_communication:notifications_mark_all_read' %}">
           {% csrf_token %}<button class="btn btn-sm btn-primary">✓ Mark all read</button>
@@ -281,7 +281,30 @@
         </div>
         {% endfor %}
       {% else %}
-        <p style="color:#888;text-align:center;padding:24px 0;">No notifications yet. 🎉</p>
+        <p style="color:#888;text-align:center;padding:24px 0;">No personal notifications yet. 🎉</p>
+      {% endif %}
+    </div>
+
+    <div class="section-card" style="padding:0;overflow:hidden;margin-top:18px;">
+      <div style="padding:14px 18px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f0f0f0;">
+        <div class="section-title" style="margin:0;">🏫 School-wide Updates <span class="badge badge-secondary" style="margin-left:6px;">{{ school_notifications|length }}</span></div>
+        {% if school_unread_count %}
+        <span style="font-size:.78rem;color:#b45309;">{{ school_unread_count }} unread</span>
+        {% endif %}
+      </div>
+      {% if school_notifications %}
+        {% for n in school_notifications %}
+        <div class="notif-item {% if not n.is_read %}unread{% endif %}">
+          <div class="notif-icon">🔔</div>
+          <div class="notif-body">
+            <div class="notif-title">{% if n.actor %}{{ n.actor.get_full_name|default:n.actor.username }}{% else %}System{% endif %}</div>
+            <div class="notif-text">{{ n.message|truncatechars:140 }}</div>
+            <div class="notif-time">{{ n.created_at|date:"d M Y H:i" }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p style="color:#888;text-align:center;padding:24px 0;">No school-wide updates.</p>
       {% endif %}
     </div>
   </div><!-- /tab-notifications -->

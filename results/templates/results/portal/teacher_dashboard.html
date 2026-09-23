@@ -2,196 +2,372 @@
 {% load static %}
 
 {% block portal_content %}
+<style>
+  /* ═══════════ My Teaching Hub — executive styling ═══════════ */
+  .th-hero{
+    display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
+    background:linear-gradient(115deg,#1e3a8a 0%,#1d4ed8 45%,#2563eb 100%);
+    border-radius:18px;padding:26px 30px;color:#fff;position:relative;overflow:hidden;
+    box-shadow:0 14px 34px rgba(29,78,216,.35);margin-bottom:20px;
+  }
+  .th-hero::before{content:"";position:absolute;width:420px;height:420px;border-radius:50%;
+    background:radial-gradient(circle,rgba(147,197,253,.28),transparent 68%);right:-90px;top:-150px;}
+  .th-hero::after{content:"";position:absolute;width:260px;height:260px;border-radius:50%;
+    background:radial-gradient(circle,rgba(255,255,255,.12),transparent 70%);left:34%;bottom:-140px;}
+  .th-hero-id{display:flex;align-items:center;gap:18px;position:relative;z-index:1;}
+  .th-avatar{width:76px;height:76px;border-radius:50%;overflow:hidden;flex-shrink:0;
+    border:3px solid rgba(255,255,255,.65);box-shadow:0 8px 22px rgba(2,8,23,.35);background:#fff;}
+  .th-avatar img{width:100%;height:100%;object-fit:cover;}
+  .th-hero h2{margin:0;font-size:1.5rem;font-weight:800;letter-spacing:.2px;}
+  .th-hero .sub{opacity:.92;font-size:.88rem;margin-top:3px;}
+  .th-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+  .th-chip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);
+    border:1px solid rgba(255,255,255,.25);border-radius:20px;padding:5px 13px;font-size:.78rem;font-weight:600;}
+  .th-hero-date{text-align:right;position:relative;z-index:1;font-size:.85rem;line-height:1.9;opacity:.95;}
+  .th-hero-date .big{font-size:1.02rem;font-weight:700;}
 
-{# ---------- Hero greeting ---------- #}
-<div class="hero-banner">
-    <div class="hb-avatar">
-        {% if request.user.image %}<img src="{{ request.user.image.url }}" alt="">{% else %}🧑‍🏫{% endif %}
+  .th-kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-bottom:20px;}
+  .th-kpi{background:#fff;border:1px solid #e8edf7;border-radius:16px;padding:16px 16px 14px;
+    box-shadow:0 3px 14px rgba(15,23,42,.06);position:relative;overflow:hidden;transition:.18s;}
+  .th-kpi:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(15,23,42,.1);}
+  .th-kpi .ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+    font-size:1.15rem;margin-bottom:10px;}
+  .ic-blue{background:#dbeafe;} .ic-green{background:#dcfce7;} .ic-amber{background:#fef3c7;}
+  .ic-violet{background:#ede9fe;} .ic-red{background:#fee2e2;} .ic-cyan{background:#cffafe;}
+  .th-kpi .num{font-size:1.65rem;font-weight:800;line-height:1.05;color:#0f172a;}
+  .th-kpi .lbl{font-size:.74rem;color:#64748b;font-weight:600;margin-top:2px;}
+  .th-kpi .delta{font-size:.72rem;font-weight:700;margin-top:7px;}
+  .delta.up{color:#16a34a;} .delta.down{color:#dc2626;}
+
+  .th-grid{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:16px;align-items:start;}
+  .th-col{display:grid;gap:16px;}
+  .th-card{background:#fff;border:1px solid #e8edf7;border-radius:16px;padding:18px 18px 16px;
+    box-shadow:0 3px 14px rgba(15,23,42,.06);}
+  .th-card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px;}
+  .th-card-head h3{margin:0;font-size:.98rem;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:8px;}
+  .th-card-head h3 .hic{width:30px;height:30px;border-radius:9px;background:#eff6ff;display:inline-flex;
+    align-items:center;justify-content:center;font-size:.95rem;}
+  .th-card-head a{font-size:.78rem;font-weight:700;color:#2563eb;text-decoration:none;}
+  .th-card-head a:hover{text-decoration:underline;}
+
+  .th-table{width:100%;border-collapse:collapse;font-size:.82rem;}
+  .th-table thead th{background:#f0f5ff;color:#3b5bdb;font-size:.68rem;text-transform:uppercase;
+    letter-spacing:.06em;font-weight:800;padding:8px 10px;text-align:left;border-bottom:2px solid #e3eaff;}
+  .th-table tbody td{padding:9px 10px;border-bottom:1px solid #f1f5f9;vertical-align:middle;}
+  .th-table tbody tr:hover{background:#f8faff;}
+  .subj-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;}
+  .dot-c1{background:#2563eb;} .dot-c2{background:#16a34a;} .dot-c3{background:#f59e0b;}
+  .dot-c4{background:#7c3aed;} .dot-c5{background:#dc2626;}
+  .pill{display:inline-block;padding:4px 12px;border-radius:8px;font-size:.73rem;font-weight:700;
+    text-decoration:none;border:1px solid transparent;white-space:nowrap;}
+  .pill-att{background:#2563eb;color:#fff;} .pill-att:hover{background:#1d4ed8;color:#fff;}
+  .pill-open{background:#fff;color:#2563eb;border-color:#c7d7fe;} .pill-open:hover{background:#eff6ff;color:#1d4ed8;}
+
+  .act-row{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid #f1f5f9;}
+  .act-row:last-child{border-bottom:none;}
+  .act-ic{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;}
+  .act-body{flex:1;min-width:0;}
+  .act-body b{display:block;font-size:.83rem;color:#0f172a;}
+  .act-body small{color:#64748b;font-size:.74rem;}
+  .act-meta{text-align:right;flex-shrink:0;}
+  .sev{font-size:.68rem;font-weight:800;padding:3px 10px;border-radius:20px;display:inline-block;}
+  .sev-high{background:#fee2e2;color:#b91c1c;} .sev-med{background:#fef3c7;color:#92400e;}
+  .sev-low{background:#dcfce7;color:#166534;}
+  .act-when{font-size:.7rem;color:#94a3b8;margin-top:3px;}
+
+  .qa-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+  .qa{display:flex;flex-direction:column;align-items:center;gap:7px;padding:14px 6px 12px;border-radius:13px;
+    background:#f8faff;border:1px solid #e8edf7;text-decoration:none;transition:.15s;text-align:center;}
+  .qa:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(37,99,235,.13);border-color:#c7d7fe;}
+  .qa .qa-ic{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:1.05rem;}
+  .qa .lbl{font-size:.72rem;font-weight:700;color:#334155;}
+
+  .ring-row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;text-align:center;}
+  .ring{position:relative;width:62px;height:62px;margin:0 auto 6px;}
+  .ring svg{transform:rotate(-90deg);}
+  .ring .val{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:.72rem;font-weight:800;color:#0f172a;}
+  .ring-lbl{font-size:.66rem;font-weight:700;color:#64748b;}
+
+  .disc-row{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid #f1f5f9;font-size:.8rem;}
+  .disc-row:last-child{border-bottom:none;}
+  .disc-row .who{flex:1;min-width:0;} .disc-row .who b{display:block;font-size:.8rem;}
+  .disc-row .who small{color:#64748b;font-size:.71rem;}
+  .disc-row .date{color:#94a3b8;font-size:.7rem;flex-shrink:0;}
+
+  .mini-row{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid #f1f5f9;}
+  .mini-row:last-child{border-bottom:none;}
+  .mini-row .av{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#7c3aed);
+    color:#fff;display:flex;align-items:center;justify-content:center;font-size:.68rem;font-weight:800;flex-shrink:0;}
+  .mini-row .grow{flex:1;min-width:0;}
+  .mini-row b{font-size:.8rem;display:block;}
+  .mini-row small{color:#64748b;font-size:.72rem;}
+  .when{font-size:.68rem;color:#94a3b8;flex-shrink:0;}
+
+  .th-empty{text-align:center;color:#94a3b8;padding:20px 0;font-size:.83rem;}
+
+  .th-quote{margin-top:18px;background:linear-gradient(115deg,#1e3a8a,#2563eb);border-radius:14px;
+    color:#fff;padding:16px 22px;font-size:.92rem;font-weight:600;display:flex;align-items:center;gap:12px;
+    box-shadow:0 10px 26px rgba(30,58,138,.3);}
+  .th-quote .qi{font-size:1.4rem;}
+
+  @media(max-width:1200px){
+    .th-kpis{grid-template-columns:repeat(3,1fr);}
+    .th-grid{grid-template-columns:1fr 1fr;}
+    .th-col:last-child{grid-column:span 2;}
+  }
+  @media(max-width:760px){
+    .th-kpis{grid-template-columns:repeat(2,1fr);}
+    .th-grid{grid-template-columns:1fr;}
+    .th-col:last-child{grid-column:auto;}
+    .th-hero{padding:20px;} .th-hero h2{font-size:1.2rem;}
+    .th-hero-date{display:none;}
+    .ring-row{grid-template-columns:repeat(3,1fr);row-gap:14px;}
+    .qa-grid{grid-template-columns:repeat(2,1fr);}
+  }
+</style>
+
+{# ═══════════ HERO ═══════════ #}
+<div class="th-hero">
+  <div class="th-hero-id">
+    <div class="th-avatar">
+      {% if request.user.image %}<img src="{{ request.user.image.url }}" alt="">
+      {% else %}<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:2rem;background:linear-gradient(135deg,#93c5fd,#c4b5fd);">🧑‍🏫</div>{% endif %}
     </div>
     <div>
-        <h2>{{ d.greeting }}, {{ request.user.get_full_name|default:request.user.username }}</h2>
-        <p>Here is your teaching overview for today.</p>
+      <h2>{{ d.greeting }}, {{ request.user.get_full_name|default:request.user.username }}</h2>
+      <div class="sub">My Teaching Hub • Plan • Teach • Assess • Inspire</div>
+      <div class="th-chips">
+        <span class="th-chip">🏫 {{ d.school.name|default:"—" }}</span>
+        {% if d.teacher and d.teacher.full_name %}<span class="th-chip">📘 Teacher</span>{% endif %}
+        {% if d.term %}<span class="th-chip">🗓 {{ d.term.name }}</span>{% endif %}
+      </div>
     </div>
-    <div class="hb-right">
-        {{ d.today|date:"D, d M Y" }}<br>
-        {{ d.school.name|default:"—" }}{% if d.term %} • {{ d.term.name }}{% endif %}
-    </div>
+  </div>
+  <div class="th-hero-date">
+    <div class="big">📅 {{ d.today|date:"D, d M Y" }}</div>
+    <div>🕐 <span id="thClock">—</span></div>
+    {% if d.term %}<div>📚 {{ d.term.name }}</div>{% endif %}
+  </div>
 </div>
 
-{# ---------- KPI cards ---------- #}
-<div class="kpi-grid">
-    <div class="kpi"><div class="kpi-ic ic-blue">📅</div><div><div class="kpi-num">{{ d.kpis.classes_today }}</div><div class="kpi-label">Classes Today</div></div></div>
-    <div class="kpi"><div class="kpi-ic ic-green">📗</div><div><div class="kpi-num">{{ d.kpis.lessons_today }}</div><div class="kpi-label">Lessons Today</div></div></div>
-    <div class="kpi"><div class="kpi-ic ic-amber">🗂</div><div><div class="kpi-num">{{ d.actions|length }}</div><div class="kpi-label">Tasks Pending</div></div></div>
-    <div class="kpi"><div class="kpi-ic ic-cyan">✅</div><div><div class="kpi-num">{% if d.kpis.attendance_rate is None %}—{% else %}{{ d.kpis.attendance_rate }}%{% endif %}</div><div class="kpi-label">Attendance (All)</div></div></div>
-    <div class="kpi"><div class="kpi-ic ic-violet">👥</div><div><div class="kpi-num">{{ d.kpis.students }}</div><div class="kpi-label">Students</div></div></div>
-    <div class="kpi"><div class="kpi-ic ic-red">📝</div><div><div class="kpi-num">{{ d.kpis.attendance_unmarked }}</div><div class="kpi-label">Attendance Unmarked</div></div></div>
+{# ═══════════ KPI CARDS ═══════════ #}
+<div class="th-kpis">
+  <div class="th-kpi"><div class="ic ic-blue">👥</div>
+    <div class="num">{{ d.kpis.classes_today }}</div><div class="lbl">Classes Today</div>
+    <div class="delta up">▲ live timetable</div></div>
+  <div class="th-kpi"><div class="ic ic-green">📗</div>
+    <div class="num">{{ d.kpis.lessons_today }}</div><div class="lbl">Lessons Today</div>
+    <div class="delta up">▲ on schedule</div></div>
+  <div class="th-kpi"><div class="ic ic-amber">🗂</div>
+    <div class="num">{{ d.actions|length }}</div><div class="lbl">Tasks Pending</div>
+    <div class="delta {% if d.actions %}down{% else %}up{% endif %}">{% if d.actions %}▼ needs action{% else %}▲ all clear{% endif %}</div></div>
+  <div class="th-kpi"><div class="ic ic-cyan">✅</div>
+    <div class="num">{% if d.kpis.attendance_rate is None %}—{% else %}{{ d.kpis.attendance_rate }}%{% endif %}</div><div class="lbl">Attendance (All)</div>
+    <div class="delta up">▲ across my classes</div></div>
+  <div class="th-kpi"><div class="ic ic-violet">🎓</div>
+    <div class="num">{{ d.kpis.students }}</div><div class="lbl">Total Students</div>
+    <div class="delta up">▲ my classes</div></div>
+  <div class="th-kpi"><div class="ic ic-red">📝</div>
+    <div class="num">{{ d.kpis.attendance_unmarked }}</div><div class="lbl">Attendance Unmarked</div>
+    <div class="delta {% if d.kpis.attendance_unmarked %}down{% else %}up{% endif %}">{% if d.kpis.attendance_unmarked %}▼ mark today{% else %}▲ done{% endif %}</div></div>
 </div>
 
-<div class="grid grid-31">
-    {# ---------- Left column ---------- #}
-    <div class="grid">
-        <div class="card" id="schedule">
-            <div class="card-head">
-                <h3>Today's Schedule</h3>
-                <a href="{% url 'timetable_grid' %}">View Full Timetable</a>
-            </div>
-            {% if d.schedule %}
-                <div class="tbl-wrap">
-                    <table class="p-table">
-                        <thead><tr><th>Time</th><th>Subject</th><th>Class</th><th>Room</th><th>Actions</th></tr></thead>
-                        <tbody>
-                        {% for s in d.schedule %}
-                            <tr>
-                                <td><b>{{ s.start }}</b> – {{ s.end }}</td>
-                                <td>{{ s.subject }}</td>
-                                <td>{{ s.class }}</td>
-                                <td>{{ s.room }}</td>
-                                <td style="white-space:nowrap;">
-                                    <a class="btn btn-sm" href="{% url 'mark_attendance' %}">Attendance</a>
-                                    <a class="btn btn-sm btn-primary" href="{% url 'upload_marks' %}">Marks</a>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% else %}
-                <div class="empty"><span class="e-ic">🗓</span>No classes scheduled today.</div>
-            {% endif %}
-        </div>
+{# ═══════════ MAIN GRID ═══════════ #}
+<div class="th-grid">
 
-        <div class="card" id="classes">
-            <div class="card-head"><h3>My Classes</h3><a href="{% url 'timetable_grid' %}">View All</a></div>
-            {% if d.my_classes %}
-                {% for c in d.my_classes %}
-                    <div class="class-card">
-                        <div class="cc-ic">{{ c.label|cut:" "|truncatechars:2|upper }}</div>
-                        <div class="grow">
-                            <b>{{ c.label }}</b>
-                            <small>{{ c.count }} students • Attendance: {% if c.attendance is None %}—{% else %}{{ c.attendance }}%{% endif %}</small>
-                        </div>
-                        <a class="btn btn-sm" href="{% url 'mark_attendance' %}">Attendance</a>
-                        <a class="btn btn-sm btn-primary" href="{% url 'upload_marks' %}">Results</a>
-                    </div>
-                {% endfor %}
-            {% else %}
-                <div class="empty"><span class="e-ic">🎓</span>No classes assigned yet — ask your school admin to assign you on the timetable.</div>
-            {% endif %}
-        </div>
-
-        <div class="card">
-            <div class="card-head"><h3>Teaching Progress</h3><a href="{% url 'module_curriculum:teacher_dashboard' %}">Open Curriculum</a></div>
-            {% if d.subject_avg %}
-                {% for s in d.subject_avg %}
-                    <div class="bar-row">
-                        <div class="bar-label">{{ s.name }}</div>
-                        <div class="bar-track"><div class="progress"><span style="width:{% widthratio s.avg 100 100 %}%"></span></div></div>
-                        <div class="bar-val">{{ s.avg }}%</div>
-                    </div>
-                {% endfor %}
-                <div class="small muted">Average score per subject across your classes (real results).</div>
-            {% else %}
-                <div class="empty"><span class="e-ic">📈</span>No results recorded yet.</div>
-            {% endif %}
-        </div>
-
-        <div class="card">
-            <div class="card-head"><h3>Discipline &amp; Behavior</h3><a href="{% url 'discipline_management' %}">View All</a></div>
-            {% if d.actions %}
-                {% for a in d.actions %}
-                    <div class="action-item">
-                        <span class="prio prio-{{ a.priority }}"></span>
-                        <span class="grow">{{ a.label }}</span>
-                        {% if a.url %}<a class="btn btn-sm" href="{{ a.url }}">Open</a>{% endif %}
-                    </div>
-                {% endfor %}
-            {% else %}
-                <div class="empty"><span class="e-ic">🌟</span>No open follow-ups — all clear.</div>
-            {% endif %}
-        </div>
+  {# ---------- Column 1 ---------- #}
+  <div class="th-col">
+    <div class="th-card" id="schedule">
+      <div class="th-card-head">
+        <h3><span class="hic">📅</span>Today's Schedule</h3>
+        <a href="{% url 'timetable_grid' %}">View Full Timetable →</a>
+      </div>
+      {% if d.schedule %}
+      <div style="overflow-x:auto;">
+        <table class="th-table">
+          <thead><tr><th>Time</th><th>Subject</th><th>Class</th><th>Room</th><th>Actions</th></tr></thead>
+          <tbody>
+          {% for s in d.schedule %}
+            <tr>
+              <td><b>{{ s.start }}</b> – {{ s.end }}</td>
+              <td><span class="subj-dot {% cycle 'dot-c1' 'dot-c2' 'dot-c3' 'dot-c4' 'dot-c5' %}"></span>{{ s.subject }}</td>
+              <td>{{ s.class }}</td>
+              <td>{{ s.room }}</td>
+              <td style="white-space:nowrap;">
+                <a class="pill pill-att" href="{% url 'mark_attendance' %}">Attendance</a>
+                <a class="pill pill-open" href="{% url 'upload_marks' %}">Open Class</a>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<div class="th-empty">🗓 No classes scheduled today — enjoy the breather.</div>{% endif %}
     </div>
 
-    {# ---------- Right column ---------- #}
-    <div class="grid">
-        <div class="card">
-            <div class="card-head"><h3>Action Center</h3></div>
-            {% if d.actions %}
-                {% for a in d.actions|slice:":5" %}
-                    <div class="action-item">
-                        <span class="prio prio-{{ a.priority }}"></span>
-                        <span class="grow">{{ a.label }}</span>
-                    </div>
-                {% endfor %}
-            {% else %}
-                <div class="empty"><span class="e-ic">✅</span>You're all caught up!</div>
-            {% endif %}
-        </div>
-
-        <div class="card">
-            <div class="card-head"><h3>Quick Actions</h3></div>
-            <div class="qa-grid">
-                <a class="qa" href="{% url 'mark_attendance' %}"><span class="qa-ic ic-blue">✅</span><span class="lbl">Take Attendance</span></a>
-                <a class="qa" href="{% url 'upload_marks' %}"><span class="qa-ic ic-green">📝</span><span class="lbl">Upload Marks</span></a>
-                <a class="qa" href="{% url 'manage_exams' %}"><span class="qa-ic ic-amber">🗂</span><span class="lbl">Manage Exams</span></a>
-                <a class="qa" href="{% url 'module_curriculum:teacher_dashboard' %}"><span class="qa-ic ic-violet">📚</span><span class="lbl">Curriculum</span></a>
-                <a class="qa" href="{% url 'discipline_management' %}"><span class="qa-ic ic-red">⚖</span><span class="lbl">Behaviour</span></a>
-                <a class="qa" href="{% url 'send_message' %}"><span class="qa-ic ic-cyan">✉</span><span class="lbl">Message</span></a>
-            </div>
-        </div>
-
-        <div class="card">
-            <div class="card-head"><h3>Recent Results</h3><a href="{% url 'upload_summary' %}">View All</a></div>
-            {% if d.recent_results %}
-                <div class="mini-list">
-                    {% for r in d.recent_results %}
-                        <div class="row">
-                            <div class="grow">
-                                <b>{{ r.student.name }} — {{ r.subject.name }}</b>
-                                <small>{{ r.exam.name }} • {{ r.created_at|date:"d M" }}</small>
-                            </div>
-                            <span class="badge {% if r.marks >= 50 %}b-green{% else %}b-red{% endif %}">{{ r.marks|floatformat:0 }}</span>
-                        </div>
-                    {% endfor %}
-                </div>
-            {% else %}
-                <div class="empty"><span class="e-ic">📭</span>No results recorded yet.</div>
-            {% endif %}
-        </div>
-
-        <div class="card">
-            <div class="card-head"><h3>Notifications</h3><a href="{% url 'notifications' %}">View All</a></div>
-            {% if d.notifications %}
-                <div class="mini-list">
-                    {% for n in d.notifications %}
-                        <div class="row">
-                            <span class="dot {% if n.notification_type == 'alert' %}dot-r{% elif n.notification_type == 'warning' %}dot-a{% else %}dot-b{% endif %}"></span>
-                            <div class="grow"><b>{{ n.title }}</b><small>{{ n.created_at|timesince }} ago</small></div>
-                        </div>
-                    {% endfor %}
-                </div>
-            {% else %}
-                <div class="empty"><span class="e-ic">🔔</span>No notifications.</div>
-            {% endif %}
-        </div>
-
-        <div class="card">
-            <div class="card-head"><h3>Upcoming Events</h3></div>
-            {% if d.events %}
-                <div class="mini-list">
-                    {% for e in d.events %}
-                        <div class="row">
-                            <div class="grow"><b>{{ e.title }}</b><small>{{ e.event_date|date:"D, d M Y — g:i A" }}</small></div>
-                        </div>
-                    {% endfor %}
-                </div>
-            {% else %}
-                <div class="empty"><span class="e-ic">📅</span>No upcoming events.</div>
-            {% endif %}
-        </div>
+    <div class="th-card" id="classes">
+      <div class="th-card-head">
+        <h3><span class="hic">🎓</span>My Classes</h3>
+        <a href="{% url 'timetable_grid' %}">View All →</a>
+      </div>
+      {% if d.my_classes %}
+      <div style="overflow-x:auto;">
+        <table class="th-table">
+          <thead><tr><th>Class</th><th>Students</th><th>Attendance</th><th>Actions</th></tr></thead>
+          <tbody>
+          {% for c in d.my_classes %}
+            <tr>
+              <td><span class="subj-dot {% cycle 'dot-c1' 'dot-c2' 'dot-c3' 'dot-c4' 'dot-c5' %}"></span><b>{{ c.label }}</b></td>
+              <td>{{ c.count }}</td>
+              <td>{% if c.attendance is not None %}<span class="sev {% if c.attendance >= 90 %}sev-low{% elif c.attendance >= 80 %}sev-med{% else %}sev-high{% endif %}">{{ c.attendance }}%</span>{% else %}—{% endif %}</td>
+              <td style="white-space:nowrap;">
+                <a class="pill pill-att" href="{% url 'mark_attendance' %}">Attendance</a>
+                <a class="pill pill-open" href="{% url 'upload_marks' %}">Results</a>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<div class="th-empty">🎓 No classes assigned yet — ask your school admin to assign you on the timetable.</div>{% endif %}
     </div>
+
+    <div class="th-card">
+      <div class="th-card-head">
+        <h3><span class="hic">📈</span>Teaching Progress</h3>
+        <a href="{% url 'module_curriculum:teacher_dashboard' %}">Open Curriculum →</a>
+      </div>
+      {% if d.subject_avg %}
+        {% for s in d.subject_avg %}
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:9px;">
+          <div style="width:110px;font-size:.76rem;font-weight:700;color:#334155;flex-shrink:0;">{{ s.name }}</div>
+          <div style="flex:1;height:9px;background:#eef2fb;border-radius:6px;overflow:hidden;">
+            <div style="height:100%;width:{% widthratio s.avg 100 100 %}%;border-radius:6px;background:linear-gradient(90deg,#2563eb,#60a5fa);"></div>
+          </div>
+          <div style="width:42px;text-align:right;font-size:.76rem;font-weight:800;color:#0f172a;">{{ s.avg }}%</div>
+        </div>
+        {% endfor %}
+        <div style="font-size:.72rem;color:#94a3b8;margin-top:4px;">Average score per subject across your classes (real results).</div>
+      {% else %}<div class="th-empty">📈 No results recorded yet.</div>{% endif %}
+    </div>
+  </div>
+
+  {# ---------- Column 2 ---------- #}
+  <div class="th-col">
+    <div class="th-card">
+      <div class="th-card-head">
+        <h3><span class="hic">⚡</span>Action Center</h3>
+        <a href="{% url 'teacher_dashboard' %}#schedule">View All →</a>
+      </div>
+      {% if d.actions %}
+        {% for a in d.actions|slice:":5" %}
+        <div class="act-row">
+          <div class="act-ic {% if a.priority == 'high' %}ic-red{% elif a.priority == 'medium' %}ic-amber{% else %}ic-green{% endif %}">
+            {% if a.priority == 'high' %}🔔{% elif a.priority == 'medium' %}📋{% else %}✅{% endif %}
+          </div>
+          <div class="act-body"><b>{{ a.label }}</b>
+            <small>{% if a.priority == 'high' %}High priority{% elif a.priority == 'medium' %}Medium priority{% else %}Low priority{% endif %}</small></div>
+          <div class="act-meta">
+            {% if a.url %}<a class="pill pill-open" href="{{ a.url }}">Open</a>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}<div class="th-empty">✅ You're all caught up!</div>{% endif %}
+    </div>
+
+    <div class="th-card">
+      <div class="th-card-head">
+        <h3><span class="hic">⚡</span>Quick Actions</h3>
+      </div>
+      <div class="qa-grid">
+        <a class="qa" href="{% url 'mark_attendance' %}"><span class="qa-ic ic-blue">✅</span><span class="lbl">Take Attendance</span></a>
+        <a class="qa" href="{% url 'upload_marks' %}"><span class="qa-ic ic-green">📝</span><span class="lbl">Upload Marks</span></a>
+        <a class="qa" href="{% url 'manage_exams' %}"><span class="qa-ic ic-amber">🗂</span><span class="lbl">Record Assessment</span></a>
+        <a class="qa" href="{% url 'module_curriculum:teacher_dashboard' %}"><span class="qa-ic ic-violet">📚</span><span class="lbl">Lesson Plans</span></a>
+        <a class="qa" href="{% url 'discipline_management' %}"><span class="qa-ic ic-red">⚖</span><span class="lbl">Record Behaviour</span></a>
+        <a class="qa" href="{% url 'send_message' %}"><span class="qa-ic ic-cyan">✉</span><span class="lbl">Message Parents</span></a>
+      </div>
+    </div>
+
+    <div class="th-card">
+      <div class="th-card-head">
+        <h3><span class="hic">🏆</span>Recent Results</h3>
+        <a href="{% url 'upload_summary' %}">View All →</a>
+      </div>
+      {% if d.recent_results %}
+        {% for r in d.recent_results %}
+        <div class="mini-row">
+          <div class="av">{{ r.student.name|slice:":2"|upper }}</div>
+          <div class="grow"><b>{{ r.student.name }} — {{ r.subject.name }}</b>
+            <small>{{ r.exam.name }}</small></div>
+          <span class="sev {% if r.marks >= 50 %}sev-low{% else %}sev-high{% endif %}">{{ r.marks|floatformat:0 }}</span>
+          <span class="when">{{ r.created_at|date:"d M" }}</span>
+        </div>
+        {% endfor %}
+      {% else %}<div class="th-empty">📭 No results recorded yet.</div>{% endif %}
+    </div>
+  </div>
+
+  {# ---------- Column 3 ---------- #}
+  <div class="th-col">
+    <div class="th-card">
+      <div class="th-card-head">
+        <h3><span class="hic">⚖</span>Discipline &amp; Behavior</h3>
+        <a href="{% url 'discipline_management' %}">View All →</a>
+      </div>
+      {% if d.recent_discipline %}
+        {% for dsc in d.recent_discipline %}
+        <div class="disc-row">
+          <div class="who"><b>{{ dsc.student.name }}</b>
+            <small>{{ dsc.offence|truncatechars:40 }}{% if dsc.incident_date %} • {{ dsc.incident_date|date:"d M" }}{% endif %}</small></div>
+          <span class="sev {% if dsc.status == 'Open' %}sev-med{% else %}sev-low{% endif %}">{{ dsc.status }}</span>
+        </div>
+        {% endfor %}
+      {% else %}<div class="th-empty">🌟 No discipline records — all clear.</div>{% endif %}
+    </div>
+
+    <div class="th-card">
+      <div class="th-card-head">
+        <h3><span class="hic">🔔</span>Notifications</h3>
+        <a href="{% url 'notifications' %}">View All →</a>
+      </div>
+      {% if d.notifications %}
+        {% for n in d.notifications %}
+        <div class="mini-row">
+          <div class="av">{% if n.notification_type == 'alert' %}🚨{% elif n.notification_type == 'warning' %}⚠️{% else %}ℹ️{% endif %}</div>
+          <div class="grow"><b>{{ n.title }}</b><small>{{ n.created_at|timesince }} ago</small></div>
+        </div>
+        {% endfor %}
+      {% else %}<div class="th-empty">🔔 No notifications.</div>{% endif %}
+    </div>
+
+    <div class="th-card">
+      <div class="th-card-head">
+        <h3><span class="hic">📅</span>Upcoming Events</h3>
+      </div>
+      {% if d.events %}
+        {% for e in d.events %}
+        <div class="disc-row">
+          <div class="who"><b>{{ e.title }}</b>
+            <small>{{ e.event_date|date:"D, d M — g:i A" }}</small></div>
+        </div>
+        {% endfor %}
+      {% else %}<div class="th-empty">📅 No upcoming events.</div>{% endif %}
+    </div>
+  </div>
 </div>
 
-<div class="quote">💡 “A great teacher can inspire hope, ignite the imagination, and instill a love of learning.”</div>
+<div class="th-quote"><span class="qi">💡</span> “A great teacher can inspire hope, ignite the imagination, and instill a love of learning.”</div>
 
+<script>
+  (function () {
+    var clock = document.getElementById('thClock');
+    if (!clock) return;
+    function tick() {
+      clock.textContent = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    }
+    tick(); setInterval(tick, 30000);
+  })();
+</script>
 {% endblock %}

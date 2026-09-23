@@ -1,0 +1,8 @@
+{# Reusable empty state: centered icon + headline + subtext + optional CTA. #}
+{# Params: icon, title, sub, cta_href, cta_label #}
+<div class="pp-empty">
+    <div class="pp-empty-ic">{{ icon|default:"📭" }}</div>
+    <div class="pp-empty-title">{{ title }}</div>
+    {% if sub %}<div class="pp-empty-sub">{{ sub }}</div>{% endif %}
+    {% if cta_href %}<a class="pp-empty-cta" href="{{ cta_href }}">{{ cta_label }} →</a>{% endif %}
+</div>

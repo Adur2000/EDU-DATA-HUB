@@ -1,0 +1,145 @@
+{% extends "results/portal/portal_base.html" %}
+{% block portal_content %}
+<div class="pp-wrap">
+
+  {% if no_child %}
+    <div class="pp-card">
+      {% include "results/portal/partials/empty_state.html" with icon="👨‍👩‍👧‍👦" title="No children linked to your account yet" sub="Ask the school office to link your phone number to your child's record." cta_href=home_url cta_label="Back to Dashboard" %}
+    </div>
+  {% else %}
+
+  {# ---------- Page head + child switcher ---------- #}
+  <div class="pp-hero" style="min-height:auto;padding:14px 18px;">
+    <div class="pp-hero-id">
+      <div class="av">{% if child.photo %}<img src="{{ child.photo.url }}" alt="">{% else %}{{ child.name|first|upper }}{% endif %}</div>
+      <div>
+        <h2>💰 Fees Statement — {{ child.name }}</h2>
+        <div class="sub">{{ child.student_class|default:"—" }}{% if child.student_class.stream %} {{ child.student_class.stream.name }}{% endif %} • {{ child.student_type|default:"Day Scholar" }} • {{ child.school.name }}</div>
+      </div>
+    </div>
+    {% if children|length > 1 %}
+    <div class="pp-hero-date" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+      {% for c in children %}
+      <a class="pill {% if c.pk == child.pk %}pill-primary{% else %}pill-outline{% endif %}"
+         href="?child={{ c.student_id|urlencode }}" style="text-decoration:none;font-size:.72rem;">{{ c.name }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  {# ---------- KPI strip ---------- #}
+  <div class="pp-kpis">
+    <div class="th-kpi pp-kpi">
+      <div class="ic ic-blue" style="position:absolute;top:14px;right:14px;margin:0;">🧾</div>
+      <div class="num">{{ billed_total|floatformat:0 }}</div>
+      <div class="lbl">Total Billed (KES)</div>
+    </div>
+    <div class="th-kpi pp-kpi">
+      <div class="ic ic-green" style="position:absolute;top:14px;right:14px;margin:0;">✅</div>
+      <div class="num">{{ paid_total|floatformat:0 }}</div>
+      <div class="lbl">Total Paid (KES)</div>
+    </div>
+    <div class="th-kpi pp-kpi">
+      <div class="ic {% if in_credit %}ic-green{% else %}ic-red{% endif %}" style="position:absolute;top:14px;right:14px;margin:0;">💰</div>
+      <div class="num">{{ outstanding }}</div>
+      <div class="lbl">{% if in_credit %}In Credit (KES){% else %}Outstanding (KES){% endif %}</div>
+    </div>
+    <div class="th-kpi pp-kpi">
+      <div class="ic ic-violet" style="position:absolute;top:14px;right:14px;margin:0;">🗂</div>
+      <div class="num">{{ invoices|length }}</div>
+      <div class="lbl">Invoices</div>
+    </div>
+  </div>
+
+  <div class="pp-grid">
+    {# ===== LEFT: invoices + payment history ===== #}
+    <div class="pp-col">
+      <div class="pp-card">
+        <div class="pp-card-head"><h3>🧾 Invoices</h3></div>
+        {% if invoices %}
+          <div style="overflow-x:auto;">
+            <table class="pp-table">
+              <thead><tr><th>Invoice</th><th>Term</th><th>Year</th><th>Billed</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead>
+              <tbody>
+              {% for inv in invoices %}
+                <tr>
+                  <td><b>{{ inv.invoice_number }}</b></td>
+                  <td>{{ inv.term|default:"—" }}</td>
+                  <td>{{ inv.academic_year|default:"—" }}</td>
+                  <td>KES {{ inv.grand_total|floatformat:0 }}</td>
+                  <td style="color:#10b981;">KES {{ inv.paid_amount|floatformat:0 }}</td>
+                  <td style="color:{% if inv.balance > 0 %}#ef4444{% else %}#10b981{% endif %};">KES {{ inv.balance|floatformat:0 }}</td>
+                  <td><span class="pill {% if inv.status == 'Paid' %}pill-open{% elif inv.status == 'Partial' %}pill-progress{% else %}pill-pending{% endif %}">{{ inv.status|default:"Pending" }}</span></td>
+                </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          {% include "results/portal/partials/empty_state.html" with icon="🧾" title="No invoices issued yet" sub="Invoices appear here once the school bills your child's fees." cta_href=home_url cta_label="Back to Dashboard" %}
+        {% endif %}
+      </div>
+
+      <div class="pp-card">
+        <div class="pp-card-head"><h3>💳 Payment History</h3></div>
+        {% if payments %}
+          <div style="overflow-x:auto;">
+            <table class="pp-table">
+              <thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Term</th></tr></thead>
+              <tbody>
+              {% for p in payments %}
+                <tr>
+                  <td class="when">{{ p.date_paid|date:"d M Y" }}</td>
+                  <td><b style="color:#10b981;">KES {{ p.amount|floatformat:0 }}</b></td>
+                  <td>{{ p.payment_method|default:"—" }}</td>
+                  <td>{{ p.transaction_code|default:"—" }}</td>
+                  <td>{{ p.term|default:"—" }}</td>
+                </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          {% include "results/portal/partials/empty_state.html" with icon="💳" title="No payments recorded yet" sub="Every payment made will be listed here with its reference." cta_href=home_url cta_label="Back to Dashboard" %}
+        {% endif %}
+      </div>
+    </div>
+
+    {# ===== RIGHT: fee structure + actions ===== #}
+    <div class="pp-col">
+      <div class="pp-card" id="structure">
+        <div class="pp-card-head"><h3>📋 Fee Structure</h3></div>
+        {% if structures %}
+          {% for fs in structures %}
+          <div class="pp-row">
+            <div class="av">🏫</div>
+            <div class="grow">
+              <b>{{ fs.academic_year }} — {{ fs.term }}</b>
+              <small>
+                Day: KES {{ fs.tuition_day_scholar|floatformat:0 }}
+                · Boarding: KES {{ fs.tuition_boarding|floatformat:0 }}
+                · Weekly Boarding: KES {{ fs.tuition_weekly_boarding|floatformat:0 }}
+              </small>
+              {% if fs.notes %}<small>{{ fs.notes }}</small>{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          {% include "results/portal/partials/empty_state.html" with icon="📋" title="No fee structure published" sub="The school has not published fees for this class yet." %}
+        {% endif %}
+      </div>
+
+      <div class="pp-card">
+        <div class="pp-card-head"><h3>⚡ Quick Actions</h3></div>
+        <div class="pp-qa">
+          <a class="pill pill-primary" href="{% url 'module_payments:parent_payment_home' %}">💳 Make Payment</a>
+          <a class="pill pill-outline" href="{% url 'parent_dashboard' %}{% if child %}?child={{ child.student_id|urlencode }}{% endif %}">⌂ Back to Dashboard</a>
+        </div>
+        <div style="font-size:.68rem;color:#94a3b8;margin-top:8px;">Questions about a charge? Contact the school office — details in the footer.</div>
+      </div>
+    </div>
+  </div>
+
+  {% endif %}
+</div>
+{% endblock %}

@@ -18,6 +18,8 @@ from django.views.decorators.http import require_POST
 from results.decorators import subscription_required
 from results.models import School, User
 
+from results.models import Notification as LegacyNotification
+
 from .models import (
     Conversation, ConversationMember, Message, MessageAttachment,
     MessageReadStatus, AlertTrigger, AlertLog, Notification,
@@ -321,6 +323,16 @@ def dashboard(request):
         ("🏥 Health Alerts", "health_alerts", pref.health_alerts if pref else True),
     ]
 
+    # School-wide feed (results.Notification — what system signals create).
+    # Surfaced here so ALL notifications live in Communication & Alerts
+    # instead of the legacy standalone page.
+    school_notif_qs = (
+        LegacyNotification.objects.filter(school=school)
+        if school else LegacyNotification.objects.all()
+    ).order_by("-created_at")
+    school_unread_count = school_notif_qs.filter(is_read=False).count()
+    school_notifications = school_notif_qs[:40]
+
     context = {
         "school": school,
         "my_conversations": my_conversations,
@@ -328,6 +340,8 @@ def dashboard(request):
         "triggers": triggers,
         "alert_logs": alert_logs,
         "notifications": notifications,
+        "school_notifications": school_notifications,
+        "school_unread_count": school_unread_count,
         "school_users": school_users,
         "recipients": recipients,
         "unread_count": unread_count,
@@ -768,6 +782,10 @@ def notifications_mark_all_read(request):
     if school:
         qs = qs.filter(school=school)
     qs.update(is_read=True)
+    # Also mark the school-wide legacy feed as read for this school.
+    if school:
+        LegacyNotification.objects.filter(school=school, is_read=False).update(
+            is_read=True)
     messages.success(request, "All notifications marked as read.")
     return redirect("module_communication:dashboard")
 

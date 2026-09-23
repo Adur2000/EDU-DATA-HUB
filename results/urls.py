@@ -31,6 +31,7 @@ urlpatterns = [
     path("teacher/dashboard/", portal_views.teacher_dashboard, name="teacher_dashboard"),
     # PARENT / STUDENT PORTALS
     path("parent/dashboard/", portal_views.parent_dashboard, name="parent_dashboard"),
+    path("parent/fees/", portal_views.parent_fee_statement, name="parent_fee_statement"),
     path("student/dashboard/", portal_views.student_dashboard, name="student_dashboard"),
     path("portal-login/", portal_views.portal_login, name="portal_login"),
 

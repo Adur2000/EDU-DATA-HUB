@@ -518,6 +518,9 @@ def login_view(request):
 
         if user is not None:
             login(request, user)
+            # Clear any stale queued messages (e.g. from failed attempts
+            # before this successful login) so dashboards start clean.
+            list(messages.get_messages(request))
 
             # =========================
             # SAAS TRIAL AUTO-CREATION
@@ -560,7 +563,10 @@ def login_view(request):
             return redirect("dashboard")
 
         else:
-            messages.error(request, "Invalid username or password")
+            # No session flash here: login.html renders its own inline
+            # error for failed attempts. Queueing one leaks into the next
+            # page that renders the messages loop (stale-error pile-up).
+            pass
 
     # Failed POSTs re-render with a bound form so the template's
     # {% if form.errors %} block shows the inline error, as before.
@@ -1050,6 +1056,9 @@ def login_view(request):
 
         if user is not None:
             login(request, user)
+            # Clear any stale queued messages (e.g. from failed attempts
+            # before this successful login) so dashboards start clean.
+            list(messages.get_messages(request))
 
             # =========================
             # SAAS TRIAL AUTO-CREATION
@@ -1092,7 +1101,10 @@ def login_view(request):
             return redirect("dashboard")
 
         else:
-            messages.error(request, "Invalid username or password")
+            # No session flash here: login.html renders its own inline
+            # error for failed attempts. Queueing one leaks into the next
+            # page that renders the messages loop (stale-error pile-up).
+            pass
 
     # Failed POSTs re-render with a bound form so the template's
     # {% if form.errors %} block shows the inline error, as before.

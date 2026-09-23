@@ -1,0 +1,27 @@
+{# Reusable child selector strip. Params: d.cards, d.child (active). #}
+{# Single child renders as a compact chip; 2+ as selectable cards with #}
+{# horizontal scroll on mobile. Switching navigates ?child=<student_id>. #}
+<div class="pp-childstrip" id="children">
+    {% if d.cards|length == 1 %}
+        {% with c=d.cards.0 %}
+        <div class="pp-childchip">
+            <span class="c-avatar">{% if c.student.photo %}<img src="{{ c.student.photo.url }}" alt="">{% else %}{{ c.student.name|first|upper }}{% endif %}</span>
+            <span><b>{{ c.student.name }}</b>
+            <small>{{ c.student.student_class|default:"—" }}{% if c.student.student_class.stream %} • {{ c.student.student_class.stream.name }}{% endif %}</small></span>
+        </div>
+        {% endwith %}
+    {% else %}
+        <div class="pp-childcards">
+            {% for c in d.cards %}
+            <a class="pp-childcard {% if c.student.pk == d.child.pk %}active{% endif %}"
+               href="?child={{ c.student.student_id|urlencode }}">
+                <span class="c-avatar">{% if c.student.photo %}<img src="{{ c.student.photo.url }}" alt="">{% else %}{{ c.student.name|first|upper }}{% endif %}</span>
+                <span class="pp-cc-body">
+                    <b>{{ c.student.name }}</b>
+                    <small>{{ c.student.student_class|default:"—" }}{% if c.student.student_class.stream %} • {{ c.student.student_class.stream.name }}{% endif %}</small>
+                </span>
+            </a>
+            {% endfor %}
+        </div>
+    {% endif %}
+</div>

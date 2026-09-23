@@ -37,6 +37,7 @@ from .models import (
     Exam,
     Fee,
     FeeStructure,
+    Invoice,
     LearningMaterial,
     Result,
     SchoolClass,
@@ -93,33 +94,9 @@ def _current_term(school):
 
 
 def _fee_summary(school, students):
-    """Per-student fee expectations (FeeStructure) minus payments (Fee)."""
-    rows = []
-    for s in students:
-        fs = (
-            FeeStructure.objects.filter(
-                school=school,
-                student_class=s.student_class,
-                is_active=True,
-            )
-            .order_by("-academic_year", "-id")
-            .first()
-        )
-        if s.student_type == "Boarding":
-            expected = fs.tuition_boarding if fs else None
-        elif s.student_type == "Weekly Boarding":
-            expected = fs.tuition_weekly_boarding if fs else None
-        else:
-            expected = fs.tuition_day_scholar if fs else None
-        expected = expected or 0
-        paid = Fee.objects.filter(student=s).aggregate(t=Sum("amount"))["t"] or 0
-        rows.append({
-            "student": s,
-            "expected": expected,
-            "paid": paid,
-            "balance": expected - paid,
-        })
-    return rows
+    """Real per-student fee position from the billing engine (Invoices).
+    Kept as the shared entry point so every portal shows the same numbers."""
+    return _real_fee_summary(school, students)
 
 
 def _attendance_rate(qs):
@@ -145,16 +122,74 @@ def _result_summary(qs, cohort_qs=None, show_position=False):
         "average": round(agg["avg"], 1) if agg["avg"] is not None else None,
         "position": None,
         "cohort_size": None,
+        "exam_name": None,
     }
-    if show_position and summary["average"] is not None and cohort_qs is not None:
-        per_student = cohort_qs.values("student").annotate(avg=Avg("marks"))
-        ranked = sorted(per_student, key=lambda r: (r["avg"] or 0), reverse=True)
-        summary["cohort_size"] = len(ranked)
-        for idx, r in enumerate(ranked, start=1):
-            if r["student"] == qs.values_list("student", flat=True).first():
-                summary["position"] = idx
-                break
+    if show_position:
+        # Real class position: rank the student among classmates in the
+        # latest exam their class actually sat (falls back to all-exam rank).
+        student_id = qs.values_list("student_id", flat=True).first()
+        latest_exam = (
+            Result.objects.filter(student_id=student_id)
+            .order_by("-exam__year", "-created_at")
+            .values_list("exam_id", flat=True)
+            .first()
+            if student_id
+            else None
+        )
+        pos_qs = None
+        if latest_exam:
+            pos_qs = Result.objects.filter(exam_id=latest_exam)
+            student_class = Student.objects.filter(pk=student_id).values_list(
+                "student_class_id", flat=True
+            ).first()
+            if student_class:
+                pos_qs = pos_qs.filter(student__student_class_id=student_class)
+                summary["exam_name"] = (
+                    Exam.objects.filter(pk=latest_exam).values_list("name", flat=True).first()
+                )
+        elif cohort_qs is not None:
+            pos_qs = cohort_qs
+        if pos_qs is not None and summary["average"] is not None:
+            per_student = pos_qs.values("student").annotate(avg=Avg("marks"))
+            ranked = sorted(per_student, key=lambda r: (r["avg"] or 0), reverse=True)
+            summary["cohort_size"] = len(ranked)
+            for idx, r in enumerate(ranked, start=1):
+                if r["student"] == student_id:
+                    summary["position"] = idx
+                    break
     return summary
+
+
+def _real_fee_summary(school, students):
+    """Real fee position per student from the school's billing engine:
+    Invoice.grand_total (tuition + transport + other + brought forward)
+    minus payments (Invoice.paid_amount plus any Fee records not on an
+    invoice). Always returns real, non-negative outstanding amounts."""
+    rows = []
+    for s in students:
+        agg = Invoice.objects.filter(student=s).aggregate(
+            billed=Sum("grand_total"), paid=Sum("paid_amount"),
+        )
+        billed = agg["billed"] or 0
+        paid = agg["paid"] or 0
+        # Fee payments recorded outside invoices still count as paid
+        # (invoice-linked fees are already inside Invoice.paid_amount).
+        direct_paid = (
+            Fee.objects.filter(student=s, invoice_id__isnull=True).aggregate(t=Sum("amount"))["t"]
+            or 0
+        )
+        paid = paid + direct_paid
+        expected = billed or 0
+        outstanding = max(int(round(expected - paid)), 0)
+        rows.append({
+            "student": s,
+            "expected": expected,
+            "paid": paid,
+            "balance": outstanding,
+            "credit": max(int(round(paid - expected)), 0),
+            "billed_total": billed,
+        })
+    return rows
 
 
 # --------------------------------------------------------------------------
@@ -375,18 +410,21 @@ def portal_nav(role, user=None):
         nav.append({"label": "Settings", "icon": "⚙️", "url": _r("teacher_settings")})
     elif role == "parent":
         pay = _r("module_payments:parent_payment_home")
+        # `group` keys drive the grouped sidebar sections in portal_base.
+        # Uniform structure: every group has the same style (label + items),
+        # no cards or duplicates — just clean, consistent nav buttons.
         nav = [
-            {"label": "Family Dashboard", "icon": "⌂", "url": _r("parent_dashboard")},
-            {"label": "My Children", "icon": "👨‍👩‍👧", "url": _r("parent_dashboard") + "#children"},
-            {"label": "Results", "icon": "📊", "url": _r("parent_results")},
-            {"label": "Attendance", "icon": "✅", "url": _r("parent_dashboard") + "#academics"},
-            {"label": "Timetable", "icon": "🕐", "url": _r("parent_dashboard") + "#child"},
-            {"label": "Fee Balance", "icon": "💰", "url": pay or (_r("parent_dashboard") + "#finance")},
-            {"label": "Make Payment", "icon": "📲", "url": pay},
-            {"label": "Transport", "icon": "🚌", "url": _r("parent_dashboard") + "#transport"},
-            {"label": "School Events", "icon": "📅", "url": _r("parent_dashboard") + "#events"},
-            {"label": "Notifications", "icon": "🔔", "url": _r("notifications")},
-            {"label": "Help Centre", "icon": "❓", "url": _r("module_documentation:help_home")},
+            {"label": "Family Dashboard", "icon": "⌂", "url": _r("parent_dashboard"), "group": "Child"},
+            {"label": "My Children", "icon": "👨‍👩‍👧", "url": _r("parent_dashboard") + "#children", "group": "Child"},
+            {"label": "Results", "icon": "📊", "url": _r("parent_results"), "group": "Academic"},
+            {"label": "Attendance", "icon": "✅", "url": _r("parent_dashboard") + "#academics", "group": "Academic"},
+            {"label": "School Events", "icon": "📅", "url": _r("parent_dashboard") + "#events", "group": "Academic"},
+            {"label": "Fee Balance", "icon": "💰", "url": pay or (_r("parent_dashboard") + "#finance"), "group": "Finance"},
+            {"label": "Make Payment", "icon": "📲", "url": pay, "group": "Finance"},
+            {"label": "Receipts", "icon": "🧾", "url": _r("receipt_history"), "group": "Finance"},
+            {"label": "Transport", "icon": "🚌", "url": _r("parent_dashboard") + "#transport", "group": "School Life"},
+            {"label": "Notifications", "icon": "🔔", "url": _r("notifications"), "group": "School Life"},
+            {"label": "Help Centre", "icon": "❓", "url": _r("module_documentation:help_home"), "group": "School Life"},
         ]
     elif role == "student":
         nav = [
@@ -525,6 +563,14 @@ def teacher_dashboard_data(user):
             actions.append({"priority": "low", "label": f"{schemes} scheme(s) still in draft", "url": _r("module_curriculum:teacher_dashboard")})
     data["actions"] = actions
 
+    # --- recent discipline records across my classes (for the dashboard card) ---
+    data["recent_discipline"] = (
+        DisciplineRecord.objects.filter(
+            school=school, student__student_class_id__in=class_ids,
+        ).select_related("student").order_by("-incident_date", "-id")[:5]
+        if class_ids else []
+    )
+
     # --- subject performance across my classes (real results) ---
     res = Result.objects.filter(school=school, student__student_class_id__in=class_ids)
     data["subject_avg"] = _subject_averages(res)
@@ -581,6 +627,11 @@ def _child_snapshot(school, child):
             "late": att.filter(status="Late").count(),
         },
         "fees": fees,
+        "fee_structure": (
+            FeeStructure.objects.filter(
+                school=school, student_class=child.student_class, is_active=True,
+            ).order_by("-academic_year", "-id").first()
+        ),
         "discipline": DisciplineRecord.objects.filter(student=child).order_by("-incident_date")[:4],
         "sports": child.sports_memberships.filter(status="active").select_related("team") if hasattr(child, "sports_memberships") else [],
         "clubs": child.club_memberships.filter(status="active").select_related("club") if hasattr(child, "club_memberships") else [],
@@ -636,6 +687,8 @@ def parent_dashboard_data(user, selected_student_id=None):
 # 6. STUDENT dashboard data (strictly own records)
 # --------------------------------------------------------------------------
 
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+
 def student_dashboard_data(user):
     student = getattr(user, "student_profile", None)
     if not student:
@@ -683,7 +736,13 @@ def student_dashboard_data(user):
             "subject": t.subject.name,
             "room": t.room or "—",
         }
-        for t in sorted(rows, key=lambda x: (["Monday","Tuesday","Wednesday","Thursday","Friday"].index(x.timeslot.day), x.timeslot.start_time))
+        for t in sorted(
+            rows,
+            key=lambda x: (
+                (DAYS.index(x.timeslot.day) if x.timeslot.day in DAYS else 99),
+                x.timeslot.start_time,
+            ),
+        )
     ][:30]
 
     # KPIs
