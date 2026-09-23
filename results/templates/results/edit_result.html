@@ -1,292 +1,333 @@
 {% extends "base.html" %}
 {% block content %}
-
 <style>
-body{
-    background: linear-gradient(135deg,#4facfe,#00f2fe);
-    min-height:100vh;
-}
+  :root{
+    --er-bg:#f4f6fb; --er-card:#ffffff; --er-ink:#0f172a; --er-muted:#64748b;
+    --er-line:#e2e8f0; --er-brand:#2575fc; --er-brand-ink:#1d4ed8;
+    --er-warn:#b45309; --er-warn-bg:#fffbeb; --er-ok:#16a34a;
+  }
+  body{ background:var(--er-bg); }
+  .er-wrap{ max-width:960px; margin:0 auto; padding:32px 20px 48px; }
+  .er-topbar{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
+  .er-crumb{ font-size:13px; color:var(--er-muted); display:flex; gap:8px; align-items:center; }
+  .er-crumb a{ color:var(--er-brand-ink); text-decoration:none; font-weight:600; }
+  .er-crumb a:hover{ text-decoration:underline; }
+  .er-title{ display:flex; align-items:center; gap:14px; }
+  .er-icon{ width:46px; height:46px; border-radius:12px; background:linear-gradient(135deg,#6a11cb,#2575fc);
+            display:flex; align-items:center; justify-content:center; font-size:22px; color:#fff;
+            box-shadow:0 6px 16px rgba(37,117,252,.25); }
+  .er-title h1{ margin:0; font-size:20px; font-weight:800; color:var(--er-ink); letter-spacing:-.01em; }
+  .er-title p{ margin:2px 0 0; font-size:13px; color:var(--er-muted); }
+  .er-meta{ display:flex; gap:8px; flex-wrap:wrap; }
+  .er-chip{ background:#fff; border:1px solid var(--er-line); color:#334155; font-size:12px; font-weight:600;
+            padding:6px 12px; border-radius:999px; display:inline-flex; align-items:center; gap:6px; }
+  .er-chip.ok{ color:var(--er-ok); border-color:#bbf7d0; background:#f0fdf4; }
+  .er-chip.warn{ color:var(--er-warn); border-color:#fde68a; background:var(--er-warn-bg); }
 
-.edit-card{
-    max-width:900px;
-    margin:auto;
-    background:white;
-    border-radius:15px;
-    padding:30px;
-    box-shadow:0 10px 25px rgba(0,0,0,.15);
-}
+  .er-grid{ display:grid; grid-template-columns:1.6fr 1fr; gap:18px; align-items:start; }
+  @media (max-width:860px){ .er-grid{ grid-template-columns:1fr; } }
+  .er-card{ background:var(--er-card); border:1px solid var(--er-line); border-radius:16px; overflow:hidden;
+            box-shadow:0 1px 2px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.06); }
+  .er-card-h{ padding:16px 22px; border-bottom:1px solid var(--er-line); display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .er-card-h h2{ margin:0; font-size:14.5px; font-weight:800; color:var(--er-ink); text-transform:uppercase; letter-spacing:.04em; }
+  .er-card-h .hint{ font-size:12px; color:var(--er-muted); }
+  .er-card-b{ padding:22px; }
 
-.page-title{
-    text-align:center;
-    font-weight:700;
-    color:#343a40;
-    margin-bottom:25px;
-}
+  .er-fields{ display:grid; grid-template-columns:1fr 1fr; gap:16px 18px; }
+  @media (max-width:640px){ .er-fields{ grid-template-columns:1fr; } }
+  .er-field{ display:flex; flex-direction:column; gap:6px; }
+  .er-field label{ font-size:12px; font-weight:700; color:#334155; text-transform:uppercase; letter-spacing:.05em; }
+  .er-field select, .er-field input{
+    width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:10px; font-size:14px; color:var(--er-ink);
+    background:#fff; transition:border-color .15s, box-shadow .15s; box-sizing:border-box;
+  }
+  .er-field select:focus, .er-field input:focus{
+    outline:none; border-color:var(--er-brand); box-shadow:0 0 0 3px rgba(37,117,252,.15);
+  }
+  .er-field select:disabled{ background:#f1f5f9; color:#94a3b8; cursor:not-allowed; }
+  .er-field .sub{ font-size:11.5px; color:var(--er-muted); }
+  .er-switch{ display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--er-line); border-radius:10px; background:#f8fafc; }
+  .er-switch input{ width:18px; height:18px; accent-color:var(--er-brand); }
+  .er-switch label{ font-size:13.5px; font-weight:600; color:#334155; margin:0; text-transform:none; letter-spacing:0; }
 
-.card-header-custom{
-    background:#ffc107;
-    color:#212529;
-    padding:15px;
-    border-radius:10px;
-    text-align:center;
-    font-weight:bold;
-    font-size:1.2rem;
-    margin-bottom:20px;
-}
+  /* Live grade preview */
+  .er-preview{ text-align:center; padding:18px 14px; border-radius:12px; background:#f8fafc; border:1px dashed #cbd5e1; transition:all .2s; }
+  .er-preview.has-grade{ border-style:solid; }
+  .er-preview .gcode{ font-size:40px; font-weight:900; line-height:1; letter-spacing:-.02em; }
+  .er-preview .gname{ font-size:13px; font-weight:700; margin-top:6px; color:#334155; }
+  .er-preview .gmeta{ font-size:12px; color:var(--er-muted); margin-top:2px; }
+  .er-legend{ margin-top:14px; border-top:1px solid var(--er-line); padding-top:12px; }
+  .er-legend h3{ margin:0 0 8px; font-size:11.5px; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:.05em; }
+  .er-legend table{ width:100%; border-collapse:collapse; font-size:12px; }
+  .er-legend td{ padding:4px 6px; color:#334155; border-bottom:1px solid #f1f5f9; }
+  .er-legend tr:last-child td{ border-bottom:none; }
+  .er-legend .dot{ display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:middle; }
 
-.form-label{
-    font-weight:600;
-    color:#495057;
-}
-
-.form-control,
-.form-select{
-    border-radius:8px;
-}
-
-.info-box{
-    background:#f8f9fa;
-    border-left:5px solid #0d6efd;
-    padding:15px;
-    border-radius:8px;
-    margin-bottom:20px;
-}
-
-.btn-group-custom{
-    display:flex;
-    gap:10px;
-    justify-content:center;
-    margin-top:25px;
-    flex-wrap:wrap;
-}
+  .er-actions{ display:flex; gap:10px; justify-content:flex-end; padding:16px 22px; background:#f8fafc; border-top:1px solid var(--er-line); flex-wrap:wrap; }
+  .er-btn{ padding:10px 20px; border-radius:10px; font-weight:700; font-size:14px; cursor:pointer; text-decoration:none;
+           border:1px solid transparent; display:inline-flex; align-items:center; gap:8px; }
+  .er-btn-primary{ background:linear-gradient(135deg,#2575fc,#1d4ed8); color:#fff; box-shadow:0 4px 12px rgba(37,117,252,.3); }
+  .er-btn-primary:hover{ filter:brightness(1.06); }
+  .er-btn-ghost{ background:#fff; color:#334155; border-color:#cbd5e1; }
+  .er-btn-ghost:hover{ background:#f1f5f9; }
+  .er-btn-danger{ background:#fff; color:#b91c1c; border-color:#fecaca; }
+  .er-btn-danger:hover{ background:#fef2f2; }
+  .er-kbd{ font-size:11px; background:#e2e8f0; border-radius:5px; padding:1px 6px; color:#475569; font-weight:700; }
+  .er-hist{ list-style:none; margin:0; padding:0; }
+  .er-hist li{ display:flex; gap:10px; padding:8px 0; border-bottom:1px dashed #eef2f7; font-size:12.5px; color:#475569; }
+  .er-hist li:last-child{ border-bottom:none; }
+  .er-hist .t{ color:#94a3b8; white-space:nowrap; }
 </style>
 
-<div class="container py-5">
-
-    <div class="edit-card">
-
-        <div class="card-header-custom">
-            ✏️ Edit Student Result
+<div class="er-wrap">
+  <div class="er-topbar">
+    <div>
+      <div class="er-crumb">
+        <a href="{% url 'academic_hub' %}?tab=results">Academic Hub</a> /
+        <a href="{% url 'result_list' %}">Results</a> /
+        <span>Edit</span>
+      </div>
+      <div class="er-title" style="margin-top:8px;">
+        <div class="er-icon">✏️</div>
+        <div>
+          <h1>Edit Result</h1>
+          <p>{{ result.student.name }} · {{ result.subject.name }} · {{ result.exam.name }}</p>
         </div>
-
-        <div class="info-box">
-            <strong>Current Record</strong><br>
-
-            Student: {{ result.student.name }}
-            |
-            Subject: {{ result.subject.name }}
-            |
-            Marks: {{ result.marks }}
-        </div>
-
-        <form method="POST">
-
-            {% csrf_token %}
-
-            <div class="row">
-
-                <!-- STUDENT -->
-
-                <div class="col-md-6 mb-3">
-                    <label class="form-label">Student</label>
-
-                    <select name="student" class="form-select">
-
-                        {% for student in students %}
-
-                        <option value="{{ student.id }}"
-                            {% if student.id == result.student.id %}
-                                selected
-                            {% endif %}
-                        >
-                            {{ student.student_id }} - {{ student.name }}
-                        </option>
-
-                        {% endfor %}
-
-                    </select>
-                </div>
-
-                <!-- CLASS -->
-
-                <div class="col-md-6 mb-3">
-                    <label class="form-label">Class</label>
-
-                    <select name="student_class" class="form-select">
-
-                        {% for class in classes %}
-
-                        <option value="{{ class.id }}"
-                            {% if result.student.student_class and class.id == result.student.student_class.id %}
-                                selected
-                            {% endif %}
-                        >
-                            {{ class }}
-                        </option>
-
-                        {% endfor %}
-
-                    </select>
-                </div>
-
-                <!-- GENDER -->
-
-                <div class="col-md-6 mb-3">
-                    <label class="form-label">Gender</label>
-
-                    <select name="gender" class="form-select">
-
-                        <option value="Male"
-                            {% if result.student.gender == "Male" %}
-                                selected
-                            {% endif %}
-                        >
-                            Male
-                        </option>
-
-                        <option value="Female"
-                            {% if result.student.gender == "Female" %}
-                                selected
-                            {% endif %}
-                        >
-                            Female
-                        </option>
-
-                    </select>
-                </div>
-
-                <!-- SUBJECT -->
-
-                <div class="col-md-6 mb-3">
-                    <label class="form-label">Subject</label>
-
-                    <select name="subject" class="form-select">
-
-                        {% for subject in subjects %}
-
-                        <option value="{{ subject.id }}"
-                            {% if subject.id == result.subject.id %}
-                                selected
-                            {% endif %}
-                        >
-                            {{ subject.name }}
-                        </option>
-
-                        {% endfor %}
-
-                    </select>
-                </div>
-
-                <!-- TERM -->
-
-                <div class="col-md-6 mb-3">
-                    <label class="form-label">Term</label>
-
-                    <select class="form-select" disabled>
-
-                        {% for term in terms %}
-
-                        <option
-                            {% if result.exam.term and result.exam.term.id == term.id %}
-                                selected
-                            {% endif %}
-                        >
-                            {{ term.name }}
-                        </option>
-
-                        {% endfor %}
-
-                    </select>
-
-                    <small class="text-muted">
-                        Term is controlled by the selected Exam.
-                    </small>
-
-                </div>
-
-                <!-- EXAM -->
-
-                <div class="col-md-6 mb-3">
-                    <label class="form-label">Exam</label>
-
-                    <select name="exam" class="form-select">
-
-                        {% for exam in exams %}
-
-                        <option value="{{ exam.id }}"
-                            {% if exam.id == result.exam.id %}
-                                selected
-                            {% endif %}
-                        >
-                            {{ exam.name }}
-                            {% if exam.term %}
-                                ({{ exam.term.name }})
-                            {% endif %}
-                        </option>
-
-                        {% endfor %}
-
-                    </select>
-                </div>
-
-                <!-- MARKS -->
-
-                <div class="col-md-6 mb-3">
-                    <label class="form-label">Marks</label>
-
-                    <input type="number"
-                           step="0.01"
-                           name="marks"
-                           value="{{ result.marks }}"
-                           class="form-control">
-                </div>
-
-                <!-- STATUS -->
-
-                <div class="col-md-6 mb-3">
-                    <label class="form-label">Status</label>
-
-                    <div class="form-check mt-2">
-
-                        <input class="form-check-input"
-                               type="checkbox"
-                               name="is_submitted"
-                               {% if result.is_submitted %}
-                                   checked
-                               {% endif %}>
-
-                        <label class="form-check-label">
-                            Submitted
-                        </label>
-
-                    </div>
-                </div>
-
-            </div>
-
-            <div class="btn-group-custom">
-
-                <button type="submit"
-                        class="btn btn-warning">
-                    💾 Save Changes
-                </button>
-
-                <a href="{% url 'result_list' %}"
-                   class="btn btn-secondary">
-                    ↩ Back
-                </a>
-
-                <a href="{% url 'delete_result' result.id %}"
-                   class="btn btn-danger">
-                    🗑 Delete
-                </a>
-
-            </div>
-
-        </form>
-
+      </div>
     </div>
+    <div class="er-meta">
+      <span class="er-chip">🆔 {{ result.student.student_id }}</span>
+      <span class="er-chip">🏫 {{ result.student.student_class|default:"—" }}</span>
+      <span class="er-chip {% if result.is_submitted %}ok{% else %}warn{% endif %}">
+        {% if result.is_submitted %}● Submitted{% else %}● Draft{% endif %}
+      </span>
+    </div>
+  </div>
 
+  <form method="POST" id="er-form">
+    {% csrf_token %}
+    <div class="er-grid">
+
+      <!-- MAIN FORM -->
+      <div class="er-card">
+        <div class="er-card-h">
+          <h2>Result details</h2>
+          <span class="hint">Changes are audited</span>
+        </div>
+        <div class="er-card-b">
+          <div class="er-fields">
+
+            <div class="er-field">
+              <label for="er-student">Student</label>
+              <select name="student" id="er-student">
+                {% for student in students %}
+                <option value="{{ student.id }}" {% if student.id == result.student.id %}selected{% endif %}>
+                  {{ student.student_id }} — {{ student.name }}
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="er-field">
+              <label for="er-exam">Exam</label>
+              <select name="exam" id="er-exam">
+                {% for exam in exams %}
+                <option value="{{ exam.id }}" data-term="{{ exam.term.name|default:'' }}"
+                        {% if exam.id == result.exam.id %}selected{% endif %}>
+                  {{ exam.name }}{% if exam.term %} · {{ exam.term.name }}{% endif %}{% if exam.year %} · {{ exam.year }}{% endif %}
+                </option>
+                {% endfor %}
+              </select>
+              <span class="sub">Term follows the selected exam.</span>
+            </div>
+
+            <div class="er-field">
+              <label for="er-subject">Subject</label>
+              <select name="subject" id="er-subject">
+                {% for subject in subjects %}
+                <option value="{{ subject.id }}" {% if subject.id == result.subject.id %}selected{% endif %}>
+                  {{ subject.name }}
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="er-field">
+              <label for="er-marks">Marks</label>
+              <input type="number" step="0.01" min="0" name="marks" id="er-marks"
+                     value="{{ result.marks }}" inputmode="decimal" required>
+              <span class="sub">Maximum for the selected exam:
+                <b id="er-max">{{ result.exam.max_score|default:"—" }}</b></span>
+            </div>
+
+            <div class="er-field">
+              <label for="er-class">Class</label>
+              <select name="student_class" id="er-class">
+                {% for class in classes %}
+                <option value="{{ class.id }}"
+                  {% if result.student.student_class and class.id == result.student.student_class.id %}selected{% endif %}>
+                  {{ class }}{% if class.stream %} · {{ class.stream.name }}{% endif %}
+                </option>
+                {% endfor %}
+              </select>
+              <span class="sub">Updates the student's class.</span>
+            </div>
+
+            <div class="er-field">
+              <label for="er-gender">Gender</label>
+              <select name="gender" id="er-gender">
+                <option value="Male" {% if result.student.gender == "Male" %}selected{% endif %}>Male</option>
+                <option value="Female" {% if result.student.gender == "Female" %}selected{% endif %}>Female</option>
+              </select>
+            </div>
+
+            <div class="er-field">
+              <label>Term (read-only)</label>
+              <select disabled>
+                {% for term in terms %}
+                <option {% if result.exam.term and result.exam.term.id == term.id %}selected{% endif %}>
+                  {{ term.name }}
+                </option>
+                {% endfor %}
+              </select>
+              <span class="sub">Controlled by the exam.</span>
+            </div>
+
+            <div class="er-field">
+              <label>Status</label>
+              <div class="er-switch">
+                <input type="checkbox" name="is_submitted" id="er-submitted"
+                       {% if result.is_submitted %}checked{% endif %}>
+                <label for="er-submitted">Mark as submitted</label>
+              </div>
+            </div>
+
+          </div>
+        </div>
+        <div class="er-actions">
+          <a href="{% url 'result_list' %}" class="er-btn er-btn-ghost">Cancel</a>
+          <a href="{% url 'delete_result' result.id %}" class="er-btn er-btn-danger">🗑 Delete</a>
+          <button type="submit" class="er-btn er-btn-primary">💾 Save changes <span class="er-kbd">⌘/Ctrl+S</span></button>
+        </div>
+      </div>
+
+      <!-- SIDE PANEL -->
+      <div style="display:flex; flex-direction:column; gap:18px;">
+
+        <div class="er-card">
+          <div class="er-card-h"><h2>Live grade preview</h2></div>
+          <div class="er-card-b">
+            <div class="er-preview" id="er-preview">
+              <div class="gcode" id="er-gcode">—</div>
+              <div class="gname" id="er-gname">Enter marks to preview</div>
+              <div class="gmeta" id="er-gmeta"></div>
+            </div>
+            {% if grading_legend_items %}
+            <div class="er-legend">
+              <h3>Grading scale</h3>
+              <table>
+                {% for g in grading_legend_items %}
+                <tr>
+                  <td style="width:64px;"><span class="dot" style="background:{{ g.color }}"></span><b>{{ g.grade_code }}</b></td>
+                  <td>{{ g.range }}</td>
+                  <td style="text-align:right; color:#64748b;">{{ g.points }} pts</td>
+                </tr>
+                {% endfor %}
+              </table>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if recent_audits %}
+        <div class="er-card">
+          <div class="er-card-h"><h2>Recent activity</h2></div>
+          <div class="er-card-b">
+            <ul class="er-hist">
+              {% for a in recent_audits %}
+              <li><span class="t">{{ a.timestamp|date:"M d, H:i" }}</span><span>{{ a.action }} — {{ a.user.username }}</span></li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+        {% endif %}
+
+      </div>
+    </div>
+  </form>
 </div>
 
+<script>
+(function () {
+  var LEGEND = {{ grading_legend_json|safe }};
+  var marksInput = document.getElementById('er-marks');
+  var examSelect = document.getElementById('er-exam');
+  var preview = document.getElementById('er-preview');
+  var gcode = document.getElementById('er-gcode');
+  var gname = document.getElementById('er-gname');
+  var gmeta = document.getElementById('er-gmeta');
+  var maxEl = document.getElementById('er-max');
+  var form = document.getElementById('er-form');
+
+  function findRule(mark) {
+    for (var i = 0; i < LEGEND.length; i++) {
+      var r = LEGEND[i];
+      var range = (r.range || '').split(/[–—-]/);
+      if (range.length === 2) {
+        var lo = parseFloat(range[0]), hi = parseFloat(range[1]);
+        if (!isNaN(lo) && !isNaN(hi) && mark >= lo && mark <= hi) return r;
+      }
+    }
+    return null;
+  }
+
+  function render() {
+    var v = parseFloat(marksInput.value);
+    var max = maxEl && maxEl.textContent ? parseFloat(maxEl.textContent) : NaN;
+    gcode.textContent = '—';
+    gname.textContent = 'Enter marks to preview';
+    gmeta.textContent = '';
+    preview.classList.remove('has-grade');
+    gcode.style.color = '';
+
+    if (isNaN(v)) return;
+    if (!isNaN(max) && v > max) {
+      gcode.textContent = '!';
+      gcode.style.color = '#dc2626';
+      gname.textContent = 'Exceeds exam maximum (' + max + ')';
+      return;
+    }
+    var rule = findRule(v);
+    if (rule) {
+      gcode.textContent = rule.grade_code;
+      gcode.style.color = rule.color || '#0f172a';
+      gname.textContent = rule.grade_name || rule.grade_code;
+      gmeta.textContent = rule.range + ' · ' + rule.points + ' pts · ' + (rule.remark || '');
+      preview.classList.add('has-grade');
+    }
+  }
+
+  // Term chip follows the exam; keep the read-only select in sync.
+  examSelect.addEventListener('change', function () {
+    var opt = examSelect.options[examSelect.selectedIndex];
+    var term = opt.getAttribute('data-term');
+    var ro = document.querySelectorAll('select[disabled] option');
+    ro.forEach(function (o) { o.selected = (o.textContent.trim() === (term || '').trim()); });
+    var max = opt.getAttribute('data-max');
+    if (max && maxEl) maxEl.textContent = max;
+    render();
+  });
+
+  marksInput.addEventListener('input', render);
+
+  document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      form.submit();
+    }
+  });
+
+  render();
+})();
+</script>
 {% endblock %}

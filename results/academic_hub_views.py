@@ -174,6 +174,16 @@ def academic_hub(request):
             Exam.objects.filter(school=school).order_by("-year", "name")
             if school and not user.is_superuser else Exam.objects.all().order_by("-year", "name")
         )
+        # Class (and optional stream) filters narrow the exported roster.
+        context["export_classes"] = (
+            SchoolClass.objects.filter(school=school)
+            .select_related("stream").order_by("name")
+            if school else SchoolClass.objects.none()
+        )
+        context["export_streams"] = (
+            Stream.objects.filter(school=school).order_by("name")
+            if school else Stream.objects.none()
+        )
 
     elif tab == "grading":
         gsys = get_active_system(school)

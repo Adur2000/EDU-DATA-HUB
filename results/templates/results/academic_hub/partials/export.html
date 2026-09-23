@@ -1,19 +1,22 @@
 {% comment %}
 Export Results tab. Reuses the existing export URLs and POST handling
-(export_results_excel / export_results_pdf) — no backend changes.
-The exam select is shared by both forms via JS (mirrors the original
-export_selection.html behaviour with a single visible picker).
+(export_results_excel / export_results_pdf). Filters: Exam (required),
+Class (optional) and Stream (optional, narrows classes) — exports obey
+all three via _collect_academic(class_id=..., stream_id=...).
 {% endcomment %}
 <style>
   .ex-grid{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:16px 18px;margin-bottom:16px;}
   .ex-grid label{display:block;font-size:12px;font-weight:700;color:#374151;margin-bottom:6px;text-transform:uppercase;letter-spacing:.03em;}
-  .ex-grid select{min-width:280px;padding:9px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;background:#fff;}
+  .ex-grid select{min-width:230px;padding:9px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:14px;background:#fff;}
+  .ex-grid select:focus{outline:none;border-color:#2575fc;box-shadow:0 0 0 3px rgba(37,117,252,.15);}
   .ex-btn{padding:10px 20px;border:none;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px;}
   .ex-excel{background:#16a34a;color:#fff;}
   .ex-excel:hover{background:#15803d;}
   .ex-pdf{background:#dc2626;color:#fff;}
   .ex-pdf:hover{background:#b91c1c;}
+  .ex-btn:disabled{cursor:not-allowed;}
   .ex-help{font-size:12.5px;color:#6b7280;margin:4px 0 0;}
+  .ex-reset{font-size:12px;color:#2575fc;text-decoration:none;font-weight:600;}
 </style>
 <div class="ex-grid">
   <div>
@@ -24,35 +27,72 @@ export_selection.html behaviour with a single visible picker).
       <option value="{{ exam.id }}">{{ exam.name }}{% if exam.term %} · {{ exam.term }}{% endif %} · {{ exam.year }}</option>
       {% endfor %}
     </select>
-    <p class="ex-help">Exports use the Academic Performance report format (all subjects, PL, points, ranking).</p>
+  </div>
+  <div>
+    <label for="export-stream">Stream <span style="color:#94a3b8;text-transform:none;font-weight:600;">(optional)</span></label>
+    <select id="export-stream">
+      <option value="">All streams</option>
+      {% for s in export_streams %}
+      <option value="{{ s.id }}">{{ s.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="export-class">Class <span style="color:#94a3b8;text-transform:none;font-weight:600;">(optional)</span></label>
+    <select id="export-class">
+      <option value="">All classes</option>
+      {% for c in export_classes %}
+      <option value="{{ c.id }}" data-stream="{{ c.stream_id|default:'' }}">
+        {{ c.name }}{% if c.stream %} · {{ c.stream.name }}{% endif %}
+      </option>
+      {% endfor %}
+    </select>
+    <p class="ex-help">Filters apply to both exports. Leave empty for the whole school.</p>
   </div>
   <form method="post" action="{% url 'export_results_excel' %}">
     {% csrf_token %}
     <input type="hidden" name="exam" id="excel-exam-input" value="">
+    <input type="hidden" name="class" id="excel-class-input" value="">
+    <input type="hidden" name="stream" id="excel-stream-input" value="">
     <button class="ex-btn ex-excel" type="submit" id="excel-btn">📊 Export Excel</button>
   </form>
   <form method="post" action="{% url 'export_results_pdf' %}">
     {% csrf_token %}
     <input type="hidden" name="exam" id="pdf-exam-input" value="">
+    <input type="hidden" name="class" id="pdf-class-input" value="">
+    <input type="hidden" name="stream" id="pdf-stream-input" value="">
     <button class="ex-btn ex-pdf" type="submit" id="pdf-btn">📄 Export PDF</button>
   </form>
 </div>
 <script>
 (function () {
   var sel = document.getElementById('export-exam');
-  var excelInput = document.getElementById('excel-exam-input');
-  var pdfInput = document.getElementById('pdf-exam-input');
-  var excelBtn = document.getElementById('excel-btn');
-  var pdfBtn = document.getElementById('pdf-btn');
+  var streamSel = document.getElementById('export-stream');
+  var classSel = document.getElementById('export-class');
+  var inputs = {
+    excel: {exam: document.getElementById('excel-exam-input'), klass: document.getElementById('excel-class-input'), stream: document.getElementById('excel-stream-input'), btn: document.getElementById('excel-btn')},
+    pdf: {exam: document.getElementById('pdf-exam-input'), klass: document.getElementById('pdf-class-input'), stream: document.getElementById('pdf-stream-input'), btn: document.getElementById('pdf-btn')}
+  };
   function sync() {
-    excelInput.value = sel.value;
-    pdfInput.value = sel.value;
-    excelBtn.disabled = !sel.value;
-    pdfBtn.disabled = !sel.value;
-    excelBtn.style.opacity = sel.value ? '1' : '.5';
-    pdfBtn.style.opacity = sel.value ? '1' : '.5';
+    var streamV = streamSel.value, classV = classSel.value;
+    // Stream narrows the class list; class without its stream clears the stream.
+    Array.prototype.forEach.call(classSel.options, function (o) {
+      if (!o.value) return;
+      o.hidden = !!streamV && o.getAttribute('data-stream') !== streamV;
+      if (o.hidden && o.value === classV) classSel.value = '';
+    });
+    Object.keys(inputs).forEach(function (k) {
+      var i = inputs[k];
+      i.exam.value = sel.value;
+      i.klass.value = classV;
+      i.stream.value = streamSel.value;
+      i.btn.disabled = !sel.value;
+      i.btn.style.opacity = sel.value ? '1' : '.5';
+    });
   }
   sel.addEventListener('change', sync);
+  streamSel.addEventListener('change', sync);
+  classSel.addEventListener('change', sync);
   sync();
 })();
 </script>

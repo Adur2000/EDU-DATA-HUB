@@ -108,8 +108,9 @@ h2 {
 
             <h2>📊 Student Results Matrix</h2>
 
-            <a href="{% url 'add_result' %}"
-               class="btn btn-success">
+            <a href="{% url 'admin_marks_entry' %}?tab=entry"
+               class="btn btn-success"
+               title="Opens the Mark Entry flow (class → exam → subject)">
                 ➕ Add Result
             </a>
 
@@ -299,8 +300,9 @@ h2 {
 
                                 {% else %}
 
-                                <a href="{% url 'add_result' %}?student={{ row.student.id }}"
-                                   class="btn btn-success btn-sm">
+                                <a href="{% url 'admin_marks_entry' %}?tab=entry&class={{ row.student.student_class_id }}"
+                                   class="btn btn-success btn-sm"
+                                   title="Enter marks for this class via Mark Entry">
                                     Add
                                 </a>
 

@@ -1961,6 +1961,14 @@ def edit_result(request, result_id):
 
         return redirect("result_list")
 
+    # Rich edit experience: school grading scale + recent audit activity.
+    gsys = grading.get_active_system(school)
+    legend_items = grading.grading_legend(grading_system=gsys)
+    import json as _json
+    recent_audits = AuditLog.objects.filter(
+        model_name="Result", object_id=str(result.id)
+    ).order_by("-timestamp")[:5]
+
     return render(
         request,
         "results/edit_result.html",
@@ -1971,6 +1979,9 @@ def edit_result(request, result_id):
             "subjects": subjects,
             "exams": exams,
             "terms": terms,
+            "grading_legend_items": legend_items,
+            "grading_legend_json": _json.dumps(legend_items, default=str),
+            "recent_audits": recent_audits,
         }
     )
 
@@ -4031,8 +4042,14 @@ def export_results_excel(request):
 
     exam = get_object_or_404(Exam, id=exam_id, school=school)
 
+    # Optional roster filters from the Export Results tab.
+    class_id = request.POST.get("class") or ""
+    stream_id = request.POST.get("stream") or ""
+
     from .report_exports import _collect_academic, _excel_response
-    title, headers, rows, extra = _collect_academic(school, exam)
+    title, headers, rows, extra = _collect_academic(
+        school, exam, class_id=class_id or None, stream_id=stream_id or None
+    )
     return _excel_response(
         title, headers, rows,
         f"{exam.name}_results",
@@ -4074,8 +4091,14 @@ def export_results_pdf(request):
     exam = get_object_or_404(Exam, id=exam_id)
     school = get_object_or_404(School, id=request.user.school.id)
 
+    # Optional roster filters from the Export Results tab.
+    class_id = request.POST.get("class") or request.GET.get("class") or ""
+    stream_id = request.POST.get("stream") or request.GET.get("stream") or ""
+
     from .report_exports import _collect_academic, _pdf_response
-    title, headers, rows, extra = _collect_academic(school, exam)
+    title, headers, rows, extra = _collect_academic(
+        school, exam, class_id=class_id or None, stream_id=stream_id or None
+    )
     return _pdf_response(
         request, title, headers, rows,
         f"{exam.name}_results",

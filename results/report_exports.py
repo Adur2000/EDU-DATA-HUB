@@ -51,11 +51,14 @@ REPORT_KEYS = {r["key"] for r in REPORTS}
 # ---------------------------------------------------------------------------
 # Data collectors — each returns (title, headers, rows)
 # ---------------------------------------------------------------------------
-def _collect_academic(school, exam=None):
+def _collect_academic(school, exam=None, class_id=None, stream_id=None):
     """CBC-style per-exam report matching the sidebar 'Export Results (As Excel)'
     button: S/No, Student Name, then every subject with its performance level,
     then Total Marks, Total Points and Grand PL — students ranked in descending
-    order of Total Points."""
+    order of Total Points.
+
+    Optional class_id / stream_id narrow the exported roster (Export Results
+    tab filters); None keeps the whole-school behaviour."""
     from .models import Student as _Student, Subject as _Subject
 
     exam_name = exam.name if exam is not None else ""
@@ -65,6 +68,10 @@ def _collect_academic(school, exam=None):
     )
 
     students = _Student.objects.filter(school=school) if school is not None else _Student.objects.none()
+    if class_id:
+        students = students.filter(student_class_id=class_id)
+    if stream_id:
+        students = students.filter(student_class__stream_id=stream_id)
     exam_results = Result.objects.filter(exam=exam, school=school) if (exam is not None and school is not None) else Result.objects.none()
 
     headers = ["S/No", "Student Name"]
@@ -107,7 +114,17 @@ def _collect_academic(school, exam=None):
     rows = [[sno] + row for sno, (_, row) in enumerate(ranked, start=1)]
 
     title = f"{school.name} - {exam_name} RESULTS" if (school is not None and exam_name) else "Academic Performance Report"
-    return title, headers, rows, {"exam_name": exam_name}
+    scope = {"exam_name": exam_name}
+    if class_id or stream_id:
+        scope_bits = []
+        if class_id:
+            from .models import SchoolClass as _SC
+            scope_bits.append(_SC.objects.filter(pk=class_id).values_list("name", flat=True).first() or "")
+        if stream_id:
+            from .models import Stream as _ST
+            scope_bits.append(f"{_ST.objects.filter(pk=stream_id).values_list('name', flat=True).first() or ''} stream")
+        scope["exam_name"] = " · ".join(b for b in [exam_name] + scope_bits if b)
+    return title, headers, rows, scope
 
 
 def _collect_fee(school):
