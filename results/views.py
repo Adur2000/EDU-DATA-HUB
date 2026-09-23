@@ -94,6 +94,12 @@ import datetime as dt
 from .models import SchoolEvent
 from .utils.utils import get_event_color
 from django.http import JsonResponse
+
+
+def _wants_json(request):
+    """True when the caller expects a JSON reply (in-page modal forms)."""
+    return request.headers.get("X-Requested-With") == "XMLHttpRequest" or \
+        request.content_type == "application/json"
 from reportlab.lib.pagesizes import A4,landscape
 from .models import ResultApproval
 from .forms import SchoolClassForm
@@ -9601,13 +9607,23 @@ def add_subject(request):
 
     if request.method == "POST":
 
-        name = request.POST.get("name")
+        name = (request.POST.get("name") or "").strip()
+        code = (request.POST.get("code") or "").strip()
 
-        Subject.objects.create(
+        if not name:
+            if _wants_json(request):
+                return JsonResponse({"ok": False, "errors": {"name": ["Subject name is required."]}}, status=400)
+            messages.error(request, "Subject name is required.")
+            return redirect("subject_list")
+
+        subject = Subject.objects.create(
             name=name,
+            code=code or None,
             school=school
         )
 
+        if _wants_json(request):
+            return JsonResponse({"ok": True, "id": subject.id, "name": subject.name, "code": subject.code or ""})
         return redirect("subject_list")
 
     return render(request, "results/add_subject.html")
@@ -9633,10 +9649,14 @@ def add_class(request):
 
             obj.save()
 
+            if _wants_json(request):
+                return JsonResponse({"ok": True, "id": obj.id, "name": obj.name})
             return redirect("class_list")
 
         else:
             print("CLASS FORM ERRORS:", form.errors)
+            if _wants_json(request):
+                return JsonResponse({"ok": False, "errors": form.errors}, status=400)
 
     return render(request, "results/add_class.html", {
         "form": form
@@ -9685,7 +9705,21 @@ def edit_class(request, pk):
     if request.method == "POST":
         if form.is_valid():
             form.save()
+            if _wants_json(request):
+                return JsonResponse({
+                    "ok": True, "id": class_obj.id, "name": class_obj.name,
+                    "stream": class_obj.stream.name if class_obj.stream else "",
+                    "teacher": class_obj.teacher.full_name if class_obj.teacher else "",
+                })
             return redirect("class_dashboard")
+        if _wants_json(request):
+            return JsonResponse({"ok": False, "errors": form.errors}, status=400)
+
+    if _wants_json(request) and request.method == "GET":
+        return JsonResponse({
+            "ok": True, "id": class_obj.id, "name": class_obj.name,
+            "stream_id": class_obj.stream_id, "teacher_id": class_obj.teacher_id,
+        })
 
     return render(request, "results/edit_class.html", {
         "form": form,
@@ -9762,7 +9796,11 @@ def add_stream(request):
 
             stream.save()
             messages.success(request, "Stream added successfully ✔")
+            if _wants_json(request):
+                return JsonResponse({"ok": True, "id": stream.id, "name": stream.name})
             return redirect("stream_list")
+        if _wants_json(request):
+            return JsonResponse({"ok": False, "errors": form.errors}, status=400)
 
     return render(request, "results/add_stream.html", {"form": form})
 
@@ -9938,7 +9976,7 @@ def download_students_pdf(request):
 @login_required
 def delete_subject(request, id):
 
-    subject = get_object_or_404(Subject, id=id)
+    subject = get_object_or_404(Subject, id=id, school=request.user.school)
 
     if request.method == "POST":
         subject.delete()
@@ -9948,7 +9986,12 @@ def delete_subject(request, id):
 
 @login_required
 def delete_stream(request, id):
-    stream = get_object_or_404(Stream, id=id)
+    school = (
+        request.user.schooladmin.school
+        if hasattr(request.user, "schooladmin")
+        else request.user.school
+    )
+    stream = get_object_or_404(Stream, id=id, school=school)
 
     if request.method == "POST":
         stream.delete()

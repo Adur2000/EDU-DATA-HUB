@@ -1,198 +1,194 @@
-
+{% comment %}
+Manage Stream tab — world-class redesign.
+"Add Stream" opens an in-page modal (no navigation); AJAX create with
+instant row insert. Delete stays AJAX and is now school-scoped.
+{% endcomment %}
 <style>
-body {
-    background: linear-gradient(135deg, #43cea2, #185a9d);
-    min-height: 100vh;
-}
-
-/* WRAPPER */
-.stream-wrapper {
-    max-width: 900px;
-    margin: auto;
-    padding: 20px;
-    color: white;
-}
-
-/* HEADER */
-.header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
-}
-
-.header h2 {
-    font-weight: bold;
-}
-
-/* ADD BUTTON */
-.add-btn {
-    background: #10b981;
-    color: white;
-    padding: 8px 14px;
-    border-radius: 8px;
-    text-decoration: none;
-    font-weight: bold;
-}
-
-/* CARD */
-.card-box {
-    background: white;
-    border-radius: 12px;
-    overflow: hidden;
-    box-shadow: 0 6px 18px rgba(0,0,0,0.2);
-}
-
-/* TABLE */
-table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-thead {
-    background: #185a9d;
-}
-
-thead th {
-    color: white;
-    padding: 12px;
-    font-size: 14px;
-    text-align: left;
-}
-
-tbody td {
-    padding: 12px;
-    font-size: 14px;
-    color: #185a9d;
-    font-weight: 500;
-}
-
-tbody tr {
-    border-bottom: 1px solid #eee;
-    transition: 0.2s;
-}
-
-tbody tr:hover {
-    background: #f5f9ff;
-}
-
-/* BUTTONS */
-.btn {
-    padding: 5px 10px;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: bold;
-    border: none;
-    cursor: pointer;
-}
-
-/* DELETE */
-.delete-btn {
-    background: #ef4444;
-    color: white;
-}
-
-.delete-btn:hover {
-    background: #dc2626;
-}
-
-/* EMPTY */
-.empty {
-    text-align: center;
-    padding: 20px;
-    color: gray;
-}
+  .st-wrap{padding:20px 22px 26px;}
+  .st-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;}
+  .st-head h3{margin:0;font-size:17px;font-weight:800;color:#0f172a;}
+  .st-head .sub{font-size:12.5px;color:#64748b;margin-top:2px;}
+  .st-btn{padding:10px 18px;border:none;border-radius:9px;font-weight:700;font-size:13.5px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:.15s;}
+  .st-btn-primary{background:linear-gradient(135deg,#059669,#10b981);color:#fff;box-shadow:0 3px 10px rgba(16,185,129,.3);}
+  .st-btn-primary:hover{filter:brightness(1.07);}
+  .st-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(15,23,42,.05);}
+  .st-table{width:100%;border-collapse:collapse;}
+  .st-table thead th{background:#f8fafc;color:#475569;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;padding:12px 16px;text-align:left;border-bottom:1px solid #e5e7eb;}
+  .st-table td{padding:13px 16px;border-bottom:1px solid #f1f5f9;font-size:13.5px;color:#334155;}
+  .st-table tbody tr{transition:.12s;}
+  .st-table tbody tr:hover{background:#f8fafc;}
+  .st-table tbody tr:last-child td{border-bottom:none;}
+  .st-badge{display:inline-flex;align-items:center;gap:8px;}
+  .st-ico{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-weight:800;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;}
+  .st-name{font-weight:700;color:#0f172a;}
+  .st-count{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:#ecfdf5;color:#047857;}
+  .st-actions{display:flex;gap:6px;}
+  .st-del{padding:6px 12px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid #fecaca;background:#fff;color:#b91c1c;transition:.12s;}
+  .st-del:hover{background:#fef2f2;}
+  .st-empty{text-align:center;padding:44px 20px;color:#94a3b8;}
+  .st-empty .big{font-size:34px;margin-bottom:8px;}
+  /* Modal */
+  .st-modal{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(2px);display:none;align-items:flex-start;justify-content:center;padding:8vh 16px;z-index:1000;}
+  .st-modal.open{display:flex;}
+  .st-modal-card{background:#fff;border-radius:16px;width:100%;max-width:420px;box-shadow:0 24px 60px rgba(15,23,42,.3);overflow:hidden;animation:st-pop .18s ease-out;}
+  @keyframes st-pop{from{transform:translateY(14px) scale(.97);opacity:0;}to{transform:none;opacity:1;}}
+  .st-modal-h{padding:18px 22px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;}
+  .st-modal-h h4{margin:0;font-size:15.5px;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:9px;}
+  .st-modal-h .x{background:#f1f5f9;border:none;width:30px;height:30px;border-radius:8px;font-size:14px;cursor:pointer;color:#64748b;}
+  .st-modal-h .x:hover{background:#e2e8f0;}
+  .st-modal-b{padding:20px 22px;}
+  .st-field label{display:block;font-size:11.5px;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;}
+  .st-field input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:14px;}
+  .st-field input:focus{outline:none;border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.14);}
+  .st-field .err{color:#dc2626;font-size:12px;margin-top:4px;display:none;}
+  .st-field.has-error input{border-color:#dc2626;}
+  .st-field.has-error .err{display:block;}
+  .st-modal-f{padding:14px 22px 20px;display:flex;gap:10px;justify-content:flex-end;}
+  .st-cancel{background:#f1f5f9;color:#334155;border:none;}
+  .st-cancel:hover{background:#e2e8f0;}
+  .st-save{background:linear-gradient(135deg,#059669,#10b981);color:#fff;border:none;}
+  .st-save:hover{filter:brightness(1.07);}
+  .st-save[disabled]{opacity:.6;cursor:wait;}
+  .st-toast{position:fixed;top:18px;right:18px;background:#0f172a;color:#fff;padding:11px 18px;border-radius:10px;font-size:13.5px;font-weight:600;display:none;z-index:1100;box-shadow:0 8px 24px rgba(15,23,42,.35);}
+  .st-toast.show{display:block;animation:st-pop .18s ease-out;}
 </style>
 
-<div class="stream-wrapper">
-
-    <!-- HEADER -->
-    <div class="header">
-        <h2>📘 Streams</h2>
-
-        <a href="{% url 'add_stream' %}" class="add-btn">
-            ➕ Add Stream
-        </a>
+<div class="st-wrap">
+  <div class="st-head">
+    <div>
+      <h3>🔀 Manage Streams</h3>
+      <div class="sub">Streams group parallel classes (e.g. East / West). Add one without leaving this page.</div>
     </div>
+    <button class="st-btn st-btn-primary" id="st-add-btn" type="button">➕ Add Stream</button>
+  </div>
 
-    <!-- TABLE -->
-    <div class="card-box">
-
-        <table>
-
-            <thead>
-                <tr>
-                    <th>#</th>
-                    <th>Stream Name</th>
-                    <th style="width:120px;">Action</th>
-                </tr>
-            </thead>
-
-            <tbody>
-
-                {% for s in streams %}
-                <tr id="row-{{ s.id }}">
-                    <td>{{ forloop.counter }}</td>
-                    <td>{{ s.name }}</td>
-
-                    <td>
-                        <button class="btn delete-btn"
-                                onclick="deleteStream({{ s.id }})">
-                            Delete
-                        </button>
-                    </td>
-                </tr>
-
-                {% empty %}
-                <tr>
-                    <td colspan="3" class="empty">
-                        No streams found
-                    </td>
-                </tr>
-                {% endfor %}
-
-            </tbody>
-
-        </table>
-
-    </div>
+  <div class="st-card">
+    <table class="st-table" id="st-table">
+      <thead><tr><th style="width:60px;">#</th><th>Stream Name</th><th>Classes</th><th style="width:120px;">Action</th></tr></thead>
+      <tbody>
+        {% for s in streams %}
+        <tr id="st-row-{{ s.id }}" data-name="{{ s.name|lower }}">
+          <td>{{ forloop.counter }}</td>
+          <td><span class="st-badge"><span class="st-ico">{{ s.name|first|upper }}</span><span class="st-name">{{ s.name }}</span></span></td>
+          <td>
+            <span class="st-count">🏫 {{ s.classes|length|default:"0" }} class{{ s.classes|length|pluralize }}</span>
+          </td>
+          <td><div class="st-actions"><button class="st-del" type="button" onclick="stDelete({{ s.id }}, '{{ s.name|escapejs }}')">🗑 Delete</button></div></td>
+        </tr>
+        {% empty %}
+        <tr id="st-empty-row"><td colspan="4"><div class="st-empty"><div class="big">🔀</div><b>No streams yet</b><div style="font-size:13px;margin-top:4px;">Add your first stream to organise parallel classes.</div></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 
-<!-- DELETE SCRIPT -->
+<!-- MODAL -->
+<div class="st-modal" id="st-modal" role="dialog" aria-modal="true">
+  <div class="st-modal-card">
+    <div class="st-modal-h">
+      <h4>➕ Add Stream</h4>
+      <button class="x" type="button" onclick="stClose()">✕</button>
+    </div>
+    <form id="st-form">
+      <div class="st-modal-b">
+        <div class="st-field">
+          <label for="st-name">Stream name</label>
+          <input type="text" id="st-name" name="name" required maxlength="50" placeholder="e.g. East">
+          <div class="err" id="st-err-name"></div>
+        </div>
+      </div>
+      <div class="st-modal-f">
+        <button type="button" class="st-btn st-cancel" onclick="stClose()">Cancel</button>
+        <button type="submit" class="st-btn st-save" id="st-save">💾 Add stream</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="st-toast" id="st-toast"></div>
+
 <script>
-function deleteStream(id) {
+(function () {
+  var modal = document.getElementById('st-modal');
+  var form = document.getElementById('st-form');
+  var saveBtn = document.getElementById('st-save');
 
-    if (!confirm("Are you sure you want to delete this stream?")) {
-        return;
-    }
+  function csrf() {
+    var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function toast(msg) {
+    var t = document.getElementById('st-toast');
+    t.textContent = msg; t.classList.add('show');
+    setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+  window.stClose = function () { modal.classList.remove('open'); };
+  modal.addEventListener('click', function (e) { if (e.target === modal) stClose(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') stClose(); });
 
-    fetch(`/streams/delete/${id}/`, {
-        method: "POST",
-        headers: {
-            "X-CSRFToken": getCookie("csrftoken"),
-        }
-    })
-    .then(res => {
-        if (res.ok) {
-            document.getElementById("row-" + id).remove();
-        } else {
-            alert("Failed to delete stream");
-        }
+  document.getElementById('st-add-btn').addEventListener('click', function () {
+    form.reset();
+    var f = document.querySelector('.st-field');
+    if (f) f.classList.remove('has-error');
+    modal.classList.add('open');
+    setTimeout(function () { document.getElementById('st-name').focus(); }, 60);
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    saveBtn.disabled = true;
+    fetch('/streams/add/', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
+      body: new FormData(form),
+    }).then(function (r) {
+      return r.json().then(function (data) { return { status: r.status, data: data }; });
+    }).then(function (res) {
+      if (res.data.ok) {
+        stInsertRow(res.data);
+        toast('Stream added ✓');
+        stClose();
+      } else {
+        var f = document.querySelector('.st-field');
+        var err = document.getElementById('st-err-name');
+        var msg = (res.data.errors && (res.data.errors.name || Object.values(res.data.errors)[0])) || ['Could not save.'];
+        err.textContent = Array.isArray(msg) ? msg[0] : msg;
+        if (f) f.classList.add('has-error');
+      }
+    }).catch(function () { toast('Something went wrong — please try again.'); })
+      .finally(function () { saveBtn.disabled = false; });
+  });
+
+  function esc(s) {
+    var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML;
+  }
+  function stInsertRow(data) {
+    var empty = document.getElementById('st-empty-row');
+    if (empty) empty.remove();
+    var tbody = document.querySelector('#st-table tbody');
+    var tr = document.createElement('tr');
+    tr.id = 'st-row-' + data.id;
+    tr.dataset.name = (data.name || '').toLowerCase();
+    tr.innerHTML =
+      '<td>' + (tbody.querySelectorAll('tr').length + 1) + '</td>' +
+      '<td><span class="st-badge"><span class="st-ico">' + esc((data.name || '?').charAt(0).toUpperCase()) + '</span><span class="st-name">' + esc(data.name) + '</span></span></td>' +
+      '<td><span class="st-count">🏫 0 classes</span></td>' +
+      '<td><div class="st-actions"><button class="st-del" type="button" onclick="stDelete(' + data.id + ', \'' + esc(data.name).replace(/'/g, "\\'") + '\')">🗑 Delete</button></div></td>';
+    tbody.appendChild(tr);
+  }
+  window.stDelete = function (id, name) {
+    if (!confirm('Delete stream "' + name + '"? Classes using it will keep their records but lose the stream tag.')) return;
+    fetch('/streams/delete/' + id + '/', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrf() },
+    }).then(function (r) {
+      if (r.ok) {
+        var row = document.getElementById('st-row-' + id);
+        if (row) row.remove();
+        toast('Stream deleted');
+      } else { toast('Failed to delete stream'); }
     });
-}
-
-// CSRF helper
-function getCookie(name) {
-    let cookieValue = null;
-    const cookies = document.cookie.split(';');
-
-    for (let i = 0; i < cookies.length; i++) {
-        let c = cookies[i].trim();
-        if (c.startsWith(name + '=')) {
-            cookieValue = decodeURIComponent(c.substring(name.length + 1));
-            break;
-        }
-    }
-    return cookieValue;
-}
+  };
+})();
 </script>

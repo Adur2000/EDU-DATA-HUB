@@ -1,102 +1,282 @@
+{% comment %}
+Classes tab — world-class redesign.
+"Add Class" and per-row "Edit" open in-page modals (no page navigation).
+Form posts target the existing add_class / edit_class endpoints with an
+AJAX header; on success the row updates in place without a reload.
+{% endcomment %}
+<style>
+  .cl-wrap{padding:20px 22px 26px;}
+  .cl-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px;}
+  .cl-stat{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 1px 3px rgba(15,23,42,.05);}
+  .cl-stat .ico{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;}
+  .cl-stat .num{font-size:19px;font-weight:800;color:#0f172a;line-height:1;}
+  .cl-stat .lbl{font-size:11.5px;color:#64748b;font-weight:600;margin-top:3px;text-transform:uppercase;letter-spacing:.04em;}
+  .cl-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
+  .cl-head h3{margin:0;font-size:17px;font-weight:800;color:#0f172a;}
+  .cl-head .sub{font-size:12.5px;color:#64748b;margin-top:2px;}
+  .cl-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  .cl-search{position:relative;}
+  .cl-search input{padding:9px 12px 9px 34px;border:1px solid #d1d5db;border-radius:9px;font-size:13.5px;width:220px;background:#fff;}
+  .cl-search input:focus{outline:none;border-color:#4f46e5;box-shadow:0 0 0 3px rgba(79,70,229,.12);}
+  .cl-search .mag{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:13px;color:#94a3b8;}
+  .cl-btn{padding:10px 18px;border:none;border-radius:9px;font-weight:700;font-size:13.5px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:7px;transition:.15s;}
+  .cl-btn-primary{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;box-shadow:0 3px 10px rgba(79,70,229,.3);}
+  .cl-btn-primary:hover{filter:brightness(1.07);}
+  .cl-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(15,23,42,.05);}
+  .cl-table{width:100%;border-collapse:collapse;}
+  .cl-table thead th{background:#f8fafc;color:#475569;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;padding:12px 16px;text-align:left;border-bottom:1px solid #e5e7eb;}
+  .cl-table td{padding:13px 16px;border-bottom:1px solid #f1f5f9;font-size:13.5px;color:#334155;vertical-align:middle;}
+  .cl-table tbody tr{transition:.12s;}
+  .cl-table tbody tr:hover{background:#f8fafc;}
+  .cl-table tbody tr:last-child td{border-bottom:none;}
+  .cl-avatar{width:34px;height:34px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:12.5px;color:#fff;margin-right:10px;vertical-align:middle;}
+  .cl-name{font-weight:700;color:#0f172a;}
+  .cl-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700;}
+  .cl-chip-stream{background:#eef2ff;color:#4338ca;}
+  .cl-chip-muted{background:#f1f5f9;color:#94a3b8;}
+  .cl-teacher{display:flex;align-items:center;gap:8px;}
+  .cl-teacher .tavatar{width:26px;height:26px;border-radius:50%;background:#e0e7ff;color:#4338ca;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;}
+  .cl-actions{display:flex;gap:6px;}
+  .cl-iconbtn{padding:6px 12px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;text-decoration:none;border:1px solid transparent;transition:.12s;}
+  .cl-edit{background:#fff;border-color:#c7d2fe;color:#4f46e5;}
+  .cl-edit:hover{background:#eef2ff;}
+  .cl-empty{text-align:center;padding:44px 20px;color:#94a3b8;}
+  .cl-empty .big{font-size:34px;margin-bottom:8px;}
+  /* Modal */
+  .cl-modal{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(2px);display:none;align-items:flex-start;justify-content:center;padding:6vh 16px;z-index:1000;}
+  .cl-modal.open{display:flex;}
+  .cl-modal-card{background:#fff;border-radius:16px;width:100%;max-width:480px;box-shadow:0 24px 60px rgba(15,23,42,.3);overflow:hidden;animation:cl-pop .18s ease-out;}
+  @keyframes cl-pop{from{transform:translateY(14px) scale(.97);opacity:0;}to{transform:none;opacity:1;}}
+  .cl-modal-h{padding:18px 22px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;}
+  .cl-modal-h h4{margin:0;font-size:15.5px;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:9px;}
+  .cl-modal-h .x{background:#f1f5f9;border:none;width:30px;height:30px;border-radius:8px;font-size:14px;cursor:pointer;color:#64748b;}
+  .cl-modal-h .x:hover{background:#e2e8f0;}
+  .cl-modal-b{padding:20px 22px;}
+  .cl-field{margin-bottom:14px;}
+  .cl-field label{display:block;font-size:11.5px;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;}
+  .cl-field select,.cl-field input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:14px;background:#fff;}
+  .cl-field select:focus,.cl-field input:focus{outline:none;border-color:#4f46e5;box-shadow:0 0 0 3px rgba(79,70,229,.13);}
+  .cl-field .err{color:#dc2626;font-size:12px;margin-top:4px;display:none;}
+  .cl-field.has-error select,.cl-field.has-error input{border-color:#dc2626;}
+  .cl-field.has-error .err{display:block;}
+  .cl-modal-f{padding:14px 22px 20px;display:flex;gap:10px;justify-content:flex-end;}
+  .cl-cancel{background:#f1f5f9;color:#334155;border:none;}
+  .cl-cancel:hover{background:#e2e8f0;}
+  .cl-save{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border:none;}
+  .cl-save:hover{filter:brightness(1.07);}
+  .cl-save[disabled]{opacity:.6;cursor:wait;}
+  .cl-toast{position:fixed;top:18px;right:18px;background:#0f172a;color:#fff;padding:11px 18px;border-radius:10px;font-size:13.5px;font-weight:600;display:none;z-index:1100;box-shadow:0 8px 24px rgba(15,23,42,.35);}
+  .cl-toast.show{display:block;animation:cl-pop .18s ease-out;}
+</style>
 
-<div style="display:flex; gap:20px; padding:20px;">
+<div class="cl-wrap">
 
-    <!-- LEFT: ADD CLASS -->
-    <div style="width:30%; background:#fff; padding:20px; border-radius:10px;">
+  <div class="cl-stats">
+    <div class="cl-stat"><div class="ico" style="background:#eef2ff;">🏫</div><div><div class="num">{{ classes|length }}</div><div class="lbl">Classes</div></div></div>
+    <div class="cl-stat"><div class="ico" style="background:#ecfdf5;">🔀</div><div><div class="num">{{ streams|length }}</div><div class="lbl">Streams</div></div></div>
+    <div class="cl-stat"><div class="ico" style="background:#fef3c7;">👨‍🏫</div><div><div class="num">{{ teachers|length }}</div><div class="lbl">Teachers</div></div></div>
+  </div>
 
-        <h3>➕ Add Class</h3>
-
-        <form method="POST">
-            {% csrf_token %}
-
-            <!-- CLASS NAME -->
-            <label>Class Name</label>
-            <input type="text" name="name" required
-                   style="width:100%; padding:8px; margin-bottom:10px;">
-
-            <!-- STREAM (NEW) -->
-            <label>Stream</label>
-            <select name="stream" style="width:100%; padding:8px; margin-bottom:10px;">
-                <option value="">-- Select Stream --</option>
-                {% for s in streams %}
-                    <option value="{{ s.id }}">{{ s.name }}</option>
-                {% endfor %}
-            </select>
-
-            <!-- TEACHER -->
-            <label>Assign Teacher</label>
-            <select name="teacher" style="width:100%; padding:8px;">
-                <option value="">-- Select --</option>
-                {% for t in teachers %}
-                    <option value="{{ t.id }}">{{ t.full_name }}</option>
-                {% endfor %}
-            </select>
-
-            <button type="submit"
-                    style="margin-top:10px; width:100%; background:#1e3c72; color:white; padding:10px;">
-                Save
-            </button>
-        </form>
-
+  <div class="cl-head">
+    <div>
+      <h3>📚 Class List</h3>
+      <div class="sub">Add a class or edit one in place — everything happens on this page.</div>
     </div>
-
-    <!-- RIGHT: CLASS LIST -->
-    <div style="width:70%; background:#fff; padding:20px; border-radius:10px;">
-
-        <h3>📚 Class List</h3>
-
-        <table style="width:100%; margin-top:10px;">
-            <thead>
-                <tr style="background:#1e3c72; color:white;">
-                    <th>#</th>
-                    <th>Name</th>
-                    <th>📘 Stream</th>   <!-- ✅ NEW HEADER -->
-                    <th>Teacher</th>
-                    <th>Action</th>
-                </tr>
-            </thead>
-
-            <tbody>
-                {% for c in classes %}
-                <tr>
-                    <td>{{ forloop.counter }}</td>
-
-                    <!-- CLASS NAME -->
-                    <td>{{ c.name }}</td>
-
-                    <!-- STREAM -->
-                    <td>
-                        {% if c.stream %}
-                            {{ c.stream.name }}
-                        {% else %}
-                            -
-                        {% endif %}
-                    </td>
-
-                    <!-- TEACHER -->
-                    <td>
-                        {% if c.teacher %}
-                            {{ c.teacher.full_name }}
-                        {% else %}
-                            Not Assigned
-                        {% endif %}
-                    </td>
-
-                    <!-- ACTION -->
-                    <td>
-                        <a href="{% url 'edit_class' c.id %}">Edit</a>
-                    </td>
-                </tr>
-                {% empty %}
-                <tr>
-                    <td colspan="5" style="text-align:center; padding:10px;">
-                        No classes found
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-
+    <div class="cl-tools">
+      <div class="cl-search"><span class="mag">🔍</span><input type="text" id="cl-search" placeholder="Search classes, streams…"></div>
+      <button class="cl-btn cl-btn-primary" id="cl-add-btn" type="button">➕ Add Class</button>
     </div>
+  </div>
 
+  <div class="cl-card">
+    <table class="cl-table" id="cl-table">
+      <thead><tr><th style="width:60px;">#</th><th>Class</th><th>Stream</th><th>Class Teacher</th><th style="width:120px;">Action</th></tr></thead>
+      <tbody>
+        {% for c in classes %}
+        <tr data-id="{{ c.id }}"
+            data-name="{{ c.name }}"
+            data-stream-id="{{ c.stream_id|default:'' }}"
+            data-teacher-id="{{ c.teacher_id|default:'' }}"
+            data-search="{{ c.name|lower }} {{ c.stream.name|default:''|lower }} {{ c.teacher.full_name|default:''|lower }}">
+          <td>{{ forloop.counter }}</td>
+          <td>
+            <span class="cl-avatar" style="background:linear-gradient(135deg,#4f46e5,#7c3aed);">{{ c.name|first|upper }}</span>
+            <span class="cl-name">{{ c.name }}</span>
+          </td>
+          <td>
+            {% if c.stream %}<span class="cl-chip cl-chip-stream">🔀 {{ c.stream.name }}</span>
+            {% else %}<span class="cl-chip cl-chip-muted">No stream</span>{% endif %}
+          </td>
+          <td>
+            {% if c.teacher %}
+            <span class="cl-teacher"><span class="tavatar">{{ c.teacher.full_name|first|upper }}</span>{{ c.teacher.full_name }}</span>
+            {% else %}<span class="cl-chip cl-chip-muted">Not assigned</span>{% endif %}
+          </td>
+          <td><div class="cl-actions"><button class="cl-iconbtn cl-edit" type="button" onclick="clOpenEdit(this.closest('tr'))">✏️ Edit</button></div></td>
+        </tr>
+        {% empty %}
+        <tr id="cl-empty-row"><td colspan="5"><div class="cl-empty"><div class="big">🏫</div><b>No classes yet</b><div style="font-size:13px;margin-top:4px;">Create your first class to get started.</div></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
+
+<!-- MODAL (Add / Edit share one form) -->
+<div class="cl-modal" id="cl-modal" role="dialog" aria-modal="true">
+  <div class="cl-modal-card">
+    <div class="cl-modal-h">
+      <h4 id="cl-modal-title">➕ Add Class</h4>
+      <button class="x" type="button" onclick="clClose()">✕</button>
+    </div>
+    <form id="cl-form" method="POST">
+      <div class="cl-modal-b">
+        <div class="cl-field">
+          <label for="cl-name">Class name</label>
+          <input type="text" id="cl-name" name="name" required maxlength="100" placeholder="e.g. Grade 9">
+          <div class="err" id="cl-err-name"></div>
+        </div>
+        <div class="cl-field">
+          <label for="cl-stream">Stream <span style="color:#dc2626;">*</span></label>
+          <select id="cl-stream" name="stream" required>
+            <option value="">— Select stream —</option>
+            {% for s in streams %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+          </select>
+          <div class="err" id="cl-err-stream"></div>
+        </div>
+        <div class="cl-field">
+          <label for="cl-teacher">Class teacher <span style="color:#dc2626;">*</span></label>
+          <select id="cl-teacher" name="teacher" required>
+            <option value="">— Select teacher —</option>
+            {% for t in teachers %}<option value="{{ t.id }}">{{ t.full_name }}</option>{% endfor %}
+          </select>
+          <div class="err" id="cl-err-teacher"></div>
+        </div>
+      </div>
+      <div class="cl-modal-f">
+        <button type="button" class="cl-btn cl-cancel" onclick="clClose()">Cancel</button>
+        <button type="submit" class="cl-btn cl-save" id="cl-save">💾 Save class</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="cl-toast" id="cl-toast"></div>
+
+<script>
+(function () {
+  var modal = document.getElementById('cl-modal');
+  var form = document.getElementById('cl-form');
+  var title = document.getElementById('cl-modal-title');
+  var saveBtn = document.getElementById('cl-save');
+  var editingId = null;
+
+  function csrf() {
+    var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function toast(msg) {
+    var t = document.getElementById('cl-toast');
+    t.textContent = msg; t.classList.add('show');
+    setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+  window.clClose = function () { modal.classList.remove('open'); };
+  modal.addEventListener('click', function (e) { if (e.target === modal) clClose(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') clClose(); });
+
+  function clearErrors() {
+    form.querySelectorAll('.cl-field').forEach(function (f) { f.classList.remove('has-error'); });
+  }
+  function showErrors(errors) {
+    clearErrors();
+    Object.keys(errors || {}).forEach(function (k) {
+      var field = document.getElementById('cl-err-' + k);
+      if (field) { field.textContent = errors[k][0]; field.closest('.cl-field').classList.add('has-error'); }
+    });
+  }
+
+  function openModal(mode, tr) {
+    clearErrors();
+    form.reset();
+    editingId = null;
+    if (mode === 'edit' && tr) {
+      editingId = tr.dataset.id;
+      title.textContent = '✏️ Edit Class';
+      saveBtn.textContent = '💾 Save changes';
+      document.getElementById('cl-name').value = tr.dataset.name || '';
+      document.getElementById('cl-stream').value = tr.dataset.streamId || '';
+      document.getElementById('cl-teacher').value = tr.dataset.teacherId || '';
+    } else {
+      title.textContent = '➕ Add Class';
+      saveBtn.textContent = '💾 Save class';
+    }
+    modal.classList.add('open');
+    setTimeout(function () { document.getElementById('cl-name').focus(); }, 60);
+  }
+  document.getElementById('cl-add-btn').addEventListener('click', function () { openModal('add'); });
+  window.clOpenEdit = function (tr) { openModal('edit', tr); };
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    saveBtn.disabled = true;
+    var url = editingId
+      ? '/classes/edit/' + editingId + '/'
+      : '/school-admin/classes/add/';
+    fetch(url, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
+      body: new FormData(form),
+    }).then(function (r) {
+      return r.json().then(function (data) { return { status: r.status, data: data }; });
+    }).then(function (res) {
+      if (res.data.ok) {
+        if (editingId) {
+          updateRow(editingId, res.data);
+          toast('Class updated ✓');
+        } else {
+          toast('Class added ✓ — reloading…');
+          setTimeout(function () { window.location.reload(); }, 700);
+        }
+        clClose();
+      } else {
+        showErrors(res.data.errors);
+      }
+    }).catch(function () { toast('Something went wrong — please try again.'); })
+      .finally(function () { saveBtn.disabled = false; });
+  });
+
+  function initials(name) { return (name || '?').trim().charAt(0).toUpperCase(); }
+  function esc(s) {
+    var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML;
+  }
+  function updateRow(id, data) {
+    var tr = document.querySelector('tr[data-id="' + id + '"]');
+    if (!tr) return;
+    tr.dataset.name = data.name || '';
+    tr.dataset.streamId = data.stream ? tr.dataset.streamId : '';
+    tr.dataset.teacherId = data.teacher ? tr.dataset.teacherId : '';
+    tr.children[1].innerHTML =
+      '<span class="cl-avatar" style="background:linear-gradient(135deg,#4f46e5,#7c3aed);">' + esc(initials(data.name)) + '</span>' +
+      '<span class="cl-name">' + esc(data.name) + '</span>';
+    tr.children[2].innerHTML = data.stream
+      ? '<span class="cl-chip cl-chip-stream">🔀 ' + esc(data.stream) + '</span>'
+      : '<span class="cl-chip cl-chip-muted">No stream</span>';
+    tr.children[3].innerHTML = data.teacher
+      ? '<span class="cl-teacher"><span class="tavatar">' + esc(initials(data.teacher)) + '</span>' + esc(data.teacher) + '</span>'
+      : '<span class="cl-chip cl-chip-muted">Not assigned</span>';
+  }
+
+  // Live search
+  document.getElementById('cl-search').addEventListener('input', function () {
+    var q = this.value.trim().toLowerCase();
+    var visible = 0;
+    document.querySelectorAll('#cl-table tbody tr[data-id]').forEach(function (tr) {
+      var hit = !q || (tr.dataset.search || '').indexOf(q) !== -1;
+      tr.style.display = hit ? '' : 'none';
+      if (hit) visible++;
+    });
+    var empty = document.getElementById('cl-empty-row');
+    if (empty) empty.style.display = visible ? 'none' : '';
+  });
+})();
+</script>

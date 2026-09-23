@@ -1,199 +1,224 @@
-
+{% comment %}
+Subjects tab — world-class redesign.
+"Add Subject" opens an in-page modal (no navigation); AJAX create with
+instant row insert and optional subject code. Delete stays AJAX and is
+now school-scoped on the server.
+{% endcomment %}
 <style>
-body {
-    background: linear-gradient(135deg, #43cea2, #185a9d);
-    min-height: 100vh;
-}
-
-/* WRAPPER */
-.subject-wrapper {
-    max-width: 900px;
-    margin: auto;
-    padding: 20px;
-    color: white;
-}
-
-/* HEADER */
-.header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
-}
-
-.header h2 {
-    font-weight: bold;
-}
-
-/* ADD BUTTON */
-.add-btn {
-    background: #10b981;
-    color: white;
-    padding: 8px 14px;
-    border-radius: 8px;
-    text-decoration: none;
-    font-weight: bold;
-}
-
-/* CARD */
-.card-box {
-    background: white;
-    border-radius: 12px;
-    overflow: hidden;
-    box-shadow: 0 6px 18px rgba(0,0,0,0.2);
-}
-
-/* TABLE */
-table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-thead {
-    background: #185a9d;
-}
-
-thead th {
-    color: white;
-    padding: 12px;
-    font-size: 14px;
-    text-align: left;
-}
-
-tbody td {
-    padding: 12px;
-    font-size: 14px;
-    color: #185a9d;
-    font-weight: 500;
-}
-
-tbody tr {
-    border-bottom: 1px solid #eee;
-    transition: 0.2s;
-}
-
-tbody tr:hover {
-    background: #f5f9ff;
-}
-
-/* BUTTONS */
-.btn {
-    padding: 5px 10px;
-    border-radius: 6px;
-    font-size: 12px;
-    text-decoration: none;
-    font-weight: bold;
-    border: none;
-    cursor: pointer;
-}
-
-.delete-btn {
-    background: #ef4444;
-    color: white;
-}
-
-.delete-btn:hover {
-    background: #dc2626;
-}
-
-/* EMPTY */
-.empty {
-    text-align: center;
-    padding: 20px;
-    color: gray;
-}
+  .sb-wrap{padding:20px 22px 26px;}
+  .sb-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;}
+  .sb-head h3{margin:0;font-size:17px;font-weight:800;color:#0f172a;}
+  .sb-head .sub{font-size:12.5px;color:#64748b;margin-top:2px;}
+  .sb-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  .sb-search{position:relative;}
+  .sb-search input{padding:9px 12px 9px 34px;border:1px solid #d1d5db;border-radius:9px;font-size:13.5px;width:220px;background:#fff;}
+  .sb-search input:focus{outline:none;border-color:#4f46e5;box-shadow:0 0 0 3px rgba(79,70,229,.12);}
+  .sb-search .mag{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:13px;color:#94a3b8;}
+  .sb-btn{padding:10px 18px;border:none;border-radius:9px;font-weight:700;font-size:13.5px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:.15s;}
+  .sb-btn-primary{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;box-shadow:0 3px 10px rgba(79,70,229,.3);}
+  .sb-btn-primary:hover{filter:brightness(1.07);}
+  .sb-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(15,23,42,.05);}
+  .sb-table{width:100%;border-collapse:collapse;}
+  .sb-table thead th{background:#f8fafc;color:#475569;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;padding:12px 16px;text-align:left;border-bottom:1px solid #e5e7eb;}
+  .sb-table td{padding:13px 16px;border-bottom:1px solid #f1f5f9;font-size:13.5px;color:#334155;}
+  .sb-table tbody tr{transition:.12s;}
+  .sb-table tbody tr:hover{background:#f8fafc;}
+  .sb-table tbody tr:last-child td{border-bottom:none;}
+  .sb-badge{display:inline-flex;align-items:center;gap:9px;}
+  .sb-ico{width:32px;height:32px;border-radius:9px;color:#fff;font-weight:800;font-size:12.5px;display:inline-flex;align-items:center;justify-content:center;}
+  .sb-name{font-weight:700;color:#0f172a;}
+  .sb-code{display:inline-flex;padding:3px 9px;border-radius:6px;font-size:11px;font-weight:800;background:#f1f5f9;color:#64748b;letter-spacing:.04em;}
+  .sb-actions{display:flex;gap:6px;}
+  .sb-del{padding:6px 12px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid #fecaca;background:#fff;color:#b91c1c;transition:.12s;}
+  .sb-del:hover{background:#fef2f2;}
+  .sb-empty{text-align:center;padding:44px 20px;color:#94a3b8;}
+  .sb-empty .big{font-size:34px;margin-bottom:8px;}
+  /* Modal */
+  .sb-modal{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(2px);display:none;align-items:flex-start;justify-content:center;padding:8vh 16px;z-index:1000;}
+  .sb-modal.open{display:flex;}
+  .sb-modal-card{background:#fff;border-radius:16px;width:100%;max-width:440px;box-shadow:0 24px 60px rgba(15,23,42,.3);overflow:hidden;animation:sb-pop .18s ease-out;}
+  @keyframes sb-pop{from{transform:translateY(14px) scale(.97);opacity:0;}to{transform:none;opacity:1;}}
+  .sb-modal-h{padding:18px 22px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;}
+  .sb-modal-h h4{margin:0;font-size:15.5px;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:9px;}
+  .sb-modal-h .x{background:#f1f5f9;border:none;width:30px;height:30px;border-radius:8px;font-size:14px;cursor:pointer;color:#64748b;}
+  .sb-modal-h .x:hover{background:#e2e8f0;}
+  .sb-modal-b{padding:20px 22px;}
+  .sb-field{margin-bottom:14px;}
+  .sb-field label{display:block;font-size:11.5px;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;}
+  .sb-field input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:14px;}
+  .sb-field input:focus{outline:none;border-color:#4f46e5;box-shadow:0 0 0 3px rgba(79,70,229,.13);}
+  .sb-field .err{color:#dc2626;font-size:12px;margin-top:4px;display:none;}
+  .sb-field.has-error input{border-color:#dc2626;}
+  .sb-field.has-error .err{display:block;}
+  .sb-modal-f{padding:14px 22px 20px;display:flex;gap:10px;justify-content:flex-end;}
+  .sb-cancel{background:#f1f5f9;color:#334155;border:none;}
+  .sb-cancel:hover{background:#e2e8f0;}
+  .sb-save{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border:none;}
+  .sb-save:hover{filter:brightness(1.07);}
+  .sb-save[disabled]{opacity:.6;cursor:wait;}
+  .sb-toast{position:fixed;top:18px;right:18px;background:#0f172a;color:#fff;padding:11px 18px;border-radius:10px;font-size:13.5px;font-weight:600;display:none;z-index:1100;box-shadow:0 8px 24px rgba(15,23,42,.35);}
+  .sb-toast.show{display:block;animation:sb-pop .18s ease-out;}
 </style>
 
-<div class="subject-wrapper">
-
-    <!-- HEADER -->
-    <div class="header">
-        <h2>📚 School Subjects</h2>
-
-        <a href="{% url 'add_subject' %}" class="add-btn">
-            ➕ Add Subject
-        </a>
+<div class="sb-wrap">
+  <div class="sb-head">
+    <div>
+      <h3>📖 School Subjects</h3>
+      <div class="sub">Subjects offered across your classes. Add one without leaving this page.</div>
     </div>
-
-    <!-- TABLE -->
-    <div class="card-box">
-
-        <table>
-
-            <thead>
-                <tr>
-                    <th>#</th>
-                    <th>Subject Name</th>
-                    <th style="width:120px;">Action</th>
-                </tr>
-            </thead>
-
-            <tbody>
-
-                {% for subject in subjects %}
-                <tr id="row-{{ subject.id }}">
-                    <td>{{ forloop.counter }}</td>
-                    <td>{{ subject.name }}</td>
-
-                    <!-- DELETE -->
-                    <td>
-                        <button class="btn delete-btn"
-                                onclick="deleteSubject({{ subject.id }})">
-                            Delete
-                        </button>
-                    </td>
-                </tr>
-
-                {% empty %}
-                <tr>
-                    <td colspan="3" class="empty">
-                        No subjects added yet
-                    </td>
-                </tr>
-                {% endfor %}
-
-            </tbody>
-
-        </table>
-
+    <div class="sb-tools">
+      <div class="sb-search"><span class="mag">🔍</span><input type="text" id="sb-search" placeholder="Search subjects…"></div>
+      <button class="sb-btn sb-btn-primary" id="sb-add-btn" type="button">➕ Add Subject</button>
     </div>
+  </div>
+
+  <div class="sb-card">
+    <table class="sb-table" id="sb-table">
+      <thead><tr><th style="width:60px;">#</th><th>Subject</th><th style="width:110px;">Code</th><th style="width:120px;">Action</th></tr></thead>
+      <tbody>
+        {% for subject in subjects %}
+        <tr id="sb-row-{{ subject.id }}" data-search="{{ subject.name|lower }} {{ subject.code|default:''|lower }}">
+          <td>{{ forloop.counter }}</td>
+          <td>
+            <span class="sb-badge">
+              <span class="sb-ico" style="background:{{ sb_colors|default:'linear-gradient(135deg,#4f46e5,#7c3aed)' }};">{{ subject.name|first|upper }}</span>
+              <span class="sb-name">{{ subject.name }}</span>
+            </span>
+          </td>
+          <td>{% if subject.code %}<span class="sb-code">{{ subject.code }}</span>{% else %}<span style="color:#cbd5e1;">—</span>{% endif %}</td>
+          <td><div class="sb-actions"><button class="sb-del" type="button" onclick="sbDelete({{ subject.id }}, '{{ subject.name|escapejs }}')">🗑 Delete</button></div></td>
+        </tr>
+        {% empty %}
+        <tr id="sb-empty-row"><td colspan="4"><div class="sb-empty"><div class="big">📖</div><b>No subjects yet</b><div style="font-size:13px;margin-top:4px;">Add your first subject to start recording marks.</div></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 
-<!-- DELETE SCRIPT (AJAX) -->
+<!-- MODAL -->
+<div class="sb-modal" id="sb-modal" role="dialog" aria-modal="true">
+  <div class="sb-modal-card">
+    <div class="sb-modal-h">
+      <h4>➕ Add Subject</h4>
+      <button class="x" type="button" onclick="sbClose()">✕</button>
+    </div>
+    <form id="sb-form">
+      <div class="sb-modal-b">
+        <div class="sb-field">
+          <label for="sb-name">Subject name</label>
+          <input type="text" id="sb-name" name="name" required maxlength="100" placeholder="e.g. Mathematics">
+          <div class="err" id="sb-err-name"></div>
+        </div>
+        <div class="sb-field">
+          <label for="sb-code">Code <span style="color:#94a3b8;text-transform:none;font-weight:600;">(optional)</span></label>
+          <input type="text" id="sb-code" name="code" maxlength="20" placeholder="e.g. MAT">
+        </div>
+      </div>
+      <div class="sb-modal-f">
+        <button type="button" class="sb-btn sb-cancel" onclick="sbClose()">Cancel</button>
+        <button type="submit" class="sb-btn sb-save" id="sb-save">💾 Add subject</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="sb-toast" id="sb-toast"></div>
+
 <script>
-function deleteSubject(id) {
+(function () {
+  var modal = document.getElementById('sb-modal');
+  var form = document.getElementById('sb-form');
+  var saveBtn = document.getElementById('sb-save');
 
-    if (!confirm("Are you sure you want to delete this subject?")) {
-        return;
-    }
+  function csrf() {
+    var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function toast(msg) {
+    var t = document.getElementById('sb-toast');
+    t.textContent = msg; t.classList.add('show');
+    setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+  window.sbClose = function () { modal.classList.remove('open'); };
+  modal.addEventListener('click', function (e) { if (e.target === modal) sbClose(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') sbClose(); });
 
-    fetch(`/subjects/delete/${id}/`, {
-        method: "POST",
-        headers: {
-            "X-CSRFToken": getCookie("csrftoken"),
-        }
-    })
-    .then(res => {
-        if (res.ok) {
-            document.getElementById("row-" + id).remove();
-        } else {
-            alert("Failed to delete subject");
-        }
+  document.getElementById('sb-add-btn').addEventListener('click', function () {
+    form.reset();
+    document.querySelectorAll('.sb-field').forEach(function (f) { f.classList.remove('has-error'); });
+    modal.classList.add('open');
+    setTimeout(function () { document.getElementById('sb-name').focus(); }, 60);
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    saveBtn.disabled = true;
+    fetch('/subjects/add/', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
+      body: new FormData(form),
+    }).then(function (r) {
+      return r.json().then(function (data) { return { status: r.status, data: data }; });
+    }).then(function (res) {
+      if (res.data.ok) {
+        sbInsertRow(res.data);
+        toast('Subject added ✓');
+        sbClose();
+      } else {
+        var msg = (res.data.errors && (res.data.errors.name || Object.values(res.data.errors)[0])) || 'Could not save.';
+        var err = document.getElementById('sb-err-name');
+        err.textContent = Array.isArray(msg) ? msg[0] : msg;
+        err.closest('.sb-field').classList.add('has-error');
+      }
+    }).catch(function () { toast('Something went wrong — please try again.'); })
+      .finally(function () { saveBtn.disabled = false; });
+  });
+
+  var PALETTE = ['linear-gradient(135deg,#4f46e5,#7c3aed)','linear-gradient(135deg,#0891b2,#0ea5e9)','linear-gradient(135deg,#059669,#10b981)','linear-gradient(135deg,#d97706,#f59e0b)','linear-gradient(135deg,#dc2626,#f87171)','linear-gradient(135deg,#7c3aed,#c084fc)'];
+  function esc(s) {
+    var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML;
+  }
+  function sbInsertRow(data) {
+    var empty = document.getElementById('sb-empty-row');
+    if (empty) empty.remove();
+    var tbody = document.querySelector('#sb-table tbody');
+    var n = tbody.querySelectorAll('tr').length;
+    var tr = document.createElement('tr');
+    tr.id = 'sb-row-' + data.id;
+    tr.dataset.search = ((data.name || '') + ' ' + (data.code || '')).toLowerCase();
+    tr.innerHTML =
+      '<td>' + (n + 1) + '</td>' +
+      '<td><span class="sb-badge"><span class="sb-ico" style="background:' + PALETTE[n % PALETTE.length] + ';">' + esc((data.name || '?').charAt(0).toUpperCase()) + '</span><span class="sb-name">' + esc(data.name) + '</span></span></td>' +
+      '<td>' + (data.code ? '<span class="sb-code">' + esc(data.code) + '</span>' : '<span style="color:#cbd5e1;">—</span>') + '</td>' +
+      '<td><div class="sb-actions"><button class="sb-del" type="button" onclick="sbDelete(' + data.id + ', \'' + esc(data.name).replace(/'/g, "\\'") + '\')">🗑 Delete</button></div></td>';
+    tbody.appendChild(tr);
+  }
+  window.sbDelete = function (id, name) {
+    if (!confirm('Delete subject "' + name + '"? Existing results for it are kept, but it will no longer be offered.')) return;
+    fetch('/subjects/delete/' + id + '/', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrf() },
+    }).then(function (r) {
+      if (r.ok) {
+        var row = document.getElementById('sb-row-' + id);
+        if (row) row.remove();
+        toast('Subject deleted');
+      } else { toast('Failed to delete subject'); }
     });
-}
+  };
 
-// CSRF helper
-function getCookie(name) {
-    let cookieValue = null;
-    const cookies = document.cookie.split(';');
-
-    for (let i = 0; i < cookies.length; i++) {
-        let c = cookies[i].trim();
-        if (c.startsWith(name + '=')) {
-            cookieValue = decodeURIComponent(c.substring(name.length + 1));
-            break;
-        }
-    }
-    return cookieValue;
-}
+  // Live search
+  document.getElementById('sb-search').addEventListener('input', function () {
+    var q = this.value.trim().toLowerCase();
+    var visible = 0;
+    document.querySelectorAll('#sb-table tbody tr[data-id]').forEach(function (tr) {
+      var hit = !q || (tr.dataset.search || '').indexOf(q) !== -1;
+      tr.style.display = hit ? '' : 'none';
+      if (hit) visible++;
+    });
+    var empty = document.getElementById('sb-empty-row');
+    if (empty) empty.style.display = visible ? 'none' : '';
+  });
+})();
 </script>
