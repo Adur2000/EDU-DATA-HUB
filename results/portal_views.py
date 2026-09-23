@@ -17,6 +17,7 @@ from .models import Student
 from .portal import parent_dashboard_data, portal_nav, student_dashboard_data, teacher_dashboard_data
 
 
+# Note: _home_for_role is defined once above — do not duplicate.
 def _home_for_role(user):
     role = getattr(user, "role", "")
     if user.is_superuser:
@@ -121,13 +122,3 @@ def portal_login(request):
     return render(request, "results/portal/login.html")
 
 
-def _home_for_role(user):
-    role = getattr(user, "role", "")
-    if user.is_superuser:
-        return "ceo_dashboard"
-    return {
-        "teacher": "teacher_dashboard",
-        "admin": "school_admin_dashboard",
-        "student": "student_dashboard",
-        "parent": "parent_dashboard",
-    }.get(role, "dashboard")
