@@ -12,6 +12,7 @@ from .help_reachout import save_help_reachout
 from .decorators import control_tower_required
 from .finance_hub import finance as finance_hub
 from . import portal_views
+from . import password_reset_views
 from . import portal_modules
 from . import views_people
 
@@ -458,11 +459,11 @@ urlpatterns = [
     path("grading/system/<int:system_pk>/rules/<int:rule_pk>/edit/",   grading_views.grading_rule_edit,   name="grading_rule_edit"),
     path("grading/system/<int:system_pk>/rules/<int:rule_pk>/delete/", grading_views.grading_rule_delete, name="grading_rule_delete"),
 
-    # PASSWORD RESET
-    path("password-reset/", auth_views.PasswordResetView.as_view(), name="password_reset"),
-    path("password-reset/done/", auth_views.PasswordResetDoneView.as_view(), name="password_reset_done"),
-    path("reset/<uidb64>/<token>/", auth_views.PasswordResetConfirmView.as_view(), name="password_reset_confirm"),
-    path("reset/done/", auth_views.PasswordResetCompleteView.as_view(), name="password_reset_complete"),]+ static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    # PASSWORD RESET (portal self-service: students, parents, staff)
+    path("portal/forgot-password/", password_reset_views.PortalPasswordResetView.as_view(), name="password_reset"),
+    path("portal/forgot-password/sent/", password_reset_views.PortalPasswordResetDoneView.as_view(), name="password_reset_done"),
+    path("portal/reset-password/<uidb64>/<token>/", password_reset_views.PortalPasswordResetConfirmView.as_view(), name="password_reset_confirm"),
+    path("portal/reset-password/done/", password_reset_views.PortalPasswordResetCompleteView.as_view(), name="password_reset_complete"),]+ static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 
 

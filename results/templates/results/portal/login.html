@@ -21,6 +21,10 @@
             </div>
             <button class="btn btn-primary" type="submit" style="width:100%;">Sign in</button>
         </form>
+        <div style="text-align:center;margin-top:10px;">
+            <a href="{% url 'password_reset' %}" class="small"
+               style="color:var(--primary,#2575fc);font-weight:600;text-decoration:none;">Forgot password?</a>
+        </div>
         <div class="small muted" style="margin-top:14px;line-height:1.7;">
             <b>How to sign in</b><br>
             🎓 <b>Students</b> — <code>SchoolCode:StudentID</code>, password = your Student ID<br>

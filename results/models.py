@@ -3783,3 +3783,46 @@ class ModuleAccessLog(models.Model):
 
     def __str__(self):
         return f"{self.module_clicked} locked={self.was_locked}"
+
+
+class BackupLog(models.Model):
+    """Audit trail for automated database backups (local filesystem)."""
+
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    filename = models.CharField(max_length=255)
+    size_bytes = models.PositiveBigIntegerField(default=0)
+    status = models.CharField(
+        max_length=10, choices=[("success", "Success"), ("failed", "Failed")]
+    )
+    error_message = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.filename} · {self.status}"
+
+
+class PasswordResetLog(models.Model):
+    """Every portal password-reset request, for audit and rate auditing."""
+
+    requested_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    identifier = models.CharField(
+        max_length=255, blank=True,
+        help_text="Email or username as typed (never the password).",
+    )
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="password_reset_logs",
+    )
+    matched = models.BooleanField(
+        default=False, help_text="Whether the identifier matched an account."
+    )
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-requested_at"]
+
+    def __str__(self):
+        return f"{self.identifier} matched={self.matched}"
