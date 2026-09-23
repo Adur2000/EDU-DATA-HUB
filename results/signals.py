@@ -35,6 +35,8 @@ def setup_school_admin_group():
 
 @receiver(post_save, sender=Student)
 def log_student_change(sender, instance, created, **kwargs):
+    if kwargs.get("raw"):
+        return  # raw load (fixtures/loaddata): no side effects
     action = "added" if created else "updated"
 
     actor = getattr(instance, "modified_by", None)
@@ -66,6 +68,8 @@ def log_student_delete(sender, instance, **kwargs):
 
 @receiver(post_save, sender=School)
 def create_school_subscription(sender, instance, created, **kwargs):
+    if kwargs.get("raw"):
+        return  # raw load (fixtures/loaddata): no side effects
     if created:
         # default = 1 month FREE TRIAL
         SchoolSubscription.objects.create(
@@ -82,17 +86,23 @@ User = get_user_model()
 
 @receiver(post_save, sender=User)
 def create_user_profile(sender, instance, created, **kwargs):
+    if kwargs.get("raw"):
+        return  # raw load (fixtures/loaddata): no side effects
     if created:
         UserProfile.objects.create(user=instance, role="student")  # default role
 
 @receiver(post_save, sender=User)
 def save_user_profile(sender, instance, **kwargs):
+    if kwargs.get("raw"):
+        return  # raw load (fixtures/loaddata): no side effects
     if hasattr(instance, "userprofile"):
         instance.userprofile.save()
 
 
 @receiver(post_save, sender=Attendance)
 def notify_admins_on_change(sender, instance, created, **kwargs):
+    if kwargs.get("raw"):
+        return  # raw load (fixtures/loaddata): no side effects
     Notification.objects.create(
         school=instance.student.school,
         actor=instance.updated_by,  # teacher/admin who made the change
@@ -106,6 +116,8 @@ from .models import Result, ResultApproval
 
 @receiver(post_save, sender=Result)
 def create_result_approval(sender, instance, created, **kwargs):
+    if kwargs.get("raw"):
+        return  # raw load (fixtures/loaddata): no side effects
 
     if created:
 
@@ -138,6 +150,8 @@ from .models import SchoolAdmin
 
 @receiver(post_save, sender=User)
 def create_school_admin(sender, instance, created, **kwargs):
+    if kwargs.get("raw"):
+        return  # raw load (fixtures/loaddata): no side effects
 
     if created and instance.role == "admin":
 

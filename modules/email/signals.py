@@ -16,6 +16,8 @@ logger = logging.getLogger(__name__)
 
 @receiver(post_save, sender=Fee)
 def queue_payment_email(sender, instance, created, **kwargs):
+    if kwargs.get("raw"):
+        return  # raw load (fixtures/loaddata): no side effects
     if not created:
         return
     try:

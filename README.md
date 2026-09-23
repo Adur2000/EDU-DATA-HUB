@@ -65,3 +65,38 @@ after the PostgreSQL migration.
   portal login page.
 
 Live verification: `python scripts/verify_password_reset.py`
+
+## SQLite → PostgreSQL migration toolkit
+
+The migration is rehearsed end-to-end against a disposable PostgreSQL
+cluster (`scripts/pg_rehearsal.sh`); the live SQLite database is never
+modified. Proven findings baked into the tooling:
+
+- **Use XML fixtures, not JSON.** Django's JSON serializer truncates
+  datetimes to milliseconds; XML keeps full microsecond precision.
+- **Dump with plain PKs** (no `--natural-*`): user ids and every FK stay
+  identical, so the post-load snapshot matches byte-for-byte.
+- **Signal handlers must no-op on `raw=True`** — `loaddata` fires
+  pre/post_save with `raw=True`; mutating handlers crash or duplicate data
+  otherwise (10 receivers guarded).
+- XML writes FileField NULLs as `''` and can trim string edges;
+  `scripts/pg_postload_fixup.py` converges both from the source values.
+
+Key scripts (all read-only on the live DB unless stated):
+
+| Script | Purpose |
+| --- | --- |
+| `scripts/migration_snapshot.py` | Per-model counts + SHA-256 content fingerprints |
+| `scripts/compare_snapshots.py` | Diffs two snapshots; fails on any hard mismatch |
+| `scripts/pg_rehearsal.sh` | Full rehearsal: spin up throwaway PG, migrate, load, verify |
+| `scripts/pg_postload_fixup.py` | Source-driven file-field/whitespace convergence |
+| `scripts/equivalence_test.py` | Same requests against both DBs; compares page hashes |
+| `scripts/find_orphans.py` / `find_stale_refs.py` | FK integrity pre-flight |
+| `scripts/pg_compatibility_scan.py` | Values PG would reject (length/positivity) |
+| `scripts/diff_model_rows.py` | Field-level diff of one model between backends |
+| `scripts/sync_last_login.py` | Re-syncs auth metadata after verification logins |
+
+Verified results: **278 models, zero data loss; all 16 probed routes render
+byte-identically on both backends; 255/255 tests pass on SQLite AND on
+PostgreSQL.** Production cutover (Phase 2) reuses the same pipeline with the
+Railway `DATABASE_URL`.

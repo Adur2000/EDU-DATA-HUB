@@ -1158,6 +1158,8 @@ class TeacherPermission(models.Model):
 
 @receiver(post_save, sender=Teacher)
 def create_teacher_permission(sender, instance, created, **kwargs):
+    if kwargs.get("raw"):
+        return  # raw load (fixtures/loaddata): no side effects
     if created:
         TeacherPermission.objects.get_or_create(teacher=instance)
 
@@ -3428,6 +3430,8 @@ def sync_teachers_to_staff(school):
 
 @receiver(post_save, sender=Teacher)
 def sync_teacher_to_staff_record(sender, instance, created, **kwargs):
+    if kwargs.get("raw"):
+        return  # raw load (fixtures/loaddata): no side effects
     """New/updated teachers appear in the staff registry automatically."""
     if not instance.school_id:
         return
@@ -3560,6 +3564,8 @@ class StaffPermission(models.Model):
 
 @receiver(post_save, sender=StaffRecord)
 def create_staff_permission(sender, instance, created, **kwargs):
+    if kwargs.get("raw"):
+        return  # raw load (fixtures/loaddata): no side effects
     StaffPermission.objects.get_or_create(staff=instance)
 
 

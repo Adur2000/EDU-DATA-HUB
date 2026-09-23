@@ -22,6 +22,9 @@ db.sqlite3.*
 backups/
 _trash/
 
+# Migration data fixtures (contain full school data — never commit)
+snapshots/
+
 # Debug / scratch files
 scripts/_debug*.py
 

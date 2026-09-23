@@ -22,6 +22,8 @@ def enforce_plan_limit(sender, instance, **kwargs):
     Updates to existing rows are always allowed (e.g. editing a name must
     never fail because the school is at capacity).
     """
+    if kwargs.get("raw"):
+        return  # raw load (fixtures/loaddata): never enforce limits
     if instance.pk and sender.objects.filter(pk=instance.pk).exists():
         return  # update, not a new admission
     school = getattr(instance, "school", None)

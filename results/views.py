@@ -2970,7 +2970,10 @@ def dashboard(request):
         # =========================================================
         # SUBJECT ANALYTICS
         # =========================================================
-        subject_qs = results.values("subject__name").annotate(avg=Avg("marks"))
+        subject_qs = (
+            results.values("subject__name").annotate(avg=Avg("marks"))
+            .order_by("subject__name")  # deterministic: backend-independent order
+        )
 
         subject_labels = [i["subject__name"] or "Unknown" for i in subject_qs]
         subject_scores = [float(i["avg"] or 0) for i in subject_qs]
@@ -2978,7 +2981,10 @@ def dashboard(request):
         # =========================================================
         # EXAM ANALYTICS
         # =========================================================
-        exam_qs = results.values("exam__name").annotate(avg=Avg("marks"))
+        exam_qs = (
+            results.values("exam__name").annotate(avg=Avg("marks"))
+            .order_by("exam__name")  # deterministic: backend-independent order
+        )
 
         exam_labels = [i["exam__name"] or "Unknown" for i in exam_qs]
         exam_scores = [float(i["avg"] or 0) for i in exam_qs]
@@ -3203,8 +3209,14 @@ def dashboard(request):
         exams = Exam.objects.filter(school=school)
         results = Result.objects.filter(student__school=school)
 
-        subject_qs = results.values("subject__name").annotate(avg=Avg("marks"))
-        exam_qs = results.values("exam__name").annotate(avg=Avg("marks"))
+        subject_qs = (
+            results.values("subject__name").annotate(avg=Avg("marks"))
+            .order_by("subject__name")  # deterministic: backend-independent order
+        )
+        exam_qs = (
+            results.values("exam__name").annotate(avg=Avg("marks"))
+            .order_by("exam__name")  # deterministic: backend-independent order
+        )
         overall_avg = results.aggregate(avg=Avg("marks"))["avg"] or 0
 
         today = date.today()

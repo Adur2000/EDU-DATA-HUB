@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 
 @receiver(post_save, sender=BehaviorRecord)
 def behavior_record_post_save(sender, instance, created, **kwargs):
+    if kwargs.get("raw"):
+        return  # raw load (fixtures/loaddata): no side effects
     if not created:
         return
     try:
