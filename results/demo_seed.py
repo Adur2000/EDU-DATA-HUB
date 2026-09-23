@@ -180,12 +180,15 @@ def ensure_demo_data():
                         submitted_by=user, school=school, is_submitted=True,
                     )
 
-    # ----- attendance (today, auto date) -----------------------------------
+    # ----- attendance (recent week, explicit dates) -------------------------
     if not Attendance.objects.filter(student__school=school).exists():
-        for student in students[:12]:
-            Attendance.objects.create(
-                student=student, status="Present", updated_by=user,
-            )
+        for offset in range(5):
+            day = timezone.localdate() - timedelta(days=offset)
+            for student in students[:12]:
+                Attendance.objects.create(
+                    student=student, date=day,
+                    status="Present", updated_by=user,
+                )
 
     # ----- invoices + fee payments (accounting / tuition) ------------------
     if not Invoice.objects.filter(school=school).exists():

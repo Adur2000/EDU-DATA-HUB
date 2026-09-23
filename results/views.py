@@ -4119,11 +4119,17 @@ grant themselves curriculum access from a crafted POST.
             ids = set()
             for key in request.POST:
                 for prefix, _field in _PERM_FIELDS:
-                    if key.startswith(f"{prefix}_{kind}_"):
-                        tail = key[len(prefix) + len(kind) + 2:]
-                        if tail.isdigit():
-                            ids.add(int(tail))
-                        break
+                    us = f"{prefix}_{kind}_"
+                    lg = f"{prefix}_{kind}"
+                    if key.startswith(us):
+                        tail = key[len(us):]
+                    elif key.startswith(lg):
+                        tail = key[len(lg):]
+                    else:
+                        continue
+                    if tail.isdigit():
+                        ids.add(int(tail))
+                    break
             return ids
 
         teacher_ids = _posted_ids("t")

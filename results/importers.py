@@ -464,11 +464,10 @@ def _import_attendance(school, user, rows, header_map):
             continue
         rec = Attendance.objects.filter(student=student, date=att_date).first()
         if rec is None:
-            # Attendance.date is auto_now_add, so create then force the
-            # imported date through a queryset update (bypasses pre_save).
+            # Attendance.date is a required explicit field (admins can
+            # back-date a register), so create with the imported date.
             rec = Attendance.objects.create(
-                student=student, status=status, updated_by=user)
-            Attendance.objects.filter(pk=rec.pk).update(date=att_date)
+                student=student, date=att_date, status=status, updated_by=user)
         else:
             if rec.status != status:
                 rec.status = status

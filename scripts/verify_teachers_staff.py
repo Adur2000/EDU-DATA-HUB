@@ -125,5 +125,44 @@ if other_school is not None:
 else:
     print("skip tenant guard check (only one school)")
 
+# 6. Teacher detail page — the flow that previously raised
+# FieldError: Cannot resolve keyword 'uploaded_by' into field.
+from results.models import LearningMaterial, Result  # noqa: E402
+
+detail_url = reverse("teacher_detail", args=[teacher.pk])
+r = c.get(detail_url)
+check("GET teacher_detail renders 200 (was FieldError: 'uploaded_by')", r.status_code == 200)
+
+# A teacher with NO email must also render (guard branch, empty querysets).
+no_email_teacher = Teacher.objects.filter(school=school, email="").first()
+if no_email_teacher is not None:
+    r = c.get(reverse("teacher_detail", args=[no_email_teacher.pk]))
+    check("GET teacher_detail without email renders 200", r.status_code == 200)
+else:
+    print("skip no-email teacher_detail check (no blank-email teacher)")
+
+# If seed data links results to the teacher's email via submitted_by,
+# the counts must reflect it (uploader field is submitted_by, not uploaded_by).
+matching_results = Result.objects.filter(
+    school=teacher.school, submitted_by__email=teacher.email or "__none__"
+).count()
+matching_materials = LearningMaterial.objects.filter(
+    school=teacher.school, uploaded_by__email=teacher.email or "__none__"
+).count()
+if matching_results or matching_materials:
+    ctx = r.context
+    check("teacher_detail counts match submitted_by/uploaded_by rows",
+          ctx is not None and ctx["total_results"] == matching_results
+          and ctx["total_materials"] == matching_materials)
+else:
+    print("skip linked-rows count check (no matching result/material rows)")
+
+# Cross-school teacher detail must 404 like edit does.
+if other_school is not None:
+    other_teacher = Teacher.objects.filter(school=other_school).order_by("pk").first()
+    if other_teacher is not None:
+        r = c.get(reverse("teacher_detail", args=[other_teacher.pk]))
+        check("cross-school teacher_detail is blocked (404)", r.status_code == 404)
+
 print("\nRESULT:", "ALL OK" if not failures else f"{len(failures)} FAILURES")
 sys.exit(1 if failures else 0)

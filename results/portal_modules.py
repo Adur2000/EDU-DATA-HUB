@@ -230,8 +230,16 @@ def teacher_marks_entry(request):
     school = _school_of(user)
     class_ids, subjects = _teacher_assignments(teacher)
 
-    classes = SchoolClass.objects.filter(school=school, id__in=class_ids)
+    classes = SchoolClass.objects.filter(school=school, id__in=class_ids).select_related("stream")
     exams = Exam.objects.filter(school=school).order_by("-year", "-id")[:30]
+
+    # Optional stream filter — narrows the teacher's assigned class list.
+    streams = Stream.objects.filter(
+        school=school, schoolclass__id__in=class_ids
+    ).distinct().order_by("name")
+    sel_stream = request.GET.get("stream") or request.POST.get("stream") or ""
+    if sel_stream:
+        classes = classes.filter(stream_id=sel_stream)
 
     klass = exams_sel = None
     sel_class = request.GET.get("class") or request.POST.get("class")
@@ -240,6 +248,7 @@ def teacher_marks_entry(request):
 
     ctx = {
         "classes": classes, "exams": exams, "subjects": subjects,
+        "streams": streams, "sel_stream": sel_stream,
         "page_title": "Marks Entry",
         "page_subtitle": "Enter • Validate • Submit for approval",
     }
@@ -657,12 +666,20 @@ def admin_marks_entry(request):
     if tab not in ("entry", "queue"):
         tab = "entry"
 
-    classes = SchoolClass.objects.filter(school=school)
+    classes = SchoolClass.objects.filter(school=school).select_related("stream")
     exams = Exam.objects.filter(school=school).order_by("-year", "-id")[:30]
     subjects = Subject.objects.filter(school=school)
 
+    # Optional stream filter — narrows the class list, same pattern as
+    # Upload Marks / Publish Results.
+    streams = Stream.objects.filter(school=school).order_by("name")
+    sel_stream = request.GET.get("stream") or request.POST.get("stream") or ""
+    if sel_stream:
+        classes = classes.filter(stream_id=sel_stream)
+
     ctx = {
         "tab": tab, "classes": classes, "exams": exams, "subjects": subjects,
+        "streams": streams, "sel_stream": sel_stream,
         "page_title": "Marks Entry (Admin)",
         "page_subtitle": "Any class • Approve • Return",
     }
@@ -720,7 +737,8 @@ def admin_marks_entry(request):
                     batch.approved_by = user
                 batch.save()
             messages.success(request, "Marks saved.")
-            return redirect(f"{request.path}?tab=entry&class={klass.id}&exam={exam.id}&subject={subject.id}")
+            stream_q = f"&stream={sel_stream}" if sel_stream else ""
+            return redirect(f"{request.path}?tab=entry&class={klass.id}&exam={exam.id}&subject={subject.id}{stream_q}")
         else:
             ctx.update({
                 "klass": klass, "exam": exam, "subject": subject,

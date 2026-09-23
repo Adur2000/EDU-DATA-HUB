@@ -87,17 +87,43 @@
 
   {% else %}
     <div class="pm-card">
-      <h3>Step 1 — Select class, exam & subject</h3>
+      <h3>Step 1 — Select class, exam &amp; subject</h3>
       <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
         <input type="hidden" name="tab" value="entry">
-        <label>Class<br><select name="class" required><option value="">—</option>
-          {% for c in classes %}<option value="{{ c.id }}" {% if sel_class == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+        <label>Stream <span style="color:#94a3b8;font-weight:600;">(optional)</span><br><select name="stream" id="streamSel"><option value="">— All streams —</option>
+          {% for st in streams %}<option value="{{ st.id }}" {% if sel_stream == st.id|stringformat:"s" %}selected{% endif %}>{{ st.name }}</option>{% endfor %}</select></label>
+        <label>Class<br><select name="class" id="classSel" required><option value="">—</option>
+          {% for c in classes %}<option value="{{ c.id }}" data-stream-id="{{ c.stream_id|default:'' }}" {% if klass and klass.id == c.id %}selected{% endif %}>{{ c.name }}{% if c.stream %} · {{ c.stream.name }}{% endif %}</option>{% endfor %}</select></label>
         <label>Exam<br><select name="exam" required><option value="">—</option>
           {% for e in exams %}<option value="{{ e.id }}">{{ e.name }} ({{ e.year }})</option>{% endfor %}</select></label>
         <label>Subject<br><select name="subject" required><option value="">—</option>
           {% for s in subjects %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
         <button class="btn btn-p">Load Students</button>
       </form>
+      <script>
+        /* Stream <-> Class linking (same UX as Upload Marks): picking a
+           stream narrows the class list; picking a class auto-selects its
+           stream. */
+        (function(){
+          var s = document.getElementById('streamSel');
+          var c = document.getElementById('classSel');
+          if (!s || !c) return;
+          var opts = Array.prototype.slice.call(c.options);
+          function filterClasses(sid, reset){
+            if (reset) c.value = '';
+            opts.forEach(function(opt, i){
+              if (i === 0) return; // keep the empty option
+              opt.hidden = !!sid && opt.dataset.streamId !== sid;
+            });
+          }
+          s.addEventListener('change', function(){ filterClasses(s.value, true); });
+          c.addEventListener('change', function(){
+            var opt = c.options[c.selectedIndex];
+            if (opt && opt.dataset.streamId) s.value = opt.dataset.streamId;
+          });
+          if (s.value) filterClasses(s.value, false); // preserve on back-nav
+        })();
+      </script>
     </div>
 
     {% if students %}

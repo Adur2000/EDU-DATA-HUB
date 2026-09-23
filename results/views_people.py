@@ -71,9 +71,22 @@ def teacher_detail(request, teacher_id):
         teacher = get_object_or_404(Teacher, pk=teacher_id, school=school)
 
     # Same data set the legacy view exposed so teacher_detail.html renders
-    # with an unchanged context contract.
-    results = Result.objects.filter(uploaded_by__email=teacher.email)
-    materials = LearningMaterial.objects.filter(uploaded_by__email=teacher.email)
+    # with an unchanged context contract. Result's uploader field is
+    # ``submitted_by`` (LearningMaterial's is ``uploaded_by``); both match
+    # through the teacher's account email and are scoped to the teacher's
+    # school so a school admin only ever sees their own tenant's rows.
+    results = Result.objects.none()
+    materials = LearningMaterial.objects.none()
+    if teacher.email:
+        results = (
+            Result.objects.filter(
+                school=teacher.school, submitted_by__email=teacher.email
+            )
+            .select_related("student", "subject", "exam")
+        )
+        materials = LearningMaterial.objects.filter(
+            school=teacher.school, uploaded_by__email=teacher.email
+        )
 
     context = {
         "teacher": teacher,
