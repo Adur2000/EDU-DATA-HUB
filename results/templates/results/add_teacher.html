@@ -1,12 +1,87 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="container mt-4">
-  <h2 class="text-success">➕ Add Teacher</h2>
-  <form method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit" class="btn btn-primary">Save Teacher</button>
-    <a href="{% url 'teacher_list' %}" class="btn btn-secondary">Cancel</a>
-  </form>
+<style>
+    body { background: #f0f2f5; }
+    .at-wrap { max-width: 760px; margin: 26px auto; padding: 0 16px 40px; }
+    .at-card {
+        background: #fff; border: 1px solid #eef1f5; border-top: 4px solid #16a34a;
+        border-radius: 14px; padding: 26px;
+        box-shadow: 0 8px 28px rgba(15, 23, 42, .07);
+    }
+    .at-card h2 { margin: 0 0 4px; font-size: 17pt; color: #1e293b; display: flex; align-items: center; gap: 10px; }
+    .at-sub { color: #64748b; font-size: 10pt; margin-bottom: 18px; }
+    .at-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .at-row { margin-bottom: 2px; }
+    .at-row.full { grid-column: 1 / -1; }
+    .at-row label {
+        display: block; font-size: 9.5pt; text-transform: uppercase;
+        letter-spacing: .05em; color: #64748b; font-weight: 700; margin-bottom: 6px;
+    }
+    .at-row input, .at-row select {
+        width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 9px;
+        font-size: 11pt; box-sizing: border-box; background: #fff;
+    }
+    .at-row input:focus, .at-row select:focus { outline: 2px solid #93c5fd; border-color: #2563eb; }
+    .at-hint { font-size: 9pt; color: #94a3b8; margin-top: 5px; }
+    .at-err {
+        background: #fee2e2; border: 1px solid #fecaca; color: #991b1b;
+        padding: 10px 14px; border-radius: 9px; font-size: 10pt; margin-bottom: 14px;
+    }
+    .at-actions { display: flex; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
+    .at-save {
+        background: #16a34a; color: #fff; border: none; padding: 11px 24px;
+        border-radius: 9px; font-weight: 700; font-size: 11pt; cursor: pointer;
+    }
+    .at-save:hover { background: #15803d; }
+    .at-cancel {
+        background: #fff; color: #475569; border: 1px solid #cbd5e1; padding: 11px 20px;
+        border-radius: 9px; font-weight: 700; font-size: 11pt; text-decoration: none;
+    }
+    .at-cancel:hover { background: #f1f5f9; }
+    .at-school { border: 1px dashed #93c5fd; background: #f0f7ff; border-radius: 10px; padding: 12px; }
+    @media (max-width: 640px) { .at-grid { grid-template-columns: 1fr; } }
+</style>
+
+<div class="at-wrap">
+    <div class="at-card">
+        <h2>➕ Add Teacher</h2>
+        <div class="at-sub">
+            Create the teacher record and their portal login.
+            The school is assigned automatically for your account.
+        </div>
+
+        {% if form.non_field_errors %}
+        <div class="at-err">{{ form.non_field_errors|first }}</div>
+        {% endif %}
+
+        <form method="post">
+            {% csrf_token %}
+            <div class="at-grid">
+                {% for field in form %}
+                    {% if field.name == "school" %}
+                        {% if is_ceo %}
+                        <div class="at-row full at-school">
+                            <label>{{ field.label }}</label>
+                            {{ field }}
+                            <div class="at-hint">Control Tower only — pick the school this teacher belongs to.</div>
+                            {% if field.errors %}<div class="at-err">{{ field.errors|first }}</div>{% endif %}
+                        </div>
+                        {% endif %}
+                    {% else %}
+                    <div class="at-row {% if field.name == 'subjects' or field.name == 'password' or field.errors %}full{% endif %}">
+                        <label>{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+                        {{ field }}
+                        {% if field.help_text %}<div class="at-hint">{{ field.help_text }}</div>{% endif %}
+                        {% if field.errors %}<div class="at-err">{{ field.errors|first }}</div>{% endif %}
+                    </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+            <div class="at-actions">
+                <button type="submit" class="at-save">💾 Save Teacher</button>
+                <a href="/teachers-and-staff/?tab=teachers" class="at-cancel">← Cancel</a>
+            </div>
+        </form>
+    </div>
 </div>
 {% endblock %}

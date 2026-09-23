@@ -1,0 +1,7 @@
+{# Reusable empty state for analytics sections. #}
+{# usage: {% include "results/partials/empty_state.html" with title="..." subtitle="..." %} #}
+<div class="ana-empty">
+    <div class="ic">{{ icon|default:"📭" }}</div>
+    <p>{{ title|default:"No data for this period" }}</p>
+    <small>{{ subtitle|default:"Nothing to show here yet." }}</small>
+</div>

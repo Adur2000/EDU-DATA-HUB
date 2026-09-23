@@ -10,7 +10,7 @@
 }
 
 .header {
-    background: linear-gradient(135deg, #ff416c, #ff4b2b);
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
     color: white;
     padding: 20px;
     border-radius: 12px;
@@ -33,7 +33,7 @@
 }
 
 .kpi-card h3 {
-    color: #ff4b2b;
+    color: #1e3c72;
     margin: 0;
 }
 
@@ -51,7 +51,7 @@
 }
 
 .table thead {
-    background: #ff4b2b;
+    background: #1e3c72;
     color: white;
 }
 
@@ -74,17 +74,28 @@
     opacity: 0.85;
 }
 
+.back-btn.edit-btn {
+    background: #f59e0b;
+    color: #111;
+    margin-left: 8px;
+}
+
+.back-btn.edit-btn:hover {
+    opacity: .9;
+}
+
 </style>
 
 <div class="container">
 
     <!-- BACK -->
-    <a href="{% url 'school_dashboard' school.id %}" class="back-btn">⬅ Back</a>
+    <a href="/teachers-and-staff/?tab=teachers" class="back-btn">⬅ Back to Teachers &amp; Staff</a>
+    <a href="{% url 'edit_teacher' teacher.pk %}" class="back-btn edit-btn">✏ Edit</a>
 
     <!-- HEADER -->
     <div class="header">
         <h2>👨‍🏫 {{ teacher.full_name }}</h2>
-        <p>{{ school.name }} • Teacher Performance View</p>
+        <p>{{ school.name }} • {{ teacher.email|default:"Teacher profile" }}</p>
     </div>
 
     <!-- KPI -->

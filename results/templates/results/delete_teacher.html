@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+    body { background: #f0f2f5; }
+    .dt-wrap { max-width: 620px; margin: 40px auto; padding: 0 16px; }
+    .dt-card {
+        background: #fff;
+        border: 1px solid #eef1f5;
+        border-top: 4px solid #dc2626;
+        border-radius: 14px;
+        padding: 28px;
+        box-shadow: 0 8px 28px rgba(15, 23, 42, .08);
+        text-align: center;
+    }
+    .dt-icon {
+        width: 64px; height: 64px; margin: 0 auto 14px;
+        border-radius: 50%; background: #fee2e2; color: #dc2626;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 28px;
+    }
+    .dt-card h2 { margin: 0 0 6px; font-size: 18pt; color: #1e293b; }
+    .dt-card .who {
+        display: inline-block; margin: 10px 0 4px; padding: 6px 14px;
+        background: #f1f5f9; border-radius: 999px;
+        font-weight: 700; color: #1e3c72; font-size: 11pt;
+    }
+    .dt-card .sub { color: #64748b; font-size: 10.5pt; line-height: 1.55; margin: 8px auto 20px; max-width: 460px; }
+    .dt-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .dt-btn {
+        padding: 11px 22px; border-radius: 9px; font-size: 10.5pt;
+        font-weight: 700; text-decoration: none; border: none; cursor: pointer;
+    }
+    .dt-danger { background: #dc2626; color: #fff; }
+    .dt-danger:hover { background: #b91c1c; }
+    .dt-ghost { background: #fff; color: #475569; border: 1px solid #cbd5e1; }
+    .dt-ghost:hover { background: #f1f5f9; }
+    .dt-note { margin-top: 16px; font-size: 9pt; color: #94a3b8; }
+</style>
+
+<div class="dt-wrap">
+    <div class="dt-card">
+        <div class="dt-icon">🗑️</div>
+        <h2>Delete Teacher</h2>
+        <span class="who">👤 {{ teacher.full_name }}{% if teacher.email %} · {{ teacher.email }}{% endif %}</span>
+        <p class="sub">
+            This permanently removes the teacher record, their class &amp; subject
+            assignments and their portal login from the system.
+            <strong>This action cannot be undone.</strong>
+        </p>
+        <form method="post">
+            {% csrf_token %}
+            <div class="dt-actions">
+                <a href="/teachers-and-staff/?tab=teachers" class="dt-btn dt-ghost">← Cancel</a>
+                <button type="submit" class="dt-btn dt-danger">Yes, Delete Teacher</button>
+            </div>
+        </form>
+        <div class="dt-note">You will be returned to the Teachers &amp; Staff directory.</div>
+    </div>
+</div>
+
+{% endblock %}

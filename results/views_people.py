@@ -1,0 +1,87 @@
+"""Fixed, tenant-safe views for teacher profiles and permissions.
+
+``results/views.py`` is a large legacy module (12k+ lines).  Two views in it
+needed corrections that were easier to house in a dedicated file:
+
+* ``update_teacher_permissions`` – crashed on every save because it read
+  ``teacher.name`` (the model field is ``full_name``) and blew up when a
+  teacher has no linked portal user.
+* ``teacher_detail`` – fetched with a bare ``.get()`` (500 on bad ids) and
+  had no school scoping, so one tenant could open another tenant's teacher
+  by guessing an id.
+
+Both are wired to the **same URL names** in ``results/urls.py``
+(``teacher_detail``, ``update_teacher_permissions``), so every existing
+template link and ``{% url %}`` reference keeps working unchanged.
+"""
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404, redirect, render
+
+from .models import LearningMaterial, Result, Teacher
+from .views import get_school
+
+
+@login_required
+def update_teacher_permissions(request, teacher_id):
+    """Toggle staff access for a teacher's linked portal account."""
+    school = get_school(request.user)
+    if school is None:
+        messages.error(request, "No school is linked to your account.")
+        return redirect("/teachers-and-staff/")
+
+    teacher = get_object_or_404(Teacher, pk=teacher_id, school=school)
+
+    if request.method == "POST":
+        if teacher.user is None:
+            messages.error(
+                request,
+                f"{teacher.full_name or 'This teacher'} has no portal login yet — "
+                "permissions cannot be changed.",
+            )
+        else:
+            teacher.user.is_staff = request.POST.get("is_staff") == "on"
+            teacher.user.save()
+            messages.success(
+                request,
+                f"Permissions updated for "
+                f"{teacher.full_name or teacher.user.username}.",
+            )
+        return redirect("/teachers-and-staff/?tab=teachers")
+
+    return render(request, "results/update_teacher_permissions.html", {
+        "teacher": teacher,
+    })
+
+
+@login_required
+def teacher_detail(request, teacher_id):
+    """Read-only teacher profile for school admins (tenant-scoped)."""
+    user = request.user
+    is_ceo = str(getattr(user, "role", "")).lower() == "ceo" or user.is_superuser
+
+    if is_ceo:
+        teacher = get_object_or_404(Teacher, pk=teacher_id)
+    else:
+        school = get_school(user)
+        if school is None:
+            messages.error(request, "No school is linked to your account.")
+            return redirect("/teachers-and-staff/")
+        teacher = get_object_or_404(Teacher, pk=teacher_id, school=school)
+
+    # Same data set the legacy view exposed so teacher_detail.html renders
+    # with an unchanged context contract.
+    results = Result.objects.filter(uploaded_by__email=teacher.email)
+    materials = LearningMaterial.objects.filter(uploaded_by__email=teacher.email)
+
+    context = {
+        "teacher": teacher,
+        "school": teacher.school,
+        "results": results,
+        "materials": materials,
+        "total_results": results.count(),
+        "total_materials": materials.count(),
+        "subjects": teacher.subjects.all(),
+    }
+    return render(request, "results/teacher_detail.html", context)

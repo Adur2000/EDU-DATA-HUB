@@ -1,21 +1,94 @@
 {% extends "base.html" %}
 {% block content %}
-<h3>Teacher Permissions for {{ teacher.user.get_full_name }}</h3>
+<style>
+    body { background: #f0f2f5; }
+    .tp-wrap { max-width: 640px; margin: 30px auto; padding: 0 16px 40px; }
+    .tp-card {
+        background: #fff; border: 1px solid #eef1f5; border-top: 4px solid #6366f1;
+        border-radius: 14px; padding: 26px; text-align: center;
+        box-shadow: 0 8px 28px rgba(15, 23, 42, .07);
+    }
+    .tp-ic {
+        width: 56px; height: 56px; margin: 0 auto 10px; border-radius: 14px;
+        background: #eef2ff; display: flex; align-items: center; justify-content: center; font-size: 26px;
+    }
+    .tp-card h2 { margin: 0 0 4px; font-size: 17pt; color: #1e293b; }
+    .tp-who {
+        display: inline-block; background: #f1f5f9; border-radius: 999px;
+        padding: 5px 14px; font-weight: 700; color: #1e3c72; font-size: 10.5pt; margin: 6px 0;
+    }
+    .tp-sub { color: #64748b; font-size: 10pt; margin: 8px 0 18px; }
+    .tp-row {
+        display: flex; align-items: center; justify-content: center; gap: 14px;
+        background: #f8fafc; border: 1px solid #eef2f7; border-radius: 12px;
+        padding: 16px; margin-bottom: 18px; cursor: pointer;
+    }
+    .tp-row .lbl { text-align: left; }
+    .tp-row .lbl b { display: block; color: #1e293b; font-size: 12pt; }
+    .tp-row .lbl small { color: #94a3b8; font-size: 9.5pt; }
+    input[type=checkbox].tp-sw {
+        appearance: none; -webkit-appearance: none; position: relative;
+        width: 52px; height: 28px; border-radius: 99px; background: #e2e8f0;
+        border: none; cursor: pointer; transition: background .18s ease; flex: none; margin: 0;
+    }
+    input[type=checkbox].tp-sw::after {
+        content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px;
+        border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
+        transition: transform .18s ease;
+    }
+    input[type=checkbox].tp-sw:checked { background: #22c55e; }
+    input[type=checkbox].tp-sw:checked::after { transform: translateX(24px); }
+    .tp-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .tp-save {
+        background: #0f172a; color: #fff; border: none; padding: 11px 26px;
+        border-radius: 9px; font-weight: 700; font-size: 11pt; cursor: pointer;
+    }
+    .tp-save:hover { background: #1e293b; }
+    .tp-cancel {
+        background: #fff; color: #475569; border: 1px solid #cbd5e1; padding: 11px 20px;
+        border-radius: 9px; font-weight: 700; font-size: 11pt; text-decoration: none;
+        display: inline-block;
+    }
+    .tp-cancel:hover { background: #f1f5f9; }
+    .tp-warn {
+        background: #fef3c7; border: 1px solid #fde68a; color: #92400e;
+        padding: 12px 16px; border-radius: 10px; font-size: 10.5pt; margin-bottom: 16px;
+    }
+</style>
 
-<form method="POST" action="{% url 'update_teacher_permissions' teacher.pk %}">
-    {% csrf_token %}
-    <label>
-        <input type="checkbox" name="is_staff" {% if teacher.user.is_staff %}checked{% endif %}>
-        Staff Access
-    </label>
-    <button type="submit" class="btn btn-primary">Save Permissions</button>
-</form>
+<div class="tp-wrap">
+    <div class="tp-card">
+        <div class="tp-ic">🔑</div>
+        <h2>Teacher Permissions</h2>
+        <div class="tp-who">👤 {{ teacher.full_name|default:teacher.email|default:"Unknown teacher" }}</div>
+        <p class="tp-sub">Control whether this teacher can sign in to the staff area of the portal.</p>
 
-{% endblock %}
-<!-- Back Button -->
-<div style="margin-top:20px;">
-    <a href="{% url 'school_admin_dashboard' %}" 
-       style="background:gray; color:white; padding:6px 12px; text-decoration:none; border-radius:4px;">
-       ← Back to Dashboard
-    </a>
+        {% if not teacher.user %}
+        <div class="tp-warn">
+            ⚠️ This teacher has no portal login yet — permissions cannot be changed
+            until an account is created for them.
+        </div>
+        {% else %}
+        <form method="post">
+            {% csrf_token %}
+            <label class="tp-row" for="isStaff">
+                <input type="checkbox" class="tp-sw" name="is_staff" id="isStaff"
+                       {% if teacher.user.is_staff %}checked{% endif %}>
+                <span class="lbl">
+                    <b>Staff Access</b>
+                    <small>Allow this teacher to use the staff portal</small>
+                </span>
+            </label>
+            <div class="tp-actions">
+                <a href="/teachers-and-staff/?tab=teachers" class="tp-cancel">← Cancel</a>
+                <button type="submit" class="tp-save">💾 Save Permissions</button>
+            </div>
+        </form>
+        {% endif %}
+
+        <div style="margin-top:16px;">
+            <a href="/teachers-and-staff/?tab=teachers" class="tp-cancel">View all teachers</a>
+        </div>
+    </div>
 </div>
+{% endblock %}

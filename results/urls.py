@@ -13,6 +13,7 @@ from .decorators import control_tower_required
 from .finance_hub import finance as finance_hub
 from . import portal_views
 from . import portal_modules
+from . import views_people
 
 urlpatterns = [
 
@@ -77,7 +78,7 @@ urlpatterns = [
     path("exams/create/", views.create_exam, name="create_exam"),
     path("exams/manage/", views.manage_exams, name="manage_exams"),
     path("teacher/materials/", portal_modules.teacher_materials, name="teacher_materials"),
-    path("teacher/<int:teacher_id>/detail/", views.teacher_detail, name="teacher_detail"),
+    path("teacher/<int:teacher_id>/detail/", views_people.teacher_detail, name="teacher_detail"),
     path("receipt/pdf/<int:fee_id>/", views.download_receipt_pdf, name="download_receipt_pdf"),
     path("receipts/", views.receipt_history, name="receipt_history"),
     path("discipline/", views.discipline_management, name="discipline_management"),
@@ -100,7 +101,7 @@ urlpatterns = [
     path("school-admin/dashboard/", views.dashboard, name="school_admin_dashboard"),
     path("academic-hub/", academic_hub_views.academic_hub, name="academic_hub"),
     path("attendance/", views.mark_attendance, name="mark_attendance"),
-    path("update-teacher-permissions/<int:teacher_id>/", views.update_teacher_permissions, name="update_teacher_permissions"),
+    path("update-teacher-permissions/<int:teacher_id>/", views_people.update_teacher_permissions, name="update_teacher_permissions"),
     path("school-admin/export/", views.export_selection_page, name="export_selection_page"),
     path("update-teacher-permissions/", views.bulk_update_teacher_permissions, name="bulk_update_teacher_permissions"),
     path("bulk-update-staff-permissions/", views.bulk_update_staff_permissions, name="bulk_update_staff_permissions"),
