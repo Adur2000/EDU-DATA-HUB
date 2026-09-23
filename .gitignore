@@ -1,13 +1,30 @@
+# Byte-code / virtualenvs
 __pycache__/
 *.pyc
 .venv/
-.env
-.env.*
-!.env.example
-media/
-staticfiles/
-*.sqlite3.bak
-*.sqlite3.bak-*
-*.sqlite3
 .venv*/
 
+# Environment — secrets must never enter git history
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Database — db.sqlite3 is the LIVE database (real school data): never commit
+db.sqlite3
+db.sqlite3.*
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Local backups
+backups/
+_trash/
+
+# Debug / scratch files
+scripts/_debug*.py
+
+# User uploads / collected static files
+media/
+staticfiles/
