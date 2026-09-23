@@ -1,6 +1,6 @@
 """End-to-end tests for the teacher-portal build (Parts 1-12)."""
 from decimal import Decimal
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, Client
@@ -9,7 +9,7 @@ from django.urls import reverse
 from .models import (
     School, SchoolClass, Subject, Student, Teacher, Exam, Result, Stream,
     Attendance, TeacherAttendance, LearningMaterial, MarkEntry, MarkEntryBatch,
-    ResultPublication, SchoolFeatureAccess,
+    ResultPublication, SchoolFeatureAccess, SchoolSubscription,
 )
 
 User = get_user_model()
@@ -311,3 +311,97 @@ class Part5AdminMarksEntryTests(TestCase):
             exam=self.exam, subject=self.subject, status="submitted")
         r = self.client.get(reverse("admin_marks_entry") + "?tab=queue")
         self.assertContains(r, "Form 3")
+
+
+class SidebarPersistenceTests(TestCase):
+    """The teacher sidebar + topbar must render on EVERY teacher page —
+    dashboard home, portal pages, legacy pages and module dashboards alike."""
+
+    def setUp(self):
+        self.school = make_school()
+        self.user = make_teacher_user(self.school)
+        self.teacher = make_teacher(self.school, user=self.user)
+        # Legacy views (require_perm) link Teacher <-> User by email
+        self.teacher.email = self.user.email
+        self.teacher.save()
+        tp = self.teacher.teacherpermission
+        for f in tp._meta.get_fields():
+            if f.name.startswith("can_"):
+                setattr(tp, f.name, True)
+        tp.save()
+        SchoolSubscription.objects.get_or_create(
+            school=self.school,
+            defaults={"plan_type": "paid", "end_date": date.today() + timedelta(days=30)},
+        )
+        self.client = Client()
+        self.client.force_login(self.user)
+
+    NAV_CORE = ("Marks Entry", "Report Cards", "Timetable", "Analytics", "Settings")
+
+    def _assert_persistent(self, url):
+        r = self.client.get(url)
+        body = r.content.decode()
+        self.assertEqual(r.status_code, 200, f"{url} -> {r.status_code}")
+        # Sidebar + topbar shell present
+        self.assertIn("portal-sidebar", body, f"{url}: sidebar missing")
+        self.assertIn("portal-header", body, f"{url}: topbar missing")
+        self.assertIn("portal-main", body, f"{url}: main column missing")
+        self.assertIn("portal-content", body, f"{url}: content block missing")
+        # Nav items rendered (not a blank column)
+        for label in self.NAV_CORE:
+            self.assertIn(label, body, f"{url}: nav item '{label}' missing")
+        # Home / Back / Logout quick-nav in the header
+        self.assertIn("p-navbtn", body, f"{url}: Home/Back/Logout buttons missing")
+        self.assertIn("Logout", body)
+        # Active-state marker script present on every page
+        self.assertIn("markActive", body, f"{url}: active-state script missing")
+        return body
+
+    def test_portal_pages_keep_sidebar(self):
+        for name in (
+            "teacher_dashboard", "teacher_marks_entry", "teacher_marks_results",
+            "teacher_report_cards", "teacher_attendance_tabs", "teacher_materials",
+            "teacher_settings",
+        ):
+            self._assert_persistent(reverse(name))
+
+    def test_legacy_pages_keep_sidebar(self):
+        for name in (
+            "notifications", "send_message", "attendance_report",
+        ):
+            self._assert_persistent(reverse(name))
+
+    def test_timetable_grid_keeps_sidebar(self):
+        self._assert_persistent(reverse("timetable_grid"))
+
+    def test_manage_exams_keeps_sidebar(self):
+        self._assert_persistent(reverse("manage_exams"))
+
+    def test_module_dashboards_keep_sidebar(self):
+        for name, ns in (
+            ("dashboard", "module_sports"),
+            ("dashboard", "module_transport"),
+            ("dashboard", "module_library"),
+            ("discipline_management", None),
+        ):
+            url = reverse(f"{ns}:{name}") if ns else reverse(name)
+            self._assert_persistent(url)
+
+    def test_admin_pages_keep_legacy_chrome(self):
+        """Admins have no portal nav branch: they keep the legacy base chrome
+        (no empty portal sidebar column) on shared pages."""
+        admin = make_admin(self.school, username="shrug")
+        client = Client()
+        client.force_login(admin)
+        body = client.get(reverse("notifications")).content.decode()
+        self.assertNotIn('id="portalSidebar"', body)
+        self.assertNotIn("portal-sidebar", body)
+
+    def test_manage_exams_school_scoped(self):
+        """Multi-tenant: a teacher sees only their own school's exams."""
+        other = School.objects.create(name="Other School", code="OTH01")
+        Exam.objects.create(school=self.school, name="Mid Term", year=2026, max_score=100)
+        Exam.objects.create(school=other, name="Foreign Exam", year=2026, max_score=50)
+        body = self.client.get(reverse("manage_exams")).content.decode()
+        self.assertIn("Mid Term", body)
+        self.assertNotIn("Foreign Exam", body)

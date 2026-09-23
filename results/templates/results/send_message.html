@@ -1,5 +1,6 @@
-{% extends "base.html" %}
-{% block content %}
+{# Persistent shell: portal roles get the sidebar + topbar; admins keep base.html. #}
+{% extends shell_base|default:"base.html" %}
+{% block portal_content %}{% block content %}
 <div class="container mt-4">
   <h3>✉️ Send Message</h3>
   <form method="post">
@@ -14,4 +15,4 @@
     </a>
   </div>
 </div>
-{% endblock %}
+{% endblock %}{% endblock %}

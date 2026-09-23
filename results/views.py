@@ -5334,7 +5334,15 @@ from django.shortcuts import render
 @login_required
 @require_perm("can_manage_exams")
 def manage_exams(request):
-    exams = Exam.objects.all()  # or filter by school if needed
+    user = request.user
+    school = get_school(user)
+    exams = Exam.objects.select_related("school", "term")
+    if user.is_superuser:
+        exams = exams.order_by("school__name", "-year", "name")
+    elif school:
+        exams = exams.filter(school=school).order_by("-year", "name")
+    else:
+        exams = Exam.objects.none()
     return render(request, "results/manage_exams.html", {"exams": exams})
 
 

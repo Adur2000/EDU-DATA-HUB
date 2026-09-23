@@ -1,0 +1,57 @@
+{# Persistent shell: teachers get the sidebar + topbar; admins keep base.html. #}
+{% extends shell_base|default:"base.html" %}
+{% block portal_content %}{% block content %}
+
+<style>
+    .exams-wrap h2 { margin: 0 0 4px; color: #0f172a; }
+    .exams-sub { color: #64748b; font-size: .85rem; margin: 0 0 18px; }
+    .exams-card { background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(15,23,42,.07); overflow: hidden; }
+    .exams-card table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+    .exams-card th { text-align: left; background: #f1f5f9; padding: 11px 14px; color: #334155; }
+    .exams-card td { padding: 11px 14px; border-top: 1px solid #eef2f7; }
+    .exams-card tr:hover td { background: #f8fafc; }
+    .badge-active { background: #d1fae5; color: #065f46; border-radius: 12px; padding: 3px 10px; font-size: .72rem; font-weight: 700; }
+    .badge-inactive { background: #e2e8f0; color: #475569; border-radius: 12px; padding: 3px 10px; font-size: .72rem; font-weight: 700; }
+</style>
+
+<div class="exams-wrap">
+    <h2>🗂 Exams &amp; Assessments</h2>
+    <p class="exams-sub">All exams registered for your school, newest year first.</p>
+
+    <div class="exams-card">
+        <table>
+            <thead>
+                <tr>
+                    <th>Exam</th>
+                    <th>Year</th>
+                    <th>Term</th>
+                    <th>Max Score</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for exam in exams %}
+                <tr>
+                    <td><strong>{{ exam.name }}</strong></td>
+                    <td>{{ exam.year }}</td>
+                    <td>{{ exam.term.name|default:"—" }}</td>
+                    <td>{{ exam.max_score }}</td>
+                    <td>
+                        {% if exam.is_active %}
+                            <span class="badge-active">Active</span>
+                        {% else %}
+                            <span class="badge-inactive">Inactive</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5">No exams have been set up yet. Ask your school admin to create one under Academics → Exams.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}{% endblock %}

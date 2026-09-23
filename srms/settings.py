@@ -149,6 +149,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'results.context_processors.permission_context',
+                'results.context_processors.portal_shell',
                 'results.context_processors.help_reachout_context',
             ],
         },

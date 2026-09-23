@@ -1,11 +1,49 @@
+from django.urls import reverse
+
 from .help_reachout import help_reachout_context as _help_reachout_context
 from .utils.permissions import has_access
 from .report_exports import REPORTS
 from .views import _sidebar_perms
+from .portal import portal_nav, unread_notifications
+from .portal_views import _home_for_role
 
 #: Help & Reachout contact directory (Control Tower maintained, school facing).
 #: Re-exported so settings.py keeps a single dotted path per context processor.
 help_reachout_context = _help_reachout_context
+
+
+def portal_shell(request):
+    """Persistent portal shell context, available on EVERY authenticated page.
+
+    Builds the role sidebar (``nav``), home URL and unread-notification badge
+    so templates extending ``results/portal/portal_base.html`` always render a
+    fully populated sidebar + topbar — not just on dashboard views.
+
+    Role-aware by design: teachers/parents/students get their portal nav;
+    admins/superusers get an empty nav (portal base hides the sidebar and
+    those pages keep the legacy ``base.html`` chrome instead).
+    """
+    user = request.user
+    if not user.is_authenticated:
+        return {"nav": [], "portal_role": None, "home_url": None, "unread": 0,
+                "shell_base": "base.html"}
+
+    role = getattr(user, "role", "")
+    is_portal_role = role in ("teacher", "parent", "student")
+    try:
+        home_url = reverse(_home_for_role(user))
+    except Exception:
+        home_url = "/"
+
+    return {
+        "nav": portal_nav(role, user) if is_portal_role else [],
+        "portal_role": role or None,
+        "home_url": home_url,
+        "unread": unread_notifications(user),
+        # Pages with dual block names (content + portal_content) extend this:
+        # portal roles get the persistent sidebar shell, admins keep base.html.
+        "shell_base": "results/portal/portal_base.html" if is_portal_role else "base.html",
+    }
 
 
 def permission_context(request):

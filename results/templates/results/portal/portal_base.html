@@ -36,6 +36,7 @@
 <body class="portal">
 <div class="portal-shell">
 
+    {% if nav %}
     <aside class="portal-sidebar" id="portalSidebar" aria-label="Main navigation">
         {% if nav_grouped %}
             {% for g in nav_grouped %}
@@ -58,6 +59,7 @@
             {% if d.term %}{{ d.term.name }} · {% endif %}Powered by EduData Hub
         </div>
     </aside>
+    {% endif %}
     <div class="sidebar-backdrop" id="portalBackdrop" aria-hidden="true"></div>
 
     <div class="portal-main">

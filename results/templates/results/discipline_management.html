@@ -1,5 +1,6 @@
-{% extends "base.html" %}
-{% block content %}
+{# Persistent shell: portal roles get the sidebar + topbar; admins keep base.html. #}
+{% extends shell_base|default:"base.html" %}
+{% block portal_content %}{% block content %}
 
 <style>
 
@@ -315,4 +316,4 @@ document.getElementById("searchInput").addEventListener("keyup", function(){
 });
 </script>
 
-{% endblock %}
+{% endblock %}{% endblock %}

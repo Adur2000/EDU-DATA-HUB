@@ -1,0 +1,37 @@
+{# Landing page for exams/create/. The create_exam view currently offers no
+   form handling, so this page explains the workflow and links to the real
+   exam management entry points instead of showing a dead form. #}
+{% extends shell_base|default:"base.html" %}
+{% block portal_content %}{% block content %}
+
+<style>
+    .cx-wrap { max-width: 640px; }
+    .cx-card { background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(15,23,42,.07); padding: 26px; margin-top: 14px; }
+    .cx-card h2 { margin: 0 0 6px; color: #0f172a; }
+    .cx-card p { color: #475569; font-size: .9rem; line-height: 1.6; }
+    .cx-actions { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .cx-btn { display: inline-block; padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: .85rem; text-decoration: none; }
+    .cx-primary { background: #1d4ed8; color: #fff; }
+    .cx-primary:hover { background: #1e40af; }
+    .cx-ghost { background: #f1f5f9; color: #0f172a; }
+    .cx-ghost:hover { background: #e2e8f0; }
+</style>
+
+<div class="cx-wrap">
+    <div class="cx-card">
+        <h2>📝 Create Exam</h2>
+        <p>
+            Exams are created by school administrators under
+            <strong>Academics → Exams</strong>, where the name, year, term and
+            maximum score are configured and approved before teachers can enter
+            marks against them.
+        </p>
+        <p>If you need a new exam set up, please contact your school admin.</p>
+        <div class="cx-actions">
+            <a class="cx-btn cx-primary" href="{% url 'manage_exams' %}">🗂 View Exams</a>
+            <a class="cx-btn cx-ghost" href="{% url 'teacher_marks_entry' %}">✏️ Go to Marks Entry</a>
+        </div>
+    </div>
+</div>
+
+{% endblock %}{% endblock %}

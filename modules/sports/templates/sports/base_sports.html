@@ -1,5 +1,6 @@
-{% extends "base.html" %}
-{% block content %}
+{# Persistent shell: portal roles get the sidebar + topbar; admins keep base.html. #}
+{% extends shell_base|default:"base.html" %}
+{% block portal_content %}{% block content %}
 <style>
   .sport-wrap{max-width:1460px;margin:0 auto;padding:18px}
   .sport-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:14px;flex-wrap:wrap}
@@ -96,4 +97,4 @@ function openSportModal(id){document.getElementById(id).classList.add('open')}
 function closeSportModals(){document.querySelectorAll('.modal').forEach(m=>m.classList.remove('open'))}
 window.addEventListener('click',e=>{if(e.target.classList.contains('modal'))e.target.classList.remove('open')})
 </script>
-{% endblock %}
+{% endblock %}{% endblock %}
