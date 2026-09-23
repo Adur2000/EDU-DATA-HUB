@@ -1,0 +1,133 @@
+{% extends "results/portal/portal_base.html" %}
+{% block portal_content %}
+
+<style>
+    .an-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px;}
+    .an-kpi{background:#fff;border-radius:12px;padding:16px 18px;box-shadow:0 2px 10px rgba(15,23,42,.07);border-left:4px solid #1d4ed8;}
+    .an-kpi.green{border-color:#16a34a;} .an-kpi.amber{border-color:#f59e0b;} .an-kpi.purple{border-color:#7c3aed;}
+    .an-kpi strong{display:block;font-size:1.5rem;color:#0f172a;}
+    .an-kpi span{font-size:.75rem;color:#64748b;font-weight:600;text-transform:uppercase;letter-spacing:.04em;}
+    .an-card{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(15,23,42,.07);padding:20px;margin-bottom:18px;}
+    .an-card h3{margin:0 0 12px;font-size:.95rem;color:#0f172a;}
+    .an-table{width:100%;border-collapse:collapse;font-size:.86rem;}
+    .an-table th{text-align:left;background:#f1f5f9;padding:9px 12px;color:#334155;}
+    .an-table td{padding:9px 12px;border-top:1px solid #eef2f7;color:#1e293b;}
+    .an-table tr:hover td{background:#f8fafc;}
+    .an-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+    @media(max-width:850px){.an-cols{grid-template-columns:1fr;}}
+    .an-bar{background:#e2e8f0;border-radius:6px;height:8px;overflow:hidden;margin-top:4px;}
+    .an-bar i{display:block;height:100%;background:#1d4ed8;border-radius:6px;}
+    .an-bar.green i{background:#16a34a;} .an-bar.red i{background:#dc2626;}
+    .an-empty{color:#94a3b8;font-size:.85rem;padding:10px 0;}
+    .an-pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.72rem;font-weight:700;}
+    .an-pill.ok{background:#d1fae5;color:#065f46;} .an-pill.warn{background:#fef3c7;color:#92400e;} .an-pill.bad{background:#fee2e2;color:#b91c1c;}
+</style>
+
+<div class="an-grid">
+    <div class="an-kpi"><strong>{{ total_marks }}</strong><span>Approved marks recorded</span></div>
+    <div class="an-kpi purple"><strong>{{ classes.count|default:0 }}</strong><span>My classes</span></div>
+    <div class="an-kpi amber"><strong>{{ pending }}</strong><span>Batches pending approval</span></div>
+    <div class="an-kpi green">
+        <strong>{{ my_rate|default:"—" }}{% if my_rate %}%{% endif %}</strong>
+        <span>My attendance (staff)</span>
+    </div>
+</div>
+
+<div class="an-cols">
+    <div class="an-card">
+        <h3>📘 Average by subject <small style="color:#94a3b8;font-weight:400">(approved marks)</small></h3>
+        <table class="an-table">
+            <thead><tr><th>Subject</th><th>Average</th><th>Entries</th></tr></thead>
+            <tbody>
+                {% for row in subject_rows %}
+                <tr>
+                    <td>{{ row.subject.name }}</td>
+                    <td>
+                        {% if row.avg is not None %}
+                            {{ row.avg }}%
+                            <div class="an-bar"><i style="width:{% widthratio row.avg 100 100 %}%"></i></div>
+                        {% else %}<span class="an-empty">no marks yet</span>{% endif %}
+                    </td>
+                    <td>{{ row.count }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="3" class="an-empty">No subjects assigned yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="an-card">
+        <h3>🗂 Average by exam</h3>
+        <table class="an-table">
+            <thead><tr><th>Exam</th><th>Average</th><th>Entries</th></tr></thead>
+            <tbody>
+                {% for row in exam_rows %}
+                <tr>
+                    <td>{{ row.exam.name }} <small style="color:#94a3b8">{{ row.exam.year }}</small></td>
+                    <td>{% if row.avg is not None %}{{ row.avg }}%{% else %}<span class="an-empty">—</span>{% endif %}</td>
+                    <td>{{ row.count }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="3" class="an-empty">No exams yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="an-card">
+    <h3>🏫 My classes</h3>
+    <table class="an-table">
+        <thead><tr><th>Class</th><th>Students</th><th>Approved marks</th><th>Average</th><th>Attendance rate</th></tr></thead>
+        <tbody>
+            {% for row in class_rows %}
+            <tr>
+                <td><strong>{{ row.klass.name }}</strong></td>
+                <td>{{ row.students }}</td>
+                <td>{{ row.marks }}</td>
+                <td>{% if row.avg is not None %}{{ row.avg }}%{% else %}—{% endif %}</td>
+                <td>
+                    {% if row.attendance is not None %}
+                        <span class="an-pill {% if row.attendance >= 85 %}ok{% elif row.attendance >= 70 %}warn{% else %}bad{% endif %}">{{ row.attendance }}%</span>
+                    {% else %}<span class="an-empty">no records</span>{% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="an-empty">No classes assigned yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="an-cols">
+    <div class="an-card">
+        <h3>🏆 Top performers <small style="color:#94a3b8;font-weight:400">(across my classes)</small></h3>
+        <table class="an-table">
+            <thead><tr><th>#</th><th>Student</th><th>Average</th></tr></thead>
+            <tbody>
+                {% for s in top %}
+                <tr><td>{{ forloop.counter }}</td><td>{{ s.student__name }}</td><td>{{ s.avg|floatformat:1 }}%</td></tr>
+                {% empty %}
+                <tr><td colspan="3" class="an-empty">No approved marks yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="an-card">
+        <h3>🎯 Needing support</h3>
+        <table class="an-table">
+            <thead><tr><th>#</th><th>Student</th><th>Average</th></tr></thead>
+            <tbody>
+                {% for s in support %}
+                <tr><td>{{ forloop.counter }}</td><td>{{ s.student__name }}</td><td>{{ s.avg|floatformat:1 }}%</td></tr>
+                {% empty %}
+                <tr><td colspan="3" class="an-empty">No approved marks yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}
