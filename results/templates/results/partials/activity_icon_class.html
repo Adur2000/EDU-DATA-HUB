@@ -1,0 +1,3 @@
+{# Activity-log icon colour class by action_type. #}
+{# usage: {% include "results/partials/activity_icon_class.html" with t=log.action_type %} #}
+{% if t == "create" %}add{% elif t == "update" %}edit{% elif t == "delete" %}delete{% elif t == "allocate" or t == "assign" %}allocate{% elif t == "record" or t == "login" %}record{% else %}other{% endif %}

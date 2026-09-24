@@ -171,6 +171,296 @@ _PERM_FIELDS = [
 # admin-only grants handled explicitly in bulk_update_teacher_permissions.
 
 
+# =========================================================
+# Dashboard card helpers (top-N slices for fixed-height cards)
+# =========================================================
+CARD_MAX_HEIGHT = 400  # px — shared cap for all dashboard table cards
+
+
+def _workload_rows(teachers):
+    """(rows, unassigned_count) sorted busiest-first for the workload card.
+    Each row carries display lists (not querysets) so templates stay cheap."""
+    rows = []
+    for t in teachers:
+        classes = list(t.classes.all())
+        subjects = list(t.subjects.all())
+        rows.append({
+            "teacher": t,
+            "classes": classes,
+            "subjects": subjects,
+            "n_classes": len(classes),
+            "n_subjects": len(subjects),
+            "load": len(classes) + len(subjects),
+        })
+    rows.sort(key=lambda r: (-r["load"], (r["teacher"].full_name or "").lower()))
+    unassigned = sum(1 for r in rows if r["load"] == 0)
+    return rows, unassigned
+
+
+def _fee_status_rows(students):
+    """Fee status per student from invoices: Paid / Partial / Unpaid / None.
+    Replaces the broken fee_set.last.paid template check."""
+    ids = [s.id for s in students]
+    inv = {}
+    from .models import Invoice
+    for i in Invoice.objects.filter(student_id__in=ids).order_by("created_at"):
+        inv[i.student_id] = i.status  # latest invoice wins
+    out = {}
+    for sid in ids:
+        st = inv.get(sid)
+        out[sid] = {"Paid": "paid", "Partially Paid": "partial",
+                    "Pending": "unpaid"}.get(st)
+    return out
+
+
+def _rank_map(school, exam=None):
+    """student_id -> rank by average approved score, top 10 only."""
+    from .models import Result
+    qs = Result.objects.filter(student__school=school)
+    if exam:
+        qs = qs.filter(exam=exam)
+    avgs = (qs.values("student_id").annotate(a=Avg("marks"))
+            .order_by("-a")[:10])
+    return {row["student_id"]: idx for idx, row in enumerate(avgs, start=1)}
+
+
+def _weekday_list(today=None, n=5):
+    """The n most recent weekdays (Mon-Fri), oldest first."""
+    today = today or date.today()
+    days, d = [], today
+    while len(days) < n:
+        if d.weekday() < 5:
+            days.append(d)
+        d -= timedelta(days=1)
+    return list(reversed(days))
+
+
+def _weekly_rows(school, students, days):
+    """Rows for the weekly attendance grid, highest present-rate first.
+    Cell values: 'Present' / 'Absent' / 'Late' / None."""
+    from .models import Attendance
+    ids = [s.id for s in students]
+    recs = (Attendance.objects.filter(student__school=school,
+                                      student_id__in=ids, date__in=days)
+            .values_list("student_id", "date", "status"))
+    lookup = {}
+    for sid, d, status in recs:
+        lookup[(sid, d)] = status
+    rows = []
+    for s in students:
+        cells = [lookup.get((s.id, d)) for d in days]
+        present = sum(1 for c in cells if c in ("Present", "Late"))
+        seen = sum(1 for c in cells if c is not None)
+        rate = (present / seen) if seen else -1  # -1 sorts no-record last
+        rows.append({"student": s, "cells": cells, "rate": rate,
+                     "rate_pct": int(round(rate * 100)) if rate >= 0 else None,
+                     "present": present, "seen": seen})
+    rows.sort(key=lambda r: (-r["rate"], (r["student"].name or "").lower()))
+    return rows
+
+
+def _perm_sort_key(entry):
+    """Teachers with most granted permissions first, then staff, both
+    name-ascending as tiebreak."""
+    granted = sum(1 for _p, field in _PERM_FIELDS
+                  if getattr(entry["perm"], field, False))
+    return (0 if entry["kind"] == "t" else 1, -granted,
+            (entry["name"] or "").lower())
+
+
+# =========================================================
+# School-admin card/detail pages
+# =========================================================
+def _admin_or_redirect(request):
+    if request.user.role != "admin" and not request.user.is_superuser:
+        return redirect("school_admin_dashboard")
+    return None
+
+
+@login_required
+def admin_teacher_workload_page(request):
+    """Full, paginated teacher workload table (every teacher)."""
+    golive = _admin_or_redirect(request)
+    if golive:
+        return golive
+    school = get_school(request.user)
+    teachers = (Teacher.objects.filter(school=school)
+                .prefetch_related("classes", "subjects"))
+    rows, _unassigned = _workload_rows(teachers)
+
+    q = request.GET.get("q", "").strip()
+    status_f = request.GET.get("status", "")  # assigned | unassigned
+    if q:
+        rows = [r for r in rows if q.lower() in (r["teacher"].full_name or "").lower()]
+    if status_f == "assigned":
+        rows = [r for r in rows if r["load"] > 0]
+    elif status_f == "unassigned":
+        rows = [r for r in rows if r["load"] == 0]
+
+    page_obj = Paginator(rows, 25).get_page(request.GET.get("page"))
+    return render(request, "results/school_admin/teacher_workload.html", {
+        "page_obj": page_obj,
+        "rows": page_obj.object_list,
+        "q": q,
+        "status_filter": status_f,
+        "total_teachers": len(rows),
+    })
+
+
+@login_required
+def admin_weekly_attendance_page(request):
+    """Full weekly attendance grid with class/stream/date filters + paging."""
+    golive = _admin_or_redirect(request)
+    if golive:
+        return golive
+    school = get_school(request.user)
+    from .models import SchoolClass, Stream
+
+    ref = request.GET.get("date") or ""
+    try:
+        ref_date = date.fromisoformat(ref)
+    except (TypeError, ValueError):
+        ref_date = date.today()
+    days = _weekday_list(ref_date, 5)
+
+    students = Student.objects.filter(school=school).select_related(
+        "student_class", "student_class__stream")
+    class_f = request.GET.get("class") or ""
+    stream_f = request.GET.get("stream") or ""
+    q = request.GET.get("q", "").strip()
+    if class_f:
+        students = students.filter(student_class_id=class_f)
+    if stream_f:
+        students = students.filter(student_class__stream_id=stream_f)
+    if q:
+        from django.db.models import Q as _Q
+        students = students.filter(_Q(name__icontains=q)
+                                   | _Q(student_id__icontains=q))
+
+    # Paginate students first (25/page), build the grid for that page only.
+    page_obj = Paginator(students.order_by("name"), 25).get_page(request.GET.get("page"))
+    rows = _weekly_rows(school, page_obj.object_list, days)
+
+    return render(request, "results/school_admin/weekly_attendance.html", {
+        "page_obj": page_obj,
+        "rows": rows,
+        "days": days,
+        "ref_date": ref_date,
+        "classes": SchoolClass.objects.filter(school=school).order_by("name"),
+        "streams": Stream.objects.filter(school=school).order_by("name")
+        if hasattr(Stream, "school") else Stream.objects.all().order_by("name"),
+        "class_f": class_f,
+        "stream_f": stream_f,
+        "q": q,
+        "total_students": students.count(),
+    })
+
+
+@login_required
+def admin_staff_permissions_page(request):
+    """Full staff-permissions management page (the save surface)."""
+    golive = _admin_or_redirect(request)
+    if golive:
+        return golive
+    school = get_school(request.user)
+
+    teachers = Teacher.objects.filter(school=school).select_related("teacherpermission")
+    perm_entries = []
+    for t in teachers:
+        if hasattr(t, "teacherpermission"):
+            _name = t.full_name
+            if not _name and t.user_id:
+                _name = t.user.get_full_name() or t.user.username
+            perm_entries.append({
+                "id": t.id, "kind": "t", "name": _name or f"Teacher {t.id}",
+                "perm": t.teacherpermission,
+            })
+    for rec in StaffRecord.objects.filter(school=school).exclude(
+            teacher__isnull=False).order_by("name"):
+        perm, _ = StaffPermission.objects.get_or_create(staff=rec)
+        perm_entries.append({"id": rec.id, "kind": "s", "name": rec.name,
+                             "perm": perm})
+    perm_entries.sort(key=_perm_sort_key)
+
+    q = request.GET.get("q", "").strip()
+    kind_f = request.GET.get("kind", "")  # t | s
+    if q:
+        perm_entries = [e for e in perm_entries if q.lower() in e["name"].lower()]
+    if kind_f in ("t", "s"):
+        perm_entries = [e for e in perm_entries if e["kind"] == kind_f]
+
+    page_obj = Paginator(perm_entries, 25).get_page(request.GET.get("page"))
+    return render(request, "results/school_admin/staff_permissions.html", {
+        "page_obj": page_obj,
+        "entries": page_obj.object_list,
+        "perm_fields": _PERM_FIELDS,
+        "q": q,
+        "kind_filter": kind_f,
+        "total_entries": len(perm_entries),
+    })
+
+
+@login_required
+def admin_activity_log(request):
+    """School-scoped activity log: filters, search, paging, CSV export."""
+    golive = _admin_or_redirect(request)
+    if golive:
+        return golive
+    school = get_school(request.user)
+
+    qs = (AuditLog.objects.filter(school=school)
+          .select_related("user").order_by("-timestamp"))
+    user_f = request.GET.get("user") or ""
+    type_f = request.GET.get("type") or ""
+    dfrom = request.GET.get("from") or ""
+    dto = request.GET.get("to") or ""
+    q = request.GET.get("q", "").strip()
+    if user_f:
+        qs = qs.filter(user_id=user_f)
+    if type_f:
+        qs = qs.filter(action_type=type_f)
+    if dfrom:
+        qs = qs.filter(timestamp__date__gte=dfrom)
+    if dto:
+        qs = qs.filter(timestamp__date__lte=dto)
+    if q:
+        from django.db.models import Q as _Q
+        qs = qs.filter(_Q(action__icontains=q)
+                       | _Q(action_details__icontains=q)
+                       | _Q(user__username__icontains=q))
+
+    if request.GET.get("export") == "csv":
+        import csv as _csv
+        resp = HttpResponse(content_type="text/csv")
+        resp["Content-Disposition"] = 'attachment; filename="activity-log.csv"'
+        w = _csv.writer(resp)
+        w.writerow(["Timestamp", "User", "Action", "Type", "Details", "IP"])
+        for log in qs[:5000]:
+            w.writerow([log.timestamp, log.user.username if log.user else "—",
+                        log.action, log.action_type or "—",
+                        log.action_details or "—", log.ip_address or "—"])
+        return resp
+
+    actors = User.objects.filter(auditlog__school=school).distinct().order_by("username")
+    types = (AuditLog.objects.filter(school=school)
+             .exclude(action_type__isnull=True).values_list("action_type", flat=True)
+             .distinct().order_by("action_type"))
+
+    page_obj = Paginator(qs, 25).get_page(request.GET.get("page"))
+    return render(request, "results/school_admin/activity_log.html", {
+        "page_obj": page_obj,
+        "logs": page_obj.object_list,
+        "actors": actors,
+        "types": types,
+        "user_f": user_f,
+        "type_f": type_f,
+        "dfrom": dfrom,
+        "dto": dto,
+        "q": q,
+        "total_logs": qs.count(),
+    })
+
+
 def _perm_value(user, field):
     """Permission boolean for a non-admin user; None when the user has no
     teacher/staff record (students/parents). Admins always pass."""
@@ -606,6 +896,15 @@ def student_list(request):
     if gender:
         students = students.filter(gender=gender)
 
+    # Optional dashboard-extension filters: class, stream, fee status.
+    class_f = request.GET.get("class") or ""
+    stream_f = request.GET.get("stream") or ""
+    fee_f = request.GET.get("fee") or ""  # paid | partial | unpaid
+    if class_f:
+        students = students.filter(student_class_id=class_f)
+    if stream_f:
+        students = students.filter(student_class__stream_id=stream_f)
+
     students = students.select_related("student_class", "student_class__stream").order_by("name")
 
     # Gender Statistics (school-wide, independent of the filter)
@@ -624,16 +923,45 @@ def student_list(request):
     paginator = Paginator(students, 50)
     page_obj = paginator.get_page(request.GET.get("page", 1))
 
+    # Fee badge + rank data for the table columns.
+    page_students = list(page_obj.object_list)
+    fee_status = _fee_status_rows(page_students)
+    ranks = _rank_map(request.user.school)
+
+    from .models import SchoolClass as _SC, Stream as _ST
+    classes = _SC.objects.filter(school=request.user.school).order_by("name")
+    if hasattr(_ST, "school"):
+        streams = _ST.objects.filter(school=request.user.school).order_by("name")
+    else:
+        streams = _ST.objects.all().order_by("name")
+
+    def _keep(sid):
+        f = fee_status.get(sid)
+        return (not fee_f) or (f == fee_f)
+
+    if fee_f:
+        page_students = [s for s in page_students if _keep(s.id)]
+        paginator_count = len(page_students)
+    else:
+        paginator_count = paginator.count
+
     return render(
         request,
         "results/student_list.html",
         {
             "page_obj": page_obj,
-            "students": page_obj.object_list,
-            "total_students": paginator.count,
+            "students": page_students,
+            "total_students": paginator_count,
             "male_count": male_count,
             "female_count": female_count,
             "selected_gender": gender,
+            "fee_status": fee_status,
+            "ranks": ranks,
+            "classes": classes,
+            "streams": streams,
+            "class_f": class_f,
+            "stream_f": stream_f,
+            "fee_f": fee_f,
         }
     )
 @login_required
@@ -2982,6 +3310,34 @@ def dashboard(request):
         log_page = Paginator(audit_logs_all, 10) \
             .get_page(request.GET.get("log_page"))
 
+        # ---- Fixed-height dashboard card slices (top-N, sorted) ----
+        # Card data is decoupled from the paginated tables above so paging
+        # one card never reorders another.
+        workload_rows, workload_unassigned = _workload_rows(
+            teachers.prefetch_related("classes", "subjects"))
+        workload_top = workload_rows[:5]
+
+        fee_status = _fee_status_rows(students[:200])
+        ranks = _rank_map(school)
+        newest_students = students.order_by("-created_at", "name")[:8]
+        students_card = [{
+            "s": s,
+            "fee": fee_status.get(s.id),
+            "rank": ranks.get(s.id),
+        } for s in newest_students]
+
+        perm_card = sorted(perm_entries, key=_perm_sort_key)[:8]
+        perm_card = [dict(e, granted={
+            field: getattr(e["perm"], field, False)
+            for _p, field in _PERM_FIELDS}) for e in perm_card]
+        # Header labels: (short label, field name, human title)
+        perm_card_fields = [
+            (label.replace("can_", "").replace("_", " ").title(), field,
+             label.replace("can_", "").replace("_", " ").title())
+            for label, field in _PERM_FIELDS]
+
+        activity_card = list(audit_logs_all[:8])
+
         # =========================================================
         # FILTERS
         # =========================================================
@@ -3150,24 +3506,18 @@ def dashboard(request):
         
 
 
-        week_days = [date.today() - timedelta(days=i) for i in range(6, -1, -1)]
+        week_days = _weekday_list(date.today(), 5)
 
-        attendance_lookup = {}
-
-        for s in students:
-            attendance_lookup[s.id] = {}
-            for d in week_days:
-                record = attendance_qs.filter(student=s, date=d).first()
-                attendance_lookup[s.id][d] = record.status if record else None
-
-        # Weekly attendance grid is paginated with the Student Matrix
-        # (same `page` param): keep only the visible page's students so
-        # large schools don't render hundreds of rows.
-        visible_ids = {s.id for s in students_page}
+        # Weekly grid decoupled from the Student Matrix: its own top-8 by
+        # attendance rate over the shown weekdays.
+        weekly_page_students = students.order_by("name")[:400]
+        weekly_rows = _weekly_rows(school, weekly_page_students, week_days)
+        weekly_top = weekly_rows[:8]
         attendance_lookup = {
-            sid: status for sid, status in attendance_lookup.items()
-            if sid in visible_ids
+            row["student"].id: {d: cell for d, cell in zip(week_days, row["cells"])}
+            for row in weekly_top
         }
+        weekly_students = [row["student"] for row in weekly_top]
 
         return render(request, "results/school_admin_dashboard.html", {
 
@@ -3205,6 +3555,15 @@ def dashboard(request):
 
             "attendance_lookup": attendance_lookup,
             "week_days_display": week_days,
+            "weekly_students": weekly_students,
+
+            "workload_rows": workload_rows,
+            "workload_top": workload_top,
+            "workload_unassigned": workload_unassigned,
+            "students_card": students_card,
+            "perm_card": perm_card,
+            "perm_card_fields": perm_card_fields,
+            "activity_card": activity_card,
 
             "teacher_records": teacher_records,
             "perm_entries": perm_entries,
@@ -4203,6 +4562,10 @@ grant themselves curriculum access from a crafted POST.
                 perm.can_manage_curriculum = f"curriculum_manage_s_{staff_rec.id}" in request.POST
             perm.save()
         messages.success(request, "Staff & teacher permissions updated.")
+        _next = request.POST.get("next") or request.GET.get("next")
+        if _next and url_has_allowed_host_and_scheme(
+                _next, allowed_hosts={request.get_host()}):
+            return redirect(_next)
         return redirect("school_admin_dashboard")
     return redirect("school_admin_dashboard")
 

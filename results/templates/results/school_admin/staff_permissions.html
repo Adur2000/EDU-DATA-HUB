@@ -1,0 +1,78 @@
+{% extends "results/school_admin/base_page.html" %}
+{% load custom_tags %}
+
+{% block page_body %}
+
+<div class="sap-card">
+
+    <div class="sap-cardhead">
+        <div>
+            <h2 class="sap-card-title"><span aria-hidden="true">🔐</span> Staff &amp; Teacher Permissions</h2>
+            <p class="sap-sub">Tick the boxes and save — rows on the posted page are updated, others untouched.</p>
+        </div>
+        <a class="sap-back" href="{% url 'school_admin_dashboard' %}">← Back to Dashboard</a>
+    </div>
+
+    <form method="get" class="sap-filters">
+        <input type="search" name="q" value="{{ q }}" placeholder="Search name…">
+        <select name="kind">
+            <option value="">Everyone</option>
+            <option value="t" {% if kind_filter == 't' %}selected{% endif %}>👩‍🏫 Teachers</option>
+            <option value="s" {% if kind_filter == 's' %}selected{% endif %}>🧑‍💼 Staff</option>
+        </select>
+        <button type="submit" class="sap-btn">Apply</button>
+        {% if q or kind_filter %}<a class="sap-btn ghost" href="{% url 'admin_staff_permissions' %}">Clear</a>{% endif %}
+    </form>
+
+    <form method="post" action="{% url 'bulk_update_staff_permissions' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+
+        <p class="sap-note">{{ total_entries }} entr{{ total_entries|pluralize:"y,ies" }} · showing {{ page_obj.object_list|length }} on this page</p>
+
+        <div class="ana-scroll">
+            <table class="table ana-compact permissions-table">
+                <thead>
+                    <tr>
+                        <th class="ana-stickycell">Name</th>
+                        <th>Type</th>
+                        {% for key, field in perm_fields %}
+                        <th title="{{ key|title }}">{{ key|title }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in entries %}
+                    <tr>
+                        <td class="ana-stickycell ana-who">
+                            <span class="ana-avatar" aria-hidden="true">{{ entry.name|slice:":2"|upper }}</span>
+                            <span class="ana-name">{{ entry.name|default:"—" }}</span>
+                        </td>
+                        <td>{% if entry.kind == 't' %}👩‍🏫 Teacher{% else %}🧑‍💼 Staff{% endif %}</td>
+                        {% for key, field in perm_fields %}
+                        <td>
+                            <input class="ana-dotinput" type="checkbox"
+                                   name="{{ key }}_{{ entry.kind }}_{{ entry.id }}"
+                                   {% if entry.perm|attr:field %}checked{% endif %}>
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="2">{% include "results/partials/empty_state.html" with title="No staff yet" subtitle="Add teachers or staff to manage permissions." %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% include "results/partials/pager.html" with page_obj=page_obj param="page" request=request label="Staff Permissions" %}
+
+        <div style="margin-top:12px;">
+            <button type="submit" class="sap-btn teal">💾 Save Permissions (this page)</button>
+        </div>
+    </form>
+
+</div>
+
+{% endblock %}

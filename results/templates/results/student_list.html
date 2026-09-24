@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load custom_tags %}
 {% block content %}
 
 <style>
@@ -197,6 +198,37 @@ td {
 
     </div>
 
+    <!-- FILTERS (class / stream / fee status) -->
+    <form method="get" class="st-filters">
+        <select name="class">
+            <option value="">All classes</option>
+            {% for c in classes %}<option value="{{ c.id }}" {% if class_f == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+        <select name="stream">
+            <option value="">All streams</option>
+            {% for st in streams %}<option value="{{ st.id }}" {% if stream_f == st.id|stringformat:"s" %}selected{% endif %}>{{ st.name }}</option>{% endfor %}
+        </select>
+        <select name="fee">
+            <option value="">Any fee status</option>
+            <option value="paid" {% if fee_f == 'paid' %}selected{% endif %}>Paid</option>
+            <option value="partial" {% if fee_f == 'partial' %}selected{% endif %}>Partial</option>
+            <option value="unpaid" {% if fee_f == 'unpaid' %}selected{% endif %}>Unpaid</option>
+        </select>
+        {% if selected_gender %}<input type="hidden" name="gender" value="{{ selected_gender }}">{% endif %}
+        <button type="submit" class="add-btn" style="background:#2563eb;">Apply Filters</button>
+        {% if class_f or stream_f or fee_f %}<a href="{% url 'student_list' %}{% if selected_gender %}?gender={{ selected_gender }}{% endif %}" class="pdf-btn">Clear</a>{% endif %}
+    </form>
+
+    <style>
+    .st-filters { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
+    .st-filters select { padding:8px 10px; border:none; border-radius:8px; font-size:13px; }
+    .fee-badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:bold; }
+    .fee-paid { background:#dcfce7; color:#166534; }
+    .fee-partial { background:#fef3c7; color:#92400e; }
+    .fee-unpaid { background:#fee2e2; color:#991b1b; }
+    .rank-badge { display:inline-block; min-width:26px; text-align:center; font-weight:bold; color:#fff; background:rgba(255,255,255,.25); border-radius:8px; padding:2px 6px; }
+    </style>
+
     <!-- STATS -->
     <div class="stats">
 
@@ -241,6 +273,8 @@ td {
                     <th>🎓 Student Type</th>
                     <th>🏫 Class</th>
                     <th>📘 Stream</th>
+                    <th>💳 Fees</th>
+                    <th>🏅 Rank</th>
                     <th>🎂 DOB</th>
                     <th>👨‍👩‍👧 Parent</th>
                     <th>📞 Phone</th>
@@ -321,6 +355,21 @@ td {
                     </td>
 
                     <td>
+                        {% with f=fee_status|get_item:student.id %}
+                        {% if f == "paid" %}<span class="fee-badge fee-paid">Paid</span>
+                        {% elif f == "partial" %}<span class="fee-badge fee-partial">Partial</span>
+                        {% elif f == "unpaid" %}<span class="fee-badge fee-unpaid">Unpaid</span>
+                        {% else %}<span style="color:rgba(255,255,255,.6);">—</span>{% endif %}
+                        {% endwith %}
+                    </td>
+
+                    <td>
+                        {% with r=ranks|get_item:student.id %}
+                        {% if r == 1 %}🥇{% elif r == 2 %}🥈{% elif r == 3 %}🥉{% elif r %}<span class="rank-badge">{{ r }}</span>{% else %}<span style="color:rgba(255,255,255,.6);">—</span>{% endif %}
+                        {% endwith %}
+                    </td>
+
+                    <td>
                         {{ student.date_of_birth|date:"M d, Y" }}
                     </td>
 
@@ -366,7 +415,7 @@ td {
                 {% empty %}
 
                 <tr>
-                    <td colspan="12"
+                    <td colspan="14"
                         style="text-align:center;padding:25px;color:gray;">
                         No students found
                     </td>

@@ -1,0 +1,78 @@
+{% extends "results/school_admin/base_page.html" %}
+{% load custom_tags %}
+
+{% block page_body %}
+
+<div class="sap-card">
+
+    <div class="sap-cardhead">
+        <div>
+            <h2 class="sap-card-title"><span aria-hidden="true">📅</span> Weekly Attendance</h2>
+            <p class="sap-sub">Full grid for the five most recent weekdays — filter, search, page through every student.</p>
+        </div>
+        <a class="sap-back" href="{% url 'school_admin_dashboard' %}">← Back to Dashboard</a>
+    </div>
+
+    <form method="get" class="sap-filters">
+        <input type="date" name="date" value="{{ ref_date|date:'Y-m-d' }}" title="Any day — the grid shows the 5 weekdays ending on it">
+        <select name="class">
+            <option value="">All classes</option>
+            {% for c in classes %}<option value="{{ c.id }}" {% if class_f == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+        <select name="stream">
+            <option value="">All streams</option>
+            {% for s in streams %}<option value="{{ s.id }}" {% if stream_f == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+        </select>
+        <input type="search" name="q" value="{{ q }}" placeholder="Search name or student ID…">
+        <button type="submit" class="sap-btn">Apply</button>
+        <a class="sap-btn ghost" href="{% url 'admin_weekly_attendance' %}">Reset</a>
+    </form>
+
+    <p class="sap-note">
+        Week of {{ days.0|date:"d M" }} – {{ days.4|date:"d M Y" }} ·
+        {{ total_students }} student{{ total_students|pluralize }} match ·
+        ✓ Present · ✗ Absent · ⏱ Late · — no record
+    </p>
+
+    <div class="ana-scroll">
+        <table class="ana-table ana-compact ana-weekly">
+            <thead>
+                <tr>
+                    <th>Student</th>
+                    <th>Class</th>
+                    {% for d in days %}<th>{{ d|date:"D" }}<br><small>{{ d|date:"d M" }}</small></th>{% endfor %}
+                    <th>Rate</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td class="ana-who">
+                        <span class="ana-avatar" aria-hidden="true">{{ row.student.name|slice:":2"|upper }}</span>
+                        <span class="ana-name">{{ row.student.name|default:"—" }}</span>
+                    </td>
+                    <td>{{ row.student.student_class.name|default:"—" }}</td>
+                    {% for cell in row.cells %}
+                    <td class="{% if cell == 'Present' %}ana-cell-ok{% elif cell == 'Absent' %}ana-cell-no{% elif cell == 'Late' %}ana-cell-warn{% else %}ana-cell-na{% endif %}">
+                        {% if cell == "Present" %}✓{% elif cell == "Absent" %}✗{% elif cell == "Late" %}⏱{% else %}—{% endif %}
+                    </td>
+                    {% endfor %}
+                    <td>
+                        {% if row.rate < 0 %}<span class="ana-none">no data</span>
+                        {% elif row.rate >= 0.8 %}<span class="ana-rate-ok">{{ row.rate_pct }}%</span>
+                        {% elif row.rate >= 0.5 %}<span class="ana-rate-warn">{{ row.rate_pct }}%</span>
+                        {% else %}<span class="ana-rate-bad">{{ row.rate_pct }}%</span>{% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="8">{% include "results/partials/empty_state.html" with title="No students match this filter" subtitle="Adjust the class, stream or search filters." %}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% include "results/partials/pager.html" with page_obj=page_obj param="page" request=request label="Weekly Attendance" %}
+
+</div>
+
+{% endblock %}

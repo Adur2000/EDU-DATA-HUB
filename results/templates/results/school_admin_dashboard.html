@@ -1249,6 +1249,31 @@ body.dark-mode .report-exam-row select { background: #1e293b; color: #f1f5f9; bo
 .ana-table { width: 100%; border-collapse: collapse; }
 .ana-table td, .ana-table th { white-space: normal; }
 
+/* ===== Fixed-height dashboard cards (~400px, internal scroll) ===== */
+.ana-cardcap { max-height: 400px; overflow: auto; overscroll-behavior: contain; }
+.ana-cardcap thead th { position: sticky; top: 0; z-index: 2; background: #f8fafc; }
+.ana-cardhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.ana-cardhead .ana-viewall { font-size: 12.5px; font-weight: 700; color: #0284c7; text-decoration: none; white-space: nowrap; }
+.ana-cardhead .ana-viewall:hover { text-decoration: underline; }
+.ana-compact td, .ana-compact th { padding: 5px 10px; font-size: 13px; }
+.ana-compact .ana-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ana-compact .ana-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 160px; }
+.ana-none { color: #94a3b8; font-style: italic; }
+.ana-worktoggle { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid #eef2f7; margin-top: 6px; padding: 9px 10px 2px; font: inherit; font-size: 12.5px; font-weight: 700; color: #0284c7; cursor: pointer; }
+.ana-worktoggle:hover { text-decoration: underline; }
+tr.ana-unassigned-row { display: none; }
+.show-unassigned tr.ana-unassigned-row { display: table-row; }
+.ana-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #cbd5e1; background: transparent; }
+.ana-dot.on { background: #16a34a; border-color: #16a34a; }
+.ana-act-ic.edit { color: #2563eb; } .ana-act-ic.add { color: #16a34a; }
+.ana-act-ic.delete { color: #dc2626; } .ana-act-ic.allocate { color: #7c3aed; }
+.ana-act-ic.record { color: #d97706; } .ana-act-ic.other { color: #64748b; }
+.ana-time-rel { color: #64748b; font-size: 12px; white-space: nowrap; }
+@media (max-width: 768px) {
+    .ana-name { max-width: 110px; }
+    .ana-compact td, .ana-compact th { padding: 4px 8px; font-size: 12.5px; }
+}
+
 /* Performance level distribution stack */
 .ana-stack {
     display: flex;
@@ -1693,9 +1718,13 @@ function openAcademicReportExport() {
                 <canvas id="attendanceChart"></canvas>
             </div>
             <div class="chart-card">
-                <h4 class="ana-card-title"><span class="ana-ic">👩‍🏫</span> Teacher Workload</h4>
-                <div class="ana-scroll">
-                <table class="table ana-table ana-workload">
+                <div class="ana-cardhead">
+                    <h4 class="ana-card-title"><span class="ana-ic">👩‍🏫</span> Teacher Workload</h4>
+                    <a class="ana-viewall" href="{% url 'admin_teacher_workload' %}">View All Teachers →</a>
+                </div>
+                <p class="ana-sub">Top 5 by assignments</p>
+                <div class="ana-scroll ana-cardcap">
+                <table class="table ana-table ana-workload ana-compact">
     <thead>
         <tr>
             <th>Teacher</th>
@@ -1704,19 +1733,16 @@ function openAcademicReportExport() {
         </tr>
     </thead>
     <tbody id="workloadBody">
-        {% for teacher in teachers %}
-        <tr data-classes="{% with n=teacher.classes.all|length %}{{ n }}{% endwith %}"
-            data-subjects="{% with n=teacher.subjects.all|length %}{{ n }}{% endwith %}">
-            <td class="ana-who"><span class="ana-avatar" aria-hidden="true">{{ teacher.full_name|slice:":2"|upper }}</span><span class="ana-name">{{ teacher.full_name|default:"—" }}</span></td>
+        {% for row in workload_top %}
+        <tr class="{% if row.load == 0 %}ana-unassigned-row{% endif %}">
+            <td class="ana-who"><span class="ana-avatar" aria-hidden="true">{{ row.teacher.full_name|slice:":2"|upper }}</span><span class="ana-name">{{ row.teacher.full_name|default:"—" }}</span></td>
             <td>
-                {% for c in teacher.classes.all %}<span class="ana-chip">{{ c.name }}</span>
-                {% empty %}<span class="ana-none">Not assigned</span>{% endfor %}
-                <span class="ana-mini"></span>
+                {% if row.classes %}{% for c in row.classes|slice:":3" %}<span class="ana-chip">{{ c.name }}</span> {% endfor %}{% if row.n_classes > 3 %}<span class="ana-none">+{{ row.n_classes|add:"-3" }}</span>{% endif %}
+                {% else %}<span class="ana-none">Not assigned</span>{% endif %}
             </td>
             <td>
-                {% for s in teacher.subjects.all %}<span class="ana-chip alt">{{ s.name }}</span>
-                {% empty %}<span class="ana-none">Not assigned</span>{% endfor %}
-                <span class="ana-mini"></span>
+                {% if row.subjects %}{% for s in row.subjects|slice:":3" %}<span class="ana-chip alt">{{ s.name }}</span> {% endfor %}{% if row.n_subjects > 3 %}<span class="ana-none">+{{ row.n_subjects|add:"-3" }}</span>{% endif %}
+                {% else %}<span class="ana-none">Not assigned</span>{% endif %}
             </td>
         </tr>
         {% empty %}
@@ -1725,6 +1751,20 @@ function openAcademicReportExport() {
     </tbody>
 </table>
                 </div>
+                <button type="button" class="ana-worktoggle" id="workloadToggle"
+                        data-show="Show unassigned teachers ({{ workload_unassigned }}) →"
+                        data-hide="Hide unassigned teachers ↑">Show unassigned teachers ({{ workload_unassigned }}) →</button>
+<script>
+(function () {
+    var btn = document.getElementById('workloadToggle');
+    var card = btn ? btn.closest('.chart-card') : null;
+    if (!btn || !card) return;
+    btn.addEventListener('click', function () {
+        var on = card.classList.toggle('show-unassigned');
+        btn.textContent = on ? btn.getAttribute('data-hide') : btn.getAttribute('data-show');
+    });
+})();
+</script>
             </div>
 
             <!-- Attendance Summary Card -->
@@ -1759,9 +1799,12 @@ function openAcademicReportExport() {
 
         <!-- Student Matrix -->
         <div class="table-card">
-            <h3 class="ana-card-title-lg"><span class="ana-ic">👨‍🎓</span> Student Matrix</h3>
-            <div class="ana-scroll">
-            <table class="table ana-table ana-matrix">
+            <div class="ana-cardhead">
+                <h3 class="ana-card-title-lg"><span class="ana-ic">👨‍🎓</span> Student Matrix</h3>
+                <a class="ana-viewall" href="{% url 'student_list' %}">View All Students →</a>
+            </div>
+            <div class="ana-scroll ana-cardcap">
+            <table class="table ana-table ana-matrix ana-compact">
                 <thead>
                     <tr>
                         <th>Name</th>
@@ -1772,20 +1815,23 @@ function openAcademicReportExport() {
                     </tr>
                 </thead>
                 <tbody>
-                    {% for s in students_page %}
+                    {% for item in students_card %}
                     <tr>
+                        {% with s=item.s %}
                         <td class="ana-who"><span class="ana-avatar" aria-hidden="true">{{ s.name|slice:":2"|upper }}</span><span class="ana-name">{{ s.name|default:"—" }}</span></td>
                         <td>{{ s.student_id|default:"—" }}</td>
                         <td>{{ s.student_class.name|default:"—" }}</td>
                         <td>
-                            {% if s.fee_set.exists %}
-                                {% if s.fee_set.last.paid %}<span class="ana-badge green">Paid</span>
-                                {% else %}<span class="ana-badge red">Unpaid</span>{% endif %}
-                            {% else %}
-                                <span class="ana-dash">—</span>
-                            {% endif %}
+                            {% if item.fee == "paid" %}<span class="ana-badge green">Paid</span>
+                            {% elif item.fee == "partial" %}<span class="ana-badge amber">Partial</span>
+                            {% elif item.fee == "unpaid" %}<span class="ana-badge red">Unpaid</span>
+                            {% else %}<span class="ana-dash">—</span>{% endif %}
                         </td>
-                        <td class="ana-rank" data-rank="{{ s.rank|default:'' }}">{{ s.rank|default:"—" }}</td>
+                        <td class="ana-rank" data-rank="{{ item.rank|default:'' }}">
+                            {% if item.rank == 1 %}🥇{% elif item.rank == 2 %}🥈{% elif item.rank == 3 %}🥉
+                            {% elif item.rank %}{{ item.rank }}{% else %}<span class="ana-dash">—</span>{% endif %}
+                        </td>
+                        {% endwith %}
                     </tr>
                     {% empty %}
                     <tr><td colspan="5">{% include "results/partials/empty_state.html" with title="No students in this school" subtitle="Register students to populate the matrix." %}</td></tr>
@@ -1799,9 +1845,12 @@ function openAcademicReportExport() {
 
         <!-- Weekly Attendance Overview -->
 <div class="table-card mt-4">
-    <h3 class="ana-card-title-lg"><span class="ana-ic">📅</span> Weekly Attendance Overview</h3>
-    <div class="ana-scroll">
-    <table class="table table-bordered text-center ana-weekly">
+    <div class="ana-cardhead">
+        <h3 class="ana-card-title-lg"><span class="ana-ic">📅</span> Weekly Attendance Overview</h3>
+        <a class="ana-viewall" href="{% url 'admin_weekly_attendance' %}">View Full Attendance →</a>
+    </div>
+    <div class="ana-scroll ana-cardcap">
+    <table class="table table-bordered text-center ana-weekly ana-compact">
         <thead>
             <tr>
                 <th>Student</th>
@@ -1812,28 +1861,21 @@ function openAcademicReportExport() {
         </thead>
 
         <tbody>
-            {% for student in students_page %}
+            {% for student in weekly_students %}
                 <tr>
                     <td class="ana-who">{{ student.name|default:"—" }}</td>
 
                     {% for day in week_days_display %}
-
                         {% with student_data=attendance_lookup|get_item:student.id %}
                             {% with status=student_data|get_item:day %}
-
-                                <td class="{% if day|date:'N' > '5' %}ana-weekend {% endif %}{% if status == 'Present' %}ana-cell-ok{% elif status == 'Absent' %}ana-cell-no{% else %}ana-cell-na{% endif %}">
-                                    {% if status == "Present" %}
-                                        ✓
-                                    {% elif status == "Absent" %}
-                                        ✗
-                                    {% else %}
-                                        —
-                                    {% endif %}
+                                <td class="{% if status == 'Present' %}ana-cell-ok{% elif status == 'Absent' %}ana-cell-no{% else %}ana-cell-na{% endif %}">
+                                    {% if status == "Present" %}✓
+                                    {% elif status == "Absent" %}✗
+                                    {% elif status == "Late" %}⏱
+                                    {% else %}—{% endif %}
                                 </td>
-
                             {% endwith %}
                         {% endwith %}
-
                     {% endfor %}
                 </tr>
             {% empty %}
@@ -1842,7 +1884,6 @@ function openAcademicReportExport() {
         </tbody>
     </table>
     </div>
-    {% include "results/partials/pager.html" with page_obj=students_page param="page" request=request label="Weekly Attendance" %}
 </div>
 {% endif %}
 
@@ -2223,159 +2264,84 @@ new Chart(document.getElementById('attendanceChart'), {
 });
 
 </script>
-    <h4>🔐 Staff Permissions</h4>
-<form method="post" action="{% url 'bulk_update_staff_permissions' %}">
-    {% csrf_token %}
+    <div class="ana-cardhead">
+        <h3 class="ana-card-title-lg"><span class="ana-ic">🔐</span> Staff Permissions</h3>
+        <a class="ana-viewall" href="{% url 'admin_staff_permissions' %}">Manage Permissions →</a>
+    </div>
     <div style="max-width:100%; overflow-x:auto;">
-        <table class="table table-bordered table-hover table-sm permissions-table">
-            <thead class="table-light">
+        <div class="ana-cardcap">
+        <table class="table table-sm ana-compact permissions-table">
+            <thead>
                 <tr>
-                    <th>Name</th>
+                    <th class="ana-stickycell">Staff</th>
                     <th>Type</th>
-                    <th>Upload Marks</th>
-                    <th>View Results</th>
-                    <th>Manage Students</th>
-                    <th>Manage Exams</th>
-                    <th>View Analytics</th>
-                    <th>Mark Attendance</th>
-                    <th>Fee Records</th>
-                    <th>Exam Results</th>
-                    <th>Teacher Records</th>
-                    <th>Attendance Records</th>
-                    <th>Elections</th>
-                    <th>Upload Summary</th>
-                    <th>Add Fee Payment</th>
-                    <th>Log Attendance</th>
-                    <th>Apply Off Duty</th>
-                    <th>Staff</th>
-                    <th>Teachers</th>
-                    <th>Fees</th>
-                    <th>Library</th>
-                    <th>Timetable</th>
-                    <th>Classes</th>
-                    <th>Subjects</th>
-                    <th>Streams</th>
-                    <th>Events Calendar</th>
-                    <th>Alumni</th>
-                    <th>Export Results</th>
-                    <th>Teachers Att.</th>
-                    <th>Accounts</th>
-                    <th>Documents</th>
-                    <th>Tuition</th>
-                    <th>Assets</th>
-                    <th>HR</th>
-                    <th>Accounting</th>
-                    <th>Accountant</th>
-                    <th>Transport</th>
-                    <th>Health</th>
-                    <th>Comm.</th>
-                    <th>ERP</th>
-                    <th>Sports</th>
-                    <th>Accomm.</th>
-                    <th>Discipline</th>
-                    <th>Approvals</th>
-                    <th>Curriculum</th>
-                    <th>Manage Curriculum</th>
+                    {% for f in perm_card_fields %}
+                    <th title="{{ f.2 }}">{{ f.0 }}</th>
+                    {% endfor %}
                 </tr>
             </thead>
             <tbody>
-                {% for entry in perm_page %}
+                {% for entry in perm_card %}
                 <tr>
-                    <td><strong>{{ entry.name }}</strong></td>
-                    <td>
-                        {% if entry.kind == 't' %}👩‍🏫 Teacher{% else %}🧑‍💼 Staff{% endif %}
+                    <td class="ana-stickycell ana-who"><span class="ana-avatar" aria-hidden="true">{{ entry.name|slice:":2"|upper }}</span><span class="ana-name">{{ entry.name|default:"—" }}</span></td>
+                    <td>{% if entry.kind == 't' %}👩‍🏫 Teacher{% else %}🧑‍💼 Staff{% endif %}</td>
+                    {% for f in perm_card_fields %}
+                    <td title="{{ f.2 }}">
+                        <span class="ana-dot {% if entry.granted|get_item:f.1 %}on{% endif %}"></span>
                     </td>
-                    <td><input type="checkbox" name="upload_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_upload_marks %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="results_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_results %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="students_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_students %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="exams_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_exams %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="analytics_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_analytics %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="attendance_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_mark_attendance %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="fee_records_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_fee_records %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="exam_results_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_exam_results %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="teacher_records_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_teacher_records %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="attendance_records_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_attendance_records %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="elections_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_elections %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="upload_summary_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_upload_summary %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="add_fee_payment_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_add_fee_payment %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="log_attendance_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_log_attendance %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="off_duty_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_apply_off_duty %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="staff_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_staff %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="teachers_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_teachers %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="fees_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_fees %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="library_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_library %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="timetable_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_timetable %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="classes_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_classes %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="subjects_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_subjects %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="streams_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_streams %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="events_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_events %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="alumni_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_alumni %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="export_results_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_export_results %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="teacher_attendance_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_view_teacher_attendance %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="accounts_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_accounts %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="documents_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_upload_documents %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="tuition_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_tuition %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="assets_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_assets %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="hr_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_hr %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="accounting_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_accounting %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="accountant_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_accountant %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="transport_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_transport %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="health_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_health %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="communication_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_communication %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="erp_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_erp %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="sports_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_sports %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="accommodation_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_accommodation %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="discipline_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_discipline %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="approvals_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_approvals %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="curriculum_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_access_curriculum %}checked{% endif %}></td>
-                    <td><input type="checkbox" name="curriculum_manage_{{ entry.kind }}_{{ entry.id }}" {% if entry.perm.can_manage_curriculum %}checked{% endif %}></td>
+                    {% endfor %}
                 </tr>
                 {% empty %}
-                <tr>
-                    <td colspan="43" style="text-align:center;color:#888;">
-                        No staff or teachers found.
-                    </td>
-                </tr>
+                <tr><td colspan="2">{% include "results/partials/empty_state.html" with title="No staff yet" subtitle="Add teachers or staff to manage permissions." %}</td></tr>
                 {% endfor %}
             </tbody>
         </table>
+        </div>
     </div>
-    {% include "results/partials/pager.html" with page_obj=perm_page param="perm_page" request=request label="Staff Permissions" %}
-    <button type="submit" class="btn btn-primary mt-2">Save Permissions</button>
-</form>
 
 <style>
 .permissions-table th, .permissions-table td {
-    font-size: 0.85rem;
-    padding: 6px 8px;
+    font-size: 0.8rem;
+    padding: 5px 8px;
     white-space: nowrap;
 }
+.ana-stickycell { position: sticky; left: 0; background: #fff; z-index: 1; }
+thead .ana-stickycell { z-index: 3; background: #f8fafc; }
 </style>
 
 
 
-        <h3>Recent Activity</h3>
-        <table class="table table-striped">
-            <tr>
-                <th>User</th>
-                <th>Action</th>
-                <th>Details</th>
-                <th>Time</th>
-            </tr>
-            {% for log in log_page %}
-            <tr>
-                <td>{{ log.user.username }}</td>
-                <td>{{ log.action }}</td>
-                <td>{{ log.details }}</td>
-                <td>{{ log.timestamp|date:"M d, Y H:i" }}</td>
-            </tr>
-            {% empty %}
-            <tr>
-                <td colspan="4">No recent activity.</td>
-            </tr>
-            {% endfor %}
+        <div class="ana-cardhead">
+            <h3 class="ana-card-title-lg"><span class="ana-ic">🕒</span> Recent Activity</h3>
+            <a class="ana-viewall" href="{% url 'admin_activity_log' %}">View Full Activity Log →</a>
+        </div>
+        <div class="ana-cardcap">
+        <table class="table ana-table ana-compact">
+            <thead>
+                <tr>
+                    <th>User</th>
+                    <th>Action</th>
+                    <th>Details</th>
+                    <th>Time</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in activity_card %}
+                <tr>
+                    <td class="ana-who"><span class="ana-avatar" aria-hidden="true">{{ log.user.username|slice:":2"|upper }}</span><span class="ana-name">{{ log.user.username|default:"—" }}</span></td>
+                    <td>
+                        <span class="ana-act-ic {% include 'results/partials/activity_icon_class.html' with t=log.action_type %}">◆</span>
+                        {{ log.action }}
+                    </td>
+                    <td title="{{ log.action_details|default:'' }}">{{ log.action_details|default:"—"|truncatechars:48 }}</td>
+                    <td class="ana-time-rel" title="{{ log.timestamp|date:'M d, Y H:i' }}">{{ log.timestamp|timesince }} ago</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4">{% include "results/partials/empty_state.html" with title="No recent activity" subtitle="Actions across your school will appear here." %}</td></tr>
+                {% endfor %}
+            </tbody>
         </table>
-        {% include "results/partials/pager.html" with page_obj=log_page param="log_page" request=request label="Recent Activity" %}
+        </div>
 
                     
             

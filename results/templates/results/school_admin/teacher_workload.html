@@ -1,0 +1,67 @@
+{% extends "results/school_admin/base_page.html" %}
+{% load custom_tags %}
+
+{% block page_body %}
+
+<div class="sap-card">
+
+    <div class="sap-cardhead">
+        <div>
+            <h2 class="sap-card-title"><span aria-hidden="true">👩‍🏫</span> Teacher Workload</h2>
+            <p class="sap-sub">Every teacher, sorted by total class + subject assignments.</p>
+        </div>
+        <a class="sap-back" href="{% url 'school_admin_dashboard' %}">← Back to Dashboard</a>
+    </div>
+
+    <form method="get" class="sap-filters">
+        <input type="search" name="q" value="{{ q }}" placeholder="Search teacher name…">
+        <select name="status">
+            <option value="">All teachers</option>
+            <option value="assigned" {% if status_filter == 'assigned' %}selected{% endif %}>Assigned only</option>
+            <option value="unassigned" {% if status_filter == 'unassigned' %}selected{% endif %}>Unassigned only</option>
+        </select>
+        <button type="submit" class="sap-btn">Apply</button>
+        {% if q or status_filter %}<a class="sap-btn ghost" href="{% url 'admin_teacher_workload' %}">Clear</a>{% endif %}
+    </form>
+
+    <p class="sap-note">{{ total_teachers }} teacher{{ total_teachers|pluralize }} · showing {{ page_obj.object_list|length }} on this page</p>
+
+    <div class="ana-scroll">
+        <table class="ana-table ana-compact">
+            <thead>
+                <tr>
+                    <th>Teacher</th>
+                    <th>Classes ({{ rows|length }})</th>
+                    <th>Subjects</th>
+                    <th>Total Load</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td class="ana-who">
+                        <span class="ana-avatar" aria-hidden="true">{{ row.teacher.full_name|slice:":2"|upper }}</span>
+                        <span class="ana-name">{{ row.teacher.full_name|default:"—" }}</span>
+                    </td>
+                    <td>
+                        {% if row.classes %}{% for c in row.classes %}<span class="ana-chip">{{ c.name }}</span> {% endfor %}
+                        {% else %}<span class="ana-none">Not assigned</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if row.subjects %}{% for s in row.subjects %}<span class="ana-chip alt">{{ s.name }}</span> {% endfor %}
+                        {% else %}<span class="ana-none">Not assigned</span>{% endif %}
+                    </td>
+                    <td><strong>{{ row.load }}</strong></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4">{% include "results/partials/empty_state.html" with title="No teachers match this filter" subtitle="Adjust the search or status filter." %}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% include "results/partials/pager.html" with page_obj=page_obj param="page" request=request label="Teacher Workload" %}
+
+</div>
+
+{% endblock %}

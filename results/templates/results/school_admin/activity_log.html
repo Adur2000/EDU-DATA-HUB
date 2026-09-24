@@ -1,0 +1,77 @@
+{% extends "results/school_admin/base_page.html" %}
+{% load custom_tags %}
+
+{% block page_body %}
+
+<div class="sap-card">
+
+    <div class="sap-cardhead">
+        <div>
+            <h2 class="sap-card-title"><span aria-hidden="true">📜</span> Activity Log</h2>
+            <p class="sap-sub">Every action in your school — user, action, details and time.</p>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+            <a class="sap-btn ghost" href="?{% for k,v in request.GET.items %}{% if k != 'export' %}{{ k|urlencode }}={{ v|urlencode }}&{% endif %}{% endfor %}export=csv">⬇ Export CSV</a>
+            <a class="sap-back" href="{% url 'school_admin_dashboard' %}">← Back to Dashboard</a>
+        </div>
+    </div>
+
+    <form method="get" class="sap-filters">
+        <input type="search" name="q" value="{{ q }}" placeholder="Search action, details or user…">
+        <select name="user">
+            <option value="">All users</option>
+            {% for u in actors %}<option value="{{ u.id }}" {% if user_f == u.id|stringformat:"s" %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+        </select>
+        <select name="type">
+            <option value="">All types</option>
+            {% for t in types %}<option value="{{ t }}" {% if type_f == t %}selected{% endif %}>{{ t|title }}</option>{% endfor %}
+        </select>
+        <input type="date" name="from" value="{{ dfrom }}" title="From date">
+        <input type="date" name="to" value="{{ dto }}" title="To date">
+        <button type="submit" class="sap-btn">Apply</button>
+        {% if q or user_f or type_f or dfrom or dto %}<a class="sap-btn ghost" href="{% url 'admin_activity_log' %}">Clear</a>{% endif %}
+    </form>
+
+    <p class="sap-note">{{ total_logs }} entr{{ total_logs|pluralize:"y,ies" }} · showing {{ page_obj.object_list|length }} on this page</p>
+
+    <div class="ana-scroll">
+        <table class="ana-table ana-compact">
+            <thead>
+                <tr>
+                    <th>User</th>
+                    <th>Action</th>
+                    <th>Details</th>
+                    <th>Time</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td class="ana-who">
+                        {% if log.user %}
+                        <span class="ana-avatar" aria-hidden="true">{{ log.user.username|slice:":2"|upper }}</span>
+                        <span class="ana-name">{{ log.user.get_full_name|default:log.user.username }}</span>
+                        {% else %}
+                        <span class="ana-avatar" aria-hidden="true">—</span>
+                        <span class="ana-name ana-none">System / removed user</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="ana-act-ic {% include 'results/partials/activity_icon_class.html' with t=log.action_type %}">◆</span>
+                        {{ log.action }}
+                    </td>
+                    <td title="{{ log.action_details|default:'' }}">{{ log.action_details|default:"—"|truncatechars:60 }}</td>
+                    <td class="ana-time-rel" title="{{ log.timestamp|date:'M d, Y H:i' }}">{{ log.timestamp|date:"d M Y, H:i" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4">{% include "results/partials/empty_state.html" with title="No activity found" subtitle="Actions across your school will appear here." %}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% include "results/partials/pager.html" with page_obj=page_obj param="page" request=request label="Activity Log" %}
+
+</div>
+
+{% endblock %}

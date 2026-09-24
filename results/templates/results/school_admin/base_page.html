@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% load static custom_tags %}
+{% comment %}
+Shared shell for the school-admin extension pages (teacher workload,
+weekly attendance, staff permissions, activity log).
+
+Mirrors the School Admin Dashboard chrome exactly: same fixed dark
+sidebar with live subscription chip, same topbar, same mobile
+off-canvas behaviour, same active-item highlight.
+Extends base.html so the global nav/theme helpers (toggleTheme) load.
+{% endcomment %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/school_admin_pages.css' %}">
+
+<div class="dashboard">
+
+    <!-- ================= SIDEBAR (identical to dashboard) ================= -->
+    <div class="sidebar">
+        <div class="logo-section">
+            <img src="{% static 'images/EduData Hub logo design.png' %}" class="logo">
+            <h2>EduData Hub</h2>
+        </div>
+
+        {% if subscription %}
+        <div class="side-sub side-sub-{{ subscription.status }}" id="subChip"
+             data-end="{{ subscription.end_date_iso }}">
+            <div class="side-sub-plan">💳 {{ subscription.plan_label }}</div>
+            <div class="side-sub-count" id="subCount">
+                {% if subscription.is_valid %}⏳ {{ subscription.days_left }} day{{ subscription.days_left|pluralize }} left
+                {% else %}⛔ Subscription expired{% endif %}
+            </div>
+            {% if subscription.end_date %}
+            <div class="side-sub-end">ends {{ subscription.end_date|date:"d M Y" }}</div>
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="side-sub side-sub-muted">
+            <div class="side-sub-plan">💳 No subscription set</div>
+        </div>
+        {% endif %}
+
+        <ul class="sidebar-menu">
+            <li><a href="{% url 'school_admin_dashboard' %}">🏠 Dashboard</a></li>
+            {% if sidebar_perms.staff %}<li><a href="{% url 'teachers_and_staff' %}">👥 Teachers and Staff</a></li>{% endif %}
+            {% if sidebar_perms.students %}<li><a href="{% url 'student_list' %}">👨‍🎓 Admissions</a></li>{% endif %}
+            <li><a href="{% url 'admin_attendance_overview' %}">🗓 Attendance Overview</a></li>
+            <li class="nav-divider" role="separator"></li>
+            <li><a href="{% url 'admin_teacher_workload' %}">📊 Teacher Workload</a></li>
+            <li><a href="{% url 'admin_weekly_attendance' %}">📅 Weekly Attendance</a></li>
+            <li><a href="{% url 'admin_staff_permissions' %}">🔐 Staff Permissions</a></li>
+            <li><a href="{% url 'admin_activity_log' %}">📜 Activity Log</a></li>
+        </ul>
+
+        <button onclick="toggleTheme()">🌙 Mode</button>
+    </div>
+
+    <!-- Mobile sidebar backdrop -->
+    <div class="sidebar-backdrop" onclick="toggleMobileSidebar(false)"></div>
+
+    <!-- ================= MAIN ================= -->
+    <div class="main sap-main">
+
+        <!-- Header -->
+        <div class="header text-center sap-pagehead">
+            <button type="button" class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="Open menu">
+                &#9776;
+            </button>
+            <h1 style="margin:0; font-size:22px; font-weight:bold;">{{ sap_title }}</h1>
+            <p style="margin:2px 0 0; font-size:13px; color:#555;">{{ sap_subtitle }}</p>
+        </div>
+
+        {% block page_body %}{% endblock %}
+
+    </div>
+</div>
+
+<script>
+/* ⚙️ Off-canvas sidebar on mobile (same helper as the dashboard) */
+function toggleMobileSidebar(force) {
+    var sb = document.querySelector('.sidebar');
+    var bd = document.querySelector('.sidebar-backdrop');
+    if (!sb) return;
+    var open = (typeof force === 'boolean') ? force : !sb.classList.contains('open');
+    sb.classList.toggle('open', open);
+    if (bd) bd.classList.toggle('show', open);
+}
+/* Highlight the current page in the sidebar */
+(function () {
+    var here = window.location.pathname;
+    document.querySelectorAll('.sidebar-menu a').forEach(function (a) {
+        if (a.getAttribute('href') === here) a.classList.add('active');
+    });
+})();
+/* Live subscription countdown */
+(function () {
+    var chip = document.getElementById('subChip');
+    var out = document.getElementById('subCount');
+    if (!chip || !out || !chip.getAttribute('data-end')) return;
+    var end = new Date(chip.getAttribute('data-end') + 'T23:59:59');
+    if (isNaN(end.getTime())) return;
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+    function tick() {
+        var diff = end.getTime() - Date.now();
+        if (diff <= 0) { out.textContent = '⛔ Subscription expired'; return; }
+        var d = Math.floor(diff / 86400000);
+        var h = Math.floor(diff % 86400000 / 3600000);
+        var m = Math.floor(diff % 3600000 / 60000);
+        var s = Math.floor(diff % 60000 / 1000);
+        out.textContent = '⏳ ' + d + ' day' + (d === 1 ? '' : 's') + ' left · ' + pad(h) + ':' + pad(m) + ':' + pad(s);
+    }
+    tick(); setInterval(tick, 1000);
+})();
+</script>
+{% endblock %}
