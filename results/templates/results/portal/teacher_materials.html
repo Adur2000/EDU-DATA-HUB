@@ -23,6 +23,24 @@
   .ci-stat span{font-size:8.5pt;color:#64748b;text-transform:uppercase;}
   .bar{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin-top:6px;}
   .bar>i{display:block;height:100%;background:linear-gradient(90deg,#1e3c72,#2a5298);}
+
+  /* ---- Tablet (768-1365px) ---- */
+  @media (min-width:768px) and (max-width:1365px){
+    .tm-wrap{max-width:100%;}
+  }
+  /* ---- Android / phone (<768px) ---- */
+  @media (max-width:767px){
+    .tm-wrap{padding:0 4px;}
+    .tm-tab{flex:1 1 auto;text-align:center;padding:10px 12px;min-height:44px;}
+    .card{padding:12px;}
+    table.t{display:block;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+    table.t th,table.t td{white-space:nowrap;padding:9px 8px;}
+    .card form[style]{gap:8px !important;}
+    .card form label{display:block;width:100%;}
+    .card form input[type=number],.card form input[type=text],.card form input[type=date]{width:100%;min-height:44px;box-sizing:border-box;font-size:16px;}
+    .card form .btn{width:100%;min-height:44px;}
+    .btn{min-height:44px;}
+  }
 </style>
 
 <div class="tm-wrap">

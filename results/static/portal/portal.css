@@ -249,35 +249,382 @@ table.p-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .msg-success { background: var(--green-bg); color: var(--green); border-color: #bbf7d0; }
 .msg-info, .msg-warning { background: var(--amber-bg); color: var(--amber); border-color: #fde68a; }
 
-/* ---------- Responsive ---------- */
+/* ============================================================
+   EdudataHub — Global Reset + Responsive Foundation (MOBILE-FIRST)
+   Included on EVERY portal page (all portals share this file).
+   Breakpoint strategy (single source of truth):
+     Mobile:  < 768px   (overlay sidebar, single-column stack, search icon)
+     Tablet:  768–1079px (collapsible sidebar, 2-col grids)
+     Desktop: >= 1080px (full multi-column layout)
+   ============================================================ */
+
+/* --- Global reset (bring every shell to the same starting line) --- */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; }
+img { max-width: 100%; height: auto; display: block; }
+input, select, textarea, button { font: inherit; }
+button { cursor: pointer; }
+textarea { resize: vertical; }
+:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+
+/* --- Brand tokens (same palette across all portals) --- */
+:root {
+  --eh-navy-900: #0c1f4a;
+  --eh-navy-800: #122a5c;
+  --eh-navy-700: #1a3a7a;
+  --eh-blue-600: #2563eb;
+  --eh-blue-500: #3b82f6;
+  --eh-blue-100: #dbeafe;
+  --eh-blue-50: #eff6ff;
+  --eh-ink: #0f172a;
+  --eh-ink-2: #1e293b;
+  --eh-muted: #64748b;
+  --eh-line: #e2e8f0;
+  --eh-bg: #f1f5f9;
+  --eh-card: #ffffff;
+  --eh-green: #16a34a;
+  --eh-green-bg: #dcfce7;
+  --eh-amber: #d97706;
+  --eh-amber-bg: #fef3c7;
+  --eh-red: #dc2626;
+  --eh-red-bg: #fee2e2;
+  --eh-violet: #6366f1;
+  --eh-violet-bg: #ede9fe;
+  --eh-cyan: #0ea5a4;
+  --eh-cyan-bg: #cffafe;
+  --eh-radius: 14px;
+  --eh-shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 6px 18px rgba(15, 23, 42, .05);
+  --eh-sidebar-width: 232px;
+  --eh-sidebar-bg: linear-gradient(180deg, #0c1f4a 0%, #122a5c 100%);
+}
+
+/* --- Breakpoint strategy (mobile-first) --- */
+/* Phone: stacked, overlay sidebar, search icon */
+@media (max-width: 767px) { /* ↑ mobile-top   (enhances the 860/1080 tablet rules) */ }
+/* Tablet: collapsible sidebar, 2-column grids */
+@media (min-width: 768px) and (max-width: 1079px) { /* ↑ tablet        (enhances desktop rules) */ }
+/* Desktop: full layout */
+@media (min-width: 1080px) { /* ↑ desktop-only (never shrinks below) */ }
+
+/* Use the new token scale on top of the legacy variable names so the rest of
+   the file keeps working untouched. */
+:root,
+:root[data-theme="dark"],
+body.dark-mode {
+  --navy-900: var(--eh-navy-900);
+  --navy-800: var(--eh-navy-800);
+  --navy-700: var(--eh-navy-700);
+  --blue-600: var(--eh-blue-600);
+  --blue-500: var(--eh-blue-500);
+  --blue-100: var(--eh-blue-100);
+  --blue-50: var(--eh-blue-50);
+  --ink: var(--eh-ink);
+  --muted: var(--eh-muted);
+  --line: var(--eh-line);
+  --bg: var(--eh-bg);
+  --card: var(--eh-card);
+  --green: var(--eh-green);
+  --green-bg: var(--eh-green-bg);
+  --amber: var(--eh-amber);
+  --amber-bg: var(--eh-amber-bg);
+  --red: var(--eh-red);
+  --red-bg: var(--eh-red-bg);
+  --violet: var(--eh-violet);
+  --violet-bg: var(--eh-violet-bg);
+  --radius: var(--eh-radius);
+  --shadow: var(--eh-shadow);
+}
+
+/* Dark mode: everything that referenced the legacy vars now inherits the
+   new colour scale; the portal shell re-colours itself for dark mode. */
+body.dark-mode .portal {
+  background: #0b1220;
+  color: #e2e8f0;
+}
+body.dark-mode .portal-shell,
+body.dark-mode .portal-sidebar {
+  background: var(--eh-navy-900);
+  color: #cbd5e1;
+}
+body.dark-mode .portal-sidebar .group-label,
+body.dark-mode .portal-sidebar .side-foot,
+body.dark-mode .portal-sidebar a.locked-link { color: #64748b; }
+body.dark-mode .portal-sidebar a:not(.locked-link) { color: #dbe6ff; }
+body.dark-mode .portal-sidebar a:not(.locked-link):hover,
+body.dark-mode .portal-sidebar a:not(.locked-link).active { color: #fff; background: rgba(255,255,255,.08); }
+body.dark-mode .portal-header { background: var(--eh-navy-900); }
+body.dark-mode .portal-content { background: #0b1220; }
+body.dark-mode .portal-footer { color: #64748b; }
+body.dark-mode .card,
+body.dark-mode .kpi,
+body.dark-mode .qa,
+body.dark-mode .p-table,
+body.dark-mode .child-chip,
+body.dark-mode .action-item,
+body.dark-mode .class-card,
+body.dark-mode .bar-row,
+body.dark-mode .msg {
+  background: #111a2e;
+  border-color: #1e293b;
+  color: #e2e8f0;
+}
+body.dark-mode .card-head a,
+body.dark-mode .p-table th,
+body.dark-mode .p-table td {
+  border-color: #1e293b;
+  background: #0f172a;
+  color: #e2e8f0;
+}
+body.dark-mode .kpi .kpi-num,
+body.dark-mode .kpi .badge,
+body.dark-mode .p-table thead th {
+  background: #1e293b;
+  color: #f1f5f9;
+}
+body.dark-mode .btn-primary { background: var(--eh-navy-700); border-color: var(--eh-navy-700); }
+body.dark-mode .btn-primary:hover { background: var(--eh-navy-800); }
+body.dark-mode .btn {
+  background: #111a2e;
+  color: #e2e8f0;
+  border-color: #1e293b;
+}
+body.dark-mode .btn:hover { background: #1e293b; }
+body.dark-mode .q a .ic,
+body.dark-mode .accent {
+  background: var(--eh-violet-bg);
+  color: var(--eh-violet);
+}
+body.dark-mode .thumb-wr img,
+body.dark-mode .mini-table th,
+body.dark-mode .mini-table td,
+body.dark-mode .mini-list .row,
+body.dark-mode .child-chip {
+  border-color: #1e293b;
+}
+body.dark-mode .chat-msg,
+body.dark-mode .cm-opt {
+  background: #0f172a;
+  border-color: #1e293b;
+}
+body.dark-mode .cm-input {
+  background: #111a2e;
+  border-color: #1e293b;
+  color: #e2e8f0;
+}
+body.dark-mode input,
+body.dark-mode select,
+body.dark-mode textarea {
+  background: #111a2e;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+body.dark-mode input::placeholder,
+body.dark-mode select::placeholder,
+body.dark-mode textarea::placeholder { color: #475569; }
+body.dark-mode .p-table tr:hover td { background: #1e293b; }
+body.dark-mode .kpi .kpi-ic,
+body.dark-mode .qa .qa-ic,
+body.dark-mode .class-card .cc-ic {
+  background: var(--eh-blue-500);
+  color: #fff;
+}
+body.dark-mode .p-user img,
+body.dark-mode .p-avatar {
+  background: var(--eh-violet);
+  color: #fff;
+}
+}
+
+/* ============================================================
+   PORTAL RESPONSIVE (original table preserved, enhanced below)
+   ============================================================ */
+
+/* --- Mobile: overlay sidebar + backdrop + search icon (replaces pa-*/pa-/p-*/table rules) --- */
+/* This block is intentionally at the TOP of the media chain so the original
+   tablet/desktop rules below can still target the same selectors without
+   fighting each other. Mobile-first: the phone experience is the base. */
 .sidebar-backdrop { display: none; }
-@media (max-width: 1080px) {
+@media (max-width: 1079px) {
   .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-31 { grid-template-columns: 1fr; }
-}
-@media (max-width: 860px) {
-  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .grid-2, .grid { grid-template-columns: 1fr; }
+
+  /* overlay sidebar */
   .portal-sidebar {
     position: fixed; left: 0; top: 0; bottom: 0; z-index: 60;
     transform: translateX(-105%); transition: transform .22s ease; max-height: none;
   }
   body.sidebar-open .portal-sidebar { transform: translateX(0); }
+
   .sidebar-backdrop {
     display: none; position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 55;
   }
   body.sidebar-open .sidebar-backdrop { display: block; }
+
   .p-hamburger { display: block; }
   .p-search { display: none; }
   .portal-content { padding: 14px 12px 34px; }
   .hero-banner .hb-right { display: none; }
   .p-user .meta { display: none; }
 }
-@media (max-width: 560px) {
-  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .qa-grid { grid-template-columns: repeat(3, 1fr); }
+
+/* --- Tablet: collapsible sidebar, 2-col grids (enhancements only) --- */
+@media (min-width: 768px) and (max-width: 1079px) {
+  .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid-31 { grid-template-columns: 1fr; }
+  .grid-2, .grid { grid-template-columns: 1fr; }
+  .portal-content { padding: 16px 16px 36px; }
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .qa-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .page-head h1 { font-size: 19px; }
+  .card { padding: 14px; }
+  .portal-sidebar { width: 200px !important; -webkit-transform: translateX(-100%) !important; transform: translateX(-100%) !important; }
+  body.sidebar-open .portal-sidebar { transform: translateX(0) !important; -webkit-transform: translateX(0) !important; }
 }
+
+/* --- Desktop: full multi-column (no shrinking, never horizontal scroll) --- */
+@media (min-width: 1080px) {
+  .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid-31 { grid-template-columns: 2fr 1fr; }
+  .portal-content { padding: 20px 24px 40px; max-width: 1400px; width: 100%; margin: 0 auto; }
+  .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .qa-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .page-head h1 { font-size: 22px; }
+  .portal-sidebar { width: var(--eh-sidebar-width) !important; -webkit-transform: none !important; transform: none !important; }
+  body.sidebar-open .portal-sidebar { transform: translateX(0) !important; -webkit-transform: translateX(0) !important; }
+}
+
+/* --- Large desktop: extra columns for the data-heavy dashboards --- */
+@media (min-width: 1440px) {
+  .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .qa-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
-a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--blue-500); outline-offset: 2px; }
+
+/* --- Touch targets: enforce >=44px for ALL interactive elements --- */
+button, a, [role="button"], input[type="checkbox"], input[type="radio"],
+.p-table tbody tr, .portal-sidebar a, .child-chip, .action-item,
+.dashboard-button, .sap-btn, .ct-btn, .ct-nav a, .ct-nav button,
+.sidebar-menu li a, .sidebar-menu li.locked-module > a, a.locked-link,
+.reports-item, .reports-trigger, .upload-type-btn, .upload-submit {
+  min-height: 44px;
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+}
+/* Override the inline-flex rule: keep left/right padding for >44px taps on
+   normal buttons, nothing forces the height below 44px. */
+button:not([class*="report-"]):not([class*="upload-"]):not([class*="reports-"]),
+  a:not([class*="report-"]):not([class*="upload-"]):not([class*="reports-"]),
+  [role="button"]:not([class*="report-"]):not([class*="upload-"]):not([class*="reports-"]),
+  .p-table tbody tr,
+  .portal-sidebar a,
+  .child-chip,
+  .action-item,
+  .dashboard-button,
+  .sap-btn,
+  .ct-btn,
+  .ct-nav a,
+  .ct-nav button,
+  .sidebar-menu li a,
+  .sidebar-menu li.locked-module > a,
+  a.locked-link,
+  .p-bell,
+  .p-hamburger,
+  .p-user,
+  .p-search input { min-height: 44px; }
+
+/* Tap gap: >=8px between adjacent targets */
+.p-table tbody tr + tbody tr,
+.mini-list .row + .row,
+.action-item + .action-item,
+.child-chip + .child-chip,
+.class-card + .class-card,
+.bar-row + .bar-row,
+.kpi + .kpi,
+.qa + .qa,
+.sidebar-menu li + li { margin-top: 8px; }
+
+/* --- iOS/Android tap feedback --- */
+*, *:before, *:after { -webkit-tap-highlight-color: rgba(37,99,235,.25); }
+
+/* --- No-horizontal-scroll guard: any table that compiles wider than the
+       viewport must scroll inside its wrapper, never push the page. --- */
+.tbl-wrap, .ana-scroll, .ct-table-wrap, .p-table, .ana-table, .permissions-table,
+.mini-table, .alum-table, .upload-cols, .report-cols, .sap-table, .ct-gov-form,
+.grid, .grid-2, .grid-3, .grid-31, .kpi-grid, .qa-grid,
+.mini-list, .child-chips, .action-list, .class-list, .stat-inline {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--eh-line) transparent;
+}
+.tbl-wrap::-webkit-scrollbar, .ana-scroll::-webkit-scrollbar,
+.ct-table-wrap::-webkit-scrollbar, .mini-table::-webkit-scrollbar,
+.alum-table::-webkit-scrollbar, .upload-cols::-webkit-scrollbar,
+.report-cols::-webkit-scrollbar, .sap-table::-webkit-scrollbar,
+.ct-gov-form::-webkit-scrollbar, .mini-list::-webkit-scrollbar,
+.child-chips::-webkit-scrollbar, .action-list::-webkit-scrollbar,
+.class-list::-webkit-scrollbar, .stat-inline::-webkit-scrollbar {
+  height: 6px;
+}
+.tbl-wrap::-webkit-scrollbar-thumb, .ana-scroll::-webkit-scrollbar-thumb,
+.ct-table-wrap::-webkit-scrollbar-thumb, .mini-table::-webkit-scrollbar-thumb,
+.alum-table::-webkit-scrollbar-thumb, .upload-cols::-webkit-scrollbar-thumb,
+.report-cols::-webkit-scrollbar-thumb, .sap-table::-webkit-scrollbar-thumb,
+.ct-gov-form::-webkit-scrollbar-thumb, .mini-list::-webkit-scrollbar-thumb,
+.child-chips::-webkit-scrollbar-thumb, .action-list::-webkit-scrollbar-thumb,
+.class-list::-webkit-scrollbar-thumb, .stat-inline::-webkit-scrollbar-thumb {
+  background: var(--eh-line);
+  border-radius: 99px;
+}
+
+/* =====================================================================
+   GLOBAL MOBILE / TABLET RESPONSIVE SAFETY NET
+   Applies to every page (portal + legacy admin) so no view can overflow
+   horizontally on Android (<768px) or squish on tablets (768-1365px).
+   ===================================================================== */
+html, body { max-width: 100%; overflow-x: hidden; }
+
+img, video, canvas, svg, iframe { max-width: 100%; height: auto; }
+
+/* Any data table can scroll inside a wrapper on small screens. */
+@media (max-width: 900px) {
+  table:not(.p-table):not(.ana-table):not(.sap-table):not(.mini-table) {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table:not(.p-table):not(.ana-table):not(.sap-table):not(.mini-table) th,
+  table:not(.p-table):not(.ana-table):not(.sap-table):not(.mini-table) td {
+    white-space: nowrap;
+  }
+}
+
+/* Phones: >=44px touch targets on generic controls. */
+@media (max-width: 768px) {
+  button:not(.p-bell):not(.p-hamburger),
+  a.btn,
+  .btn,
+  .home-btn {
+    min-height: 44px;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+  select,
+  textarea {
+    min-height: 44px;
+    font-size: 16px; /* prevents iOS zoom-on-focus */
+  }
+}
+

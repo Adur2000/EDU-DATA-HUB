@@ -32,8 +32,10 @@
             color: #eaeaea;
         }
 
+        /* Global fallback; branded tables scope their own thead override. */
         body.dark-mode th {
             background: #333 !important;
+            color: #eaeaea !important;
         }
 
         /* ================= TOP NAV ================= */
@@ -191,6 +193,7 @@
             border: 1px solid #ddd;
         }
 
+        /* Global fallback; branded tables scope their own thead override. */
         table th {
             background: #2575fc;
             color: white;
@@ -198,6 +201,128 @@
 
         body.dark-mode table td {
             border: 1px solid #444;
+        }
+
+        /* ================= MOBILE / TABLET RESPONSIVE ================= */
+        @media (max-width: 1024px) {
+            .user-bar {
+                flex-wrap: wrap;
+                gap: 8px;
+                padding: 10px 12px;
+            }
+
+            .left-bar {
+                flex-wrap: wrap;
+                gap: 6px;
+                width: 100%;
+            }
+
+            .home-btn {
+                flex: 0 1 auto;
+                font-size: 13px;
+                padding: 7px 12px;
+            }
+
+            .page-container {
+                padding: 12px;
+            }
+        }
+
+        /* Phones: stack everything, keep tables usable with horizontal scroll */
+        @media (max-width: 768px) {
+            .nav-title {
+                font-size: 12px;
+            }
+
+            .user-bar {
+                padding: 8px;
+                gap: 6px;
+            }
+
+            .left-bar {
+                gap: 5px;
+            }
+
+            .home-btn {
+                font-size: 12px;
+                padding: 8px 10px;
+                min-height: 44px; /* touch target */
+                display: inline-flex;
+                align-items: center;
+            }
+
+            .profile img {
+                width: 36px;
+                height: 36px;
+            }
+
+            .logout-btn,
+            .theme-mini-btn {
+                min-height: 40px;
+                min-width: 40px;
+            }
+
+            .profile-details {
+                position: fixed;
+                top: auto;
+                right: 8px;
+                left: 8px;
+                min-width: 0;
+            }
+
+            .page-container {
+                padding: 10px 8px;
+                overflow-x: auto; /* wide tables scroll here instead of pushing the page */
+                -webkit-overflow-scrolling: touch;
+            }
+
+            table {
+                font-size: 13px;
+            }
+
+            table th,
+            table td {
+                padding: 8px 6px;
+                white-space: nowrap;
+            }
+
+            /* Report cards and other composed layouts keep wrapping */
+            .rc table th,
+            .rc table td {
+                white-space: normal;
+            }
+
+            /* Forms and buttons fill the width nicely */
+            input[type="text"], input[type="email"], input[type="password"],
+            input[type="number"], input[type="date"], input[type="tel"],
+            select, textarea {
+                width: 100%;
+                max-width: 100%;
+                box-sizing: border-box;
+                min-height: 44px;
+                font-size: 16px; /* stops iOS zoom-on-focus */
+            }
+
+            button, .home-btn {
+                max-width: 100%;
+            }
+
+            #ctx-help-panel {
+                width: 100% !important;
+                max-width: 100vw;
+            }
+        }
+
+        /* The global table th rule (#2575fc white on light blue) was
+           defeating the branded gradient headers on the admissions table
+           in dark mode. Scope the override to table.adm only. */
+        body.dark-mode table.adm th {
+            background: linear-gradient(135deg, #1d4ed8, #2563eb) !important;
+            color: #fff !important;
+            border-bottom: 2px solid #1e40af !important;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            font-weight: 800 !important;
         }
 
     </style>
@@ -262,7 +387,7 @@
             {% endif %}
         {% endwith %}
         {% if user.role == "parent" %}
-            <a href="{% url 'module_payments:parent_payment_home' %}" class="home-btn">💳 Pay Fees</a>
+            <a href="{% url 'parent_fee_statement' %}" class="home-btn">🧾 Receipt Statement</a>
         {% endif %}
         {% if user.is_superuser or user.role == "ceo" or user.role == "super_admin" %}
             <a href="{% url 'settings' %}" class="home-btn">⚙️ Settings</a>

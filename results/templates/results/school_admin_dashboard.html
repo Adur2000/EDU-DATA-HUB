@@ -497,41 +497,64 @@ a.locked-link:hover { opacity: 1; }
                 .button-group {
                     margin-top: 16px;
                     margin-bottom: 18px;
-                }
+                }/* KPI cards: 6→3→2→1 across desktop/tablet/phone (Step 4) */
+/* Tablet (768-1079px): 3 columns, compact */
+/* Phone (<768px): 2 columns, stacked */,
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+@media (min-width: 768px) and (max-width: 1079px) {
+    .kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+}
+@media (min-width: 1080px) {
+    .kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+    }
+}
+@media (max-width: 767px) {
+    .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .kpi-card { padding: 8px 6px; }
+    .kpi-card h3 { font-size: 18px; }
+    .kpi-card p { font-size: 11px; }
+}
 
-                /* KPI cards compact */
-                .kpi-grid {
-                    display: grid;
-                    grid-template-columns: repeat(2, 1fr);
-                    gap: 10px;
-                }
-                @media (min-width: 769px) {
-                    .kpi-grid {
-                        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-                    }
-                }
+@media (max-width: 480px) {
+    .kpi-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+}
 
-                .kpi-card {
-                    background: white;
-                    padding: 10px 8px;
-                    border-radius: 8px;
-                    text-align: center;
-                    font-size: 13px;
-                }
+.kpi-card {
+    background: white;
+    padding: 10px 8px;
+    border-radius: 8px;
+    text-align: center;
+    font-size: 13px;
+}
 
-                .kpi-card h3 {
-                    font-size: 20px;
-                    font-weight: 700;
-                    margin: 0;
-                }
+.kpi-card h3 {
+    font-size: 20px;
+    font-weight: 700;
+    margin: 0;
+}
 
-                .kpi-card p {
-                    margin: 2px 0 0;
-                    font-size: 10px;
-                    text-transform: uppercase;
-                    letter-spacing: .04em;
-                    opacity: .92;
-                }
+.kpi-card p {
+    margin: 2px 0 0;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    opacity: .92;
+}
                 .btn-indigo {
     background-color: #6366f1;
     color: white;
@@ -1248,11 +1271,41 @@ body.dark-mode .report-exam-row select { background: #1e293b; color: #f1f5f9; bo
 
 /* ===== Fixed-height dashboard cards (~400px, internal scroll) ===== */
 .ana-cardcap { max-height: 400px; overflow: auto; overscroll-behavior: contain; }
-.ana-cardcap thead th { position: sticky; top: 0; z-index: 2; background: #1d4ed8; color: #ffffff; }
+/* Branded table headers scoped to each table (survive the global
+   body.dark-mode th rule which turns branded headers invisible) */
+.matrix-head th,
+.weekly-head th {
+    background: linear-gradient(135deg, #1d4ed8, #2563eb) !important;
+    color: #fff !important;
+    border-bottom: 2px solid #1e40af !important;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+}
+.matrix-head th:first-child,
+.weekly-head th:first-child { border-top-left-radius: 8px; }
+.matrix-head th:last-child,
+.weekly-head th:last-child  { border-top-right-radius: 8px; }
+body.dark-mode .matrix-head th,
+body.dark-mode .weekly-head th {
+    background: #1e293b !important;
+    color: #e2e8f0 !important;
+    border-bottom-color: #334155 !important;
+}
+
+.ana-cardcap thead th { position: sticky; top: 0; z-index: 2; background: #1d4ed8 !important; color: #ffffff !important; }
 /* Branded, always-readable table headers (override global white-on-blue th) */
 .ana-table thead th,
 .permissions-table thead th,
 .ana-weekly thead th { background: #1d4ed8; color: #ffffff; border-bottom: 2px solid #1e40af; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; font-size: 0.78rem; }
+/* The global body.dark-mode th rule (base.html) overwrote the branded
+   dashboard headers with a low-contrast background and inherited colour,
+   making the column names read as blank. Re-apply the branded gradient
+   inside the scoped selector list so headers stay readable. */
+body.dark-mode .ana-table thead th,
+body.dark-mode .permissions-table thead th,
+body.dark-mode .ana-weekly thead th { background: #1e293b !important; color: #e2e8f0 !important; border-bottom-color: #334155 !important; }
+body.dark-mode .ana-cardcap thead th { background: #1e293b !important; }
 .ana-table thead th:first-child,
 .permissions-table thead th:first-child,
 .ana-weekly thead th:first-child { border-top-left-radius: 8px; }
@@ -1266,7 +1319,8 @@ body.dark-mode .ana-cardcap thead th { background: #1e293b; }
 thead .ana-stickycell { background: #1d4ed8; color: #ffffff; }
 body.dark-mode thead .ana-stickycell { background: #1e293b; }
 /* Real, clickable permission checkboxes (not decorative dots) */
-.permissions-table .ana-dotinput { width: 16px; height: 16px; accent-color: #0ea5a4; cursor: pointer; }
+.permissions-table .real-checkbox { width: 18px; height: 18px; accent-color: #0ea5a4; cursor: pointer; min-width: 0; }
+.permissions-table .real-checkbox:focus { box-shadow: 0 0 0 3px rgba(14, 165, 164, .35); border-radius: 4px; }
 .perm-card-foot .sap-btn.teal { background: #0ea5a4; color: #fff; }
 .ana-cardhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .ana-cardhead .ana-viewall { font-size: 12.5px; font-weight: 700; color: #0284c7; text-decoration: none; white-space: nowrap; }
@@ -1820,15 +1874,15 @@ function openAcademicReportExport() {
             </div>
             <div class="ana-scroll ana-cardcap">
             <table class="table ana-table ana-matrix ana-compact">
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>ID</th>
-                        <th>Class</th>
-                        <th>Fees</th>
-                        <th>Rank</th>
-                    </tr>
-                </thead>
+    <thead class="matrix-head">
+        <tr>
+            <th scope="col">Name</th>
+            <th scope="col">ID</th>
+            <th scope="col">Class</th>
+            <th scope="col">Fees</th>
+            <th scope="col">Rank</th>
+        </tr>
+    </thead>
                 <tbody>
                     {% for item in students_card %}
                     <tr>
@@ -1866,9 +1920,9 @@ function openAcademicReportExport() {
     </div>
     <div class="ana-scroll ana-cardcap">
     <table class="table table-bordered text-center ana-weekly ana-compact">
-        <thead>
-            <tr>
-                <th>Student</th>
+                <thead class="matrix-head">
+                    <tr class="weekly-head">
+                        <th>Student</th>
                 {% for day in week_days_display %}
                     <th class="{% if day|date:'N' > '5' %}ana-weekend{% endif %}">{{ day|date:"D d M" }}</th>
                 {% endfor %}
@@ -2040,6 +2094,33 @@ function openAcademicReportExport() {
             }
 
             .chart-card {
+            /* Charts: 3 columns desktop -> 2 tablet -> 1 mobile (Step 4) */
+            @media (min-width: 1080px) {
+                .charts {
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                    gap: 16px;
+                }
+            }
+            @media (min-width: 768px) and (max-width: 1079px) {
+                .charts {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: 12px;
+                }
+                canvas { height: 230px !important; }
+            }
+            @media (max-width: 767px) {
+                .charts {
+                    grid-template-columns: 1fr;
+                    gap: 10px;
+                }
+                canvas { height: 200px !important; }
+            }
+            @media (max-width: 480px) {
+                .charts {
+                    gap: 8px;
+                }
+                canvas { height: 170px !important; }
+            }
                 background: white;
                 padding: 15px;
                 border-radius: 10px;
@@ -2304,8 +2385,8 @@ new Chart(document.getElementById('attendanceChart'), {
                     <td class="ana-stickycell ana-who"><span class="ana-avatar" aria-hidden="true">{{ entry.name|slice:":2"|upper }}</span><span class="ana-name">{{ entry.name|default:"—" }}</span></td>
                     <td>{% if entry.kind == 't' %}👩‍🏫 Teacher{% else %}🧑‍💼 Staff{% endif %}</td>
                     {% for f in perm_card_fields %}
-                    <td title="{{ f.3 }}">
-                        <input class="ana-dotinput" type="checkbox"
+                    <td title="{% if f.2 %}{{ f.2|title }}{% else %}{{ f.0|title }}{% endif %}">
+                        <input class="real-checkbox" type="checkbox"
                                name="{{ f.0 }}_{{ entry.kind }}_{{ entry.id }}"
                                aria-label="{{ entry.name }} — {{ f.1 }}"
                                {% if entry.granted|get_item:f.2 %}checked{% endif %}>
@@ -2331,8 +2412,35 @@ new Chart(document.getElementById('attendanceChart'), {
     padding: 5px 8px;
     white-space: nowrap;
 }
-.ana-stickycell { position: sticky; left: 0; background: #fff; z-index: 1; }
-thead .ana-stickycell { z-index: 3; background: #f8fafc; }
+.permissions-table thead th {
+    background: linear-gradient(135deg, #1d4ed8, #2563eb) !important;
+    color: #fff !important;
+    border-bottom: 2px solid #1e40af !important;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    font-weight: 700;
+}
+.permissions-table thead th:first-child { border-top-left-radius: 8px; }
+.permissions-table thead th:last-child  { border-top-right-radius: 8px; }
+body.dark-mode .permissions-table thead th {
+    background: #1e293b !important;
+    color: #e2e8f0 !important;
+    border-bottom-color: #334155 !important;
+}
+.permissions-table .real-checkbox {
+    width: 18px; height: 18px; accent-color: #0ea5a4;
+    cursor: pointer; border-radius: 4px;
+}
+.permissions-table .real-checkbox:focus {
+    box-shadow: 0 0 0 3px rgba(14, 165, 164, .35);
+}
+.permissions-table .ana-stickycell {
+    position: sticky !important; left: 0; z-index: 2;
+    background: #fff !important;
+}
+body.dark-mode .permissions-table .ana-stickycell {
+    background: #1e293b !important;
+}
 .perm-card-foot { display:flex; justify-content:flex-end; align-items:center; gap:12px; margin-top:10px; }
 .perm-card-hint { font-size:11.5px; color:#64748b; }
 </style>

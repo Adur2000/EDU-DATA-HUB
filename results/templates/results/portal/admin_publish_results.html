@@ -20,6 +20,13 @@
   .btn-g{background:#059669;color:#fff;} .btn-r{background:#dc2626;color:#fff;} .btn-s{background:#e2e8f0;color:#334155;}
   select,input[type=text]{padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;font-size:9.5pt;}
   .pm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px;}
+  /* Responsive: Step 4 — auto-fit tablet -> 1-col phone */
+  @media (min-width: 768px) and (max-width: 1079px) {
+    .pm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  }
+  @media (max-width: 767px) {
+    .pm-grid { grid-template-columns: 1fr; gap: 8px; }
+  }
   .pm-stat{background:#f8fafc;border:1px solid #e5e9f0;border-radius:12px;padding:14px;text-align:center;}
   .pm-stat b{display:block;font-size:16pt;color:#1e3c72;}
   .pm-stat span{font-size:8.5pt;color:#64748b;text-transform:uppercase;}

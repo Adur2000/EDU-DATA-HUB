@@ -1,4 +1,5 @@
 {% extends "results/portal/portal_base.html" %}
+{% comment %}Responsive handled by portal.css grid/table safety net + portal_base media queries.{% endcomment %}
 {% block portal_content %}
 <style>
   .rc-wrap{max-width:1000px;margin:0 auto;}
@@ -13,6 +14,19 @@
   table.t{width:100%;border-collapse:collapse;font-size:9.5pt;}
   table.t th{background:#f1f5f9;color:#334155;text-align:left;padding:8px 10px;border-bottom:2px solid #e2e8f0;font-size:8.7pt;text-transform:uppercase;}
   table.t td{padding:7px 10px;border-bottom:1px solid #eef2f7;}
+
+  /* ---- Android / phone (<768px) ---- */
+  @media (max-width:767px){
+    .rc-wrap{padding:0 4px;}
+    .card{padding:14px;}
+    .card form[style]{gap:8px !important;}
+    .card form label{display:block;width:100%;}
+    .card form select{width:100%;min-height:44px;box-sizing:border-box;font-size:16px;}
+    .card form .btn{width:100%;min-height:44px;}
+    table.t{display:block;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+    table.t th,table.t td{white-space:nowrap;padding:9px 8px;}
+    .btn{min-height:44px;}
+  }
 </style>
 
 <div class="rc-wrap">

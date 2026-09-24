@@ -5,6 +5,7 @@ from django.http import Http404
 from .importers import IMPORT_FORMATS, import_workbook, make_template
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import NoReverseMatch, reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.contrib.auth import login, logout, authenticate
 from .models import User
 from .report_cards import build_report_card_context
@@ -3544,11 +3545,14 @@ def dashboard(request):
         perm_card = [dict(e, granted={
             field: getattr(e["perm"], field, False)
             for _p, field in _PERM_FIELDS}) for e in perm_card]
-        # Header labels: (short label, field name, human title)
+        # Header labels: (post key, short label, field name, human title).
+        # The post key lets the dashboard card render REAL checkboxes that
+        # submit to bulk_update_staff_permissions with the same
+        # "<key>_<kind>_<id>" naming as the full permissions page.
         perm_card_fields = [
-            (label.replace("can_", "").replace("_", " ").title(), field,
-             label.replace("can_", "").replace("_", " ").title())
-            for label, field in _PERM_FIELDS]
+            (k, k.replace("can_", "").replace("_", " ").title(), f,
+             k.replace("can_", "").replace("_", " ").title())
+            for k, f in _PERM_FIELDS]
 
         activity_card = list(audit_logs_all[:8])
 

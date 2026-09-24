@@ -15,6 +15,27 @@
   .score-in{width:70px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:7px;text-align:center;}
   .empty{padding:26px;text-align:center;color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;}
   .toolbar{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;}
+
+  /* ---- Tablet (768-1365px) ---- */
+  @media (min-width:768px) and (max-width:1365px){
+    .me-wrap{max-width:100%;}
+  }
+  /* ---- Android / phone (<768px) ---- */
+  @media (max-width:767px){
+    .me-wrap{padding:0 4px;}
+    .card{padding:14px;}
+    .card form[style]{gap:8px !important;}
+    .card form label{display:block;width:100%;}
+    .card form select{width:100%;min-height:44px;box-sizing:border-box;font-size:16px;}
+    .card form .btn{width:100%;min-height:44px;}
+    table.t{display:block;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+    table.t th,table.t td{white-space:nowrap;padding:9px 8px;}
+    .score-in{width:64px;font-size:16px;}
+    td input[type=text]{width:100% !important;min-width:120px;font-size:16px;}
+    .toolbar .btn{flex:1 1 auto;}
+    form[style*="margin-top"]{flex-direction:column;}
+    form[style*="margin-top"] .btn{width:100%;min-height:44px;}
+  }
 </style>
 
 <div class="me-wrap">

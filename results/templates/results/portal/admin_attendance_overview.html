@@ -14,6 +14,13 @@
   table.pm-t th{background:#f1f5f9;color:#334155;text-align:left;padding:8px 10px;border-bottom:2px solid #e2e8f0;font-size:8.7pt;text-transform:uppercase;}
   table.pm-t td{padding:8px 10px;border-bottom:1px solid #eef2f7;}
   .pm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px;}
+  /* Responsive: Step 4 — auto-fit 1-col tablet -> 1-col phone */
+  @media (min-width: 768px) and (max-width: 1079px) {
+    .pm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  }
+  @media (max-width: 767px) {
+    .pm-grid { grid-template-columns: 1fr; gap: 8px; }
+  }
   .pm-stat{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:14px;text-align:center;}
   .pm-stat b{display:block;font-size:17pt;color:#1e3c72;}
   .pm-stat span{font-size:8.5pt;color:#64748b;text-transform:uppercase;}

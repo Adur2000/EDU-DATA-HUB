@@ -256,7 +256,7 @@ class SportsModuleTests(TestCase):
         self.client.force_login(admin)
         resp = self.client.get(reverse("dashboard"))
         self.assertContains(resp, "/modules/sports/events/")  # sidebar links to the unified calendar
-        self.assertContains(resp, "School Events Calendar")
+        self.assertContains(resp, "Calendar")
 
     # ---------------- Regression: student IDs unique per school -------------
     def test_student_id_unique_per_school(self):

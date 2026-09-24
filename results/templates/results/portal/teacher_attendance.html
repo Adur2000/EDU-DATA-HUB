@@ -24,6 +24,29 @@
   .empty{padding:24px;text-align:center;color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;}
   .rad{display:inline-flex;gap:12px;margin-right:14px;font-size:9.5pt;}
   form.inline{display:inline;}
+
+  /* ---- Tablet (768-1365px) ---- */
+  @media (min-width:768px) and (max-width:1365px){
+    .at-wrap{max-width:100%;}
+  }
+  /* ---- Android / phone (<768px) ---- */
+  @media (max-width:767px){
+    .at-wrap{padding:0 4px;}
+    .at-tab{flex:1 1 auto;text-align:center;padding:10px 12px;min-height:44px;}
+    .card{padding:14px;}
+    .clockbox{gap:10px;}
+    .clockbox form.inline{display:block;width:100%;}
+    .clockbox .btn{width:100%;min-height:44px;}
+    .bigtime{font-size:13pt;}
+    table.t{display:block;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+    table.t th,table.t td{white-space:nowrap;padding:9px 8px;}
+    .card form[style]{gap:8px !important;}
+    .card form label{display:block;width:100%;}
+    .card form input[type=date],.card form input[type=text],.card form select{width:100%;min-height:44px;box-sizing:border-box;font-size:16px;}
+    .card form .btn{width:100%;min-height:44px;}
+    .rad{gap:8px;margin-right:0;}
+    .rad input[type=radio]{width:18px;height:18px;}
+  }
 </style>
 
 <div class="at-wrap">
