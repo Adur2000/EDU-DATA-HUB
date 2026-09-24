@@ -45,11 +45,17 @@ def _portal_ctx(user, data):
         home_url = reverse(_home_for_role(user))
     except Exception:
         home_url = "/"
+    try:
+        from .views import _sidebar_perms
+        sidebar_perms = _sidebar_perms(user)
+    except Exception:
+        sidebar_perms = {}
     return {
         "nav": portal_nav(role, user),
         "portal_role": role,
         "unread": data.get("unread", 0) if isinstance(data, dict) else 0,
         "home_url": home_url,
+        "sidebar_perms": sidebar_perms,
     }
 
 

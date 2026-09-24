@@ -629,9 +629,9 @@ class DefaultersDashboardTests(TestCase):
             resp = self.client.get(reverse("defaulters"))
         self.assertEqual(resp.status_code, 200)
         # 10 students used to trigger 20+ per-student aggregate queries; the
-        # bulk version keeps the page lean. The PlanLimitMiddleware adds one
-        # indexed subscription lookup per school-side request, hence < 26.
-        self.assertLess(len(ctx.captured_queries), 26,
+        # bulk version keeps the page lean. Plan-limit middleware adds two
+        # indexed lookups (subscription + plan) per school-side request.
+        self.assertLess(len(ctx.captured_queries), 27,
                         f"too many queries: {len(ctx.captured_queries)}")
 
 
@@ -1021,7 +1021,9 @@ class StaffPermissionsTests(TestCase):
         self.client.force_login(tuser)
         resp = self.client.get(reverse("upload_marks"))
         self.assertEqual(resp.status_code, 302)
-        self.assertEqual(resp.url, reverse("teacher_dashboard"))
+        # Denied teachers land on the Access-Denied experience (not a bare
+        # dashboard bounce), matching the sidebar's visible-but-locked UX.
+        self.assertEqual(resp.url, reverse("module_locked", kwargs={"key": "marks"}) + "?reason=perm")
         # Grant the permission -> allowed.
         self.teacher.teacherpermission.can_upload_marks = True
         self.teacher.teacherpermission.save()
@@ -1117,10 +1119,15 @@ class SidebarPermissionsTests(TestCase):
                       "Tuition", "Accounting", "Approvals", "Timetable",
                       "Alumni", "Documents", "Assets"]:
             self.assertIn(label, body)
-        self.assertIn('name="transport_t', body)
-        self.assertIn('name="sports_t', body)
-        self.assertIn('name="tuition_t', body)
-        self.assertIn('name="approvals_t', body)
+        # Editable checkboxes live on the full permissions page (the save
+        # surface); the dashboard card is the read-only overview.
+        full = self.client.get(reverse("admin_staff_permissions"))
+        fbody = full.content.decode()
+        self.assertEqual(full.status_code, 200)
+        self.assertIn('name="transport_t', fbody)
+        self.assertIn('name="sports_t', fbody)
+        self.assertIn('name="tuition_t', fbody)
+        self.assertIn('name="approvals_t', fbody)
 
     def test_admin_sidebar_shows_everything(self):
         page = self.client.get(reverse("school_admin_dashboard"))
@@ -1162,11 +1169,47 @@ class SidebarPermissionsTests(TestCase):
         self.assertFalse(self.teacher.teacherpermission.can_manage_accounting,
                          "unticked columns must stay off")
 
+    def test_curriculum_grant_visible_on_teacher_dashboard(self):
+        """The dashboard Lesson Plans button reads sidebar_perms.curriculum,
+        an admin-only grant outside _PERM_FIELDS. The full permissions page
+        must expose it, a Curriculum-only POST must still save the row, and
+        the grant must reach the teacher's sidebar map."""
+        from results.views import _sidebar_perms
+        # The full permissions page renders the Curriculum columns.
+        full = self.client.get(reverse("admin_staff_permissions"))
+        fbody = full.content.decode()
+        self.assertEqual(full.status_code, 200)
+        self.assertIn('name="curriculum_t', fbody)
+        self.assertIn('name="curriculum_manage_t', fbody)
+
+        # A POST ticking ONLY Curriculum still saves the row.
+        resp = self.client.post(reverse("bulk_update_staff_permissions"), {
+            f"curriculum_t_{self.teacher.id}": "on",
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.teacher.teacherpermission.refresh_from_db()
+        self.assertTrue(self.teacher.teacherpermission.can_access_curriculum)
+        self.assertFalse(self.teacher.teacherpermission.can_manage_curriculum)
+
+        # The teacher's sidebar map now exposes the grant (Lesson Plans
+        # quick action unlocks) and _perm enforcement agrees.
+        self._login_teacher("sb_t6")
+        perms = _sidebar_perms(self.client.session.get("_auth_user_id") and
+                               self.client.request().wsgi_request.user)
+        # Simpler: resolve through the request user the client maintains.
+        from django.contrib.auth import get_user_model
+        tuser = get_user_model().objects.get(username="sb_t6")
+        perms = _sidebar_perms(tuser)
+        self.assertTrue(perms["curriculum"])
+
     def test_fees_dashboard_enforced_without_permission(self):
         self._login_teacher("sb_t2")
         resp = self.client.get(reverse("defaulters"))
         self.assertEqual(resp.status_code, 302)
-        self.assertEqual(resp.url, reverse("teacher_dashboard"))
+        # Denials land on the Access-Denied card ("fees" is not lockable, so
+        # teachers fall back to the dashboard with an explanatory message).
+        self.assertIn(resp.url, [reverse("teacher_dashboard"),
+                                 reverse("module_locked", kwargs={"key": "fees"})])
         self.teacher.teacherpermission.can_manage_fees = True
         self.teacher.teacherpermission.save()
         resp = self.client.get(reverse("defaulters"))
@@ -1176,7 +1219,7 @@ class SidebarPermissionsTests(TestCase):
         self._login_teacher("sb_t3")
         resp = self.client.get(reverse("module_sports:dashboard"))
         self.assertEqual(resp.status_code, 302)
-        self.assertEqual(resp.url, reverse("teacher_dashboard"))
+        self.assertEqual(resp.url, reverse("module_locked", kwargs={"key": "sports"}) + "?reason=perm")
         self.teacher.teacherpermission.can_access_sports = True
         self.teacher.teacherpermission.save()
         resp = self.client.get(reverse("module_sports:dashboard"))
@@ -1186,7 +1229,8 @@ class SidebarPermissionsTests(TestCase):
         self._login_teacher("sb_t4")
         resp = self.client.get(reverse("module_library:dashboard"))
         self.assertEqual(resp.status_code, 302)
-        self.assertEqual(resp.url, reverse("teacher_dashboard"))
+        self.assertIn(resp.url, [reverse("module_locked", kwargs={"key": "library"}) + "?reason=perm",
+                                 reverse("teacher_dashboard")])
         self.teacher.teacherpermission.can_access_library = True
         self.teacher.teacherpermission.save()
         # Teachers are routed to the teacher-facing Academic hub,

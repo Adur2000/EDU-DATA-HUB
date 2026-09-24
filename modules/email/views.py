@@ -30,6 +30,20 @@ def _is_school_admin(user):
     return getattr(user, "role", "") == "admin" or _is_control_tower(user)
 
 
+def _can_send(user):
+    """School admins always; teachers explicitly granted Communication by
+    the school admin's Staff Permissions card."""
+    if _is_school_admin(user):
+        return True
+    if getattr(user, "role", "") == "teacher":
+        try:
+            from results.views import has_perm_flag
+            return has_perm_flag(user, "can_access_communication")
+        except Exception:
+            return False
+    return False
+
+
 def _school_of(user):
     return getattr(user, "school", None)
 
@@ -82,7 +96,7 @@ def recipients_preview_view(request):
 def send_bulk(request):
     """Queue a bulk email. Tenant-scoped, deduplicated, failure-safe."""
     school = _school_of(request.user)
-    if not school or not _is_school_admin(request.user):
+    if not school or not _can_send(request.user):
         messages.error(request, "You do not have permission to send emails.")
         return redirect("dashboard")
     if not services.email_enabled_for(school):

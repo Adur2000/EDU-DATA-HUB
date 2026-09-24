@@ -30,6 +30,20 @@ def _is_school_admin(user):
     return user.role == "admin" or _is_control_tower(user)
 
 
+def _can_send(user):
+    """School admins always; teachers explicitly granted Communication by
+    the school admin's Staff Permissions card."""
+    if _is_school_admin(user):
+        return True
+    if getattr(user, "role", "") == "teacher":
+        try:
+            from results.views import has_perm_flag
+            return has_perm_flag(user, "can_access_communication")
+        except Exception:
+            return False
+    return False
+
+
 def _school_of(user):
     return user.school if user.school_id else None
 
@@ -81,7 +95,7 @@ def sms_settings(request):
 @login_required
 def compose(request):
     """Compose SMS: tabs for Parents (all/class/students) and Staff."""
-    if not _is_school_admin(request.user):
+    if not _can_send(request.user):
         messages.error(request, "You do not have permission to send SMS.")
         return redirect("dashboard")
     school = _school_of(request.user)
@@ -107,7 +121,7 @@ def compose(request):
 @require_POST
 def send_bulk(request):
     """Queue a bulk SMS. Recipients resolved + deduplicated server-side."""
-    if not _is_school_admin(request.user):
+    if not _can_send(request.user):
         return JsonResponse({"ok": False, "message": "Forbidden"}, status=403)
     school = _school_of(request.user)
     message = request.POST.get("message", "").strip()
@@ -150,7 +164,7 @@ def send_bulk(request):
 @login_required
 def recipients_preview(request):
     """Live recipient count for the compose screen (dedup applied)."""
-    if not _is_school_admin(request.user):
+    if not _can_send(request.user):
         return JsonResponse({"ok": False}, status=403)
     school = _school_of(request.user)
     audience = request.GET.get("audience", "parents")
@@ -176,7 +190,7 @@ def recipients_preview(request):
 @require_POST
 def send_payment_sms(request, fee_id):
     """Bursar clicks "Send SMS Receipt" on a payment row (or re-send)."""
-    if not _is_school_admin(request.user):
+    if not _can_send(request.user):
         return JsonResponse({"ok": False, "message": "Forbidden"}, status=403)
     fee = get_object_or_404(Fee, pk=fee_id)
     school = _school_of(request.user)

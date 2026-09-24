@@ -195,8 +195,8 @@
               <td>{{ s.class }}</td>
               <td>{{ s.room }}</td>
               <td style="white-space:nowrap;">
-                <a class="pill pill-att" href="{% url 'mark_attendance' %}">Attendance</a>
-                <a class="pill pill-open" href="{% url 'upload_marks' %}">Open Class</a>
+                <a class="pill pill-att" href="{% url 'teacher_attendance_tabs' %}?tab=students">Attendance</a>
+                <a class="pill pill-open" href="{% url 'teacher_marks_entry' %}">Open Class</a>
               </td>
             </tr>
           {% endfor %}
@@ -222,8 +222,8 @@
               <td>{{ c.count }}</td>
               <td>{% if c.attendance is not None %}<span class="sev {% if c.attendance >= 90 %}sev-low{% elif c.attendance >= 80 %}sev-med{% else %}sev-high{% endif %}">{{ c.attendance }}%</span>{% else %}—{% endif %}</td>
               <td style="white-space:nowrap;">
-                <a class="pill pill-att" href="{% url 'mark_attendance' %}">Attendance</a>
-                <a class="pill pill-open" href="{% url 'upload_marks' %}">Results</a>
+                <a class="pill pill-att" href="{% url 'teacher_attendance_tabs' %}?tab=students">Attendance</a>
+                <a class="pill pill-open" href="{% url 'teacher_marks_results' %}">Results</a>
               </td>
             </tr>
           {% endfor %}
@@ -281,12 +281,36 @@
         <h3><span class="hic">⚡</span>Quick Actions</h3>
       </div>
       <div class="qa-grid">
-        <a class="qa" href="{% url 'mark_attendance' %}"><span class="qa-ic ic-blue">✅</span><span class="lbl">Take Attendance</span></a>
-        <a class="qa" href="{% url 'upload_marks' %}"><span class="qa-ic ic-green">📝</span><span class="lbl">Upload Marks</span></a>
+        {% if sidebar_perms.attendance %}
+        <a class="qa" href="{% url 'teacher_attendance_tabs' %}?tab=students"><span class="qa-ic ic-blue">✅</span><span class="lbl">Take Attendance</span></a>
+        {% else %}
+        <a class="qa locked-link" href="{% url 'module_locked' 'attendance' %}" title="Access denied — ask your school admin to enable this for you."><span class="qa-ic ic-blue">✅</span><span class="lbl">Take Attendance 🔒</span></a>
+        {% endif %}
+        {% if sidebar_perms.upload %}
+        <a class="qa" href="{% url 'teacher_marks_entry' %}"><span class="qa-ic ic-green">📝</span><span class="lbl">Upload Marks</span></a>
+        {% else %}
+        <a class="qa locked-link" href="{% url 'module_locked' 'marks' %}" title="Access denied — ask your school admin to enable this for you."><span class="qa-ic ic-green">📝</span><span class="lbl">Upload Marks 🔒</span></a>
+        {% endif %}
+        {% if sidebar_perms.exams %}
         <a class="qa" href="{% url 'manage_exams' %}"><span class="qa-ic ic-amber">🗂</span><span class="lbl">Record Assessment</span></a>
+        {% else %}
+        <a class="qa locked-link" href="{% url 'module_locked' 'exams' %}" title="Access denied — ask your school admin to enable this for you."><span class="qa-ic ic-amber">🗂</span><span class="lbl">Record Assessment 🔒</span></a>
+        {% endif %}
+        {% if sidebar_perms.curriculum %}
         <a class="qa" href="{% url 'module_curriculum:teacher_dashboard' %}"><span class="qa-ic ic-violet">📚</span><span class="lbl">Lesson Plans</span></a>
-        <a class="qa" href="{% url 'discipline_management' %}"><span class="qa-ic ic-red">⚖</span><span class="lbl">Record Behaviour</span></a>
-        <a class="qa" href="{% url 'send_message' %}"><span class="qa-ic ic-cyan">✉</span><span class="lbl">Message Parents</span></a>
+        {% else %}
+        <a class="qa locked-link" href="{% url 'module_locked' 'curriculum' %}" title="Access denied — ask your school admin to enable this for you."><span class="qa-ic ic-violet">📚</span><span class="lbl">Lesson Plans 🔒</span></a>
+        {% endif %}
+        {% if sidebar_perms.discipline %}
+        <a class="qa" href="{% url 'module_discipline:dashboard' %}"><span class="qa-ic ic-red">⚖</span><span class="lbl">Record Behaviour</span></a>
+        {% else %}
+        <a class="qa locked-link" href="{% url 'module_locked' 'discipline' %}" title="Access denied — ask your school admin to enable this for you."><span class="qa-ic ic-red">⚖</span><span class="lbl">Record Behaviour 🔒</span></a>
+        {% endif %}
+        {% if sidebar_perms.communication %}
+        <a class="qa" href="{% url 'module_communication:dashboard' %}"><span class="qa-ic ic-cyan">✉</span><span class="lbl">Message Parents</span></a>
+        {% else %}
+        <a class="qa locked-link" href="{% url 'module_locked' 'communication' %}" title="Access denied — ask your school admin to enable this for you."><span class="qa-ic ic-cyan">✉</span><span class="lbl">Message Parents 🔒</span></a>
+        {% endif %}
       </div>
     </div>
 

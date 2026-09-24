@@ -1021,6 +1021,38 @@ LOCKABLE_MODULES = {
                      "Report cards",
                      "Publishing and notifications"],
     },
+    "marks": {
+        "label": "Marks Entry",
+        "icon": "✏️",
+        "features": ["Enter and submit marks for approval",
+                     "Draft saving and batch tracking",
+                     "Returned-batch corrections",
+                     "Class and subject scoping"],
+    },
+    "exams": {
+        "label": "Exams & Assessments",
+        "icon": "🗂",
+        "features": ["Exam registration and scheduling",
+                     "Assessment records",
+                     "Max-score configuration",
+                     "Term and year organisation"],
+    },
+    "timetable": {
+        "label": "Timetable",
+        "icon": "🕐",
+        "features": ["Full school timetable grid",
+                     "Personal teaching schedule",
+                     "Room and slot management",
+                     "Printable exports"],
+    },
+    "curriculum": {
+        "label": "Curriculum & Planning",
+        "icon": "🧠",
+        "features": ["Scheme of work builder",
+                     "Lesson plans",
+                     "Curriculum coverage tracking",
+                     "Approval workflow"],
+    },
     "teachers": {
         "label": "Teacher Records",
         "icon": "👩‍🏫",
@@ -1064,6 +1096,29 @@ LOCKABLE_MODULES = {
 }
 
 
+# LOCKABLE_MODULES key -> TeacherPermission/StaffPermission field that the
+# School Admin's Staff Permissions card uses to grant the same module.
+_PERM_KEY_TO_FIELD = {
+    "marks": "can_upload_marks",
+    "results": "can_view_results",
+    "exams": "can_manage_exams",
+    "attendance": "can_mark_attendance",
+    "timetable": "can_view_timetable",
+    "analytics": "can_view_analytics",
+    "communication": "can_access_communication",
+    "discipline": "can_access_discipline",
+    "library": "can_access_library",
+    "sports": "can_access_sports",
+    "curriculum": "can_access_curriculum",
+    "transport": "can_access_transport",
+    "health": "can_access_health",
+    "erp": "can_access_erp",
+    "accommodation": "can_access_accommodation",
+    "elections": "can_manage_elections",
+    "approvals": "can_manage_approvals",
+}
+
+
 def school_module_locked(user, key):
     """True when the school's plan/feature matrix excludes this module."""
     school = _school_of(user)
@@ -1096,6 +1151,19 @@ def module_locked(request, key):
         }
     school = _school_of(user)
     locked = school_module_locked(user, key)
+    # Staff-permission denial (school admin toggled this person off) vs plan
+    # lock: the copy and CTAs differ — an admin grant fixes the former.
+    perm_denied = False
+    try:
+        if getattr(user, "role", None) == "teacher" and not locked:
+            from .views import _perm_record_for
+            perm = _perm_record_for(user)
+            perm_denied = perm is not None and not getattr(
+                perm, _PERM_KEY_TO_FIELD.get(key, ""), False)
+    except Exception:
+        perm_denied = False
+    if request.GET.get("reason") == "perm":
+        perm_denied = True
     plan = None
     try:
         from .plans import plan_for_school
@@ -1112,8 +1180,9 @@ def module_locked(request, key):
         else "results/portal/module_locked.html"
     return render(request, template, {
         "module": meta, "module_key": key, "locked": locked,
+        "perm_denied": perm_denied,
         "plan_name": getattr(plan, "name", None) or "current",
-        "page_title": f"{meta['label']} — Upgrade",
+        "page_title": f"{meta['label']} — Access",
     })
 
 

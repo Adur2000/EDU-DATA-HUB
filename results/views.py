@@ -4,7 +4,7 @@ from django.http import HttpResponse
 from django.http import Http404
 from .importers import IMPORT_FORMATS, import_workbook, make_template
 from django.shortcuts import render, redirect, get_object_or_404
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.contrib.auth import login, logout, authenticate
 from .models import User
 from .report_cards import build_report_card_context
@@ -461,6 +461,41 @@ def admin_activity_log(request):
     })
 
 
+def _perm_record_for(user):
+    """The TeacherPermission/StaffPermission row backing this login user.
+
+    Resolution order: the explicit user FK link first (Teacher.user /
+    StaffRecord.user), then the email fallback. Looking up by email alone
+    silently denied teachers whose account link existed but email did not
+    match — the admin granted access, the dashboard could not see it.
+    """
+    if not user.is_authenticated:
+        return None
+    try:
+        t = user.teacher
+    except Exception:
+        t = None
+    if t is not None and getattr(t, "teacherpermission", None) is not None:
+        return t.teacherpermission
+    if user.email:
+        t2 = (Teacher.objects.filter(email__iexact=user.email)
+              .select_related("teacherpermission").first())
+        if t2 is not None and getattr(t2, "teacherpermission", None) is not None:
+            return t2.teacherpermission
+    try:
+        rec = user.staff_record
+    except Exception:
+        rec = None
+    if rec is not None and getattr(rec, "staffpermission", None) is not None:
+        return rec.staffpermission
+    if user.email:
+        rec2 = (StaffRecord.objects.filter(email__iexact=user.email)
+                .select_related("staffpermission").first())
+        if rec2 is not None and getattr(rec2, "staffpermission", None) is not None:
+            return rec2.staffpermission
+    return None
+
+
 def _perm_value(user, field):
     """Permission boolean for a non-admin user; None when the user has no
     teacher/staff record (students/parents). Admins always pass."""
@@ -468,21 +503,68 @@ def _perm_value(user, field):
         return None
     if user.is_superuser or user.role in ("ceo", "admin"):
         return True
-    teacher = Teacher.objects.filter(email=user.email).first()
-    if teacher and hasattr(teacher, "teacherpermission"):
-        return getattr(teacher.teacherpermission, field, False)
-    rec = StaffRecord.objects.filter(email__iexact=user.email).first()
-    if rec and hasattr(rec, "staffpermission"):
-        return getattr(rec.staffpermission, field, False)
-    return None
+    perm = _perm_record_for(user)
+    if perm is None:
+        return None
+    return getattr(perm, field, False)
+
+
+def has_perm_flag(user, field):
+    """Public check used across modules: True only when the permission is
+    explicitly granted (or the user is an admin)."""
+    return _perm_value(user, field) is True
+
+
+#: Permission field -> LOCKABLE_MODULES key used for the Access-Denied
+#: experience a teacher lands on when they deep-link a denied page.
+_PERM_FIELD_TO_LOCK = {
+    "can_upload_marks": "marks",
+    "can_view_results": "results",
+    "can_view_exam_results": "results",
+    "can_upload_summary": "results",
+    "can_export_results": "results",
+    "can_manage_exams": "exams",
+    "can_mark_attendance": "attendance",
+    "can_log_attendance": "attendance",
+    "can_view_attendance_records": "attendance",
+    "can_view_teacher_attendance": "attendance",
+    "can_apply_off_duty": "attendance",
+    "can_view_timetable": "timetable",
+    "can_view_analytics": "analytics",
+    "can_access_communication": "communication",
+    "can_access_discipline": "discipline",
+    "can_access_library": "library",
+    "can_access_sports": "sports",
+    "can_access_curriculum": "curriculum",
+    "can_manage_curriculum": "curriculum",
+    "can_access_transport": "transport",
+    "can_access_health": "health",
+    "can_access_erp": "erp",
+    "can_access_accommodation": "accommodation",
+    "can_manage_elections": "elections",
+    "can_manage_approvals": "approvals",
+}
 
 
 def require_perm(field):
-    """Enforce a TeacherPermission/StaffPermission for non-admin users."""
+    """Enforce a TeacherPermission/StaffPermission for non-admin users.
+
+    Teachers deep-linking a denied page land on the same Access-Denied
+    experience the sidebar popup uses (never a raw 404/500).
+    """
+    lock_key = _PERM_FIELD_TO_LOCK.get(field)
+
     def decorator(view_func):
         @functools.wraps(view_func)
         def wrapper(request, *args, **kwargs):
             if _perm_value(request.user, field) is not True:
+                if getattr(request.user, "role", None) == "teacher" and lock_key:
+                    try:
+                        url = reverse("module_locked", kwargs={"key": lock_key})
+                    except NoReverseMatch:
+                        url = None
+                    if url:
+                        return redirect(f"{url}?reason=perm")
                 messages.error(
                     request,
                     "You do not have permission to access this page. "
@@ -568,6 +650,7 @@ def _sidebar_perms(user):
         return {}
     if user.is_superuser or getattr(user, "role", None) in ("ceo", "admin"):
         perms = {key: True for key, _ in _PERM_FIELDS}
+        perms["curriculum"] = True
         access = _school_feature_access(user)
         if access is not None:
             for key in list(perms):
@@ -580,17 +663,15 @@ def _sidebar_perms(user):
             if control is not None and control.is_suspended:
                 return {key: False for key in perms}
         return perms
-    perm = None
-    teacher = Teacher.objects.filter(email=user.email).first()
-    if teacher is not None:
-        perm = getattr(teacher, "teacherpermission", None)
-    if perm is None:
-        rec = StaffRecord.objects.filter(email__iexact=user.email).first()
-        if rec is not None:
-            perm = getattr(rec, "staffpermission", None)
+    perm = _perm_record_for(user)
     if perm is None:
         return {}
-    return {key: bool(getattr(perm, field, False)) for key, field in _PERM_FIELDS}
+    perms = {key: bool(getattr(perm, field, False)) for key, field in _PERM_FIELDS}
+    # Curriculum is an admin-only grant (kept out of _PERM_FIELDS so users can
+    # never self-grant it via a crafted POST), but teachers must still SEE the
+    # grant: the dashboard Lesson Plans button reads sidebar_perms.curriculum.
+    perms["curriculum"] = bool(getattr(perm, "can_access_curriculum", False))
+    return perms
 
 
 # =========================================================
@@ -4530,6 +4611,7 @@ grant themselves curriculum access from a crafted POST.
         def _posted_ids(kind):
             ids = set()
             for key in request.POST:
+                matched = False
                 for prefix, _field in _PERM_FIELDS:
                     us = f"{prefix}_{kind}_"
                     lg = f"{prefix}_{kind}"
@@ -4541,7 +4623,19 @@ grant themselves curriculum access from a crafted POST.
                         continue
                     if tail.isdigit():
                         ids.add(int(tail))
+                    matched = True
                     break
+                if not matched:
+                    # Curriculum flags live outside _PERM_FIELDS (admin-only
+                    # grants) but still identify a posted row - a page where
+                    # the admin ticked ONLY Curriculum must still save.
+                    for cprefix in (f"curriculum_{kind}_",
+                                    f"curriculum_manage_{kind}_"):
+                        if key.startswith(cprefix):
+                            tail = key[len(cprefix):]
+                            if tail.isdigit():
+                                ids.add(int(tail))
+                            break
             return ids
 
         teacher_ids = _posted_ids("t")

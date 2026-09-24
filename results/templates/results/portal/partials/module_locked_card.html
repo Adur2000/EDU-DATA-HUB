@@ -4,7 +4,11 @@
     <button class="lm-close" type="button" aria-label="Close" onclick="closeLockModal()">✕</button>
     <div class="lm-icon">{{ module.icon }}</div>
     <h3>Access Denied</h3>
+    {% if perm_denied %}
+    <p class="lm-sub">You do not have permission to use <b>{{ module.label }}</b>. Ask your school admin to enable it for you.</p>
+    {% else %}
     <p class="lm-sub"><b>{{ module.label }}</b> is not included in your <b>{{ plan_name }}</b> plan.</p>
+    {% endif %}
     <div class="lm-mock" aria-hidden="true">
       <div class="lm-mock-top"><span></span><span></span><span></span></div>
       <div class="lm-mock-body">
@@ -15,8 +19,13 @@
       {% for f in module.features %}<li>✨ {{ f }}</li>{% endfor %}
     </ul>
     <div class="lm-actions">
+      {% if perm_denied %}
+      <a class="lm-btn lm-btn-p" href="javascript:history.back()">← Go Back</a>
+      <a class="lm-btn lm-btn-s" href="{% url 'module_documentation:help_home' %}">💬 Contact Support</a>
+      {% else %}
       <a class="lm-btn lm-btn-p" href="{% url 'module_documentation:payment_settings' %}">🚀 Upgrade My Plan</a>
       <a class="lm-btn lm-btn-s" href="{% url 'module_documentation:help_home' %}">💬 Contact Support</a>
+      {% endif %}
     </div>
   </div>
 </div>

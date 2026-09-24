@@ -28,7 +28,11 @@
     <div class="up-icon">{{ module.icon }}</div>
     <div class="up-denied">🚫 Access Denied</div>
     <h1>{{ module.label }}</h1>
+    {% if perm_denied %}
+    <div class="plan">You do not have permission to use this module. Ask your school admin to enable it for you.</div>
+    {% else %}
     <div class="plan">This module is not included in your <b>{{ plan_name }}</b> plan.</div>
+    {% endif %}
     <div class="mockup" aria-hidden="true">
       <div class="m-top"><span class="m-dot"></span><span class="m-dot"></span><span class="m-dot"></span></div>
       <div class="m-body">
@@ -38,8 +42,13 @@
     <ul class="up-feats">
       {% for f in module.features %}<li>✨ {{ f }}</li>{% endfor %}
     </ul>
+    {% if perm_denied %}
+    <a class="btn btn-p" href="javascript:history.back()">← Go Back</a>
+    <a class="btn btn-s" href="{% url 'module_documentation:help_home' %}">💬 Contact Support</a>
+    {% else %}
     <a class="btn btn-p" href="{% url 'module_documentation:payment_settings' %}">🚀 Upgrade My Plan</a>
     <a class="btn btn-s" href="{% url 'module_documentation:help_home' %}">💬 Contact Support</a>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

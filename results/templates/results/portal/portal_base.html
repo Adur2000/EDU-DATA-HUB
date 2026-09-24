@@ -17,6 +17,11 @@
             color:#64748b;padding:14px 14px 5px;}
         .side-foot{margin-top:auto;padding:14px 16px;border-top:1px solid #e2e8f0;font-size:.72rem;color:#64748b;line-height:1.6;}
         .side-foot b{color:#0f172a;font-size:.78rem;display:block;}
+        /* ── Visible-but-locked nav items: greyed, lock badge, popup on click ── */
+        .portal-sidebar a.locked-link{opacity:.55;cursor:pointer;}
+        .portal-sidebar a.locked-link:hover{opacity:.9;background:rgba(15,23,42,.04);}
+        .portal-sidebar a.locked-link .lock-ic{margin-left:auto;font-size:.72em;}
+        .portal-sidebar a{display:flex;align-items:center;gap:9px;}
         /* ── Header quick-nav buttons: Home / Back / Logout ── */
         .p-quicknav{display:flex;align-items:center;gap:6px;}
         .p-navbtn{display:inline-flex;align-items:center;gap:5px;background:#fff;border:1px solid #e2e8f0;
@@ -42,16 +47,28 @@
             {% for g in nav_grouped %}
                 <div class="nav-group-label">{{ g.label }}</div>
                 {% for item in g.items %}
+                    {% if item.locked %}
+                    <a href="{{ item.url }}" class="locked-link" title="Access denied — ask your school admin to enable this for you.">
+                        <span class="ic">{{ item.icon }}</span><span>{{ item.label }}</span><span class="lock-ic">🔒</span>
+                    </a>
+                    {% else %}
                     <a href="{{ item.url }}"{% if item.active %} class="active"{% endif %}>
                         <span class="ic">{{ item.icon }}</span><span>{{ item.label }}</span>
                     </a>
+                    {% endif %}
                 {% endfor %}
             {% endfor %}
         {% else %}
             {% for item in nav %}
+                {% if item.locked %}
+                <a href="{{ item.url }}" class="locked-link" title="Access denied — ask your school admin to enable this for you.">
+                    <span class="ic">{{ item.icon }}</span><span>{{ item.label }}</span><span class="lock-ic">🔒</span>
+                </a>
+                {% else %}
                 <a href="{{ item.url }}"{% if item.active %} class="active"{% endif %}>
                     <span class="ic">{{ item.icon }}</span><span>{{ item.label }}</span>
                 </a>
+                {% endif %}
             {% endfor %}
         {% endif %}
         <div class="side-foot">
@@ -136,6 +153,34 @@
         var backBtn = document.getElementById('portalBackBtn');
         if (backBtn) backBtn.addEventListener('click', function () {
             if (history.length > 1) history.back();
+        });
+
+        /* Denied sidebar buttons open the Access-Denied popup (same module
+           lock modal the school-admin dashboard uses) instead of navigating. */
+        document.addEventListener("click", function (e) {
+            var a = e.target.closest("a.locked-link");
+            if (!a) return;
+            e.preventDefault();
+            var url = a.getAttribute("href");
+            var root = document.getElementById("lm-modal-root");
+            if (!root) {
+                root = document.createElement("div");
+                root.id = "lm-modal-root";
+                root.style.display = "none";
+                document.body.appendChild(root);
+            }
+            root.style.display = "block";
+            root.innerHTML = '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,18,38,.45);color:#fff;font-size:14px">Loading…</div>';
+            fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } })
+                .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+                .then(function (html) { root.innerHTML = html; })
+                .catch(function () { window.location.href = url; });
+        });
+        document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape") {
+                var root = document.getElementById("lm-modal-root");
+                if (root) { root.style.display = "none"; root.innerHTML = ""; }
+            }
         });
 
         /* Single-active sidebar marking: only ONE button highlights — the one

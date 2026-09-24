@@ -1,5 +1,5 @@
-{# Inbox + System Notifications — persistent portal shell, current design.
-   Portal roles get the sidebar + topbar; admins keep base.html. #}
+{# Messages & Notifications — restyled to the Communication & Alerts design.
+   Portal roles get the persistent sidebar + topbar; admins keep base.html. #}
 {% extends shell_base|default:"base.html" %}
 {% load static %}
 {% block portal_content %}{% block content %}
@@ -11,10 +11,23 @@
     .nb-compose{display:inline-flex;align-items:center;gap:7px;background:#1d4ed8;color:#fff;border-radius:9px;
         padding:9px 15px;font-weight:600;font-size:.85rem;text-decoration:none;}
     .nb-compose:hover{background:#1e40af;}
+    .nb-compose.ghost{background:#fff;color:#1d4ed8;border:1px solid #c7d7fe;}
+    .nb-compose.ghost:hover{background:#eff6ff;}
+    .nb-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;}
+    @media(max-width:900px){.nb-kpis{grid-template-columns:repeat(2,1fr);}}
+    .nb-kpi{background:#fff;border:1px solid #e8edf7;border-radius:12px;padding:14px 16px;box-shadow:0 2px 10px rgba(15,23,42,.06);}
+    .nb-kpi .num{font-size:1.5rem;font-weight:800;color:#0f172a;line-height:1.1;}
+    .nb-kpi .lbl{font-size:.72rem;font-weight:700;color:#64748b;margin-top:2px;}
+    .nb-kpi.danger .num{color:#dc2626;}
+    .nb-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;border-bottom:2px solid #e2e8f0;padding-bottom:8px;}
+    .nb-tab{padding:8px 16px;border:none;background:#eef2f7;border-radius:8px 8px 0 0;cursor:pointer;
+        font:inherit;font-size:.82rem;font-weight:700;color:#475569;transition:.15s;}
+    .nb-tab.active,.nb-tab:hover{background:#1d4ed8;color:#fff;}
+    .nb-pane{display:none;} .nb-pane.active{display:block;}
     .nb-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;align-items:start;}
     @media(max-width:900px){.nb-grid{grid-template-columns:1fr;}}
-    .nb-card{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(15,23,42,.07);padding:20px;}
-    .nb-card h3{margin:0 0 14px;font-size:.95rem;color:#0f172a;display:flex;justify-content:space-between;align-items:center;}
+    .nb-card{background:#fff;border:1px solid #e8edf7;border-radius:12px;box-shadow:0 2px 10px rgba(15,23,42,.07);padding:20px;}
+    .nb-card h3{margin:0 0 14px;font-size:.95rem;color:#0f172a;display:flex;justify-content:space-between;align-items:center;gap:8px;}
     .nb-count{background:#eff6ff;color:#1d4ed8;border-radius:999px;padding:2px 10px;font-size:.72rem;font-weight:700;}
     .nb-msg{border:1px solid #eef2f7;border-left:4px solid transparent;border-radius:10px;padding:13px 15px;
         margin-bottom:10px;cursor:pointer;transition:box-shadow .15s,background .15s;background:#fbfdff;}
@@ -37,21 +50,53 @@
     .nb-sys .body.active{max-height:300px;opacity:1;margin-top:8px;}
     .nb-sys .body p{color:#334155;font-size:.86rem;line-height:1.6;}
     .nb-sys .body small{color:#94a3b8;}
+    .nb-channels{display:flex;gap:10px;flex-wrap:wrap;margin-top:2px;}
+    .nb-chan{flex:1;min-width:150px;background:#fff;border:1px solid #e8edf7;border-radius:12px;padding:16px;
+        text-align:center;box-shadow:0 2px 10px rgba(15,23,42,.06);text-decoration:none;transition:.15s;}
+    .nb-chan:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(37,99,235,.12);border-color:#c7d7fe;}
+    .nb-chan .ic{font-size:1.5rem;}
+    .nb-chan b{display:block;margin-top:6px;color:#0f172a;font-size:.86rem;}
+    .nb-chan small{color:#64748b;font-size:.72rem;}
     .nb-empty{color:#94a3b8;font-size:.85rem;padding:14px 0;}
 </style>
 
 <div class="nb-head">
     <div>
         <h2>🔔 Messages &amp; Notifications</h2>
-        <p>Your inbox and school-wide system updates.</p>
+        <p>Your inbox, school-wide updates and outbound channels.</p>
     </div>
-    <a class="nb-compose" href="{% url 'send_message' %}">✉️ Compose Message</a>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        {% if sidebar_perms.communication %}
+        <a class="nb-compose" href="{% url 'module_communication:dashboard' %}">💬 Communication Hub</a>
+        {% endif %}
+        <a class="nb-compose ghost" href="{% url 'send_message' %}">✉️ Compose Message</a>
+    </div>
 </div>
 
-<div class="nb-grid">
+<div class="nb-kpis">
+    <div class="nb-kpi {% if unread_count %}danger{% else %}{% endif %}">
+        <div class="num">{{ unread_count }}</div><div class="lbl">Unread Inbox</div>
+    </div>
+    <div class="nb-kpi">
+        <div class="num">{{ total_notifications }}</div><div class="lbl">System Updates</div>
+    </div>
+    <div class="nb-kpi">
+        <div class="num">{{ my_notifications_count }}</div><div class="lbl">Sent By Me</div>
+    </div>
+    <div class="nb-kpi">
+        <div class="num">{% if unread_count %}Action needed{% else %}All clear{% endif %}</div><div class="lbl">Status</div>
+    </div>
+</div>
+
+<div class="nb-tabs">
+    <button class="nb-tab active" onclick="nbTab('tab-inbox',this)">📥 Inbox</button>
+    <button class="nb-tab" onclick="nbTab('tab-system',this)">🏫 School Updates</button>
+    <button class="nb-tab" onclick="nbTab('tab-channels',this)">📩 SMS &amp; Email</button>
+</div>
+
+<div id="tab-inbox" class="nb-pane active">
     <div class="nb-card">
         <h3>📥 Inbox <span class="nb-count">{{ unread_count }} unread</span></h3>
-
         {% for msg in messages %}
         <div class="nb-msg {% if not msg.is_read %}unread{% endif %}"
              onclick="toggleMessage('msg{{ msg.id }}')">
@@ -69,10 +114,11 @@
         <p class="nb-empty">No messages yet — compose one to get started.</p>
         {% endfor %}
     </div>
+</div>
 
+<div id="tab-system" class="nb-pane">
     <div class="nb-card">
-        <h3>⚙️ System Notifications <span class="nb-count">{{ system_notifications|length }}</span></h3>
-
+        <h3>🏫 School Updates <span class="nb-count">{{ system_notifications|length }}</span></h3>
         {% for notif in system_notifications %}
         <div class="nb-sys" onclick="toggleNotification('notif{{ notif.id }}')">
             <h6>System Update</h6>
@@ -88,7 +134,33 @@
     </div>
 </div>
 
+<div id="tab-channels" class="nb-pane">
+    <div class="nb-channels">
+        <a class="nb-chan" href="{% url 'module_sms:compose' %}">
+            <span class="ic">📱</span>
+            <b>Bulk SMS</b>
+            <small>Text parents &amp; staff via Celcom Africa</small>
+        </a>
+        <a class="nb-chan" href="{% url 'module_email:compose' %}">
+            <span class="ic">✉️</span>
+            <b>Bulk Email</b>
+            <small>Rich email to parents &amp; staff</small>
+        </a>
+        <a class="nb-chan" href="{% url 'module_communication:dashboard' %}">
+            <span class="ic">💬</span>
+            <b>Communication Hub</b>
+            <small>Chats, broadcasts &amp; alert triggers</small>
+        </a>
+    </div>
+</div>
+
 <script>
+function nbTab(id, btn){
+    document.querySelectorAll('.nb-pane').forEach(function(p){p.classList.remove('active');});
+    document.querySelectorAll('.nb-tab').forEach(function(t){t.classList.remove('active');});
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+}
 function toggleMessage(id){
     document.getElementById(id).classList.toggle("active");
 }

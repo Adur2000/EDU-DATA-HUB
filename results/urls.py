@@ -16,6 +16,13 @@ from . import password_reset_views
 from . import portal_modules
 from . import views_people
 
+# URL-layer permission gates for views whose decorators could not be reached
+# in the very large views module. Same rules as results.views.require_perm.
+from .views import require_perm as _require_perm
+
+views.send_message = _require_perm("can_access_communication")(views.send_message)
+views.discipline_management = _require_perm("can_access_discipline")(views.discipline_management)
+
 urlpatterns = [
 
     # AUTH

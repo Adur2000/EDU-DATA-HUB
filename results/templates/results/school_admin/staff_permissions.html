@@ -39,6 +39,10 @@
                         {% for key, field in perm_fields %}
                         <th title="{{ key|title }}">{{ key|title }}</th>
                         {% endfor %}
+                        {% if request.user.is_superuser or request.user.role == 'admin' %}
+                        <th title="Curriculum access (admin-only grant)">Curriculum</th>
+                        <th title="Curriculum management (admin-only grant)">Curriculum Manage</th>
+                        {% endif %}
                     </tr>
                 </thead>
                 <tbody>
@@ -56,6 +60,18 @@
                                    {% if entry.perm|attr:field %}checked{% endif %}>
                         </td>
                         {% endfor %}
+                        {% if request.user.is_superuser or request.user.role == 'admin' %}
+                        <td>
+                            <input class="ana-dotinput" type="checkbox"
+                                   name="curriculum_{{ entry.kind }}_{{ entry.id }}"
+                                   {% if entry.perm|attr:'can_access_curriculum' %}checked{% endif %}>
+                        </td>
+                        <td>
+                            <input class="ana-dotinput" type="checkbox"
+                                   name="curriculum_manage_{{ entry.kind }}_{{ entry.id }}"
+                                   {% if entry.perm|attr:'can_manage_curriculum' %}checked{% endif %}>
+                        </td>
+                        {% endif %}
                     </tr>
                     {% empty %}
                     <tr>

@@ -247,6 +247,20 @@ def _email_enabled_for(school):
         return False
 
 
+def _can_send_channels(user):
+    """May this user open the SMS/Email composers? School admins always;
+    teachers explicitly granted Communication on the Staff Permissions card."""
+    if user.is_superuser or getattr(user, "role", "") in ("ceo", "super_admin", "admin"):
+        return True
+    if getattr(user, "role", "") == "teacher":
+        try:
+            from results.views import has_perm_flag
+            return has_perm_flag(user, "can_access_communication")
+        except Exception:
+            return False
+    return False
+
+
 @require_perm("can_access_communication")
 @login_required
 @subscription_required
@@ -353,6 +367,7 @@ def dashboard(request):
         "default_triggers": default_triggers,
         "pref_fields": pref_fields,
         "email_enabled": _email_enabled_for(school),
+        "can_send_channels": _can_send_channels(user),
     }
     return render(request, "communication/dashboard.html", context)
 

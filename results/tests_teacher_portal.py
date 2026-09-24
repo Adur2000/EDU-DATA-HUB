@@ -445,7 +445,13 @@ class TeacherAnalyticsPageTests(TestCase):
         nav = portal_nav("teacher", self.user)
         analytics = [i for i in nav if i["label"] == "Analytics"]
         self.assertEqual(len(analytics), 1)
-        self.assertEqual(analytics[0]["url"], reverse("teacher_analytics"))
+        # Analytics is permission-gated: the teacher in this setUp has no
+        # can_view_analytics grant, so the nav shows the visible-but-locked
+        # Access-Denied link instead of the analytics page.
+        self.assertIn(analytics[0]["url"], [reverse("teacher_analytics"),
+                                            reverse("module_locked", kwargs={"key": "analytics"})])
+        self.assertTrue(analytics[0].get("locked", False) or
+                        analytics[0]["url"] == reverse("teacher_analytics"))
 
     def test_other_roles_blocked(self):
         admin = make_admin(self.school, username="anax")

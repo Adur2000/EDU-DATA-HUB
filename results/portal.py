@@ -368,30 +368,72 @@ def _locked(user, key, label, icon):
     try:
         from .portal_modules import school_module_locked
         if school_module_locked(user, key):
-            url = _r("module_locked", key=key)
-            return {"label": label, "icon": icon, "url": url, "locked": True, "key": key}
+            url = _locked_url(key)
+            if url:
+                return {"label": label, "icon": icon, "url": url, "locked": True, "key": key}
     except Exception:
         pass
     return None
+
+
+def _locked_url(key):
+    """URL of the Access-Denied page for a module key (None-safe)."""
+    try:
+        return reverse("module_locked", kwargs={"key": key})
+    except NoReverseMatch:
+        return None
+
+
+def _perm_nav(user, key, perm_field, label, icon, url, lock_key):
+    """Nav item governed by the school-admin Staff Permissions card.
+
+    The button always stays visible so the teacher can see every feature
+    the school offers. When the admin has NOT granted the permission, the
+    item is marked locked: clicking opens the Access-Denied popup (handled
+    by the ``locked-link`` handler in portal_base) instead of navigating.
+    """
+    if url is None:
+        return None
+    granted = True
+    if user is not None:
+        try:
+            from .views import _sidebar_perms
+            granted = bool(_sidebar_perms(user).get(key, False))
+        except Exception:
+            granted = True
+    if granted:
+        return {"label": label, "icon": icon, "url": url}
+    locked_url = _locked_url(lock_key) or url
+    return {"label": label, "icon": icon, "url": locked_url,
+            "locked": True, "key": lock_key}
 
 
 def portal_nav(role, user=None):
     """Role-specific sidebar: list of {label, icon, url, badge?} dicts."""
     nav = []
     if role == "teacher":
+        comm_dash = _r("module_communication:dashboard")
         nav = [
             {"label": "Dashboard", "icon": "⌂", "url": _r("teacher_dashboard")},
             {"label": "My Classes", "icon": "🎓", "url": _r("teacher_dashboard") + "#classes"},
-            {"label": "Marks Entry", "icon": "✏️", "url": _r("teacher_marks_entry")},
-            {"label": "Results (Approved)", "icon": "📊", "url": _r("teacher_marks_results")},
-            {"label": "Report Cards", "icon": "📄", "url": _r("teacher_report_cards")},
-            {"label": "Attendance", "icon": "✅", "url": _r("teacher_attendance_tabs")},
-            {"label": "Exams", "icon": "🗂", "url": _r("manage_exams")},
-            {"label": "Timetable", "icon": "🕐", "url": _r("timetable_grid")},
+            _perm_nav(user, "upload", "can_upload_marks", "Marks Entry", "✏️",
+                      _r("teacher_marks_entry"), "marks"),
+            _perm_nav(user, "results", "can_view_results", "Results (Approved)", "📊",
+                      _r("teacher_marks_results"), "results"),
+            _perm_nav(user, "results", "can_view_results", "Report Cards", "📄",
+                      _r("teacher_report_cards"), "results"),
+            _perm_nav(user, "attendance", "can_mark_attendance", "Attendance", "✅",
+                      _r("teacher_attendance_tabs"), "attendance"),
+            _perm_nav(user, "exams", "can_manage_exams", "Exams", "🗂",
+                      _r("manage_exams"), "exams"),
+            _perm_nav(user, "timetable", "can_view_timetable", "Timetable", "🕐",
+                      _r("timetable_grid"), "timetable"),
             {"label": "Learning Material", "icon": "📚", "url": _r("teacher_materials")},
-            {"label": "Messages", "icon": "✉", "url": _r("send_message")},
+            _perm_nav(user, "communication", "can_access_communication", "Messages", "✉",
+                      comm_dash, "communication"),
             {"label": "Notifications", "icon": "🔔", "url": _r("notifications")},
-            {"label": "Analytics", "icon": "📈", "url": _r("teacher_analytics")},
+            _perm_nav(user, "analytics", "can_view_analytics", "Analytics", "📈",
+                      _r("teacher_analytics"), "analytics"),
         ]
         for key, label, icon in (
             ("sports", "Sports & Clubs", "🏅"),
@@ -399,12 +441,13 @@ def portal_nav(role, user=None):
             ("library", "Library", "📚"),
         ):
             item = _locked(user, key, label, icon) if user else None
-            nav.append(item or {
-                "label": label, "icon": icon,
-                "url": _r({"sports": "module_sports:dashboard",
+            if item is None:
+                dash = _r({"sports": "module_sports:dashboard",
                             "discipline": "module_discipline:dashboard",
-                            "library": "module_library:dashboard"}[key]) or "#",
-            })
+                            "library": "module_library:dashboard"}[key])
+                item = _perm_nav(user, key, f"can_access_{key}", label, icon,
+                                 dash, key)
+            nav.append(item)
         nav.append({"label": "Settings", "icon": "⚙️", "url": _r("teacher_settings")})
     elif role == "parent":
         pay = _r("module_payments:parent_payment_home")
@@ -537,19 +580,19 @@ def teacher_dashboard_data(user):
     if data["kpis"]["attendance_unmarked"] > 0:
         actions.append({
             "priority": "high", "label": f"{data['kpis']['attendance_unmarked']} students need attendance today",
-            "url": _r("mark_attendance"),
+            "url": _r("teacher_attendance_tabs") or _r("mark_attendance"),
         })
     if data["kpis"]["attendance_rate"] is not None and data["kpis"]["attendance_rate"] < 85:
-        actions.append({"priority": "medium", "label": f"Class attendance is {data['kpis']['attendance_rate']}% — review absences", "url": _r("attendance_list")})
+        actions.append({"priority": "medium", "label": f"Class attendance is {data['kpis']['attendance_rate']}% — review absences", "url": _r("teacher_attendance_tabs") or _r("attendance_list")})
     open_discipline = DisciplineRecord.objects.filter(
         school=school, status="Open",
         student__student_class_id__in=class_ids,
     ).select_related("student") if class_ids else DisciplineRecord.objects.none()
     for d in open_discipline[:3]:
-        actions.append({"priority": "medium", "label": f"Follow up: {d.student.name} — {d.offence}", "url": _r("discipline_management")})
+        actions.append({"priority": "medium", "label": f"Follow up: {d.student.name} — {d.offence}", "url": _r("module_discipline:dashboard") or _r("discipline_management")})
     pending_results = Result.objects.filter(school=school, is_submitted=False).count()
     if pending_results:
-        actions.append({"priority": "high", "label": f"{pending_results} results awaiting submission", "url": _r("upload_marks")})
+        actions.append({"priority": "high", "label": f"{pending_results} results awaiting submission", "url": _r("teacher_marks_entry") or _r("upload_marks")})
     if teacher:
         schemes = None
         try:
