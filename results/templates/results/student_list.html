@@ -267,10 +267,10 @@ table.adm tbody tr:hover{background:#f8fbff;}
                     <td>
                         <div class="adm-actions">
                             <a href="{% url 'student_detail' student.id %}" class="adm-act view">View</a>
-                            <button type="button" class="adm-act edit"
-                                    onclick='openEditModal({{ student.edit_json|safe }})'>Edit</button>
-                            <button type="button" class="adm-act del"
-                                    onclick='openDeleteModal({{ student.delete_json|safe }})'>Delete</button>
+                            <button type="button" class="adm-act edit js-edit"
+                                    data-student='{{ student.edit_json|escapejs }}'>Edit</button>
+                            <button type="button" class="adm-act del js-del"
+                                    data-student='{{ student.delete_json|escapejs }}'>Delete</button>
                         </div>
                     </td>
                 </tr>
@@ -391,170 +391,227 @@ table.adm tbody tr:hover{background:#f8fbff;}
 </div>
 
 <script>
-function openModal(id){ document.getElementById(id).classList.add("open"); }
-function closeModal(id){ document.getElementById(id).classList.remove("open"); }
-document.querySelectorAll(".modal-backdrop").forEach(function(b){
-    b.addEventListener("click", function(e){ if(e.target === b) b.classList.remove("open"); });
-});
-document.addEventListener("keydown", function(e){
-    if(e.key === "Escape") document.querySelectorAll(".modal-backdrop.open")
-        .forEach(function(b){ b.classList.remove("open"); });
-});
+(function(){
+    "use strict";
 
-/* ── Edit: fill the single bound form, then point its action at this student ── */
-var editStudentId = null;
-function submitEditModal(ev){
-    ev.preventDefault();
-    var f = document.getElementById("editForm");
-    if(editStudentId === null) return false;
-    var fd = new FormData(f);
-    var btn = f.closest(".modal").querySelector(".btn-save");
-    btn.disabled = true; btn.textContent = "Saving…";
-    fetch("/school-admin/students/" + editStudentId + "/edit/", {
-        method: "POST",
-        body: fd,
-        headers: { "X-Requested-With": "XMLHttpRequest" }
-    })
-    .then(function(r){ return r.json().then(function(j){ return {status: r.status, j: j}; }); })
-    .then(function(res){
-        btn.disabled = false; btn.textContent = "💾 Save Changes";
-        if(res.status === 200 && res.j.ok){
-            var s = res.j.student;
-            var row = document.getElementById("row-" + s.id);
-            if(row){
-                var nameEl = row.querySelector(".adm-name");
-                if(nameEl) nameEl.textContent = s.name;
-                var sidEl = row.querySelector(".adm-sid");
-                if(sidEl) sidEl.textContent = s.student_id;
-                if(s.photo_url){
-                    var img = row.querySelector("img.adm-ava");
-                    if(img){ img.src = s.photo_url; }
-                    else {
-                        var ph = row.querySelector(".adm-ava.ph");
-                        if(ph){
-                            var img2 = document.createElement("img");
-                            img2.className = "adm-ava"; img2.src = s.photo_url;
-                            ph.replaceWith(img2);
+    function openModal(id){ var el = document.getElementById(id); if(el) el.classList.add("open"); }
+    function closeModal(id){ var el = document.getElementById(id); if(el) el.classList.remove("open"); }
+
+    /* Close on backdrop click + Escape */
+    document.querySelectorAll(".modal-backdrop").forEach(function(b){
+        b.addEventListener("click", function(e){ if(e.target === b) b.classList.remove("open"); });
+    });
+    document.addEventListener("keydown", function(e){
+        if(e.key === "Escape") document.querySelectorAll(".modal-backdrop.open")
+            .forEach(function(b){ b.classList.remove("open"); });
+    });
+
+    function toast(msg, isErr){
+        var t = document.createElement("div");
+        t.textContent = msg;
+        t.style.cssText = "position:fixed;bottom:24px;left:50%;transform:translateX(-50%);" +
+            "background:" + (isErr ? "#dc2626" : "#16a34a") + ";color:#fff;padding:12px 22px;" +
+            "border-radius:10px;font-weight:700;font-size:.86rem;z-index:3000;box-shadow:0 10px 30px rgba(0,0,0,.25);";
+        document.body.appendChild(t);
+        setTimeout(function(){ t.remove(); }, 3200);
+    }
+
+    function getCookie(name){
+        var cookieValue = null;
+        var cookies = document.cookie.split(';');
+        for(var i=0;i<cookies.length;i++){
+            var c = cookies[i].trim();
+            if(c.substring(0, name.length + 1) === (name + '=')){
+                cookieValue = decodeURIComponent(c.substring(name.length + 1));
+                break;
+            }
+        }
+        return cookieValue;
+    }
+
+    function parsePayload(btn){
+        try { return JSON.parse(btn.getAttribute("data-student")); }
+        catch(e){ console.error("bad student payload", e); return null; }
+    }
+
+    /* ══════════ EDIT MODAL ══════════ */
+    var editStudentId = null;
+    var editForm = document.getElementById("editForm");
+
+    function fillEditForm(s){
+        if(!editForm) return;
+        var set = function(name, val){
+            var el = editForm.elements[name];
+            if(!el) return;
+            if(el.type === "checkbox"){ el.checked = !!val; }
+            else if(el.tagName === "SELECT"){
+                var found = false;
+                for(var i=0;i<el.options.length;i++){
+                    if(el.options[i].value === String(val)){
+                        el.selectedIndex = i; found = true; break;
+                    }
+                }
+                if(!found && el.options.length) el.selectedIndex = 0;
+            }
+            else { el.value = (val === null || val === undefined) ? "" : val; }
+        };
+        set("student_id", s.student_id);
+        set("name", s.name);
+        set("gender", s.gender);
+        set("student_class", s.student_class_id);
+        set("date_of_birth", s.dob_iso);
+        set("student_type", s.student_type);
+        set("parent_name", s.parent_name);
+        set("parent_phone", s.parent_phone);
+        set("prefect_of_class", s.prefect_of_class);
+        var prev = document.getElementById("photoPreview");
+        if(prev){
+            if(s.photo_url){ prev.src = s.photo_url; prev.style.display = "block"; }
+            else { prev.style.display = "none"; }
+        }
+    }
+
+    function showFormErrors(errors){
+        document.querySelectorAll(".ef-err").forEach(function(e){ e.remove(); });
+        if(!editForm) return;
+        var first = null;
+        Object.keys(errors || {}).forEach(function(field){
+            var el = editForm.elements[field];
+            if(!el) return;
+            var box = el.closest(".ef-field");
+            if(box){
+                var p = document.createElement("div");
+                p.className = "ef-err";
+                p.textContent = (errors[field] && errors[field][0]) || "Invalid value";
+                box.appendChild(p);
+                if(!first) first = el;
+            }
+        });
+        if(first) first.focus();
+    }
+
+    function submitEditModal(ev){
+        ev.preventDefault();
+        if(!editForm || editStudentId === null) return false;
+        var fd = new FormData(editForm);
+        var btn = editForm.closest(".modal").querySelector(".btn-save");
+        if(btn){ btn.disabled = true; btn.textContent = "Saving…"; }
+        fetch("/school-admin/students/" + editStudentId + "/edit/", {
+            method: "POST",
+            body: fd,
+            headers: { "X-Requested-With": "XMLHttpRequest" }
+        })
+        .then(function(r){
+            return r.json().then(function(j){ return {status: r.status, j: j}; });
+        })
+        .then(function(res){
+            if(btn){ btn.disabled = false; btn.textContent = "💾 Save Changes"; }
+            if(res.status === 200 && res.j.ok){
+                var s = res.j.student;
+                var row = document.getElementById("row-" + s.id);
+                if(row){
+                    var nameEl = row.querySelector(".adm-name");
+                    if(nameEl) nameEl.textContent = s.name;
+                    var sidEl = row.querySelector(".adm-sid");
+                    if(sidEl) sidEl.textContent = s.student_id;
+                    if(s.photo_url){
+                        var img = row.querySelector("img.adm-ava");
+                        if(img){ img.src = s.photo_url; }
+                        else {
+                            var ph = row.querySelector(".adm-ava.ph");
+                            if(ph){
+                                var img2 = document.createElement("img");
+                                img2.className = "adm-ava"; img2.src = s.photo_url;
+                                ph.replaceWith(img2);
+                            }
                         }
                     }
                 }
+                closeModal("editBackdrop");
+                toast("Student updated successfully ✔");
+            } else {
+                showFormErrors(res.j.errors || {});
+                toast("Please fix the highlighted fields.", true);
             }
-            closeModal("editBackdrop");
-            toast("Student updated successfully ✔");
-        } else {
-            showFormErrors(res.j.errors || {});
-        }
-    })
-    .catch(function(){
-        btn.disabled = false; btn.textContent = "💾 Save Changes";
-        toast("Save failed — please try again.", true);
-    });
-    return false;
-}
-function showFormErrors(errors){
-    document.querySelectorAll(".ef-err").forEach(function(e){ e.remove(); });
-    var f = document.getElementById("editForm");
-    var first = null;
-    Object.keys(errors).forEach(function(field){
-        var el = f.elements[field];
-        if(!el) return;
-        var box = el.closest(".ef-field");
-        if(box){
-            var p = document.createElement("div");
-            p.className = "ef-err";
-            p.textContent = errors[field][0];
-            box.appendChild(p);
-            if(!first) first = el;
-        }
-    });
-    if(first) first.focus();
-}
-function toast(msg, isErr){
-    var t = document.createElement("div");
-    t.textContent = msg;
-    t.style.cssText = "position:fixed;bottom:24px;left:50%;transform:translateX(-50%);" +
-        "background:" + (isErr ? "#dc2626" : "#16a34a") + ";color:#fff;padding:12px 22px;" +
-        "border-radius:10px;font-weight:700;font-size:.86rem;z-index:2000;box-shadow:0 10px 30px rgba(0,0,0,.25);";
-    document.body.appendChild(t);
-    setTimeout(function(){ t.remove(); }, 3200);
-}
-function openEditModal(s){
-    var f = document.getElementById("editForm");
-    editStudentId = s.id;
-    document.getElementById("editStudentName").textContent = s.name;
-    /* Form was bound to the page's first student — swap values for this one. */
-    var set = function(name, val){
-        var el = f.elements[name];
-        if(!el) return;
-        if(el.type === "checkbox"){ el.checked = !!val; }
-        else if(el.tagName === "SELECT"){
-            for(var i=0;i<el.options.length;i++){
-                if(el.options[i].value === String(val)){ el.selectedIndex = i; break; }
-            }
-        }
-        else { el.value = (val === null || val === undefined) ? "" : val; }
-    };
-    set("student_id", s.student_id);
-    set("name", s.name);
-    set("gender", s.gender);
-    set("student_class", s.student_class_id);
-    set("date_of_birth", s.dob_iso);
-    set("student_type", s.student_type);
-    set("parent_name", s.parent_name);
-    set("parent_phone", s.parent_phone);
-    set("prefect_of_class", s.prefect_of_class);
-    var prev = document.getElementById("photoPreview");
-    if(s.photo_url){ prev.src = s.photo_url; prev.style.display = "block"; }
-    else { prev.style.display = "none"; }
-    openModal("editBackdrop");
-}
-
-/* ── Delete: styled confirm, stays on this page, removes the row in place ── */
-var delId = null;
-function openDeleteModal(s){
-    delId = s.id;
-    document.getElementById("delName").textContent = s.name;
-    document.getElementById("delMeta").textContent = (s.student_id || "") + (s.class_name ? " · " + s.class_name : "");
-    openModal("deleteBackdrop");
-}
-document.getElementById("delConfirmBtn").addEventListener("click", function(){
-    if(delId === null) return;
-    var btn = this;
-    btn.disabled = true; btn.textContent = "Deleting…";
-    fetch("/school-admin/students/" + delId + "/delete/", {
-        method: "POST",
-        headers: { "X-CSRFToken": getCookie("csrftoken") }
-    })
-    .then(function(r){
-        if(!r.ok) throw new Error(r.status);
-        var row = document.getElementById("row-" + delId);
-        if(row){
-            row.style.transition = "opacity .3s, transform .3s";
-            row.style.opacity = "0"; row.style.transform = "translateX(-8px)";
-            setTimeout(function(){ row.remove(); }, 300);
-        }
-        closeModal("deleteBackdrop");
-        btn.disabled = false; btn.textContent = "🗑️ Delete Permanently";
-        delId = null;
-    })
-    .catch(function(){
-        btn.disabled = false; btn.textContent = "🗑️ Delete Permanently";
-        alert("Delete failed — please try again.");
-    });
-});
-
-function getCookie(name){
-    let cookieValue = null;
-    const cookies = document.cookie.split(';');
-    for(let i=0;i<cookies.length;i++){
-        let c = cookies[i].trim();
-        if(c.startsWith(name + '=')){
-            cookieValue = decodeURIComponent(c.substring(name.length + 1));
-            break;
-        }
+        })
+        .catch(function(){
+            if(btn){ btn.disabled = false; btn.textContent = "💾 Save Changes"; }
+            toast("Save failed — please try again.", true);
+        });
+        return false;
     }
-    return cookieValue;
-}
+
+    if(editForm) editForm.addEventListener("submit", submitEditModal);
+
+    function openEditModal(s){
+        editStudentId = s.id;
+        var nm = document.getElementById("editStudentName");
+        if(nm) nm.textContent = s.name || "";
+        showFormErrors({});
+        fillEditForm(s);
+        openModal("editBackdrop");
+    }
+
+    /* ══════════ DELETE MODAL ══════════ */
+    var delId = null;
+
+    function openDeleteModal(s){
+        delId = s.id;
+        var nm = document.getElementById("delName");
+        var meta = document.getElementById("delMeta");
+        if(nm) nm.textContent = s.name || "";
+        if(meta) meta.textContent = (s.student_id || "") + (s.class_name ? " · " + s.class_name : "");
+        openModal("deleteBackdrop");
+    }
+
+    var delBtn = document.getElementById("delConfirmBtn");
+    if(delBtn) delBtn.addEventListener("click", function(){
+        if(delId === null) return;
+        var btn = this;
+        btn.disabled = true; btn.textContent = "Deleting…";
+        fetch("/school-admin/students/" + delId + "/delete/", {
+            method: "POST",
+            headers: {
+                "X-CSRFToken": getCookie("csrftoken"),
+                "X-Requested-With": "XMLHttpRequest"
+            }
+        })
+        .then(function(r){
+            if(!r.ok) throw new Error(r.status);
+            var row = document.getElementById("row-" + delId);
+            if(row){
+                row.style.transition = "opacity .3s, transform .3s";
+                row.style.opacity = "0"; row.style.transform = "translateX(-8px)";
+                setTimeout(function(){ row.remove(); }, 300);
+            }
+            closeModal("deleteBackdrop");
+            toast("Student deleted.");
+            btn.disabled = false; btn.textContent = "🗑️ Delete Permanently";
+            delId = null;
+        })
+        .catch(function(){
+            btn.disabled = false; btn.textContent = "🗑️ Delete Permanently";
+            toast("Delete failed — please try again.", true);
+        });
+    });
+
+    /* ══════════ EVENT DELEGATION — survives any DOM/JS conflicts ══════════
+       One listener on document handles every row's Edit/Delete buttons,
+       including rows re-rendered after filter changes. */
+    document.addEventListener("click", function(e){
+        var editBtn = e.target.closest(".js-edit");
+        if(editBtn){
+            var s = parsePayload(editBtn);
+            if(s) openEditModal(s);
+            return;
+        }
+        var delB = e.target.closest(".js-del");
+        if(delB){
+            var d = parsePayload(delB);
+            if(d) openDeleteModal(d);
+        }
+    });
+})();
 </script>
 
 {% endblock %}
