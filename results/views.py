@@ -197,6 +197,50 @@ def _workload_rows(teachers):
     return rows, unassigned
 
 
+def _fee_balance_rows(students):
+    """Real fee position per student — the same billing engine the accountant
+    dashboard uses: sum of Invoice.grand_total (tuition + transport + other +
+    brought forward) minus payments (Invoice.paid_amount plus Fee records not
+    attached to an invoice). Two aggregate queries for the whole page.
+
+    Returns {student_id: {"billed", "paid", "balance", "status"}} where status
+    is "paid" | "partial" | "unpaid" | None (no invoice yet).
+    """
+    from decimal import Decimal as _D
+    ids = [s.id for s in students]
+    out = {}
+    if not ids:
+        return out
+    agg = (Invoice.objects.filter(student_id__in=ids)
+           .values("student_id")
+           .annotate(billed=Sum("grand_total"), paid=Sum("paid_amount")))
+    billed = {row["student_id"]: (row["billed"] or _D("0")) for row in agg}
+    paid = {row["student_id"]: (row["paid"] or _D("0")) for row in agg}
+    direct = dict(
+        Fee.objects.filter(student_id__in=ids, invoice_id__isnull=True)
+        .values("student_id").annotate(t=Sum("amount"))
+        .values_list("student_id", "t")
+    )
+    for sid in ids:
+        b = billed.get(sid, _D("0"))
+        p = paid.get(sid, _D("0")) + (direct.get(sid, _D("0")) or _D("0"))
+        bal = b - p
+        if b == 0:
+            status = None
+        elif bal <= 0:
+            status = "paid"
+        elif p > 0:
+            status = "partial"
+        else:
+            status = "unpaid"
+        out[sid] = {
+            "billed": b, "paid": p, "balance": bal,
+            "balance_display": f"KES {abs(int(round(bal))):,}" if b else "—",
+            "in_credit": bal < 0, "status": status,
+        }
+    return out
+
+
 def _fee_status_rows(students):
     """Fee status per student from invoices: Paid / Partial / Unpaid / None.
     Replaces the broken fee_set.last.paid template check."""
@@ -222,6 +266,40 @@ def _rank_map(school, exam=None):
     avgs = (qs.values("student_id").annotate(a=Avg("marks"))
             .order_by("-a")[:10])
     return {row["student_id"]: idx for idx, row in enumerate(avgs, start=1)}
+
+
+def _latest_exam_rank_map(school, students):
+    """student_id -> {"rank", "of", "exam"} for the latest exam each student's
+    class actually sat (same definition the parent portal uses).
+
+    One query for the latest exam per class + one per-exam ranking query for
+    the classes on this page — no per-student N+1."""
+    from .models import Result
+    if not students:
+        return {}
+    class_ids = {s.student_class_id for s in students if s.student_class_id}
+    out = {}
+    for cls_id in class_ids:
+        latest_exam_id = (
+            Result.objects.filter(student__student_class_id=cls_id)
+            .order_by("-exam__year", "-exam_id")
+            .values_list("exam_id", flat=True).first()
+        )
+        if not latest_exam_id:
+            continue
+        exam_name = (Exam.objects.filter(pk=latest_exam_id)
+                     .values_list("name", flat=True).first() or "")
+        per_student = (Result.objects.filter(exam_id=latest_exam_id,
+                                             student__student_class_id=cls_id)
+                       .values("student_id").annotate(a=Avg("marks")))
+        ranked = sorted(per_student,
+                        key=lambda r: (r["a"] if r["a"] is not None else 0),
+                        reverse=True)
+        cohort = len(ranked)
+        for idx, row in enumerate(ranked, start=1):
+            out[row["student_id"]] = {"rank": idx, "of": cohort,
+                                      "exam": exam_name}
+    return out
 
 
 def _weekday_list(today=None, n=5):
@@ -1007,7 +1085,30 @@ def student_list(request):
     # Fee badge + rank data for the table columns.
     page_students = list(page_obj.object_list)
     fee_status = _fee_status_rows(page_students)
+    fee_balances = _fee_balance_rows(page_students)
     ranks = _rank_map(request.user.school)
+    exam_ranks = _latest_exam_rank_map(request.user.school, page_students)
+
+    # Row-action payloads for the in-page edit/delete modals.
+    for _s in page_students:
+        _s.edit_json = json.dumps({
+            "id": _s.id, "name": _s.name, "student_id": _s.student_id,
+            "gender": _s.gender, "student_class_id": _s.student_class_id,
+            "dob_iso": _s.date_of_birth.isoformat() if _s.date_of_birth else "",
+            "student_type": _s.student_type,
+            "parent_name": _s.parent_name, "parent_phone": _s.parent_phone,
+            "prefect_of_class": bool(_s.prefect_of_class),
+            "photo_url": _s.photo.url if _s.photo else "",
+        })
+        _s.delete_json = json.dumps({
+            "id": _s.id, "name": _s.name, "student_id": _s.student_id,
+            "class_name": str(_s.student_class) if _s.student_class else "",
+        })
+
+    outstanding_total = sum(
+        (float((fb["balance"] or 0)) for fb in fee_balances.values()
+         if (fb["balance"] or 0) > 0), 0.0,
+    )
 
     from .models import SchoolClass as _SC, Stream as _ST
     classes = _SC.objects.filter(school=request.user.school).order_by("name")
@@ -1037,7 +1138,10 @@ def student_list(request):
             "female_count": female_count,
             "selected_gender": gender,
             "fee_status": fee_status,
+            "fee_balances": fee_balances,
             "ranks": ranks,
+            "exam_ranks": exam_ranks,
+            "outstanding_total": outstanding_total,
             "classes": classes,
             "streams": streams,
             "class_f": class_f,
@@ -1147,8 +1251,10 @@ def add_student(request):
     )
 
 @login_required
+@require_perm("can_manage_students")
 def edit_student(request, student_id):
-    student = get_object_or_404(Student, pk=student_id)
+    student = get_object_or_404(Student, pk=student_id,
+                                school=get_school(request.user))
 
     # 🔵 Capture OLD data BEFORE edit
     old_data = {
@@ -1194,10 +1300,28 @@ def edit_student(request, student_id):
                 after=new_data,
             )
 
+            # The student-list page edits in an in-page modal via fetch:
+            # answer JSON so the modal can update the row without navigating.
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return JsonResponse({
+                    "ok": True,
+                    "student": {
+                        "id": updated_student.id,
+                        "name": updated_student.name,
+                        "student_id": updated_student.student_id,
+                        "class_name": str(updated_student.student_class),
+                        "parent_name": updated_student.parent_name,
+                        "parent_phone": updated_student.parent_phone,
+                        "photo_url": updated_student.photo.url if updated_student.photo else "",
+                    },
+                })
             messages.success(request, "Student updated successfully ✔")
             return redirect("student_list")
 
         else:
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return JsonResponse({"ok": False,
+                                     "errors": form.errors}, status=400)
             messages.error(request, "Please correct the errors below.")
 
     return render(request, "results/edit_student.html", {
@@ -1207,8 +1331,10 @@ def edit_student(request, student_id):
 
 
 @login_required
+@require_perm("can_manage_students")
 def delete_student(request, student_id):
-    student = get_object_or_404(Student, pk=student_id)
+    student = get_object_or_404(Student, pk=student_id,
+                                school=get_school(request.user))
     if request.method == "POST":
         # ✅ Audit Log (before delete so we still have the data)
         AuditLog.objects.create(
@@ -1220,7 +1346,14 @@ def delete_student(request, student_id):
             model_name="Student",
             object_id=str(student.id),
         )
+        name = student.name
         student.delete()
+        # The student-list page deletes via fetch(): answer JSON so the row
+        # removal happens in place (no redirect). Other callers keep the
+        # legacy redirect behaviour.
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest" \
+                or request.content_type == "application/json":
+            return JsonResponse({"ok": True, "name": name})
         return redirect("student_list")
     return render(request, "results/delete_student.html", {"student": student})
 

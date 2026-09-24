@@ -1,205 +1,133 @@
 {% extends "base.html" %}
-{% load custom_tags %}
+{% load custom_tags humanize %}
 {% block content %}
 
 <style>
-body {
-    background: linear-gradient(135deg, #43cea2, #185a9d);
-    min-height: 100vh;
-}
-
-.dashboard-wrapper {
-    padding: 20px;
-    max-width: 1400px;
-    margin: auto;
-    color: white;
-}
-
-.header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 15px;
-}
-
-.header-actions {
-    display: flex;
-    gap: 10px;
-}
-
-.add-btn {
-    background: #10b981;
-    padding: 8px 14px;
-    border-radius: 8px;
-    color: white;
-    text-decoration: none;
-    font-weight: bold;
-}
-
-.pdf-btn {
-    background: #3b82f6;
-    padding: 8px 14px;
-    border-radius: 8px;
-    color: white;
-    text-decoration: none;
-    font-weight: bold;
-}
-
-.stats {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 12px;
-    margin-bottom: 16px;
-}
-
-@media(min-width:768px){ .stats{ grid-template-columns: repeat(3, 1fr); } }
-@media(min-width:1024px){ .stats{ grid-template-columns: repeat(5, 1fr); } }
-
-.stat-card {
-    background: rgba(255,255,255,0.15);
-    padding: 12px;
-    border-radius: 12px;
-    text-align: center;
-    backdrop-filter: blur(10px);
-}
-
-.stat-card p {
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: .05em;
-    opacity: .8;
-    margin: 0;
-}
-
-.stat-card h3 {
-    margin: 3px 0 0;
-    font-size: 18px;
-    font-weight: 700;
-}
-
-.card {
-    background: white;
-    border-radius: 12px;
-    overflow-x: auto;
-    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
-}
-
-table {
-    width: 100%;
-    border-collapse: collapse;
-    min-width: 1100px;
-}
-
-thead {
-    background: #185a9d;
-}
-
-thead th {
-    color: white;
-    font-weight: 600;
-    padding: 12px;
-}
-
-th, td {
-    padding: 8px 12px;
-    font-size: 12px;
-    text-align: left;
-    white-space: nowrap;
-}
-
-tbody tr {
-    border-bottom: 1px solid #eee;
-}
-
-tbody tr:hover {
-    background: #f8fafc;
-}
-
-td {
-    color: #185a9d;
-    font-weight: 500;
-}
-
-.index {
-    font-weight: bold;
-}
-
-.gender-badge {
-    padding: 4px 10px;
-    border-radius: 20px;
-    color: white;
-    font-size: 12px;
-    font-weight: bold;
-}
-
-.male {
-    background: #2563eb;
-}
-
-.female {
-    background: #ec4899;
-}
-
-.btn {
-    padding: 5px 10px;
-    border-radius: 6px;
-    font-size: 11px;
-    text-decoration: none;
-    font-weight: bold;
-}
-
-.view {
-    background: #10b981;
-    color: white;
-}
-
-.edit {
-    background: #facc15;
-    color: black;
-}
-
-.delete {
-    background: #ef4444;
-    color: white;
-    border: none;
-    cursor: pointer;
-}
-
-.actions {
-    display: flex;
-    gap: 5px;
-}
-
-@media(max-width:900px){
-    .stats{
-        grid-template-columns: repeat(2,1fr);
-    }
-}
+.adm-wrap{max-width:1500px;margin:auto;padding:24px;color:#0f172a;}
+.adm-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:20px;}
+.adm-head h2{margin:0;font-size:1.45rem;font-weight:800;color:#0f172a;}
+.adm-head p{margin:2px 0 0;font-size:.85rem;color:#64748b;}
+.adm-headactions{display:flex;gap:10px;flex-wrap:wrap;}
+.adm-btn{display:inline-flex;align-items:center;gap:7px;border:none;border-radius:9px;padding:10px 16px;
+    font-weight:700;font-size:.85rem;text-decoration:none;cursor:pointer;transition:.15s;}
+.adm-btn.primary{background:#1d4ed8;color:#fff;} .adm-btn.primary:hover{background:#1e40af;}
+.adm-btn.ghost{background:#fff;color:#334155;border:1px solid #e2e8f0;} .adm-btn.ghost:hover{border-color:#94a3b8;}
+.adm-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:20px;}
+@media(min-width:700px){.adm-kpis{grid-template-columns:repeat(4,1fr);}}
+.adm-kpi{background:#fff;border:1px solid #e8edf7;border-radius:14px;padding:18px 20px;
+    box-shadow:0 2px 10px rgba(15,23,42,.06);display:flex;gap:14px;align-items:center;transition:.15s;}
+.adm-kpi:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(37,99,235,.10);}
+.adm-kpi .ic{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex:none;}
+.adm-kpi .ic.blue{background:#eff6ff;} .adm-kpi .ic.green{background:#dcfce7;}
+.adm-kpi .ic.pink{background:#fce7f3;} .adm-kpi .ic.amber{background:#fef3c7;}
+.adm-kpi .num{font-size:1.5rem;font-weight:800;line-height:1.1;color:#0f172a;}
+.adm-kpi .lbl{font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-top:2px;}
+.adm-filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px;}
+.adm-filters select,.adm-filters input{padding:9px 12px;border:1px solid #dbe3ef;border-radius:9px;
+    font:inherit;font-size:.85rem;background:#fff;color:#0f172a;}
+.adm-filters select:focus,.adm-filters input:focus{outline:none;border-color:#1d4ed8;box-shadow:0 0 0 3px rgba(29,78,216,.12);}
+.adm-tablecard{background:#fff;border:1px solid #e8edf7;border-radius:14px;box-shadow:0 2px 10px rgba(15,23,42,.06);overflow:hidden;}
+.adm-tablehead{display:flex;justify-content:space-between;align-items:center;gap:10px;
+    padding:16px 20px;border-bottom:1px solid #eef2f7;flex-wrap:wrap;}
+.adm-tablehead h3{margin:0;font-size:1rem;font-weight:800;color:#0f172a;}
+.adm-tablehead .count{font-size:.75rem;color:#64748b;font-weight:600;}
+.adm-scroll{overflow-x:auto;}
+table.adm{width:100%;border-collapse:collapse;min-width:1150px;}
+table.adm thead th{background:#f8fafc;color:#475569;font-size:.7rem;font-weight:800;
+    text-transform:uppercase;letter-spacing:.05em;padding:11px 14px;text-align:left;
+    border-bottom:1px solid #eef2f7;white-space:nowrap;position:sticky;top:0;}
+table.adm tbody td{padding:11px 14px;font-size:.84rem;color:#1e293b;border-bottom:1px solid #f1f5f9;white-space:nowrap;}
+table.adm tbody tr{transition:background .12s;}
+table.adm tbody tr:hover{background:#f8fbff;}
+.adm-who{display:flex;align-items:center;gap:10px;min-width:0;}
+.adm-ava{width:36px;height:36px;border-radius:50%;object-fit:cover;border:1px solid #e2e8f0;flex:none;}
+.adm-ava.ph{background:#e2e8f0;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:1rem;}
+.adm-name{font-weight:700;color:#0f172a;max-width:170px;overflow:hidden;text-overflow:ellipsis;}
+.adm-sid{font-size:.72rem;color:#94a3b8;font-weight:600;}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;
+    font-size:.7rem;font-weight:800;white-space:nowrap;}
+.pill.male{background:#eff6ff;color:#1d4ed8;} .pill.female{background:#fce7f3;color:#be185d;}
+.pill.boarder{background:#f5f3ff;color:#6d28d9;} .pill.day{background:#f0fdf4;color:#15803d;}
+.pill.cls{background:#f1f5f9;color:#334155;}
+.fee-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;
+    font-size:.72rem;font-weight:800;white-space:nowrap;}
+.fee-pill .amt{font-weight:800;}
+.fee-paid{background:#dcfce7;color:#166534;} .fee-partial{background:#fef3c7;color:#92400e;}
+.fee-unpaid{background:#fee2e2;color:#991b1b;} .fee-none{background:#f1f5f9;color:#94a3b8;}
+.rank-chip{display:inline-flex;align-items:center;justify-content:center;min-width:34px;
+    padding:4px 8px;border-radius:9px;font-size:.75rem;font-weight:800;background:#eff6ff;color:#1d4ed8;}
+.rank-chip.top{background:#fef9c3;color:#854d0e;}
+.rank-sub{display:block;font-size:.66rem;color:#94a3b8;font-weight:600;margin-top:2px;}
+.muted{color:#94a3b8;}
+.adm-actions{display:flex;gap:6px;}
+.adm-act{padding:6px 12px;border-radius:8px;font-size:.74rem;font-weight:800;text-decoration:none;
+    border:none;cursor:pointer;transition:.12s;}
+.adm-act.view{background:#eff6ff;color:#1d4ed8;} .adm-act.view:hover{background:#dbeafe;}
+.adm-act.edit{background:#f0fdf4;color:#15803d;} .adm-act.edit:hover{background:#dcfce7;}
+.adm-act.del{background:#fef2f2;color:#b91c1c;} .adm-act.del:hover{background:#fee2e2;}
+/* ── In-page modals (edit + delete) ── */
+.modal-backdrop{display:none;position:fixed;inset:0;background:rgba(10,18,38,.5);
+    z-index:1000;align-items:flex-start;justify-content:center;overflow-y:auto;padding:32px 14px;}
+.modal-backdrop.open{display:flex;}
+.modal{background:#fff;border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,.25);
+    width:100%;max-width:760px;animation:pop .18s ease;}
+@keyframes pop{from{transform:translateY(14px);opacity:0;}to{transform:none;opacity:1;}}
+.modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;
+    padding:18px 22px;border-bottom:1px solid #eef2f7;}
+.modal-head h3{margin:0;font-size:1.02rem;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:9px;}
+.modal-close{background:#f1f5f9;border:none;border-radius:8px;width:32px;height:32px;
+    font-size:1rem;cursor:pointer;color:#475569;} .modal-close:hover{background:#e2e8f0;}
+.modal-body{padding:22px;}
+.modal-foot{display:flex;justify-content:flex-end;gap:10px;padding:16px 22px;
+    border-top:1px solid #eef2f7;background:#f8fafc;border-radius:0 0 16px 16px;}
+/* Edit form grid */
+.ef-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+@media(max-width:640px){.ef-grid{grid-template-columns:1fr;}}
+.ef-field{display:flex;flex-direction:column;gap:5px;}
+.ef-field.full{grid-column:1/-1;}
+.ef-field label{font-size:.74rem;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:.03em;}
+.ef-field input,.ef-field select,.ef-field textarea{width:100%;box-sizing:border-box;padding:10px 12px;
+    border:1px solid #cbd5e1;border-radius:9px;font:inherit;font-size:.88rem;background:#fff;color:#0f172a;}
+.ef-field input:focus,.ef-field select:focus{outline:none;border-color:#1d4ed8;
+    box-shadow:0 0 0 3px rgba(29,78,216,.12);}
+.ef-photo{display:flex;align-items:center;gap:14px;grid-column:1/-1;background:#f8fafc;
+    border:1px dashed #cbd5e1;border-radius:10px;padding:14px;}
+.ef-photo img{width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid #e2e8f0;}
+.ef-photo .hint{font-size:.72rem;color:#64748b;margin-top:3px;}
+.ef-section{grid-column:1/-1;font-size:.72rem;font-weight:800;color:#94a3b8;
+    text-transform:uppercase;letter-spacing:.06em;margin-top:4px;border-bottom:1px solid #eef2f7;padding-bottom:5px;}
+.ef-err{color:#b91c1c;font-size:.72rem;}
+.btn-save{background:#1d4ed8;color:#fff;border:none;} .btn-save:hover{background:#1e40af;}
+.btn-cancel{background:#fff;color:#334155;border:1px solid #e2e8f0;} .btn-cancel:hover{border-color:#94a3b8;}
+.btn-del{background:#dc2626;color:#fff;border:none;} .btn-del:hover{background:#b91c1c;}
+/* Delete confirm */
+.del-box{text-align:center;padding:10px 4px 0;}
+.del-icon{width:64px;height:64px;border-radius:50%;background:#fef2f2;display:flex;
+    align-items:center;justify-content:center;font-size:1.7rem;margin:0 auto 14px;}
+.del-box h4{margin:0 0 6px;font-size:1.05rem;color:#0f172a;}
+.del-box p{margin:0;color:#64748b;font-size:.86rem;}
+.del-target{display:flex;align-items:center;gap:12px;background:#f8fafc;border:1px solid #e2e8f0;
+    border-radius:12px;padding:12px 16px;margin:16px 0;text-align:left;}
+.del-warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;
+    padding:10px 14px;font-size:.78rem;text-align:left;}
 </style>
 
-<div class="dashboard-wrapper">
+<div class="adm-wrap">
 
     <!-- HEADER -->
-    <div class="header">
-
-        <h2>👩‍🎓 Students Dashboard</h2>
-
-        <div class="header-actions">
-
-            <a href="{% url 'add_student' %}" class="add-btn">
-                ➕ Add Student
-            </a>
-
-            <a href="{% url 'download_students_pdf' %}" class="pdf-btn">
-                ⬇ Download PDF
-            </a>
-
+    <div class="adm-head">
+        <div>
+            <h2>👩‍🎓 Students</h2>
+            <p>Admissions registry — records, fee position and academic standing.</p>
         </div>
-
+        <div class="adm-headactions">
+            <a href="{% url 'download_students_pdf' %}" class="adm-btn ghost">⬇ Download PDF</a>
+            <a href="{% url 'add_student' %}" class="adm-btn primary">➕ Add Student</a>
+        </div>
     </div>
 
-    <!-- FILTERS (class / stream / fee status) -->
-    <form method="get" class="st-filters">
+    <!-- FILTERS -->
+    <form method="get" class="adm-filters">
         <select name="class">
             <option value="">All classes</option>
             {% for c in classes %}<option value="{{ c.id }}" {% if class_f == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
@@ -210,274 +138,423 @@ td {
         </select>
         <select name="fee">
             <option value="">Any fee status</option>
-            <option value="paid" {% if fee_f == 'paid' %}selected{% endif %}>Paid</option>
+            <option value="paid" {% if fee_f == 'paid' %}selected{% endif %}>Cleared</option>
             <option value="partial" {% if fee_f == 'partial' %}selected{% endif %}>Partial</option>
             <option value="unpaid" {% if fee_f == 'unpaid' %}selected{% endif %}>Unpaid</option>
         </select>
         {% if selected_gender %}<input type="hidden" name="gender" value="{{ selected_gender }}">{% endif %}
-        <button type="submit" class="add-btn" style="background:#2563eb;">Apply Filters</button>
-        {% if class_f or stream_f or fee_f %}<a href="{% url 'student_list' %}{% if selected_gender %}?gender={{ selected_gender }}{% endif %}" class="pdf-btn">Clear</a>{% endif %}
+        <button type="submit" class="adm-btn primary">Apply</button>
+        {% if class_f or stream_f or fee_f %}<a href="{% url 'student_list' %}{% if selected_gender %}?gender={{ selected_gender }}{% endif %}" class="adm-btn ghost">Clear</a>{% endif %}
     </form>
 
-    <style>
-    .st-filters { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
-    .st-filters select { padding:8px 10px; border:none; border-radius:8px; font-size:13px; }
-    .fee-badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:bold; }
-    .fee-paid { background:#dcfce7; color:#166534; }
-    .fee-partial { background:#fef3c7; color:#92400e; }
-    .fee-unpaid { background:#fee2e2; color:#991b1b; }
-    .rank-badge { display:inline-block; min-width:26px; text-align:center; font-weight:bold; color:#fff; background:rgba(255,255,255,.25); border-radius:8px; padding:2px 6px; }
-    </style>
-
-    <!-- STATS -->
-    <div class="stats">
-
-        <div class="stat-card">
-            <p>Total Students</p>
-            <h3>{{ total_students }}</h3>
+    <!-- KPI CARDS -->
+    <div class="adm-kpis">
+        <div class="adm-kpi">
+            <div class="ic blue">👨‍🎓</div>
+            <div>
+                <div class="num">{{ total_students }}</div>
+                <div class="lbl">Total Students</div>
+            </div>
         </div>
-
-        <div class="stat-card">
-            <p>👦 Male Students</p>
-            <h3>{{ male_count }}</h3>
+        <div class="adm-kpi">
+            <div class="ic blue">👦</div>
+            <div>
+                <div class="num">{{ male_count }}</div>
+                <div class="lbl">Boys</div>
+            </div>
         </div>
-
-        <div class="stat-card">
-            <p>👧 Female Students</p>
-            <h3>{{ female_count }}</h3>
+        <div class="adm-kpi">
+            <div class="ic pink">👧</div>
+            <div>
+                <div class="num">{{ female_count }}</div>
+                <div class="lbl">Girls</div>
+            </div>
         </div>
-
-        <div class="stat-card">
-            <p>School</p>
-            <h3 style="font-size:14px;">{{ request.user.school.name }}</h3>
+        <div class="adm-kpi">
+            <div class="ic amber">💰</div>
+            <div>
+                <div class="num" style="font-size:1.05rem;">KES {{ outstanding_total|floatformat:0 }}</div>
+                <div class="lbl">Outstanding Fees</div>
+            </div>
         </div>
-
-        <div class="stat-card">
-            <p>Status</p>
-            <h3>Active</h3>
-        </div>
-
     </div>
 
-    <!-- STUDENTS TABLE -->
-    <div class="card">
-
-        <table>
-
+    <!-- TABLE -->
+    <div class="adm-tablecard">
+        <div class="adm-tablehead">
+            <h3>Student Register</h3>
+            <span class="count">{{ total_students }} record{{ total_students|pluralize }}{% if class_f or stream_f or fee_f or selected_gender %} · filtered{% endif %}</span>
+        </div>
+        <div class="adm-scroll">
+        <table class="adm">
             <thead>
                 <tr>
                     <th>#</th>
-                    <th>📷 Photo</th>
-                    <th>👤 Name</th>
-                    <th>🚻 Gender</th>
-                    <th>🎓 Student Type</th>
-                    <th>🏫 Class</th>
-                    <th>📘 Stream</th>
-                    <th>💳 Fees</th>
-                    <th>🏅 Rank</th>
-                    <th>🎂 DOB</th>
-                    <th>👨‍👩‍👧 Parent</th>
-                    <th>📞 Phone</th>
-                    <th>⭐ Prefect</th>
-                    <th>⚙ Actions</th>
+                    <th>Student</th>
+                    <th>Gender</th>
+                    <th>Type</th>
+                    <th>Class</th>
+                    <th>Stream</th>
+                    <th>Fees Balance</th>
+                    <th>Rank <span style="font-weight:600;text-transform:none;">(latest exam)</span></th>
+                    <th>DOB</th>
+                    <th>Parent</th>
+                    <th>Phone</th>
+                    <th>⭐</th>
+                    <th>Actions</th>
                 </tr>
             </thead>
-
             <tbody>
-
                 {% for student in students %}
                 <tr id="row-{{ student.id }}">
-
-                    <td class="index">
-                        {{ forloop.counter }}
-                    </td>
-
-                    <td class="px-4 py-2">
-                        {% if student.photo %}
-                            <img src="{{ student.photo.url }}" alt="{{ student.name }}"
-                                 style="height:40px;width:40px;border-radius:50%;object-fit:cover;
-                                        border:1px solid #e5e7eb;">
-                        {% else %}
-                            <div style="height:40px;width:40px;border-radius:50%;
-                                        background:#e5e7eb;display:flex;align-items:center;
-                                        justify-content:center;color:#6b7280;
-                                        border:1px solid #e5e7eb;font-size:16px;">
-                                👤
+                    <td class="muted">{{ forloop.counter }}</td>
+                    <td>
+                        <div class="adm-who">
+                            {% if student.photo %}
+                                <img class="adm-ava" src="{{ student.photo.url }}" alt="{{ student.name }}">
+                            {% else %}
+                                <div class="adm-ava ph">👤</div>
+                            {% endif %}
+                            <div>
+                                <div class="adm-name">{{ student.name }}</div>
+                                <div class="adm-sid">{{ student.student_id }}</div>
                             </div>
-                        {% endif %}
-                    </td>
-
-                    <td>{{ student.name }}</td>
-
-                    <td>
-                        {% if student.gender == "Male" %}
-                            <span class="gender-badge male">
-                                👦 Male
-                            </span>
-
-                        {% elif student.gender == "Female" %}
-                            <span class="gender-badge female">
-                                👧 Female
-                            </span>
-
-                        {% else %}
-                            -
-                        {% endif %}
-                    </td>
-
-                    <td>
-                        {% if student.student_type_label == "Boarder" %}
-                            <span class="gender-badge male">
-                                🏠 Boarder
-                            </span>
-
-                        {% else %}
-                            <span class="gender-badge female">
-                                ☀️ Dayscholar
-                            </span>
-                        {% endif %}
-                    </td>
-
-                    <td>
-                        {% if student.student_class %}
-                            {{ student.student_class.name }}
-                        {% else %}
-                            -
-                        {% endif %}
-                    </td>
-
-                    <td>
-                        {% if student.student_class and student.student_class.stream %}
-                            {{ student.student_class.stream.name }}
-                        {% else %}
-                            -
-                        {% endif %}
-                    </td>
-
-                    <td>
-                        {% with f=fee_status|get_item:student.id %}
-                        {% if f == "paid" %}<span class="fee-badge fee-paid">Paid</span>
-                        {% elif f == "partial" %}<span class="fee-badge fee-partial">Partial</span>
-                        {% elif f == "unpaid" %}<span class="fee-badge fee-unpaid">Unpaid</span>
-                        {% else %}<span style="color:rgba(255,255,255,.6);">—</span>{% endif %}
-                        {% endwith %}
-                    </td>
-
-                    <td>
-                        {% with r=ranks|get_item:student.id %}
-                        {% if r == 1 %}🥇{% elif r == 2 %}🥈{% elif r == 3 %}🥉{% elif r %}<span class="rank-badge">{{ r }}</span>{% else %}<span style="color:rgba(255,255,255,.6);">—</span>{% endif %}
-                        {% endwith %}
-                    </td>
-
-                    <td>
-                        {{ student.date_of_birth|date:"M d, Y" }}
-                    </td>
-
-                    <td>
-                        {{ student.parent_name|default:"-" }}
-                    </td>
-
-                    <td>
-                        {{ student.parent_phone|default:"-" }}
-                    </td>
-
-                    <td>
-                        {{ student.prefect_of_class|yesno:"Yes,No" }}
-                    </td>
-
-                    <td>
-
-                        <div class="actions">
-
-                            <a href="{% url 'student_detail' student.id %}"
-                               class="btn view">
-                               View
-                            </a>
-
-                            <a href="{% url 'edit_student' student.id %}"
-                               class="btn edit">
-                               Edit
-                            </a>
-
-                            <button
-                                type="button"
-                                class="btn delete"
-                                onclick="deleteStudent({{ student.id }})">
-                                Delete
-                            </button>
-
                         </div>
-
                     </td>
-
+                    <td>
+                        {% if student.gender == "Male" %}<span class="pill male">👦 Male</span>
+                        {% elif student.gender == "Female" %}<span class="pill female">👧 Female</span>
+                        {% else %}<span class="muted">—</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if student.student_type_label == "Boarder" %}<span class="pill boarder">🏠 Boarder</span>
+                        {% else %}<span class="pill day">☀️ Dayscholar</span>{% endif %}
+                    </td>
+                    <td>{% if student.student_class %}<span class="pill cls">{{ student.student_class.name }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+                    <td>{% if student.student_class and student.student_class.stream %}{{ student.student_class.stream.name }}{% else %}<span class="muted">—</span>{% endif %}</td>
+                    <td>
+                        {% with fb=fee_balances|get_item:student.id %}
+                        {% if fb %}
+                            {% if fb.status == "paid" %}
+                                <span class="fee-pill fee-paid">✔ Cleared</span>
+                            {% elif fb.status == "partial" %}
+                                <span class="fee-pill fee-partial"><span class="amt">{{ fb.balance_display }}</span> due</span>
+                            {% elif fb.status == "unpaid" %}
+                                <span class="fee-pill fee-unpaid"><span class="amt">{{ fb.balance_display }}</span> due</span>
+                            {% endif %}
+                            {% if fb.in_credit %}<span class="rank-sub">in credit</span>{% endif %}
+                        {% else %}
+                            <span class="fee-pill fee-none">No invoice</span>
+                        {% endif %}
+                        {% endwith %}
+                    </td>
+                    <td>
+                        {% with r=exam_ranks|get_item:student.id %}
+                        {% if r %}
+                            <span class="rank-chip {% if r.rank <= 3 %}top{% endif %}">
+                                {% if r.rank == 1 %}🥇{% elif r.rank == 2 %}🥈{% elif r.rank == 3 %}🥉{% else %}#{{ r.rank }}{% endif %}
+                            </span>
+                            <span class="rank-sub">of {{ r.of }} · {{ r.exam|truncatechars:22 }}</span>
+                        {% else %}
+                            <span class="muted">—</span>
+                        {% endif %}
+                        {% endwith %}
+                    </td>
+                    <td>{{ student.date_of_birth|date:"M d, Y" }}</td>
+                    <td>{{ student.parent_name|default:"—" }}</td>
+                    <td>{{ student.parent_phone|default:"—" }}</td>
+                    <td>{{ student.prefect_of_class|yesno:"⭐,—" }}</td>
+                    <td>
+                        <div class="adm-actions">
+                            <a href="{% url 'student_detail' student.id %}" class="adm-act view">View</a>
+                            <button type="button" class="adm-act edit"
+                                    onclick='openEditModal({{ student.edit_json|safe }})'>Edit</button>
+                            <button type="button" class="adm-act del"
+                                    onclick='openDeleteModal({{ student.delete_json|safe }})'>Delete</button>
+                        </div>
+                    </td>
                 </tr>
-
                 {% empty %}
-
                 <tr>
-                    <td colspan="14"
-                        style="text-align:center;padding:25px;color:gray;">
-                        No students found
+                    <td colspan="13" style="text-align:center;padding:34px;color:#94a3b8;font-size:.9rem;">
+                        No students found{% if class_f or stream_f or fee_f or selected_gender %} with these filters{% endif %}.
                     </td>
                 </tr>
-
                 {% endfor %}
-
             </tbody>
-
         </table>
+        </div>
 
         {% include "results/partials/pagination.html" with page_obj=page_obj item_name="students" %}
-
     </div>
+</div>
 
+<!-- ═══════════ EDIT MODAL (in-page) ═══════════ -->
+<div class="modal-backdrop" id="editBackdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-label="Edit student">
+        <div class="modal-head">
+            <h3>✏️ Edit Student — <span id="editStudentName">—</span></h3>
+            <button type="button" class="modal-close" onclick="closeModal('editBackdrop')">✕</button>
+        </div>
+        <div class="modal-body">
+            <form method="post" action="" id="editForm"
+                  enctype="multipart/form-data" onsubmit="return submitEditModal(event);">
+                {% csrf_token %}
+                <div class="ef-grid">
+                    <div class="ef-section">👤 Basic Information</div>
+                    <div class="ef-field">
+                        <label>🆔 Student ID</label>
+                        {{ edit_form.student_id }}
+                    </div>
+                    <div class="ef-field">
+                        <label>👤 Full Name</label>
+                        {{ edit_form.name }}
+                    </div>
+                    <div class="ef-field">
+                        <label>📚 Class</label>
+                        {{ edit_form.student_class }}
+                    </div>
+                    <div class="ef-field">
+                        <label>⚧ Gender</label>
+                        {{ edit_form.gender }}
+                    </div>
+                    <div class="ef-field">
+                        <label>🎂 Date of Birth</label>
+                        {{ edit_form.date_of_birth }}
+                    </div>
+                    <div class="ef-field full">
+                        <label>🎓 Student Type</label>
+                        {{ edit_form.student_type }}
+                        <span class="hint ef-photo" style="display:none;"></span>
+                        <span style="font-size:.72rem;color:#64748b;">
+                            Day Scholar · Boarding · Weekly Boarding — picks the correct tuition rate when invoices are generated.
+                        </span>
+                    </div>
+                    <div class="ef-photo">
+                        <img id="photoPreview" src="{% if edit_form.instance.photo %}{{ edit_form.instance.photo.url }}{% endif %}"
+                             alt="photo" style="{% if not edit_form.instance.photo %}display:none;{% endif %}">
+                        <div class="flex-grow-1" style="flex:1;">
+                            <label style="font-size:.74rem;font-weight:800;color:#475569;text-transform:uppercase;">📸 Upload / Replace Photo</label>
+                            {{ edit_form.photo }}
+                            <div class="hint">PNG or JPG, square photos look best.</div>
+                        </div>
+                    </div>
+                    <div class="ef-section">👨‍👩‍👧 Parent / Guardian</div>
+                    <div class="ef-field">
+                        <label>👨 Parent / Guardian Name</label>
+                        {{ edit_form.parent_name }}
+                    </div>
+                    <div class="ef-field">
+                        <label>📞 Parent Phone Number</label>
+                        {{ edit_form.parent_phone }}
+                    </div>
+                    <div class="ef-section">⚙️ Status</div>
+                    <div class="ef-field full" style="flex-direction:row;align-items:center;gap:9px;">
+                        {{ edit_form.prefect_of_class }}
+                        <label for="{{ edit_form.prefect_of_class.id_for_label }}" style="margin:0;text-transform:none;font-size:.85rem;">Prefect of Class</label>
+                    </div>
+                </div>
+            </form>
+        </div>
+        <div class="modal-foot">
+            <button type="button" class="adm-btn btn-cancel" onclick="closeModal('editBackdrop')">Cancel</button>
+            <button type="submit" form="editForm" class="adm-btn btn-save">💾 Save Changes</button>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════ DELETE CONFIRM MODAL (in-page) ═══════════ -->
+<div class="modal-backdrop" id="deleteBackdrop">
+    <div class="modal" style="max-width:440px;" role="dialog" aria-modal="true" aria-label="Delete student">
+        <div class="modal-head">
+            <h3>⚠️ Delete Student</h3>
+            <button type="button" class="modal-close" onclick="closeModal('deleteBackdrop')">✕</button>
+        </div>
+        <div class="modal-body del-box">
+            <div class="del-icon">🗑️</div>
+            <h4>Delete this student permanently?</h4>
+            <p>This will remove the student and their linked records from the register.</p>
+            <div class="del-target">
+                <div class="adm-ava ph" id="delAvatar">👤</div>
+                <div>
+                    <div class="adm-name" id="delName">—</div>
+                    <div class="adm-sid" id="delMeta">—</div>
+                </div>
+            </div>
+            <div class="del-warn">⚠️ <b>This cannot be undone.</b> Consider keeping the record for historical fee and exam data.</div>
+        </div>
+        <div class="modal-foot">
+            <button type="button" class="adm-btn btn-cancel" onclick="closeModal('deleteBackdrop')">Keep Student</button>
+            <button type="button" class="adm-btn btn-del" id="delConfirmBtn">🗑️ Delete Permanently</button>
+        </div>
+    </div>
 </div>
 
 <script>
+function openModal(id){ document.getElementById(id).classList.add("open"); }
+function closeModal(id){ document.getElementById(id).classList.remove("open"); }
+document.querySelectorAll(".modal-backdrop").forEach(function(b){
+    b.addEventListener("click", function(e){ if(e.target === b) b.classList.remove("open"); });
+});
+document.addEventListener("keydown", function(e){
+    if(e.key === "Escape") document.querySelectorAll(".modal-backdrop.open")
+        .forEach(function(b){ b.classList.remove("open"); });
+});
 
-function deleteStudent(id){
-
-    if(!confirm("⚠️ Are you sure you want to delete this student?")){
-        return;
-    }
-
-    fetch(`/school-admin/students/${id}/delete/`,{
-        method:"POST",
-        headers:{
-            "X-CSRFToken": getCookie("csrftoken"),
+/* ── Edit: fill the single bound form, then point its action at this student ── */
+var editStudentId = null;
+function submitEditModal(ev){
+    ev.preventDefault();
+    var f = document.getElementById("editForm");
+    if(editStudentId === null) return false;
+    var fd = new FormData(f);
+    var btn = f.closest(".modal").querySelector(".btn-save");
+    btn.disabled = true; btn.textContent = "Saving…";
+    fetch("/school-admin/students/" + editStudentId + "/edit/", {
+        method: "POST",
+        body: fd,
+        headers: { "X-Requested-With": "XMLHttpRequest" }
+    })
+    .then(function(r){ return r.json().then(function(j){ return {status: r.status, j: j}; }); })
+    .then(function(res){
+        btn.disabled = false; btn.textContent = "💾 Save Changes";
+        if(res.status === 200 && res.j.ok){
+            var s = res.j.student;
+            var row = document.getElementById("row-" + s.id);
+            if(row){
+                var nameEl = row.querySelector(".adm-name");
+                if(nameEl) nameEl.textContent = s.name;
+                var sidEl = row.querySelector(".adm-sid");
+                if(sidEl) sidEl.textContent = s.student_id;
+                if(s.photo_url){
+                    var img = row.querySelector("img.adm-ava");
+                    if(img){ img.src = s.photo_url; }
+                    else {
+                        var ph = row.querySelector(".adm-ava.ph");
+                        if(ph){
+                            var img2 = document.createElement("img");
+                            img2.className = "adm-ava"; img2.src = s.photo_url;
+                            ph.replaceWith(img2);
+                        }
+                    }
+                }
+            }
+            closeModal("editBackdrop");
+            toast("Student updated successfully ✔");
+        } else {
+            showFormErrors(res.j.errors || {});
         }
     })
-    .then(response=>{
-        if(response.ok){
-            document.getElementById("row-"+id).remove();
-        }else{
-            alert("Delete failed!");
+    .catch(function(){
+        btn.disabled = false; btn.textContent = "💾 Save Changes";
+        toast("Save failed — please try again.", true);
+    });
+    return false;
+}
+function showFormErrors(errors){
+    document.querySelectorAll(".ef-err").forEach(function(e){ e.remove(); });
+    var f = document.getElementById("editForm");
+    var first = null;
+    Object.keys(errors).forEach(function(field){
+        var el = f.elements[field];
+        if(!el) return;
+        var box = el.closest(".ef-field");
+        if(box){
+            var p = document.createElement("div");
+            p.className = "ef-err";
+            p.textContent = errors[field][0];
+            box.appendChild(p);
+            if(!first) first = el;
         }
     });
-
+    if(first) first.focus();
+}
+function toast(msg, isErr){
+    var t = document.createElement("div");
+    t.textContent = msg;
+    t.style.cssText = "position:fixed;bottom:24px;left:50%;transform:translateX(-50%);" +
+        "background:" + (isErr ? "#dc2626" : "#16a34a") + ";color:#fff;padding:12px 22px;" +
+        "border-radius:10px;font-weight:700;font-size:.86rem;z-index:2000;box-shadow:0 10px 30px rgba(0,0,0,.25);";
+    document.body.appendChild(t);
+    setTimeout(function(){ t.remove(); }, 3200);
+}
+function openEditModal(s){
+    var f = document.getElementById("editForm");
+    editStudentId = s.id;
+    document.getElementById("editStudentName").textContent = s.name;
+    /* Form was bound to the page's first student — swap values for this one. */
+    var set = function(name, val){
+        var el = f.elements[name];
+        if(!el) return;
+        if(el.type === "checkbox"){ el.checked = !!val; }
+        else if(el.tagName === "SELECT"){
+            for(var i=0;i<el.options.length;i++){
+                if(el.options[i].value === String(val)){ el.selectedIndex = i; break; }
+            }
+        }
+        else { el.value = (val === null || val === undefined) ? "" : val; }
+    };
+    set("student_id", s.student_id);
+    set("name", s.name);
+    set("gender", s.gender);
+    set("student_class", s.student_class_id);
+    set("date_of_birth", s.dob_iso);
+    set("student_type", s.student_type);
+    set("parent_name", s.parent_name);
+    set("parent_phone", s.parent_phone);
+    set("prefect_of_class", s.prefect_of_class);
+    var prev = document.getElementById("photoPreview");
+    if(s.photo_url){ prev.src = s.photo_url; prev.style.display = "block"; }
+    else { prev.style.display = "none"; }
+    openModal("editBackdrop");
 }
 
+/* ── Delete: styled confirm, stays on this page, removes the row in place ── */
+var delId = null;
+function openDeleteModal(s){
+    delId = s.id;
+    document.getElementById("delName").textContent = s.name;
+    document.getElementById("delMeta").textContent = (s.student_id || "") + (s.class_name ? " · " + s.class_name : "");
+    openModal("deleteBackdrop");
+}
+document.getElementById("delConfirmBtn").addEventListener("click", function(){
+    if(delId === null) return;
+    var btn = this;
+    btn.disabled = true; btn.textContent = "Deleting…";
+    fetch("/school-admin/students/" + delId + "/delete/", {
+        method: "POST",
+        headers: { "X-CSRFToken": getCookie("csrftoken") }
+    })
+    .then(function(r){
+        if(!r.ok) throw new Error(r.status);
+        var row = document.getElementById("row-" + delId);
+        if(row){
+            row.style.transition = "opacity .3s, transform .3s";
+            row.style.opacity = "0"; row.style.transform = "translateX(-8px)";
+            setTimeout(function(){ row.remove(); }, 300);
+        }
+        closeModal("deleteBackdrop");
+        btn.disabled = false; btn.textContent = "🗑️ Delete Permanently";
+        delId = null;
+    })
+    .catch(function(){
+        btn.disabled = false; btn.textContent = "🗑️ Delete Permanently";
+        alert("Delete failed — please try again.");
+    });
+});
+
 function getCookie(name){
-
     let cookieValue = null;
-
     const cookies = document.cookie.split(';');
-
     for(let i=0;i<cookies.length;i++){
-
         let c = cookies[i].trim();
-
         if(c.startsWith(name + '=')){
-            cookieValue = decodeURIComponent(
-                c.substring(name.length + 1)
-            );
+            cookieValue = decodeURIComponent(c.substring(name.length + 1));
             break;
         }
     }
-
     return cookieValue;
 }
-
 </script>
 
 {% endblock %}

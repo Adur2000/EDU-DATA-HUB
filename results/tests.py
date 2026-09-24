@@ -3051,7 +3051,7 @@ class StudentPhotoTests(TestCase):
     def test_student_list_shows_photo_column(self):
         resp = self.client.get(reverse("student_list"))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "📷 Photo")
+        self.assertContains(resp, "adm-ava")  # avatar inside merged Student cell
 
     def test_student_list_shows_uploaded_photo(self):
         from PIL import Image
@@ -3075,7 +3075,7 @@ class StudentPhotoTests(TestCase):
         resp = self.client.get(reverse("student_list"))
         self.assertEqual(resp.status_code, 200)
         # Avatar placeholder div, not an <img>
-        self.assertContains(resp, "border-radius:50%")
+        self.assertContains(resp, "adm-ava ph")
         self.assertNotContains(resp, "<img src=\"/media/student_photos/")
 
     def test_edit_student_replace_photo(self):
