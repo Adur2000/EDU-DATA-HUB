@@ -403,7 +403,7 @@ a.locked-link:hover { opacity: 1; }
 <div class="main">
 
     <!-- Header -->
-    <div class="header text-center" style="position:relative; margin-bottom:40px;">
+    <div class="header text-centerr" style="position:relative; margin-bottom:40px;">
 
         <!-- Mobile menu toggle (hidden on desktop) -->
         <button type="button" class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="Open menu">
@@ -1054,8 +1054,7 @@ body.dark-mode .reports-divider { background: #334155; }
     font-size: 13.5px;
 }
 .report-dialog-actions {
-    display: grid;
-    gap: 12px;
+    display: grid;gap:12px; }
 }
 .report-format-btn {
     display: flex;
@@ -1192,8 +1191,7 @@ body.dark-mode .report-exam-row select { background: #1e293b; color: #f1f5f9; bo
 /* Stat tiles */
 .ana-stats {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));gap:12px; }
     margin-bottom: 14px;
 }
 .ana-stat {
@@ -1237,8 +1235,7 @@ body.dark-mode .report-exam-row select { background: #1e293b; color: #f1f5f9; bo
 .ana-card-head {
     display: flex;
     align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
+    justify-content: space-between;gap:12px; }
     flex-wrap: wrap;
 }
 .ana-ic { font-size: 17px; }
@@ -1251,7 +1248,26 @@ body.dark-mode .report-exam-row select { background: #1e293b; color: #f1f5f9; bo
 
 /* ===== Fixed-height dashboard cards (~400px, internal scroll) ===== */
 .ana-cardcap { max-height: 400px; overflow: auto; overscroll-behavior: contain; }
-.ana-cardcap thead th { position: sticky; top: 0; z-index: 2; background: #f8fafc; }
+.ana-cardcap thead th { position: sticky; top: 0; z-index: 2; background: #1d4ed8; color: #ffffff; }
+/* Branded, always-readable table headers (override global white-on-blue th) */
+.ana-table thead th,
+.permissions-table thead th,
+.ana-weekly thead th { background: #1d4ed8; color: #ffffff; border-bottom: 2px solid #1e40af; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; font-size: 0.78rem; }
+.ana-table thead th:first-child,
+.permissions-table thead th:first-child,
+.ana-weekly thead th:first-child { border-top-left-radius: 8px; }
+.ana-table thead th:last-child,
+.permissions-table thead th:last-child,
+.ana-weekly thead th:last-child { border-top-right-radius: 8px; }
+body.dark-mode .ana-table thead th,
+body.dark-mode .permissions-table thead th,
+body.dark-mode .ana-weekly thead th { background: #1e293b; color: #e2e8f0; border-bottom-color: #334155; }
+body.dark-mode .ana-cardcap thead th { background: #1e293b; }
+thead .ana-stickycell { background: #1d4ed8; color: #ffffff; }
+body.dark-mode thead .ana-stickycell { background: #1e293b; }
+/* Real, clickable permission checkboxes (not decorative dots) */
+.permissions-table .ana-dotinput { width: 16px; height: 16px; accent-color: #0ea5a4; cursor: pointer; }
+.perm-card-foot .sap-btn.teal { background: #0ea5a4; color: #fff; }
 .ana-cardhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .ana-cardhead .ana-viewall { font-size: 12.5px; font-weight: 700; color: #0284c7; text-decoration: none; white-space: nowrap; }
 .ana-cardhead .ana-viewall:hover { text-decoration: underline; }
@@ -1300,8 +1316,7 @@ tr.ana-unassigned-row { display: none; }
 .ana-seg.lvl6 { background: #7c3aed; }
 .ana-legend {
     display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
+    flex-wrap: wrap;gap:12px; }
     margin-top: 10px;
     font-size: 12.5px;
     color: #475569;
@@ -2268,6 +2283,9 @@ new Chart(document.getElementById('attendanceChart'), {
         <h3 class="ana-card-title-lg"><span class="ana-ic">🔐</span> Staff Permissions</h3>
         <a class="ana-viewall" href="{% url 'admin_staff_permissions' %}">Manage Permissions →</a>
     </div>
+    <form method="post" action="{% url 'bulk_update_staff_permissions' %}" id="permCardForm">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <div style="max-width:100%; overflow-x:auto;">
         <div class="ana-cardcap">
         <table class="table table-sm ana-compact permissions-table">
@@ -2286,8 +2304,11 @@ new Chart(document.getElementById('attendanceChart'), {
                     <td class="ana-stickycell ana-who"><span class="ana-avatar" aria-hidden="true">{{ entry.name|slice:":2"|upper }}</span><span class="ana-name">{{ entry.name|default:"—" }}</span></td>
                     <td>{% if entry.kind == 't' %}👩‍🏫 Teacher{% else %}🧑‍💼 Staff{% endif %}</td>
                     {% for f in perm_card_fields %}
-                    <td title="{{ f.2 }}">
-                        <span class="ana-dot {% if entry.granted|get_item:f.1 %}on{% endif %}"></span>
+                    <td title="{{ f.3 }}">
+                        <input class="ana-dotinput" type="checkbox"
+                               name="{{ f.0 }}_{{ entry.kind }}_{{ entry.id }}"
+                               aria-label="{{ entry.name }} — {{ f.1 }}"
+                               {% if entry.granted|get_item:f.2 %}checked{% endif %}>
                     </td>
                     {% endfor %}
                 </tr>
@@ -2298,6 +2319,11 @@ new Chart(document.getElementById('attendanceChart'), {
         </table>
         </div>
     </div>
+        <div class="perm-card-foot">
+            <span class="perm-card-hint">Tick to grant · untick to revoke — saves for everyone shown</span>
+            <button type="submit" class="sap-btn teal">💾 Save Permissions</button>
+        </div>
+    </form>
 
 <style>
 .permissions-table th, .permissions-table td {
@@ -2307,6 +2333,8 @@ new Chart(document.getElementById('attendanceChart'), {
 }
 .ana-stickycell { position: sticky; left: 0; background: #fff; z-index: 1; }
 thead .ana-stickycell { z-index: 3; background: #f8fafc; }
+.perm-card-foot { display:flex; justify-content:flex-end; align-items:center; gap:12px; margin-top:10px; }
+.perm-card-hint { font-size:11.5px; color:#64748b; }
 </style>
 
 

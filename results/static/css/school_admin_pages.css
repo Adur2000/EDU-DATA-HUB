@@ -201,15 +201,31 @@
 /* Tables */
 .ana-scroll { overflow-x: auto; }
 .ana-table { width: 100%; border-collapse: collapse; }
+/* Branded headers: blue band with white text, so column names are always
+   readable (the global base.html rule is white text on #2575fc, which some
+   overrides turned into white-on-white). */
 .ana-table th {
     text-align: left;
     font-size: 11.5px;
     text-transform: uppercase;
-    letter-spacing: .04em;
-    color: #64748b;
-    border-bottom: 2px solid #e2e8f0;
+    letter-spacing: .05em;
+    font-weight: 700;
+    background: #1d4ed8;
+    color: #ffffff;
+    border-bottom: 2px solid #1e40af;
     padding: 8px 10px;
     white-space: nowrap;
+}
+.ana-table thead th:first-child { border-top-left-radius: 8px; }
+.ana-table thead th:last-child { border-top-right-radius: 8px; }
+.permissions-table th,
+.permissions-table thead th {
+    background: #1d4ed8;
+    color: #ffffff;
+    border-bottom: 2px solid #1e40af;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .05em;
 }
 .ana-table td {
     padding: 8px 10px;
@@ -281,7 +297,9 @@
     white-space: nowrap;
 }
 .ana-stickycell { position: sticky; left: 0; background: #fff; z-index: 1; }
-thead .ana-stickycell { z-index: 3; background: #f8fafc; }
+thead .ana-stickycell { z-index: 3; background: #1d4ed8; color: #ffffff; }
+body.dark-mode thead .ana-stickycell { background: #1e293b; color: #e2e8f0; }
+/* Decorative dot (used beside a permission cell). NOT a checkbox. */
 .ana-dot {
     display: inline-block;
     width: 12px;
@@ -292,7 +310,19 @@ thead .ana-stickycell { z-index: 3; background: #f8fafc; }
     vertical-align: middle;
 }
 .ana-dot.on { background: #16a34a; border-color: #16a34a; }
-.ana-dotinput { margin: 0; accent-color: #0ea5a4; cursor: pointer; }
+/* Real, clickable permission checkboxes (not decorative dots). */
+.ana-dotinput {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    vertical-align: middle;
+    accent-color: #0ea5a4;
+    cursor: pointer;
+    user-select: none;
+}
+.ana-dotinput:focus { outline: 2px solid #6366f1; outline-offset: 1px; }
+body.dark-mode .ana-dotinput { background: #1e293b; border-color: #334155; }
+body.dark-mode .ana-dotinput:focus { outline-color: #818cf8; }
 
 /* Activity icons */
 .ana-act-ic { margin-right: 4px; }
@@ -314,7 +344,8 @@ thead .ana-stickycell { z-index: 3; background: #f8fafc; }
 body.dark-mode .dashboard { background: #0b1220; }
 body.dark-mode .sap-card { background: #111a2e; }
 body.dark-mode .sap-card-title { color: #f1f5f9; }
-body.dark-mode .ana-table th { color: #94a3b8; border-bottom-color: #1e293b; }
+body.dark-mode .ana-table th,
+body.dark-mode .permissions-table th { background: #1e293b; color: #e2e8f0; border-bottom-color: #334155; }
 body.dark-mode .ana-table td { color: #e2e8f0; border-bottom-color: #1e293b; }
 body.dark-mode .ana-table tbody tr:hover { background: #16203a; }
 body.dark-mode .sap-filters input,

@@ -33,9 +33,22 @@
 .adm-tablehead .count{font-size:.75rem;color:#64748b;font-weight:600;}
 .adm-scroll{overflow-x:auto;}
 table.adm{width:100%;border-collapse:collapse;min-width:1150px;}
-table.adm thead th{background:#f8fafc;color:#475569;font-size:.7rem;font-weight:800;
-    text-transform:uppercase;letter-spacing:.05em;padding:11px 14px;text-align:left;
-    border-bottom:1px solid #eef2f7;white-space:nowrap;position:sticky;top:0;}
+table.adm thead th{background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff;font-size:.72rem;font-weight:800;
+    text-transform:uppercase;letter-spacing:.06em;padding:11px 14px;text-align:left;
+    border-bottom:2px solid #1e40af;white-space:nowrap;position:sticky;top:0;z-index:2;}
+table.adm thead th:first-child{border-top-left-radius:8px;}
+table.adm thead th:last-child{border-top-right-radius:8px;}
+body.dark-mode table.adm thead th{background:#1e293b;color:#e2e8f0;border-bottom-color:#334155;}
+/* Scoped dark-mode override: base.html's body.dark-mode th rule sets a
+   low-contrast background and inherited colour on ALL <th>, which hides
+   the branded headers of the admissions register in dark mode. Target the
+   admissions table specifically so the column names stay readable. */
+body.dark-mode table.adm thead th, body.dark-mode table.adm thead th {
+    background: #1e293b !important;
+    color: #e2e8f0 !important;
+    border-bottom-color: #334155 !important;
+    font-weight: 800 !important;
+}
 table.adm tbody td{padding:11px 14px;font-size:.84rem;color:#1e293b;border-bottom:1px solid #f1f5f9;white-space:nowrap;}
 table.adm tbody tr{transition:background .12s;}
 table.adm tbody tr:hover{background:#f8fbff;}
