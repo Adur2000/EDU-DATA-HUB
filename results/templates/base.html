@@ -44,9 +44,10 @@
             padding: 4px 10px;
             min-height: 35px;
             overflow: hidden;
-            /* sit beside the fixed sidebar on desktop (school-admin sidebar = 200px) */
-            margin-left: 200px;
-            width: calc(100% - 200px);
+            /* sit beside the fixed sidebar on desktop; --sidebar-offset is set by
+               dashboards that ship their own fixed sidebar (school-admin = 176px) */
+            margin-left: var(--sidebar-offset, 0px);
+            width: calc(100% - var(--sidebar-offset, 0px));
             box-sizing: border-box;
         }
 
@@ -86,9 +87,9 @@
             align-items: center;
             gap: 10px;
             box-shadow: 0 2px 6px rgba(0,0,0,.15);
-            /* sit beside the fixed sidebar on desktop (school-admin sidebar = 200px) */
-            margin-left: 200px;
-            width: calc(100% - 200px);
+            /* sit beside the fixed sidebar on desktop; follows --sidebar-offset */
+            margin-left: var(--sidebar-offset, 0px);
+            width: calc(100% - var(--sidebar-offset, 0px));
             box-sizing: border-box;
             white-space: nowrap;
             overflow: hidden;
@@ -99,7 +100,9 @@
         .sys-update-bar .su-when { opacity: .92; font-weight: 700; white-space: nowrap; flex: 0 0 auto; }
         .sys-update-bar .su-text { overflow: hidden; text-overflow: ellipsis; }
         @media (max-width: 768px) {
-            .sys-update-bar { margin-left: 0; width: 100%; flex-wrap: nowrap; }
+            .sys-update-bar,
+            .user-bar { margin-left: 0; width: 100%; }
+            .sys-update-bar { flex-wrap: nowrap; }
         }
 
         /* ================= USER BAR ================= */
@@ -110,6 +113,11 @@
             justify-content: space-between;
             align-items: center;
             box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            /* pages with their own fixed sidebar also offset the user-bar so the
+               dark sidebar never paints over the Home/Logout controls */
+            margin-left: var(--sidebar-offset, 0px);
+            width: calc(100% - var(--sidebar-offset, 0px));
+            box-sizing: border-box;
         }
 
         .left-bar {

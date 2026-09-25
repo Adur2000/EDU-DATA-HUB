@@ -34,12 +34,13 @@
 .ct-sidebar {
     position: fixed;
     inset: 0 auto 0 0;
-    width: 248px;
+    width: 216px;              /* slimmer; was 248px + padding painted ~277px */
     background: linear-gradient(180deg, #0c1428, #0a0f1e);
     border-right: 1px solid var(--ct-border);
-    padding: 18px 14px;
+    padding: 14px 10px;
     overflow-y: auto;
     z-index: 50;
+    box-sizing: border-box;    /* padding+border count INSIDE the width */
 }
 .ct-brand {
     display: flex;
@@ -113,7 +114,7 @@
 
 /* ---------- Main layout ---------- */
 .ct-main {
-    margin-left: 248px;
+    margin-left: 216px;
     padding: 16px 20px 36px;
     max-width: 1500px;
 }
@@ -594,14 +595,14 @@
     .mobile-menu-btn { display: none !important; }
     .ct-sidebar {
         transform: none !important;
-        width: 248px !important;
+        width: 216px !important;
         box-shadow: none;
         padding: 18px 14px 24px !important;
     }
     .ct-sidebar.open { transform: none !important; }
     .ct-sidebar-backdrop { display: none !important; }
     .ct-side-footer { display: flex !important; }
-    .ct-main { margin-left: 248px; padding: 16px 20px 36px; }
+    .ct-main { margin-left: 216px; padding: 16px 20px 36px; }
     .ct-kpi-grid { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
     .ct-chart-grid { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
     .ct-gov-grid { grid-template-columns: 300px 1fr; }
@@ -711,7 +712,7 @@
     font-size: 12px;
     font-weight: 600;
     line-height: 1.25;
-    max-width: 150px;
+    max-width: 128px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -758,8 +759,8 @@
     padding: 4px 10px;
     min-height: 35px;
     overflow: hidden;
-    margin-left: 248px;
-    width: calc(100% - 248px);
+    margin-left: 216px;
+    width: calc(100% - 216px);
     box-sizing: border-box;
 }
 .ct-ticker .marquee {
@@ -796,8 +797,8 @@
     align-items: center;
     gap: 10px;
     box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
-    margin-left: 248px;
-    width: calc(100% - 248px);
+    margin-left: 216px;
+    width: calc(100% - 216px);
     box-sizing: border-box;
     white-space: nowrap;
     overflow: hidden;
@@ -820,5 +821,5 @@
 
 /* Desktop: back to the full 248px offset */
 @media (min-width: 1080px) {
-    .ct-ticker, .ct-update-bar { margin-left: 248px; width: calc(100% - 248px); }
+    .ct-ticker, .ct-update-bar { margin-left: 216px; width: calc(100% - 216px); }
 }
