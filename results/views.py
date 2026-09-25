@@ -7640,8 +7640,8 @@ def settings(request):
             messages.success(request, "Global settings saved.")
             return redirect("settings")
 
-        # ---- Top ticker & scheduled update notice (Banner tab) ----
-        if action == "save_banner":
+        # ---- Top ticker (Banner tab — own save button) ----
+        if action == "save_ticker":
             config.ticker_text = request.POST.get("ticker_text", "").strip()
             config.ticker_enabled = "ticker_enabled" in request.POST
             config.ticker_on_dashboards = "ticker_on_dashboards" in request.POST
@@ -7652,7 +7652,22 @@ def settings(request):
             config.ticker_direction = (
                 "right" if request.POST.get("ticker_direction") == "right"
                 else "left")
+            config.save()
+            AuditLog.objects.create(
+                user=request.user, school=None,
+                action="Updated top ticker",
+                action_type="settings", module="settings",
+                model_name="SystemSetting", object_id=str(config.pk),
+                action_details=(
+                    f"ticker={'on' if config.ticker_enabled else 'off'}, "
+                    f"speed={config.ticker_speed}s, "
+                    f"dir={config.ticker_direction}"),
+            )
+            messages.success(request, "Ticker settings saved.")
+            return redirect("settings")
 
+        # ---- Scheduled update notice (Banner tab — own save button) ----
+        if action == "save_update_notice":
             config.update_notice_enabled = "update_notice_enabled" in request.POST
             config.update_title = request.POST.get("update_title", "").strip()[:200]
             config.update_message = request.POST.get("update_message", "").strip()
@@ -7676,16 +7691,14 @@ def settings(request):
             config.save()
             AuditLog.objects.create(
                 user=request.user, school=None,
-                action="Updated top ticker / update notice",
+                action="Updated scheduled update notice",
                 action_type="settings", module="settings",
                 model_name="SystemSetting", object_id=str(config.pk),
                 action_details=(
-                    f"ticker={'on' if config.ticker_enabled else 'off'}, "
-                    f"speed={config.ticker_speed}s, "
-                    f"dir={config.ticker_direction}, "
-                    f"update_notice={'on' if config.update_notice_enabled else 'off'}"),
+                    f"update_notice={'on' if config.update_notice_enabled else 'off'}, "
+                    f"title={config.update_title}"),
             )
-            messages.success(request, "Banner settings saved.")
+            messages.success(request, "Update notice saved.")
             return redirect("settings")
 
         # ---- Platform payment configuration (Integrations tab) ----

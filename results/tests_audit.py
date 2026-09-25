@@ -199,7 +199,11 @@ class ControlTowerAuditPagesTests(AuditTestDataMixin, TestCase):
 
 
 class BannerSettingsTests(TestCase):
-    """Top ticker + scheduled system update notice (System Settings → Banner)."""
+    """Top ticker + scheduled system update notice (System Settings → Banner).
+
+    Pages asserted here use base.html (ticker/update bar live there); the CEO
+    dashboard renders the Control Tower template which has its own layout.
+    """
 
     @classmethod
     def setUpTestData(cls):
@@ -207,31 +211,45 @@ class BannerSettingsTests(TestCase):
         cls.ceo = User.objects.create_user(
             username="banner_ceo", password="pass12345",
             role="ceo", is_superuser=True)
+        # School-admin dashboard extends base.html, which carries the ticker
+        # and update bar (Control Tower pages use their own dark layout).
+        cls.admin = User.objects.create_user(
+            username="banner_admin", password="pass12345",
+            role="admin", school=cls.school)
+
+    @classmethod
+    def _config(cls):
+        from results.models import SystemSetting
+        cfg = SystemSetting.objects.first()
+        if cfg is None:
+            cfg = SystemSetting.objects.create()
+        return cfg
 
     def test_default_ticker_renders_on_dashboard(self):
-        self.client.force_login(self.ceo)
+        self._config()  # ensure the singleton exists with default text
+        self.client.force_login(self.admin)
         resp = self.client.get("/dashboard/")
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "STUDENT RESULT MANAGEMENT SYSTEM")
 
     def test_ticker_hidden_when_disabled(self):
-        from results.models import SystemSetting
-        cfg = SystemSetting.objects.first()
+        cfg = self._config()
         cfg.ticker_enabled = False
         cfg.save()
-        self.client.force_login(self.ceo)
+        self.client.force_login(self.admin)
         resp = self.client.get("/dashboard/")
-        self.assertContains(resp, "sys-update-bar") if False else None
-        self.assertNotContains(resp, "marquee")
+        # The scrolling <nav> (and its text) must be gone — the CSS class
+        # names stay in the stylesheet, so assert on rendered content only.
+        self.assertNotContains(resp, "STUDENT RESULT MANAGEMENT SYSTEM")
+        self.assertNotContains(resp, '<div class="marquee">')
 
     def test_custom_ticker_text_speed_direction(self):
-        from results.models import SystemSetting
-        cfg = SystemSetting.objects.first()
+        cfg = self._config()
         cfg.ticker_text = "WELCOME TO TERM 3"
         cfg.ticker_speed = 33
         cfg.ticker_direction = "right"
         cfg.save()
-        self.client.force_login(self.ceo)
+        self.client.force_login(self.admin)
         body = self.client.get("/dashboard/").content.decode()
         self.assertIn("WELCOME TO TERM 3", body)
         self.assertIn("33s", body)
@@ -240,45 +258,52 @@ class BannerSettingsTests(TestCase):
     def test_update_notice_shows_when_enabled(self):
         import datetime
         from django.utils import timezone
-        from results.models import SystemSetting
-        cfg = SystemSetting.objects.first()
+        cfg = self._config()
         cfg.update_notice_enabled = True
         cfg.update_title = "Scheduled Maintenance"
         cfg.update_message = "The system will be briefly unavailable."
         cfg.update_scheduled_at = timezone.make_aware(
             datetime.datetime(2030, 5, 1, 2, 0))
         cfg.save()
-        self.client.force_login(self.ceo)
+        self.client.force_login(self.admin)
         body = self.client.get("/dashboard/").content.decode()
-        self.assertIn("sys-update-bar", body)
+        self.assertIn("<div class=\"sys-update-bar\">", body)
         self.assertIn("Scheduled Maintenance", body)
         self.assertIn("The system will be briefly unavailable.", body)
 
     def test_update_notice_hidden_when_expired(self):
         import datetime
         from django.utils import timezone
-        from results.models import SystemSetting
-        cfg = SystemSetting.objects.first()
+        cfg = self._config()
         cfg.update_notice_enabled = True
         cfg.update_title = "Old update"
         cfg.update_show_until = timezone.make_aware(
             datetime.datetime(2020, 1, 1, 0, 0))
         cfg.save()
-        self.client.force_login(self.ceo)
+        self.client.force_login(self.admin)
         body = self.client.get("/dashboard/").content.decode()
-        self.assertNotIn("sys-update-bar", body)
+        # sys-update-bar appears in CSS regardless; the notice CONTENT must go
         self.assertNotIn("Old update", body)
+        self.assertNotIn("<div class=\"sys-update-bar\">", body)
 
-    def test_save_banner_action_updates_config_and_audits(self):
+    def test_save_ticker_and_notice_are_independent(self):
         from results.models import SystemSetting, AuditLog
         self.client.force_login(self.ceo)
+
+        # Save the ticker only
         resp = self.client.post("/settings/", {
-            "action": "save_banner",
+            "action": "save_ticker",
             "ticker_text": "NEW TICKER TEXT",
             "ticker_enabled": "on",
             "ticker_on_dashboards": "on",
             "ticker_speed": "25",
             "ticker_direction": "right",
+        })
+        self.assertRedirects(resp, "/settings/")
+
+        # Save the update notice only
+        resp = self.client.post("/settings/", {
+            "action": "save_update_notice",
             "update_notice_enabled": "on",
             "update_title": "Big upgrade",
             "update_message": "Save your work.",
@@ -286,6 +311,7 @@ class BannerSettingsTests(TestCase):
             "update_show_until": "2031-01-15T12:00",
         })
         self.assertRedirects(resp, "/settings/")
+
         cfg = SystemSetting.objects.first()
         self.assertEqual(cfg.ticker_text, "NEW TICKER TEXT")
         self.assertEqual(cfg.ticker_speed, 25)
@@ -293,12 +319,30 @@ class BannerSettingsTests(TestCase):
         self.assertTrue(cfg.update_notice_enabled)
         self.assertEqual(cfg.update_title, "Big upgrade")
         self.assertIsNotNone(cfg.update_scheduled_at)
+
+        # Each action writes its own audit row
+        self.assertTrue(AuditLog.objects.filter(
+            action_type="settings", action="Updated top ticker").exists())
         self.assertTrue(AuditLog.objects.filter(
             action_type="settings",
-            action="Updated top ticker / update notice").exists())
+            action="Updated scheduled update notice").exists())
+
+        # Re-saving the ticker must NOT wipe the notice
+        self.client.post("/settings/", {
+            "action": "save_ticker",
+            "ticker_text": "SECOND TICKER",
+            "ticker_enabled": "on",
+            "ticker_speed": "10",
+        })
+        cfg.refresh_from_db()
+        self.assertEqual(cfg.ticker_text, "SECOND TICKER")
+        self.assertTrue(cfg.update_notice_enabled)
+        self.assertEqual(cfg.update_title, "Big upgrade")
 
     def test_banner_tab_present_in_settings_page(self):
         self.client.force_login(self.ceo)
         body = self.client.get("/settings/").content.decode()
         self.assertIn('id="pane-banner"', body)
         self.assertIn("Scheduled System Update Notice", body)
+        self.assertIn("Save Ticker Settings", body)
+        self.assertIn("Save Update Notice", body)

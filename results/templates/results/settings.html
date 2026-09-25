@@ -394,14 +394,12 @@
 
     <!-- ════════════════ PANE: BANNER & UPDATES ════════════════ -->
     <div class="ct-pane" id="pane-banner">
-        <form method="post">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="save_banner">
-
-            <div class="ct-chart-grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));">
-                <!-- Top ticker -->
-                <div class="ct-panel">
-                    <h3>📺 Top Ticker (moving headline)</h3>
+        <div class="ct-chart-grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));">
+            <!-- Top ticker -->
+            <form method="post" class="ct-panel">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="save_ticker">
+                <h3>📺 Top Ticker (moving headline)</h3>
                     <p class="p-sub">The scrolling bar at the very top of every page.</p>
                     <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin:10px 0;">
                         <input type="checkbox" name="ticker_enabled" {% if config.ticker_enabled %}checked{% endif %}>
@@ -420,33 +418,34 @@
                             <option value="left" {% if config.ticker_direction != 'right' %}selected{% endif %}>Right → Left (current)</option>
                             <option value="right" {% if config.ticker_direction == 'right' %}selected{% endif %}>Left → Right</option>
                         </select></div>
-                </div>
+                <button type="submit" class="ct-btn gold" style="margin-top:14px;">💾 Save Ticker Settings</button>
+            </form>
 
-                <!-- Scheduled system update notice -->
-                <div class="ct-panel">
-                    <h3>🛠️ Scheduled System Update Notice</h3>
-                    <p class="p-sub">Turn it on and the moment you save, every dashboard and portal shows the upcoming update, its date and time.</p>
-                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin:10px 0;">
-                        <input type="checkbox" name="update_notice_enabled" {% if config.update_notice_enabled %}checked{% endif %}>
-                        Show the update notice across the system
-                    </label>
-                    <div class="f-row"><label>Notice title</label>
-                        <input name="update_title" class="mini-input" style="width:100%;" maxlength="200"
-                               value="{{ config.update_title|default:'' }}" placeholder="Scheduled System Update"></div>
-                    <div class="f-row"><label>Message (optional)</label>
-                        <textarea name="update_message" rows="3" class="mini-input" style="width:100%;"
-                                  placeholder="The system will be briefly unavailable while we upgrade. Save your work beforehand.">{{ config.update_message|default:'' }}</textarea></div>
-                    <div class="f-row"><label>Update date &amp; time</label>
-                        <input type="datetime-local" name="update_scheduled_at" class="mini-input" style="width:100%;"
-                               value="{% if config.update_scheduled_at %}{{ config.update_scheduled_at|date:'Y-m-d\TH:i' }}{% endif %}"></div>
-                    <div class="f-row"><label>Auto-hide after (optional)</label>
-                        <input type="datetime-local" name="update_show_until" class="mini-input" style="width:100%;"
-                               value="{% if config.update_show_until %}{{ config.update_show_until|date:'Y-m-d\TH:i' }}{% endif %}"></div>
-                </div>
-            </div>
-
-            <button type="submit" class="ct-btn gold" style="margin-top:14px;">💾 Save Banner Settings</button>
-        </form>
+            <!-- Scheduled system update notice -->
+            <form method="post" class="ct-panel">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="save_update_notice">
+                <h3>🛠️ Scheduled System Update Notice</h3>
+                <p class="p-sub">Turn it on and the moment you save, every dashboard and portal shows the upcoming update, its date and time.</p>
+                <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin:10px 0;">
+                    <input type="checkbox" name="update_notice_enabled" {% if config.update_notice_enabled %}checked{% endif %}>
+                    Show the update notice across the system
+                </label>
+                <div class="f-row"><label>Notice title</label>
+                    <input name="update_title" class="mini-input" style="width:100%;" maxlength="200"
+                           value="{{ config.update_title|default:'' }}" placeholder="Scheduled System Update"></div>
+                <div class="f-row"><label>Message (optional)</label>
+                    <textarea name="update_message" rows="3" class="mini-input" style="width:100%;"
+                              placeholder="The system will be briefly unavailable while we upgrade. Save your work beforehand.">{{ config.update_message|default:'' }}</textarea></div>
+                <div class="f-row"><label>Update date &amp; time</label>
+                    <input type="datetime-local" name="update_scheduled_at" class="mini-input" style="width:100%;"
+                           value="{% if config.update_scheduled_at %}{{ config.update_scheduled_at|date:'Y-m-d\TH:i' }}{% endif %}"></div>
+                <div class="f-row"><label>Auto-hide after (optional)</label>
+                    <input type="datetime-local" name="update_show_until" class="mini-input" style="width:100%;"
+                           value="{% if config.update_show_until %}{{ config.update_show_until|date:'Y-m-d\TH:i' }}{% endif %}"></div>
+                <button type="submit" class="ct-btn gold" style="margin-top:14px;">💾 Save Update Notice</button>
+            </form>
+        </div>
     </div>
 
     <!-- ════════════════ PANE: INTEGRATIONS ════════════════ -->
