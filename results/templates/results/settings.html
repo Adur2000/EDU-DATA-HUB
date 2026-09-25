@@ -427,6 +427,23 @@
                 <input type="hidden" name="action" value="save_update_notice">
                 <h3>🛠️ Scheduled System Update Notice</h3>
                 <p class="p-sub">Turn it on and the moment you save, every dashboard and portal shows the upcoming update, its date and time.</p>
+                {% if update_notice_status == 'live' %}
+                    <div style="background:#052e16;border:1px solid #16a34a;color:#4ade80;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">
+                        🟢 Live now — the notice is visible on every dashboard and portal.
+                    </div>
+                {% elif update_notice_status == 'expired' %}
+                    <div style="background:#451a03;border:1px solid #d97706;color:#fbbf24;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">
+                        ⚠️ Saved but <b>not showing</b> — the “Auto-hide after” time has already passed. Set it later (or clear the field) and save again.
+                    </div>
+                {% elif config.update_notice_enabled %}
+                    <div style="background:#1e293b;border:1px solid #334155;color:#93c5fd;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">
+                        🔵 Enabled — the notice shows immediately on every dashboard and portal once saved.
+                    </div>
+                {% else %}
+                    <div style="background:#450a0a;border:1px solid #b91c1c;color:#f87171;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">
+                        🔴 Currently <b>hidden</b> — tick “Show the update notice across the system” below and save.
+                    </div>
+                {% endif %}
                 <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin:10px 0;">
                     <input type="checkbox" name="update_notice_enabled" {% if config.update_notice_enabled %}checked{% endif %}>
                     Show the update notice across the system

@@ -2332,20 +2332,25 @@ class SystemSetting(models.Model):
             "update_notice_enabled", "update_title", "update_message",
             "update_scheduled_at", "update_show_until").first()
         if cfg is None:
-            return {"ticker": None, "update_notice": None}
+            return {"ticker": None, "update_notice": None,
+                    "update_notice_status": "off"}
         from django.utils import timezone
         notice = None
+        status = "off"
         if cfg.update_notice_enabled:
             now = timezone.now()
             expired = (cfg.update_show_until is not None
                        and cfg.update_show_until <= now)
             if not expired:
+                status = "live"
                 notice = {
                     "title": cfg.update_title or "Scheduled System Update",
                     "message": cfg.update_message,
                     "scheduled_at": cfg.update_scheduled_at,
                     "show_until": cfg.update_show_until,
                 }
+            else:
+                status = "expired"
         return {
             "ticker": {
                 "enabled": cfg.ticker_enabled,
@@ -2355,6 +2360,7 @@ class SystemSetting(models.Model):
                 "on_dashboards": cfg.ticker_on_dashboards,
             },
             "update_notice": notice,
+            "update_notice_status": status,
         }
 
 

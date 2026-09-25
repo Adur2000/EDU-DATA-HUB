@@ -7938,8 +7938,10 @@ def settings(request):
             "schools_using": tpl.derived_systems.filter(school__isnull=False).count(),
         })
 
+    banner_ctx = SystemSetting.banner_context()
     return render(request, "results/settings.html", {
         "config": config,
+        "update_notice_status": banner_ctx["update_notice_status"],
         "plans": plans,
         "all_plans": all_plans,
         "school_rows": school_rows,
