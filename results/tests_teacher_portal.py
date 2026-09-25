@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from django.contrib.auth import get_user_model
 from django.test import TestCase, Client
 from django.urls import reverse
+from django.utils import timezone
 
 from .portal import portal_nav
 from .models import (
@@ -246,7 +247,7 @@ class Part4AttendanceTests(TestCase):
         self.assertEqual(lr.status, "pending")
 
     def test_class_teacher_can_mark_and_locked_next_day(self):
-        today = date.today()
+        today = timezone.localdate()
         data = {"class": self.klass.id, "date": today.isoformat(),
                 "status_" + str(self.students[0].id): "Present",
                 "status_" + str(self.students[1].id): "Absent"}
@@ -268,12 +269,12 @@ class Part4AttendanceTests(TestCase):
     def test_non_class_teacher_cannot_mark(self):
         c = Client(); c.force_login(self.other_user)
         r = c.post(reverse("teacher_student_attendance"), {
-            "class": self.klass.id, "date": date.today().isoformat(),
+            "class": self.klass.id, "date": timezone.localdate().isoformat(),
             "status_" + str(self.students[0].id): "Present"})
-        self.assertEqual(Attendance.objects.filter(date=date.today()).count(), 0)
+        self.assertEqual(Attendance.objects.filter(date=timezone.localdate()).count(), 0)
 
     def test_admin_overview(self):
-        Attendance.objects.create(student=self.students[0], status="Present", date=date.today())
+        Attendance.objects.create(student=self.students[0], status="Present", date=timezone.localdate())
         admin = make_admin(self.school, username="admin4", password="pass12345")
         c = Client(); c.force_login(admin)
         r = c.get(reverse("admin_attendance_overview"))

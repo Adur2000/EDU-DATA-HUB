@@ -31,6 +31,23 @@ class School(models.Model):
         ("expired", "Expired"),
     ]
 
+    # Tenant operating mode. Existing schools use the full EdudataHub
+    # system; standalone tuition centers get ONLY the Tuition Room.
+    # Only the Control Tower may set or change this (school admins and
+    # staff can never edit it).
+    TENANT_MODES = [
+        ("full_school", "Full School (entire EdudataHub system)"),
+        ("tuition_only", "Standalone Tuition Center (Tuition Room only)"),
+    ]
+
+    tenant_mode = models.CharField(
+        max_length=20,
+        choices=TENANT_MODES,
+        default="full_school",
+        db_index=True,
+        help_text="Control-Tower-managed. 'tuition_only' tenants see only the Tuition Room.",
+    )
+
     name = models.CharField(max_length=255)
 
     # Short unique identifier for the school (e.g. "SCH0001").
@@ -3290,6 +3307,138 @@ class TuitionTeacherAccess(models.Model):
 
     def __str__(self):
         return f"Access: {self.teacher}"
+
+
+# =========================================================
+# TUITION ROOM - PHASE 1 (portals, notification log)
+# =========================================================
+class TuitionStudentUserLink(models.Model):
+    """Links Tuition Room students to portal accounts.
+
+    Two link kinds on one row:
+    - ``parent``       - a role=parent User who may see this student's data.
+    - ``student_user`` - the role=student User that IS this tuition student
+      (provisioned by the tuition admin for standalone centers).
+
+    Reuses the existing User table - no parallel auth system.
+    """
+    tuition_student = models.ForeignKey(
+        "TuitionRoomStudent", on_delete=models.CASCADE, related_name="user_links")
+    parent = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+        related_name="tuition_children_links")
+    student_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+        related_name="tuition_self_link")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="created_tuition_links")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tuition_student", "parent"],
+                condition=Q(parent__isnull=False),
+                name="uniq_tuition_student_parent",
+            ),
+        ]
+
+    def __str__(self):
+        target = self.parent or self.student_user
+        return f"{self.tuition_student} <-> {target}"
+
+
+class TuitionNotification(models.Model):
+    """Unified notification log for the Tuition Room.
+
+    Every reminder, invoice, payment and progress event lands here with its
+    recipient, channel and delivery status, so parents/students see a
+    Notifications tab and admins get an auditable log with CSV export.
+    """
+    RECIPIENT_TYPES = [
+        ("parent", "Parent"),
+        ("student", "Student"),
+        ("teacher", "Teacher"),
+        ("admin", "Admin"),
+    ]
+    CHANNELS = [
+        ("in_app", "In-App"),
+        ("email", "Email"),
+        ("sms", "SMS"),
+    ]
+    TYPES = [
+        ("reminder", "Session Reminder"),
+        ("invoice", "Invoice"),
+        ("payment", "Payment"),
+        ("progress", "Progress Report"),
+        ("import", "Import"),
+        ("system", "System"),
+    ]
+    STATUS = [
+        ("queued", "Queued"),
+        ("sent", "Sent"),
+        ("failed", "Failed"),
+    ]
+
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="tuition_notifications")
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+        related_name="tuition_notifications")
+    recipient_type = models.CharField(max_length=12, choices=RECIPIENT_TYPES, default="admin")
+    channel = models.CharField(max_length=10, choices=CHANNELS, default="in_app")
+    ntype = models.CharField(max_length=12, choices=TYPES, default="system")
+    title = models.CharField(max_length=200)
+    body = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=STATUS, default="sent")
+    sent_at = models.DateTimeField(null=True, blank=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+    error = models.CharField(max_length=255, blank=True)
+    # dedup key so the 24h/1h reminders never double-send
+    dedup_key = models.CharField(max_length=120, blank=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["school", "-created_at"]),
+            models.Index(fields=["recipient", "-created_at"]),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["dedup_key"],
+                condition=~Q(dedup_key=""),
+                name="uniq_tuition_notification_dedup",
+            ),
+        ]
+
+    def mark_sent(self):
+        self.status = "sent"
+        self.sent_at = timezone.now()
+        self.save(update_fields=["status", "sent_at"])
+
+    def mark_read(self):
+        self.read_at = timezone.now()
+        self.save(update_fields=["read_at"])
+
+    def __str__(self):
+        return f"[{self.channel}/{self.ntype}] {self.title} -> {self.recipient or self.recipient_type}"
+
+
+class TuitionReminderOptOut(models.Model):
+    """Parents may opt out of the 24h reminder (1h reminder is mandatory)."""
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="tuition_reminder_optouts")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="tuition_reminder_optouts")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["school", "user"], name="uniq_tuition_optout")
+        ]
+
+    def __str__(self):
+        return f"opt-out: {self.user}"
 
 
 # =========================================================

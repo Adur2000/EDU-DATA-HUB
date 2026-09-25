@@ -1,0 +1,109 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Import Data{% endblock %}
+{% block topbar_title %}Import Data{% endblock %}
+{% block topbar_sub %}One-way import from your school records{% endblock %}
+
+{% block content %}
+<div class="tr-hero">
+  <div>
+    <h1>📥 Import from School</h1>
+    <p>Copy teachers and students from your school's records into the Tuition Room. The import is strictly one-way — records are never synced automatically. Re-run any time to bring in new people; existing records are never duplicated.</p>
+  </div>
+  <div class="hero-ic">📥</div>
+</div>
+
+{% if error %}
+<div class="alert alert-danger" style="border-radius:12px;">{{ error }}</div>
+{% endif %}
+
+<div class="tr-card p-4 mb-4">
+  <h6 class="fw-bold mb-3"><i class="bi bi-1-circle me-2"></i>Confirm your school code</h6>
+  <form method="post" class="d-flex gap-2 align-items-end flex-wrap">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="lookup">
+    <div style="max-width:280px;">
+      <label class="form-label" style="font-size:.74rem;font-weight:700;color:#475569;text-transform:uppercase;">School code</label>
+      <input class="form-control" name="school_code" value="{{ code }}" placeholder="e.g. SCH0001" required>
+    </div>
+    <button class="btn btn-tr-primary">Look up school</button>
+  </form>
+  {% if matched %}
+    <div class="alert alert-success mt-3 mb-0" style="border-radius:10px;">
+      <i class="bi bi-check-circle me-1"></i> Matched: <b>{{ matched.name }}</b> ({{ matched.code }})
+    </div>
+  {% endif %}
+</div>
+
+{% if matched and matched.pk == school.pk %}
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="tr-card">
+      <div class="tr-card-header"><i class="bi bi-person-video3"></i> Import Teachers</div>
+      <div class="p-3" style="max-height:420px;overflow-y:auto;">
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="import">
+          <input type="hidden" name="school_code" value="{{ code }}">
+          <input type="hidden" name="student_ids" value="">
+          <div class="form-check mb-2" style="font-size:.87rem;">
+            <input class="form-check-input" type="checkbox" id="selAllT"
+                   onclick="document.querySelectorAll('input[name=teacher_ids]').forEach(c=>c.checked=this.checked)">
+            <label class="form-check-label fw-semibold" for="selAllT">Select all</label>
+          </div>
+          {% for t in teachers %}
+          <div class="form-check py-1" style="border-bottom:1px dashed #eef2f7;">
+            <input class="form-check-input" type="checkbox" name="teacher_ids" value="{{ t.pk }}" id="t{{ t.pk }}"
+                   {% if t.name in existing_teachers %}disabled{% endif %}>
+            <label class="form-check-label" for="t{{ t.pk }}" style="font-size:.87rem;">
+              {{ t.name }}
+              {% if t.name in existing_teachers %}<span class="badge badge-active ms-1">already in Tuition Room</span>{% endif %}
+            </label>
+          </div>
+          {% empty %}
+          <div class="text-center text-muted py-4"><i class="bi bi-inbox me-1"></i>No teachers found in the school records.</div>
+          {% endfor %}
+          {% if teachers %}
+          <button class="btn btn-tr-primary mt-3"><i class="bi bi-download me-1"></i>Import selected teachers</button>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="tr-card">
+      <div class="tr-card-header"><i class="bi bi-people"></i> Import Students</div>
+      <div class="p-3" style="max-height:420px;overflow-y:auto;">
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="import">
+          <input type="hidden" name="school_code" value="{{ code }}">
+          <input type="hidden" name="teacher_ids" value="">
+          <div class="form-check mb-2" style="font-size:.87rem;">
+            <input class="form-check-input" type="checkbox" id="selAllS"
+                   onclick="document.querySelectorAll('input[name=student_ids]').forEach(c=>c.checked=this.checked)">
+            <label class="form-check-label fw-semibold" for="selAllS">Select all</label>
+          </div>
+          {% for s in students %}
+          <div class="form-check py-1" style="border-bottom:1px dashed #eef2f7;">
+            <input class="form-check-input" type="checkbox" name="student_ids" value="{{ s.pk }}" id="s{{ s.pk }}"
+                   {% if s.name in existing_students %}disabled{% endif %}>
+            <label class="form-check-label" for="s{{ s.pk }}" style="font-size:.87rem;">
+              {{ s.name }}
+              {% if s.student_class %}<span class="text-muted small">· {{ s.student_class }}</span>{% endif %}
+              {% if s.name in existing_students %}<span class="badge badge-active ms-1">already in Tuition Room</span>{% endif %}
+            </label>
+          </div>
+          {% empty %}
+          <div class="text-center text-muted py-4"><i class="bi bi-inbox me-1"></i>No students found in the school records.</div>
+          {% endfor %}
+          {% if students %}
+          <button class="btn btn-tr-primary mt-3"><i class="bi bi-download me-1"></i>Import selected students</button>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
