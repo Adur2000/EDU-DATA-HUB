@@ -1,0 +1,129 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Parent Portal{% endblock %}
+{% block topbar_title %}Parent Portal{% endblock %}
+{% block topbar_sub %}Follow your child's tuition journey{% endblock %}
+
+{% block content %}
+{% if not children %}
+<div class="tr-card p-5 text-center">
+  <i class="bi bi-people" style="font-size:2.6rem;color:#6366f1;display:block;margin-bottom:12px;"></i>
+  <h5 class="fw-bold">No children linked yet</h5>
+  <p class="text-muted mb-0">Your account isn't linked to a tuition student yet. Please contact the tuition office to get connected.</p>
+</div>
+{% else %}
+
+<!-- Child switcher -->
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h5 class="fw-bold mb-0">Hi {{ request.user.get_full_name|default:request.user.username }} 👋</h5>
+  {% if children|length > 1 %}
+  <form method="get" class="d-flex gap-2 align-items-center">
+    <label class="form-label mb-0 fw-semibold">Child:</label>
+    <select name="child" class="form-select" onchange="this.form.submit()" style="width:auto;">
+      {% for c in children %}
+      <option value="{{ c.pk }}" {% if c.pk == child.pk %}selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+    <noscript><button class="btn btn-tr-ghost">Switch</button></noscript>
+  </form>
+  {% endif %}
+</div>
+
+<!-- KPI cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#1d4ed8,#3b82f6);">
+      <div class="kpi-icon"><i class="bi bi-calendar-check"></i></div>
+      <div class="kpi-label">Attendance Rate</div>
+      <div class="kpi-value">{% if child.attendance_rate is not None %}{{ child.attendance_rate }}%{% else %}—{% endif %}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#15803d,#22c55e);">
+      <div class="kpi-icon"><i class="bi bi-cash-coin"></i></div>
+      <div class="kpi-label">Total Paid</div>
+      <div class="kpi-value">KES {{ paid|floatformat:0 }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#9a3412,#f97316);">
+      <div class="kpi-icon"><i class="bi bi-wallet2"></i></div>
+      <div class="kpi-label">Balance</div>
+      <div class="kpi-value">KES {{ balance|floatformat:0 }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Upcoming sessions -->
+  <div class="col-12 col-lg-6">
+    <div class="tr-card h-100">
+      <div class="tr-card-header"><i class="bi bi-calendar-event"></i> Upcoming Sessions — {{ child.name }}</div>
+      <div class="table-responsive">
+        <table class="table tr-table mb-0">
+          <thead><tr><th>Date</th><th>Time</th><th>Subject</th><th>Teacher</th></tr></thead>
+          <tbody>
+            {% for s in upcoming_sessions %}
+            <tr>
+              <td>{{ s.date|date:"d M" }}</td>
+              <td class="text-muted">{{ s.time_range }}</td>
+              <td><strong>{{ s.subject|default:"—" }}</strong></td>
+              <td>{{ s.teacher|default:"—" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-4">No upcoming sessions scheduled.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Attendance history -->
+  <div class="col-12 col-lg-6">
+    <div class="tr-card h-100">
+      <div class="tr-card-header"><i class="bi bi-check2-square"></i> Recent Attendance</div>
+      <div class="table-responsive">
+        <table class="table tr-table mb-0">
+          <thead><tr><th>Date</th><th>Session</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for a in attendance %}
+            <tr>
+              <td>{{ a.date|date:"d M Y" }}</td>
+              <td class="text-muted">{{ a.session.subject|default:"Session" }}</td>
+              <td>{% if a.status == 'Present' %}<span class="badge-present badge">Present</span>{% else %}<span class="badge-absent badge">Absent</span>{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="3" class="text-center text-muted py-4">No attendance records yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Payment history -->
+  <div class="col-12">
+    <div class="tr-card">
+      <div class="tr-card-header"><i class="bi bi-receipt"></i> Fee Statement — Billed KES {{ billed|floatformat:2 }} · Paid KES {{ paid|floatformat:2 }}</div>
+      <div class="table-responsive">
+        <table class="table tr-table mb-0">
+          <thead><tr><th>Date Paid</th><th>Item</th><th>Session</th><th>Amount</th></tr></thead>
+          <tbody>
+            {% for p in payments %}
+            <tr>
+              <td>{{ p.date_paid|date:"d M Y" }}</td>
+              <td>{{ p.item|default:"Tuition fee" }}</td>
+              <td class="text-muted">{{ p.session }}</td>
+              <td><strong>KES {{ p.amount|floatformat:2 }}</strong></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-4">No payments recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

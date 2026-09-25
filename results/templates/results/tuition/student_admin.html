@@ -1,0 +1,102 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Student Portal{% endblock %}
+{% block topbar_title %}Student Portal{% endblock %}
+{% block topbar_sub %}Portal accounts for tuition students{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h5 class="fw-bold mb-0">Student Portal Accounts</h5>
+  <span class="badge bg-primary bg-opacity-10 text-primary" style="font-size:.8rem;">
+    {{ links|length }} provisioned account{{ links|length|pluralize }}
+  </span>
+</div>
+
+<!-- KPI cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#1d4ed8,#3b82f6);">
+      <div class="kpi-icon"><i class="bi bi-mortarboard-fill"></i></div>
+      <div class="kpi-label">Provisioned Accounts</div>
+      <div class="kpi-value">{{ links|length }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#0f766e,#14b8a6);">
+      <div class="kpi-icon"><i class="bi bi-people"></i></div>
+      <div class="kpi-label">Tuition Students</div>
+      <div class="kpi-value">{{ students|length }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#9a3412,#f97316);">
+      <div class="kpi-icon"><i class="bi bi-person-plus"></i></div>
+      <div class="kpi-label">Total Roster</div>
+      <div class="kpi-value">{{ students|length }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Provisioned accounts table -->
+<div class="tr-card mb-4">
+  <div class="tr-card-header"><i class="bi bi-person-badge"></i> Provisioned Student Accounts</div>
+  <div class="table-responsive">
+    <table class="table tr-table mb-0">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Student</th>
+          <th>Portal Username</th>
+          <th>Provisioned On</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for link in links %}
+        <tr>
+          <td class="text-muted">{{ forloop.counter }}</td>
+          <td><strong>{{ link.tuition_student.name }}</strong></td>
+          <td><code>{{ link.student_user.username }}</code></td>
+          <td class="text-muted">{{ link.created_at|date:"d M Y" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="text-center text-muted py-5">
+          <i class="bi bi-mortarboard-fill" style="font-size:2rem;display:block;margin-bottom:8px;"></i>
+          No student portal accounts yet. Provision one below — credentials are shown once.
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Provision form -->
+<div class="tr-card">
+  <div class="tr-card-header"><i class="bi bi-person-plus"></i> Provision a Student Account</div>
+  <div class="p-3">
+    {% if students %}
+    <form method="post" action="{% url 'tuition_student_provision' %}" class="row g-2 align-items-end">
+      {% csrf_token %}
+      <div class="col-12 col-md-8">
+        <label class="form-label fw-semibold">Tuition Student</label>
+        <select name="student_id" class="form-select" required>
+          {% for s in students %}
+          <option value="{{ s.pk }}" {% if s.pk in linked_ids %}disabled{% endif %}>
+            {{ s.name }}{% if s.grade_level %} ({{ s.grade_level }}){% endif %}{% if s.pk in linked_ids %} — already provisioned{% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-4">
+        <button type="submit" class="btn btn-tr-primary w-100" onclick="this.form.addEventListener('submit',()=>setTimeout(()=>alert('Save the credentials from the green banner — they are shown only once.'),100));">
+          <i class="bi bi-key me-1"></i>Provision Account
+        </button>
+      </div>
+      <div class="col-12">
+        <small class="text-muted"><i class="bi bi-info-circle me-1"></i>A login is created automatically (username <code>stu_xxxxxxxx</code> + a random password). The credentials appear in the success banner and are never shown again — relay them securely.</small>
+      </div>
+    </form>
+    {% else %}
+    <p class="text-muted mb-0"><i class="bi bi-info-circle me-1"></i>Add tuition students first — then provision their portal accounts here.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

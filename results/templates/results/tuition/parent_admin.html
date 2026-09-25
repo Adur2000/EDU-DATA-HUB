@@ -1,0 +1,114 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Parent Portal{% endblock %}
+{% block topbar_title %}Parent Portal{% endblock %}
+{% block topbar_sub %}Parent accounts &amp; student links{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h5 class="fw-bold mb-0">Parent Portal Accounts</h5>
+  <span class="badge bg-primary bg-opacity-10 text-primary" style="font-size:.8rem;">
+    {{ links|length }} link{{ links|length|pluralize }}
+  </span>
+</div>
+
+<!-- KPI cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#1d4ed8,#3b82f6);">
+      <div class="kpi-icon"><i class="bi bi-people-fill"></i></div>
+      <div class="kpi-label">Linked Parents</div>
+      <div class="kpi-value">{{ links|length }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#9a3412,#f97316);">
+      <div class="kpi-icon"><i class="bi bi-person-x"></i></div>
+      <div class="kpi-label">Parents Awaiting Link</div>
+      <div class="kpi-value">{{ unlinked_parents|length }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#0f766e,#14b8a6);">
+      <div class="kpi-icon"><i class="bi bi-mortarboard"></i></div>
+      <div class="kpi-label">Tuition Students</div>
+      <div class="kpi-value">{{ students|length }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Linked parents table -->
+<div class="tr-card mb-4">
+  <div class="tr-card-header"><i class="bi bi-link-45deg"></i> Parent → Student Links</div>
+  <div class="table-responsive">
+    <table class="table tr-table mb-0">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Parent Account</th>
+          <th>Full Name</th>
+          <th>Student</th>
+          <th>Linked On</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for link in links %}
+        <tr>
+          <td class="text-muted">{{ forloop.counter }}</td>
+          <td><strong>{{ link.parent.username }}</strong></td>
+          <td>{{ link.parent.get_full_name|default:"—" }}</td>
+          <td><span class="badge bg-secondary bg-opacity-10 text-secondary" style="font-size:.78rem;">{{ link.tuition_student.name }}</span></td>
+          <td class="text-muted">{{ link.created_at|date:"d M Y" }}</td>
+          <td>
+            <form method="post" action="{% url 'tuition_parent_unlink' link.pk %}" onsubmit="return confirm('Unlink {{ link.parent.username }} from {{ link.tuition_student.name }}?');" class="d-inline">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-tr-danger"><i class="bi bi-x-lg me-1"></i>Unlink</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-5">
+          <i class="bi bi-people-fill" style="font-size:2rem;display:block;margin-bottom:8px;"></i>
+          No parents linked yet. Use the form below to connect a parent account to a student.
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Link form -->
+<div class="tr-card">
+  <div class="tr-card-header"><i class="bi bi-person-plus"></i> Link a Parent to a Student</div>
+  <div class="p-3">
+    {% if unlinked_parents and students %}
+    <form method="post" action="{% url 'tuition_parent_link' %}" class="row g-2 align-items-end">
+      {% csrf_token %}
+      <div class="col-12 col-md-4">
+        <label class="form-label fw-semibold">Parent Account</label>
+        <select name="parent_id" class="form-select" required>
+          {% for p in unlinked_parents %}
+          <option value="{{ p.pk }}">{{ p.username }}{% if p.get_full_name %} — {{ p.get_full_name }}{% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label fw-semibold">Student</label>
+        <select name="student_id" class="form-select" required>
+          {% for s in students %}
+          <option value="{{ s.pk }}">{{ s.name }}{% if s.grade_level %} ({{ s.grade_level }}){% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-4">
+        <button type="submit" class="btn btn-tr-primary w-100"><i class="bi bi-link-45deg me-1"></i>Link Parent</button>
+      </div>
+    </form>
+    {% elif not students %}
+    <p class="text-muted mb-0"><i class="bi bi-info-circle me-1"></i>Add tuition students first — then you can link parents to them.</p>
+    {% else %}
+    <p class="text-muted mb-0"><i class="bi bi-info-circle me-1"></i>No unlinked parent accounts. Parent accounts (role&nbsp;=&nbsp;Parent) are created from the School Admin → people section{% if not is_full_school_tenant %} or by the Control Tower{% endif %}.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

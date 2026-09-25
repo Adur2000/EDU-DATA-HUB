@@ -29,6 +29,11 @@ PAGES = [
     "/tuition/finance/",    # 10 finance
     "/tuition/admin-room/", # 11 admin room
     "/tuition/analytics/",  # 12 analytics
+    # Phase 1 surfaces
+    "/tuition/import/",          # Type A import flow
+    "/tuition/notifications/",   # unified notification log
+    "/tuition/parents/",         # parent portal admin
+    "/tuition/students-portal/", # student portal admin
 ]
 
 admin = User.objects.filter(is_superuser=True).first()
