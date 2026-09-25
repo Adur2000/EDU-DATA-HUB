@@ -44,6 +44,10 @@
             padding: 4px 10px;
             min-height: 35px;
             overflow: hidden;
+            /* sit beside the fixed sidebar on desktop (school-admin sidebar = 200px) */
+            margin-left: 200px;
+            width: calc(100% - 200px);
+            box-sizing: border-box;
         }
 
         .marquee {
@@ -75,16 +79,28 @@
         .sys-update-bar {
             background: linear-gradient(90deg, #b45309, #d97706, #b45309);
             color: #fff;
-            padding: 8px 16px;
-            font-size: 13.5px;
+            padding: 6px 14px;
+            font-size: 13px;
             font-weight: 600;
             display: flex;
             align-items: center;
             gap: 10px;
             box-shadow: 0 2px 6px rgba(0,0,0,.15);
+            /* sit beside the fixed sidebar on desktop (school-admin sidebar = 200px) */
+            margin-left: 200px;
+            width: calc(100% - 200px);
+            box-sizing: border-box;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
-        .sys-update-bar .su-ic { font-size: 16px; }
-        .sys-update-bar .su-when { opacity: .92; font-weight: 700; }
+        .sys-update-bar { line-height: 1.4; max-height: 34px; }
+        .sys-update-bar .su-ic { font-size: 14px; flex: 0 0 auto; }
+        .sys-update-bar .su-when { opacity: .92; font-weight: 700; white-space: nowrap; flex: 0 0 auto; }
+        .sys-update-bar .su-text { overflow: hidden; text-overflow: ellipsis; }
+        @media (max-width: 768px) {
+            .sys-update-bar { margin-left: 0; width: 100%; flex-wrap: nowrap; }
+        }
 
         /* ================= USER BAR ================= */
         .user-bar {
@@ -398,7 +414,7 @@
 {% if update_notice %}
 <div class="sys-update-bar">
     <span class="su-ic">🛠️</span>
-    <span>{{ update_notice.title }}{% if update_notice.message %} — {{ update_notice.message }}{% endif %}</span>
+    <span class="su-text">{{ update_notice.title }}{% if update_notice.message %} — {{ update_notice.message }}{% endif %}</span>
     {% if update_notice.scheduled_at %}
     <span class="su-when">📅 {{ update_notice.scheduled_at|date:"D, d M Y \a\t H:i" }}{% if update_notice.show_until %} · visible until {{ update_notice.show_until|date:"d M Y H:i" }}{% endif %}</span>
     {% endif %}
