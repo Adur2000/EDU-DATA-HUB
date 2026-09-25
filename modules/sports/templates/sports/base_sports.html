@@ -70,20 +70,25 @@
     <div class="sport-actions">{% block sport_actions %}{% endblock %}</div>
   </div>
 
+  {% with url_name=request.resolver_match.url_name %}
+  {% if url_name != 'events' and url_name != 'event_detail' %}
+  {# The school-admin sidebar "Calendar" opens the events page as a standalone calendar — no module tabs there #}
   <nav class="sport-nav">
-    <a href="{% url 'module_sports:dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">📊 Dashboard</a>
-    <a href="{% url 'module_sports:teams' %}" class="{% if request.resolver_match.url_name == 'teams' or request.resolver_match.url_name == 'team_detail' %}active{% endif %}">🏃 Teams</a>
-    <a href="{% url 'module_sports:matches' %}" class="{% if request.resolver_match.url_name == 'matches' or request.resolver_match.url_name == 'match_detail' %}active{% endif %}">⚽ Matches</a>
-    <a href="{% url 'module_sports:clubs' %}" class="{% if request.resolver_match.url_name == 'clubs' or request.resolver_match.url_name == 'club_detail' %}active{% endif %}">🎭 Clubs</a>
-    <a href="{% url 'module_sports:events' %}" class="{% if request.resolver_match.url_name == 'events' or request.resolver_match.url_name == 'event_detail' %}active{% endif %}">📅 Calendar</a>
-    <a href="{% url 'module_sports:tournaments' %}" class="{% if request.resolver_match.url_name == 'tournaments' or request.resolver_match.url_name == 'tournament_detail' %}active{% endif %}">🏆 Tournaments</a>
-    <a href="{% url 'module_sports:equipment' %}" class="{% if request.resolver_match.url_name == 'equipment' %}active{% endif %}">🧤 Equipment</a>
-    <a href="{% url 'module_sports:facilities' %}" class="{% if request.resolver_match.url_name == 'facilities' %}active{% endif %}">🏟️ Facilities</a>
-    <a href="{% url 'module_sports:scouting' %}" class="{% if request.resolver_match.url_name == 'scouting' %}active{% endif %}">🔭 Scouting</a>
-    <a href="{% url 'module_sports:student_view' %}" class="{% if request.resolver_match.url_name == 'student_view' %}active{% endif %}">🎓 Student view</a>
-    <a href="{% url 'module_sports:parent_view' %}" class="{% if request.resolver_match.url_name == 'parent_view' %}active{% endif %}">👨‍👩‍👧 Parent view</a>
-    <a href="{% url 'module_sports:reports' %}" class="{% if request.resolver_match.url_name == 'reports' %}active{% endif %}">🗂️ Reports</a>
+    <a href="{% url 'module_sports:dashboard' %}" class="{% if url_name == 'dashboard' %}active{% endif %}">📊 Dashboard</a>
+    <a href="{% url 'module_sports:teams' %}" class="{% if url_name == 'teams' or url_name == 'team_detail' %}active{% endif %}">🏃 Teams</a>
+    <a href="{% url 'module_sports:matches' %}" class="{% if url_name == 'matches' or url_name == 'match_detail' %}active{% endif %}">⚽ Matches</a>
+    <a href="{% url 'module_sports:clubs' %}" class="{% if url_name == 'clubs' or url_name == 'club_detail' %}active{% endif %}">🎭 Clubs</a>
+    <a href="{% url 'module_sports:events' %}" class="{% if url_name == 'events' %}active{% endif %}">📅 Calendar</a>
+    <a href="{% url 'module_sports:tournaments' %}" class="{% if url_name == 'tournaments' or url_name == 'tournament_detail' %}active{% endif %}">🏆 Tournaments</a>
+    <a href="{% url 'module_sports:equipment' %}" class="{% if url_name == 'equipment' %}active{% endif %}">🧤 Equipment</a>
+    <a href="{% url 'module_sports:facilities' %}" class="{% if url_name == 'facilities' %}active{% endif %}">🏟️ Facilities</a>
+    <a href="{% url 'module_sports:scouting' %}" class="{% if url_name == 'scouting' %}active{% endif %}">🔭 Scouting</a>
+    <a href="{% url 'module_sports:student_view' %}" class="{% if url_name == 'student_view' %}active{% endif %}">🎓 Student view</a>
+    <a href="{% url 'module_sports:parent_view' %}" class="{% if url_name == 'parent_view' %}active{% endif %}">👨‍👩‍👧 Parent view</a>
+    <a href="{% url 'module_sports:reports' %}" class="{% if url_name == 'reports' %}active{% endif %}">🗂️ Reports</a>
   </nav>
+  {% endif %}
+  {% endwith %}
 
   {% for message in messages %}
     <div class="flash {% if message.tags %}{{ message.tags }}{% endif %}">{{ message }}</div>

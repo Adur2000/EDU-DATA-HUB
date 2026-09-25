@@ -268,3 +268,25 @@ class SportsModuleTests(TestCase):
         from django.db import IntegrityError
         with self.assertRaises(IntegrityError):
             Student.objects.create(school=school_b, name="Carol", student_id="S001")
+
+
+class CalendarStandaloneTests(TestCase):
+    """The school-admin sidebar Calendar opens a standalone calendar page:
+    no module tab bar there, but every other sports page keeps its tabs."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Cal Academy")
+        self.user = User.objects.create_superuser(username="cal_admin", email="cal@s.test", password="x")
+        self.client.force_login(self.user)
+
+    def test_calendar_page_has_no_tab_bar(self):
+        r = self.client.get(reverse("module_sports:events"))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, '<nav class="sport-nav">')
+        self.assertContains(r, "Add event")
+        self.assertContains(r, "School events calendar")
+
+    def test_other_sports_pages_keep_tab_bar(self):
+        r = self.client.get(reverse("module_sports:dashboard"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, '<nav class="sport-nav">')
