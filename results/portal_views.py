@@ -207,6 +207,9 @@ def parent_dashboard(request):
     user = request.user
     if getattr(user, "role", None) != "parent":
         return redirect(_home_for_role(user))
+    from .audit import log_event
+    log_event(user, getattr(user, "school", None), "Visited parent portal dashboard",
+              module="portal", model_name="Portal", request=request)
     selected = request.GET.get("child") or None
     data = parent_dashboard_data(user, selected_student_id=selected)
     helpers = _parent_display_helpers(data)
@@ -253,6 +256,10 @@ def parent_dashboard(request):
 # ----------------------------------------------------------------------
 @login_required
 def student_dashboard(request):
+    from .audit import log_event
+    _u = request.user
+    log_event(_u, getattr(_u, "school", None), "Visited student portal dashboard",
+              module="portal", model_name="Portal", request=request)
     user = request.user
     if getattr(user, "role", None) != "student":
         return redirect(_home_for_role(user))

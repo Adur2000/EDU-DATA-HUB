@@ -12,6 +12,15 @@ from .portal_views import _home_for_role
 help_reachout_context = _help_reachout_context
 
 
+def system_banners(request):
+    """Top ticker + scheduled-update notice, available on every template."""
+    try:
+        from .models import SystemSetting
+        return SystemSetting.banner_context()
+    except Exception:
+        return {"ticker": None, "update_notice": None}
+
+
 def portal_shell(request):
     """Persistent portal shell context, available on EVERY authenticated page.
 

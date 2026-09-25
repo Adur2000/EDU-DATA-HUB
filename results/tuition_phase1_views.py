@@ -98,6 +98,11 @@ def tuition_sso_launch(request):
 
 @login_required
 def tuition_import(request):
+    if request.method == "POST":
+        from .audit import log_event, EVENT_TYPE_UPLOAD
+        log_event(request.user, _school(request), "Imported tuition students",
+                  action_type=EVENT_TYPE_UPLOAD, module="tuition",
+                  model_name="TuitionStudent", request=request)
     school = _school(request.user)
     if _is_standalone(request):
         return render(request, "results/tuition/import_blocked.html", {
@@ -323,6 +328,9 @@ def _parent_portal_context(request):
 
 @login_required
 def tuition_parent_portal(request):
+    from .audit import log_event
+    log_event(request.user, _school(request), "Visited parent portal",
+              module="portal", model_name="Portal", request=request)
     """Parent-facing view. Allowed for role=parent users."""
     if request.user.role != "parent":
         raise Http404()
@@ -331,6 +339,9 @@ def tuition_parent_portal(request):
 
 @login_required
 def tuition_parent_admin(request):
+    from .audit import log_event
+    log_event(request.user, _school(request), "Opened parent portal admin",
+              module="tuition", model_name="Portal", request=request)
     """Admin view of parent portal accounts (which parents are linked)."""
     school = _school(request.user)
     from .models import TuitionStudentUserLink
@@ -390,6 +401,9 @@ def _tuition_student_for_user(user):
 
 @login_required
 def tuition_student_portal(request):
+    from .audit import log_event
+    log_event(request.user, _school(request), "Visited student portal",
+              module="portal", model_name="Portal", request=request)
     if request.user.role != "student":
         raise Http404()
     school = _school(request.user)
@@ -416,6 +430,9 @@ def tuition_student_portal(request):
 
 @login_required
 def tuition_student_admin(request):
+    from .audit import log_event
+    log_event(request.user, _school(request), "Opened student portal admin",
+              module="tuition", model_name="Portal", request=request)
     """Admin view: provision portal accounts for tuition students."""
     school = _school(request.user)
     from .models import TuitionStudentUserLink

@@ -177,4 +177,53 @@ def deduct_stock(item, qty):
     item.quantity -= qty
     item.save()
 
+# =========================================================================
+# UNIFIED AUDIT: permission & access-control changes (raw-guarded)
+# =========================================================================
+from .models import ModulePermission, SchoolFeatureAccess, SchoolControl
+
+
+def _audit_access(model, instance, created, label, school, user):
+    try:
+        from .audit import log_event, EVENT_TYPE_PERMISSION
+        log_event(
+            user, school,
+            f"{label} {'granted/updated' if not created else 'created'}",
+            action_type=EVENT_TYPE_PERMISSION,
+            module="settings",
+            model_name=model,
+            object_id=instance.pk,
+            details=str(instance)[:200],
+        )
+    except Exception:
+        pass
+
+
+@receiver(post_save, sender=ModulePermission)
+def audit_module_permission(sender, instance, created, **kwargs):
+    if kwargs.get("raw"):
+        return
+    _audit_access("ModulePermission", instance, created,
+                  f"User permission for {instance.user}",
+                  getattr(instance.user, "school", None), instance.user)
+
+
+@receiver(post_save, sender=SchoolFeatureAccess)
+def audit_school_feature_access(sender, instance, created, **kwargs):
+    if kwargs.get("raw"):
+        return
+    # instance has no direct actor; log as system with the school attached.
+    _audit_access("SchoolFeatureAccess", instance, created,
+                  f"School module access matrix for {instance.school}",
+                  instance.school, None)
+
+
+@receiver(post_save, sender=SchoolControl)
+def audit_school_control(sender, instance, created, **kwargs):
+    if kwargs.get("raw"):
+        return
+    status = "suspended" if getattr(instance, "is_suspended", False) else "active"
+    _audit_access("SchoolControl", instance, created,
+                  f"School control status: {status}",
+                  instance.school, None)
 

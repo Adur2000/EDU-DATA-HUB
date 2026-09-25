@@ -498,6 +498,12 @@ def admin_activity_log(request):
         qs = qs.filter(user_id=user_f)
     if type_f:
         qs = qs.filter(action_type=type_f)
+    module_f = request.GET.get("module") or ""
+    if module_f:
+        qs = qs.filter(module=module_f)
+    role_f = request.GET.get("role") or ""
+    if role_f:
+        qs = qs.filter(actor_role=role_f)
     if dfrom:
         qs = qs.filter(timestamp__date__gte=dfrom)
     if dto:
@@ -513,10 +519,11 @@ def admin_activity_log(request):
         resp = HttpResponse(content_type="text/csv")
         resp["Content-Disposition"] = 'attachment; filename="activity-log.csv"'
         w = _csv.writer(resp)
-        w.writerow(["Timestamp", "User", "Action", "Type", "Details", "IP"])
+        w.writerow(["Timestamp", "User", "Role", "Action", "Type", "Module", "Details", "IP"])
         for log in qs[:5000]:
             w.writerow([log.timestamp, log.user.username if log.user else "—",
-                        log.action, log.action_type or "—",
+                        log.actor_role or (log.user.role if log.user else "—"),
+                        log.action, log.action_type or "—", log.module or "—",
                         log.action_details or "—", log.ip_address or "—"])
         return resp
 
@@ -526,6 +533,13 @@ def admin_activity_log(request):
              .distinct().order_by("action_type"))
 
     page_obj = Paginator(qs, 25).get_page(request.GET.get("page"))
+    from .audit import MODULE_LABELS
+    used_modules = (AuditLog.objects.filter(school=school).exclude(module="")
+                    .values_list("module", flat=True).distinct()
+                    .order_by("module"))
+    module_choices = [(m, MODULE_LABELS.get(m, m.title())) for m in used_modules]
+    used_roles = (AuditLog.objects.filter(school=school).exclude(actor_role="")
+                  .values_list("actor_role", flat=True).distinct().order_by("actor_role"))
     return render(request, "results/school_admin/activity_log.html", {
         "page_obj": page_obj,
         "logs": page_obj.object_list,
@@ -533,6 +547,10 @@ def admin_activity_log(request):
         "types": types,
         "user_f": user_f,
         "type_f": type_f,
+        "module_f": module_f,
+        "module_choices": module_choices,
+        "role_f": role_f,
+        "role_choices": list(used_roles),
         "dfrom": dfrom,
         "dto": dto,
         "q": q,
@@ -971,6 +989,10 @@ def login_view(request):
             # Clear any stale queued messages (e.g. from failed attempts
             # before this successful login) so dashboards start clean.
             list(messages.get_messages(request))
+            from .audit import log_event, EVENT_TYPE_LOGIN
+            log_event(user, getattr(user, "school", None), "Signed in",
+                      action_type=EVENT_TYPE_LOGIN, module="core",
+                      model_name="Session", request=request)
 
             # =========================
             # SAAS TRIAL AUTO-CREATION
@@ -1602,6 +1624,10 @@ def login_view(request):
             # Clear any stale queued messages (e.g. from failed attempts
             # before this successful login) so dashboards start clean.
             list(messages.get_messages(request))
+            from .audit import log_event, EVENT_TYPE_LOGIN
+            log_event(user, getattr(user, "school", None), "Signed in",
+                      action_type=EVENT_TYPE_LOGIN, module="core",
+                      model_name="Session", request=request)
 
             # =========================
             # SAAS TRIAL AUTO-CREATION
@@ -2767,6 +2793,11 @@ def report_cards_bulk_print(request):
     if school and exam:
         students = list(students[:BULK_MAX_STUDENTS])
         cards, failures = _bulk_render_cards(school, exam, students, request)
+        from .audit import log_event, EVENT_TYPE_REPORT_CARD
+        log_event(request.user, school, "Generated report cards (print view)",
+                  action_type=EVENT_TYPE_REPORT_CARD, module="academic_hub",
+                  model_name="ReportCard", details=f"{len(cards)} student(s), exam {exam}",
+                  request=request)
 
     return render(request, "results/report_cards_bulk_print.html", {
         "cards": cards,
@@ -2790,6 +2821,12 @@ def report_cards_bulk_pdf(request):
     cards, failures = _bulk_render_cards(school, exam, students, request)
     if not cards:
         raise Http404("No report cards could be generated for the selected students.")
+
+    from .audit import log_event, EVENT_TYPE_REPORT_CARD
+    log_event(request.user, school, "Generated report cards (PDF)",
+              action_type=EVENT_TYPE_REPORT_CARD, module="academic_hub",
+              model_name="ReportCard", details=f"{len(cards)} student(s), exam {exam}",
+              request=request)
 
     html = render_to_string("results/report_cards_bulk_print.html", {
         "cards": cards,
@@ -4041,6 +4078,12 @@ def mark_attendance(request):
 @login_required
 @require_perm("can_upload_marks")
 def upload_marks(request):
+    if request.method == "POST":
+        from .audit import log_event, EVENT_TYPE_UPLOAD
+        log_event(request.user, getattr(request.user, "school", None),
+                  "Uploaded marks (Excel import)",
+                  action_type=EVENT_TYPE_UPLOAD, module="academic_hub",
+                  model_name="Result", request=request)
 
     school = get_school(request.user)
     gsys_upload = grading.get_active_system(school)
@@ -4497,6 +4540,11 @@ def upload_marks(request):
 
 @login_required
 def download_marks_template(request):
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+    log_event(request.user, getattr(request.user, "school", None),
+              "Downloaded marks upload template",
+              action_type=EVENT_TYPE_DOWNLOAD, module="academic_hub",
+              model_name="MarkTemplate", request=request)
     """Return a pre-built .xlsx marks template for the selected exam."""
 
     school = get_school(request.user)
@@ -6318,6 +6366,12 @@ def upload_material(request):
             uploaded_by=uploaded_by
         )
 
+        from .audit import log_event, EVENT_TYPE_UPLOAD
+        log_event(request.user, school, f"Uploaded document: {title}",
+                  action_type=EVENT_TYPE_UPLOAD, module="documents",
+                  model_name="LearningMaterial",
+                  details=f"{material_type} | {file.name}", request=request)
+
         messages.success(request, "Material uploaded successfully!")
         return redirect("upload_material")
 
@@ -6531,6 +6585,10 @@ def activate_paid_plan(request, school_id):
 def download_school_report(request, school_id):
 
     school = School.objects.get(id=school_id)
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+    log_event(request.user, school, "Downloaded school report (PDF)",
+              action_type=EVENT_TYPE_DOWNLOAD, module="control_tower",
+              model_name="School", object_id=school_id, request=request)
 
     file_path = generate_school_report(school)
 
@@ -7582,6 +7640,54 @@ def settings(request):
             messages.success(request, "Global settings saved.")
             return redirect("settings")
 
+        # ---- Top ticker & scheduled update notice (Banner tab) ----
+        if action == "save_banner":
+            config.ticker_text = request.POST.get("ticker_text", "").strip()
+            config.ticker_enabled = "ticker_enabled" in request.POST
+            config.ticker_on_dashboards = "ticker_on_dashboards" in request.POST
+            try:
+                config.ticker_speed = max(4, min(120, int(request.POST.get("ticker_speed") or 18)))
+            except Exception:
+                config.ticker_speed = 18
+            config.ticker_direction = (
+                "right" if request.POST.get("ticker_direction") == "right"
+                else "left")
+
+            config.update_notice_enabled = "update_notice_enabled" in request.POST
+            config.update_title = request.POST.get("update_title", "").strip()[:200]
+            config.update_message = request.POST.get("update_message", "").strip()
+
+            def _parse_dt(name):
+                raw = (request.POST.get(name) or "").strip()
+                if not raw:
+                    return None
+                try:
+                    from django.utils import timezone as _tz
+                    import datetime as _dt
+                    parsed = _dt.datetime.fromisoformat(raw)
+                    if _tz.is_naive(parsed):
+                        parsed = _tz.make_aware(parsed)
+                    return parsed
+                except Exception:
+                    return None
+
+            config.update_scheduled_at = _parse_dt("update_scheduled_at")
+            config.update_show_until = _parse_dt("update_show_until")
+            config.save()
+            AuditLog.objects.create(
+                user=request.user, school=None,
+                action="Updated top ticker / update notice",
+                action_type="settings", module="settings",
+                model_name="SystemSetting", object_id=str(config.pk),
+                action_details=(
+                    f"ticker={'on' if config.ticker_enabled else 'off'}, "
+                    f"speed={config.ticker_speed}s, "
+                    f"dir={config.ticker_direction}, "
+                    f"update_notice={'on' if config.update_notice_enabled else 'off'}"),
+            )
+            messages.success(request, "Banner settings saved.")
+            return redirect("settings")
+
         # ---- Platform payment configuration (Integrations tab) ----
         if action == "save_payment_config":
             from modules.payments.models import PlatformPaymentConfiguration
@@ -7954,6 +8060,11 @@ def edit_profile(request):
     return render(request, "results/edit_profile.html", {"form": form})
 
 def download_weekly_overview(request):
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+    log_event(request.user, getattr(request.user, "school", None),
+              "Downloaded weekly attendance overview",
+              action_type=EVENT_TYPE_DOWNLOAD, module="attendance",
+              model_name="Attendance", request=request)
 
     start_date = request.GET.get("start_date")
     end_date = request.GET.get("end_date")
@@ -10452,6 +10563,11 @@ from django.contrib.auth.decorators import login_required
 
 @login_required
 def download_students_pdf(request):
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+    log_event(request.user, getattr(request.user, "school", None),
+              "Downloaded students list (PDF)",
+              action_type=EVENT_TYPE_DOWNLOAD, module="admissions",
+              model_name="Student", request=request)
 
     # ======================================
     # SAFE SCHOOL FETCH
@@ -10873,6 +10989,11 @@ from reportlab.lib import colors
 from .models import Timetable, TimeSlot
 
 def download_teacher_timetable(request):
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+    log_event(request.user, getattr(request.user, "school", None),
+              "Downloaded teacher timetable",
+              action_type=EVENT_TYPE_DOWNLOAD, module="timetable",
+              model_name="Timetable", request=request)
 
     teacher_id = request.GET.get("teacher")
 
@@ -10927,6 +11048,11 @@ def download_teacher_timetable(request):
     return response
 
 def download_master_timetable(request):
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+    log_event(request.user, getattr(request.user, "school", None),
+              "Downloaded master timetable",
+              action_type=EVENT_TYPE_DOWNLOAD, module="timetable",
+              model_name="Timetable", request=request)
 
     response = HttpResponse(content_type='application/pdf')
     response['Content-Disposition'] = 'attachment; filename="master_timetable.pdf"'
@@ -11306,6 +11432,11 @@ import io
 
 @login_required
 def download_receipt_pdf(request, fee_id):
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+    log_event(request.user, getattr(request.user, "school", None),
+              "Downloaded fee receipt (PDF)",
+              action_type=EVENT_TYPE_DOWNLOAD, module="accounts",
+              model_name="Fee", object_id=fee_id, request=request)
 
     fee = get_object_or_404(Fee, id=fee_id)
 

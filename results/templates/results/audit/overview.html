@@ -1,0 +1,152 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>School Audit — EduData Hub</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<style>
+  .lg-badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;}
+  .lg-upload{background:#052e16;color:#4ade80;} .lg-download{background:#1e3a8a;color:#93c5fd;}
+  .lg-report_card{background:#3b0764;color:#d8b4fe;} .lg-login{background:#713f12;color:#fde68a;} .lg-view{background:#1f2937;color:#9ca3af;}
+  .au-bar{height:10px;border-radius:20px;background:linear-gradient(90deg,#f59e0b,#ef4444);min-width:4px;}
+  .au-schoolrow td{cursor:pointer;} .au-schoolrow:hover{background:#111c33;}
+  .pager{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap;}
+  .t-empty{text-align:center;color:#8ea0bd;padding:30px 0;}
+  .ct-tbl-wrap{overflow-x:auto;}
+  .ct-tbl td,.ct-tbl th{font-size:12.5px;}
+</style>
+</head>
+<body class="ct-body">
+
+<aside class="ct-sidebar">
+    <div class="ct-brand">
+        <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+        <div><h2>EduData Hub</h2><small>Control Tower</small></div>
+    </div>
+    <div class="ct-nav-label">Command Center</div>
+    <nav class="ct-nav">
+        <a href="{% url 'ceo_dashboard' %}"><span class="ic">🌍</span><span>Control Tower</span></a>
+        <a href="{% url 'ceo_school_control' %}"><span class="ic">🛡️</span><span>School Governance</span></a>
+        <a href="{% url 'schools' %}"><span class="ic">🏫</span><span>Schools</span></a>
+        <a href="{% url 'audit_overview' %}" class="active"><span class="ic">🛰️</span><span>School Audit</span></a>
+        <a href="{% url 'activity_log' %}"><span class="ic">📜</span><span>Activity Log</span></a>
+        <a href="{% url 'reports' %}"><span class="ic">📈</span><span>Reports &amp; Analytics</span></a>
+        <a href="{% url 'settings' %}"><span class="ic">⚙️</span><span>System Settings</span></a>
+    </nav>
+    <div class="ct-side-foot">
+        <div class="ct-who">
+            <span class="ct-avatar">{{ user.username|first|upper }}</span>
+            <div>
+                <b>{{ user.get_full_name|default:user.username }}</b>
+                <small>{% if user.role %}{{ user.role|title }}{% else %}Signed in{% endif %}</small>
+            </div>
+        </div>
+        <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="ct-logout"><span class="ic">🚪</span><span>Logout</span></button>
+        </form>
+    </div>
+</aside>
+
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>🛰️ School Audit</h1>
+            <p class="sub">Documents, report cards, portal activity and every user action — per school</p>
+        </div>
+        <div class="ct-tools">
+            <span class="ct-live">LIVE</span>
+            {% include "partials/back_button.html" with theme="dark" fallback="/ceo-dashboard/" %}
+            <a class="ct-btn ghost" href="{% url 'ceo_dashboard' %}">← Control Tower</a>
+        </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="ct-kpi-grid">
+        <div class="ct-kpi blue"><div class="k-label">Events (range)</div><div class="k-value">{{ kpis.total }}</div></div>
+        <div class="ct-kpi green"><div class="k-label">Documents uploaded</div><div class="k-value">{{ kpis.uploads }}</div></div>
+        <div class="ct-kpi cyan"><div class="k-label">Downloads / exports</div><div class="k-value">{{ kpis.downloads }}</div></div>
+        <div class="ct-kpi"><div class="k-label">Report cards generated</div><div class="k-value">{{ kpis.report_cards }}</div></div>
+        <div class="ct-kpi gold"><div class="k-label">Portal visits</div><div class="k-value">{{ kpis.portal }}</div></div>
+        <div class="ct-kpi red"><div class="k-label">Active users</div><div class="k-value">{{ kpis.actors }}</div></div>
+    </div>
+
+    <!-- Filters -->
+    <form method="GET" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0;">
+        <input type="date" name="start" class="ct-input" value="{{ start }}">
+        <input type="date" name="end" class="ct-input" value="{{ end }}">
+        <select name="module" class="ct-select" onchange="this.form.submit()">
+            <option value="">All modules</option>
+            {% for key, label in modules %}<option value="{{ key }}" {% if f_module == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <select name="role" class="ct-select" onchange="this.form.submit()">
+            <option value="">All roles</option>
+            {% for r in roles %}<option value="{{ r }}" {% if f_role == r %}selected{% endif %}>{{ r|title }}</option>{% endfor %}
+        </select>
+        <input type="text" name="q" class="ct-input" placeholder="🔍 Search user or action…" value="{{ f_q }}">
+        <button type="submit" class="ct-btn gold">Apply</button>
+        {% if f_module or f_role or f_q %}<a href="{% url 'audit_overview' %}" class="ct-btn ghost">Clear</a>{% endif %}
+    </form>
+
+    <!-- Per-school table -->
+    <div class="ct-panel" style="padding:0;overflow:hidden;margin-bottom:18px;">
+        <div class="ct-tbl-wrap">
+            <table class="ct-table ct-tbl">
+                <thead>
+                    <tr>
+                        <th>School</th><th>Events</th><th>⬆ Uploads</th><th>⬇ Downloads</th>
+                        <th>📝 Report cards</th><th>👥 Portal visits</th><th>🔑 Logins</th>
+                        <th>Users</th><th>Share</th><th>Last activity</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in school_rows %}
+                    <tr class="au-schoolrow" onclick="window.location='{% url 'audit_school_detail' r.school_id %}'">
+                        <td><b style="color:#fff;">{{ r.name }}</b></td>
+                        <td>{{ r.total }}</td>
+                        <td>{{ r.uploads }}</td>
+                        <td>{{ r.downloads }}</td>
+                        <td>{{ r.report_cards }}</td>
+                        <td>{{ r.portal }}</td>
+                        <td>{{ r.logins }}</td>
+                        <td>{{ r.actors }}</td>
+                        <td style="min-width:90px;">
+                            {% if kpis.total %}
+                            <div class="au-bar" style="width:{% widthratio r.total kpis.total 100 %}%;"></div>
+                            <small style="color:#8ea0bd;">{% widthratio r.total kpis.total 100 %}%</small>
+                            {% endif %}
+                        </td>
+                        <td><small style="color:#8ea0bd;">{% if r.last %}{{ r.last|date:"d M · H:i" }}{% else %}—{% endif %}</small></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="10" class="t-empty">No audit events in this range.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Module usage -->
+    <div class="ct-panel">
+        <h3 style="margin:0 0 12px;color:#fff;">📊 Module usage (all schools, selected range)</h3>
+        {% if module_rows %}
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;">
+            {% for m in module_rows %}
+            <div style="background:#111c33;border-radius:10px;padding:12px 14px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <small style="color:#8ea0bd;">{{ m.label }}</small>
+                    <b style="color:#fff;">{{ m.total }}</b>
+                </div>
+                <div class="au-bar" style="width:{% widthratio m.total module_rows.0.total 100 %}%;margin-top:8px;"></div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="t-empty">No module activity yet.</p>
+        {% endif %}
+    </div>
+</main>
+</body>
+</html>

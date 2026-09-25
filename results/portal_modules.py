@@ -188,7 +188,13 @@ def teacher_material_download(request, kind, pk):
         title, fobj = obj.title, None
 
     MaterialDownloadLog.objects.create(
-        teacher=user, material_kind=kind, material_id=pk, title=title)
+        teacher=user, material_kind=kind, material_id=pk, title=title,
+        school=school)
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+    log_event(user, school, f"Downloaded {kind}: {title}",
+              action_type=EVENT_TYPE_DOWNLOAD, module="documents",
+              model_name="MaterialDownload", object_id=pk,
+              details=kind, request=request)
 
     if fobj:
         try:
@@ -1280,6 +1286,11 @@ def teacher_report_card_pdf(request, student_id):
     if pdf is None:
         messages.warning(request, "No report card could be generated for this student.")
         return redirect("teacher_report_cards")
+    from .audit import log_event, EVENT_TYPE_REPORT_CARD
+    log_event(user, school, f"Generated report card (PDF): {student.name}",
+              action_type=EVENT_TYPE_REPORT_CARD, module="academic_hub",
+              model_name="ReportCard", object_id=student.id,
+              details=f"class {klass}", request=request)
     resp = HttpResponse(pdf, content_type="application/pdf")
     resp["Content-Disposition"] = f'attachment; filename="report_card_{student.student_id or student.id}.pdf"'
     return resp
@@ -1312,6 +1323,11 @@ def teacher_report_card_zip(request):
     if not made:
         messages.warning(request, "No report cards could be generated.")
         return redirect("teacher_report_cards")
+    from .audit import log_event, EVENT_TYPE_REPORT_CARD
+    log_event(user, school, f"Generated report cards (ZIP): {klass.name}",
+              action_type=EVENT_TYPE_REPORT_CARD, module="academic_hub",
+              model_name="ReportCard", details=f"{made} student(s)",
+              request=request)
     resp = HttpResponse(buf.getvalue(), content_type="application/zip")
     resp["Content-Disposition"] = f'attachment; filename="report_cards_{klass.name}.zip"'
     return resp
@@ -1343,6 +1359,11 @@ def teacher_report_card_print(request):
             cards.append(render_to_string("results/report_card_body.html", ctx))
         else:
             failures.append({"name": s.name, "reason": "no marks recorded"})
+    from .audit import log_event, EVENT_TYPE_REPORT_CARD
+    log_event(user, school, f"Generated report cards (print): {klass.name}",
+              action_type=EVENT_TYPE_REPORT_CARD, module="academic_hub",
+              model_name="ReportCard", details=f"{len(cards)} student(s)",
+              request=request)
     return render(request, "results/report_cards_bulk_print.html", {
         "cards": cards, "failures": failures, "error": "",
         "school": school, "exam": exam, "count": len(cards),

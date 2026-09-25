@@ -1191,7 +1191,7 @@ class AuditLog(models.Model):
     action = models.CharField(max_length=255)
     action_type = models.CharField(max_length=50, null=True, blank=True)
     action_details = models.CharField(max_length=255, null=True, blank=True)
-    model_name = models.CharField(max_length=100)
+    model_name = models.CharField(max_length=100, null=True, blank=True)
     object_id = models.CharField(max_length=50, null=True, blank=True)
 
     before = models.JSONField(null=True, blank=True)
@@ -1199,6 +1199,22 @@ class AuditLog(models.Model):
 
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     timestamp = models.DateTimeField(auto_now_add=True)
+
+    # ── Unified audit (Control Tower) ──
+    # Sidebar module bucket, actor role, and resolved url name so the
+    # per-school "who did what" drill-down and module usage report can
+    # aggregate without string-matching.
+    module = models.CharField(max_length=40, blank=True, default="", db_index=True)
+    actor_role = models.CharField(max_length=20, blank=True, default="", db_index=True)
+    url_name = models.CharField(max_length=100, blank=True, default="")
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["school", "-timestamp"],
+                         name="auditlog_school_ts_idx"),
+            models.Index(fields=["user", "-timestamp"],
+                         name="auditlog_user_ts_idx"),
+        ]
 
 
 # =========================================================
@@ -1411,6 +1427,7 @@ class SubscriptionPlan(models.Model):
         max_length=20, choices=SUPPORT_LEVELS, default="basic")
     pdf_enabled = models.BooleanField(default=True)
     excel_enabled = models.BooleanField(default=True)
+
     # Enabled module keys (SchoolFeatureAccess field names). Modules not in
     # this list are switched off for schools on this plan.
     modules = models.JSONField(default=list)
@@ -2275,8 +2292,70 @@ class SystemSetting(models.Model):
     pdf_enabled = models.BooleanField(default=True)
     excel_enabled = models.BooleanField(default=True)
 
+    # TOP TICKER (the moving headline bar at the very top of every page)
+    ticker_text = models.TextField(
+        blank=True, default="",
+        help_text="Scrolling headline shown across the system. Blank uses the "
+                  "default contact strip.")
+    ticker_enabled = models.BooleanField(
+        default=True, help_text="Show the moving top bar at all.")
+    ticker_speed = models.PositiveIntegerField(
+        default=18, help_text="Seconds for one full sweep across the screen.")
+    ticker_direction = models.CharField(
+        max_length=10, default="left", choices=[("left", "Right to left"),
+                                                ("right", "Left to right")])
+    ticker_on_dashboards = models.BooleanField(
+        default=True, help_text="Show the ticker on school dashboards and "
+                                "portals (Control Tower always sees it).")
+
+    # SCHEDULED SYSTEM UPDATE NOTICE
+    update_notice_enabled = models.BooleanField(default=False)
+    update_title = models.CharField(max_length=200, blank=True, default="")
+    update_message = models.TextField(blank=True, default="")
+    update_scheduled_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text="Date & time of the upcoming update.")
+    update_show_until = models.DateTimeField(
+        null=True, blank=True,
+        help_text="Hide the notice automatically after this moment; blank = "
+                  "keep showing until switched off.")
+
     def __str__(self):
         return self.system_name
+
+    @classmethod
+    def banner_context(cls):
+        """Cheap dict for templates: ticker config + live update notice."""
+        cfg = cls.objects.only(
+            "ticker_enabled", "ticker_text", "ticker_speed",
+            "ticker_direction", "ticker_on_dashboards",
+            "update_notice_enabled", "update_title", "update_message",
+            "update_scheduled_at", "update_show_until").first()
+        if cfg is None:
+            return {"ticker": None, "update_notice": None}
+        from django.utils import timezone
+        notice = None
+        if cfg.update_notice_enabled:
+            now = timezone.now()
+            expired = (cfg.update_show_until is not None
+                       and cfg.update_show_until <= now)
+            if not expired:
+                notice = {
+                    "title": cfg.update_title or "Scheduled System Update",
+                    "message": cfg.update_message,
+                    "scheduled_at": cfg.update_scheduled_at,
+                    "show_until": cfg.update_show_until,
+                }
+        return {
+            "ticker": {
+                "enabled": cfg.ticker_enabled,
+                "text": cfg.ticker_text,
+                "speed": max(4, cfg.ticker_speed or 18),
+                "direction": cfg.ticker_direction or "left",
+                "on_dashboards": cfg.ticker_on_dashboards,
+            },
+            "update_notice": notice,
+        }
 
 
 class HelpReachoutSettings(models.Model):
@@ -3725,6 +3804,11 @@ def create_staff_permission(sender, instance, created, **kwargs):
 class MaterialDownloadLog(models.Model):
     """Engagement tracker: a teacher viewed/downloaded a scheme/lesson/memo."""
 
+    # Per-school audit support (backfilled from teacher.school in 0072).
+    school = models.ForeignKey(
+        School, on_delete=models.CASCADE, null=True, blank=True,
+        related_name="material_download_logs",
+    )
     teacher = models.ForeignKey(
         "User", on_delete=models.CASCADE, related_name="material_downloads"
     )

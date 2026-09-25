@@ -1,57 +1,57 @@
-from .models import AuditLog
-from django.utils.timezone import now
-from .models import ActiveSession    
+"""
+Audit + presence middleware.
+
+One AuditLog row per meaningful authenticated request (all roles, including
+parents and students). `results.audit.log_request` does the heavy lifting;
+SystemEvent is kept writing for legacy pages that read it, but the duplicate
+class that used to shadow AuditMiddleware is gone.
+"""
+from django.utils.timezone import now as _now
+
 from .models import SystemEvent
+from .models import ActiveSession
+from . import audit
+
 
 class AuditMiddleware:
+    """Unified audit: who did what, per school, across every sidebar module."""
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-
         response = self.get_response(request)
-
-        if request.user.is_authenticated:
-
-            AuditLog.objects.create(
-                user=request.user,
-                school=getattr(request.user, "school", None),
-                action=request.path,
-                ip_address=request.META.get("REMOTE_ADDR")
-            )
-
+        try:
+            audit.log_request(request, response)
+        except Exception:
+            pass  # auditing must never break a request
         return response
 
 
-class AuditMiddleware:
+class SystemEventMiddleware:
+    """Legacy POST/PUT/DELETE stream (kept for historical continuity)."""
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-
         response = self.get_response(request)
-
-        if request.user.is_authenticated and request.method in ["POST", "PUT", "DELETE"]:
-
-            SystemEvent.objects.create(
-                school=getattr(request.user, "school", None),
-                user=request.user,
-                event_type=request.method,
-                model_name="HTTP_ACTION",
-                description=request.path,
-                ip_address=self.get_client_ip(request),
-            )
-
+        user = getattr(request, "user", None)
+        if user is not None and getattr(user, "is_authenticated", False) \
+                and request.method in ("POST", "PUT", "DELETE") \
+                and not request.path.startswith(audit._SKIP_PATH_PREFIXES):
+            try:
+                SystemEvent.objects.create(
+                    school=getattr(user, "school", None),
+                    user=user,
+                    event_type=request.method,
+                    model_name="HTTP_ACTION",
+                    description=request.path,
+                    ip_address=request.META.get("REMOTE_ADDR"),
+                )
+            except Exception:
+                pass
         return response
-
-    def get_client_ip(self, request):
-        x_forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
-        if x_forwarded:
-            return x_forwarded.split(",")[0]
-        return request.META.get("REMOTE_ADDR")
-    
 
 
 class ActiveUserMiddleware:
@@ -59,16 +59,16 @@ class ActiveUserMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-
-        if request.user.is_authenticated:
-
+        user = getattr(request, "user", None)
+        if user is not None and getattr(user, "is_authenticated", False):
             session_key = request.session.session_key
-
-            ActiveSession.objects.update_or_create(
-                user=request.user,
-                session_key=session_key,
-                defaults={"last_activity": now(), "is_online": True}
-            )
-
-        response = self.get_response(request)
-        return response
+            if session_key:
+                try:
+                    ActiveSession.objects.update_or_create(
+                        user=user,
+                        session_key=session_key,
+                        defaults={"last_activity": _now(), "is_online": True},
+                    )
+                except Exception:
+                    pass
+        return self.get_response(request)

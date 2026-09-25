@@ -630,8 +630,9 @@ class DefaultersDashboardTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         # 10 students used to trigger 20+ per-student aggregate queries; the
         # bulk version keeps the page lean. Plan-limit middleware adds two
-        # indexed lookups (subscription + plan) per school-side request.
-        self.assertLess(len(ctx.captured_queries), 27,
+        # indexed lookups (subscription + plan) per school-side request, and
+        # the unified audit middleware adds one INSERT per request.
+        self.assertLess(len(ctx.captured_queries), 30,
                         f"too many queries: {len(ctx.captured_queries)}")
 
 
