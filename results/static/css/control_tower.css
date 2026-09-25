@@ -747,3 +747,78 @@
     color: #fff;
 }
 .ct-logout .ic { font-size: 13px; }
+
+/* =========================================================
+   Top ticker + scheduled system update notice (Control Tower)
+   Mirrors base.html's bars but themed dark and offset to sit
+   beside the fixed ct-sidebar at every breakpoint.
+   ========================================================= */
+.ct-ticker {
+    background: linear-gradient(135deg, #6a11cb, #2575fc);
+    padding: 4px 10px;
+    min-height: 35px;
+    overflow: hidden;
+    margin-left: 248px;
+    width: calc(100% - 248px);
+    box-sizing: border-box;
+}
+.ct-ticker .marquee {
+    width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.ct-ticker .nav-title {
+    display: inline-block;
+    color: #fff;
+    font-weight: 700;
+    font-size: 13px;
+    padding-left: 100%;
+    animation: scroll-left 18s linear infinite;
+}
+@keyframes scroll-left {
+    0% { transform: translateX(0%); }
+    100% { transform: translateX(-100%); }
+}
+@keyframes scroll-right {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(0%); }
+}
+
+.ct-update-bar {
+    background: linear-gradient(90deg, #b45309, #d97706, #b45309);
+    color: #fff;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    max-height: 34px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
+    margin-left: 248px;
+    width: calc(100% - 248px);
+    box-sizing: border-box;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.ct-update-bar .su-ic { font-size: 14px; flex: 0 0 auto; }
+.ct-update-bar .su-text { overflow: hidden; text-overflow: ellipsis; }
+.ct-update-bar .su-when { opacity: .92; font-weight: 700; white-space: nowrap; flex: 0 0 auto; }
+
+/* Tablet: icon-only 56px sidebar — bars shift with it */
+@media (min-width: 768px) and (max-width: 1200px) {
+    .ct-ticker, .ct-update-bar { margin-left: 56px; width: calc(100% - 56px); }
+}
+
+/* Phone: full-width bars (sidebar is an overlay) */
+@media (max-width: 767px) {
+    .ct-ticker, .ct-update-bar { margin-left: 0; width: 100%; }
+    .ct-update-bar { font-size: 12px; }
+}
+
+/* Desktop: back to the full 248px offset */
+@media (min-width: 1080px) {
+    .ct-ticker, .ct-update-bar { margin-left: 248px; width: calc(100% - 248px); }
+}
