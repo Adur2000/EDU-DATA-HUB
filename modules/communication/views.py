@@ -30,7 +30,7 @@ from .models import (
 # reach them through the regular `views.` namespace.
 from .whatsapp import admin_inbox, unread_count_for  # noqa: F401
 from .whatsapp_views import (  # noqa: F401
-    wa_send, wa_inbox, wa_tower_inbox, wa_reply, wa_mark_read,
+    wa_send, wa_inbox, wa_tower_inbox, wa_tower_compose, wa_reply, wa_mark_read,
     wa_webhook, wa_webhook_verify,
 )
 
@@ -60,6 +60,26 @@ def _find_ceo():
 
 def _display_name(u):
     return (u.get_full_name() or u.username) if u else "—"
+
+
+def _is_tower(user):
+    return user.is_superuser or getattr(user, "role", "") in ("ceo", "super_admin")
+
+
+def _can_access_conversation(user, conv):
+    """Tenant guard: member of the conversation, same school, or Control Tower.
+
+    Control Tower staff see every conversation; everyone else must either be a
+    conversation member or belong to the conversation's school.
+    """
+    if _is_tower(user):
+        return True
+    if conv.school_id and user.school_id == conv.school_id:
+        return True
+    if not conv.school_id:
+        # Tower-managed threads (school NULL) stay Tower-only.
+        return False
+    return conv.members.filter(user=user).exists()
 
 
 def _resolve_recipient_user(target, requester):
@@ -436,6 +456,15 @@ def conversation_new_direct(request):
         if other_user is None or other_user.pk == request.user.pk:
             messages.error(request, "Please choose a valid recipient.")
             return redirect("module_communication:dashboard")
+        # Tenant guard: school users may only chat within their school or with
+        # the Control Tower; Control Tower may reach anyone.
+        if not _is_tower(request.user):
+            other_school = getattr(other_user, "school_id", None)
+            if other_user.is_superuser or other_user.role in ("ceo", "super_admin"):
+                pass  # Control Tower recipient is always allowed
+            elif other_school != request.user.school_id:
+                messages.error(request, "You can only message people in your own school.")
+                return redirect("module_communication:dashboard")
         s = school or other_user.school
         if s is None and other_user.is_superuser and request.user.school:
             s = request.user.school
@@ -556,6 +585,9 @@ def conversation_new_broadcast(request):
 def conversation_detail(request, pk):
     conv = get_object_or_404(Conversation, pk=pk)
     user = request.user
+    if not _can_access_conversation(user, conv):
+        messages.error(request, "You do not have access to that conversation.")
+        return redirect("module_communication:dashboard")
 
     # Ensure user is a member (auto-add for broadcasts)
     member, _ = ConversationMember.objects.get_or_create(conversation=conv, user=user)
@@ -590,6 +622,9 @@ def conversation_detail(request, pk):
 @require_POST
 def message_send(request, pk):
     conv = get_object_or_404(Conversation, pk=pk)
+    if not _can_access_conversation(request.user, conv):
+        messages.error(request, "You do not have access to that conversation.")
+        return redirect("module_communication:dashboard")
     content = request.POST.get("content", "").strip()
     if not content:
         return redirect("module_communication:conversation_detail", pk=pk)
@@ -681,6 +716,8 @@ def message_send(request, pk):
 def messages_poll(request, pk):
     """AJAX endpoint — returns messages newer than ?since= timestamp."""
     conv = get_object_or_404(Conversation, pk=pk)
+    if not _can_access_conversation(request.user, conv):
+        return JsonResponse({"messages": [], "error": "forbidden"}, status=403)
     since_ts = request.GET.get("since", "")
     qs = conv.messages.filter(is_deleted=False).select_related("sender")
     if since_ts:
@@ -710,6 +747,10 @@ def messages_poll(request, pk):
 @subscription_required
 @require_POST
 def message_pin(request, pk, msg_pk):
+    conv = get_object_or_404(Conversation, pk=pk)
+    if not _can_access_conversation(request.user, conv):
+        messages.error(request, "You do not have access to that conversation.")
+        return redirect("module_communication:dashboard")
     msg = get_object_or_404(Message, pk=msg_pk, conversation_id=pk)
     msg.is_pinned = not msg.is_pinned
     msg.save(update_fields=["is_pinned"])
@@ -720,6 +761,10 @@ def message_pin(request, pk, msg_pk):
 @subscription_required
 @require_POST
 def message_delete(request, pk, msg_pk):
+    conv = get_object_or_404(Conversation, pk=pk)
+    if not _can_access_conversation(request.user, conv):
+        messages.error(request, "You do not have access to that conversation.")
+        return redirect("module_communication:dashboard")
     msg = get_object_or_404(Message, pk=msg_pk, conversation_id=pk)
     if msg.sender == request.user or request.user.role in ("super_admin", "admin", "school_admin"):
         msg.is_deleted = True
@@ -733,6 +778,9 @@ def message_delete(request, pk, msg_pk):
 @require_POST
 def conversation_archive(request, pk):
     conv = get_object_or_404(Conversation, pk=pk)
+    if not (_is_tower(request.user) or _can_access_conversation(request.user, conv)):
+        messages.error(request, "You do not have access to that conversation.")
+        return redirect("module_communication:dashboard")
     conv.is_active = False
     conv.save(update_fields=["is_active"])
     messages.success(request, "Conversation archived.")

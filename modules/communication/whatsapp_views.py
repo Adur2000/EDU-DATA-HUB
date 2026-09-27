@@ -18,6 +18,7 @@ import json
 import logging
 
 from django.contrib import messages
+from django.db import models as db_models
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, HttpResponse
 from django.shortcuts import render, get_object_or_404, redirect
@@ -28,6 +29,7 @@ from django.views.decorators.http import require_GET, require_POST
 from results.models import User
 
 from .models import Conversation, ConversationMember, Message
+from .models import Notification
 from .whatsapp import (
     WhatsAppInboundMessage,
     admin_inbox,
@@ -147,9 +149,13 @@ def wa_inbox(request):
     if user.role == "admin" and user.school:
         rows = admin_inbox(user.school)
         is_tower = False
-    else:
+    elif user.role in {"super_admin", "ceo"} or user.is_superuser:
         rows = tower_inbox()
         is_tower = True
+    else:
+        # School admin without a school attachment sees nothing.
+        messages.warning(request, "Your account is not attached to a school.")
+        return redirect("school_admin_dashboard")
 
     WhatsAppInboundMessage.objects.filter(
         pk__in=[r.pk for r in rows[:200]], is_read=False
@@ -184,6 +190,9 @@ def wa_reply(request, pk):
     if user.role == "admin" and msg.school_id != user.school_id:
         messages.error(request, "That message belongs to another school.")
         return redirect("module_communication:wa_inbox")
+    if user.role in {"ceo", "super_admin"} and not user.is_superuser and not msg.escalated_to_tower:
+        messages.error(request, "That message belongs to a school inbox.")
+        return redirect("module_communication:wa_inbox")
 
     body = (request.POST.get("body") or "").strip()
     if body:
@@ -197,8 +206,17 @@ def wa_reply(request, pk):
             except Exception as exc:
                 sent_err = str(exc)
 
-        _reply_in_conversation(msg, user, body)
-        msg.mark_replied()
+        # Replies inside tower↔school-admin threads (rows whose sender_role is
+        # 'tower') are stored as new thread rows so the other side sees them in
+        # their WhatsApp inbox. Replies to portal/parent rows keep the original
+        # in-app mirror behavior.
+        from_tower = user.role in {"ceo", "super_admin"} or user.is_superuser
+        if msg.sender_role == "tower":
+            _wa_thread_append(request, school=msg.school, body=body, from_tower=from_tower)
+            msg.mark_replied()
+        else:
+            _reply_in_conversation(msg, user, body)
+            msg.mark_replied()
 
         if sent_ok:
             messages.success(request, "Reply delivered on WhatsApp.")
@@ -218,6 +236,98 @@ def _reply_in_conversation(msg, admin_user, body):
             )
     except Exception:  # pragma: no cover
         logger.exception("WhatsApp reply mirror failed")
+
+
+# ── Tower ↔ school-admin threads (stored as WhatsApp rows) ─────────────────
+
+
+@require_POST
+def _wa_thread_append(request, *, school, body, from_tower):
+    """Store one tower↔school-admin message as a WhatsAppInboundMessage row so
+    it shows in the WhatsApp inbox threads with the usual timestamp and
+    ✓ replied marker. Returns (row, mirrored_message)."""
+    user = request.user
+    if from_tower:
+        sender_name = user.get_full_name() or user.username
+        sender_role = "tower"
+    else:
+        sender_name = user.get_full_name() or user.username
+        sender_role = "admin"
+
+    msg = WhatsAppInboundMessage.objects.create(
+        school=school,
+        sender=user,
+        sender_name=sender_name,
+        sender_role=sender_role,
+        sender_phone="",
+        body=(body or "").strip()[:5000],
+        # Tower-sent rows are readable by the school (not escalated);
+        # admin-sent rows escalate to the Tower exactly like portal intake.
+        delivered_to_role="admin" if from_tower else "tower",
+        escalated_to_tower=not from_tower,
+        is_read=False,
+    )
+
+    # Mirror into the regular conversation stream so both sides also see it in
+    # the in-app chat (same as portal WhatsApp intake does).
+    try:
+        conv, _ = Conversation.objects.get_or_create(
+            school=school,
+            title=f"WhatsApp — {sender_name}",
+            defaults={"created_by": user, "is_active": True},
+        )
+        ConversationMember.objects.get_or_create(conversation=conv, user=user)
+        mirrored = Message.objects.create(
+            conversation=conv,
+            sender=user,
+            content=(body or "").strip()[:5000],
+            message_type="text",
+        )
+    except Exception:  # pragma: no cover
+        logger.exception("WhatsApp thread mirror failed")
+        mirrored = None
+
+    if from_tower:
+        # Ping the school's active admins.
+        if school:
+            from results.models import User as _U
+
+            for admin in _U.objects.filter(school=school, role="admin", is_active=True):
+                try:
+                    Notification.objects.create(
+                        school=school,
+                        user=admin,
+                        title="📲 WhatsApp message from Control Tower",
+                        body=f"{sender_name}: {(body or '')[:120]}",
+                        notification_type="info",
+                        action_url="/modules/communication/whatsapp/inbox/",
+                    )
+                except Exception:  # pragma: no cover
+                    pass
+    else:
+        # Notify every tower user.
+        try:
+            from results.models import User as _U
+
+            tower_users = _U.objects.filter(
+                db_models.Q(role__in=["ceo", "super_admin"]) | db_models.Q(is_superuser=True),
+                is_active=True,
+            )
+            for tu in tower_users:
+                try:
+                    Notification.objects.create(
+                        school=None,
+                        user=tu,
+                        title="📲 WhatsApp message from a school admin",
+                        body=f"{getattr(school, 'name', 'A school')} — {sender_name}: {(body or '')[:120]}",
+                        notification_type="info",
+                        action_url="/modules/communication/whatsapp/inbox/",
+                    )
+                except Exception:  # pragma: no cover
+                    pass
+        except Exception:  # pragma: no cover
+            pass
+    return msg, mirrored
 
 
 @login_required
@@ -281,3 +391,84 @@ def wa_webhook(request):
         logger.exception("WhatsApp webhook processing failed")
     # Always 200 so Meta does not disable the subscription.
     return JsonResponse({"ok": True})
+
+
+# ── Control Tower: compose to schools (stored threads + optional Cloud API) ──
+
+
+@login_required
+def wa_tower_compose(request):
+    """Control Tower messaging desk: pick schools → message their admins.
+
+    Messages are stored as WhatsApp threads (visible in both inboxes with the
+    usual timestamps and ✓ markers). When the Cloud API is configured, the
+    text is ALSO pushed to each school's receive number — best-effort, never
+    blocking the in-app delivery.
+    """
+    user = request.user
+    if not (user.is_superuser or getattr(user, "role", "") in ("ceo", "super_admin")):
+        messages.warning(request, "The Control Tower messaging desk is for head office.")
+        return redirect("module_communication:wa_inbox")
+
+    from results.models import School, User as _U
+
+    schools = School.objects.all().order_by("name")
+
+    if request.method == "POST":
+        body = (request.POST.get("body") or "").strip()
+        ids = [v for v in request.POST.getlist("school_ids") if str(v).isdigit()]
+        if not body:
+            messages.error(request, "Write a message first.")
+            return redirect("module_communication:wa_tower_compose")
+        if not ids:
+            messages.error(request, "Select at least one school.")
+            return redirect("module_communication:wa_tower_compose")
+
+        selected = schools.filter(pk__in=ids)
+        from .whatsapp import wa_send_text as _send
+
+        delivered, stored = 0, 0
+        for school in selected:
+            row, _ = _wa_thread_append(
+                request, school=school, body=body, from_tower=True
+            )
+            stored += 1
+            school_phone = (school.whatsapp_receive_number or school.phone or "").strip()
+            if school_phone and wa_is_configured():
+                try:
+                    _send(school_phone, body)
+                    delivered += 1
+                except Exception:
+                    logger.exception(
+                        "Tower WhatsApp push to school %s failed", school.pk
+                    )
+        msg_bits = [f"Stored in {stored} school inbox{'' if stored == 1 else 'es'}."]
+        if delivered:
+            msg_bits.append(f"Pushed via WhatsApp Cloud API to {delivered} number(s).")
+        if wa_is_configured() and delivered < stored:
+            msg_bits.append("Some schools have no receive number — in-app only.")
+        messages.success(request, " ".join(msg_bits))
+        return redirect("module_communication:wa_tower_compose")
+
+    # Directory: every school with its active admins for the picker.
+    directory = []
+    for s in schools:
+        admins = list(
+            _U.objects.filter(school=s, role="admin", is_active=True).order_by(
+                "first_name", "username"
+            )
+        )
+        directory.append({
+            "school": s,
+            "admins": admins,
+            "number": s.whatsapp_receive_number or s.phone or "",
+        })
+
+    return render(
+        request,
+        "communication/wa_tower_compose.html",
+        {
+            "directory": directory,
+            "wa_live": wa_is_configured(),
+        },
+    )
