@@ -1126,7 +1126,10 @@ _PERM_KEY_TO_FIELD = {
 
 
 def school_module_locked(user, key):
-    """True when the school's plan/feature matrix excludes this module."""
+    """True when the school's plan/feature matrix excludes this module.
+
+    Read-only lookup (no get): a missing row means nothing is locked.
+    """
     school = _school_of(user)
     if school is None:
         return False
@@ -1134,8 +1137,8 @@ def school_module_locked(user, key):
         return False
     try:
         from .models import SchoolFeatureAccess
-        fa = SchoolFeatureAccess.objects.get(school=school)
-        return not getattr(fa, key, True)
+        fa = SchoolFeatureAccess.objects.filter(school=school).first()
+        return fa is not None and not getattr(fa, key, True)
     except Exception:
         return False
 

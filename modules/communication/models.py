@@ -90,10 +90,20 @@ class Conversation(models.Model):
 
     @property
     def last_message(self):
+        # Views batch-prefetch this via _annotate_conversations; fall back
+        # to the per-row query only when rendered outside those views.
+        prefetched = getattr(self, "_prefetched_last_message", None)
+        if prefetched is not None:
+            return prefetched
+        if hasattr(self, "_prefetched_last_message"):
+            return None  # prefetched as "no messages" — don't re-query
         return self.messages.filter(is_deleted=False).order_by("-created_at").first()
 
     @property
     def member_count(self):
+        prefetched = getattr(self, "_prefetched_member_count", None)
+        if prefetched is not None:
+            return prefetched
         return self.members.count()
 
 

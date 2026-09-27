@@ -15,6 +15,9 @@ from django.db.models import Count, Max, Q
 from django.db.models.functions import Coalesce
 from django.views.decorators.http import require_POST
 
+# ``models`` alias used by _annotate_conversations (models.Count).
+from django.db import models
+
 from results.decorators import subscription_required
 from results.models import School, User
 
@@ -122,9 +125,12 @@ def _recipients(user, school):
         seen.add(ceo.pk)
 
     if school:
-        user_qs = User.objects.filter(school=school).exclude(pk=user.pk)
+        user_qs = (
+            User.objects.filter(school=school).exclude(pk=user.pk)
+            .select_related("school")
+        )
     else:
-        user_qs = User.objects.exclude(pk=user.pk)
+        user_qs = User.objects.exclude(pk=user.pk).select_related("school")
 
     for u in user_qs.order_by("first_name", "username"):
         if u.pk in seen:
@@ -179,6 +185,41 @@ def _create_notification(school, user, title, body, ntype="info", action_url="")
         school=school, user=user, title=title, body=body,
         notification_type=ntype, action_url=action_url,
     )
+
+
+def _annotate_conversations(conversations):
+    """Batch-prefetch last_message + member_count onto Conversation objects.
+
+    The model properties issue one query per conversation (the template
+    renders both for every row), which turned the dashboard into a
+    2-queries-per-row N+1. This swaps that for exactly two queries total.
+    """
+    convs = [c for c in conversations if c is not None]
+    if not convs:
+        return
+    ids = [c.pk for c in convs]
+
+    # 1) member counts: one GROUP BY query
+    counts = (
+        ConversationMember.objects.filter(conversation_id__in=ids)
+        .values("conversation_id")
+        .annotate(n=models.Count("id"))
+    )
+    count_map = {row["conversation_id"]: row["n"] for row in counts}
+
+    # 2) last non-deleted message per conversation, senders preloaded
+    latest = {}
+    for msg in (
+        Message.objects.filter(conversation_id__in=ids, is_deleted=False)
+        .order_by("conversation_id", "-created_at", "-pk")
+        .select_related("sender")
+    ):
+        if msg.conversation_id not in latest:
+            latest[msg.conversation_id] = msg
+
+    for c in convs:
+        c._prefetched_member_count = count_map.get(c.pk, 0)
+        c._prefetched_last_message = latest.get(c.pk)
 
 
 # ─── CONTROL TOWER (CEO) INBOX ───────────────────────────────────────────────
@@ -301,24 +342,33 @@ def dashboard(request):
         triggers = AlertTrigger.objects.filter(school=school)
         alert_logs_qs = AlertLog.objects.filter(school=school)
         notifications = Notification.objects.filter(school=school, user=user).order_by("-created_at")[:30]
-        school_users = User.objects.filter(school=school).exclude(pk=user.pk)
+        school_users = (
+            User.objects.filter(school=school).exclude(pk=user.pk)
+            .select_related("school")
+        )
         recipients = _recipients(user, school)
     else:
         all_conversations = Conversation.objects.filter(is_active=True)
         triggers = AlertTrigger.objects.all()
         alert_logs_qs = AlertLog.objects.all()
         notifications = Notification.objects.filter(user=user).order_by("-created_at")[:30]
-        school_users = User.objects.exclude(pk=user.pk)
+        school_users = User.objects.exclude(pk=user.pk).select_related("school")
         recipients = _recipients(user, None)
 
     # Slice alert_logs AFTER computing derived counts (sliced querysets can't be filtered)
-    alert_logs = alert_logs_qs.order_by("-sent_at")[:50]
+    alert_logs = alert_logs_qs.select_related("recipient", "trigger").order_by("-sent_at")[:50]
 
     # My conversations
     my_memberships = ConversationMember.objects.filter(
         user=user, conversation__in=all_conversations
     ).select_related("conversation")
     my_conversations = [m.conversation for m in my_memberships]
+
+    # The two lists the template renders — materialize ONCE so the
+    # batch annotation below lands on the very instances rendered.
+    my_conversations = list(dict.fromkeys(my_conversations))
+    recent_conversations = list(all_conversations.order_by("-created_at")[:20])
+    _annotate_conversations(my_conversations + recent_conversations)
 
     unread_count = Notification.objects.filter(user=user, is_read=False).count()
     if school:
@@ -371,20 +421,20 @@ def dashboard(request):
     school_notif_qs = (
         LegacyNotification.objects.filter(school=school)
         if school else LegacyNotification.objects.all()
-    ).order_by("-created_at")
+    ).select_related("actor")
     school_unread_count = school_notif_qs.filter(is_read=False).count()
     school_notifications = school_notif_qs[:40]
 
     context = {
         "school": school,
         "my_conversations": my_conversations,
-        "all_conversations": all_conversations.order_by("-created_at")[:20],
+        "all_conversations": recent_conversations,
         "triggers": triggers,
         "alert_logs": alert_logs,
         "notifications": notifications,
         "school_notifications": school_notifications,
         "school_unread_count": school_unread_count,
-        "school_users": school_users,
+        "school_users": school_users.select_related("school"),
         "recipients": recipients,
         "unread_count": unread_count,
         "total_messages": total_messages,

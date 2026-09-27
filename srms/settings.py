@@ -193,8 +193,38 @@ else:
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
             'NAME': BASE_DIR / 'db.sqlite3',
+            # WAL lets readers and the audit-log writer proceed concurrently
+            # instead of every write briefly blocking all reads.
+            'OPTIONS': {
+                'init_command': (
+                    'PRAGMA journal_mode=WAL;'
+                    'PRAGMA synchronous=NORMAL;'
+                    'PRAGMA busy_timeout=5000;'
+                ),
+                'transaction_mode': 'IMMEDIATE',
+            },
         }
     }
+
+# ------------------------------------------------------------------
+# Caching. Local-memory by default (per-process, zero setup); set
+# REDIS_URL on Railway to share cache across gunicorn workers.
+# ------------------------------------------------------------------
+REDIS_URL = os.environ.get('REDIS_URL')
+CACHES = {
+    'default': (
+        {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': REDIS_URL,
+        }
+        if REDIS_URL
+        else {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'edudata-shared',
+        }
+    ),
+}
+CACHE_TTL = env_int('DJANGO_CACHE_TTL', 30)
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [

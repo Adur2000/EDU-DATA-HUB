@@ -384,18 +384,23 @@ def _locked_url(key):
         return None
 
 
-def _perm_nav(user, key, perm_field, label, icon, url, lock_key):
+def _perm_nav(user, key, perm_field, label, icon, url, lock_key, perms=None):
     """Nav item governed by the school-admin Staff Permissions card.
 
     The button always stays visible so the teacher can see every feature
     the school offers. When the admin has NOT granted the permission, the
     item is marked locked: clicking opens the Access-Denied popup (handled
     by the ``locked-link`` handler in portal_base) instead of navigating.
+
+    ``perms``: a precomputed _sidebar_perms map. portal_nav passes one
+    computed for the whole sidebar so each item doesn't re-query.
     """
     if url is None:
         return None
     granted = True
-    if user is not None:
+    if perms is not None:
+        granted = bool(perms.get(key, False))
+    elif user is not None:
         try:
             from .views import _sidebar_perms
             granted = bool(_sidebar_perms(user).get(key, False))
@@ -409,31 +414,43 @@ def _perm_nav(user, key, perm_field, label, icon, url, lock_key):
 
 
 def portal_nav(role, user=None):
-    """Role-specific sidebar: list of {label, icon, url, badge?} dicts."""
+    """Role-specific sidebar: list of {label, icon, url, badge?} dicts.
+
+    The permission map is computed once for the whole sidebar; passing it
+    into every _perm_nav keeps nav renders at one perms query instead of
+    one per item.
+    """
     nav = []
+    _perms = None
+    if user is not None:
+        try:
+            from .views import _sidebar_perms as _sp
+            _perms = _sp(user)
+        except Exception:
+            _perms = None
     if role == "teacher":
         comm_dash = _r("module_communication:dashboard")
         nav = [
             {"label": "Dashboard", "icon": "⌂", "url": _r("teacher_dashboard")},
             {"label": "My Classes", "icon": "🎓", "url": _r("teacher_dashboard") + "#classes"},
             _perm_nav(user, "upload", "can_upload_marks", "Marks Entry", "✏️",
-                      _r("teacher_marks_entry"), "marks"),
+                      _r("teacher_marks_entry"), "marks", perms=_perms),
             _perm_nav(user, "results", "can_view_results", "Results (Approved)", "📊",
                       _r("teacher_marks_results"), "results"),
             _perm_nav(user, "results", "can_view_results", "Report Cards", "📄",
-                      _r("teacher_report_cards"), "results"),
+                      _r("teacher_report_cards"), "results", perms=_perms),
             _perm_nav(user, "attendance", "can_mark_attendance", "Attendance", "✅",
-                      _r("teacher_attendance_tabs"), "attendance"),
+                      _r("teacher_attendance_tabs"), "attendance", perms=_perms),
             _perm_nav(user, "exams", "can_manage_exams", "Exams", "🗂",
-                      _r("manage_exams"), "exams"),
+                      _r("manage_exams"), "exams", perms=_perms),
             _perm_nav(user, "timetable", "can_view_timetable", "Timetable", "🕐",
-                      _r("timetable_grid"), "timetable"),
+                      _r("timetable_grid"), "timetable", perms=_perms),
             {"label": "Learning Material", "icon": "📚", "url": _r("teacher_materials")},
             _perm_nav(user, "communication", "can_access_communication", "Messages", "✉",
-                      comm_dash, "communication"),
+                      comm_dash, "communication", perms=_perms),
             {"label": "Notifications", "icon": "🔔", "url": _r("notifications")},
             _perm_nav(user, "analytics", "can_view_analytics", "Analytics", "📈",
-                      _r("teacher_analytics"), "analytics"),
+                      _r("teacher_analytics"), "analytics", perms=_perms),
         ]
         for key, label, icon in (
             ("sports", "Sports & Clubs", "🏅"),
@@ -446,7 +463,7 @@ def portal_nav(role, user=None):
                             "discipline": "module_discipline:dashboard",
                             "library": "module_library:dashboard"}[key])
                 item = _perm_nav(user, key, f"can_access_{key}", label, icon,
-                                 dash, key)
+                                 dash, key, perms=_perms)
             nav.append(item)
         nav.append({"label": "Settings", "icon": "⚙️", "url": _r("teacher_settings")})
     elif role == "parent":

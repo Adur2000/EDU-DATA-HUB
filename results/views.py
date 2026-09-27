@@ -728,12 +728,16 @@ _KEY_TO_FEATURE = {
 
 
 def _school_feature_access(user):
-    """CEO-controlled per-school module visibility (None when unscoped)."""
+    """CEO-controlled per-school module visibility (None when unscoped).
+
+    Read-only (no get_or_create): a missing row means every module is
+    enabled, which is exactly what ``getattr(access, feature, True)``
+    consumers already assume. Avoids a write attempt per page load.
+    """
     school = getattr(user, "school", None)
     if school is None:
         return None
-    access, _ = SchoolFeatureAccess.objects.get_or_create(school=school)
-    return access
+    return SchoolFeatureAccess.objects.filter(school=school).first()
 
 
 def _sidebar_perms(user):
@@ -742,10 +746,14 @@ def _sidebar_perms(user):
     Admins get everything by default, then the CEO's per-school module
     matrix trims what the school may see. Non-admin users see only what
     their school admin granted them.
+
+    Always fresh (no object-level cache) so permission edits apply on the
+    next render. Callers that need it repeatedly should fetch it ONCE and
+    pass it down (portal_nav threads it through _perm_nav).
     """
     if not user.is_authenticated:
         return {}
-    if user.is_superuser or getattr(user, "role", None) in ("ceo", "admin"):
+    if user.is_superuser or getattr(user, "role", None) in ("ceo", "admin", "CEO"):
         perms = {key: True for key, _ in _PERM_FIELDS}
         perms["curriculum"] = True
         access = _school_feature_access(user)
@@ -756,7 +764,7 @@ def _sidebar_perms(user):
                     perms[key] = False
         school = getattr(user, "school", None)
         if school is not None:
-            control = SchoolControl.objects.filter(school=school).first()
+            control = SchoolControl.objects.filter(school=school).only("is_suspended").first()
             if control is not None and control.is_suspended:
                 return {key: False for key in perms}
         return perms
@@ -3522,7 +3530,9 @@ def dashboard(request):
                 if subscription.end_date else "",
             }
 
-        teachers = Teacher.objects.filter(school=school)
+        teachers = Teacher.objects.filter(school=school).select_related(
+            "user", "teacherpermission"
+        )
         # =========================================================
         # STAFF PERMISSIONS TABLE (teachers + staff, effective)
         # =========================================================
@@ -3573,7 +3583,7 @@ def dashboard(request):
 
         audit_logs_all = AuditLog.objects.filter(
             user__school=school
-        ).order_by("-timestamp")
+        ).select_related("user").order_by("-timestamp")
 
         # ---- Pagination: 10 rows per page for the big dashboard tables ----
         # `page` drives the Student Matrix AND Weekly Attendance tables,
@@ -7687,6 +7697,8 @@ def settings(request):
                 "right" if request.POST.get("ticker_direction") == "right"
                 else "left")
             config.save()
+            from django.core.cache import cache
+            cache.delete("banner_context")
             AuditLog.objects.create(
                 user=request.user, school=None,
                 action="Updated top ticker",
@@ -7723,6 +7735,8 @@ def settings(request):
             config.update_scheduled_at = _parse_dt("update_scheduled_at")
             config.update_show_until = _parse_dt("update_show_until")
             config.save()
+            from django.core.cache import cache
+            cache.delete("banner_context")
             AuditLog.objects.create(
                 user=request.user, school=None,
                 action="Updated scheduled update notice",
@@ -7804,6 +7818,8 @@ def settings(request):
                 wa_row.set_verify_token(request.POST.get("verify_token").strip())
             wa_row.updated_by = request.user
             wa_row.save()
+            from django.core.cache import cache
+            cache.delete("wa_live_flag")
             AuditLog.objects.create(
                 user=request.user, school=None, action="Updated WhatsApp Cloud API settings",
                 action_type="settings", module="settings",
