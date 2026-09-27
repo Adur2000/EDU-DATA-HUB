@@ -6,6 +6,62 @@ from django.db import models
 from django.utils import timezone
 
 
+class WhatsAppSettings(models.Model):
+    """Global Meta WhatsApp Cloud API credentials (Control Tower singleton).
+
+    Mirrors the SmsSettings pattern: secrets are stored encrypted at rest and
+    only exposed through decrypting properties. School admins never set these —
+    every school reuses the Control Tower's Cloud API connection.
+    """
+
+    token_encrypted = models.TextField(
+        blank=True, help_text="WHATSAPP_TOKEN — permanent system-user access token"
+    )
+    phone_number_id = models.CharField(
+        max_length=80, blank=True,
+        help_text="WHATSAPP_PHONE_NUMBER_ID — the WhatsApp business phone's ID",
+    )
+    verify_token_encrypted = models.TextField(
+        blank=True, help_text="WHATSAPP_VERIFY_TOKEN — webhook verification string",
+    )
+    updated_by = models.ForeignKey(
+        "results.User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="whatsapp_settings_updated",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return "WhatsApp Cloud API Settings"
+
+    @classmethod
+    def load(cls):
+        """Return the singleton row, creating it on first access."""
+        obj = cls.objects.first()
+        return obj or cls.objects.create()
+
+    def set_token(self, raw):
+        from modules.sms.crypto import encrypt_secret
+        self.token_encrypted = encrypt_secret(raw) if raw else ""
+
+    def set_verify_token(self, raw):
+        from modules.sms.crypto import encrypt_secret
+        self.verify_token_encrypted = encrypt_secret(raw) if raw else ""
+
+    @property
+    def token(self):
+        from modules.sms.crypto import decrypt_secret
+        return decrypt_secret(self.token_encrypted) if self.token_encrypted else ""
+
+    @property
+    def verify_token(self):
+        from modules.sms.crypto import decrypt_secret
+        return decrypt_secret(self.verify_token_encrypted) if self.verify_token_encrypted else ""
+
+    @property
+    def is_configured(self):
+        return bool(self.token and self.phone_number_id)
+
+
 # ─── MESSAGING ───────────────────────────────────────────────────────────────
 
 class Conversation(models.Model):

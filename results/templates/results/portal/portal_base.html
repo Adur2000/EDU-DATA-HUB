@@ -98,6 +98,10 @@
                         <button class="p-navbtn p-logout" type="submit" title="Log out">⏻<span class="txt">Logout</span></button>
                     </form>
                 </div>
+                <a class="p-bell" href="{% url 'module_communication:wa_inbox' %}" aria-label="WhatsApp inbox" title="WhatsApp messages">
+                    💬
+                    {% if wa_unread %}<span class="badge-count">{{ wa_unread }}</span>{% endif %}
+                </a>
                 <a class="p-bell" href="{% url 'notifications' %}" aria-label="Notifications">
                     🔔
                     {% if unread %}<span class="badge-count">{{ unread }}</span>{% endif %}
@@ -221,5 +225,7 @@
         window.addEventListener('hashchange', markActive);
     })();
 </script>
+
+{% include "communication/_wa_widget.html" %}
 </body>
 </html>

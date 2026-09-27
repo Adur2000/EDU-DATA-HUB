@@ -81,6 +81,7 @@
         <a href="{% url 'finance' %}"><span class="ic">💰</span><span>Finance</span></a>
         <a href="{% url 'reports' %}"><span class="ic">📈</span><span>Reports &amp; Analytics</span></a>
         <a href="{% url 'module_communication:ceo_dashboard' %}"><span class="ic">💬</span><span>Communication</span></a>
+        <a href="{% url 'module_communication:wa_inbox' %}"><span class="ic">📲</span><span>WhatsApp Inbox</span></a>
         <a href="{% url 'module_boardroom:meetings' %}"><span class="ic">🎥</span><span>Boardroom &amp; Meetings</span></a>
         <a href="{% url 'activity_log' %}"><span class="ic">📜</span><span>Activity Log</span></a>
         <a href="{% url 'module_documentation:manager_home' %}"><span class="ic">📚</span><span>Docs</span></a>
@@ -557,6 +558,43 @@
                         <input type="password" name="shortcode" autocomplete="off" placeholder="{{ sms_masked.shortcode|default:'Not set' }}" class="mini-input" style="width:100%;">
                     </div>
                     <button type="submit" class="ct-btn gold" style="margin-top:10px;">💾 Save SMS Config</button>
+                </form>
+            </div>
+
+            <!-- ── WhatsApp Cloud API Configuration ── -->
+            <div class="ct-panel">
+                <h3>💬 WhatsApp Cloud API — Meta</h3>
+                <p style="font-size:12px;color:#8ea0bd;margin:6px 0 12px;">
+                    Platform-wide credentials stored encrypted at rest. Every school's
+                    WhatsApp inbox and portal widget reuses this connection — school
+                    admins never enter their own tokens.
+                </p>
+                {% if wa_settings.is_configured %}
+                    <div class="pay-notice">Connected — replies send through Meta's Cloud API.</div>
+                {% else %}
+                    <div class="pay-notice pay-notice--warn">
+                        Not configured yet — replies stay in-app only.
+                    </div>
+                {% endif %}
+                <form method="post" style="margin-top:12px;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="save_whatsapp_config">
+                    <div class="f-row"><label>WHATSAPP_TOKEN (permanent access token)</label>
+                        <input type="password" name="wa_token" autocomplete="off" placeholder="{{ wa_masked.token|default:'Not set' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>WHATSAPP_PHONE_NUMBER_ID</label>
+                        <input name="phone_number_id" value="{{ wa_settings.phone_number_id|default:'' }}" placeholder="e.g. 123456789012345" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>WHATSAPP_VERIFY_TOKEN (webhook verification)</label>
+                        <input type="password" name="verify_token" autocomplete="off" placeholder="{{ wa_masked.verify_token|default:'Not set' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>Webhook Callback URL (paste into Meta App dashboard)</label>
+                        <input readonly value="{{ wa_webhook_url }}" class="mini-input" style="width:100%;opacity:.85;" onclick="this.select()">
+                    </div>
+                    <div class="f-row"><label>Webhook Verify URL (hub.challenge handshake)</label>
+                        <input readonly value="{{ wa_webhook_verify_url }}" class="mini-input" style="width:100%;opacity:.85;" onclick="this.select()">
+                    </div>
+                    <button type="submit" class="ct-btn gold" style="margin-top:10px;">💾 Save WhatsApp Config</button>
                 </form>
             </div>
 

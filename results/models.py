@@ -59,6 +59,13 @@ class School(models.Model):
         blank=True
     )
 
+    # School-admin-managed WhatsApp number where portal messages can also
+    # land outside the in-app inbox (optional; best-effort forwarding).
+    whatsapp_receive_number = models.CharField(
+        max_length=40, blank=True,
+        help_text="Digits or + format. Portal WhatsApp messages are forwarded here when set.",
+    )
+
     # Denormalized subscription info. SchoolSubscription remains the
     # source of truth; these fields mirror it for quick access and are
     # nullable so existing rows/flows are untouched.

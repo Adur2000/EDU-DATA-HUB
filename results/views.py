@@ -7758,6 +7758,26 @@ def settings(request):
             messages.success(request, "SMS settings saved.")
             return redirect("settings")
 
+        # ---- WhatsApp Cloud API configuration (Integrations tab) ----
+        if action == "save_whatsapp_config":
+            from modules.communication.models import WhatsAppSettings
+
+            wa_row = WhatsAppSettings.load()
+            wa_row.phone_number_id = request.POST.get("phone_number_id", "").strip()
+            if request.POST.get("wa_token"):
+                wa_row.set_token(request.POST.get("wa_token").strip())
+            if request.POST.get("verify_token"):
+                wa_row.set_verify_token(request.POST.get("verify_token").strip())
+            wa_row.updated_by = request.user
+            wa_row.save()
+            AuditLog.objects.create(
+                user=request.user, school=None, action="Updated WhatsApp Cloud API settings",
+                action_type="settings", module="settings",
+                model_name="WhatsAppSettings", object_id=str(wa_row.pk),
+            )
+            messages.success(request, "WhatsApp Cloud API settings saved.")
+            return redirect("settings")
+
         # ---- Email provider configuration (Integrations tab) ------
         if action == "save_email_config":
             from modules.email.models import EmailSettings
@@ -7916,6 +7936,13 @@ def settings(request):
     def _sms_mask(value):
         return (value[:3] + "*" * max(4, len(value) - 3)) if value else ""
 
+    from modules.communication.models import WhatsAppSettings as _WASettings
+
+    wa_row = _WASettings.load()
+
+    def _wa_mask(value):
+        return (value[:6] + "..." + value[-4:]) if len(value or "") > 12 else ("set" if value else "")
+
     from modules.email.models import EmailSettings
 
     email_row = EmailSettings.get_solo()
@@ -7955,6 +7982,14 @@ def settings(request):
             "api_key": _sms_mask(sms_row.api_key),
             "shortcode": _sms_mask(sms_row.shortcode),
         },
+        "wa_settings": wa_row,
+        "wa_masked": {
+            "token": _wa_mask(wa_row.token),
+            "phone_number_id": wa_row.phone_number_id,
+            "verify_token": _wa_mask(wa_row.verify_token),
+        },
+        "wa_webhook_url": request.build_absolute_uri("/modules/communication/whatsapp/webhook/"),
+        "wa_webhook_verify_url": request.build_absolute_uri("/modules/communication/whatsapp/webhook/verify/"),
         "email_settings": email_row,
         "email_masked": {
             "smtp_username": _email_mask(email_row.smtp_username),

@@ -21,6 +21,34 @@ def system_banners(request):
         return {"ticker": None, "update_notice": None}
 
 
+def whatsapp_widget(request):
+    """Floating WhatsApp intake widget config, available on every template.
+
+    Keeps the widget cheap: one boolean, one optional number and the POST url;
+    nothing is queried unless the user is an authenticated admin.
+    """
+    ctx = {"wa_live": False, "wa_support_number": "", "wa_post_url": "",
+           "wa_unread": 0}
+    try:
+        from modules.communication.whatsapp import wa_credentials
+        token, _pid, _vt = wa_credentials()
+        ctx["wa_live"] = bool(token)
+    except Exception:
+        pass
+    try:
+        user = request.user
+        if user.is_authenticated:
+            from modules.communication.whatsapp import unread_count_for
+            ctx["wa_unread"] = unread_count_for(user)
+            ctx["wa_post_url"] = reverse("module_communication:wa_send")
+            if getattr(user, "role", "") in {"admin", "super_admin", "ceo"}:
+                from .models import HelpReachoutSettings
+                ctx["wa_support_number"] = HelpReachoutSettings.load().whatsapp_number
+    except Exception:
+        pass
+    return ctx
+
+
 def portal_shell(request):
     """Persistent portal shell context, available on EVERY authenticated page.
 

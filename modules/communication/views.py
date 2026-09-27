@@ -26,6 +26,14 @@ from .models import (
     NotificationPreference,
 )
 
+# WhatsApp intake views live in their own module; re-export so urls.py can
+# reach them through the regular `views.` namespace.
+from .whatsapp import admin_inbox, unread_count_for  # noqa: F401
+from .whatsapp_views import (  # noqa: F401
+    wa_send, wa_inbox, wa_tower_inbox, wa_reply, wa_mark_read,
+    wa_webhook, wa_webhook_verify,
+)
+
 
 def get_school(request):
     if request.user.role in ("super_admin", "ceo"):
@@ -368,8 +376,52 @@ def dashboard(request):
         "pref_fields": pref_fields,
         "email_enabled": _email_enabled_for(school),
         "can_send_channels": _can_send_channels(user),
+        # WhatsApp (Option B) — school-admin inbox + receive number
+        "wa_inbox_count": admin_inbox(school).count() if school else 0,
+        "wa_inbox_unread": unread_count_for(user) if user.role == "admin" else 0,
+        "school": school,
     }
     return render(request, "communication/dashboard.html", context)
+
+
+# ─── WHATSAPP: school receive number (Cloud API token comes from Control Tower)
+
+
+@login_required
+def wa_school_settings(request):
+    """School-admin form: the WhatsApp number messages can land on when not
+    in-app. Credentials are platform-wide and set in the Control Tower."""
+    user = request.user
+    school = getattr(user, "school", None)
+    if user.role != "admin" or not school:
+        messages.warning(request, "Only school admins can manage the school WhatsApp number.")
+        return redirect("module_communication:dashboard")
+
+    if request.method == "POST":
+        raw = (request.POST.get("whatsapp_receive_number") or "").strip()
+        from .whatsapp import wa_normalize_e164
+
+        school.whatsapp_receive_number = wa_normalize_e164(raw) if raw else ""
+        school.save(update_fields=["whatsapp_receive_number"])
+        messages.success(
+            request,
+            "WhatsApp receive number saved."
+            if raw else "WhatsApp receive number cleared.",
+        )
+        return redirect("module_communication:wa_school_settings")
+
+    from django.shortcuts import render
+    from .whatsapp import wa_is_configured
+
+    return render(
+        request,
+        "communication/wa_school_settings.html",
+        {
+            "school": school,
+            "wa_number": school.whatsapp_receive_number,
+            "wa_live": wa_is_configured(),
+        },
+    )
 
 
 # ─── CONVERSATIONS ────────────────────────────────────────────────────────────

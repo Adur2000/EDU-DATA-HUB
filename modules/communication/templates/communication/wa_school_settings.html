@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}WhatsApp — {{ school.name|default:"School" }}{% endblock %}
+
+{% block content %}
+<style>
+  .wa-wrap { max-width: 760px; margin: 0 auto; padding: 18px; }
+  .wa-card { background:#fff; border-radius:12px; padding:22px; box-shadow:0 2px 10px rgba(0,0,0,.07); margin-bottom:16px; }
+  body.dark-mode .wa-card { background:#2a2a2a; }
+  .wa-card h3 { margin:0 0 6px; font-size:1.05rem; color:#2575fc; }
+  body.dark-mode .wa-card h3 { color:#7db4ff; }
+  .wa-card p.sub { margin:0 0 14px; font-size:.84rem; color:#777; }
+  body.dark-mode .wa-card p.sub { color:#aaa; }
+  .wa-note { background:#e7f5ee; border:1px solid #9ad4b8; color:#1c6b43; border-radius:8px; padding:9px 13px; font-size:.8rem; margin-bottom:14px; }
+  body.dark-mode .wa-note { background:#143326; border-color:#2b6b4a; color:#8fe3b4; }
+  .wa-field label { display:block; font-size:.78rem; font-weight:700; color:#555; margin-bottom:5px; }
+  body.dark-mode .wa-field label { color:#bbb; }
+  .wa-field input { width:100%; padding:10px 12px; border:1px solid #ced4da; border-radius:8px; font-size:.9rem; box-sizing:border-box; }
+  body.dark-mode .wa-field input { background:#333; color:#eee; border-color:#555; }
+  .wa-actions { margin-top:14px; display:flex; gap:10px; align-items:center; }
+  .wa-btn { background:#25D366; color:#fff; border:none; border-radius:8px; padding:10px 20px; font-weight:700; font-size:.85rem; cursor:pointer; }
+  .wa-btn:hover { background:#1fb457; }
+  .wa-link { display:inline-flex; align-items:center; gap:8px; padding:9px 16px; background:#f0f4ff; color:#2575fc; border-radius:8px; text-decoration:none; font-weight:600; font-size:.84rem; }
+  .wa-link:hover { background:#e0e9ff; }
+</style>
+
+<div class="wa-wrap">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+    <div>
+      <h2 style="margin:0;font-size:1.3rem;color:#2575fc;">📲 WhatsApp — {{ school.name|default:"School" }}</h2>
+      <p style="margin:2px 0 0;font-size:.8rem;color:#888;">Receive parent &amp; staff WhatsApp messages</p>
+    </div>
+    <a href="{% url 'module_communication:dashboard' %}" class="wa-link">← Back to Communication &amp; Alerts</a>
+  </div>
+
+  <div class="wa-card">
+    <h3>💬 WhatsApp Inbox</h3>
+    <p class="sub">Every message sent from the parent, student or teacher portal lands in your inbox here. {{ wa_inbox_count }} message{{ wa_inbox_count|pluralize }} received so far.</p>
+    <a href="{% url 'module_communication:wa_inbox' %}" class="wa-btn" style="display:inline-block;text-decoration:none;">
+      📥 Open WhatsApp Inbox{% if wa_inbox_unread %} ({{ wa_inbox_unread }} unread){% endif %}
+    </a>
+  </div>
+
+  <div class="wa-card">
+    <h3>📞 Receive Number (outside the app)</h3>
+    <p class="sub">
+      When a message can't be handled in-app, replies can also reach the number below.
+      Leave blank to keep everything inside EdudataHub only.
+    </p>
+    <div class="wa-note">
+      🔐 Cloud API credentials (WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID,
+      WHATSAPP_VERIFY_TOKEN) are managed centrally in the <strong>Control Tower →
+      System Settings → Integrations</strong> — all schools share the same connection.
+    </div>
+    <form method="post">
+      {% csrf_token %}
+      <div class="wa-field">
+        <label for="waReceive">School WhatsApp receive number</label>
+        <input type="text" id="waReceive" name="whatsapp_receive_number"
+               value="{{ wa_number|default:'' }}"
+               placeholder="e.g. +254700000000">
+      </div>
+      <div class="wa-actions">
+        <button type="submit" class="wa-btn">💾 Save Number</button>
+        {% if wa_number %}<span style="font-size:.78rem;color:#888;">Currently: <strong>{{ wa_number }}</strong></span>{% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
