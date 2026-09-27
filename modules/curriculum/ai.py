@@ -213,8 +213,8 @@ For each week produce a JSON object:
     {{
       "week": <week number>,
       "strand": "...", "sub_strand": "...",
-      "learning_outcomes": "...", "competencies": "...", "values": "...",
-      "pcis": "...", "activities": "...", "resources": "...",
+      "learning_outcomes": "...", "key_inquiry": "...",
+      "activities": "...", "resources": "...", "reference": "textbook title and page range",
       "assessment": "...", "remarks": "..."
     }}
   ]
@@ -265,6 +265,8 @@ Return ONLY the JSON object."""
                 "strand": strand,
                 "sub_strand": sub_strand,
                 "learning_outcomes": text("learning_outcomes"),
+                "key_inquiry": text("key_inquiry"),
+                "reference": text("reference"),
                 "competencies": text("competencies"),
                 "values": text("values"),
                 "pcis": text("pcis"),

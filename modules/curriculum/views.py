@@ -6,7 +6,7 @@ from django.utils import timezone
 from django.db import transaction
 from django.views.decorators.http import require_POST
 
-from results.models import School
+from results.models import School, Teacher
 
 from .analytics import (
     control_tower_dashboard_data, school_dashboard_data, teacher_dashboard_data,
@@ -23,9 +23,9 @@ from .models import (
 )
 from .permissions import CONTROL_ROLES, curriculum_required
 from .services import (
-    generate_calendar_weeks, generate_scheme_entries, parse_curriculum_document,
-    parse_resource_document, populate_lesson_plan, regenerate_scheme_entry,
-    render_pdf, scheme_docx,
+    generate_calendar_weeks, generate_scheme_entries, parse_calendar_document,
+    parse_curriculum_document, parse_resource_document, populate_lesson_plan,
+    regenerate_scheme_entry, render_pdf, scheme_docx,
 )
 from . import analytics
 
@@ -137,7 +137,29 @@ def create_calendar(request):
     calendar.uploaded_by = request.user
     if not request.curriculum_permissions["control"]:
         calendar.school = request.user.school
+    has_pdf = bool(request.FILES.get("source_document"))
+    if has_pdf:
+        # Template row the parser needs (dates get replaced per term).
+        calendar.start_date = calendar.end_date = timezone.localdate()
     calendar.save()
+    if has_pdf:
+        try:
+            created = parse_calendar_document(calendar)
+            messages.success(
+                request,
+                f"Calendar PDF processed: {len(created)} term calendars created "
+                + ", ".join(f"{c.title} ({c.weeks.count()} weeks)" for c in created)
+                + ". Review them in Control Centre → Academic Calendars, then publish.",
+            )
+            if request.user.is_superuser or request.user.role in CONTROL_ROLES:
+                return redirect("module_curriculum:control_centre_tab", tab="calendars")
+        except ValueError as exc:
+            messages.error(
+                request,
+                f"Could not read the calendar PDF ({exc}). The calendar was saved as a shell — "
+                "edit its dates manually or re-upload a standard school calendar.",
+            )
+        return redirect("module_curriculum:dashboard")
     count = generate_calendar_weeks(calendar)
     messages.success(request, f"{calendar.title} created with {count} academic weeks.")
     return redirect("module_curriculum:dashboard")
@@ -214,8 +236,12 @@ def update_scheme_status(request, pk):
 @curriculum_gate
 def export_scheme_docx(request, pk):
     scheme = get_object_or_404(_scoped(SchemeOfWork.objects.all(), request), pk=pk)
+    tsc_number = ""
+    teacher = Teacher.objects.filter(user=scheme.teacher).first() if scheme.teacher_id else None
+    if teacher is not None:
+        tsc_number = getattr(teacher, "tsc_number", "") or ""
     return FileResponse(
-        scheme_docx(scheme), as_attachment=True,
+        scheme_docx(scheme, tsc_number=tsc_number), as_attachment=True,
         filename=f"scheme-{scheme.pk}.docx",
     )
 
@@ -223,8 +249,15 @@ def export_scheme_docx(request, pk):
 @curriculum_gate
 def export_scheme_pdf(request, pk):
     scheme = get_object_or_404(_scoped(SchemeOfWork.objects.all(), request), pk=pk)
+    tsc_number = ""
+    teacher = Teacher.objects.filter(user=scheme.teacher).first() if scheme.teacher_id else None
+    if teacher is not None:
+        tsc_number = getattr(teacher, "tsc_number", "") or ""
     return FileResponse(
-        render_pdf("curriculum/scheme_pdf.html", {"scheme": scheme}),
+        render_pdf(
+            "curriculum/scheme_pdf.html",
+            {"scheme": scheme, "tsc_number": tsc_number},
+        ),
         as_attachment=True, filename=f"scheme-{scheme.pk}.pdf",
     )
 

@@ -738,6 +738,10 @@ class Teacher(models.Model):
     full_name = models.CharField(max_length=200, null=True, blank=True)
     email = models.EmailField(unique=True, null=True, blank=True)
 
+    # TSC (Teachers Service Commission) number for official documents,
+    # e.g. the scheme-of-work header box.
+    tsc_number = models.CharField(max_length=30, null=True, blank=True)
+
     # OPTIONAL: link to login user (recommended but not required)
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
