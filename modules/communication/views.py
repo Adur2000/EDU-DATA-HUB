@@ -516,7 +516,13 @@ def conversation_new_group(request):
         ConversationMember.objects.create(conversation=conv, user=request.user, is_admin=True)
         for uid in member_ids:
             u = _resolve_recipient_user(uid, request.user)
-            if u is not None:
+            # Tenant guard: only same-school users (or the Control Tower) may
+            # be added to a school group/broadcast.
+            if u is not None and (
+                _is_tower(u)
+                or u.school_id == conv.school_id
+                or (_is_tower(request.user))
+            ):
                 ConversationMember.objects.get_or_create(conversation=conv, user=u)
 
         Message.objects.create(

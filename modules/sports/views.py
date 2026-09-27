@@ -562,7 +562,7 @@ def tournament_detail(request, tournament_id):
             messages.success(request, f"Bracket generated with {created} first-round match(es).")
         elif action == "achievement":
             team = SportTeam.objects.filter(pk=request.POST.get("team_id")).first() if request.POST.get("team_id") else None
-            student = Student.objects.filter(pk=request.POST.get("student_id")).first() if request.POST.get("student_id") else None
+            student = (Student.objects.filter(pk=request.POST.get("student_id")).first() if request.POST.get("student_id") else None) if school is None else (Student.objects.filter(pk=request.POST.get("student_id"), school=school).first() if request.POST.get("student_id") else None)
             TournamentAchievement.objects.create(
                 tournament=tournament, team=team, student=student,
                 placement=request.POST.get("placement", "champion"),
@@ -628,7 +628,7 @@ def equipment(request):
             messages.success(request, "Equipment item added.")
         elif action == "checkout":
             item = get_object_or_404(EquipmentItem, pk=request.POST.get("item_id")) if school is None else get_object_or_404(EquipmentItem, pk=request.POST.get("item_id"), school=school)
-            student = Student.objects.filter(pk=request.POST.get("student_id")).first() if request.POST.get("student_id") else None
+            student = (Student.objects.filter(pk=request.POST.get("student_id")).first() if request.POST.get("student_id") else None) if school is None else (Student.objects.filter(pk=request.POST.get("student_id"), school=school).first() if request.POST.get("student_id") else None)
             EquipmentCheckout.objects.create(
                 school=item.school, item=item, student=student,
                 borrower_name=request.POST.get("borrower_name", "").strip(),

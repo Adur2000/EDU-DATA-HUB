@@ -469,6 +469,11 @@ def upload_resource(request):
 def resource_action(request, pk):
     """Approve / archive / reprocess a textbook or guide."""
     resource = get_object_or_404(Resource, pk=pk)
+    user_school = getattr(request.user, "school", None)
+    if (request.user.role not in CONTROL_ROLES and not request.user.is_superuser
+            and resource.school_id != user_school.pk):
+        messages.error(request, "That resource belongs to another school.")
+        return redirect("module_curriculum:control_centre_tab", tab="resources")
     action = request.POST.get("action")
     if action == "approve":
         resource.is_approved = True

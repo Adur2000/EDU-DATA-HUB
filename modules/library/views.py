@@ -338,7 +338,8 @@ def add_copy(request, book_id):
 def add_review(request, book_id):
     school = school_for(request)
     book = get_object_or_404(Book, pk=book_id) if school is None else get_object_or_404(Book, pk=book_id, school=school)
-    student = get_object_or_404(Student, pk=request.POST.get("student_id"))
+    student = (get_object_or_404(Student, pk=request.POST.get("student_id"))
+               if school is None else get_object_or_404(Student, pk=request.POST.get("student_id"), school=school))
     BookReview.objects.update_or_create(
         book=book,
         student=student,
@@ -1106,7 +1107,8 @@ def academic(request):
         student_class = None
         class_id = request.POST.get("class_id")
         if class_id:
-            student_class = SchoolClass.objects.filter(pk=class_id).first()
+            student_class = (SchoolClass.objects.filter(pk=class_id).first()
+                             if school is None else SchoolClass.objects.filter(pk=class_id, school=school).first())
         if kind == "recommendation":
             TeacherRecommendation.objects.create(
                 school=book.school, book=book, teacher=teacher, student_class=student_class,

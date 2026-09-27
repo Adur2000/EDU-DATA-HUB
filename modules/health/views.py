@@ -33,6 +33,17 @@ def get_school(request):
     return getattr(request.user, "school", None)
 
 
+def _scoped_student(pk, school):
+    """Fetch a student constrained to the requester's school.
+
+    Control Tower users may target any student (they manage all schools);
+    everyone else can only reach students of their own school.
+    """
+    if school:
+        return get_object_or_404(Student, pk=pk, school=school)
+    return get_object_or_404(Student, pk=pk)
+
+
 # ─── DASHBOARD ───────────────────────────────────────────────────────────────
 
 @require_perm("can_access_health")
@@ -134,7 +145,7 @@ def dashboard(request):
 @subscription_required
 def passport_create(request, student_pk):
     school = get_school(request)
-    student = get_object_or_404(Student, pk=student_pk)
+    student = _scoped_student(student_pk, school)
 
     if hasattr(student, "health_passport"):
         return redirect("module_health:passport_detail", pk=student.health_passport.pk)
@@ -160,7 +171,8 @@ def passport_create(request, student_pk):
 @subscription_required
 def passport_detail(request, pk):
     school = get_school(request)
-    passport = get_object_or_404(HealthPassport, pk=pk)
+    passport = (get_object_or_404(HealthPassport, pk=pk)
+                if school is None else get_object_or_404(HealthPassport, pk=pk, school=school))
     context = {
         "passport": passport,
         "school": school,
@@ -178,7 +190,8 @@ def passport_detail(request, pk):
 @subscription_required
 def passport_edit(request, pk):
     school = get_school(request)
-    passport = get_object_or_404(HealthPassport, pk=pk)
+    passport = (get_object_or_404(HealthPassport, pk=pk)
+                if school is None else get_object_or_404(HealthPassport, pk=pk, school=school))
 
     if request.method == "POST":
         passport.blood_type = request.POST.get("blood_type", passport.blood_type)
@@ -324,8 +337,8 @@ def visit_add(request):
     school = get_school(request)
     if request.method == "POST":
         visit = ClinicVisit.objects.create(
-            school=school or School.objects.get(pk=request.POST.get("school_id")),
-            student=get_object_or_404(Student, pk=request.POST.get("student_id")),
+            school=school,
+            student=_scoped_student(request.POST.get("student_id"), school),
             visit_datetime=request.POST.get("visit_datetime") or timezone.now(),
             symptoms=request.POST.get("symptoms", ""),
             temperature_celsius=request.POST.get("temperature_celsius") or None,
@@ -347,7 +360,9 @@ def visit_add(request):
 @login_required
 @subscription_required
 def visit_detail(request, pk):
-    visit = get_object_or_404(ClinicVisit, pk=pk)
+    school = get_school(request)
+    visit = (get_object_or_404(ClinicVisit, pk=pk)
+             if school is None else get_object_or_404(ClinicVisit, pk=pk, school=school))
     context = {
         "visit": visit,
         "prescriptions": visit.prescriptions.all(),
@@ -358,7 +373,9 @@ def visit_detail(request, pk):
 @login_required
 @subscription_required
 def visit_edit(request, pk):
-    visit = get_object_or_404(ClinicVisit, pk=pk)
+    school = get_school(request)
+    visit = (get_object_or_404(ClinicVisit, pk=pk)
+             if school is None else get_object_or_404(ClinicVisit, pk=pk, school=school))
     if request.method == "POST":
         visit.diagnosis = request.POST.get("diagnosis", visit.diagnosis)
         visit.treatment_given = request.POST.get("treatment_given", visit.treatment_given)
@@ -376,7 +393,9 @@ def visit_edit(request, pk):
 @login_required
 @subscription_required
 def visit_delete(request, pk):
-    visit = get_object_or_404(ClinicVisit, pk=pk)
+    school = get_school(request)
+    visit = (get_object_or_404(ClinicVisit, pk=pk)
+             if school is None else get_object_or_404(ClinicVisit, pk=pk, school=school))
     if request.method == "POST":
         visit.delete()
         messages.success(request, "Visit record deleted.")
@@ -386,7 +405,9 @@ def visit_delete(request, pk):
 @login_required
 @subscription_required
 def prescription_add(request, visit_pk):
-    visit = get_object_or_404(ClinicVisit, pk=visit_pk)
+    school = get_school(request)
+    visit = (get_object_or_404(ClinicVisit, pk=visit_pk)
+             if school is None else get_object_or_404(ClinicVisit, pk=visit_pk, school=school))
     if request.method == "POST":
         Prescription.objects.create(
             visit=visit,
@@ -408,7 +429,7 @@ def medication_add(request):
     school = get_school(request)
     if request.method == "POST":
         MedicationInventory.objects.create(
-            school=school or School.objects.get(pk=request.POST.get("school_id")),
+            school=school,
             name=request.POST.get("name"),
             quantity=request.POST.get("quantity", 0),
             unit=request.POST.get("unit", "tablets"),
@@ -425,7 +446,9 @@ def medication_add(request):
 @login_required
 @subscription_required
 def medication_edit(request, pk):
-    med = get_object_or_404(MedicationInventory, pk=pk)
+    school = get_school(request)
+    med = (get_object_or_404(MedicationInventory, pk=pk)
+           if school is None else get_object_or_404(MedicationInventory, pk=pk, school=school))
     if request.method == "POST":
         med.name = request.POST.get("name", med.name)
         med.quantity = request.POST.get("quantity", med.quantity)

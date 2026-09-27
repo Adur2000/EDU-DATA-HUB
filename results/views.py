@@ -2447,6 +2447,11 @@ def edit_result(request, result_id):
         pk=result_id
     )
 
+    requester_school = get_school(request.user)
+    if requester_school is not None and result.school_id != requester_school.pk:
+        messages.error(request, "That result belongs to another school.")
+        return redirect("dashboard")
+
     school = result.school
 
     students = Student.objects.filter(
@@ -2575,6 +2580,10 @@ def edit_result(request, result_id):
 @login_required
 def delete_result(request, result_id):
     result = get_object_or_404(Result, pk=result_id)
+    requester_school = get_school(request.user)
+    if requester_school is not None and result.school_id != requester_school.pk:
+        messages.error(request, "That result belongs to another school.")
+        return redirect("dashboard")
     if request.method == "POST":
         # ✅ Audit Log (before delete so we still have the data)
         AuditLog.objects.create(
@@ -2641,6 +2650,13 @@ def student_report(request):
     if exam_id:
         exam = (get_object_or_404(Exam, pk=exam_id, school=school)
                 if school else get_object_or_404(Exam, pk=exam_id))
+    # Cross-tenant guard: a school user may only read reports for their own
+    # students/exams even when ids are guessed. Control Tower (school=None)
+    # keeps its all-school access.
+    if school is not None and student is not None and student.school_id != school.pk:
+        student = None
+    if school is not None and exam is not None and exam.school_id != school.pk:
+        exam = None
 
     context = build_report_card_context(student, exam, school, request=request)
     context.update({
@@ -4731,8 +4747,8 @@ def export_results_pdf(request):
     if not exam_id:
         return redirect("export_selection_page")
 
-    exam = get_object_or_404(Exam, id=exam_id)
     school = get_object_or_404(School, id=request.user.school.id)
+    exam = get_object_or_404(Exam, id=exam_id, school=school)
 
     # Optional roster filters from the Export Results tab.
     class_id = request.POST.get("class") or request.GET.get("class") or ""
@@ -5190,7 +5206,8 @@ def attendance_list(request):
     streams_for_class = []
     if class_id:
         try:
-            sc = SchoolClass.objects.get(pk=class_id)
+            sc = (SchoolClass.objects.get(pk=class_id)
+                  if is_ceo else SchoolClass.objects.get(pk=class_id, school=request.user.school))
             if sc.stream:
                 streams_for_class = [sc.stream]
         except SchoolClass.DoesNotExist:
@@ -5884,6 +5901,10 @@ def add_fee(request):
 @login_required
 def fee_success(request, pk):
     fee = get_object_or_404(Fee, pk=pk)
+    requester_school = get_school(request.user)
+    if requester_school is not None and fee.school_id != requester_school.pk:
+        messages.error(request, "That receipt belongs to another school.")
+        return redirect("dashboard")
     return render(request, "results/fee_success.html", {"fee": fee})
 
 @login_required
@@ -9858,7 +9879,7 @@ def generate_invoice(request):
     # ================= CREATE INVOICE =================
     if request.method == "POST":
 
-        student = Student.objects.get(id=request.POST["student"])
+        student = get_object_or_404(Student, id=request.POST["student"], school=school)
 
         tuition = Decimal(request.POST.get("tuition") or 0)
         transport = Decimal(request.POST.get("transport") or 0)
@@ -10846,12 +10867,17 @@ def timetable_grid(request):
     })
 
 @csrf_exempt
+@login_required
 def move_timetable(request):
 
     data = json.loads(request.body)
 
     timetable = Timetable.objects.get(id=data["id"])
     slot = TimeSlot.objects.get(id=data["slot"])
+
+    requester_school = get_school(request.user)
+    if requester_school is not None and timetable.school_id != requester_school.pk:
+        return JsonResponse({"ok": False, "error": "That timetable belongs to another school."}, status=403)
 
     # ⚠ CONFLICT CHECK
     conflict = Timetable.objects.filter(

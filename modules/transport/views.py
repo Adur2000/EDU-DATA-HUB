@@ -195,7 +195,9 @@ def vehicle_add(request):
 @require_POST
 def vehicle_edit(request, pk):
     school = get_school(request)
-    vehicle = get_object_or_404(Vehicle, pk=pk, school=school) if school else get_object_or_404(Vehicle, pk=pk)
+    if school is None:
+        return JsonResponse({"error": "Not allowed"}, status=403)
+    vehicle = get_object_or_404(Vehicle, pk=pk, school=school)
     try:
         vehicle.registration_number = request.POST.get("registration_number", vehicle.registration_number).strip().upper()
         vehicle.make = request.POST.get("make", vehicle.make).strip()
@@ -226,7 +228,9 @@ def vehicle_edit(request, pk):
 @require_POST
 def vehicle_delete(request, pk):
     school = get_school(request)
-    vehicle = get_object_or_404(Vehicle, pk=pk, school=school) if school else get_object_or_404(Vehicle, pk=pk)
+    if school is None:
+        return JsonResponse({"error": "Not allowed"}, status=403)
+    vehicle = get_object_or_404(Vehicle, pk=pk, school=school)
     reg = vehicle.registration_number
     vehicle.delete()
     messages.success(request, f"Vehicle {reg} deleted.")
@@ -269,7 +273,9 @@ def driver_add(request):
 @require_POST
 def driver_edit(request, pk):
     school = get_school(request)
-    driver = get_object_or_404(Driver, pk=pk, school=school) if school else get_object_or_404(Driver, pk=pk)
+    if school is None:
+        return JsonResponse({"error": "Not allowed"}, status=403)
+    driver = get_object_or_404(Driver, pk=pk, school=school)
     try:
         driver.name = request.POST.get("name", driver.name).strip()
         driver.license_number = request.POST.get("license_number", driver.license_number).strip()
@@ -295,7 +301,9 @@ def driver_edit(request, pk):
 @require_POST
 def driver_delete(request, pk):
     school = get_school(request)
-    driver = get_object_or_404(Driver, pk=pk, school=school) if school else get_object_or_404(Driver, pk=pk)
+    if school is None:
+        return JsonResponse({"error": "Not allowed"}, status=403)
+    driver = get_object_or_404(Driver, pk=pk, school=school)
     name = driver.name
     driver.delete()
     messages.success(request, f"Driver {name} deleted.")
@@ -346,7 +354,7 @@ def route_edit(request, pk):
         vehicle_id = request.POST.get("vehicle_id") or None
         if vehicle_id:
             try:
-                v = Vehicle.objects.get(pk=vehicle_id)
+                v = Vehicle.objects.get(pk=vehicle_id, school=school)
                 v.assigned_route = route
                 v.save(update_fields=["assigned_route"])
             except Vehicle.DoesNotExist:
@@ -582,7 +590,7 @@ def fuel_add(request):
         odo = request.POST.get("odometer_reading")
         if odo:
             try:
-                v = Vehicle.objects.get(pk=request.POST["vehicle_id"])
+                v = Vehicle.objects.get(pk=request.POST["vehicle_id"], school=school)
                 new_odo = Decimal(odo)
                 if new_odo > v.odometer_km:
                     v.odometer_km = new_odo
