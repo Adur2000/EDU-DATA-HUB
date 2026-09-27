@@ -303,6 +303,12 @@
     .ex-stats{grid-template-columns:1fr;}
     .ex-search{width:100%;}
 }
+
+/* Fallback only: if the popup path is blocked and the whole page gets
+   printed, at least drop the app chrome so the table leads the page. */
+@media print{
+    nav, .user-bar, .sys-update-bar{ display:none !important; }
+}
 </style>
 
 <div class="ex-wrap">
@@ -315,7 +321,7 @@
         </div>
         <div class="ex-header-btns">
             <a href="{% url 'add_exam' %}" class="ex-btn add">➕ Add Exam</a>
-            <button type="button" onclick="window.print()" class="ex-btn download">⬇ Download List</button>
+            <button type="button" id="exDownloadBtn" class="ex-btn download">⬇ Download List</button>
         </div>
     </div>
 
@@ -410,17 +416,105 @@
 
 </div>
 
-<!-- SEARCH SCRIPT (scoped to this tab) -->
+<!-- SEARCH + DOWNLOAD SCRIPT (scoped to this tab) -->
 <script>
 (function(){
     var input = document.getElementById("exSearchInput");
     var table = document.getElementById("exTable");
-    if(!input || !table) return;
-    input.addEventListener("keyup", function(){
-        var value = this.value.toLowerCase();
-        table.querySelectorAll("tbody tr").forEach(function(row){
-            row.style.display = row.innerText.toLowerCase().includes(value) ? "" : "none";
+    if(input && table){
+        input.addEventListener("keyup", function(){
+            var value = this.value.toLowerCase();
+            table.querySelectorAll("tbody tr").forEach(function(row){
+                row.style.display = row.innerText.toLowerCase().includes(value) ? "" : "none";
+            });
         });
+    }
+
+    /* Download List → prints ONLY the exam list, not the page chrome.
+       Builds a clean print document from the currently visible rows,
+       drops the on-screen Actions column, and hands it to the browser's
+       Save-as-PDF dialog. Falls back to a plain window.print() if the
+       popup is blocked. */
+    var btn = document.getElementById("exDownloadBtn");
+    if(!btn || !table) return;
+
+    var SCHOOL = "{% if user.is_superuser %}All Schools{% else %}{{ user.school.name|escapejs }}{% endif %}" || "EduData Hub";
+
+    function cellText(el){
+        return (el.innerText || el.textContent || "")
+            .replace(/[\u2705\u26D4]\s*/g, "")   /* strip ✅ / ⛔ status emoji */
+            .replace(/\s+/g, " ")
+            .trim();
+    }
+
+    function esc(s){
+        return String(s)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+    }
+
+    btn.addEventListener("click", function(){
+        var heads = [];
+        table.querySelectorAll("thead th").forEach(function(th, i, all){
+            if(i === all.length - 1) return;            /* Actions — screen-only */
+            heads.push(cellText(th));
+        });
+
+        var rows = [];
+        table.querySelectorAll("tbody tr").forEach(function(tr){
+            if(tr.style.display === "none") return;     /* respect the search filter */
+            if(tr.querySelector(".ex-empty")) return;   /* empty-state row */
+            var tds = tr.querySelectorAll("td");
+            var vals = [];
+            tds.forEach(function(td, i){
+                if(i === tds.length - 1) return;        /* Actions */
+                vals.push(cellText(td));
+            });
+            rows.push(vals);
+        });
+
+        var w = window.open("", "_blank", "width=920,height=680");
+        if(!w){ window.print(); return; }
+
+        var today = new Date().toLocaleDateString(undefined, {
+            year: "numeric", month: "long", day: "numeric"
+        });
+        var title = "Exam List - " + SCHOOL + " - " + today;
+
+        var html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>'
+            + 'body{font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#111827;margin:26px;}'
+            + 'h1{font-size:20px;margin:0 0 4px;}'
+            + '.meta{font-size:11px;color:#6b7280;margin-bottom:16px;}'
+            + 'table{border-collapse:collapse;width:100%;font-size:12px;}'
+            + 'th{background:#4f46e5;color:#fff;text-align:left;padding:8px 10px;font-weight:600;}'
+            + 'td{border:1px solid #e5e7eb;padding:7px 10px;}'
+            + 'tr:nth-child(even) td{background:#f9fafb;}'
+            + '.foot{margin-top:14px;font-size:10px;color:#9ca3af;}'
+            + '@page{margin:14mm;}'
+            + '</style></head><body>'
+            + '<h1>Exam List</h1>'
+            + '<div class="meta">' + esc(SCHOOL) + ' &bull; ' + esc(today) + ' &bull; '
+                + rows.length + ' exam' + (rows.length === 1 ? '' : 's') + '</div>'
+            + '<table><thead><tr>'
+            + heads.map(function(h){ return '<th>' + esc(h) + '</th>'; }).join('')
+            + '</tr></thead><tbody>'
+            + rows.map(function(r){
+                return '<tr>' + r.map(function(v){ return '<td>' + esc(v) + '</td>'; }).join('') + '</tr>';
+            }).join('')
+            + '</tbody></table>'
+            + '<div class="foot">Generated by EduData Hub &bull; Smart examination management system</div>'
+            + '</body></html>';
+
+        w.document.open();
+        w.document.write(html);
+        w.document.close();
+        w.focus();
+
+        var printed = false;
+        function doPrint(){ if(printed) return; printed = true; w.print(); }
+        w.onload = doPrint;
+        setTimeout(doPrint, 400);
     });
 })();
 </script>
