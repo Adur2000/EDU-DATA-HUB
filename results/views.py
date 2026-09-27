@@ -3912,6 +3912,10 @@ def dashboard(request):
     # =========================================================
     # FALLBACK
     # =========================================================
+    if getattr(user, "role", "") in ("ceo", "super_admin"):
+        # Tower-role users (without superuser flag) belong in the Control
+        # Tower; /dashboard/ has no school context for them.
+        return redirect("ceo_dashboard")
     if getattr(user, "role", "") == "student":
         return redirect("student_dashboard")
     if getattr(user, "role", "") == "parent":

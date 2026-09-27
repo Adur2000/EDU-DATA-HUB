@@ -436,11 +436,13 @@
     <div class="left-bar">
         {% with url_name=request.resolver_match.url_name %}
             {% if url_name != "school_admin_dashboard" and url_name != "ceo_dashboard" and url_name != "teacher_dashboard" %}
-                <a href="{% url 'school_admin_dashboard' %}" class="home-btn">
+                {# Role-aware Home: portal_shell supplies home_url per role so a
+                   Control Tower user never lands on a school-admin dashboard. #}
+                <a href="{{ home_url|default:'/dashboard/' }}" class="home-btn">
                     🏠 Home
                 </a>
                 {# ← Back next to Home on every page except the dashboards and login #}
-                {% include "partials/back_button.html" with fallback="/dashboard/" %}
+                {% include "partials/back_button.html" with fallback=home_url|default:"/dashboard/" %}
             {% endif %}
         {% endwith %}
         {% if user.role == "parent" %}

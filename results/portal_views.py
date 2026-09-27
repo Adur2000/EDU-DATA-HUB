@@ -28,7 +28,9 @@ from .portal import (
 # Note: _home_for_role is defined once above — do not duplicate.
 def _home_for_role(user):
     role = getattr(user, "role", "")
-    if user.is_superuser:
+    if user.is_superuser or role in ("ceo", "super_admin"):
+        # Control Tower staff must never land on a school dashboard — that is
+        # a cross-tenant exposure, not just a wrong link.
         return "ceo_dashboard"
     return {
         "teacher": "teacher_dashboard",
