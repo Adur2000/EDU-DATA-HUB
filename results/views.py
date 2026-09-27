@@ -1591,6 +1591,19 @@ def get_school(user):
         return school
 
     return None
+
+def school_terms(school):
+    """Terms selectable for a school: its own terms plus global ones.
+
+    Most schools have no school-specific terms, and legacy data uses
+    global terms (school=NULL). Filtering strictly by school would make
+    the exam form unsaveable for those schools, so fall back to global.
+    """
+    qs = Term.objects.filter(school=school)
+    if qs.exists():
+        return qs
+    return Term.objects.filter(school__isnull=True)
+
 # ---------------- SUBJECT HEADERS ----------------
 SUBJECT_HEADERS = ["ENG", "KIS", "MAT", "INTSCI", "PRETECH", "CRE", "SST"]
 
@@ -1979,8 +1992,8 @@ def add_exam(request):
     if request.method == "POST":
         form = ExamForm(request.POST)
 
-        # Show only this school's terms
-        form.fields["term"].queryset = Term.objects.all()
+        # Show this school's terms (plus global terms when it has none)
+        form.fields["term"].queryset = school_terms(school)
 
         if form.is_valid():
             exam = form.save(commit=False)
@@ -2011,8 +2024,8 @@ def add_exam(request):
     else:
         form = ExamForm()
 
-        # Show only this school's terms
-        form.fields["term"].queryset = Term.objects.all()
+        # Show this school's terms (plus global terms when it has none)
+        form.fields["term"].queryset = school_terms(school)
 
     return render(request, "results/add_exam.html", {
         "form": form
@@ -2032,10 +2045,8 @@ def edit_exam(request, exam_id):
     if request.method == "POST":
         form = ExamForm(request.POST, instance=exam)
 
-        # Show only this school's terms
-        form.fields["term"].queryset = Term.objects.filter(
-            school=school
-        )
+        # Show this school's terms (plus global terms when it has none)
+        form.fields["term"].queryset = school_terms(school)
 
         if form.is_valid():
             updated_exam = form.save(commit=False)
@@ -2060,10 +2071,8 @@ def edit_exam(request, exam_id):
     else:
         form = ExamForm(instance=exam)
 
-        # Show only this school's terms
-        form.fields["term"].queryset = Term.objects.filter(
-            school=school
-        )
+        # Show this school's terms (plus global terms when it has none)
+        form.fields["term"].queryset = school_terms(school)
 
     return render(request, "results/edit_exam.html", {
         "form": form,

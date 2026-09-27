@@ -1,98 +1,528 @@
 {% extends "base.html" %}
 {% block content %}
 
-<div class="container mt-5">
+<style>
+/* ============================================================
+   Edit Exam — modern SaaS form. Scoped .eex-* names so styles
+   never bleed into other pages. Matches the Academic Hub exams
+   tab design language (indigo accent, light professional theme,
+   dark-mode aware via body.dark-mode).
+   ============================================================ */
 
-    <div class="card shadow-lg border-0" style="border-radius:18px;overflow:hidden;">
+.eex-wrap{
+    max-width:1060px;
+    margin:0 auto;
+    padding:14px 6px 34px;
+    color:#111827;
+    font-size:13px;
+    background:transparent;
+}
 
-        <div class="card-header text-white" style="background:linear-gradient(135deg,#667eea,#764ba2);padding:20px 24px;">
-            <h3 class="mb-0">✏ Edit Exam</h3>
-            <small class="opacity-75">Update exam details, max score, or activation status</small>
+/* ---------- Breadcrumb ---------- */
+.eex-crumb{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-size:11.5px;
+    color:#6b7280;
+    margin-bottom:12px;
+    flex-wrap:wrap;
+}
+.eex-crumb a{
+    color:#4f46e5;
+    text-decoration:none;
+    font-weight:600;
+}
+.eex-crumb a:hover{ text-decoration:underline; }
+.eex-crumb .sep{ color:#9ca3af; }
+.eex-crumb .here{ color:#111827; font-weight:600; }
+
+/* ---------- Page header ---------- */
+.eex-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:10px;
+    margin-bottom:14px;
+}
+.eex-header h2{
+    margin:0;
+    font-size:19px;
+    font-weight:700;
+    color:#111827;
+    display:flex;
+    align-items:center;
+    gap:9px;
+}
+.eex-header .eex-icon{
+    width:34px;height:34px;
+    display:inline-flex;align-items:center;justify-content:center;
+    border-radius:9px;
+    background:#eef2ff;
+    font-size:16px;
+    flex:none;
+}
+.eex-header .eex-sub{
+    margin-top:3px;
+    font-size:11.5px;
+    color:#6b7280;
+}
+.eex-status-pill{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:6px 12px;border-radius:999px;
+    font-size:11.5px;font-weight:600;
+    border:1px solid transparent;
+}
+.eex-status-pill.live{ background:#ecfdf5;color:#047857;border-color:#a7f3d0; }
+.eex-status-pill.off{ background:#fef2f2;color:#b91c1c;border-color:#fecaca; }
+
+/* ---------- Layout: form + aside ---------- */
+.eex-grid{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 300px;
+    gap:14px;
+    align-items:start;
+}
+@media (max-width:900px){
+    .eex-grid{ grid-template-columns:1fr; }
+}
+
+/* ---------- Cards ---------- */
+.eex-card{
+    background:#fff;
+    border:1px solid #e5e7eb;
+    border-radius:12px;
+    box-shadow:0 1px 2px rgba(0,0,0,.04);
+    overflow:hidden;
+}
+.eex-card-head{
+    padding:12px 16px;
+    border-bottom:1px solid #eef2f7;
+    display:flex;align-items:center;gap:8px;
+}
+.eex-card-head h3{
+    margin:0;font-size:13.5px;font-weight:700;color:#111827;
+}
+.eex-card-head .eex-hint{
+    margin-left:auto;font-size:11px;color:#9ca3af;
+}
+.eex-card-body{ padding:18px 16px 16px; }
+
+/* ---------- Form fields ---------- */
+.eex-field{ margin-bottom:16px; }
+.eex-field:last-child{ margin-bottom:2px; }
+.eex-label{
+    display:flex;align-items:center;gap:6px;
+    font-size:12px;font-weight:600;color:#374151;
+    margin-bottom:6px;
+}
+.eex-label .req{ color:#dc2626; }
+.eex-input{
+    width:100%;
+    padding:9px 12px;
+    border:1px solid #d1d5db;
+    border-radius:8px;
+    font-size:13px;
+    color:#111827;
+    background:#fff;
+    transition:border-color .15s, box-shadow .15s;
+    box-sizing:border-box;
+}
+.eex-input:focus{
+    outline:none;
+    border-color:#6366f1;
+    box-shadow:0 0 0 3px rgba(99,102,241,.15);
+}
+textarea.eex-input{ resize:vertical; }
+select.eex-input{ cursor:pointer; }
+
+/* Django renders widgets with .form-control — restyle them to match. */
+.eex-wrap .form-control{
+    display:block;
+    width:100%;
+    padding:9px 12px;
+    border:1px solid #d1d5db;
+    border-radius:8px;
+    font-size:13px;
+    color:#111827;
+    background:#fff;
+    transition:border-color .15s, box-shadow .15s;
+    box-sizing:border-box;
+    height:auto;
+}
+.eex-wrap .form-control:focus{
+    outline:none;
+    border-color:#6366f1;
+    box-shadow:0 0 0 3px rgba(99,102,241,.15);
+}
+.eex-wrap .form-check-input{
+    position:absolute;
+    opacity:0;
+    pointer-events:none;
+}
+
+.eex-help{
+    margin-top:5px;
+    font-size:11px;
+    color:#6b7280;
+    line-height:1.45;
+}
+.eex-error{
+    margin-top:5px;
+    font-size:11.5px;
+    color:#b91c1c;
+    font-weight:600;
+}
+.eex-input.eex-invalid{ border-color:#f87171; }
+.eex-input.eex-invalid:focus{ box-shadow:0 0 0 3px rgba(248,113,113,.15); }
+
+.eex-row{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+}
+@media (max-width:640px){
+    .eex-row{ grid-template-columns:1fr; }
+}
+
+/* ---------- Active toggle ---------- */
+.eex-switch{
+    display:flex;align-items:flex-start;gap:12px;
+    padding:12px 14px;
+    border:1px solid #e5e7eb;
+    border-radius:10px;
+    background:#fafafa;
+    cursor:pointer;
+    transition:border-color .15s, background .15s;
+}
+.eex-switch:hover{ border-color:#c7d2fe; background:#f5f7ff; }
+.eex-switch input,
+.eex-wrap .form-check-input{ position:absolute; opacity:0; pointer-events:none; }
+.eex-track{
+    flex:none;
+    width:40px;height:22px;
+    border-radius:999px;
+    background:#d1d5db;
+    position:relative;
+    transition:background .18s;
+    margin-top:1px;
+}
+.eex-track::after{
+    content:"";
+    position:absolute;
+    top:2px;left:2px;
+    width:18px;height:18px;
+    border-radius:50%;
+    background:#fff;
+    box-shadow:0 1px 2px rgba(0,0,0,.2);
+    transition:transform .18s;
+}
+.eex-switch input:checked ~ .eex-track{ background:#10b981; }
+.eex-switch input:checked ~ .eex-track::after{ transform:translateX(18px); }
+.eex-switch input:focus-visible ~ .eex-track{
+    box-shadow:0 0 0 3px rgba(99,102,241,.25);
+}
+.eex-switch-copy strong{
+    display:block;font-size:12.5px;color:#111827;font-weight:700;
+}
+.eex-switch-copy span{
+    display:block;margin-top:2px;font-size:11px;color:#6b7280;line-height:1.45;
+}
+
+/* ---------- Action bar ---------- */
+.eex-actions{
+    display:flex;justify-content:space-between;align-items:center;
+    gap:10px;flex-wrap:wrap;
+    margin-top:18px;
+    padding-top:14px;
+    border-top:1px solid #eef2f7;
+}
+.eex-btn{
+    display:inline-flex;align-items:center;gap:7px;
+    padding:9px 18px;
+    border-radius:8px;
+    font-size:12.5px;font-weight:600;
+    text-decoration:none;
+    border:1px solid transparent;
+    cursor:pointer;
+    transition:background .15s, border-color .15s, color .15s;
+    line-height:1.2;
+}
+.eex-btn.primary{ background:#4f46e5;color:#fff; }
+.eex-btn.primary:hover{ background:#4338ca;color:#fff; }
+.eex-btn.ghost{ background:#fff;color:#374151;border-color:#d1d5db; }
+.eex-btn.ghost:hover{ background:#f3f4f6; }
+
+.eex-unsaved{
+    display:none;
+    align-items:center;gap:6px;
+    font-size:11px;font-weight:600;color:#b45309;
+    background:#fffbeb;
+    border:1px solid #fde68a;
+    border-radius:999px;
+    padding:4px 10px;
+}
+.eex-unsaved.show{ display:inline-flex; }
+
+/* ---------- Aside: summary ---------- */
+.eex-aside{ display:flex;flex-direction:column;gap:14px; }
+.eex-facts{ width:100%;border-collapse:collapse;font-size:12px; }
+.eex-facts td{ padding:8px 0;vertical-align:top; }
+.eex-facts td:first-child{
+    color:#6b7280;font-weight:600;white-space:nowrap;padding-right:12px;
+}
+.eex-facts td:last-child{ color:#111827;font-weight:600;text-align:right; }
+.eex-facts tr + tr td{ border-top:1px solid #f3f4f6; }
+.eex-tip{
+    font-size:11px;color:#6b7280;line-height:1.55;
+    padding:10px 12px;
+    background:#f9fafb;
+    border:1px solid #eef2f7;
+    border-radius:8px;
+}
+.eex-tip b{ color:#374151; }
+
+/* ---------- Non-field errors banner ---------- */
+.eex-banner{
+    display:flex;gap:10px;align-items:flex-start;
+    background:#fef2f2;
+    border:1px solid #fecaca;
+    border-radius:10px;
+    padding:12px 14px;
+    margin-bottom:14px;
+    font-size:12.5px;color:#991b1b;
+}
+.eex-banner ul{ margin:0;padding-left:18px; }
+
+/* ---------- Dark mode ---------- */
+body.dark-mode .eex-card{ background:#1e1e1e;border-color:#333; }
+body.dark-mode .eex-card-head{ border-bottom-color:#333; }
+body.dark-mode .eex-card-head h3,
+body.dark-mode .eex-header h2,
+body.dark-mode .eex-crumb .here,
+body.dark-mode .eex-switch-copy strong,
+body.dark-mode .eex-facts td:last-child{ color:#eaeaea; }
+body.dark-mode .eex-crumb{ color:#9ca3af; }
+body.dark-mode .eex-label,
+body.dark-mode .eex-btn.ghost{ color:#d1d5db; }
+body.dark-mode .eex-input{ background:#262626;border-color:#444;color:#eaeaea; }
+body.dark-mode .eex-input:focus{ border-color:#6366f1; }
+body.dark-mode .eex-wrap .form-control{ background:#262626;border-color:#444;color:#eaeaea; }
+body.dark-mode .eex-help,
+body.dark-mode .eex-switch-copy span,
+body.dark-mode .eex-tip,
+body.dark-mode .eex-facts td:first-child,
+body.dark-mode .eex-card-head .eex-hint{ color:#9ca3af; }
+body.dark-mode .eex-switch{ background:#262626;border-color:#444; }
+body.dark-mode .eex-switch:hover{ border-color:#4f46e5; }
+body.dark-mode .eex-track{ background:#4b5563; }
+body.dark-mode .eex-actions{ border-top-color:#333; }
+body.dark-mode .eex-btn.ghost{ background:#262626;border-color:#444; }
+body.dark-mode .eex-btn.ghost:hover{ background:#333; }
+body.dark-mode .eex-tip{ background:#262626;border-color:#333; }
+body.dark-mode .eex-header .eex-icon{ background:#312e81; }
+body.dark-mode .eex-status-pill.live{ background:#064e3b;color:#6ee7b7;border-color:#065f46; }
+body.dark-mode .eex-status-pill.off{ background:#7f1d1d;color:#fecaca;border-color:#991b1b; }
+body.dark-mode .eex-unsaved{ background:#451a03;color:#fcd34d;border-color:#92400e; }
+body.dark-mode .eex-facts tr + tr td{ border-top-color:#333; }
+</style>
+
+<div class="eex-wrap">
+
+    <!-- Breadcrumb -->
+    <div class="eex-crumb">
+        <a href="{% url 'school_admin_dashboard' %}">Dashboard</a>
+        <span class="sep">›</span>
+        <a href="{% url 'exam_list' %}">Exams</a>
+        <span class="sep">›</span>
+        <span class="here">Edit — {{ exam.name }}</span>
+    </div>
+
+    <!-- Header -->
+    <div class="eex-header">
+        <div>
+            <h2><span class="eex-icon">✏️</span> Edit Exam</h2>
+            <div class="eex-sub">Update exam details, max score, or activation status</div>
+        </div>
+        <span class="eex-status-pill {{ exam.is_active|yesno:'live,off' }}">
+            {{ exam.is_active|yesno:'● Active,● Inactive' }}
+        </span>
+    </div>
+
+    {% if form.non_field_errors %}
+        <div class="eex-banner">
+            <span>⚠️</span>
+            <ul>
+                {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    <div class="eex-grid">
+
+        <!-- ================= FORM CARD ================= -->
+        <div class="eex-card">
+            <div class="eex-card-head">
+                <h3>Exam details</h3>
+                <span class="eex-hint">Changes apply to this exam only</span>
+            </div>
+            <div class="eex-card-body">
+
+                <form method="post" id="eexForm" novalidate>
+                    {% csrf_token %}
+
+                    <!-- Exam Name -->
+                    <div class="eex-field">
+                        <label class="eex-label" for="{{ form.name.id_for_label }}">
+                            📘 Exam Name <span class="req">*</span>
+                        </label>
+                        {{ form.name }}
+                        {% if form.name.errors %}
+                            <div class="eex-error">{{ form.name.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Term + Year -->
+                    <div class="eex-row">
+                        <div class="eex-field">
+                            <label class="eex-label" for="{{ form.term.id_for_label }}">
+                                📆 Term
+                            </label>
+                            {{ form.term }}
+                            {% if form.term.errors %}
+                                <div class="eex-error">{{ form.term.errors }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="eex-field">
+                            <label class="eex-label" for="{{ form.year.id_for_label }}">
+                                📅 Year <span class="req">*</span>
+                            </label>
+                            {{ form.year }}
+                            {% if form.year.errors %}
+                                <div class="eex-error">{{ form.year.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Max Score -->
+                    <div class="eex-field">
+                        <label class="eex-label" for="{{ form.max_score.id_for_label }}">
+                            🏆 Max Score per Subject <span class="req">*</span>
+                        </label>
+                        {{ form.max_score }}
+                        <div class="eex-help">
+                            The highest marks a student can score in any single subject for this exam.
+                        </div>
+                        {% if form.max_score.errors %}
+                            <div class="eex-error">{{ form.max_score.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Active toggle -->
+                    <div class="eex-field">
+                        <label class="eex-switch" for="{{ form.is_active.id_for_label }}">
+                            {{ form.is_active }}
+                            <span class="eex-track"></span>
+                            <span class="eex-switch-copy">
+                                <strong>✅ Active — visible to teachers</strong>
+                                <span>Deactivate to hide this exam from the upload-marks dropdown without deleting it.</span>
+                            </span>
+                        </label>
+                        {% if form.is_active.errors %}
+                            <div class="eex-error">{{ form.is_active.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="eex-actions">
+                        <a href="{% url 'exam_list' %}" class="eex-btn ghost">← Cancel</a>
+                        <span style="display:flex;align-items:center;gap:10px;">
+                            <span class="eex-unsaved" id="eexUnsaved">● Unsaved changes</span>
+                            <button type="submit" class="eex-btn primary">💾 Save Changes</button>
+                        </span>
+                    </div>
+
+                </form>
+
+            </div>
         </div>
 
-        <div class="card-body p-4">
+        <!-- ================= ASIDE ================= -->
+        <div class="eex-aside">
 
-            {% if form.non_field_errors %}
-                <div class="alert alert-danger">
-                    {% for error in form.non_field_errors %}
-                        <div>{{ error }}</div>
-                    {% endfor %}
+            <div class="eex-card">
+                <div class="eex-card-head"><h3>📋 Summary</h3></div>
+                <div class="eex-card-body" style="padding-top:8px;">
+                    <table class="eex-facts">
+                        <tr>
+                            <td>School</td>
+                            <td>{{ exam.school.name }}</td>
+                        </tr>
+                        <tr>
+                            <td>Exam</td>
+                            <td>{{ exam.name }}</td>
+                        </tr>
+                        <tr>
+                            <td>Year</td>
+                            <td>{{ exam.year }}</td>
+                        </tr>
+                        <tr>
+                            <td>Term</td>
+                            <td>{{ exam.term.name|default:"—" }}</td>
+                        </tr>
+                        <tr>
+                            <td>Max score</td>
+                            <td>{{ exam.max_score }}</td>
+                        </tr>
+                        <tr>
+                            <td>Status</td>
+                            <td>{{ exam.is_active|yesno:'Active,Inactive' }}</td>
+                        </tr>
+                    </table>
                 </div>
-            {% endif %}
+            </div>
 
-            <form method="post">
-                {% csrf_token %}
-
-                <!-- Exam Name -->
-                <div class="mb-3">
-                    <label class="form-label fw-bold">📘 Exam Name</label>
-                    {{ form.name }}
-                    {% if form.name.errors %}
-                        <div class="text-danger small mt-1">{{ form.name.errors }}</div>
-                    {% endif %}
-                </div>
-
-                <!-- Term -->
-                <div class="mb-3">
-                    <label class="form-label fw-bold">📆 Term</label>
-                    {{ form.term }}
-                    {% if form.term.errors %}
-                        <div class="text-danger small mt-1">{{ form.term.errors }}</div>
-                    {% endif %}
-                </div>
-
-                <!-- Year -->
-                <div class="mb-3">
-                    <label class="form-label fw-bold">📅 Year</label>
-                    {{ form.year }}
-                    {% if form.year.errors %}
-                        <div class="text-danger small mt-1">{{ form.year.errors }}</div>
-                    {% endif %}
-                </div>
-
-                <!-- Max Score -->
-                <div class="mb-3">
-                    <label class="form-label fw-bold">🏆 Max Score per Subject</label>
-                    {{ form.max_score }}
-                    <div class="form-text">
-                        The highest marks a student can score in any single subject for this exam.
+            <div class="eex-card">
+                <div class="eex-card-head"><h3>💡 Good to know</h3></div>
+                <div class="eex-card-body">
+                    <div class="eex-tip">
+                        <b>Deactivating is safe.</b> Inactive exams stay in the system with all
+                        their results — teachers just can't upload new marks into them.
+                        <br><br>
+                        <b>Max score</b> drives grade boundaries, so change it before marks
+                        are uploaded to keep reports consistent.
                     </div>
-                    {% if form.max_score.errors %}
-                        <div class="text-danger small mt-1">{{ form.max_score.errors }}</div>
-                    {% endif %}
                 </div>
-
-                <!-- Is Active -->
-                <div class="mb-4">
-                    <div class="form-check form-switch" style="padding-left:2.5rem;">
-                        {{ form.is_active }}
-                        <label class="form-check-label fw-bold ms-1" for="{{ form.is_active.id_for_label }}">
-                            ✅ Active — appears in the upload marks dropdown
-                        </label>
-                    </div>
-                    <div class="form-text ms-4">
-                        Deactivate to hide this exam from teachers without deleting it.
-                    </div>
-                    {% if form.is_active.errors %}
-                        <div class="text-danger small mt-1">{{ form.is_active.errors }}</div>
-                    {% endif %}
-                </div>
-
-                <div class="d-flex justify-content-between">
-                    <a href="{% url 'exam_list' %}" class="btn btn-secondary">
-                        ← Cancel
-                    </a>
-                    <button type="submit" class="btn btn-primary px-4">
-                        💾 Save Changes
-                    </button>
-                </div>
-
-            </form>
+            </div>
 
         </div>
 
     </div>
 
 </div>
+
+<script>
+(function () {
+    var form = document.getElementById('eexForm');
+    var badge = document.getElementById('eexUnsaved');
+    if (!form || !badge) return;
+
+    var initial = Array.prototype.map.call(form.elements, function (el) {
+        return el.type === 'checkbox' ? el.checked : el.value;
+    });
+
+    function changed() {
+        var dirty = Array.prototype.some.call(form.elements, function (el, i) {
+            return (el.type === 'checkbox' ? el.checked : el.value) !== initial[i];
+        });
+        badge.classList.toggle('show', dirty);
+    }
+
+    form.addEventListener('input', changed);
+    form.addEventListener('change', changed);
+    form.addEventListener('submit', function () { badge.classList.remove('show'); });
+})();
+</script>
 
 {% endblock %}
