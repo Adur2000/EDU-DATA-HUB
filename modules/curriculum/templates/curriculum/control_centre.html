@@ -1,4 +1,4 @@
-{% load static %}
+{% load static %}{% load custom_tags %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -205,6 +205,51 @@
         </tr>
       {% empty %}<tr><td colspan="6"><div class="empty">Nothing in this queue — every section is handled.</div></td></tr>{% endfor %}
     </table></div>
+  </section>
+
+{% elif tab == "push" %}
+  <section class="card">
+    <h2>Push to Schools</h2>
+    <p class="sub">Pick a school and the published curriculum version and/or calendar it should use. The school's admins see it immediately in their Curriculum builder; schemes already written keep their old version.</p>
+    {% if not published_versions and not published_calendars %}
+      <div class="empty">Nothing to push yet — publish a curriculum version and/or calendar first (Library / Academic Calendars tabs).</div>
+    {% else %}
+    <div class="upload">
+      <form method="post" action="{% url 'module_curriculum:adopt_content' %}">{% csrf_token %}
+        <div class="full"><label>School *</label>
+          <select name="school" required>
+            <option value="">— Select school —</option>
+            {% for school in push_schools %}
+              <option value="{{ school.pk }}">{{ school.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="full"><label>Curriculum version</label>
+          <select name="curriculum_version">
+            <option value="">— Keep current —</option>
+            {% for version in published_versions %}<option value="{{ version.pk }}">{{ version.curriculum.name }} · {{ version.label }} {{ version.year }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="full"><label>Academic calendar</label>
+          <select name="calendar">
+            <option value="">— Keep current —</option>
+            {% for calendar in published_calendars %}<option value="{{ calendar.pk }}">{{ calendar.title }} v{{ calendar.version }} ({{ calendar.start_date }} – {{ calendar.end_date }})</option>{% endfor %}
+          </select>
+        </div>
+        <div class="full"><button class="mini primary">Push to school</button></div>
+      </form>
+    </div>
+    <div class="tablewrap"><table>
+      <tr><th>School</th><th>Current curriculum</th><th>Current calendar</th></tr>
+      {% for school in push_schools %}
+        <tr>
+          <td><b>{{ school.name }}</b></td>
+          <td>{% with a=existing_curriculum_adoptions|get_item:school.pk %}{% if a %}{{ a.curriculum_version }}{% else %}<span class="sub">—</span>{% endif %}{% endwith %}</td>
+          <td>{% with a=existing_calendar_adoptions|get_item:school.pk %}{% if a %}{{ a.calendar.title }} v{{ a.calendar.version }}{% else %}<span class="sub">—</span>{% endif %}{% endwith %}</td>
+        </tr>
+      {% endfor %}
+    </table></div>
+    {% endif %}
   </section>
 
 {% elif tab == "adoption" %}

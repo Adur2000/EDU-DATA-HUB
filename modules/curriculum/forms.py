@@ -111,6 +111,15 @@ class ResourceForm(forms.ModelForm):
 
 
 class AcademicCalendarForm(forms.ModelForm):
+    status = forms.ChoiceField(
+        choices=[
+            ("draft", "Draft"), ("published", "Published"), ("archived", "Archived"),
+        ],
+        initial="draft",
+        required=False,
+        help_text="Draft calendars stay internal; publish from the Control Centre when ready.",
+    )
+
     class Meta:
         model = AcademicCalendar
         fields = [
@@ -122,6 +131,9 @@ class AcademicCalendarForm(forms.ModelForm):
             "end_date": forms.DateInput(attrs={"type": "date"}),
             "source_document": forms.ClearableFileInput(attrs={"accept": ".pdf"}),
         }
+
+    def clean_status(self):
+        return self.cleaned_data.get("status") or "draft"
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -137,12 +149,14 @@ class AcademicCalendarForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         school = cleaned.get("school")
+        school_id = getattr(school, "id", None)
         year = cleaned.get("academic_year")
         term = cleaned.get("term")
-        if year and year.school_id != getattr(school, "id", None):
-            self.add_error("academic_year", "Academic year must belong to the selected school.")
-        if term and term.school_id != getattr(school, "id", None):
-            self.add_error("term", "Term must belong to the selected school.")
+        # Global (school=NULL) years/terms are valid for any school.
+        if year and year.school_id not in {None, school_id}:
+            self.add_error("academic_year", "Academic year must belong to the selected school or be a global (platform-wide) record.")
+        if term and term.school_id not in {None, school_id}:
+            self.add_error("term", "Term must belong to the selected school or be a global (platform-wide) record.")
         return cleaned
 
 
@@ -171,10 +185,16 @@ class SchemeForm(forms.ModelForm):
         cleaned = super().clean()
         school = cleaned.get("school")
         school_id = getattr(school, "id", None)
+        # Academic years and terms are frequently platform-global
+        # (school=NULL) — most schools never create their own. Reject only
+        # rows that belong to a DIFFERENT school, and accept global ones.
         for field in ("academic_year", "term", "subject"):
             value = cleaned.get(field)
-            if value and value.school_id != school_id:
-                self.add_error(field, f"{field.replace('_', ' ').title()} must belong to the selected school.")
+            if value and value.school_id not in {None, school_id}:
+                self.add_error(
+                    field,
+                    f"{field.replace('_', ' ').title()} must belong to the selected school or be a global (platform-wide) record.",
+                )
         calendar = cleaned.get("calendar")
         if calendar and calendar.school_id not in {None, school_id}:
             self.add_error("calendar", "Calendar must be global or belong to the selected school.")

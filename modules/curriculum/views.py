@@ -104,13 +104,23 @@ def upload_document(request):
     document = form.save(user=request.user)
     try:
         parse_curriculum_document(document)
+        pending = document.sections.filter(review_status="pending").count()
         messages.success(
             request,
             f"{document.title} processed: {document.page_count} pages and "
-            f"{document.sections.count()} searchable sections.",
+            f"{document.sections.count()} sections extracted.",
         )
+        if pending:
+            messages.warning(
+                request,
+                f"{pending} sections await human approval — AI extraction is never "
+                "authoritative until approved. Open the AI Review Queue to approve them; "
+                "schemes and plans can only be generated from APPROVED sections.",
+            )
     except Exception as exc:
         messages.error(request, f"Document uploaded but parsing failed: {exc}")
+    if request.user.is_superuser or request.user.role in CONTROL_ROLES:
+        return redirect("module_curriculum:control_centre_tab", tab="documents")
     return redirect("module_curriculum:dashboard")
 
 
@@ -318,6 +328,7 @@ def _centre_tabs(active):
         {"key": "resources", "label": "Textbooks & Resources", "active": active == "resources"},
         {"key": "calendars", "label": "Academic Calendars", "active": active == "calendars"},
         {"key": "review", "label": "AI Review Queue", "active": active == "review"},
+        {"key": "push", "label": "Push to Schools", "active": active == "push"},
         {"key": "adoption", "label": "Usage & Adoption", "active": active == "adoption"},
     ]
 
@@ -385,6 +396,24 @@ def control_centre(request, tab="library"):
             "school", "calendar"
         ).order_by("-adopted_at")[:100]
         context["school_total"] = School.objects.count()
+    elif tab == "push":
+        # Control Tower push: pick schools + published content and adopt on
+        # their behalf. Shows exactly what will be pushed BEFORE it is saved.
+        context["published_versions"] = CurriculumVersion.objects.filter(
+            status="published"
+        ).select_related("curriculum")
+        context["published_calendars"] = AcademicCalendar.objects.filter(
+            status="published"
+        ).select_related("academic_year", "term")
+        context["push_schools"] = School.objects.order_by("name")
+        context["existing_curriculum_adoptions"] = {
+            a.school_id: a for a in CurriculumAdoption.objects.select_related(
+                "curriculum_version__curriculum"
+            )
+        }
+        context["existing_calendar_adoptions"] = {
+            a.school_id: a for a in CalendarAdoption.objects.select_related("calendar")
+        }
     return render(request, "curriculum/control_centre.html", context)
 
 

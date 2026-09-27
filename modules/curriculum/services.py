@@ -54,7 +54,10 @@ def parse_curriculum_document(document):
         for page_number, page in enumerate(reader.pages, start=1):
             text = (page.extract_text() or "").strip()
             pages.append(text)
-            blocks = [block.strip() for block in re.split(r"\n\s*\n|(?=\n[A-Z][A-Z \-/]{4,}\n)", text) if block.strip()]
+            # Heading lines like "STRAND 1.0 NUMBERS" include digits and
+            # dots — the class must allow them or whole PDFs collapse into
+            # a single unreviewable block.
+            blocks = [block.strip() for block in re.split(r"\n\s*\n|(?=\n[A-Z0-9][A-Z0-9 \-/.]{3,}\n)", text) if block.strip()]
             for block in blocks:
                 lines = [line.strip() for line in block.splitlines() if line.strip()]
                 if not lines:
