@@ -592,8 +592,17 @@ def _perm_record_for(user):
     if t is not None and getattr(t, "teacherpermission", None) is not None:
         return t.teacherpermission
     if user.email:
-        t2 = (Teacher.objects.filter(email__iexact=user.email)
-              .select_related("teacherpermission").first())
+        # Prefer a roster row in the user's own school: demo data often
+        # duplicates the same person across schools, and a cross-school
+        # email match silently shadowed the real permission row.
+        t2 = None
+        if user.school_id:
+            t2 = (Teacher.objects.filter(email__iexact=user.email,
+                                         school_id=user.school_id)
+                  .select_related("teacherpermission").first())
+        if t2 is None:
+            t2 = (Teacher.objects.filter(email__iexact=user.email)
+                  .select_related("teacherpermission").first())
         if t2 is not None and getattr(t2, "teacherpermission", None) is not None:
             return t2.teacherpermission
     try:
@@ -603,8 +612,14 @@ def _perm_record_for(user):
     if rec is not None and getattr(rec, "staffpermission", None) is not None:
         return rec.staffpermission
     if user.email:
-        rec2 = (StaffRecord.objects.filter(email__iexact=user.email)
-                .select_related("staffpermission").first())
+        rec2 = None
+        if user.school_id:
+            rec2 = (StaffRecord.objects.filter(email__iexact=user.email,
+                                               school_id=user.school_id)
+                    .select_related("staffpermission").first())
+        if rec2 is None:
+            rec2 = (StaffRecord.objects.filter(email__iexact=user.email)
+                    .select_related("staffpermission").first())
         if rec2 is not None and getattr(rec2, "staffpermission", None) is not None:
             return rec2.staffpermission
     return None
@@ -12689,6 +12704,16 @@ def approve_leave(request, pk):
     lr.status      = "approved"
     lr.approved_by = request.user
     lr.save()
+    from .models import Notification as _Notif
+    _Notif.objects.create(
+        school=school,
+        actor=request.user,
+        message=(
+            f"✅ Your {lr.get_leave_type_display()} request "
+            f"({lr.start_date:%d %b} – {lr.end_date:%d %b}) was APPROVED by "
+            f"{request.user.get_full_name() or request.user.username}."
+        ),
+    )
     messages.success(request, f"Leave for {lr.user.get_full_name()} approved.")
     return redirect("hr_dashboard")
 
@@ -12707,6 +12732,16 @@ def reject_leave(request, pk):
     lr.approved_by      = request.user
     lr.rejection_reason = reason
     lr.save()
+    from .models import Notification as _Notif
+    _Notif.objects.create(
+        school=school,
+        actor=request.user,
+        message=(
+            f"❌ Your {lr.get_leave_type_display()} request "
+            f"({lr.start_date:%d %b} – {lr.end_date:%d %b}) was rejected. "
+            f"Reason: {reason}"
+        ),
+    )
     messages.warning(request, f"Leave for {lr.user.get_full_name()} rejected.")
     return redirect("hr_dashboard")
 
