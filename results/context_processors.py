@@ -104,7 +104,13 @@ def permission_context(request):
 
     # The CEO's School Governance module matrix gates report generation too:
     # only reports whose module is enabled for this user (school) appear.
-    reports_menu = [r for r in REPORTS if sp.get(r.get("module"))]
+    # Every report stays visible in the Reports dropdown; ungranted ones are
+    # flagged so the UI shows a lock and sends clicks to the Access-Denied
+    # page instead of exporting data.
+    reports_menu = [
+        dict(r, granted=bool(sp.get(r.get("module"))))
+        for r in REPORTS
+    ]
 
     # The legacy can_* finance flags are only used by defaulters.html.
     # Compute them lazily so the other ~every page doesn't pay for a dozen
