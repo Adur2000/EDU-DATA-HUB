@@ -270,35 +270,52 @@ def _rank_map(school, exam=None):
 
 def _latest_exam_rank_map(school, students):
     """student_id -> {"rank", "of", "exam"} for the latest exam each student's
-    class actually sat (same definition the parent portal uses).
+    class actually sat, ranked exactly like report-card generation:
 
-    One query for the latest exam per class + one per-exam ranking query for
-    the classes on this page — no per-student N+1."""
+    * cohort = every student in the same class (same school)
+    * score  = sum(marks) / (n * exam.max_score) * 100 per student
+    * competition ranking — ties share the same position
+
+    One query for the latest exam per class + one ranking query per class —
+    no per-student N+1."""
     from .models import Result
+    from django.db.models import Sum, Count
     if not students:
         return {}
     class_ids = {s.student_class_id for s in students if s.student_class_id}
     out = {}
     for cls_id in class_ids:
         latest_exam_id = (
-            Result.objects.filter(student__student_class_id=cls_id)
+            Result.objects.filter(student__student_class_id=cls_id,
+                                  student__school=school)
             .order_by("-exam__year", "-exam_id")
             .values_list("exam_id", flat=True).first()
         )
         if not latest_exam_id:
             continue
-        exam_name = (Exam.objects.filter(pk=latest_exam_id)
-                     .values_list("name", flat=True).first() or "")
-        per_student = (Result.objects.filter(exam_id=latest_exam_id,
-                                             student__student_class_id=cls_id)
-                       .values("student_id").annotate(a=Avg("marks")))
-        ranked = sorted(per_student,
-                        key=lambda r: (r["a"] if r["a"] is not None else 0),
-                        reverse=True)
-        cohort = len(ranked)
-        for idx, row in enumerate(ranked, start=1):
-            out[row["student_id"]] = {"rank": idx, "of": cohort,
-                                      "exam": exam_name}
+        exam_row = Exam.objects.filter(pk=latest_exam_id).values_list(
+            "name", "max_score").first()
+        if not exam_row:
+            continue
+        exam_name, max_score = exam_row[0], exam_row[1] or 100
+        rows = (Result.objects.filter(exam_id=latest_exam_id,
+                                      student__student_class_id=cls_id,
+                                      student__school=school)
+                .values("student_id")
+                .annotate(total=Sum("marks"), n=Count("id")))
+        scored = []
+        for row in rows:
+            n = row["n"] or 0
+            pct = round((row["total"] or 0) / (n * max_score) * 100, 4) if n else 0
+            scored.append((row["student_id"], pct))
+        scored.sort(key=lambda t: t[1], reverse=True)
+        ranks, prev, rank = {}, None, 0
+        for i, (sid, pct) in enumerate(scored, start=1):
+            if pct != prev:
+                rank, prev = i, pct
+            ranks[sid] = rank
+        for sid, r in ranks.items():
+            out[sid] = {"rank": r, "of": len(scored), "exam": exam_name}
     return out
 
 
@@ -1089,8 +1106,10 @@ def student_list(request):
     ranks = _rank_map(request.user.school)
     exam_ranks = _latest_exam_rank_map(request.user.school, page_students)
 
-    # Row-action payloads for the in-page edit/delete modals.
+    # Row-action payloads for the in-page edit/delete/view modals.
     for _s in page_students:
+        _fb = fee_balances.get(_s.id) or {}
+        _xr = exam_ranks.get(_s.id) or {}
         _s.edit_json = json.dumps({
             "id": _s.id, "name": _s.name, "student_id": _s.student_id,
             "gender": _s.gender, "student_class_id": _s.student_class_id,
@@ -1103,6 +1122,25 @@ def student_list(request):
         _s.delete_json = json.dumps({
             "id": _s.id, "name": _s.name, "student_id": _s.student_id,
             "class_name": str(_s.student_class) if _s.student_class else "",
+        })
+        _s.view_json = json.dumps({
+            "id": _s.id, "name": _s.name, "student_id": _s.student_id,
+            "gender": _s.gender,
+            "class_name": str(_s.student_class) if _s.student_class else "—",
+            "stream_name": (str(_s.student_class.stream)
+                            if _s.student_class and _s.student_class.stream else "—"),
+            "type_label": _s.student_type_label,
+            "dob_display": _s.date_of_birth.strftime("%b %d, %Y") if _s.date_of_birth else "—",
+            "parent_name": _s.parent_name or "—",
+            "parent_phone": _s.parent_phone or "—",
+            "prefect": bool(_s.prefect_of_class),
+            "photo_url": _s.photo.url if _s.photo else "",
+            "fee_status": _fb.get("status"),
+            "fee_balance": _fb.get("balance_display", "—"),
+            "in_credit": bool(_fb.get("in_credit")),
+            "rank": _xr.get("rank"), "of": _xr.get("of"),
+            "exam": _xr.get("exam"),
+            "detail_url": reverse("student_detail", args=[_s.id]),
         })
 
     outstanding_total = sum(
@@ -8052,8 +8090,11 @@ def download_weekly_overview(request):
 
     return response
 
+@login_required
 def student_detail(request, pk):
-    student = get_object_or_404(Student, id=pk)
+    school = get_school(request.user)
+    student = (get_object_or_404(Student, id=pk, school=school)
+               if school else get_object_or_404(Student, id=pk))
 
     return render(request, "results/student_detail.html", {
         "student": student
