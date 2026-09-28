@@ -6,93 +6,164 @@
     <style>
         @page {
             size: A4 landscape;
-            margin: 1.4cm;
+            margin: 1.2cm 1.2cm 1.6cm 1.2cm;
+            {% if school_name %}footer-center: "{{ school_name|safe }} · EduData Hub"{% endif %}
         }
         body {
             font-family: Helvetica, Arial, sans-serif;
-            color: #1e293b;
+            color: #0f172a;
             font-size: 10px;
+            line-height: 1.35;
         }
-        .school-banner {
-            text-align: center;
-            margin-bottom: 12px;
-            padding-bottom: 8px;
-            border-bottom: 3px solid #163a5f;
+
+        /* ── Report header: accent bar + identity block ────────────── */
+        .masthead {
+            border-left: 5px solid #2563eb;
+            padding: 2px 0 2px 12px;
+            margin-bottom: 14px;
         }
-        .school-banner img.school-logo {
-            height: 44px;
-            margin-bottom: 2px;
+        .brand-row {
+            width: 100%;
         }
-        .school-banner .school-name {
-            font-size: 18px;
+        .school-logo {
+            height: 40px;
+            vertical-align: middle;
+        }
+        .school-name {
+            font-size: 17px;
             font-weight: bold;
-            color: #163a5f;
+            color: #0f172a;
             margin: 0;
+            letter-spacing: 0.2px;
         }
-        .school-banner .report-title {
-            font-size: 13px;
-            color: #334155;
-            margin: 2px 0 0;
-        }
-        .school-banner .meta {
-            color: #64748b;
-            font-size: 9px;
-            margin-top: 2px;
-        }
-        .watermark {
-            position: absolute;
-            left: 200px;
-            top: 235px;
-            font-size: 42px;
+        .report-title {
+            font-size: 11.5px;
             font-weight: bold;
-            color: #dfe7f0;
+            color: #2563eb;
             text-transform: uppercase;
-            letter-spacing: 4px;
+            letter-spacing: 1.2px;
+            margin: 3px 0 0;
         }
-        table {
+        .meta {
+            color: #64748b;
+            font-size: 8.5px;
+            margin-top: 3px;
+        }
+
+        /* ── Summary chips strip ───────────────────────────────────── */
+        .chips {
+            width: 100%;
+            margin-bottom: 12px;
+        }
+        .chip-cell {
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            padding: 6px 10px;
+            width: 25%;
+        }
+        .chip-cell.accent { background: #eff6ff; border-color: #bfdbfe; }
+        .chip-label {
+            font-size: 7.5px;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            font-weight: bold;
+        }
+        .chip-value {
+            font-size: 13px;
+            font-weight: bold;
+            color: #0f172a;
+        }
+
+        /* ── Data table ────────────────────────────────────────────── */
+        table.data {
             width: 100%;
             border-collapse: collapse;
         }
-        th {
-            background: #163a5f;
+        table.data th {
+            background: #16324f;
             color: #ffffff;
-            padding: 5px 6px;
+            padding: 6px 7px;
             text-align: left;
-            font-size: 8.5px;
+            font-size: 8px;
             text-transform: uppercase;
-            letter-spacing: 0.2px;
+            letter-spacing: 0.5px;
+            border: none;
         }
-        td {
-            border: 1px solid #e2e8f0;
-            padding: 4px 6px;
+        table.data td {
+            border-bottom: 1px solid #e2e8f0;
+            padding: 4px 7px;
             font-size: 8.5px;
+            color: #1e293b;
         }
-        tr:nth-child(even) td {
+        table.data tr:nth-child(even) td {
             background: #f8fafc;
         }
         .empty {
             text-align: center;
             color: #94a3b8;
-            padding: 24px;
+            padding: 30px;
             font-size: 12px;
         }
-        .report-footer {
-            margin-top: 16px;
-            color: #94a3b8;
-            font-size: 9px;
-            text-align: right;
+
+        .watermark {
+            position: absolute;
+            left: 190px;
+            top: 250px;
+            font-size: 40px;
+            font-weight: bold;
+            color: #eef2f7;
+            text-transform: uppercase;
+            letter-spacing: 4px;
         }
+
+        .report-footer {
+            margin-top: 18px;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 6px;
+            color: #94a3b8;
+            font-size: 8px;
+        }
+        .footer-left { text-align: left; }
+        .footer-right { text-align: right; }
     </style>
 </head>
 <body>
-    <div class="school-banner">
-        {% if school_logo_url %}<img class="school-logo" src="{{ school_logo_url }}" alt="{{ school_name }}">{% endif %}
-        <p class="school-name">{{ school_name }}</p>
-        <p class="report-title">{{ title }}{% if subtitle %} — {{ subtitle }}{% endif %}</p>
-        <div class="meta">Generated on {{ today|date:"F j, Y" }}</div>
+    <div class="masthead">
+        <table class="brand-row" cellpadding="0" cellspacing="0">
+            <tr>
+                <td width="52">{% if school_logo_url %}<img class="school-logo" src="{{ school_logo_url }}" alt="">{% endif %}</td>
+                <td>
+                    <p class="school-name">{{ school_name }}</p>
+                    <p class="report-title">{{ title }}{% if subtitle %} · {{ subtitle }}{% endif %}</p>
+                </td>
+            </tr>
+        </table>
+        <div class="meta">Generated on {{ today|date:"F j, Y" }} · EduData Hub Quick Report Export</div>
     </div>
 
-    <table>
+    <table class="chips" cellpadding="0" cellspacing="0">
+        <tr>
+            <td class="chip-cell accent">
+                <div class="chip-label">Records</div>
+                <div class="chip-value">{{ rows|length }}</div>
+            </td>
+            <td class="chip-cell">
+                <div class="chip-label">Report</div>
+                <div class="chip-value">{{ title|truncatechars:22 }}</div>
+            </td>
+            <td class="chip-cell">
+                <div class="chip-label">Prepared</div>
+                <div class="chip-value">{{ today|date:"d M Y" }}</div>
+            </td>
+            <td class="chip-cell">
+                <div class="chip-label">Source</div>
+                <div class="chip-value">EduData Hub</div>
+            </td>
+        </tr>
+    </table>
+
+    <table class="data">
         <thead>
             <tr>
                 {% for h in headers %}
@@ -104,7 +175,7 @@
             {% for row in rows %}
             <tr>
                 {% for cell in row %}
-                <td>{{ cell }}</td>
+                <td>{% if forloop.first %}<b>{{ cell }}</b>{% else %}{{ cell }}{% endif %}</td>
                 {% endfor %}
             </tr>
             {% empty %}
@@ -117,6 +188,11 @@
     <div class="watermark">{{ watermark }}</div>
     {% endif %}
 
-    <div class="report-footer">{{ school_name|default:"Student Result Management System" }} · EduData Hub · Quick Report Export</div>
+    <table class="report-footer" cellpadding="0" cellspacing="0">
+        <tr>
+            <td class="footer-left">{{ school_name|default:"Student Result Management System" }} — confidential, for internal school use</td>
+            <td class="footer-right">Generated by EduData Hub · {{ today|date:"d M Y" }}</td>
+        </tr>
+    </table>
 </body>
 </html>

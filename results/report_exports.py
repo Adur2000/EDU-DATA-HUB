@@ -43,6 +43,12 @@ REPORTS = [
     {"key": "library_overdue", "label": "Library Overdue", "icon": "⏰", "module": "library"},
     {"key": "sports_participation", "label": "Sports Participation", "icon": "🏆", "module": "sports"},
     {"key": "students", "label": "Student Directory", "icon": "🎓", "module": "students"},
+    {"key": "discipline", "label": "Discipline & Merits", "icon": "⚖️", "module": "discipline"},
+    {"key": "transport", "label": "Transport Roster", "icon": "🚌", "module": "transport"},
+    {"key": "health_visits", "label": "Clinic Visits", "icon": "🏥", "module": "health"},
+    {"key": "boarding", "label": "Boarding Allocation", "icon": "🛏️", "module": "accommodation"},
+    {"key": "staff_directory", "label": "Staff Directory", "icon": "🗂️", "module": "staff"},
+    {"key": "payroll", "label": "Payroll Register", "icon": "🧾", "module": "hr"},
 ]
 
 REPORT_KEYS = {r["key"] for r in REPORTS}
@@ -247,6 +253,170 @@ def _collect_students(school):
     return "Student Directory Report", headers, rows
 
 
+def _collect_discipline(school):
+    """Merit / demerit ledger across the school's behavior records."""
+    from modules.discipline.models import BehaviorRecord
+
+    qs = BehaviorRecord.objects.select_related("student", "category")
+    if school is not None:
+        qs = qs.filter(school=school)
+    qs = qs.order_by("-timestamp")[:2000]
+    headers = ["Date", "Student ID", "Student Name", "Category", "Type",
+               "Points", "Description", "Status"]
+    rows = []
+    for rec in qs:
+        rows.append([
+            rec.timestamp.strftime("%Y-%m-%d %H:%M") if rec.timestamp else "-",
+            rec.student.student_id if rec.student else "-",
+            rec.student.name if rec.student else "-",
+            rec.category.name if rec.category else "-",
+            rec.category.get_type_display() if rec.category else "-",
+            rec.points,
+            (rec.description or "-")[:120],
+            rec.status,
+        ])
+    return "Discipline & Merits Report", headers, rows
+
+
+def _collect_transport(school):
+    """Active bus assignments: who rides which route/vehicle and where."""
+    from modules.transport.models import StudentBusAssignment
+
+    qs = StudentBusAssignment.objects.select_related(
+        "student", "route", "vehicle", "stop"
+    )
+    if school is not None:
+        qs = qs.filter(school=school)
+    qs = qs.order_by("route__route_name", "student__name")[:2000]
+    headers = ["Student ID", "Student Name", "Route", "Vehicle",
+               "Seat", "Stop", "Class"]
+    rows = []
+    for a in qs:
+        rows.append([
+            a.student.student_id if a.student else "-",
+            a.student.name if a.student else "-",
+            a.route.route_name if a.route else "-",
+            a.vehicle.registration_number if a.vehicle else "-",
+            a.seat_number or "-",
+            a.stop.stop_name if a.stop else "-",
+            a.student.student_class.name if a.student and a.student.student_class else "-",
+        ])
+    return "Transport Roster Report", headers, rows
+
+
+def _collect_health_visits(school):
+    """Clinic visit log with vitals, diagnosis and follow-ups."""
+    from modules.health.models import ClinicVisit
+
+    qs = ClinicVisit.objects.select_related("student")
+    if school is not None:
+        qs = qs.filter(school=school)
+    qs = qs.order_by("-visit_datetime")[:2000]
+    headers = ["Date", "Student ID", "Student Name", "Urgency", "Symptoms",
+               "Temp (°C)", "Diagnosis", "Treatment", "Follow-up"]
+    rows = []
+    for v in qs:
+        rows.append([
+            v.visit_datetime.strftime("%Y-%m-%d %H:%M") if v.visit_datetime else "-",
+            v.student.student_id if v.student else "-",
+            v.student.name if v.student else "-",
+            v.get_urgency_display(),
+            (v.symptoms or "-")[:100],
+            str(v.temperature_celsius) if v.temperature_celsius is not None else "-",
+            (v.diagnosis or "-")[:100],
+            (v.treatment_given or "-")[:100],
+            v.follow_up_date.isoformat() if v.follow_up_date else "-",
+        ])
+    return "Clinic Visits Report", headers, rows
+
+
+def _collect_boarding(school):
+    """Live boarding occupancy: student -> dorm/room/bed."""
+    from modules.accommodation.models import BedAllocation
+
+    qs = BedAllocation.objects.filter(is_active=True).select_related(
+        "student", "bed__room__dormitory"
+    )
+    if school is not None:
+        qs = qs.filter(school=school)
+    qs = qs.order_by("bed__room__dormitory__name", "bed__room__room_number",
+                     "bed__bed_number")[:2000]
+    headers = ["Student ID", "Student Name", "Dormitory", "Room", "Bed",
+               "Class", "Allocated"]
+    rows = []
+    for alloc in qs:
+        rows.append([
+            alloc.student.student_id if alloc.student else "-",
+            alloc.student.name if alloc.student else "-",
+            alloc.bed.room.dormitory.name if alloc.bed and alloc.bed.room else "-",
+            alloc.bed.room.room_number if alloc.bed and alloc.bed.room else "-",
+            alloc.bed.bed_number if alloc.bed else "-",
+            alloc.student.student_class.name if alloc.student and alloc.student.student_class else "-",
+            alloc.allocated_date.strftime("%Y-%m-%d") if alloc.allocated_date else "-",
+        ])
+    return "Boarding Allocation Report", headers, rows
+
+
+def _collect_staff_directory(school):
+    """Full staff registry with role, contacts, IDs and payroll number."""
+    from .models import StaffRecord
+
+    qs = StaffRecord.objects.select_related("teacher")
+    if school is not None:
+        qs = qs.filter(school=school)
+    qs = qs.order_by("name")[:2000]
+    headers = ["Name", "Role", "TSC No.", "Payroll No.", "Email", "Phone",
+               "National ID", "Added"]
+    rows = []
+    for s in qs:
+        rows.append([
+            s.name,
+            s.get_role_display(),
+            s.teacher.tsc_number if s.teacher and s.teacher.tsc_number else "-",
+            s.payroll_number or "-",
+            s.email or "-",
+            s.phone or "-",
+            s.national_id or "-",
+            s.created_at.strftime("%Y-%m-%d") if s.created_at else "-",
+        ])
+    return "Staff Directory Report", headers, rows
+
+
+def _collect_payroll(school):
+    """Payroll register for the most recent run month on file."""
+    from .models import PayrollRecord, StaffRecord
+
+    qs = PayrollRecord.objects.select_related("user")
+    if school is not None:
+        qs = qs.filter(school=school)
+    latest = qs.order_by("-year", "-month").first()
+    if latest is not None:
+        qs = qs.filter(year=latest.year, month=latest.month)
+    qs = qs.order_by("user__first_name", "user__username")[:2000]
+    period = f"{latest.year}-{latest.month:02d}" if latest else ""
+    headers = ["Payroll No.", "Staff", "Basic", "Allowances", "Gross",
+               "Deductions", "Net Pay", "Status"]
+    rows = []
+    for pr in qs:
+        allowances = (
+            float(pr.house_allowance) + float(pr.transport_allow)
+            + float(pr.medical_allowance) + float(pr.other_allowances)
+        )
+        sr = StaffRecord.objects.filter(user=pr.user).first()
+        rows.append([
+            sr.payroll_number if sr and sr.payroll_number else "-",
+            pr.user.get_full_name() or pr.user.username,
+            float(pr.basic_salary),
+            round(allowances, 2),
+            float(pr.gross_salary),
+            float(pr.total_deductions),
+            float(pr.net_salary),
+            "Paid" if pr.is_paid else "Pending",
+        ])
+    title = f"Payroll Register {period}" if period else "Payroll Register"
+    return title, headers, rows
+
+
 def _grade(marks):
     try:
         marks = float(marks)
@@ -272,6 +442,12 @@ _COLLECTORS = {
     "library_overdue": _collect_library_overdue,
     "sports_participation": _collect_sports_participation,
     "students": _collect_students,
+    "discipline": _collect_discipline,
+    "transport": _collect_transport,
+    "health_visits": _collect_health_visits,
+    "boarding": _collect_boarding,
+    "staff_directory": _collect_staff_directory,
+    "payroll": _collect_payroll,
 }
 
 
