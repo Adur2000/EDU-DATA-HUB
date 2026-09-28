@@ -5784,9 +5784,11 @@ def create_candidate(request, election_id):
             person_kind, person_id = person_id.split(":", 1)
         post = request.POST.copy()
         person, picked_name = _resolve_election_person(school, person_kind, person_id)
-        if person is not None and not (post.get("name") or "").strip():
-            # Name auto-fills from the picked student/staff member; the model
-            # column is NOT NULL so validation needs it populated.
+        if picked_name and not (post.get("name") or "").strip():
+            # Name auto-fills from the picked student/staff member. Registry
+            # entries with no linked account resolve to a name-only pick,
+            # which is also filled here; the column is NOT NULL so
+            # validation needs it populated.
             post["name"] = picked_name
         form = CandidateForm(post)
 
@@ -5811,8 +5813,10 @@ def create_candidate(request, election_id):
                     candidate.teacher = None
                 # person is None but a name was typed: save as a manual
                 # (unlinked) candidate for backward compatibility.
-                if person is not None:
-                    candidate.name = picked_name or str(person)
+                if picked_name:
+                    candidate.name = picked_name
+                elif person is not None:
+                    candidate.name = str(person)
                 candidate.save()
                 messages.success(
                     request,
@@ -5820,6 +5824,10 @@ def create_candidate(request, election_id):
                     + (f" as {candidate.position}." if candidate.position else "."),
                 )
                 return redirect("create_candidate", election_id=election.id)
+        elif not person and not (form.data.get("name") or "").strip():
+            # Nothing picked and nothing typed: replace the bare "required"
+            # message with actionable guidance.
+            form.add_error("name", "Pick a candidate from the list or type a name.")
     else:
         form = CandidateForm()
 
