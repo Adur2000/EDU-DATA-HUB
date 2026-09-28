@@ -1,163 +1,162 @@
 {% extends "base.html" %}
 {% block content %}
-
 <style>
-body {
-    background: linear-gradient(135deg, #ff9966, #ff5e62);
-    min-height: 100vh;
-}
+    .et-wrap { max-width: 860px; margin: 26px auto; padding: 0 16px 40px; }
+    .et-card {
+        background: #fff; border: 1px solid #eef1f5; border-top: 4px solid #2563eb;
+        border-radius: 14px; padding: 0; overflow: hidden;
+        box-shadow: 0 8px 28px rgba(15, 23, 42, .07);
+    }
+    .et-head {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 12px; flex-wrap: wrap; padding: 20px 26px; border-bottom: 1px solid #eef1f5;
+        background: linear-gradient(180deg, #f8fafc, #fff);
+    }
+    .et-head h2 { margin: 0; font-size: 16pt; color: #1e293b; display: flex; align-items: center; gap: 10px; }
+    .et-head .sub { color: #64748b; font-size: 9.5pt; margin-top: 3px; }
+    .et-avatar {
+        width: 46px; height: 46px; border-radius: 12px; flex-shrink: 0;
+        background: linear-gradient(135deg, #2563eb, #7c3aed); color: #fff;
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 800; font-size: 14pt; letter-spacing: .02em;
+    }
+    .et-body { padding: 22px 26px 26px; }
 
-/* WRAPPER */
-.wrapper {
-    max-width: 800px;
-    margin: auto;
-    padding: 30px;
-}
+    .et-section-label {
+        font-size: 9pt; text-transform: uppercase; letter-spacing: .08em;
+        color: #94a3b8; font-weight: 700; margin: 18px 0 10px;
+    }
+    .et-section-label:first-child { margin-top: 0; }
+    .et-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .et-row { margin-bottom: 2px; }
+    .et-row.full { grid-column: 1 / -1; }
+    .et-row label {
+        display: block; font-size: 9.5pt; text-transform: uppercase;
+        letter-spacing: .05em; color: #64748b; font-weight: 700; margin-bottom: 6px;
+    }
+    .et-row input, .et-row select {
+        width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 9px;
+        font-size: 11pt; box-sizing: border-box; background: #fff; color: #0f172a;
+        transition: border-color .15s, box-shadow .15s;
+    }
+    .et-row select[multiple] { min-height: 132px; }
+    .et-row input:focus, .et-row select:focus {
+        outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .15);
+    }
+    .et-hint { font-size: 9pt; color: #94a3b8; margin-top: 5px; }
 
-/* CARD */
-.card {
-    background: rgba(255,255,255,0.15);
-    backdrop-filter: blur(12px);
-    padding: 25px;
-    border-radius: 15px;
-    color: white;
-    box-shadow: 0 8px 25px rgba(0,0,0,0.2);
-}
+    .et-actions {
+        display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+        margin-top: 24px; padding-top: 18px; border-top: 1px solid #eef1f5;
+    }
+    .et-save {
+        background: #2563eb; color: #fff; border: none; padding: 11px 24px;
+        border-radius: 9px; font-weight: 700; font-size: 11pt; cursor: pointer;
+        transition: background .15s;
+    }
+    .et-save:hover { background: #1d4ed8; }
+    .et-cancel {
+        background: #fff; color: #475569; border: 1px solid #cbd5e1; padding: 11px 20px;
+        border-radius: 9px; font-weight: 700; font-size: 11pt; text-decoration: none;
+    }
+    .et-cancel:hover { background: #f1f5f9; }
 
-/* LABEL */
-label {
-    font-weight: bold;
-    margin-top: 10px;
-    display: block;
-}
+    @media (max-width: 640px) { .et-grid { grid-template-columns: 1fr; } }
 
-/* INPUTS */
-input, select {
-    width: 100%;
-    padding: 10px;
-    border-radius: 8px;
-    border: none;
-    margin-top: 5px;
-    margin-bottom: 15px;
-}
-
-/* BUTTON */
-.btn-save {
-    background: #10b981;
-    color: white;
-    padding: 10px 18px;
-    border: none;
-    border-radius: 8px;
-    font-weight: bold;
-    cursor: pointer;
-    width: 100%;
-}
-
-/* HEADER */
-.title {
-    text-align: center;
-    font-size: 22px;
-    font-weight: bold;
-    margin-bottom: 20px;
-}
-
-/* BACK BUTTON */
-.back {
-    display: inline-block;
-    margin-top: 15px;
-    background: #6b7280;
-    color: white;
-    padding: 8px 14px;
-    border-radius: 8px;
-    text-decoration: none;
-    font-size: 13px;
-}
+    /* Respect the app-wide dark mode toggle */
+    body.dark-mode .et-card { background: #1e293b; border-color: #334155; }
+    body.dark-mode .et-head { background: linear-gradient(180deg, #0f172a, #1e293b); border-bottom-color: #334155; }
+    body.dark-mode .et-head h2 { color: #f1f5f9; }
+    body.dark-mode .et-head .sub, body.dark-mode .et-hint { color: #94a3b8; }
+    body.dark-mode .et-row label, body.dark-mode .et-section-label { color: #94a3b8; }
+    body.dark-mode .et-row input, body.dark-mode .et-row select {
+        background: #0f172a; color: #e2e8f0; border-color: #475569;
+    }
+    body.dark-mode .et-actions { border-top-color: #334155; }
+    body.dark-mode .et-cancel { background: transparent; color: #cbd5e1; border-color: #475569; }
+    body.dark-mode .et-cancel:hover { background: #0f172a; }
 </style>
 
-<div class="wrapper">
+<div class="et-wrap">
+    <div class="et-card">
+        <div class="et-head">
+            <div style="display:flex;align-items:center;gap:12px;">
+                <div class="et-avatar">{{ teacher.full_name|default:"T"|slice:":1"|upper }}</div>
+                <div>
+                    <h2>✏️ Edit Teacher</h2>
+                    <div class="sub">{{ teacher.full_name }}{% if teacher.email %} · {{ teacher.email }}{% endif %}</div>
+                </div>
+            </div>
+        </div>
 
-    <div class="card">
+        <div class="et-body">
+            <form method="post">
+                {% csrf_token %}
 
-        <div class="title">✏️ Edit Teacher</div>
+                <div class="et-section-label">Profile</div>
+                <div class="et-grid">
+                    <div class="et-row">
+                        <label>Teacher Name</label>
+                        <input type="text" name="full_name"
+                               value="{{ teacher.full_name }}" required>
+                    </div>
+                    <div class="et-row">
+                        <label>Email</label>
+                        <input type="email" name="email"
+                               value="{{ teacher.email }}" required>
+                    </div>
+                    <div class="et-row">
+                        <label>TSC Number <span style="text-transform:none;color:#94a3b8;">(optional)</span></label>
+                        <input type="text" name="tsc_number" maxlength="30"
+                               value="{{ teacher.tsc_number|default_if_none:'' }}"
+                               placeholder="e.g. 123456">
+                        <div class="et-hint">Printed in the header of this teacher's exported schemes of work.</div>
+                    </div>
+                    <div class="et-row">
+                        <label>Password <span style="text-transform:none;color:#94a3b8;">(leave blank to keep current)</span></label>
+                        <input type="password" name="password"
+                               placeholder="New password (optional)" autocomplete="new-password">
+                    </div>
+                </div>
 
-        <form method="post">
-            {% csrf_token %}
+                <div class="et-section-label">Teaching Assignment</div>
+                <div class="et-grid">
+                    <div class="et-row">
+                        <label>Class</label>
+                        <select name="class">
+                            <option value="">— Select Class —</option>
+                            {% for c in classes %}
+                                <option value="{{ c.id }}"
+                                    {% if teacher.assigned_class and teacher.assigned_class.id == c.id %}
+                                        selected
+                                    {% endif %}>
+                                    {{ c.name }} {% if c.stream %}- {{ c.stream.name }}{% endif %}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="et-row">
+                        <label>Subjects</label>
+                        <select name="subjects" multiple>
+                            {% for s in teacher.subjects.all %}
+                                <option value="{{ s.id }}" selected>{{ s.name }}</option>
+                            {% endfor %}
+                            {% for s in subjects %}
+                                {% if s not in teacher.subjects.all %}
+                                    <option value="{{ s.id }}">{{ s.name }}</option>
+                                {% endif %}
+                            {% endfor %}
+                        </select>
+                        <div class="et-hint">Hold Ctrl / Cmd to select multiple subjects.</div>
+                    </div>
+                </div>
 
-            <!-- NAME -->
-            <label>Teacher Name</label>
-            <input type="text" name="full_name"
-                   value="{{ teacher.full_name }}" required>
-
-            <!-- EMAIL -->
-            <label>Email</label>
-            <input type="email" name="email"
-                   value="{{ teacher.email }}" required>
-
-            <!-- TSC NUMBER (OPTIONAL) -->
-            <label>TSC Number (optional)</label>
-            <input type="text" name="tsc_number" maxlength="30"
-                   value="{{ teacher.tsc_number|default_if_none:'' }}"
-                   placeholder="e.g. 123456">
-            <p style="font-size:12px;color:#64748b;margin:4px 0 0;">
-                Printed in the header of this teacher's exported schemes of work.
-            </p>
-
-            <!-- PASSWORD (OPTIONAL UPDATE) -->
-            <label>Password (leave blank to keep current)</label>
-            <input type="password" name="password"
-                   placeholder="New password (optional)">
-
-            <!-- CLASS -->
-            <label>Class</label>
-            <select name="class">
-
-                <option value="">-- Select Class --</option>
-
-                {% for c in classes %}
-                    <option value="{{ c.id }}"
-                        {% if teacher.assigned_class and teacher.assigned_class.id == c.id %}
-                            selected
-                        {% endif %}>
-                        {{ c.name }} {% if c.stream %}- {{ c.stream.name }}{% endif %}
-                    </option>
-                {% endfor %}
-
-            </select>
-
-            <!-- SUBJECTS -->
-            <label>Subjects</label>
-            <select name="subjects" multiple>
-
-                {% for s in teacher.subjects.all %}
-                    <option value="{{ s.id }}" selected>
-                        {{ s.name }}
-                    </option>
-                {% endfor %}
-
-                {% for s in subjects %}
-                    {% if s not in teacher.subjects.all %}
-                        <option value="{{ s.id }}">
-                            {{ s.name }}
-                        </option>
-                    {% endif %}
-                {% endfor %}
-
-            </select>
-
-            <!-- SAVE -->
-            <button type="submit" class="btn-save">
-                💾 Save Changes
-            </button>
-
-        </form>
-
-        <!-- BACK -->
-        <a href="/teachers-and-staff/?tab=teachers" class="back">
-            ← Back to Teachers &amp; Staff
-        </a>
-
+                <div class="et-actions">
+                    <button type="submit" class="et-save">💾 Save Changes</button>
+                    <a href="/teachers-and-staff/?tab=teachers" class="et-cancel">Cancel</a>
+                </div>
+            </form>
+        </div>
     </div>
-
 </div>
-
 {% endblock %}
