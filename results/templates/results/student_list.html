@@ -33,9 +33,22 @@
 .adm-tablehead .count{font-size:.75rem;color:#64748b;font-weight:600;}
 .adm-scroll{overflow-x:auto;}
 table.adm{width:100%;border-collapse:collapse;min-width:1150px;}
-table.adm thead th{background:#f8fafc;color:#475569;font-size:.7rem;font-weight:800;
-    text-transform:uppercase;letter-spacing:.05em;padding:11px 14px;text-align:left;
-    border-bottom:1px solid #eef2f7;white-space:nowrap;position:sticky;top:0;}
+table.adm thead th{background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff;font-size:.72rem;font-weight:800;
+    text-transform:uppercase;letter-spacing:.06em;padding:11px 14px;text-align:left;
+    border-bottom:2px solid #1e40af;white-space:nowrap;position:sticky;top:0;z-index:2;}
+table.adm thead th:first-child{border-top-left-radius:8px;}
+table.adm thead th:last-child{border-top-right-radius:8px;}
+body.dark-mode table.adm thead th{background:#1e293b;color:#e2e8f0;border-bottom-color:#334155;}
+/* Scoped dark-mode override: base.html's body.dark-mode th rule sets a
+   low-contrast background and inherited colour on ALL <th>, which hides
+   the branded headers of the admissions register in dark mode. Target the
+   admissions table specifically so the column names stay readable. */
+body.dark-mode table.adm thead th, body.dark-mode table.adm thead th {
+    background: #1e293b !important;
+    color: #e2e8f0 !important;
+    border-bottom-color: #334155 !important;
+    font-weight: 800 !important;
+}
 table.adm tbody td{padding:11px 14px;font-size:.84rem;color:#1e293b;border-bottom:1px solid #f1f5f9;white-space:nowrap;}
 table.adm tbody tr{transition:background .12s;}
 table.adm tbody tr:hover{background:#f8fbff;}
@@ -65,7 +78,85 @@ table.adm tbody tr:hover{background:#f8fbff;}
 .adm-act.view{background:#eff6ff;color:#1d4ed8;} .adm-act.view:hover{background:#dbeafe;}
 .adm-act.edit{background:#f0fdf4;color:#15803d;} .adm-act.edit:hover{background:#dcfce7;}
 .adm-act.del{background:#fef2f2;color:#b91c1c;} .adm-act.del:hover{background:#fee2e2;}
-/* ── In-page modals (edit + delete) ── */
+/* ── RESPONSIVE SYSTEM ── */
+  /* Mobile-first: Android phone <768px, tablet 768-1365px, desktop >=1366px */
+  @media (max-width: 767px) {
+    /* Android phone ─ single column, stacked, touch-friendly */
+    .adm-kpis{grid-template-columns:repeat(2,1fr);gap:10px;}
+    .adm-kpi{padding:12px 14px;}
+    .adm-kpi .ic{width:40px;height:40px;font-size:1.1rem;}
+    .adm-kpi .num{font-size:1.25rem;}
+    .adm-kpi .lbl{font-size:.7rem;}
+    .adm-filters{flex-direction:column;align-items:stretch;gap:8px;}
+    .adm-filters select,.adm-filters input{max-width:100%;}
+    .adm-filters .adm-btn{width:100%;}
+    table.adm{min-width:800px;}
+    table.adm thead th{padding:8px 10px;font-size:.68rem;}
+    table.adm tbody td{padding:8px 10px;font-size:.8rem;}
+    .adm-actions{flex-direction:column;gap:6px;}
+    .adm-act{padding:9px 12px;font-size:.8rem;width:100%;text-align:center;}
+    .adm-wrap{padding:14px;}
+    .adm-head{margin-bottom:14px;}
+    .adm-head h2{font-size:1.2rem;}
+    .adm-headactions{display:flex;flex-wrap:wrap;gap:8px;}
+    .adm-btn{padding:9px 14px;font-size:.8rem;}
+    .adm-tablecard{padding:10px;}
+    .adm-tablehead{padding:12px 16px;flex-wrap:wrap;}
+    .adm-tablehead h3{font-size:.95rem;}
+    .adm-name{max-width:120px;}
+    .adm-sid{font-size:.68rem;}
+    .modal{max-width:94vw;}
+    .modal-content{padding:16px;}
+    .ef-grid{grid-template-columns:1fr;gap:12px;}
+    .ef-field label{font-size:.72rem;}
+    .ef-field input,.ef-field select,.ef-field textarea{padding:11px 12px;font-size:.88rem;}
+    .ef-photo img{width:56px;height:56px;}
+  }
+  @media (min-width: 768px) and (max-width: 1365px) {
+    /* Tablet (768-1365px) ─ 2-column grid, collapsible, touch-friendly */
+    .adm-kpis{grid-template-columns:repeat(2,1fr);gap:12px;}
+    .adm-kpi .ic{width:44px;height:44px;font-size:1.2rem;}
+    .adm-kpi .num{font-size:1.4rem;}
+    .adm-filters{flex-wrap:wrap;gap:8px;}
+    .adm-filters select,.adm-filters input{flex:1 1 45%;}
+    .adm-filters .adm-btn{flex:1 1 100%;}
+    table.adm{min-width:1000px;}
+    table.adm thead th{padding:9px 12px;font-size:.7rem;}
+    table.adm tbody td{padding:9px 12px;font-size:.82rem;}
+    .adm-act{padding:8px 12px;font-size:.78rem;min-height:44px;}
+    .adm-act view{max-width:80px;}
+    .adm-name{max-width:140px;}
+    .adm-sid{font-size:.7rem;}
+    .modal{max-width:92vw;}
+    .modal-content{padding:20px;}
+    .ef-grid{grid-template-columns:1fr 1fr;gap:14px;}
+    .ef-field label{font-size:.74rem;}
+    .ef-field input,.ef-field select,.ef-field textarea{padding:10px 12px;font-size:.88rem;}
+    .ef-photo img{width:64px;height:64px;}
+  }
+  @media (min-width: 1366px) {
+    /* Desktop (≥1366px) ─ full layout */
+    .adm-kpis{grid-template-columns:repeat(4,1fr);gap:14px;}
+    .adm-kpi .ic{width:46px;height:46px;font-size:1.3rem;}
+    .adm-kpi .num{font-size:1.5rem;}
+    .adm-filters{flex-wrap:wrap;gap:8px;}
+    .adm-filters select,.adm-filters input{flex:1 1 200px;}
+    .adm-filters .adm-btn{flex:1 1 150px;}
+    table.adm{min-width:1150px;}
+    table.adm thead th{padding:11px 14px;font-size:.72rem;}
+    table.adm tbody td{padding:11px 14px;font-size:.84rem;}
+    .adm-act{padding:10px 16px;font-size:.85rem;min-height:48px;}
+    .adm-name{max-width:170px;}
+    .adm-sid{font-size:.72rem;}
+    .modal{max-width:760px;}
+    .modal-content{padding:22px;}
+    .ef-grid{grid-template-columns:1fr 1fr;gap:14px;}
+    .ef-field label{font-size:.74rem;}
+    .ef-field input,.ef-field select,.ef-field textarea{padding:10px 12px;font-size:.88rem;}
+    .ef-photo img{width:64px;height:64px;}
+  }
+
+  /* ── In-page modals (edit + delete) ── */
 .modal-backdrop{display:none;position:fixed;inset:0;background:rgba(10,18,38,.5);
     z-index:1000;align-items:flex-start;justify-content:center;overflow-y:auto;padding:32px 14px;}
 .modal-backdrop.open{display:flex;}
@@ -288,9 +379,9 @@ table.adm tbody tr:hover{background:#f8fbff;}
                             <button type="button" class="adm-act view js-view"
                                     data-student='{{ student.view_json|escapejs }}'>View</button>
                             <button type="button" class="adm-act edit js-edit"
-                                    data-student='{{ student.edit_json|escapejs }}'>Edit</button>
+                                    data-student="{{ student.edit_json }}">Edit</button>
                             <button type="button" class="adm-act del js-del"
-                                    data-student='{{ student.delete_json|escapejs }}'>Delete</button>
+                                    data-student="{{ student.delete_json }}">Delete</button>
                         </div>
                     </td>
                 </tr>

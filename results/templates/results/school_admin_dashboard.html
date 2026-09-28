@@ -42,7 +42,7 @@
     <style>
     /* Live subscription card (sidebar, under the logo) — compact */
     .side-sub {
-        margin: 2px 10px 8px;
+        margin: 2px 8px 6px;
         padding: 5px 9px;
         border-radius: 8px;
         background: #1e293b;
@@ -198,13 +198,19 @@ function toggleSubmenu(caret) {
 <style>
 
 /* DASHBOARD LAYOUT */
+/* One source of truth for the fixed sidebar width. Declared on <body> so
+   base.html's ticker, system-update bar and user bar inherit it too. */
+body {
+    --sidebar-offset: 176px;
+}
+
 .dashboard {
     display: flex;
 }
 
-/* SIDEBAR FIXED */
+/* SIDEBAR FIXED — slim (176px) so the dashboard stays fully visible */
 .sidebar {
-    width: 220px;
+    width: 176px;
     height: 100vh;
     position: fixed;
     top: 0;
@@ -213,6 +219,7 @@ function toggleSubmenu(caret) {
     color: white;
     display: flex;
     flex-direction: column;
+    box-sizing: border-box;
 }
 
 /* LOGO NEVER SCROLLS — compact, logo + name side by side */
@@ -227,14 +234,14 @@ function toggleSubmenu(caret) {
 }
 
 .logo {
-    width: 40px;
-    height: 40px;
+    width: 30px;
+    height: 30px;
     object-fit: contain;
     margin: 0;
 }
 
 .logo-section h2 {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
     margin: 0;
     white-space: nowrap;
@@ -253,17 +260,20 @@ function toggleSubmenu(caret) {
 .sidebar-menu li a {
     display: flex;
     align-items: center;
-    gap: 7px;
-    padding: 6px 9px;
-    margin: 2px 8px;
-    border-radius: 8px;
-    font-size: 12.5px;
+    gap: 6px;
+    padding: 5px 8px;
+    margin: 1px 6px;
+    border-radius: 7px;
+    font-size: 11.5px;
     text-decoration: none;
     color: #cbd5e1;
     background: transparent;
     transition: all 0.2s ease;
-    min-height: 34px;
+    min-height: 30px;
     box-sizing: border-box;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .sidebar-menu li a:hover {
@@ -314,7 +324,7 @@ function toggleSubmenu(caret) {
 /* Thin divider between logical nav groups */
 .sidebar-menu li.nav-divider {
     height: 1px;
-    margin: 6px 12px;
+    margin: 4px 10px;
     background: #1e293b;
     list-style: none;
 }
@@ -379,9 +389,9 @@ function toggleSubmenu(caret) {
 
 /* THEME BUTTON — compact */
 .sidebar button {
-    margin: 8px 10px;
-    padding: 6px;
-    font-size: 12px;
+    margin: 6px 8px;
+    padding: 5px;
+    font-size: 11px;
     border-radius: 8px;
     background: #374151;
     color: white;
@@ -403,7 +413,7 @@ a.locked-link:hover { opacity: 1; }
 <div class="main">
 
     <!-- Header -->
-    <div class="header text-center" style="position:relative; margin-bottom:40px;">
+    <div class="header text-centerr" style="position:relative; margin-bottom:40px;">
 
         <!-- Mobile menu toggle (hidden on desktop) -->
         <button type="button" class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="Open menu">
@@ -497,41 +507,64 @@ a.locked-link:hover { opacity: 1; }
                 .button-group {
                     margin-top: 16px;
                     margin-bottom: 18px;
-                }
+                }/* KPI cards: 6→3→2→1 across desktop/tablet/phone (Step 4) */
+/* Tablet (768-1079px): 3 columns, compact */
+/* Phone (<768px): 2 columns, stacked */,
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+@media (min-width: 768px) and (max-width: 1079px) {
+    .kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+}
+@media (min-width: 1080px) {
+    .kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+    }
+}
+@media (max-width: 767px) {
+    .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .kpi-card { padding: 8px 6px; }
+    .kpi-card h3 { font-size: 18px; }
+    .kpi-card p { font-size: 11px; }
+}
 
-                /* KPI cards compact */
-                .kpi-grid {
-                    display: grid;
-                    grid-template-columns: repeat(2, 1fr);
-                    gap: 10px;
-                }
-                @media (min-width: 769px) {
-                    .kpi-grid {
-                        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-                    }
-                }
+@media (max-width: 480px) {
+    .kpi-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+}
 
-                .kpi-card {
-                    background: white;
-                    padding: 10px 8px;
-                    border-radius: 8px;
-                    text-align: center;
-                    font-size: 13px;
-                }
+.kpi-card {
+    background: white;
+    padding: 10px 8px;
+    border-radius: 8px;
+    text-align: center;
+    font-size: 13px;
+}
 
-                .kpi-card h3 {
-                    font-size: 20px;
-                    font-weight: 700;
-                    margin: 0;
-                }
+.kpi-card h3 {
+    font-size: 20px;
+    font-weight: 700;
+    margin: 0;
+}
 
-                .kpi-card p {
-                    margin: 2px 0 0;
-                    font-size: 10px;
-                    text-transform: uppercase;
-                    letter-spacing: .04em;
-                    opacity: .92;
-                }
+.kpi-card p {
+    margin: 2px 0 0;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    opacity: .92;
+}
                 .btn-indigo {
     background-color: #6366f1;
     color: white;
@@ -553,15 +586,22 @@ a.locked-link:hover { opacity: 1; }
     <div class="reports-menu" id="reportsMenu">
         <div class="reports-menu-head">📊 Quick Report Export</div>
         {% for r in reports_menu %}
-        <button type="button" class="reports-item"
+        <button type="button" class="reports-item{% if not r.granted %} locked{% endif %}"
                 data-key="{{ r.key }}"
                 data-label="{{ r.label }}"
                 data-icon="{{ r.icon }}"
                 {% if r.needs_exam %}data-exam="1"{% endif %}
+                {% if r.granted %}
                 data-excel="{% url 'report_export' r.key 'excel' %}"
-                data-pdf="{% url 'report_export' r.key 'pdf' %}">
+                data-pdf="{% url 'report_export' r.key 'pdf' %}"
+                {% else %}
+                data-locked="1"
+                data-locked-url="{% url 'module_locked' r.module %}"
+                {% endif %}
+                title="{% if r.granted %}Export {{ r.label }}{% else %}Access denied — module not enabled for your school{% endif %}">
             <span class="reports-item-icon">{{ r.icon }}</span>
             <span class="reports-item-label">{{ r.label }}</span>
+            {% if not r.granted %}<span class="reports-lock" title="Access denied">&#128274;</span>{% endif %}
         </button>
         {% empty %}
         <div class="reports-empty">No reports available.</div>
@@ -589,6 +629,20 @@ a.locked-link:hover { opacity: 1; }
                 <option value="">— Choose an exam —</option>
                 {% for e in exams %}
                 <option value="{{ e.id }}">{{ e.name }}</option>
+                {% endfor %}
+            </select>
+            <label for="reportClassSelect" style="margin-top:10px;">🏫 Class (optional)</label>
+            <select id="reportClassSelect">
+                <option value="">All classes</option>
+                {% for c in report_classes %}
+                <option value="{{ c.id }}">{{ c.name }}</option>
+                {% endfor %}
+            </select>
+            <label for="reportStreamSelect" style="margin-top:10px;">🚻 Stream (optional)</label>
+            <select id="reportStreamSelect">
+                <option value="">All streams</option>
+                {% for st in report_streams %}
+                <option value="{{ st.id }}">{{ st.name }}</option>
                 {% endfor %}
             </select>
         </div>
@@ -935,14 +989,14 @@ body.dark-mode .reports-divider { background: #334155; }
     position: absolute;
     right: 0;
     top: calc(100% + 8px);
-    min-width: 300px;
+    min-width: 240px;
     background: #fff;
     border-radius: 12px;
     box-shadow: 0 12px 34px rgba(15, 23, 42, .22);
     border: 1px solid #e2e8f0;
-    padding: 6px;
+    padding: 4px;
     z-index: 1060;
-    max-height: 420px;
+    max-height: 360px;
     overflow-y: auto;
 }
 .reports-wrap.open .reports-menu {
@@ -954,37 +1008,44 @@ body.dark-mode .reports-divider { background: #334155; }
     to   { opacity: 1; transform: translateY(0); }
 }
 .reports-menu-head {
-    font-size: 11px;
+    font-size: 9.5px;
     font-weight: 700;
     letter-spacing: .8px;
     text-transform: uppercase;
     color: #64748b;
-    padding: 8px 10px 6px;
+    padding: 6px 8px 4px;
     border-bottom: 1px solid #f1f5f9;
-    margin-bottom: 4px;
+    margin-bottom: 3px;
 }
 .reports-item {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 7px;
     width: 100%;
     text-align: left;
     background: none;
     border: none;
-    padding: 9px 10px;
-    border-radius: 8px;
-    font-size: 13.5px;
+    padding: 5px 8px;
+    border-radius: 7px;
+    font-size: 11.5px;
     color: #1e293b;
     cursor: pointer;
     transition: background .12s ease, transform .12s ease;
+}
+.reports-item.locked { color: #94a3b8; }
+.reports-item.locked:hover { background: #f8fafc; }
+.reports-lock {
+    margin-left: auto;
+    font-size: 10px;
+    opacity: .75;
 }
 .reports-item:hover {
     background: #eef2ff;
     transform: translateX(2px);
 }
 .reports-item-icon {
-    font-size: 16px;
-    width: 24px;
+    font-size: 12.5px;
+    width: 18px;
     text-align: center;
 }
 .reports-empty {
@@ -1054,8 +1115,7 @@ body.dark-mode .reports-divider { background: #334155; }
     font-size: 13.5px;
 }
 .report-dialog-actions {
-    display: grid;
-    gap: 12px;
+    display: grid;gap:12px; }
 }
 .report-format-btn {
     display: flex;
@@ -1192,8 +1252,7 @@ body.dark-mode .report-exam-row select { background: #1e293b; color: #f1f5f9; bo
 /* Stat tiles */
 .ana-stats {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));gap:12px; }
     margin-bottom: 14px;
 }
 .ana-stat {
@@ -1237,8 +1296,7 @@ body.dark-mode .report-exam-row select { background: #1e293b; color: #f1f5f9; bo
 .ana-card-head {
     display: flex;
     align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
+    justify-content: space-between;gap:12px; }
     flex-wrap: wrap;
 }
 .ana-ic { font-size: 17px; }
@@ -1251,7 +1309,57 @@ body.dark-mode .report-exam-row select { background: #1e293b; color: #f1f5f9; bo
 
 /* ===== Fixed-height dashboard cards (~400px, internal scroll) ===== */
 .ana-cardcap { max-height: 400px; overflow: auto; overscroll-behavior: contain; }
-.ana-cardcap thead th { position: sticky; top: 0; z-index: 2; background: #f8fafc; }
+/* Branded table headers scoped to each table (survive the global
+   body.dark-mode th rule which turns branded headers invisible) */
+.matrix-head th,
+.weekly-head th {
+    background: linear-gradient(135deg, #1d4ed8, #2563eb) !important;
+    color: #fff !important;
+    border-bottom: 2px solid #1e40af !important;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+}
+.matrix-head th:first-child,
+.weekly-head th:first-child { border-top-left-radius: 8px; }
+.matrix-head th:last-child,
+.weekly-head th:last-child  { border-top-right-radius: 8px; }
+body.dark-mode .matrix-head th,
+body.dark-mode .weekly-head th {
+    background: #1e293b !important;
+    color: #e2e8f0 !important;
+    border-bottom-color: #334155 !important;
+}
+
+.ana-cardcap thead th { position: sticky; top: 0; z-index: 2; background: #1d4ed8 !important; color: #ffffff !important; }
+/* Branded, always-readable table headers (override global white-on-blue th) */
+.ana-table thead th,
+.permissions-table thead th,
+.ana-weekly thead th { background: #1d4ed8; color: #ffffff; border-bottom: 2px solid #1e40af; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; font-size: 0.78rem; }
+/* The global body.dark-mode th rule (base.html) overwrote the branded
+   dashboard headers with a low-contrast background and inherited colour,
+   making the column names read as blank. Re-apply the branded gradient
+   inside the scoped selector list so headers stay readable. */
+body.dark-mode .ana-table thead th,
+body.dark-mode .permissions-table thead th,
+body.dark-mode .ana-weekly thead th { background: #1e293b !important; color: #e2e8f0 !important; border-bottom-color: #334155 !important; }
+body.dark-mode .ana-cardcap thead th { background: #1e293b !important; }
+.ana-table thead th:first-child,
+.permissions-table thead th:first-child,
+.ana-weekly thead th:first-child { border-top-left-radius: 8px; }
+.ana-table thead th:last-child,
+.permissions-table thead th:last-child,
+.ana-weekly thead th:last-child { border-top-right-radius: 8px; }
+body.dark-mode .ana-table thead th,
+body.dark-mode .permissions-table thead th,
+body.dark-mode .ana-weekly thead th { background: #1e293b; color: #e2e8f0; border-bottom-color: #334155; }
+body.dark-mode .ana-cardcap thead th { background: #1e293b; }
+thead .ana-stickycell { background: #1d4ed8; color: #ffffff; }
+body.dark-mode thead .ana-stickycell { background: #1e293b; }
+/* Real, clickable permission checkboxes (not decorative dots) */
+.permissions-table .real-checkbox { width: 18px; height: 18px; accent-color: #0ea5a4; cursor: pointer; min-width: 0; }
+.permissions-table .real-checkbox:focus { box-shadow: 0 0 0 3px rgba(14, 165, 164, .35); border-radius: 4px; }
+.perm-card-foot .sap-btn.teal { background: #0ea5a4; color: #fff; }
 .ana-cardhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .ana-cardhead .ana-viewall { font-size: 12.5px; font-weight: 700; color: #0284c7; text-decoration: none; white-space: nowrap; }
 .ana-cardhead .ana-viewall:hover { text-decoration: underline; }
@@ -1300,8 +1408,7 @@ tr.ana-unassigned-row { display: none; }
 .ana-seg.lvl6 { background: #7c3aed; }
 .ana-legend {
     display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
+    flex-wrap: wrap;gap:12px; }
     margin-top: 10px;
     font-size: 12.5px;
     color: #475569;
@@ -1529,6 +1636,8 @@ body.dark-mode .ana-legend b { color: #f1f5f9; }
 
     var examRow = document.getElementById('reportExamRow');
     var examSelect = document.getElementById('reportExamSelect');
+    var classSelect = document.getElementById('reportClassSelect');
+    var streamSelect = document.getElementById('reportStreamSelect');
     var examBase = { excel: '', pdf: '' };
 
     function buildExamLinks() {
@@ -1539,8 +1648,15 @@ body.dark-mode .ana-legend b { color: #f1f5f9; }
             return;
         }
         var sep = function (u) { return u.indexOf('?') === -1 ? '?' : '&'; };
-        excelBtn.href = examBase.excel + sep(examBase.excel) + 'exam_id=' + encodeURIComponent(id);
-        pdfBtn.href = examBase.pdf + sep(examBase.pdf) + 'exam_id=' + encodeURIComponent(id);
+        var q = 'exam_id=' + encodeURIComponent(id);
+        if (classSelect && classSelect.value) {
+            q += '&class_id=' + encodeURIComponent(classSelect.value);
+        }
+        if (streamSelect && streamSelect.value) {
+            q += '&stream_id=' + encodeURIComponent(streamSelect.value);
+        }
+        excelBtn.href = examBase.excel + sep(examBase.excel) + q;
+        pdfBtn.href = examBase.pdf + sep(examBase.pdf) + q;
         excelBtn.classList.remove('disabled');
         pdfBtn.classList.remove('disabled');
     }
@@ -1548,9 +1664,21 @@ body.dark-mode .ana-legend b { color: #f1f5f9; }
     if (examSelect) {
         examSelect.addEventListener('change', buildExamLinks);
     }
+    if (classSelect) {
+        classSelect.addEventListener('change', buildExamLinks);
+    }
+    if (streamSelect) {
+        streamSelect.addEventListener('change', buildExamLinks);
+    }
 
     menu.querySelectorAll('.reports-item').forEach(function (item) {
         item.addEventListener('click', function () {
+            // Module not enabled for this school: Access-Denied page.
+            if (item.getAttribute('data-locked') === '1') {
+                toggle(false);
+                window.location.href = item.getAttribute('data-locked-url');
+                return;
+            }
             var label = item.getAttribute('data-label');
             var icon = item.getAttribute('data-icon') || '📊';
             dialogIcon.textContent = icon;
@@ -1566,6 +1694,8 @@ body.dark-mode .ana-legend b { color: #f1f5f9; }
                     examBase.excel = excelBtn.href;
                     examBase.pdf = pdfBtn.href;
                     examSelect.value = '';
+                    if (classSelect) classSelect.value = '';
+                    if (streamSelect) streamSelect.value = '';
                     buildExamLinks();
                 }
             }
@@ -1805,15 +1935,15 @@ function openAcademicReportExport() {
             </div>
             <div class="ana-scroll ana-cardcap">
             <table class="table ana-table ana-matrix ana-compact">
-                <thead>
-                    <tr>
-                        <th>Name</th>
-                        <th>ID</th>
-                        <th>Class</th>
-                        <th>Fees</th>
-                        <th>Rank</th>
-                    </tr>
-                </thead>
+    <thead class="matrix-head">
+        <tr>
+            <th scope="col">Name</th>
+            <th scope="col">ID</th>
+            <th scope="col">Class</th>
+            <th scope="col">Fees</th>
+            <th scope="col">Rank</th>
+        </tr>
+    </thead>
                 <tbody>
                     {% for item in students_card %}
                     <tr>
@@ -1851,9 +1981,9 @@ function openAcademicReportExport() {
     </div>
     <div class="ana-scroll ana-cardcap">
     <table class="table table-bordered text-center ana-weekly ana-compact">
-        <thead>
-            <tr>
-                <th>Student</th>
+                <thead class="matrix-head">
+                    <tr class="weekly-head">
+                        <th>Student</th>
                 {% for day in week_days_display %}
                     <th class="{% if day|date:'N' > '5' %}ana-weekend{% endif %}">{{ day|date:"D d M" }}</th>
                 {% endfor %}
@@ -1914,7 +2044,7 @@ function openAcademicReportExport() {
 
             /* Sidebar */
             .sidebar {
-                width: 200px;
+                width: 176px;
                 height: 100vh;
                 position: fixed;
                 top: 0;
@@ -1925,12 +2055,14 @@ function openAcademicReportExport() {
                 box-sizing: border-box;
             }
 
-            /* Main */
+            /* Main — starts exactly at the sidebar's right edge and keeps its
+               own content inside, so nothing slides back under the sidebar */
             .main {
-                margin-left: 200px;
+                margin-left: var(--sidebar-offset, 176px);
                 padding: 14px 16px;
-                width: calc(100% - 200px);
+                width: calc(100% - var(--sidebar-offset, 176px));
                 box-sizing: border-box;
+                overflow-x: auto; /* over-wide content scrolls inside, never under the sidebar */
             }
 
             /* KPI — compact 2-col mobile / auto desktop */
@@ -2025,6 +2157,33 @@ function openAcademicReportExport() {
             }
 
             .chart-card {
+            /* Charts: 3 columns desktop -> 2 tablet -> 1 mobile (Step 4) */
+            @media (min-width: 1080px) {
+                .charts {
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                    gap: 16px;
+                }
+            }
+            @media (min-width: 768px) and (max-width: 1079px) {
+                .charts {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: 12px;
+                }
+                canvas { height: 230px !important; }
+            }
+            @media (max-width: 767px) {
+                .charts {
+                    grid-template-columns: 1fr;
+                    gap: 10px;
+                }
+                canvas { height: 200px !important; }
+            }
+            @media (max-width: 480px) {
+                .charts {
+                    gap: 8px;
+                }
+                canvas { height: 170px !important; }
+            }
                 background: white;
                 padding: 15px;
                 border-radius: 10px;
@@ -2268,6 +2427,9 @@ new Chart(document.getElementById('attendanceChart'), {
         <h3 class="ana-card-title-lg"><span class="ana-ic">🔐</span> Staff Permissions</h3>
         <a class="ana-viewall" href="{% url 'admin_staff_permissions' %}">Manage Permissions →</a>
     </div>
+    <form method="post" action="{% url 'bulk_update_staff_permissions' %}" id="permCardForm">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <div style="max-width:100%; overflow-x:auto;">
         <div class="ana-cardcap">
         <table class="table table-sm ana-compact permissions-table">
@@ -2286,8 +2448,11 @@ new Chart(document.getElementById('attendanceChart'), {
                     <td class="ana-stickycell ana-who"><span class="ana-avatar" aria-hidden="true">{{ entry.name|slice:":2"|upper }}</span><span class="ana-name">{{ entry.name|default:"—" }}</span></td>
                     <td>{% if entry.kind == 't' %}👩‍🏫 Teacher{% else %}🧑‍💼 Staff{% endif %}</td>
                     {% for f in perm_card_fields %}
-                    <td title="{{ f.2 }}">
-                        <span class="ana-dot {% if entry.granted|get_item:f.1 %}on{% endif %}"></span>
+                    <td title="{% if f.2 %}{{ f.2|title }}{% else %}{{ f.0|title }}{% endif %}">
+                        <input class="real-checkbox" type="checkbox"
+                               name="{{ f.0 }}_{{ entry.kind }}_{{ entry.id }}"
+                               aria-label="{{ entry.name }} — {{ f.1 }}"
+                               {% if entry.granted|get_item:f.2 %}checked{% endif %}>
                     </td>
                     {% endfor %}
                 </tr>
@@ -2298,6 +2463,11 @@ new Chart(document.getElementById('attendanceChart'), {
         </table>
         </div>
     </div>
+        <div class="perm-card-foot">
+            <span class="perm-card-hint">Tick to grant · untick to revoke — saves for everyone shown</span>
+            <button type="submit" class="sap-btn teal">💾 Save Permissions</button>
+        </div>
+    </form>
 
 <style>
 .permissions-table th, .permissions-table td {
@@ -2305,8 +2475,37 @@ new Chart(document.getElementById('attendanceChart'), {
     padding: 5px 8px;
     white-space: nowrap;
 }
-.ana-stickycell { position: sticky; left: 0; background: #fff; z-index: 1; }
-thead .ana-stickycell { z-index: 3; background: #f8fafc; }
+.permissions-table thead th {
+    background: linear-gradient(135deg, #1d4ed8, #2563eb) !important;
+    color: #fff !important;
+    border-bottom: 2px solid #1e40af !important;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    font-weight: 700;
+}
+.permissions-table thead th:first-child { border-top-left-radius: 8px; }
+.permissions-table thead th:last-child  { border-top-right-radius: 8px; }
+body.dark-mode .permissions-table thead th {
+    background: #1e293b !important;
+    color: #e2e8f0 !important;
+    border-bottom-color: #334155 !important;
+}
+.permissions-table .real-checkbox {
+    width: 18px; height: 18px; accent-color: #0ea5a4;
+    cursor: pointer; border-radius: 4px;
+}
+.permissions-table .real-checkbox:focus {
+    box-shadow: 0 0 0 3px rgba(14, 165, 164, .35);
+}
+.permissions-table .ana-stickycell {
+    position: sticky !important; left: 0; z-index: 2;
+    background: #fff !important;
+}
+body.dark-mode .permissions-table .ana-stickycell {
+    background: #1e293b !important;
+}
+.perm-card-foot { display:flex; justify-content:flex-end; align-items:center; gap:12px; margin-top:10px; }
+.perm-card-hint { font-size:11.5px; color:#64748b; }
 </style>
 
 
@@ -2374,6 +2573,11 @@ thead .ana-stickycell { z-index: 3; background: #f8fafc; }
 @media (max-width: 768px) {
     .mobile-menu-btn {
         display: block;
+    }
+
+    /* Off-canvas sidebar: every bar and the main area take the full width again */
+    body {
+        --sidebar-offset: 0px;
     }
 
     .sidebar {

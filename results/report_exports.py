@@ -43,6 +43,12 @@ REPORTS = [
     {"key": "library_overdue", "label": "Library Overdue", "icon": "⏰", "module": "library"},
     {"key": "sports_participation", "label": "Sports Participation", "icon": "🏆", "module": "sports"},
     {"key": "students", "label": "Student Directory", "icon": "🎓", "module": "students"},
+    {"key": "discipline", "label": "Discipline & Merits", "icon": "⚖️", "module": "discipline"},
+    {"key": "transport", "label": "Transport Roster", "icon": "🚌", "module": "transport"},
+    {"key": "health_visits", "label": "Clinic Visits", "icon": "🏥", "module": "health"},
+    {"key": "boarding", "label": "Boarding Allocation", "icon": "🛏️", "module": "accommodation"},
+    {"key": "staff_directory", "label": "Staff Directory", "icon": "🗂️", "module": "staff"},
+    {"key": "payroll", "label": "Payroll Register", "icon": "🧾", "module": "hr"},
 ]
 
 REPORT_KEYS = {r["key"] for r in REPORTS}
@@ -83,29 +89,53 @@ def _collect_academic(school, exam=None, class_id=None, stream_id=None):
     # The school's active grading system drives every level/points value
     # (legacy CBC fallback when the school has none configured).
     gsys = grading.get_active_system(school)
-    points_map = {item["grade_code"]: item["points"] for item in grading.grading_legend(grading_system=gsys)}
+
+    # Points lookup for the Grand PL grade used when a student is missing a
+    # subject entirely (their average grade needs points for every band).
+    legend_all = grading.grading_legend(grading_system=gsys)
+    points_map = {item["grade_code"]: item["points"] for item in legend_all}
+    band_of = {item["grade_code"]: item["points"] for item in legend_all}
+    rank_codes = [
+        code for _, code in sorted(
+            ((item["points"], item["grade_code"]) for item in legend_all),
+            reverse=True,
+        )
+    ]
+
+    def _grade_from_points(total_points, count):
+        """Average the points across subjects done, then map back to the
+        grade band that carries that point value."""
+        if not count:
+            return ""
+        avg = total_points / count
+        for code in rank_codes:
+            if points_map.get(code, 0) <= avg:
+                return code
+        return rank_codes[-1] if rank_codes else ""
 
     ranked = []  # (total_points, row_without_sno)
     for student in students:
         row = [student.name]
         total_marks = 0
         total_points = 0
+        subjects_done = 0
         for subj in subjects:
             res = exam_results.filter(student=student, subject__name__iexact=subj).first()
             if res is not None:
                 marks = res.marks
                 pl = grading.calculate_grade(marks, grading_system=gsys)["grade_code"]
+                total_marks += marks
+                total_points += points_map.get(pl, 0)
+                subjects_done += 1
             else:
-                marks = 0
+                marks = ""
                 pl = ""
             row.append(marks)
             row.append(pl)
-            total_marks += marks
-            total_points += points_map.get(pl, 0)
-        grand_pl = (
-            grading.calculate_grade(total_points // len(subjects), grading_system=gsys)["grade_code"]
-            if subjects else ""
-        )
+        # Grand PL = the combined performance level of every subject the
+        # student actually sat (average of those subject points, mapped back
+        # to the band with that point value) — not divided by all subjects.
+        grand_pl = _grade_from_points(total_points, subjects_done)
         row.extend([total_marks, total_points, grand_pl])
         ranked.append((total_points, row))
 
@@ -114,16 +144,21 @@ def _collect_academic(school, exam=None, class_id=None, stream_id=None):
     rows = [[sno] + row for sno, (_, row) in enumerate(ranked, start=1)]
 
     title = f"{school.name} - {exam_name} RESULTS" if (school is not None and exam_name) else "Academic Performance Report"
-    scope = {"exam_name": exam_name}
-    if class_id or stream_id:
-        scope_bits = []
-        if class_id:
-            from .models import SchoolClass as _SC
-            scope_bits.append(_SC.objects.filter(pk=class_id).values_list("name", flat=True).first() or "")
-        if stream_id:
-            from .models import Stream as _ST
-            scope_bits.append(f"{_ST.objects.filter(pk=stream_id).values_list('name', flat=True).first() or ''} stream")
-        scope["exam_name"] = " · ".join(b for b in [exam_name] + scope_bits if b)
+    scope_bits = []
+    if class_id:
+        from .models import SchoolClass as _SC
+        scope_bits.append(_SC.objects.filter(pk=class_id).values_list("name", flat=True).first() or "")
+    if stream_id:
+        from .models import Stream as _ST
+        scope_bits.append(f"{_ST.objects.filter(pk=stream_id).values_list('name', flat=True).first() or ''} stream")
+    scope_bits = [b for b in scope_bits if b]
+    scope = {
+        # Excel subtitle: exam plus scope. PDF keeps scope_bits separately -
+        # its heading already ends with the exam name, so repeating it there
+        # would print the exam twice on the blue title line.
+        "exam_name": " · ".join([b for b in [exam_name] + scope_bits if b]),
+        "scope_bits": scope_bits,
+    }
     return title, headers, rows, scope
 
 
@@ -247,20 +282,168 @@ def _collect_students(school):
     return "Student Directory Report", headers, rows
 
 
-def _grade(marks):
-    try:
-        marks = float(marks)
-    except (TypeError, ValueError):
-        return "-"
-    if marks >= 80:
-        return "A"
-    if marks >= 70:
-        return "B"
-    if marks >= 60:
-        return "C"
-    if marks >= 50:
-        return "D"
-    return "E"
+def _collect_discipline(school):
+    """Merit / demerit ledger across the school's behavior records."""
+    from modules.discipline.models import BehaviorRecord
+
+    qs = BehaviorRecord.objects.select_related("student", "category")
+    if school is not None:
+        qs = qs.filter(school=school)
+    qs = qs.order_by("-timestamp")[:2000]
+    headers = ["Date", "Student ID", "Student Name", "Category", "Type",
+               "Points", "Description", "Status"]
+    rows = []
+    for rec in qs:
+        rows.append([
+            rec.timestamp.strftime("%Y-%m-%d %H:%M") if rec.timestamp else "-",
+            rec.student.student_id if rec.student else "-",
+            rec.student.name if rec.student else "-",
+            rec.category.name if rec.category else "-",
+            rec.category.get_type_display() if rec.category else "-",
+            rec.points,
+            (rec.description or "-")[:120],
+            rec.status,
+        ])
+    return "Discipline & Merits Report", headers, rows
+
+
+def _collect_transport(school):
+    """Active bus assignments: who rides which route/vehicle and where."""
+    from modules.transport.models import StudentBusAssignment
+
+    qs = StudentBusAssignment.objects.select_related(
+        "student", "route", "vehicle", "stop"
+    )
+    if school is not None:
+        qs = qs.filter(school=school)
+    qs = qs.order_by("route__route_name", "student__name")[:2000]
+    headers = ["Student ID", "Student Name", "Route", "Vehicle",
+               "Seat", "Stop", "Class"]
+    rows = []
+    for a in qs:
+        rows.append([
+            a.student.student_id if a.student else "-",
+            a.student.name if a.student else "-",
+            a.route.route_name if a.route else "-",
+            a.vehicle.registration_number if a.vehicle else "-",
+            a.seat_number or "-",
+            a.stop.stop_name if a.stop else "-",
+            a.student.student_class.name if a.student and a.student.student_class else "-",
+        ])
+    return "Transport Roster Report", headers, rows
+
+
+def _collect_health_visits(school):
+    """Clinic visit log with vitals, diagnosis and follow-ups."""
+    from modules.health.models import ClinicVisit
+
+    qs = ClinicVisit.objects.select_related("student")
+    if school is not None:
+        qs = qs.filter(school=school)
+    qs = qs.order_by("-visit_datetime")[:2000]
+    headers = ["Date", "Student ID", "Student Name", "Urgency", "Symptoms",
+               "Temp (°C)", "Diagnosis", "Treatment", "Follow-up"]
+    rows = []
+    for v in qs:
+        rows.append([
+            v.visit_datetime.strftime("%Y-%m-%d %H:%M") if v.visit_datetime else "-",
+            v.student.student_id if v.student else "-",
+            v.student.name if v.student else "-",
+            v.get_urgency_display(),
+            (v.symptoms or "-")[:100],
+            str(v.temperature_celsius) if v.temperature_celsius is not None else "-",
+            (v.diagnosis or "-")[:100],
+            (v.treatment_given or "-")[:100],
+            v.follow_up_date.isoformat() if v.follow_up_date else "-",
+        ])
+    return "Clinic Visits Report", headers, rows
+
+
+def _collect_boarding(school):
+    """Live boarding occupancy: student -> dorm/room/bed."""
+    from modules.accommodation.models import BedAllocation
+
+    qs = BedAllocation.objects.filter(is_active=True).select_related(
+        "student", "bed__room__dormitory"
+    )
+    if school is not None:
+        qs = qs.filter(school=school)
+    qs = qs.order_by("bed__room__dormitory__name", "bed__room__room_number",
+                     "bed__bed_number")[:2000]
+    headers = ["Student ID", "Student Name", "Dormitory", "Room", "Bed",
+               "Class", "Allocated"]
+    rows = []
+    for alloc in qs:
+        rows.append([
+            alloc.student.student_id if alloc.student else "-",
+            alloc.student.name if alloc.student else "-",
+            alloc.bed.room.dormitory.name if alloc.bed and alloc.bed.room else "-",
+            alloc.bed.room.room_number if alloc.bed and alloc.bed.room else "-",
+            alloc.bed.bed_number if alloc.bed else "-",
+            alloc.student.student_class.name if alloc.student and alloc.student.student_class else "-",
+            alloc.allocated_date.strftime("%Y-%m-%d") if alloc.allocated_date else "-",
+        ])
+    return "Boarding Allocation Report", headers, rows
+
+
+def _collect_staff_directory(school):
+    """Full staff registry with role, contacts, IDs and payroll number."""
+    from .models import StaffRecord
+
+    qs = StaffRecord.objects.select_related("teacher")
+    if school is not None:
+        qs = qs.filter(school=school)
+    qs = qs.order_by("name")[:2000]
+    headers = ["Name", "Role", "TSC No.", "Payroll No.", "Email", "Phone",
+               "National ID", "Added"]
+    rows = []
+    for s in qs:
+        rows.append([
+            s.name,
+            s.get_role_display(),
+            s.teacher.tsc_number if s.teacher and s.teacher.tsc_number else "-",
+            s.payroll_number or "-",
+            s.email or "-",
+            s.phone or "-",
+            s.national_id or "-",
+            s.created_at.strftime("%Y-%m-%d") if s.created_at else "-",
+        ])
+    return "Staff Directory Report", headers, rows
+
+
+def _collect_payroll(school):
+    """Payroll register for the most recent run month on file."""
+    from .models import PayrollRecord, StaffRecord
+
+    qs = PayrollRecord.objects.select_related("user")
+    if school is not None:
+        qs = qs.filter(school=school)
+    latest = qs.order_by("-year", "-month").first()
+    if latest is not None:
+        qs = qs.filter(year=latest.year, month=latest.month)
+    qs = qs.order_by("user__first_name", "user__username")[:2000]
+    period = f"{latest.year}-{latest.month:02d}" if latest else ""
+    headers = ["Payroll No.", "Staff", "Basic", "Allowances", "Gross",
+               "Deductions", "Net Pay", "Status"]
+    rows = []
+    for pr in qs:
+        allowances = (
+            float(pr.house_allowance) + float(pr.transport_allow)
+            + float(pr.medical_allowance) + float(pr.other_allowances)
+        )
+        sr = StaffRecord.objects.filter(user=pr.user).first()
+        rows.append([
+            sr.payroll_number if sr and sr.payroll_number else "-",
+            pr.user.get_full_name() or pr.user.username,
+            float(pr.basic_salary),
+            round(allowances, 2),
+            float(pr.gross_salary),
+            float(pr.total_deductions),
+            float(pr.net_salary),
+            "Paid" if pr.is_paid else "Pending",
+        ])
+    title = f"Payroll Register {period}" if period else "Payroll Register"
+    return title, headers, rows
 
 
 _COLLECTORS = {
@@ -272,6 +455,12 @@ _COLLECTORS = {
     "library_overdue": _collect_library_overdue,
     "sports_participation": _collect_sports_participation,
     "students": _collect_students,
+    "discipline": _collect_discipline,
+    "transport": _collect_transport,
+    "health_visits": _collect_health_visits,
+    "boarding": _collect_boarding,
+    "staff_directory": _collect_staff_directory,
+    "payroll": _collect_payroll,
 }
 
 
@@ -350,15 +539,74 @@ def _link_callback(uri, rel):
     return uri
 
 
+def _column_widths(headers, rows, total_pt=774.0):
+    """Point-based column widths for the PDF data table.
+
+    xhtml2pdf honours point widths on <th> but ignores percentages and
+    <colgroup>, so widths are computed in points and scaled to the
+    printable page width. Each column first receives the minimum its
+    longest header word and longest unbroken cell need; remaining width is
+    shared proportionally to content length."""
+    if not headers:
+        return []
+
+    HEADER_PT = 5.0   # ~avg uppercase glyph at the 7.5px header font
+    BODY_PT = 3.8     # ~avg glyph at the 8px body font
+    PAD = 8.0         # cell padding
+
+    mins, weights = [], []
+    for i, h in enumerate(headers):
+        hstr = str(h)
+        max_cell = max_word = 0
+        for row in rows[:60]:
+            if i < len(row):
+                cell = str(row[i] if row[i] is not None else "")
+                max_cell = max(max_cell, len(cell))
+                max_word = max(max_word, max((len(w) for w in cell.split()), default=0))
+        hword = max((len(w) for w in hstr.split()), default=0)
+        # Short headers fit on one line; long ones may wrap between words.
+        hmin = len(hstr) if len(hstr) <= 14 else hword
+        min_pt = max(hmin * HEADER_PT + PAD, max_word * BODY_PT + PAD, 22.0)
+        mins.append(min_pt)
+        weights.append(max(len(hstr) * 0.4, min(max_cell, 24) * 0.6, 4.0))
+
+    spare = max(total_pt - sum(mins), 0.0)
+    weight_total = sum(weights) or 1.0
+    widths = [m + spare * w / weight_total for m, w in zip(mins, weights)]
+    if sum(widths) > total_pt:  # minimums alone overflow: squeeze evenly
+        scale = total_pt / sum(widths)
+        widths = [w * scale for w in widths]
+    # Integer points only: xhtml2pdf ignores float values in the width
+    # attribute (int("23.5") fails), which silently reverts to auto layout.
+    int_widths = [int(w) for w in widths]
+    int_widths[-1] += int(total_pt) - sum(int_widths)  # absorb rounding remainder
+    return int_widths
+
+
 def _pdf_response(request, title, headers, rows, filename, school=None, subtitle=""):
     school_name = school.name if school is not None else ""
     logo_url = ""
     if school is not None and getattr(school, "logo", None):
         logo_url = school.logo.url
+
+    # One clean heading line: the title often already embeds the school name
+    # (e.g. "Rachar Comprehensive School - Targeter RESULTS"), so strip that
+    # prefix and join any remaining scope info to avoid duplication.
+    heading = title or ""
+    if school_name:
+        heading = heading.replace(f"{school_name} - ", "").replace(
+            f"{school_name} – ", "").replace(f"{school_name}: ", "")
+    if subtitle and subtitle not in heading:
+        heading = f"{heading} · {subtitle}" if heading else subtitle
+
+    widths = _column_widths(headers, rows)
+    cols = [{"label": str(h), "width": w} for h, w in zip(headers, widths)]
+
     html = render_to_string("results/report_pdf.html", {
         "title": title,
-        "subtitle": subtitle,
+        "report_heading": heading or "Report",
         "headers": headers,
+        "cols": cols,
         "rows": rows,
         "today": datetime.date.today(),
         "school_name": school_name,
@@ -401,8 +649,14 @@ def report_export(request, report_key, fmt):
             # Fall back to the school's most recent exam so a plain export
             # still produces a report.
             exam = Exam.objects.filter(school=school).order_by("-id").first()
-        title, headers, rows, extra = _collect_academic(school, exam)
-        subtitle = extra.get("exam_name", "")
+        class_id = request.GET.get("class_id") or None
+        stream_id = request.GET.get("stream_id") or None
+        title, headers, rows, extra = _collect_academic(
+            school, exam, class_id=class_id, stream_id=stream_id)
+        exam_label = extra.get("exam_name", "")
+        # The PDF heading already ends with the exam name ("... RESULTS"), so
+        # give it only the class/stream scope; Excel shows the full label.
+        subtitle = exam_label if fmt == "excel" else " · ".join(extra.get("scope_bits", []))
     else:
         title, headers, rows = _COLLECTORS[report_key](school)
 

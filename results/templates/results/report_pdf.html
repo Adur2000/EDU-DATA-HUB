@@ -6,93 +6,123 @@
     <style>
         @page {
             size: A4 landscape;
-            margin: 1.4cm;
+            margin: 1.2cm 1.2cm 1.6cm 1.2cm;
         }
         body {
             font-family: Helvetica, Arial, sans-serif;
-            color: #1e293b;
+            color: #0f172a;
             font-size: 10px;
         }
-        .school-banner {
-            text-align: center;
+
+        /* ── Masthead ────────────────────────────────────────────────
+           xhtml2pdf-safe styling: character spread and collapsed-border
+           table models are not supported, so borders are declared
+           per-cell and type is sized plainly. */
+        .masthead {
+            padding: 2px 0;
             margin-bottom: 12px;
-            padding-bottom: 8px;
-            border-bottom: 3px solid #163a5f;
         }
-        .school-banner img.school-logo {
-            height: 44px;
-            margin-bottom: 2px;
-        }
-        .school-banner .school-name {
-            font-size: 18px;
+        .school-logo { height: 40px; }
+        .school-name {
+            font-size: 16px;
             font-weight: bold;
-            color: #163a5f;
+            color: #0f172a;
             margin: 0;
         }
-        .school-banner .report-title {
-            font-size: 13px;
-            color: #334155;
-            margin: 2px 0 0;
-        }
-        .school-banner .meta {
-            color: #64748b;
-            font-size: 9px;
-            margin-top: 2px;
-        }
-        .watermark {
-            position: absolute;
-            left: 200px;
-            top: 235px;
-            font-size: 42px;
+        .report-title {
+            font-size: 10.5px;
             font-weight: bold;
-            color: #dfe7f0;
-            text-transform: uppercase;
-            letter-spacing: 4px;
+            color: #2563eb;
+            margin: 3px 0 0;
         }
-        table {
-            width: 100%;
-            border-collapse: collapse;
+        .meta {
+            color: #64748b;
+            font-size: 8.5px;
+            margin-top: 4px;
         }
-        th {
-            background: #163a5f;
+
+        /* ── Data table: full bordered grid (xhtml2pdf-safe) ─────────
+           Table width comes from the width="774" attribute (A4 landscape
+           minus margins). A CSS width here would switch xhtml2pdf into
+           auto-layout and make it ignore the per-column <th> widths. */
+        table.data {
+        }
+        table.data th {
+            background-color: #16324f;
             color: #ffffff;
-            padding: 5px 6px;
-            text-align: left;
-            font-size: 8.5px;
-            text-transform: uppercase;
-            letter-spacing: 0.2px;
+            padding: 5px 4px;
+            text-align: center;
+            font-size: 7.5px;
+            border: 0.5px solid #16324f;
         }
-        td {
-            border: 1px solid #e2e8f0;
-            padding: 4px 6px;
-            font-size: 8.5px;
+        table.data td {
+            border: 0.5px solid #cbd5e1;
+            /* NOTE: no CSS padding here - a td padding rule makes
+               xhtml2pdf ignore every column width attribute. Cell spacing
+               is applied via cellpadding on the <table> element instead. */
+            font-size: 8px;
+            color: #1e293b;
         }
-        tr:nth-child(even) td {
-            background: #f8fafc;
-        }
+        td.ctr { text-align: center; }
+
         .empty {
             text-align: center;
             color: #94a3b8;
             padding: 24px;
-            font-size: 12px;
+            font-size: 11px;
         }
+
+        .watermark {
+            position: absolute;
+            left: 190px;
+            top: 250px;
+            font-size: 38px;
+            font-weight: bold;
+            color: #eef2f7;
+        }
+
         .report-footer {
-            margin-top: 16px;
+            margin-top: 14px;
             color: #94a3b8;
-            font-size: 9px;
-            text-align: right;
+            font-size: 8px;
         }
+        .footer-line {
+            border-top: 0.5px solid #e2e8f0;
+            padding-top: 5px;
+        }
+        .footer-left { text-align: left; }
+        .footer-right { text-align: right; }
     </style>
 </head>
 <body>
-    <div class="school-banner">
-        {% if school_logo_url %}<img class="school-logo" src="{{ school_logo_url }}" alt="{{ school_name }}">{% endif %}
+    <div class="masthead">
+        {% if school_logo_url %}<img class="school-logo" src="{{ school_logo_url }}" alt="">{% endif %}
         <p class="school-name">{{ school_name }}</p>
-        <p class="report-title">{{ title }}{% if subtitle %} — {{ subtitle }}{% endif %}</p>
-        <div class="meta">Generated on {{ today|date:"F j, Y" }}</div>
+        <p class="report-title">{{ report_heading }}</p>
+        <div class="meta">Generated on {{ today|date:"F j, Y" }} · EduData Hub Quick Report Export</div>
     </div>
 
-    <table>
+    {% if cols %}
+    <table class="data" cellpadding="4" cellspacing="0" width="774">
+        <thead>
+            <tr>
+                {% for c in cols %}<th width="{{ c.width }}">{{ c.label }}</th>{% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+            <tr>
+                {% for cell in row %}
+                <td>{% if forloop.first %}<b>{{ cell }}</b>{% else %}{{ cell }}{% endif %}</td>
+                {% endfor %}
+            </tr>
+            {% empty %}
+            <tr><td colspan="{{ cols|length }}" class="empty">No data available for this report.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <table class="data" cellpadding="4" cellspacing="0" width="774">
         <thead>
             <tr>
                 {% for h in headers %}
@@ -104,7 +134,7 @@
             {% for row in rows %}
             <tr>
                 {% for cell in row %}
-                <td>{{ cell }}</td>
+                <td>{% if forloop.first %}<b>{{ cell }}</b>{% else %}{{ cell }}{% endif %}</td>
                 {% endfor %}
             </tr>
             {% empty %}
@@ -112,11 +142,16 @@
             {% endfor %}
         </tbody>
     </table>
+    {% endif %}
 
     {% if watermark %}
     <div class="watermark">{{ watermark }}</div>
     {% endif %}
 
-    <div class="report-footer">{{ school_name|default:"Student Result Management System" }} · EduData Hub · Quick Report Export</div>
+    <div class="report-footer footer-line">
+        <span class="footer-left">{{ school_name|default:"Student Result Management System" }} — confidential, for internal school use</span>
+        &nbsp;·&nbsp;
+        <span class="footer-right">Generated by EduData Hub · {{ today|date:"d M Y" }}</span>
+    </div>
 </body>
 </html>

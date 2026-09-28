@@ -63,6 +63,18 @@ SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 USE_X_FORWARDED_HOST = True
 USE_X_FORWARDED_PORT = True
 
+# ── Tuition Room subdomain support (Type B standalone tenants) ──────────
+# The Tuition Room is reachable at BOTH /tuition/ (path prefix, Type A
+# schools) and tuition.<domain> (subdomain, Type B centers). Sessions and
+# CSRF must span the subdomain, so when a parent domain is configured the
+# cookies are widened to it. DISABLED by default — enabling this changes
+# cookie scope for every module, so only set it once DNS for the tuition
+# subdomain is live (e.g. TUITION_COOKIE_DOMAIN=.edudatahub.com).
+TUITION_COOKIE_DOMAIN = os.environ.get('TUITION_COOKIE_DOMAIN', '')
+if TUITION_COOKIE_DOMAIN:
+    SESSION_COOKIE_DOMAIN = TUITION_COOKIE_DOMAIN
+    CSRF_COOKIE_DOMAIN = TUITION_COOKIE_DOMAIN
+
 # CSRF trusted origins: development proxies plus every configured production
 # host (scheme required by Django 4+).
 CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
@@ -149,7 +161,10 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'results.context_processors.permission_context',
+                'results.context_processors.system_banners',
+                'results.context_processors.whatsapp_widget',
                 'results.context_processors.portal_shell',
+                'results.tuition_context.tuition_context',
                 'results.context_processors.help_reachout_context',
             ],
         },
@@ -178,8 +193,38 @@ else:
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
             'NAME': BASE_DIR / 'db.sqlite3',
+            # WAL lets readers and the audit-log writer proceed concurrently
+            # instead of every write briefly blocking all reads.
+            'OPTIONS': {
+                'init_command': (
+                    'PRAGMA journal_mode=WAL;'
+                    'PRAGMA synchronous=NORMAL;'
+                    'PRAGMA busy_timeout=5000;'
+                ),
+                'transaction_mode': 'IMMEDIATE',
+            },
         }
     }
+
+# ------------------------------------------------------------------
+# Caching. Local-memory by default (per-process, zero setup); set
+# REDIS_URL on Railway to share cache across gunicorn workers.
+# ------------------------------------------------------------------
+REDIS_URL = os.environ.get('REDIS_URL')
+CACHES = {
+    'default': (
+        {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': REDIS_URL,
+        }
+        if REDIS_URL
+        else {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'edudata-shared',
+        }
+    ),
+}
+CACHE_TTL = env_int('DJANGO_CACHE_TTL', 30)
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [

@@ -79,6 +79,10 @@
       {% if user.role == "admin" or user.is_superuser or user.role == "ceo" or user.role == "super_admin" %}
       <a href="{% url 'module_sms:compose' %}" class="btn btn-sm" style="background:#e91e63;color:#fff;">📩 Bulk SMS</a>
       {% endif %}
+      {% if user.role == "admin" %}
+      <a href="{% url 'module_communication:wa_inbox' %}" class="btn btn-sm" style="background:#25D366;color:#fff;">📲 WhatsApp Inbox{% if wa_inbox_unread %} ({{ wa_inbox_unread }}){% endif %}</a>
+      <a href="{% url 'module_communication:wa_school_settings' %}" class="btn btn-sm" style="background:#128C7E;color:#fff;">📞 WhatsApp Number</a>
+      {% endif %}
     </div>
   </div>
 

@@ -1,5 +1,6 @@
 from django.urls import path
 from . import tuition_views as tv
+from . import tuition_phase1_views as p1
 
 urlpatterns = [
     # dashboard
@@ -55,4 +56,25 @@ urlpatterns = [
     path('live/<int:pk>/room/', tv.tuition_live_room, name='tuition_live_room'),
     path('live/<int:pk>/end/', tv.tuition_live_end, name='tuition_live_end'),
     path('live/<int:pk>/cancel/', tv.tuition_live_cancel, name='tuition_live_cancel'),
+
+    # ── Phase 1: SSO ────────────────────────────────────────────────────────
+    path('sso/', p1.tuition_sso_entry, name='tuition_sso_entry'),
+    path('sso/launch/', p1.tuition_sso_launch, name='tuition_sso_launch'),
+
+    # ── Phase 1: Import (Type A only) ───────────────────────────────────────
+    path('import/', p1.tuition_import, name='tuition_import'),
+
+    # ── Phase 1: Unified notification log ───────────────────────────────────
+    path('notifications/', p1.tuition_notifications_log, name='tuition_notifications_log'),
+
+    # ── Phase 1: Parent portal (admin accounts + parent view) ───────────────
+    path('parents/', p1.tuition_parent_admin, name='tuition_parent_admin'),
+    path('parents/link/', p1.tuition_parent_link, name='tuition_parent_link'),
+    path('parents/unlink/<int:pk>/', p1.tuition_parent_unlink, name='tuition_parent_unlink'),
+    path('portal/parent/', p1.tuition_parent_portal, name='tuition_parent_portal'),
+
+    # ── Phase 1: Student portal (admin accounts + student view) ─────────────
+    path('students-portal/', p1.tuition_student_admin, name='tuition_student_admin'),
+    path('students-portal/provision/', p1.tuition_student_provision, name='tuition_student_provision'),
+    path('portal/student/', p1.tuition_student_portal, name='tuition_student_portal'),
 ]

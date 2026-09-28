@@ -32,8 +32,10 @@
             color: #eaeaea;
         }
 
+        /* Global fallback; branded tables scope their own thead override. */
         body.dark-mode th {
             background: #333 !important;
+            color: #eaeaea !important;
         }
 
         /* ================= TOP NAV ================= */
@@ -42,6 +44,11 @@
             padding: 4px 10px;
             min-height: 35px;
             overflow: hidden;
+            /* sit beside the fixed sidebar on desktop; --sidebar-offset is set by
+               dashboards that ship their own fixed sidebar (school-admin = 176px) */
+            margin-left: var(--sidebar-offset, 0px);
+            width: calc(100% - var(--sidebar-offset, 0px));
+            box-sizing: border-box;
         }
 
         .marquee {
@@ -64,6 +71,40 @@
             100% { transform: translateX(-100%); }
         }
 
+        @keyframes scroll-right {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(0%); }
+        }
+
+        /* ── Scheduled system update notice (all dashboards) ── */
+        .sys-update-bar {
+            background: linear-gradient(90deg, #b45309, #d97706, #b45309);
+            color: #fff;
+            padding: 6px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 2px 6px rgba(0,0,0,.15);
+            /* sit beside the fixed sidebar on desktop; follows --sidebar-offset */
+            margin-left: var(--sidebar-offset, 0px);
+            width: calc(100% - var(--sidebar-offset, 0px));
+            box-sizing: border-box;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sys-update-bar { line-height: 1.4; max-height: 34px; }
+        .sys-update-bar .su-ic { font-size: 14px; flex: 0 0 auto; }
+        .sys-update-bar .su-when { opacity: .92; font-weight: 700; white-space: nowrap; flex: 0 0 auto; }
+        .sys-update-bar .su-text { overflow: hidden; text-overflow: ellipsis; }
+        @media (max-width: 768px) {
+            .sys-update-bar,
+            .user-bar { margin-left: 0; width: 100%; }
+            .sys-update-bar { flex-wrap: nowrap; }
+        }
+
         /* ================= USER BAR ================= */
         .user-bar {
             background: white;
@@ -72,6 +113,11 @@
             justify-content: space-between;
             align-items: center;
             box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            /* pages with their own fixed sidebar also offset the user-bar so the
+               dark sidebar never paints over the Home/Logout controls */
+            margin-left: var(--sidebar-offset, 0px);
+            width: calc(100% - var(--sidebar-offset, 0px));
+            box-sizing: border-box;
         }
 
         .left-bar {
@@ -191,6 +237,7 @@
             border: 1px solid #ddd;
         }
 
+        /* Global fallback; branded tables scope their own thead override. */
         table th {
             background: #2575fc;
             color: white;
@@ -198,6 +245,128 @@
 
         body.dark-mode table td {
             border: 1px solid #444;
+        }
+
+        /* ================= MOBILE / TABLET RESPONSIVE ================= */
+        @media (max-width: 1024px) {
+            .user-bar {
+                flex-wrap: wrap;
+                gap: 8px;
+                padding: 10px 12px;
+            }
+
+            .left-bar {
+                flex-wrap: wrap;
+                gap: 6px;
+                width: 100%;
+            }
+
+            .home-btn {
+                flex: 0 1 auto;
+                font-size: 13px;
+                padding: 7px 12px;
+            }
+
+            .page-container {
+                padding: 12px;
+            }
+        }
+
+        /* Phones: stack everything, keep tables usable with horizontal scroll */
+        @media (max-width: 768px) {
+            .nav-title {
+                font-size: 12px;
+            }
+
+            .user-bar {
+                padding: 8px;
+                gap: 6px;
+            }
+
+            .left-bar {
+                gap: 5px;
+            }
+
+            .home-btn {
+                font-size: 12px;
+                padding: 8px 10px;
+                min-height: 44px; /* touch target */
+                display: inline-flex;
+                align-items: center;
+            }
+
+            .profile img {
+                width: 36px;
+                height: 36px;
+            }
+
+            .logout-btn,
+            .theme-mini-btn {
+                min-height: 40px;
+                min-width: 40px;
+            }
+
+            .profile-details {
+                position: fixed;
+                top: auto;
+                right: 8px;
+                left: 8px;
+                min-width: 0;
+            }
+
+            .page-container {
+                padding: 10px 8px;
+                overflow-x: auto; /* wide tables scroll here instead of pushing the page */
+                -webkit-overflow-scrolling: touch;
+            }
+
+            table {
+                font-size: 13px;
+            }
+
+            table th,
+            table td {
+                padding: 8px 6px;
+                white-space: nowrap;
+            }
+
+            /* Report cards and other composed layouts keep wrapping */
+            .rc table th,
+            .rc table td {
+                white-space: normal;
+            }
+
+            /* Forms and buttons fill the width nicely */
+            input[type="text"], input[type="email"], input[type="password"],
+            input[type="number"], input[type="date"], input[type="tel"],
+            select, textarea {
+                width: 100%;
+                max-width: 100%;
+                box-sizing: border-box;
+                min-height: 44px;
+                font-size: 16px; /* stops iOS zoom-on-focus */
+            }
+
+            button, .home-btn {
+                max-width: 100%;
+            }
+
+            #ctx-help-panel {
+                width: 100% !important;
+                max-width: 100vw;
+            }
+        }
+
+        /* The global table th rule (#2575fc white on light blue) was
+           defeating the branded gradient headers on the admissions table
+           in dark mode. Scope the override to table.adm only. */
+        body.dark-mode table.adm th {
+            background: linear-gradient(135deg, #1d4ed8, #2563eb) !important;
+            color: #fff !important;
+            border-bottom: 2px solid #1e40af !important;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            font-weight: 800 !important;
         }
 
     </style>
@@ -236,16 +405,29 @@
 <body>
 
 <!-- ================= TOP NAV ================= -->
+{% if ticker and ticker.enabled %}
 <nav>
     <div class="marquee">
-        <span class="nav-title">
+        <span class="nav-title" style="animation-duration: {{ ticker.speed }}s;{% if ticker.direction == 'right' %} animation-name: scroll-right;{% endif %}">
+            {% if ticker.text %}{{ ticker.text }}{% else %}
             STUDENT RESULT MANAGEMENT SYSTEM |
             EMAIL: EDUDATA@GMAIL.COM |
             CALL: +254745300566 |
-            WHATSAPP: +254745300566
+            WHATSAPP: +254745300566{% endif %}
         </span>
     </div>
 </nav>
+{% endif %}
+
+{% if update_notice %}
+<div class="sys-update-bar">
+    <span class="su-ic">🛠️</span>
+    <span class="su-text">{{ update_notice.title }}{% if update_notice.message %} — {{ update_notice.message }}{% endif %}</span>
+    {% if update_notice.scheduled_at %}
+    <span class="su-when">📅 {{ update_notice.scheduled_at|date:"D, d M Y \a\t H:i" }}{% if update_notice.show_until %} · visible until {{ update_notice.show_until|date:"d M Y H:i" }}{% endif %}</span>
+    {% endif %}
+</div>
+{% endif %}
 
 {% if user.is_authenticated %}
 
@@ -254,15 +436,12 @@
     <div class="left-bar">
         {% with url_name=request.resolver_match.url_name %}
             {% if url_name != "school_admin_dashboard" and url_name != "ceo_dashboard" and url_name != "teacher_dashboard" %}
-                <a href="{% url 'school_admin_dashboard' %}" class="home-btn">
-                    🏠 Home
-                </a>
-                {# ← Back next to Home on every page except the dashboards and login #}
-                {% include "partials/back_button.html" with fallback="/dashboard/" %}
+                {# Single Home + Back control; portal_shell supplies role-aware home_url. #}
+                {% include "partials/back_button.html" with fallback=home_url|default:"/dashboard/" %}
             {% endif %}
         {% endwith %}
         {% if user.role == "parent" %}
-            <a href="{% url 'module_payments:parent_payment_home' %}" class="home-btn">💳 Pay Fees</a>
+            <a href="{% url 'parent_fee_statement' %}" class="home-btn">🧾 Receipt Statement</a>
         {% endif %}
         {% if user.is_superuser or user.role == "ceo" or user.role == "super_admin" %}
             <a href="{% url 'settings' %}" class="home-btn">⚙️ Settings</a>
@@ -367,6 +546,7 @@ function openContextualHelp(){
 function closeContextualHelp(){ document.getElementById('ctx-help-panel').style.display='none'; }
 </script>
 <div id="lm-modal-root" style="display:none"></div>
+{% include "communication/_wa_widget.html" %}
 <script>
 (function(){
   // Any "locked module" sidebar link opens the Access-Denied popup instead of

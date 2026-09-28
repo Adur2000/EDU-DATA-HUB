@@ -1,0 +1,124 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ subject.get_full_name|default:subject.username }} — Audit timeline</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<style>
+  .lg-badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;}
+  .lg-upload{background:#052e16;color:#4ade80;} .lg-download{background:#1e3a8a;color:#93c5fd;}
+  .lg-report_card{background:#3b0764;color:#d8b4fe;} .lg-login{background:#713f12;color:#fde68a;}
+  .lg-permission{background:#450a0a;color:#fca5a5;} .lg-delete{background:#450a0a;color:#f87171;}
+  .lg-update{background:#1e3a8a;color:#93c5fd;} .lg-view,.lg-other{background:#1f2937;color:#9ca3af;}
+  .av{width:46px;height:46px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;background:linear-gradient(135deg,#1d4ed8,#7c3aed);color:#fff;}
+  .pager{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap;}
+  .t-empty{text-align:center;color:#8ea0bd;padding:26px 0;}
+  .ct-tbl-wrap{overflow-x:auto;}
+  .ct-tbl td,.ct-tbl th{font-size:12.5px;}
+</style>
+</head>
+<body class="ct-body">
+{% include "partials/ct_bars.html" %}
+
+
+<aside class="ct-sidebar">
+    <div class="ct-brand">
+        <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+        <div><h2>EduData Hub</h2><small>Control Tower</small></div>
+    </div>
+    <div class="ct-nav-label">Command Center</div>
+    <nav class="ct-nav">
+        <a href="{% url 'audit_overview' %}"><span class="ic">🛰️</span><span>School Audit</span></a>
+        <a href="{% url 'activity_log' %}"><span class="ic">📜</span><span>Activity Log</span></a>
+    </nav>
+    <div class="ct-side-foot">
+        <div class="ct-who">
+            <span class="ct-avatar">{{ user.username|first|upper }}</span>
+            <div><b>{{ user.get_full_name|default:user.username }}</b><small>Signed in</small></div>
+        </div>
+        <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="ct-logout"><span class="ic">🚪</span><span>Logout</span></button>
+        </form>
+    </div>
+</aside>
+
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div style="display:flex;align-items:center;gap:14px;">
+            <span class="av">{{ subject.username|first|upper }}</span>
+            <div>
+                <h1 style="margin:0;">{{ subject.get_full_name|default:subject.username }}</h1>
+                <p class="sub" style="margin:2px 0 0;">{{ subject.role|title|default:"User" }} · @{{ subject.username }} · full activity timeline</p>
+            </div>
+        </div>
+        <div class="ct-tools">
+            <form method="GET" style="display:flex;gap:8px;align-items:center;">
+                <input type="date" name="start" class="ct-input" value="{{ start }}">
+                <input type="date" name="end" class="ct-input" value="{{ end }}">
+                <button type="submit" class="ct-btn gold">Apply</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="ct-kpi-grid">
+        <div class="ct-kpi blue"><div class="k-label">Total events</div><div class="k-value">{{ total }}</div></div>
+        {% for t in type_rows|slice:":5" %}
+        <div class="ct-kpi"><div class="k-label">{{ t.action_type|default:"other"|title }}</div><div class="k-value">{{ t.total }}</div></div>
+        {% endfor %}
+    </div>
+
+    <!-- Top modules for this user -->
+    <div class="ct-panel" style="margin-bottom:18px;">
+        <h3 style="margin:0 0 12px;color:#fff;">📊 Modules used</h3>
+        {% if module_rows %}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            {% for m in module_rows %}
+            <span style="background:#111c33;border-radius:20px;padding:6px 14px;color:#e2e8f0;font-size:12.5px;">
+                {{ m.label }} <b style="color:#fbbf24;">{{ m.total }}</b>
+            </span>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="t-empty">No activity in this range.</p>
+        {% endif %}
+    </div>
+
+    <!-- Timeline -->
+    <div class="ct-panel" style="padding:0;overflow:hidden;">
+        <div class="ct-tbl-wrap">
+            <table class="ct-table ct-tbl">
+                <thead><tr><th>Event</th><th>Action</th><th>School</th><th>Module</th><th>IP</th><th>Time</th></tr></thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td><span class="lg-badge lg-{{ log.action_type|default:'other' }}">{{ log.action_type|default:"action" }}</span></td>
+                        <td style="color:#e2e8f0;">
+                            {{ log.action }}
+                            {% if log.action_details %}<br><small style="color:#8ea0bd;">{{ log.action_details }}</small>{% endif %}
+                        </td>
+                        <td><small style="color:#8ea0bd;">{{ log.school.name|default:"—" }}</small></td>
+                        <td><small style="color:#8ea0bd;">{{ log.module|title|default:"—" }}</small></td>
+                        <td><small style="color:#8ea0bd;">{{ log.ip_address|default:"—" }}</small></td>
+                        <td><small style="color:#8ea0bd;">{{ log.timestamp|date:"d M Y · H:i" }}</small></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="t-empty">No activity in this range.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if logs.has_other_pages %}
+    <div class="pager">
+        {% if logs.has_previous %}<a class="ct-btn" href="?page={{ logs.previous_page_number }}&start={{ start }}&end={{ end }}">← Prev</a>{% endif %}
+        <span style="color:#8ea0bd;font-size:13px;">Page {{ logs.number }} of {{ logs.paginator.num_pages }}</span>
+        {% if logs.has_next %}<a class="ct-btn" href="?page={{ logs.next_page_number }}&start={{ start }}&end={{ end }}">Next →</a>{% endif %}
+    </div>
+    {% endif %}
+</main>
+</body>
+</html>

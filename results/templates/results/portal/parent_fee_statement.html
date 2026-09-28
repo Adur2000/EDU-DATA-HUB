@@ -41,6 +41,114 @@
   .fex-card .hint{font-size:.75rem;color:#64748b;margin-bottom:12px;}
   @media (max-width:860px){.fex-kpis{grid-template-columns:repeat(2,1fr);}}
   @media (max-width:560px){.fex-hero{padding:16px;}.fex-hero .balance{text-align:left;}}
+
+  /* ── RESPONSIVE SYSTEM ── */
+  /* Mobile-first: Android phone <768px, tablet 768-1365px, desktop >=1366px */
+  @media (max-width: 767px) {
+    .fex-hero{padding:14px 16px;}
+    .fex-hero .balance{text-align:left;}
+    .fex-hero .who{b-display:flex;flex-direction:column;align-items:flex-start;gap:4px;}
+    .fex-hero .who .av{width:36px;height:36px;font-size:.9rem;}
+    .fex-hero h2{font-size:1.1rem;}
+    .fex-kpis{grid-template-columns:repeat(2,1fr);gap:10px;}
+    .fex-kpi{padding:10px 12px;}
+    .fex-kpi .num{font-size:19px;}
+    .fex-kpi .lbl{font-size:9.5px;}
+    .fex-card{padding:13px;}
+    .fex-card h3{font-size:14px;}
+    .fex-table{font-size:11.5px;}
+    .fex-table th{padding:7px 5px;font-size:9.5px;}
+    .fex-table td{padding:8px 5px;}
+    .fex-badge{font-size:.65rem;padding:2px 8px;}
+    .fex-bar{height:5px;}
+    .pp-grid{grid-template-columns:1fr;}
+    .pp-col{gap:12px;}
+  }
+  @media (min-width: 768px) and (max-width: 1365px) {
+    .fex-hero{padding:18px 20px;}
+    .fex-hero .balance{text-align:left;}
+    .fex-hero .balance .num{font-size:1.4rem;}
+    .fex-kpis{grid-template-columns:repeat(2,1fr);gap:12px;}
+    .fex-kpi{padding:12px 14px;}
+    .fex-kpi .num{font-size:22px;}
+    .fex-table{font-size:12px;}
+    .fex-table th{padding:7px 6px;font-size:10px;}
+    .fex-table td{padding:9px 6px;}
+    .fex-badge{font-size:.68rem;padding:2px 8px;}
+    .fex-bar{height:6px;}
+    .pp-grid{grid-template-columns:1fr;}
+    .pp-col{gap:12px;}
+    .pp-card{padding:14px;}
+  }
+  @media (min-width: 1366px) {
+    .fex-hero{padding:20px 24px;}
+    .fex-hero .balance{text-align:right;}
+    .fex-hero .balance .num{font-size:1.7rem;}
+    .fex-kpis{grid-template-columns:repeat(4,1fr);gap:12px;}
+    .fex-kpi{padding:14px 16px;}
+    .fex-kpi .num{font-size:24px;}
+    .fex-table{font-size:12.5px;}
+    .fex-table th{padding:8px 6px;font-size:10.5px;}
+    .fex-table td{padding:10px 6px;}
+    .fex-badge{font-size:.7rem;padding:3px 10px;}
+    .fex-bar{height:6px;}
+  }
+
+  /* ── RESPONSIVE SYSTEM ── */
+  /* Mobile-first system: Android phone <768px, tablet 768-1365px,
+     desktop >=1366px.  Base styles are mobile; progressively enhance. */
+  @media (max-width: 767px) {
+    /* Android phone ─ stack everything */
+    .fex-hero{padding:14px 16px;}
+    .fex-hero .balance{text-align:left;}
+    .fex-hero h2{font-size:1.1rem;}
+    .fex-hero .who{b-display:flex;flex-direction:column;align-items:flex-start;gap:6px;}
+    .fex-hero .who .av{width:40px;height:40px;font-size:1rem;}
+    .fex-kpis{grid-template-columns:repeat(2,1fr);gap:10px;}
+    .fex-kpi{padding:10px 12px;}
+    .fex-kpi .num{font-size:20px;}
+    .fex-kpi .lbl{font-size:9.5px;}
+    .fex-card{padding:14px;}
+    .fex-card h3{font-size:14px;}
+    .fex-table{font-size:11.5px;}
+    .fex-table th{padding:7px 5px;font-size:10px;}
+    .fex-table td{padding:8px 5px;}
+    .fex-badge{font-size:.65rem;padding:2px 8px;}
+    .fex-bar{height:5px;}
+    .fex-card h3{display: flex;align-items:center;gap:6px;}
+  }
+  @media (min-width: 768px) and (max-width: 1365px) {
+    /* Tablet ─ 2-column grid, 2 KPI columns */
+    .fex-hero{padding:18px 20px;}
+    .fex-hero .who{ flex-direction:column;align-items:flex-start;gap:6px;}
+    .fex-hero .balance{text-align:left;}
+    .fex-hero .balance .num{font-size:1.4rem;}
+    .fex-kpis{grid-template-columns:repeat(2,1fr);gap:12px;}
+    .fex-kpi{padding:12px 14px;}
+    .fex-kpi .num{font-size:22px;}
+    .fex-table{font-size:12px;}
+    .fex-table th{padding:7px 6px;font-size:10.5px;}
+    .fex-table td{padding:9px 6px;}
+    .fex-badge{font-size:.68rem;padding:2px 8px;}
+    .fex-bar{height:6px;}
+    .pp-grid{grid-template-columns:1fr;}
+    .pp-col{gap:12px;}
+    .pp-card{padding:14px;}
+  }
+  @media (min-width: 1366px) {
+    /* Desktop (≥1366px) ─ full layout */
+    .fex-hero{padding:20px 24px;}
+    .fex-hero .balance{text-align:right;}
+    .fex-hero .balance .num{font-size:1.7rem;}
+    .fex-kpis{grid-template-columns:repeat(4,1fr);gap:12px;}
+    .fex-kpi{padding:14px 16px;}
+    .fex-kpi .num{font-size:24px;}
+    .fex-table{font-size:12.5px;}
+    .fex-table th{padding:8px 6px;font-size:10.5px;}
+    .fex-table td{padding:10px 6px;}
+    .fex-badge{font-size:.7rem;padding:3px 10px;}
+    .fex-bar{height:6px;}
+  }
 </style>
 
 <div class="pp-wrap">

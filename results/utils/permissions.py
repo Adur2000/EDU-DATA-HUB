@@ -2,7 +2,6 @@ from results.models import ModulePermission
 
 
 def has_access(user, module, action="view"):
-
     # CEO ALWAYS HAS ACCESS
     if user.role == "ceo":
         return True

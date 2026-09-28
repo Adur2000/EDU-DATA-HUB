@@ -109,6 +109,8 @@ tr:hover td{background:#f4f7fc;}
                     <tr>
                         <th>#</th>
                         <th>Teacher</th>
+                        <th>TSC No.</th>
+                        <th>Payroll No.</th>
                         <th>Email</th>
                         <th>Class &amp; Stream</th>
                         <th>Subjects</th>
@@ -120,6 +122,8 @@ tr:hover td{background:#f4f7fc;}
                     <tr>
                         <td>{{ forloop.counter }}</td>
                         <td><strong style="color:#1e3c72;">👤 {{ teacher.full_name }}</strong></td>
+                        <td>{{ teacher.tsc_number|default:"—" }}</td>
+                        <td>{{ teacher.payroll_number|default:"—" }}</td>
                         <td>📧 {{ teacher.email|default:"—" }}</td>
                         <td>
                             {% for c in teacher.classes.all %}
@@ -139,7 +143,7 @@ tr:hover td{background:#f4f7fc;}
                         </td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="6" class="empty">No teachers found — click <strong>＋ Add Teacher</strong> to register the first one.</td></tr>
+                    <tr><td colspan="8" class="empty">No teachers found — click <strong>＋ Add Teacher</strong> to register the first one.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -152,6 +156,8 @@ tr:hover td{background:#f4f7fc;}
                     <tr>
                         <th>Name</th>
                         <th>Role</th>
+                        <th>TSC No.</th>
+                        <th>Payroll No.</th>
                         <th>Email</th>
                         <th>Phone</th>
                         <th>National ID</th>
@@ -171,9 +177,13 @@ tr:hover td{background:#f4f7fc;}
                                     data-email="{{ s.email|default:'—' }}"
                                     data-phone="{{ s.phone|default:'—' }}"
                                     data-national="{{ s.national_id|default:'—' }}"
+                                    data-tsc="{{ s.teacher.tsc_number|default:'—' }}"
+                                    data-payroll="{{ s.payroll_number|default:'—' }}"
                                     onclick="openManage(this)">👤 {{ s.name }}</button>
                         </td>
                         <td><span class="badge b-role">{{ s.get_role_display }}</span></td>
+                        <td>{{ s.teacher.tsc_number|default:"—" }}</td>
+                        <td>{{ s.payroll_number|default:"—" }}</td>
                         <td>{{ s.email|default:"—" }}</td>
                         <td>{{ s.phone|default:"—" }}</td>
                         <td>{{ s.national_id|default:"—" }}</td>
@@ -190,7 +200,7 @@ tr:hover td{background:#f4f7fc;}
                         <td>{{ s.created_at|date:"d M Y" }}</td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="8" class="empty">No staff members yet — click <strong>＋ Add Staff</strong> to register the first staff member.</td></tr>
+                    <tr><td colspan="10" class="empty">No staff members yet — click <strong>＋ Add Staff</strong> to register the first staff member.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -229,9 +239,15 @@ tr:hover td{background:#f4f7fc;}
                     <input type="text" name="phone" placeholder="+254 7XX XXX XXX">
                 </div>
             </div>
-            <div class="form-row">
-                <label>National ID Number</label>
-                <input type="text" name="national_id" placeholder="e.g. 12345678">
+            <div class="form-grid">
+                <div class="form-row">
+                    <label>National ID Number</label>
+                    <input type="text" name="national_id" placeholder="e.g. 12345678">
+                </div>
+                <div class="form-row">
+                    <label>Payroll Number</label>
+                    <input type="text" name="payroll_number" placeholder="e.g. PAY-001">
+                </div>
             </div>
             <div class="form-grid">
                 <div class="form-row">
@@ -262,6 +278,8 @@ tr:hover td{background:#f4f7fc;}
         <div class="summary-line"><span>Email</span><span id="mEmail">—</span></div>
         <div class="summary-line"><span>Phone</span><span id="mPhone">—</span></div>
         <div class="summary-line"><span>National ID</span><span id="mNational">—</span></div>
+        <div class="summary-line"><span>TSC No.</span><span id="mTsc">—</span></div>
+        <div class="summary-line"><span>Payroll No.</span><span id="mPayroll">—</span></div>
         <div class="manage-btns">
             <button type="button" class="btn btn-primary" onclick="openEdit()">✏️ Edit</button>
             <button type="button" class="btn btn-danger" onclick="openDelete()">🗑️ Delete</button>
@@ -298,9 +316,15 @@ tr:hover td{background:#f4f7fc;}
                     <input type="text" name="phone" id="ePhone" placeholder="+254 7XX XXX XXX">
                 </div>
             </div>
-            <div class="form-row">
-                <label>National ID Number</label>
-                <input type="text" name="national_id" id="eNational" placeholder="e.g. 12345678">
+            <div class="form-grid">
+                <div class="form-row">
+                    <label>National ID Number</label>
+                    <input type="text" name="national_id" id="eNational" placeholder="e.g. 12345678">
+                </div>
+                <div class="form-row">
+                    <label>Payroll Number</label>
+                    <input type="text" name="payroll_number" id="ePayroll" placeholder="e.g. PAY-001">
+                </div>
             </div>
             <div class="form-grid">
                 <div class="form-row">
@@ -354,6 +378,7 @@ function openManage(btn){
     document.getElementById('eEmail').value = btn.dataset.email === '—' ? '' : btn.dataset.email;
     document.getElementById('ePhone').value = btn.dataset.phone === '—' ? '' : btn.dataset.phone;
     document.getElementById('eNational').value = btn.dataset.national === '—' ? '' : btn.dataset.national;
+    document.getElementById('ePayroll').value = btn.dataset.payroll === '—' ? '' : btn.dataset.payroll;
 
     // summary + delete name
     document.getElementById('mName').textContent = '👤 ' + btn.dataset.name;
@@ -361,6 +386,8 @@ function openManage(btn){
     document.getElementById('mEmail').textContent = btn.dataset.email;
     document.getElementById('mPhone').textContent = btn.dataset.phone;
     document.getElementById('mNational').textContent = btn.dataset.national;
+    document.getElementById('mTsc').textContent = btn.dataset.tsc;
+    document.getElementById('mPayroll').textContent = btn.dataset.payroll;
     document.getElementById('dName').textContent = btn.dataset.name;
 
     openModal('manageModal');

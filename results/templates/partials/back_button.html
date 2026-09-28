@@ -8,7 +8,9 @@
 
   Parameters:
     fallback  URL used when there is no history entry to go back to.
-    home_url  optional; when given, a 🏠 Home link is rendered beside Back.
+    home_url  Home link target; defaults to the global role-aware home_url
+              supplied by the portal_shell context processor. Pass home_url=""
+              to render Back only.
     theme     "dark" for the Control Tower theme, "light" (default) otherwise.
 {% endcomment %}
 <style>

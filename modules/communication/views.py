@@ -15,6 +15,9 @@ from django.db.models import Count, Max, Q
 from django.db.models.functions import Coalesce
 from django.views.decorators.http import require_POST
 
+# ``models`` alias used by _annotate_conversations (models.Count).
+from django.db import models
+
 from results.decorators import subscription_required
 from results.models import School, User
 
@@ -24,6 +27,14 @@ from .models import (
     Conversation, ConversationMember, Message, MessageAttachment,
     MessageReadStatus, AlertTrigger, AlertLog, Notification,
     NotificationPreference,
+)
+
+# WhatsApp intake views live in their own module; re-export so urls.py can
+# reach them through the regular `views.` namespace.
+from .whatsapp import admin_inbox, unread_count_for  # noqa: F401
+from .whatsapp_views import (  # noqa: F401
+    wa_send, wa_inbox, wa_tower_inbox, wa_tower_compose, wa_reply, wa_mark_read,
+    wa_webhook, wa_webhook_verify,
 )
 
 
@@ -52,6 +63,26 @@ def _find_ceo():
 
 def _display_name(u):
     return (u.get_full_name() or u.username) if u else "—"
+
+
+def _is_tower(user):
+    return user.is_superuser or getattr(user, "role", "") in ("ceo", "super_admin")
+
+
+def _can_access_conversation(user, conv):
+    """Tenant guard: member of the conversation, same school, or Control Tower.
+
+    Control Tower staff see every conversation; everyone else must either be a
+    conversation member or belong to the conversation's school.
+    """
+    if _is_tower(user):
+        return True
+    if conv.school_id and user.school_id == conv.school_id:
+        return True
+    if not conv.school_id:
+        # Tower-managed threads (school NULL) stay Tower-only.
+        return False
+    return conv.members.filter(user=user).exists()
 
 
 def _resolve_recipient_user(target, requester):
@@ -94,9 +125,12 @@ def _recipients(user, school):
         seen.add(ceo.pk)
 
     if school:
-        user_qs = User.objects.filter(school=school).exclude(pk=user.pk)
+        user_qs = (
+            User.objects.filter(school=school).exclude(pk=user.pk)
+            .select_related("school")
+        )
     else:
-        user_qs = User.objects.exclude(pk=user.pk)
+        user_qs = User.objects.exclude(pk=user.pk).select_related("school")
 
     for u in user_qs.order_by("first_name", "username"):
         if u.pk in seen:
@@ -151,6 +185,41 @@ def _create_notification(school, user, title, body, ntype="info", action_url="")
         school=school, user=user, title=title, body=body,
         notification_type=ntype, action_url=action_url,
     )
+
+
+def _annotate_conversations(conversations):
+    """Batch-prefetch last_message + member_count onto Conversation objects.
+
+    The model properties issue one query per conversation (the template
+    renders both for every row), which turned the dashboard into a
+    2-queries-per-row N+1. This swaps that for exactly two queries total.
+    """
+    convs = [c for c in conversations if c is not None]
+    if not convs:
+        return
+    ids = [c.pk for c in convs]
+
+    # 1) member counts: one GROUP BY query
+    counts = (
+        ConversationMember.objects.filter(conversation_id__in=ids)
+        .values("conversation_id")
+        .annotate(n=models.Count("id"))
+    )
+    count_map = {row["conversation_id"]: row["n"] for row in counts}
+
+    # 2) last non-deleted message per conversation, senders preloaded
+    latest = {}
+    for msg in (
+        Message.objects.filter(conversation_id__in=ids, is_deleted=False)
+        .order_by("conversation_id", "-created_at", "-pk")
+        .select_related("sender")
+    ):
+        if msg.conversation_id not in latest:
+            latest[msg.conversation_id] = msg
+
+    for c in convs:
+        c._prefetched_member_count = count_map.get(c.pk, 0)
+        c._prefetched_last_message = latest.get(c.pk)
 
 
 # ─── CONTROL TOWER (CEO) INBOX ───────────────────────────────────────────────
@@ -273,24 +342,33 @@ def dashboard(request):
         triggers = AlertTrigger.objects.filter(school=school)
         alert_logs_qs = AlertLog.objects.filter(school=school)
         notifications = Notification.objects.filter(school=school, user=user).order_by("-created_at")[:30]
-        school_users = User.objects.filter(school=school).exclude(pk=user.pk)
+        school_users = (
+            User.objects.filter(school=school).exclude(pk=user.pk)
+            .select_related("school")
+        )
         recipients = _recipients(user, school)
     else:
         all_conversations = Conversation.objects.filter(is_active=True)
         triggers = AlertTrigger.objects.all()
         alert_logs_qs = AlertLog.objects.all()
         notifications = Notification.objects.filter(user=user).order_by("-created_at")[:30]
-        school_users = User.objects.exclude(pk=user.pk)
+        school_users = User.objects.exclude(pk=user.pk).select_related("school")
         recipients = _recipients(user, None)
 
     # Slice alert_logs AFTER computing derived counts (sliced querysets can't be filtered)
-    alert_logs = alert_logs_qs.order_by("-sent_at")[:50]
+    alert_logs = alert_logs_qs.select_related("recipient", "trigger").order_by("-sent_at")[:50]
 
     # My conversations
     my_memberships = ConversationMember.objects.filter(
         user=user, conversation__in=all_conversations
     ).select_related("conversation")
     my_conversations = [m.conversation for m in my_memberships]
+
+    # The two lists the template renders — materialize ONCE so the
+    # batch annotation below lands on the very instances rendered.
+    my_conversations = list(dict.fromkeys(my_conversations))
+    recent_conversations = list(all_conversations.order_by("-created_at")[:20])
+    _annotate_conversations(my_conversations + recent_conversations)
 
     unread_count = Notification.objects.filter(user=user, is_read=False).count()
     if school:
@@ -343,20 +421,20 @@ def dashboard(request):
     school_notif_qs = (
         LegacyNotification.objects.filter(school=school)
         if school else LegacyNotification.objects.all()
-    ).order_by("-created_at")
+    ).select_related("actor")
     school_unread_count = school_notif_qs.filter(is_read=False).count()
     school_notifications = school_notif_qs[:40]
 
     context = {
         "school": school,
         "my_conversations": my_conversations,
-        "all_conversations": all_conversations.order_by("-created_at")[:20],
+        "all_conversations": recent_conversations,
         "triggers": triggers,
         "alert_logs": alert_logs,
         "notifications": notifications,
         "school_notifications": school_notifications,
         "school_unread_count": school_unread_count,
-        "school_users": school_users,
+        "school_users": school_users.select_related("school"),
         "recipients": recipients,
         "unread_count": unread_count,
         "total_messages": total_messages,
@@ -368,8 +446,52 @@ def dashboard(request):
         "pref_fields": pref_fields,
         "email_enabled": _email_enabled_for(school),
         "can_send_channels": _can_send_channels(user),
+        # WhatsApp (Option B) — school-admin inbox + receive number
+        "wa_inbox_count": admin_inbox(school).count() if school else 0,
+        "wa_inbox_unread": unread_count_for(user) if user.role == "admin" else 0,
+        "school": school,
     }
     return render(request, "communication/dashboard.html", context)
+
+
+# ─── WHATSAPP: school receive number (Cloud API token comes from Control Tower)
+
+
+@login_required
+def wa_school_settings(request):
+    """School-admin form: the WhatsApp number messages can land on when not
+    in-app. Credentials are platform-wide and set in the Control Tower."""
+    user = request.user
+    school = getattr(user, "school", None)
+    if user.role != "admin" or not school:
+        messages.warning(request, "Only school admins can manage the school WhatsApp number.")
+        return redirect("module_communication:dashboard")
+
+    if request.method == "POST":
+        raw = (request.POST.get("whatsapp_receive_number") or "").strip()
+        from .whatsapp import wa_normalize_e164
+
+        school.whatsapp_receive_number = wa_normalize_e164(raw) if raw else ""
+        school.save(update_fields=["whatsapp_receive_number"])
+        messages.success(
+            request,
+            "WhatsApp receive number saved."
+            if raw else "WhatsApp receive number cleared.",
+        )
+        return redirect("module_communication:wa_school_settings")
+
+    from django.shortcuts import render
+    from .whatsapp import wa_is_configured
+
+    return render(
+        request,
+        "communication/wa_school_settings.html",
+        {
+            "school": school,
+            "wa_number": school.whatsapp_receive_number,
+            "wa_live": wa_is_configured(),
+        },
+    )
 
 
 # ─── CONVERSATIONS ────────────────────────────────────────────────────────────
@@ -384,6 +506,15 @@ def conversation_new_direct(request):
         if other_user is None or other_user.pk == request.user.pk:
             messages.error(request, "Please choose a valid recipient.")
             return redirect("module_communication:dashboard")
+        # Tenant guard: school users may only chat within their school or with
+        # the Control Tower; Control Tower may reach anyone.
+        if not _is_tower(request.user):
+            other_school = getattr(other_user, "school_id", None)
+            if other_user.is_superuser or other_user.role in ("ceo", "super_admin"):
+                pass  # Control Tower recipient is always allowed
+            elif other_school != request.user.school_id:
+                messages.error(request, "You can only message people in your own school.")
+                return redirect("module_communication:dashboard")
         s = school or other_user.school
         if s is None and other_user.is_superuser and request.user.school:
             s = request.user.school
@@ -435,7 +566,13 @@ def conversation_new_group(request):
         ConversationMember.objects.create(conversation=conv, user=request.user, is_admin=True)
         for uid in member_ids:
             u = _resolve_recipient_user(uid, request.user)
-            if u is not None:
+            # Tenant guard: only same-school users (or the Control Tower) may
+            # be added to a school group/broadcast.
+            if u is not None and (
+                _is_tower(u)
+                or u.school_id == conv.school_id
+                or (_is_tower(request.user))
+            ):
                 ConversationMember.objects.get_or_create(conversation=conv, user=u)
 
         Message.objects.create(
@@ -504,6 +641,9 @@ def conversation_new_broadcast(request):
 def conversation_detail(request, pk):
     conv = get_object_or_404(Conversation, pk=pk)
     user = request.user
+    if not _can_access_conversation(user, conv):
+        messages.error(request, "You do not have access to that conversation.")
+        return redirect("module_communication:dashboard")
 
     # Ensure user is a member (auto-add for broadcasts)
     member, _ = ConversationMember.objects.get_or_create(conversation=conv, user=user)
@@ -538,6 +678,9 @@ def conversation_detail(request, pk):
 @require_POST
 def message_send(request, pk):
     conv = get_object_or_404(Conversation, pk=pk)
+    if not _can_access_conversation(request.user, conv):
+        messages.error(request, "You do not have access to that conversation.")
+        return redirect("module_communication:dashboard")
     content = request.POST.get("content", "").strip()
     if not content:
         return redirect("module_communication:conversation_detail", pk=pk)
@@ -629,6 +772,8 @@ def message_send(request, pk):
 def messages_poll(request, pk):
     """AJAX endpoint — returns messages newer than ?since= timestamp."""
     conv = get_object_or_404(Conversation, pk=pk)
+    if not _can_access_conversation(request.user, conv):
+        return JsonResponse({"messages": [], "error": "forbidden"}, status=403)
     since_ts = request.GET.get("since", "")
     qs = conv.messages.filter(is_deleted=False).select_related("sender")
     if since_ts:
@@ -658,6 +803,10 @@ def messages_poll(request, pk):
 @subscription_required
 @require_POST
 def message_pin(request, pk, msg_pk):
+    conv = get_object_or_404(Conversation, pk=pk)
+    if not _can_access_conversation(request.user, conv):
+        messages.error(request, "You do not have access to that conversation.")
+        return redirect("module_communication:dashboard")
     msg = get_object_or_404(Message, pk=msg_pk, conversation_id=pk)
     msg.is_pinned = not msg.is_pinned
     msg.save(update_fields=["is_pinned"])
@@ -668,6 +817,10 @@ def message_pin(request, pk, msg_pk):
 @subscription_required
 @require_POST
 def message_delete(request, pk, msg_pk):
+    conv = get_object_or_404(Conversation, pk=pk)
+    if not _can_access_conversation(request.user, conv):
+        messages.error(request, "You do not have access to that conversation.")
+        return redirect("module_communication:dashboard")
     msg = get_object_or_404(Message, pk=msg_pk, conversation_id=pk)
     if msg.sender == request.user or request.user.role in ("super_admin", "admin", "school_admin"):
         msg.is_deleted = True
@@ -681,6 +834,9 @@ def message_delete(request, pk, msg_pk):
 @require_POST
 def conversation_archive(request, pk):
     conv = get_object_or_404(Conversation, pk=pk)
+    if not (_is_tower(request.user) or _can_access_conversation(request.user, conv)):
+        messages.error(request, "You do not have access to that conversation.")
+        return redirect("module_communication:dashboard")
     conv.is_active = False
     conv.save(update_fields=["is_active"])
     messages.success(request, "Conversation archived.")

@@ -61,6 +61,8 @@
 </style>
 </head>
 <body class="ct-body">
+{% include "partials/ct_bars.html" %}
+
 
 <!-- ================= SIDEBAR ================= -->
 <aside class="ct-sidebar">
@@ -139,6 +141,7 @@
         <button class="ct-tab" onclick="stTab('global',this)">⚙️ Global System Rules</button>
         <button class="ct-tab" onclick="stTab('integrations',this)">🔌 Integrations</button>
         <button class="ct-tab" onclick="stTab('grading',this)">🎓 Grading Templates</button>
+        <button class="ct-tab" onclick="stTab('banner',this)">📺 Banner &amp; Updates</button>
     </div>
 
     <!-- ════════════════ TAB: PLANS ════════════════ -->
@@ -391,6 +394,79 @@
         </form>
     </div>
 
+    <!-- ════════════════ PANE: BANNER & UPDATES ════════════════ -->
+    <div class="ct-pane" id="pane-banner">
+        <div class="ct-chart-grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));">
+            <!-- Top ticker -->
+            <form method="post" class="ct-panel">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="save_ticker">
+                <h3>📺 Top Ticker (moving headline)</h3>
+                    <p class="p-sub">The scrolling bar at the very top of every page.</p>
+                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin:10px 0;">
+                        <input type="checkbox" name="ticker_enabled" {% if config.ticker_enabled %}checked{% endif %}>
+                        Show the ticker (Okay to appear on screens)
+                    </label>
+                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:10px;">
+                        <input type="checkbox" name="ticker_on_dashboards" {% if config.ticker_on_dashboards %}checked{% endif %}>
+                        Also show on school dashboards &amp; portals
+                    </label>
+                    <div class="f-row"><label>Ticker text (blank = default contact strip)</label>
+                        <textarea name="ticker_text" rows="3" class="mini-input" style="width:100%;" placeholder="STUDENT RESULT MANAGEMENT SYSTEM | EMAIL: ... ">{{ config.ticker_text|default:'' }}</textarea></div>
+                    <div class="f-row"><label>Speed — seconds per sweep (4–120, lower = faster)</label>
+                        <input type="number" name="ticker_speed" min="4" max="120" class="mini-input" value="{{ config.ticker_speed|default:18 }}"></div>
+                    <div class="f-row"><label>Movement direction</label>
+                        <select name="ticker_direction" class="mini-input" style="width:100%;">
+                            <option value="left" {% if config.ticker_direction != 'right' %}selected{% endif %}>Right → Left (current)</option>
+                            <option value="right" {% if config.ticker_direction == 'right' %}selected{% endif %}>Left → Right</option>
+                        </select></div>
+                <button type="submit" class="ct-btn gold" style="margin-top:14px;">💾 Save Ticker Settings</button>
+            </form>
+
+            <!-- Scheduled system update notice -->
+            <form method="post" class="ct-panel">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="save_update_notice">
+                <h3>🛠️ Scheduled System Update Notice</h3>
+                <p class="p-sub">Turn it on and the moment you save, every dashboard and portal shows the upcoming update, its date and time.</p>
+                {% if update_notice_status == 'live' %}
+                    <div style="background:#052e16;border:1px solid #16a34a;color:#4ade80;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">
+                        🟢 Live now — the notice is visible on every dashboard and portal.
+                    </div>
+                {% elif update_notice_status == 'expired' %}
+                    <div style="background:#451a03;border:1px solid #d97706;color:#fbbf24;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">
+                        ⚠️ Saved but <b>not showing</b> — the “Auto-hide after” time has already passed. Set it later (or clear the field) and save again.
+                    </div>
+                {% elif config.update_notice_enabled %}
+                    <div style="background:#1e293b;border:1px solid #334155;color:#93c5fd;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">
+                        🔵 Enabled — the notice shows immediately on every dashboard and portal once saved.
+                    </div>
+                {% else %}
+                    <div style="background:#450a0a;border:1px solid #b91c1c;color:#f87171;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">
+                        🔴 Currently <b>hidden</b> — tick “Show the update notice across the system” below and save.
+                    </div>
+                {% endif %}
+                <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin:10px 0;">
+                    <input type="checkbox" name="update_notice_enabled" {% if config.update_notice_enabled %}checked{% endif %}>
+                    Show the update notice across the system
+                </label>
+                <div class="f-row"><label>Notice title</label>
+                    <input name="update_title" class="mini-input" style="width:100%;" maxlength="200"
+                           value="{{ config.update_title|default:'' }}" placeholder="Scheduled System Update"></div>
+                <div class="f-row"><label>Message (optional)</label>
+                    <textarea name="update_message" rows="3" class="mini-input" style="width:100%;"
+                              placeholder="The system will be briefly unavailable while we upgrade. Save your work beforehand.">{{ config.update_message|default:'' }}</textarea></div>
+                <div class="f-row"><label>Update date &amp; time</label>
+                    <input type="datetime-local" name="update_scheduled_at" class="mini-input" style="width:100%;"
+                           value="{% if config.update_scheduled_at %}{{ config.update_scheduled_at|date:'Y-m-d\TH:i' }}{% endif %}"></div>
+                <div class="f-row"><label>Auto-hide after (optional)</label>
+                    <input type="datetime-local" name="update_show_until" class="mini-input" style="width:100%;"
+                           value="{% if config.update_show_until %}{{ config.update_show_until|date:'Y-m-d\TH:i' }}{% endif %}"></div>
+                <button type="submit" class="ct-btn gold" style="margin-top:14px;">💾 Save Update Notice</button>
+            </form>
+        </div>
+    </div>
+
     <!-- ════════════════ PANE: INTEGRATIONS ════════════════ -->
     <div class="ct-pane" id="pane-integrations">
         <div class="ct-chart-grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr));">
@@ -481,6 +557,43 @@
                         <input type="password" name="shortcode" autocomplete="off" placeholder="{{ sms_masked.shortcode|default:'Not set' }}" class="mini-input" style="width:100%;">
                     </div>
                     <button type="submit" class="ct-btn gold" style="margin-top:10px;">💾 Save SMS Config</button>
+                </form>
+            </div>
+
+            <!-- ── WhatsApp Cloud API Configuration ── -->
+            <div class="ct-panel">
+                <h3>💬 WhatsApp Cloud API — Meta</h3>
+                <p style="font-size:12px;color:#8ea0bd;margin:6px 0 12px;">
+                    Platform-wide credentials stored encrypted at rest. Every school's
+                    WhatsApp inbox and portal widget reuses this connection — school
+                    admins never enter their own tokens.
+                </p>
+                {% if wa_settings.is_configured %}
+                    <div class="pay-notice">Connected — replies send through Meta's Cloud API.</div>
+                {% else %}
+                    <div class="pay-notice pay-notice--warn">
+                        Not configured yet — replies stay in-app only.
+                    </div>
+                {% endif %}
+                <form method="post" style="margin-top:12px;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="save_whatsapp_config">
+                    <div class="f-row"><label>WHATSAPP_TOKEN (permanent access token)</label>
+                        <input type="password" name="wa_token" autocomplete="off" placeholder="{{ wa_masked.token|default:'Not set' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>WHATSAPP_PHONE_NUMBER_ID</label>
+                        <input name="phone_number_id" value="{{ wa_settings.phone_number_id|default:'' }}" placeholder="e.g. 123456789012345" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>WHATSAPP_VERIFY_TOKEN (webhook verification)</label>
+                        <input type="password" name="verify_token" autocomplete="off" placeholder="{{ wa_masked.verify_token|default:'Not set' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>Webhook Callback URL (paste into Meta App dashboard)</label>
+                        <input readonly value="{{ wa_webhook_url }}" class="mini-input" style="width:100%;opacity:.85;" onclick="this.select()">
+                    </div>
+                    <div class="f-row"><label>Webhook Verify URL (hub.challenge handshake)</label>
+                        <input readonly value="{{ wa_webhook_verify_url }}" class="mini-input" style="width:100%;opacity:.85;" onclick="this.select()">
+                    </div>
+                    <button type="submit" class="ct-btn gold" style="margin-top:10px;">💾 Save WhatsApp Config</button>
                 </form>
             </div>
 

@@ -6,7 +6,7 @@ from django.utils import timezone
 from django.db import transaction
 from django.views.decorators.http import require_POST
 
-from results.models import School
+from results.models import School, Teacher
 
 from .analytics import (
     control_tower_dashboard_data, school_dashboard_data, teacher_dashboard_data,
@@ -23,9 +23,9 @@ from .models import (
 )
 from .permissions import CONTROL_ROLES, curriculum_required
 from .services import (
-    generate_calendar_weeks, generate_scheme_entries, parse_curriculum_document,
-    parse_resource_document, populate_lesson_plan, regenerate_scheme_entry,
-    render_pdf, scheme_docx,
+    generate_calendar_weeks, generate_scheme_entries, parse_calendar_document,
+    parse_curriculum_document, parse_resource_document, populate_lesson_plan,
+    regenerate_scheme_entry, render_pdf, scheme_docx,
 )
 from . import analytics
 
@@ -104,13 +104,23 @@ def upload_document(request):
     document = form.save(user=request.user)
     try:
         parse_curriculum_document(document)
+        pending = document.sections.filter(review_status="pending").count()
         messages.success(
             request,
             f"{document.title} processed: {document.page_count} pages and "
-            f"{document.sections.count()} searchable sections.",
+            f"{document.sections.count()} sections extracted.",
         )
+        if pending:
+            messages.warning(
+                request,
+                f"{pending} sections await human approval — AI extraction is never "
+                "authoritative until approved. Open the AI Review Queue to approve them; "
+                "schemes and plans can only be generated from APPROVED sections.",
+            )
     except Exception as exc:
         messages.error(request, f"Document uploaded but parsing failed: {exc}")
+    if request.user.is_superuser or request.user.role in CONTROL_ROLES:
+        return redirect("module_curriculum:control_centre_tab", tab="documents")
     return redirect("module_curriculum:dashboard")
 
 
@@ -127,7 +137,29 @@ def create_calendar(request):
     calendar.uploaded_by = request.user
     if not request.curriculum_permissions["control"]:
         calendar.school = request.user.school
+    has_pdf = bool(request.FILES.get("source_document"))
+    if has_pdf:
+        # Template row the parser needs (dates get replaced per term).
+        calendar.start_date = calendar.end_date = timezone.localdate()
     calendar.save()
+    if has_pdf:
+        try:
+            created = parse_calendar_document(calendar)
+            messages.success(
+                request,
+                f"Calendar PDF processed: {len(created)} term calendars created "
+                + ", ".join(f"{c.title} ({c.weeks.count()} weeks)" for c in created)
+                + ". Review them in Control Centre → Academic Calendars, then publish.",
+            )
+            if request.user.is_superuser or request.user.role in CONTROL_ROLES:
+                return redirect("module_curriculum:control_centre_tab", tab="calendars")
+        except ValueError as exc:
+            messages.error(
+                request,
+                f"Could not read the calendar PDF ({exc}). The calendar was saved as a shell — "
+                "edit its dates manually or re-upload a standard school calendar.",
+            )
+        return redirect("module_curriculum:dashboard")
     count = generate_calendar_weeks(calendar)
     messages.success(request, f"{calendar.title} created with {count} academic weeks.")
     return redirect("module_curriculum:dashboard")
@@ -204,8 +236,12 @@ def update_scheme_status(request, pk):
 @curriculum_gate
 def export_scheme_docx(request, pk):
     scheme = get_object_or_404(_scoped(SchemeOfWork.objects.all(), request), pk=pk)
+    tsc_number = ""
+    teacher = Teacher.objects.filter(user=scheme.teacher).first() if scheme.teacher_id else None
+    if teacher is not None:
+        tsc_number = getattr(teacher, "tsc_number", "") or ""
     return FileResponse(
-        scheme_docx(scheme), as_attachment=True,
+        scheme_docx(scheme, tsc_number=tsc_number), as_attachment=True,
         filename=f"scheme-{scheme.pk}.docx",
     )
 
@@ -213,8 +249,15 @@ def export_scheme_docx(request, pk):
 @curriculum_gate
 def export_scheme_pdf(request, pk):
     scheme = get_object_or_404(_scoped(SchemeOfWork.objects.all(), request), pk=pk)
+    tsc_number = ""
+    teacher = Teacher.objects.filter(user=scheme.teacher).first() if scheme.teacher_id else None
+    if teacher is not None:
+        tsc_number = getattr(teacher, "tsc_number", "") or ""
     return FileResponse(
-        render_pdf("curriculum/scheme_pdf.html", {"scheme": scheme}),
+        render_pdf(
+            "curriculum/scheme_pdf.html",
+            {"scheme": scheme, "tsc_number": tsc_number},
+        ),
         as_attachment=True, filename=f"scheme-{scheme.pk}.pdf",
     )
 
@@ -318,6 +361,7 @@ def _centre_tabs(active):
         {"key": "resources", "label": "Textbooks & Resources", "active": active == "resources"},
         {"key": "calendars", "label": "Academic Calendars", "active": active == "calendars"},
         {"key": "review", "label": "AI Review Queue", "active": active == "review"},
+        {"key": "push", "label": "Push to Schools", "active": active == "push"},
         {"key": "adoption", "label": "Usage & Adoption", "active": active == "adoption"},
     ]
 
@@ -385,6 +429,24 @@ def control_centre(request, tab="library"):
             "school", "calendar"
         ).order_by("-adopted_at")[:100]
         context["school_total"] = School.objects.count()
+    elif tab == "push":
+        # Control Tower push: pick schools + published content and adopt on
+        # their behalf. Shows exactly what will be pushed BEFORE it is saved.
+        context["published_versions"] = CurriculumVersion.objects.filter(
+            status="published"
+        ).select_related("curriculum")
+        context["published_calendars"] = AcademicCalendar.objects.filter(
+            status="published"
+        ).select_related("academic_year", "term")
+        context["push_schools"] = School.objects.order_by("name")
+        context["existing_curriculum_adoptions"] = {
+            a.school_id: a for a in CurriculumAdoption.objects.select_related(
+                "curriculum_version__curriculum"
+            )
+        }
+        context["existing_calendar_adoptions"] = {
+            a.school_id: a for a in CalendarAdoption.objects.select_related("calendar")
+        }
     return render(request, "curriculum/control_centre.html", context)
 
 
@@ -469,6 +531,11 @@ def upload_resource(request):
 def resource_action(request, pk):
     """Approve / archive / reprocess a textbook or guide."""
     resource = get_object_or_404(Resource, pk=pk)
+    user_school = getattr(request.user, "school", None)
+    if (request.user.role not in CONTROL_ROLES and not request.user.is_superuser
+            and resource.school_id != user_school.pk):
+        messages.error(request, "That resource belongs to another school.")
+        return redirect("module_curriculum:control_centre_tab", tab="resources")
     action = request.POST.get("action")
     if action == "approve":
         resource.is_approved = True

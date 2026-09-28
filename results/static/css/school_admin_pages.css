@@ -201,15 +201,31 @@
 /* Tables */
 .ana-scroll { overflow-x: auto; }
 .ana-table { width: 100%; border-collapse: collapse; }
+/* Branded headers: blue band with white text, so column names are always
+   readable (the global base.html rule is white text on #2575fc, which some
+   overrides turned into white-on-white). */
 .ana-table th {
     text-align: left;
     font-size: 11.5px;
     text-transform: uppercase;
-    letter-spacing: .04em;
-    color: #64748b;
-    border-bottom: 2px solid #e2e8f0;
+    letter-spacing: .05em;
+    font-weight: 700;
+    background: #1d4ed8;
+    color: #ffffff;
+    border-bottom: 2px solid #1e40af;
     padding: 8px 10px;
     white-space: nowrap;
+}
+.ana-table thead th:first-child { border-top-left-radius: 8px; }
+.ana-table thead th:last-child { border-top-right-radius: 8px; }
+.permissions-table th,
+.permissions-table thead th {
+    background: #1d4ed8;
+    color: #ffffff;
+    border-bottom: 2px solid #1e40af;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .05em;
 }
 .ana-table td {
     padding: 8px 10px;
@@ -281,7 +297,9 @@
     white-space: nowrap;
 }
 .ana-stickycell { position: sticky; left: 0; background: #fff; z-index: 1; }
-thead .ana-stickycell { z-index: 3; background: #f8fafc; }
+thead .ana-stickycell { z-index: 3; background: #1d4ed8; color: #ffffff; }
+body.dark-mode thead .ana-stickycell { background: #1e293b; color: #e2e8f0; }
+/* Decorative dot (used beside a permission cell). NOT a checkbox. */
 .ana-dot {
     display: inline-block;
     width: 12px;
@@ -292,7 +310,19 @@ thead .ana-stickycell { z-index: 3; background: #f8fafc; }
     vertical-align: middle;
 }
 .ana-dot.on { background: #16a34a; border-color: #16a34a; }
-.ana-dotinput { margin: 0; accent-color: #0ea5a4; cursor: pointer; }
+/* Real, clickable permission checkboxes (not decorative dots). */
+.ana-dotinput {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    vertical-align: middle;
+    accent-color: #0ea5a4;
+    cursor: pointer;
+    user-select: none;
+}
+.ana-dotinput:focus { outline: 2px solid #6366f1; outline-offset: 1px; }
+body.dark-mode .ana-dotinput { background: #1e293b; border-color: #334155; }
+body.dark-mode .ana-dotinput:focus { outline-color: #818cf8; }
 
 /* Activity icons */
 .ana-act-ic { margin-right: 4px; }
@@ -314,7 +344,8 @@ thead .ana-stickycell { z-index: 3; background: #f8fafc; }
 body.dark-mode .dashboard { background: #0b1220; }
 body.dark-mode .sap-card { background: #111a2e; }
 body.dark-mode .sap-card-title { color: #f1f5f9; }
-body.dark-mode .ana-table th { color: #94a3b8; border-bottom-color: #1e293b; }
+body.dark-mode .ana-table th,
+body.dark-mode .permissions-table th { background: #1e293b; color: #e2e8f0; border-bottom-color: #334155; }
 body.dark-mode .ana-table td { color: #e2e8f0; border-bottom-color: #1e293b; }
 body.dark-mode .ana-table tbody tr:hover { background: #16203a; }
 body.dark-mode .sap-filters input,
@@ -325,54 +356,110 @@ body.dark-mode .ana-chip { background: #312e81; color: #c7d2fe; }
 body.dark-mode .ana-cell-na { background: #16203a; color: #334155; }
 body.dark-mode .sap-note { color: #94a3b8; }
 
-/* Mobile: off-canvas sidebar (same as dashboard) */
-.mobile-menu-btn {
-    display: none;
-    position: absolute;
-    left: 4px;
-    top: 50%;
-    transform: translateY(-50%);
-    background: #185a9d;
-    color: #fff;
-    border: none;
-    border-radius: 8px;
-    font-size: 20px;
-    line-height: 1;
-    padding: 8px 12px;
-    cursor: pointer;
-    z-index: 60;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
-}
-.sidebar-backdrop { display: none; }
+/* ---- Mobile topbar: hamburger + overlay backdrop + search collapse ---- */
+/* Tablet (768-1079px): collapsible sidebar, more horizontal room */
+/* Desktop (>=1080px): always visible, fixed width, no overlay */
 
-@media (max-width: 768px) {
-    .mobile-menu-btn { display: block; }
+/* SMALL DESKTOP (>=768px and <1080px): sidebar collapsed to an icon-only
+   56px bar, main content reflows. No overlay needed. */
+@media (min-width: 768px) and (max-width: 1079px) {
+    .sidebar {
+        width: 56px !important;
+        padding: 0;
+        overflow: hidden;
+    }
+    .sidebar .logo-section { display: none; }
+    .sidebar .side-sub, .sidebar .sidebar-menu li a, .sidebar .sidebar-menu li.nav-divider, .sidebar button { display: none; }
+    .sidebar .sidebar-menu { flex-direction: column; align-items: center; }
+    .sidebar .sidebar-menu li a {
+        width: 56px; height: 56px; padding: 0; margin: 2px 0; border-radius: 10px;
+        font-size: 0; background: transparent; color: transparent; min-height: 56px;
+    }
+    .sidebar .sidebar-menu li a::after {
+        content: attr(data-label);
+        display: block; width: 56px; font-size: 8.5px; color: #cbd5e1;
+        padding: 4px 0; text-align: center; line-height: 1.2;
+    }
+    .sidebar .sidebar-menu li a:hover::after, .sidebar .sidebar-menu li a.active::after {
+        color: #fff; background: #1e293b;
+    }
+    .sap-main { margin-left: 56px; width: calc(100% - 56px); padding: 14px; }
+    .sap-pagehead { padding-left: 8px; }
+    .sap-pagehead h1 { font-size: 18px !important; }
+    .sap-card { padding: 14px; }
+    .sap-filters { flex-wrap: wrap; gap: 8px; }
+    .sap-filters input, .sap-filters select { min-width: 120px; }
+    .sap-btn { padding: 8px 12px; font-size: 13px; }
+}
+
+/* TABLET/PHONE (<768px): hamburger + overlay backdrop + full-width main.
+   The mobile-menu-btn sits top-right of the page header (same place as the
+   desktop fixed menu button), so the page stays usable in landscape. */
+@media (max-width: 767px) {
+    .mobile-menu-btn {
+        display: block;
+        position: absolute;
+        left: 12px; top: 12px;
+        background: #185a9d;
+        color: #fff;
+        border: none;
+        border-radius: 10px;
+        font-size: 20px;
+        width: 44px; height: 44px;
+        line-height: 1;
+        padding: 0;
+        cursor: pointer;
+        z-index: 60;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+    }
+    .sap-pagehead { position: relative; padding-left: 56px; padding-top: 56px; }
     .sidebar {
         transform: translateX(-100%);
         transition: transform .22s ease;
-        width: 250px;
+        width: 270px !important;
         box-shadow: none;
     }
     .sidebar.open {
         transform: translateX(0);
-        box-shadow: 4px 0 24px rgba(0, 0, 0, .35);
+        box-shadow: 6px 0 28px rgba(0, 0, 0, .4);
     }
-    .sidebar-backdrop {
-        display: block;
-        position: fixed;
-        inset: 0;
-        background: rgba(15, 23, 42, .55);
-        opacity: 0;
-        visibility: hidden;
-        transition: opacity .22s ease;
-        z-index: 90;
-    }
-    .sidebar-backdrop.show { opacity: 1; visibility: visible; }
+    .sidebar .logo-section { display: flex; }
+    .sidebar .logo-section h2 { font-size: 14px; }
+    .sidebar .side-sub { font-size: 11px; padding: 7px 10px; }
+    .sidebar .side-sub-plan, .sidebar .side-sub-count, .sidebar .side-sub-end { font-size: 11px; }
+    .sidebar button { display: block; margin: 8px 12px; padding: 8px; }
     .sap-main { margin-left: 0; width: 100%; padding: 12px; }
-    .ana-name { max-width: 130px; }
+    .ana-name { max-width: 140px; }
+    .sap-card { padding: 14px; }
+    .sap-cardhead { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .sap-cardhead .sap-back { display: inline-block; margin-bottom: 8px; }
+    .sap-filters { flex-direction: column; align-items: stretch; gap: 8px; }
+    .sap-filters input, .sap-filters select { min-width: 100%; }
+    .sap-filters .sap-btn + .sap-btn { margin-top: 8px; }
+}
+
+/* Desktop (>=1080px): sidebar always visible, no overlay, page uses full width. */
+@media (min-width: 1080px) {
+    .mobile-menu-btn { display: none; }
+    .sidebar {
+        transform: none !important;
+        width: 220px !important;
+        box-shadow: none;
+    }
+    .sidebar.open { transform: none !important; }
+    .sidebar-backdrop { display: none !important; }
+    .sap-main { margin-left: 220px; width: calc(100% - 220px); padding: 14px 16px; }
+    .sap-pagehead { position: relative; margin-bottom: 24px; padding-left: 24px; padding-top: 24px; }
+    .sap-pagehead h1 { font-size: 22px !important; }
+    .sap-card { padding: 18px; }
+    .sap-cardhead { flex-direction: row; align-items: flex-start; gap: 12px; }
+    .sap-cardhead .sap-back { display: inline-block; }
+    .sap-filters { flex-wrap: wrap; gap: 8px; }
+    .sap-filters input, .sap-filters select { min-width: 180px; }
 }
 
 @media (max-width: 480px) {
     .sap-pagehead h1 { font-size: 18px !important; }
     .sap-card { padding: 12px; }
+    .side-sub { display: none; }
 }

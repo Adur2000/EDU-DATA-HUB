@@ -11,6 +11,22 @@
   select{padding:8px 10px;border:1px solid #d7dce5;border-radius:8px;}
   .empty{padding:26px;text-align:center;color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;}
   .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:8pt;font-weight:700;background:#dcfce7;color:#166534;}
+
+  /* ---- Tablet (768-1365px) ---- */
+  @media (min-width:768px) and (max-width:1365px){
+    .me-wrap{max-width:100%;}
+  }
+  /* ---- Android / phone (<768px) ---- */
+  @media (max-width:767px){
+    .me-wrap{padding:0 4px;}
+    .card{padding:14px;}
+    .card form[style]{gap:8px !important;}
+    .card form label{display:block;width:100%;}
+    .card form select{width:100%;min-height:44px;box-sizing:border-box;font-size:16px;}
+    .card form .btn{width:100%;min-height:44px;}
+    table.t{display:block;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+    table.t th,table.t td{white-space:nowrap;padding:9px 8px;}
+  }
 </style>
 
 <div class="me-wrap">

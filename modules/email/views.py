@@ -166,6 +166,15 @@ def send_chat_email(request, conversation_id):
     from modules.communication.models import Conversation
 
     conv = get_object_or_404(Conversation, pk=conversation_id)
+    # Tenant guard: only conversation members / same-school / Control Tower.
+    u = request.user
+    allowed = (
+        u.is_superuser or getattr(u, "role", "") in ("ceo", "super_admin")
+        or (conv.school_id and u.school_id == conv.school_id)
+        or conv.members.filter(user=u).exists()
+    )
+    if not allowed:
+        return JsonResponse({"ok": False, "error": "Not allowed"}, status=403)
     if not services.email_enabled_for(conv.school):
         return JsonResponse({"ok": False, "coming_soon": True}, status=200)
     subject = request.POST.get("subject", "").strip() or "New message from your school"

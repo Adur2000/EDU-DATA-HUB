@@ -12,6 +12,53 @@ from .portal_views import _home_for_role
 help_reachout_context = _help_reachout_context
 
 
+def system_banners(request):
+    """Top ticker + scheduled-update notice, available on every template.
+
+    Deliberately uncached: the config is one indexed single-row read and
+    must reflect Control Tower edits immediately.
+    """
+    try:
+        from .models import SystemSetting
+        return SystemSetting.banner_context()
+    except Exception:
+        return {"ticker": None, "update_notice": None}
+
+
+def whatsapp_widget(request):
+    """Floating WhatsApp intake widget config, available on every template.
+
+    Keeps the widget cheap: one boolean, one optional number and the POST url;
+    nothing is queried unless the user is an authenticated admin. The
+    configured-token check (DB row + Fernet decrypt) is cached for 60s.
+    """
+    ctx = {"wa_live": False, "wa_support_number": "", "wa_post_url": "",
+           "wa_unread": 0}
+    try:
+        from django.core.cache import cache
+        wa_live = cache.get("wa_live_flag")
+        if wa_live is None:
+            from modules.communication.whatsapp import wa_credentials
+            token, _pid, _vt = wa_credentials()
+            wa_live = bool(token)
+            cache.set("wa_live_flag", wa_live, 60)
+        ctx["wa_live"] = wa_live
+    except Exception:
+        pass
+    try:
+        user = request.user
+        if user.is_authenticated:
+            from modules.communication.whatsapp import unread_count_for
+            ctx["wa_unread"] = unread_count_for(user)
+            ctx["wa_post_url"] = reverse("module_communication:wa_send")
+            if getattr(user, "role", "") in {"admin", "super_admin", "ceo"}:
+                from .models import HelpReachoutSettings
+                ctx["wa_support_number"] = HelpReachoutSettings.load().whatsapp_number
+    except Exception:
+        pass
+    return ctx
+
+
 def portal_shell(request):
     """Persistent portal shell context, available on EVERY authenticated page.
 
@@ -57,22 +104,40 @@ def permission_context(request):
 
     # The CEO's School Governance module matrix gates report generation too:
     # only reports whose module is enabled for this user (school) appear.
-    reports_menu = [r for r in REPORTS if sp.get(r.get("module"))]
+    # Every report stays visible in the Reports dropdown; ungranted ones are
+    # flagged so the UI shows a lock and sends clicks to the Access-Denied
+    # page instead of exporting data.
+    reports_menu = [
+        dict(r, granted=bool(sp.get(r.get("module"))))
+        for r in REPORTS
+    ]
 
-    return {
+    # The legacy can_* finance flags are only used by defaulters.html.
+    # Compute them lazily so the other ~every page doesn't pay for a dozen
+    # ModulePermission lookups per render (memoized after first touch).
+    from django.utils.functional import SimpleLazyObject
+
+    def _can(module):
+        return has_access(user, module)
+
+    ctx = {
         "reports_menu": reports_menu,
-        "can_summary": has_access(user, "summary"),
-        "can_students": has_access(user, "students"),
-        "can_trends": has_access(user, "trends"),
-        "can_payments": has_access(user, "payments"),
-        "can_fee_structure": has_access(user, "fee_structure"),
-        "can_fee_statements": has_access(user, "fee_statements"),
-        "can_invoices": has_access(user, "invoices"),
-        "can_income": has_access(user, "income"),
-        "can_ledger": has_access(user, "ledger"),
-        "can_daily": has_access(user, "daily"),
-        "can_methods": has_access(user, "methods"),
-        "can_exports": has_access(user, "export"),
-        "can_permissions": has_access(user, "permissions"),
         "sidebar_perms": sp,
     }
+    for flag, module in (
+        ("can_summary", "summary"),
+        ("can_students", "students"),
+        ("can_trends", "trends"),
+        ("can_payments", "payments"),
+        ("can_fee_structure", "fee_structure"),
+        ("can_fee_statements", "fee_statements"),
+        ("can_invoices", "invoices"),
+        ("can_income", "income"),
+        ("can_ledger", "ledger"),
+        ("can_daily", "daily"),
+        ("can_methods", "methods"),
+        ("can_exports", "export"),
+        ("can_permissions", "permissions"),
+    ):
+        ctx[flag] = SimpleLazyObject(lambda m=module: _can(m))
+    return ctx

@@ -1,0 +1,22 @@
+{% if ticker and ticker.enabled %}
+<nav class="ct-ticker">
+    <div class="marquee">
+        <span class="nav-title" style="animation-duration: {{ ticker.speed }}s;{% if ticker.direction == 'right' %} animation-name: scroll-right;{% endif %}">
+            {% if ticker.text %}{{ ticker.text }}{% else %}
+            STUDENT RESULT MANAGEMENT SYSTEM |
+            EMAIL: EDUDATA@GMAIL.COM |
+            CALL: +254745300566 |
+            WHATSAPP: +254745300566{% endif %}
+        </span>
+    </div>
+</nav>
+{% endif %}
+{% if update_notice %}
+<div class="ct-update-bar">
+    <span class="su-ic">🛠️</span>
+    <span class="su-text">{{ update_notice.title }}{% if update_notice.message %} — {{ update_notice.message }}{% endif %}</span>
+    {% if update_notice.scheduled_at %}
+    <span class="su-when">📅 {{ update_notice.scheduled_at|date:"D, d M Y \a\t H:i" }}{% if update_notice.show_until %} · visible until {{ update_notice.show_until|date:"d M Y H:i" }}{% endif %}</span>
+    {% endif %}
+</div>
+{% endif %}

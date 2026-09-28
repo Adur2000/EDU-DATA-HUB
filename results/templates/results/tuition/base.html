@@ -65,12 +65,27 @@
   .tr-topbar{
     background:rgba(255,255,255,.85);backdrop-filter:blur(10px);
     border-bottom:1px solid var(--line);
-    padding:14px 28px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
+    padding:14px 28px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;gap:12px;
   }
   .tr-topbar .tr-page-title{font-size:1.15rem;font-weight:800;color:var(--ink);}
   .tr-topbar .tr-breadcrumb{font-size:.8rem;color:var(--mut);margin-top:2px;}
   .tr-topbar .tr-breadcrumb b{color:#6366f1;font-weight:600;}
+  .tr-topbar-right{display:flex;align-items:center;gap:14px;}
+  .tr-search{display:flex;align-items:center;background:#f1f5f9;border:1px solid var(--line);border-radius:10px;padding:6px 12px;gap:8px;min-width:220px;}
+  .tr-search input{border:none;outline:none;background:transparent;font-size:.84rem;width:100%;color:var(--ink);}
+  .tr-search i{color:#94a3b8;}
+  .tr-bell{position:relative;background:#fff;border:1px solid var(--line);width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#475569;text-decoration:none;transition:.15s;}
+  .tr-bell:hover{background:#eef2ff;color:#4f46e5;}
+  .tr-bell .tr-bell-dot{position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:#ef4444;display:none;}
+  .tr-bell.has-unread .tr-bell-dot{display:block;}
+  .tr-user{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:5px 12px 5px 6px;}
+  .tr-user img,.tr-user .tr-avatar-ph{width:30px;height:30px;border-radius:9px;object-fit:cover;background:var(--brand-grad);color:#fff;display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:800;}
+  .tr-user .tr-user-meta{line-height:1.15;}
+  .tr-user .tr-user-meta b{display:block;font-size:.8rem;color:var(--ink);}
+  .tr-user .tr-user-meta small{font-size:.68rem;color:#6366f1;font-weight:700;text-transform:uppercase;letter-spacing:.05em;}
   .tr-content{flex:1;overflow-y:auto;padding:26px 28px;}
+  .tr-hamburger{display:none;background:#fff;border:1px solid var(--line);width:40px;height:40px;border-radius:10px;align-items:center;justify-content:center;color:#334155;font-size:1.1rem;}
+  .tr-backdrop{display:none;}
 
   /* ── Alerts ── */
   .tr-alerts{position:fixed;top:14px;right:14px;z-index:9999;width:330px;}
@@ -137,19 +152,34 @@
   .tr-hero p{margin:7px 0 0;opacity:.85;font-size:.9rem;}
   .tr-hero .hero-ic{font-size:4rem;opacity:.25;position:relative;}
 
-  /* ── Responsive ── */
+  /* ── Responsive: tablet ── */
+  @media(max-width:1079px){
+    .tr-search{min-width:150px;}
+  }
+
+  /* ── Responsive: phone — hamburger overlay ── */
   @media(max-width:768px){
-    .tr-sidebar{width:64px;min-width:64px;}
-    .tr-sidebar-header .tr-brand,.tr-nav a span,.tr-sidebar-footer a span,.tr-nav-label{display:none;}
-    .tr-nav a{padding:11px;justify-content:center;}
-    .tr-topbar,.tr-content{padding-left:16px;padding-right:16px;}
+    .tr-sidebar{position:fixed;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .22s ease;box-shadow:none;}
+    .tr-sidebar.open{transform:translateX(0);box-shadow:8px 0 32px rgba(2,8,23,.5);}
+    .tr-backdrop{position:fixed;inset:0;background:rgba(10,18,38,.5);z-index:15;opacity:0;pointer-events:none;transition:opacity .2s;}
+    .tr-backdrop.show{opacity:1;pointer-events:auto;}
+    .tr-hamburger{display:flex;}
+    .tr-topbar,.tr-content{padding-left:14px;padding-right:14px;}
+    .tr-search{display:none;}
+    .tr-user .tr-user-meta{display:none;}
+    .tr-alerts{width:calc(100vw - 28px);right:14px;}
+    /* Touch targets */
+    .tr-nav a{padding:12px 13px;}
+    .tr-bell,.tr-hamburger{width:44px;height:44px;}
+    /* Icon-only rail no longer needed — overlay carries labels */
+    .tr-sidebar-header .tr-brand,.tr-nav a span,.tr-sidebar-footer a span,.tr-nav-label{display:block;}
   }
 </style>
 </head>
 <body>
 
 <!-- ══ SIDEBAR ══ -->
-<aside class="tr-sidebar">
+<aside class="tr-sidebar" id="trSidebar">
   <div class="tr-sidebar-header">
     {% if school and school.logo %}
       <img src="{{ school.logo.url }}" alt="Logo">
@@ -158,7 +188,7 @@
     {% endif %}
     <div class="tr-brand">
       <strong>Tuition Room</strong>
-      <span>{{ school.name|default:"School" }}</span>
+      <span>{{ school.name|default:"Tuition Center" }}</span>
     </div>
   </div>
 
@@ -178,25 +208,57 @@
     <a href="{% url 'tuition_finance' %}"    {% if section == 'finance'    %}class="active"{% endif %}><i class="bi bi-cash-coin"></i><span>Finance Room</span></a>
     <a href="{% url 'tuition_admin_room' %}" {% if section == 'admin'      %}class="active"{% endif %}><i class="bi bi-shield-lock"></i><span>Admin Room</span></a>
     <a href="{% url 'tuition_analytics' %}"  {% if section == 'analytics'  %}class="active"{% endif %}><i class="bi bi-bar-chart-line"></i><span>Data Analytics</span></a>
-    <div class="tr-divider"></div>
+
+    {# Bonus links — Library + Student Kiosk (always available, all tenant modes) #}
+    <div class="tr-nav-label">Bonus Links</div>
     <a href="{% url 'module_library:dashboard' %}"><i class="bi bi-journal-bookmark"></i><span>Library Management</span></a>
     <a href="{% url 'module_library:kiosk' %}"><i class="bi bi-qr-code-scan"></i><span>Student Library Kiosk</span></a>
+
+    {% if tuition_has_portals %}
+    <div class="tr-nav-label">Portals</div>
+    <a href="{% url 'tuition_parent_admin' %}"  {% if section == 'parent_admin'  %}class="active"{% endif %}><i class="bi bi-people-fill"></i><span>Parent Portal</span></a>
+    <a href="{% url 'tuition_student_admin' %}" {% if section == 'student_admin' %}class="active"{% endif %}><i class="bi bi-mortarboard-fill"></i><span>Student Portal</span></a>
+    {% endif %}
   </nav>
 
   <div class="tr-sidebar-footer">
-    <a href="{% url 'school_admin_dashboard' %}"><i class="bi bi-arrow-left-circle"></i><span>Back to School Admin</span></a>
+    {% if is_full_school_tenant %}
+      {# Type A only — standalone (Type B) tenants must never see non-Tuition navigation #}
+      <a href="{% url 'school_admin_dashboard' %}"><i class="bi bi-arrow-left-circle"></i><span>Back to School Admin</span></a>
+    {% endif %}
   </div>
 </aside>
+<div class="tr-backdrop" id="trBackdrop"></div>
 
 <!-- ══ MAIN ══ -->
 <div class="tr-main">
   <div class="tr-topbar">
-    <div>
-      <div class="tr-page-title">{% block topbar_title %}Tuition Room{% endblock %}</div>
-      <div class="tr-breadcrumb">Tuition Room / <b>{% block topbar_sub %}{% endblock %}</b></div>
+    <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+      <button class="tr-hamburger" id="trMenuBtn" aria-label="Menu"><i class="bi bi-list"></i></button>
+      <div style="min-width:0;">
+        <div class="tr-page-title">{% block topbar_title %}Tuition Room{% endblock %}</div>
+        <div class="tr-breadcrumb">Tuition Room / <b>{% block topbar_sub %}{% endblock %}</b></div>
+      </div>
     </div>
-    <div class="d-flex align-items-center gap-2">
-      <span style="font-size:.83rem;color:#475569;"><i class="bi bi-person-circle me-1" style="color:#6366f1;"></i>{{ request.user.get_full_name|default:request.user.username }}</span>
+    <div class="tr-topbar-right">
+      <div class="tr-search">
+        <i class="bi bi-search"></i>
+        <input type="search" placeholder="Search students, sessions…" aria-label="Search">
+      </div>
+      <a href="{% url 'tuition_admin_room' %}" class="tr-bell" title="Notifications" aria-label="Notifications">
+        <i class="bi bi-bell"></i><span class="tr-bell-dot"></span>
+      </a>
+      <div class="tr-user">
+        {% if request.user.image %}
+          <img src="{{ request.user.image.url }}" alt="">
+        {% else %}
+          <div class="tr-avatar-ph">{{ request.user.username|first|upper }}</div>
+        {% endif %}
+        <div class="tr-user-meta">
+          <b>{{ request.user.get_full_name|default:request.user.username }}</b>
+          <small>{{ tuition_role_badge|default:request.user.role|default:"staff" }}</small>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -215,6 +277,19 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  (function(){
+    var btn = document.getElementById('trMenuBtn');
+    var sidebar = document.getElementById('trSidebar');
+    var backdrop = document.getElementById('trBackdrop');
+    if (!btn || !sidebar || !backdrop) return;
+    function close(){ sidebar.classList.remove('open'); backdrop.classList.remove('show'); }
+    btn.addEventListener('click', function(){ sidebar.classList.toggle('open'); backdrop.classList.toggle('show'); });
+    backdrop.addEventListener('click', close);
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(); });
+    sidebar.addEventListener('click', function(e){ if (e.target.closest('a')) close(); });
+  })();
+</script>
 {% block extra_js %}{% endblock %}
 </body>
 </html>

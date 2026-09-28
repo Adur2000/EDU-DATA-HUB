@@ -139,6 +139,45 @@ IMPORT_FORMATS = {
         ],
         "notes": "Payments update the student's invoice/balance automatically.",
     },
+    "discipline": {
+        "label": "Discipline",
+        "icon": "⚖️",
+        "columns": [
+            {"name": "Student ID", "required": True, "desc": "Must match an imported student ID"},
+            {"name": "Category", "required": True, "desc": "Category name e.g. Punctuality (created automatically as Merit or Demerit)"},
+            {"name": "Type", "required": False, "desc": "Merit or Demerit (default Merit)"},
+            {"name": "Points", "required": False, "desc": "Positive for merits, negative for demerits (default +1 / -1)"},
+            {"name": "Description", "required": True, "desc": "What happened e.g. Helped a classmate"},
+            {"name": "Date", "required": False, "desc": "YYYY-MM-DD (default today)"},
+        ],
+        "notes": "Categories are created automatically if they don't exist yet.",
+    },
+    "transport": {
+        "label": "Transport",
+        "icon": "🚌",
+        "columns": [
+            {"name": "Student ID", "required": True, "desc": "Must match an imported student ID"},
+            {"name": "Route", "required": True, "desc": "Route name e.g. Runda A (created automatically)"},
+            {"name": "Start", "required": False, "desc": "Route start location e.g. School Gate"},
+            {"name": "End", "required": False, "desc": "Route end location e.g. Runda Shopping Centre"},
+            {"name": "Vehicle", "required": False, "desc": "Registration number e.g. KDA 123A (created automatically)"},
+            {"name": "Stop", "required": False, "desc": "Stop name e.g. Runda Mall (created automatically)"},
+            {"name": "Seat", "required": False, "desc": "Seat number e.g. B4"},
+        ],
+        "notes": "Routes, vehicles and stops are created automatically when missing. Re-uploading updates the student's assignment.",
+    },
+    "boarding": {
+        "label": "Boarding",
+        "icon": "🛏️",
+        "columns": [
+            {"name": "Student ID", "required": True, "desc": "Must match an imported student ID"},
+            {"name": "Dormitory", "required": True, "desc": "Dormitory name e.g. Kilimanjaro Boys (created automatically)"},
+            {"name": "Gender", "required": False, "desc": "Boys, Girls or Mixed (default Mixed)"},
+            {"name": "Room", "required": False, "desc": "Room number e.g. A-101 (created automatically)"},
+            {"name": "Bed", "required": False, "desc": "Bed number e.g. B1 (created automatically)"},
+        ],
+        "notes": "Dormitories, rooms and beds are created automatically when missing. One active allocation per bed.",
+    },
 }
 
 
@@ -517,6 +556,135 @@ def _import_fees(school, user, rows, header_map):
     return imported, errors
 
 
+def _import_discipline(school, user, rows, header_map):
+    from modules.discipline.models import BehaviorCategory, BehaviorRecord
+
+    imported, errors = 0, []
+    for idx, row in enumerate(rows, start=2):
+        if _empty_row(row):
+            continue
+        student_id = _get(row, header_map, "student id")
+        category_name = _get(row, header_map, "category")
+        description = _get(row, header_map, "description")
+        if not student_id or not category_name or not description:
+            errors.append((idx, "Student ID, Category and Description are required"))
+            continue
+        student = Student.objects.filter(school=school, student_id=student_id).first()
+        if not student:
+            errors.append((idx, f"Student '{student_id}' not found — import students first"))
+            continue
+        record_type = (_get(row, header_map, "type") or "Merit").title()
+        if record_type not in ("Merit", "Demerit"):
+            record_type = "Merit"
+        default_points = 1 if record_type == "Merit" else -1
+        points = to_float(_get(row, header_map, "points"))
+        category, _ = BehaviorCategory.objects.get_or_create(
+            school=school, name=category_name,
+            defaults={"type": record_type, "default_points": default_points},
+        )
+        when = parse_date(_get(row, header_map, "date"))
+        BehaviorRecord.objects.create(
+            school=school, student=student, category=category,
+            points=int(points) if points is not None else default_points,
+            description=description, status="Approved",
+        )
+        imported += 1
+    return imported, errors
+
+
+def _import_transport(school, user, rows, header_map):
+    from modules.transport.models import (
+        RouteStop, StudentBusAssignment, TransportRoute, Vehicle,
+    )
+
+    imported, errors = 0, []
+    for idx, row in enumerate(rows, start=2):
+        if _empty_row(row):
+            continue
+        student_id = _get(row, header_map, "student id")
+        route_name = _get(row, header_map, "route")
+        if not student_id or not route_name:
+            errors.append((idx, "Student ID and Route are required"))
+            continue
+        student = Student.objects.filter(school=school, student_id=student_id).first()
+        if not student:
+            errors.append((idx, f"Student '{student_id}' not found — import students first"))
+            continue
+        route, _ = TransportRoute.objects.get_or_create(
+            school=school, route_name=route_name,
+            defaults={
+                "start_location": _get(row, header_map, "start") or "School",
+                "end_location": _get(row, header_map, "end") or route_name,
+            },
+        )
+        vehicle = None
+        reg = _get(row, header_map, "vehicle")
+        if reg:
+            vehicle, _ = Vehicle.objects.get_or_create(
+                school=school, registration_number=reg,
+                defaults={"make": "Imported", "model": "Bus"},
+            )
+        stop = None
+        stop_name = _get(row, header_map, "stop")
+        if stop_name:
+            stop, _ = RouteStop.objects.get_or_create(
+                route=route, stop_name=stop_name,
+                defaults={"stop_order": route.stops.count() + 1},
+            )
+        StudentBusAssignment.objects.update_or_create(
+            school=school, student=student,
+            defaults={"route": route, "vehicle": vehicle, "stop": stop,
+                      "seat_number": _get(row, header_map, "seat") or ""},
+        )
+        imported += 1
+    return imported, errors
+
+
+def _import_boarding(school, user, rows, header_map):
+    from modules.accommodation.models import Bed, BedAllocation, BedType, Dormitory, Room
+
+    bed_type, _ = BedType.objects.get_or_create(
+        school=school, name="Single", defaults={"description": "Imported default"},
+    )
+
+    imported, errors = 0, []
+    for idx, row in enumerate(rows, start=2):
+        if _empty_row(row):
+            continue
+        student_id = _get(row, header_map, "student id")
+        dorm_name = _get(row, header_map, "dormitory")
+        if not student_id or not dorm_name:
+            errors.append((idx, "Student ID and Dormitory are required"))
+            continue
+        student = Student.objects.filter(school=school, student_id=student_id).first()
+        if not student:
+            errors.append((idx, f"Student '{student_id}' not found — import students first"))
+            continue
+        gender = (_get(row, header_map, "gender") or "Mixed").title()
+        if gender not in ("Boys", "Girls", "Mixed"):
+            gender = "Mixed"
+        dormitory, _ = Dormitory.objects.get_or_create(
+            school=school, name=dorm_name, defaults={"gender": gender})
+        room_number = _get(row, header_map, "room")
+        room, _ = Room.objects.get_or_create(
+            dormitory=dormitory, room_number=room_number or "R1")
+        bed_number = _get(row, header_map, "bed")
+        bed, created = Bed.objects.get_or_create(
+            room=room, bed_number=bed_number or f"B{room.beds.count() + 1}",
+            defaults={"is_occupied": True, "bed_type": bed_type})
+        if not created:
+            existing = BedAllocation.objects.filter(bed=bed, is_active=True).first()
+            if existing and existing.student_id != student.pk:
+                errors.append((idx, f"Bed {bed} is already allocated to {existing.student}"))
+                continue
+        BedAllocation.objects.update_or_create(
+            student=student, is_active=True,
+            defaults={"school": school, "bed": bed, "is_active": True})
+        Bed.objects.filter(pk=bed.pk).update(is_occupied=True)
+        imported += 1
+    return imported, errors
+
+
 _IMPORTERS = {
     "students": _import_students,
     "teachers": _import_teachers,
@@ -528,6 +696,9 @@ _IMPORTERS = {
     "results": _import_results,
     "attendance": _import_attendance,
     "fees": _import_fees,
+    "discipline": _import_discipline,
+    "transport": _import_transport,
+    "boarding": _import_boarding,
 }
 
 

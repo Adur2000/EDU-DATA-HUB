@@ -26,10 +26,18 @@
             <option value="">All types</option>
             {% for t in types %}<option value="{{ t }}" {% if type_f == t %}selected{% endif %}>{{ t|title }}</option>{% endfor %}
         </select>
+        <select name="module">
+            <option value="">All modules</option>
+            {% for m, label in module_choices %}<option value="{{ m }}" {% if module_f == m %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <select name="role">
+            <option value="">All roles</option>
+            {% for r in role_choices %}<option value="{{ r }}" {% if role_f == r %}selected{% endif %}>{{ r|title }}</option>{% endfor %}
+        </select>
         <input type="date" name="from" value="{{ dfrom }}" title="From date">
         <input type="date" name="to" value="{{ dto }}" title="To date">
         <button type="submit" class="sap-btn">Apply</button>
-        {% if q or user_f or type_f or dfrom or dto %}<a class="sap-btn ghost" href="{% url 'admin_activity_log' %}">Clear</a>{% endif %}
+        {% if q or user_f or type_f or module_f or role_f or dfrom or dto %}<a class="sap-btn ghost" href="{% url 'admin_activity_log' %}">Clear</a>{% endif %}
     </form>
 
     <p class="sap-note">{{ total_logs }} entr{{ total_logs|pluralize:"y,ies" }} · showing {{ page_obj.object_list|length }} on this page</p>
@@ -40,6 +48,7 @@
                 <tr>
                     <th>User</th>
                     <th>Action</th>
+                    <th>Module</th>
                     <th>Details</th>
                     <th>Time</th>
                 </tr>
@@ -60,11 +69,12 @@
                         <span class="ana-act-ic {% include 'results/partials/activity_icon_class.html' with t=log.action_type %}">◆</span>
                         {{ log.action }}
                     </td>
+                    <td>{{ log.module|title|default:"—" }}</td>
                     <td title="{{ log.action_details|default:'' }}">{{ log.action_details|default:"—"|truncatechars:60 }}</td>
                     <td class="ana-time-rel" title="{{ log.timestamp|date:'M d, Y H:i' }}">{{ log.timestamp|date:"d M Y, H:i" }}</td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="4">{% include "results/partials/empty_state.html" with title="No activity found" subtitle="Actions across your school will appear here." %}</td></tr>
+                <tr><td colspan="5">{% include "results/partials/empty_state.html" with title="No activity found" subtitle="Actions across your school will appear here." %}</td></tr>
                 {% endfor %}
             </tbody>
         </table>

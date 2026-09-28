@@ -14,6 +14,7 @@ from .finance_hub import finance as finance_hub
 from . import portal_views
 from . import password_reset_views
 from . import portal_modules
+from . import audit_views
 from . import views_people
 
 # URL-layer permission gates for views whose decorators could not be reached
@@ -128,6 +129,7 @@ urlpatterns = [
     path("elections/create/", views.create_election, name="create_election"),
     path("elections/<int:election_id>/results/", views.election_results, name="election_results"),
     path("elections/<int:election_id>/", views.election_detail, name="election_detail"),
+    path("elections/<int:election_id>/people/", views.election_people, name="election_people"),
     path("elections/<int:election_id>/candidates/create/", views.create_candidate, name="create_candidate"),
     path("attendance/list/", views.attendance_list, name="attendance_list"),
     path("attendance/list/export/excel/", views.attendance_list_excel, name="attendance_list_excel"),
@@ -183,6 +185,13 @@ urlpatterns = [
     path('settings/', views.settings, name='settings'),
     path('settings/help-reachout/', save_help_reachout, name='save_help_reachout'),
     path('activity-log/', views.activity_log, name='activity_log'),
+    path('audit/', audit_views.audit_overview, name='audit_overview'),
+    path('audit/school/<int:school_id>/csv/', audit_views.audit_school_csv,
+         name='audit_school_csv'),
+    path('audit/school/<int:school_id>/', audit_views.audit_school_detail,
+         name='audit_school_detail'),
+    path('audit/user/<int:user_id>/', audit_views.audit_user_timeline,
+         name='audit_user_timeline'),
     path('help-support/', views.help_support, name='help_support'),
     path("reports/", views.reports, name="reports"),
     path("reports/export/pdf/", views.export_pdf, name="export_pdf"),

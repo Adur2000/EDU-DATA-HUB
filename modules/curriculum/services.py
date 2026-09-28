@@ -1,15 +1,18 @@
+import datetime
 import io
 import re
 from datetime import timedelta
 
 from django.db import transaction
+from django.utils import timezone
 from django.template.loader import render_to_string
 from docx import Document
 from pypdf import PdfReader
 from xhtml2pdf import pisa
 
 from .models import (
-    AcademicWeek, CurriculumSection, LessonPlan, ResourceChunk, SchemeEntry,
+    AcademicCalendar, AcademicWeek, CurriculumSection, LessonPlan, ResourceChunk,
+    SchemeEntry,
 )
 from . import ai
 
@@ -54,7 +57,10 @@ def parse_curriculum_document(document):
         for page_number, page in enumerate(reader.pages, start=1):
             text = (page.extract_text() or "").strip()
             pages.append(text)
-            blocks = [block.strip() for block in re.split(r"\n\s*\n|(?=\n[A-Z][A-Z \-/]{4,}\n)", text) if block.strip()]
+            # Heading lines like "STRAND 1.0 NUMBERS" include digits and
+            # dots — the class must allow them or whole PDFs collapse into
+            # a single unreviewable block.
+            blocks = [block.strip() for block in re.split(r"\n\s*\n|(?=\n[A-Z0-9][A-Z0-9 \-/.]{3,}\n)", text) if block.strip()]
             for block in blocks:
                 lines = [line.strip() for line in block.splitlines() if line.strip()]
                 if not lines:
@@ -94,6 +100,157 @@ def parse_curriculum_document(document):
     finally:
         document.file.close()
     return document
+
+
+MONTHS = {
+    "january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6,
+    "july": 7, "august": 8, "september": 9, "october": 10, "november": 11,
+    "december": 12,
+}
+_DATE_RE = re.compile(r"([A-Za-z]+)\.?\s+(\d{1,2}),?\s*(\d{4})?")
+
+
+def _parse_calendar_date(raw, default_year=None):
+    """'January 5, 2026' / 'January 5 2026' -> datetime.date or None."""
+    match = _DATE_RE.search(raw or "")
+    if not match:
+        return None
+    month = MONTHS.get(match.group(1).lower())
+    if not month:
+        return None
+    year = int(match.group(3)) if match.group(3) else default_year
+    if not year:
+        return None
+    try:
+        return datetime.date(year, month, int(match.group(2)))
+    except ValueError:
+        return None
+
+
+def _parse_date_range(pairs, default_year=None):
+    """First/last dates from _DATE_RE.findall tuples, inheriting missing years.
+
+    Calendar rows like 'February 25 - March 1, 2026' carry a single explicit
+    year, and 'December 21 - January 2, 2027' rolls the earlier date back a
+    year when the range crosses New Year.
+    """
+    parsed = []
+    for month_name, day, text_year in pairs:
+        month = MONTHS.get(month_name.lower())
+        if not month:
+            continue
+        parsed.append([month, int(day), int(text_year) if text_year else None])
+    if not parsed:
+        return None, None
+
+    anchors = [i for i, item in enumerate(parsed) if item[2]]
+    if anchors:
+        anchor = anchors[0]
+        for i in range(anchor - 1, -1, -1):
+            bump = 1 if parsed[i][0] > parsed[i + 1][0] else 0
+            parsed[i][2] = parsed[i + 1][2] - bump
+        for i in range(anchor + 1, len(parsed)):
+            bump = 1 if parsed[i][0] < parsed[i - 1][0] else 0
+            parsed[i][2] = parsed[i - 1][2] + bump
+    else:
+        for item in parsed:
+            item[2] = default_year
+
+    try:
+        start = datetime.date(parsed[0][2], parsed[0][0], parsed[0][1])
+        end = datetime.date(parsed[-1][2], parsed[-1][0], parsed[-1][1])
+    except ValueError:
+        return None, None
+    return start, end
+
+
+@transaction.atomic
+def parse_calendar_document(calendar, year=None):
+    """Extract the official term structure from an uploaded school calendar PDF.
+
+    Handles the standard MoE layout: TERMS (opening/closing), Half-Term
+    breaks, Holidays and National Exams. Produces one draft AcademicCalendar
+    per term ('<Year> Term <n>') with weeks generated and non-instructional
+    weeks flagged (half_term / is_examination). Returns created calendars.
+    """
+    calendar.source_document.open("rb")
+    try:
+        reader = PdfReader(calendar.source_document)
+        text = "\n".join((page.extract_text() or "") for page in reader.pages)
+    finally:
+        calendar.source_document.close()
+
+    if year is None:
+        match = re.search(r"\b(20\d{2})\b", text)
+        year = int(match.group(1)) if match else timezone.localdate().year
+
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    term_rows = []      # (term_no, opening, closing)
+    half_terms = []     # (start, end)
+    exam_windows = []   # (start, end)
+
+    for line in lines:
+        lowered = line.lower()
+        dates = _DATE_RE.findall(line)
+
+        # Half-term rows read 'Term 1 Half-Term  February 25 - March 1, 2026'
+        # so they must be tested before the plain term-row pattern below.
+        if "half-term" in lowered or "half term" in lowered:
+            start, end = _parse_date_range(dates, year)
+            if start and end and end >= start:
+                half_terms.append((start, end))
+            continue
+
+        term_match = re.match(r"term\s*(\d)\b", lowered)
+        if term_match and "half" not in lowered and len(dates) >= 2:
+            opening, closing = _parse_date_range(dates, year)
+            if opening and closing and closing > opening:
+                term_rows.append((int(term_match.group(1)), opening, closing))
+            continue
+
+        if any(
+            k in lowered
+            for k in ("kpsea", "klea", "kjsea", "kplea", "kjsa", "kcse", "national exam")
+        ):
+            start, end = _parse_date_range(dates, year)
+            if start and end and end >= start:
+                exam_windows.append((start, end))
+            continue
+
+    if not term_rows:
+        raise ValueError(
+            "No term rows found. Expected lines like "
+            "'Term 1  January 5, 2026  April 3, 2026  13 Weeks'."
+        )
+
+    def overlaps(start, end, window):
+        return start <= window[1] and end >= window[0]
+
+    created = []
+    for term_no, opening, closing in term_rows:
+        term_calendar = AcademicCalendar.objects.create(
+            school=calendar.school,
+            title=f"{year} Term {term_no}",
+            version=calendar.version,
+            start_date=opening,
+            end_date=closing,
+            status="draft",
+            uploaded_by=calendar.uploaded_by,
+        )
+        generate_calendar_weeks(term_calendar)
+        for week in term_calendar.weeks.all():
+            if any(overlaps(week.start_date, week.end_date, ht) for ht in half_terms):
+                week.half_term = True
+                week.is_instructional = False
+                week.label = f"Week {week.number} (half-term)"
+                week.save(update_fields=["half_term", "is_instructional", "label"])
+            elif any(overlaps(week.start_date, week.end_date, ex) for ex in exam_windows):
+                week.is_examination = True
+                week.is_instructional = False
+                week.label = f"Week {week.number} (national exams)"
+                week.save(update_fields=["is_examination", "is_instructional", "label"])
+        created.append(term_calendar)
+    return created
 
 
 @transaction.atomic
@@ -204,11 +361,13 @@ def generate_scheme_entries(scheme, user=None):
             strand=strand or (bucket[0].title if bucket else ""),
             sub_strand=sub_strand,
             learning_outcomes=content("outcome") or content("content"),
+            key_inquiry=content("inquiry"),
             competencies=content("competency"),
             values=content("value"),
             pcis=content("pci"),
             activities=content("activity"),
             resources=content("resource"),
+            reference=content("reference"),
             assessment=content("assessment"),
         )
         entry.source_sections.set(bucket)
@@ -251,25 +410,92 @@ def populate_lesson_plan(lesson, user=None):
     return lesson
 
 
-def scheme_docx(scheme):
+def scheme_docx(scheme, tsc_number=""):
+    """Official KICD scheme-of-work layout (landscape).
+
+    Header: NAME / TSC NO. / SCHOOL box, then the
+    SCHOOL | GRADE | LEARNING AREA | TERM | YEAR strip, then the
+    10-column scheme grid matching the printed template.
+    """
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.shared import Pt
+
     document = Document()
-    document.add_heading(scheme.title, 0)
+    section = document.sections[0]
+    section.orient_landscape = True
+    section.page_width, section.page_height = section.page_height, section.page_width
+
     document.add_paragraph(
-        f"{scheme.school.name} | {scheme.subject.name} | {scheme.grade.name} | "
-        f"{scheme.academic_year.name} {scheme.term.name}"
+        f"{scheme.subject.name.upper()} SCHEME OF WORK "
+        f"{scheme.grade.name.upper()} {scheme.term.name.upper()}",
+        style="Title",
     )
-    table = document.add_table(rows=1, cols=8)
-    headers = ["Week", "Strand", "Sub Strand", "Outcomes", "Activities", "Resources", "Assessment", "Remarks"]
-    for cell, label in zip(table.rows[0].cells, headers):
+
+    head = document.add_table(rows=3, cols=2)
+    head.style = "Table Grid"
+    head.alignment = WD_TABLE_ALIGNMENT.CENTER
+    rows = (
+        ("NAME", scheme.teacher.get_full_name() if scheme.teacher else ""),
+        ("TSC NO.", tsc_number or ""),
+        ("SCHOOL", scheme.school.name),
+    )
+    for row, (label, value) in zip(head.rows, rows):
+        row.cells[0].text = label
+        if row.cells[0].paragraphs[0].runs:
+            row.cells[0].paragraphs[0].runs[0].bold = True
+        row.cells[1].text = value or ""
+
+    document.add_paragraph()
+
+    info = document.add_table(rows=2, cols=5)
+    info.style = "Table Grid"
+    info.alignment = WD_TABLE_ALIGNMENT.CENTER
+    for cell, label in zip(info.rows[0].cells,
+                           ("SCHOOL", "GRADE", "LEARNING AREA", "TERM", "YEAR")):
         cell.text = label
+        if cell.paragraphs[0].runs:
+            cell.paragraphs[0].runs[0].bold = True
+    for cell, value in zip(info.rows[1].cells, (
+        scheme.school.name, scheme.grade.name, scheme.subject.name,
+        scheme.term.name, scheme.academic_year.name,
+    )):
+        cell.text = value
+
+    document.add_paragraph()
+
+    grid = document.add_table(rows=1, cols=10)
+    grid.style = "Table Grid"
+    headers = (
+        "Wk", "Lsn", "Strand/Theme", "Sub strand",
+        "Specific learning outcomes", "Key inquiry Questions",
+        "Learning experiences", "Learning Resources",
+        "Assessment", "Ref",
+    )
+    for cell, label in zip(grid.rows[0].cells, headers):
+        cell.text = label
+        if cell.paragraphs[0].runs:
+            cell.paragraphs[0].runs[0].bold = True
+            cell.paragraphs[0].runs[0].font.size = Pt(8)
+
+    last_week = None
     for entry in scheme.entries.select_related("week"):
-        values = [
-            str(entry.week or entry.sequence), entry.strand, entry.sub_strand,
-            entry.learning_outcomes, entry.activities, entry.resources,
-            entry.assessment, entry.remarks,
-        ]
-        for cell, value in zip(table.add_row().cells, values):
+        week_no = entry.week.number if entry.week else entry.sequence
+        wk = str(week_no) if week_no != last_week else ""
+        last_week = week_no
+        values = (
+            wk, str(entry.sequence), entry.strand, entry.sub_strand,
+            "By the end of the lesson the learner should be able to:\n"
+            + (entry.learning_outcomes or ""),
+            entry.key_inquiry, entry.activities, entry.resources,
+            entry.assessment, entry.reference,
+        )
+        row = grid.add_row()
+        for cell, value in zip(row.cells, values):
             cell.text = value or ""
+            for paragraph in cell.paragraphs:
+                for run in paragraph.runs:
+                    run.font.size = Pt(8)
+
     output = io.BytesIO()
     document.save(output)
     output.seek(0)
@@ -309,7 +535,7 @@ def parse_resource_document(resource):
             pages.append(text)
             blocks = [
                 block.strip()
-                for block in re.split(r"\n\s*\n|(?=\n[A-Z][A-Z \-/]{4,}\n)", text)
+                for block in re.split(r"\n\s*\n|(?=\n[A-Z0-9][A-Z0-9 \-/.]{3,}\n)", text)
                 if block.strip()
             ]
             for block in blocks:

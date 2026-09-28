@@ -31,6 +31,23 @@ class School(models.Model):
         ("expired", "Expired"),
     ]
 
+    # Tenant operating mode. Existing schools use the full EdudataHub
+    # system; standalone tuition centers get ONLY the Tuition Room.
+    # Only the Control Tower may set or change this (school admins and
+    # staff can never edit it).
+    TENANT_MODES = [
+        ("full_school", "Full School (entire EdudataHub system)"),
+        ("tuition_only", "Standalone Tuition Center (Tuition Room only)"),
+    ]
+
+    tenant_mode = models.CharField(
+        max_length=20,
+        choices=TENANT_MODES,
+        default="full_school",
+        db_index=True,
+        help_text="Control-Tower-managed. 'tuition_only' tenants see only the Tuition Room.",
+    )
+
     name = models.CharField(max_length=255)
 
     # Short unique identifier for the school (e.g. "SCH0001").
@@ -40,6 +57,13 @@ class School(models.Model):
         unique=True,
         null=True,
         blank=True
+    )
+
+    # School-admin-managed WhatsApp number where portal messages can also
+    # land outside the in-app inbox (optional; best-effort forwarding).
+    whatsapp_receive_number = models.CharField(
+        max_length=40, blank=True,
+        help_text="Digits or + format. Portal WhatsApp messages are forwarded here when set.",
     )
 
     # Denormalized subscription info. SchoolSubscription remains the
@@ -714,6 +738,10 @@ class Teacher(models.Model):
     full_name = models.CharField(max_length=200, null=True, blank=True)
     email = models.EmailField(unique=True, null=True, blank=True)
 
+    # TSC (Teachers Service Commission) number for official documents,
+    # e.g. the scheme-of-work header box.
+    tsc_number = models.CharField(max_length=30, null=True, blank=True)
+
     # OPTIONAL: link to login user (recommended but not required)
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
@@ -1174,7 +1202,7 @@ class AuditLog(models.Model):
     action = models.CharField(max_length=255)
     action_type = models.CharField(max_length=50, null=True, blank=True)
     action_details = models.CharField(max_length=255, null=True, blank=True)
-    model_name = models.CharField(max_length=100)
+    model_name = models.CharField(max_length=100, null=True, blank=True)
     object_id = models.CharField(max_length=50, null=True, blank=True)
 
     before = models.JSONField(null=True, blank=True)
@@ -1182,6 +1210,22 @@ class AuditLog(models.Model):
 
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     timestamp = models.DateTimeField(auto_now_add=True)
+
+    # ── Unified audit (Control Tower) ──
+    # Sidebar module bucket, actor role, and resolved url name so the
+    # per-school "who did what" drill-down and module usage report can
+    # aggregate without string-matching.
+    module = models.CharField(max_length=40, blank=True, default="", db_index=True)
+    actor_role = models.CharField(max_length=20, blank=True, default="", db_index=True)
+    url_name = models.CharField(max_length=100, blank=True, default="")
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["school", "-timestamp"],
+                         name="auditlog_school_ts_idx"),
+            models.Index(fields=["user", "-timestamp"],
+                         name="auditlog_user_ts_idx"),
+        ]
 
 
 # =========================================================
@@ -1394,6 +1438,7 @@ class SubscriptionPlan(models.Model):
         max_length=20, choices=SUPPORT_LEVELS, default="basic")
     pdf_enabled = models.BooleanField(default=True)
     excel_enabled = models.BooleanField(default=True)
+
     # Enabled module keys (SchoolFeatureAccess field names). Modules not in
     # this list are switched off for schools on this plan.
     modules = models.JSONField(default=list)
@@ -2258,8 +2303,76 @@ class SystemSetting(models.Model):
     pdf_enabled = models.BooleanField(default=True)
     excel_enabled = models.BooleanField(default=True)
 
+    # TOP TICKER (the moving headline bar at the very top of every page)
+    ticker_text = models.TextField(
+        blank=True, default="",
+        help_text="Scrolling headline shown across the system. Blank uses the "
+                  "default contact strip.")
+    ticker_enabled = models.BooleanField(
+        default=True, help_text="Show the moving top bar at all.")
+    ticker_speed = models.PositiveIntegerField(
+        default=18, help_text="Seconds for one full sweep across the screen.")
+    ticker_direction = models.CharField(
+        max_length=10, default="left", choices=[("left", "Right to left"),
+                                                ("right", "Left to right")])
+    ticker_on_dashboards = models.BooleanField(
+        default=True, help_text="Show the ticker on school dashboards and "
+                                "portals (Control Tower always sees it).")
+
+    # SCHEDULED SYSTEM UPDATE NOTICE
+    update_notice_enabled = models.BooleanField(default=False)
+    update_title = models.CharField(max_length=200, blank=True, default="")
+    update_message = models.TextField(blank=True, default="")
+    update_scheduled_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text="Date & time of the upcoming update.")
+    update_show_until = models.DateTimeField(
+        null=True, blank=True,
+        help_text="Hide the notice automatically after this moment; blank = "
+                  "keep showing until switched off.")
+
     def __str__(self):
         return self.system_name
+
+    @classmethod
+    def banner_context(cls):
+        """Cheap dict for templates: ticker config + live update notice."""
+        cfg = cls.objects.only(
+            "ticker_enabled", "ticker_text", "ticker_speed",
+            "ticker_direction", "ticker_on_dashboards",
+            "update_notice_enabled", "update_title", "update_message",
+            "update_scheduled_at", "update_show_until").first()
+        if cfg is None:
+            return {"ticker": None, "update_notice": None,
+                    "update_notice_status": "off"}
+        from django.utils import timezone
+        notice = None
+        status = "off"
+        if cfg.update_notice_enabled:
+            now = timezone.now()
+            expired = (cfg.update_show_until is not None
+                       and cfg.update_show_until <= now)
+            if not expired:
+                status = "live"
+                notice = {
+                    "title": cfg.update_title or "Scheduled System Update",
+                    "message": cfg.update_message,
+                    "scheduled_at": cfg.update_scheduled_at,
+                    "show_until": cfg.update_show_until,
+                }
+            else:
+                status = "expired"
+        return {
+            "ticker": {
+                "enabled": cfg.ticker_enabled,
+                "text": cfg.ticker_text,
+                "speed": max(4, cfg.ticker_speed or 18),
+                "direction": cfg.ticker_direction or "left",
+                "on_dashboards": cfg.ticker_on_dashboards,
+            },
+            "update_notice": notice,
+            "update_notice_status": status,
+        }
 
 
 class HelpReachoutSettings(models.Model):
@@ -3293,6 +3406,138 @@ class TuitionTeacherAccess(models.Model):
 
 
 # =========================================================
+# TUITION ROOM - PHASE 1 (portals, notification log)
+# =========================================================
+class TuitionStudentUserLink(models.Model):
+    """Links Tuition Room students to portal accounts.
+
+    Two link kinds on one row:
+    - ``parent``       - a role=parent User who may see this student's data.
+    - ``student_user`` - the role=student User that IS this tuition student
+      (provisioned by the tuition admin for standalone centers).
+
+    Reuses the existing User table - no parallel auth system.
+    """
+    tuition_student = models.ForeignKey(
+        "TuitionRoomStudent", on_delete=models.CASCADE, related_name="user_links")
+    parent = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+        related_name="tuition_children_links")
+    student_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+        related_name="tuition_self_link")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="created_tuition_links")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tuition_student", "parent"],
+                condition=Q(parent__isnull=False),
+                name="uniq_tuition_student_parent",
+            ),
+        ]
+
+    def __str__(self):
+        target = self.parent or self.student_user
+        return f"{self.tuition_student} <-> {target}"
+
+
+class TuitionNotification(models.Model):
+    """Unified notification log for the Tuition Room.
+
+    Every reminder, invoice, payment and progress event lands here with its
+    recipient, channel and delivery status, so parents/students see a
+    Notifications tab and admins get an auditable log with CSV export.
+    """
+    RECIPIENT_TYPES = [
+        ("parent", "Parent"),
+        ("student", "Student"),
+        ("teacher", "Teacher"),
+        ("admin", "Admin"),
+    ]
+    CHANNELS = [
+        ("in_app", "In-App"),
+        ("email", "Email"),
+        ("sms", "SMS"),
+    ]
+    TYPES = [
+        ("reminder", "Session Reminder"),
+        ("invoice", "Invoice"),
+        ("payment", "Payment"),
+        ("progress", "Progress Report"),
+        ("import", "Import"),
+        ("system", "System"),
+    ]
+    STATUS = [
+        ("queued", "Queued"),
+        ("sent", "Sent"),
+        ("failed", "Failed"),
+    ]
+
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="tuition_notifications")
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+        related_name="tuition_notifications")
+    recipient_type = models.CharField(max_length=12, choices=RECIPIENT_TYPES, default="admin")
+    channel = models.CharField(max_length=10, choices=CHANNELS, default="in_app")
+    ntype = models.CharField(max_length=12, choices=TYPES, default="system")
+    title = models.CharField(max_length=200)
+    body = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=STATUS, default="sent")
+    sent_at = models.DateTimeField(null=True, blank=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+    error = models.CharField(max_length=255, blank=True)
+    # dedup key so the 24h/1h reminders never double-send
+    dedup_key = models.CharField(max_length=120, blank=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["school", "-created_at"]),
+            models.Index(fields=["recipient", "-created_at"]),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["dedup_key"],
+                condition=~Q(dedup_key=""),
+                name="uniq_tuition_notification_dedup",
+            ),
+        ]
+
+    def mark_sent(self):
+        self.status = "sent"
+        self.sent_at = timezone.now()
+        self.save(update_fields=["status", "sent_at"])
+
+    def mark_read(self):
+        self.read_at = timezone.now()
+        self.save(update_fields=["read_at"])
+
+    def __str__(self):
+        return f"[{self.channel}/{self.ntype}] {self.title} -> {self.recipient or self.recipient_type}"
+
+
+class TuitionReminderOptOut(models.Model):
+    """Parents may opt out of the 24h reminder (1h reminder is mandatory)."""
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="tuition_reminder_optouts")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="tuition_reminder_optouts")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["school", "user"], name="uniq_tuition_optout")
+        ]
+
+    def __str__(self):
+        return f"opt-out: {self.user}"
+
+
+# =========================================================
 # STAFF MANAGEMENT (School staff registry with documents)
 # =========================================================
 class StaffRecord(models.Model):
@@ -3355,6 +3600,16 @@ class StaffRecord(models.Model):
         null=True,
         blank=True,
         verbose_name="National ID Number"
+    )
+
+    # Payroll reference number used by HR & Payroll (contracts, payslips,
+    # advances). Unique per school; teachers get one auto-assigned from
+    # their staff record sync when left blank.
+    payroll_number = models.CharField(
+        max_length=30,
+        null=True,
+        blank=True,
+        verbose_name="Payroll Number"
     )
 
     # Uploaded documents (PDF/image). Both optional at creation time.
@@ -3576,6 +3831,11 @@ def create_staff_permission(sender, instance, created, **kwargs):
 class MaterialDownloadLog(models.Model):
     """Engagement tracker: a teacher viewed/downloaded a scheme/lesson/memo."""
 
+    # Per-school audit support (backfilled from teacher.school in 0072).
+    school = models.ForeignKey(
+        School, on_delete=models.CASCADE, null=True, blank=True,
+        related_name="material_download_logs",
+    )
     teacher = models.ForeignKey(
         "User", on_delete=models.CASCADE, related_name="material_downloads"
     )

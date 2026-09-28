@@ -630,8 +630,9 @@ class DefaultersDashboardTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         # 10 students used to trigger 20+ per-student aggregate queries; the
         # bulk version keeps the page lean. Plan-limit middleware adds two
-        # indexed lookups (subscription + plan) per school-side request.
-        self.assertLess(len(ctx.captured_queries), 27,
+        # indexed lookups (subscription + plan) per school-side request, and
+        # the unified audit middleware adds one INSERT per request.
+        self.assertLess(len(ctx.captured_queries), 30,
                         f"too many queries: {len(ctx.captured_queries)}")
 
 
@@ -3816,3 +3817,27 @@ class LockedMainButtonsTests(TestCase):
             resp = self.client.get(reverse("module_locked", args=[key]))
             self.assertEqual(resp.status_code, 200, key)
             self.assertIn("Access Denied", resp.content.decode(), key)
+
+
+class TuitionPhase1PagesTests(TestCase):
+    """Phase 1 tuition pages must render for tuition staff (template regression)."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Test Academy")
+        self.user = User.objects.create_superuser(username="tuition_p1", email="p1@s.test", password="x")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+    def test_phase1_pages_render(self):
+        for name in ["tuition_parent_admin", "tuition_student_admin",
+                     "tuition_notifications_log", "tuition_import"]:
+            resp = self.client.get(reverse(name))
+            self.assertEqual(resp.status_code, 200, f"{name} -> {resp.status_code}")
+
+    def test_parent_and_student_portals_reject_wrong_roles(self):
+        # Parent portal is parent-only; student portal is student-only.
+        resp = self.client.get(reverse("tuition_parent_portal"))
+        self.assertEqual(resp.status_code, 404)
+        resp = self.client.get(reverse("tuition_student_portal"))
+        self.assertEqual(resp.status_code, 404)

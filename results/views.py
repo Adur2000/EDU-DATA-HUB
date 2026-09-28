@@ -5,6 +5,7 @@ from django.http import Http404
 from .importers import IMPORT_FORMATS, import_workbook, make_template
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import NoReverseMatch, reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.contrib.auth import login, logout, authenticate
 from .models import User
 from .report_cards import build_report_card_context
@@ -514,6 +515,12 @@ def admin_activity_log(request):
         qs = qs.filter(user_id=user_f)
     if type_f:
         qs = qs.filter(action_type=type_f)
+    module_f = request.GET.get("module") or ""
+    if module_f:
+        qs = qs.filter(module=module_f)
+    role_f = request.GET.get("role") or ""
+    if role_f:
+        qs = qs.filter(actor_role=role_f)
     if dfrom:
         qs = qs.filter(timestamp__date__gte=dfrom)
     if dto:
@@ -529,10 +536,11 @@ def admin_activity_log(request):
         resp = HttpResponse(content_type="text/csv")
         resp["Content-Disposition"] = 'attachment; filename="activity-log.csv"'
         w = _csv.writer(resp)
-        w.writerow(["Timestamp", "User", "Action", "Type", "Details", "IP"])
+        w.writerow(["Timestamp", "User", "Role", "Action", "Type", "Module", "Details", "IP"])
         for log in qs[:5000]:
             w.writerow([log.timestamp, log.user.username if log.user else "—",
-                        log.action, log.action_type or "—",
+                        log.actor_role or (log.user.role if log.user else "—"),
+                        log.action, log.action_type or "—", log.module or "—",
                         log.action_details or "—", log.ip_address or "—"])
         return resp
 
@@ -542,6 +550,13 @@ def admin_activity_log(request):
              .distinct().order_by("action_type"))
 
     page_obj = Paginator(qs, 25).get_page(request.GET.get("page"))
+    from .audit import MODULE_LABELS
+    used_modules = (AuditLog.objects.filter(school=school).exclude(module="")
+                    .values_list("module", flat=True).distinct()
+                    .order_by("module"))
+    module_choices = [(m, MODULE_LABELS.get(m, m.title())) for m in used_modules]
+    used_roles = (AuditLog.objects.filter(school=school).exclude(actor_role="")
+                  .values_list("actor_role", flat=True).distinct().order_by("actor_role"))
     return render(request, "results/school_admin/activity_log.html", {
         "page_obj": page_obj,
         "logs": page_obj.object_list,
@@ -549,6 +564,10 @@ def admin_activity_log(request):
         "types": types,
         "user_f": user_f,
         "type_f": type_f,
+        "module_f": module_f,
+        "module_choices": module_choices,
+        "role_f": role_f,
+        "role_choices": list(used_roles),
         "dfrom": dfrom,
         "dto": dto,
         "q": q,
@@ -726,12 +745,16 @@ _KEY_TO_FEATURE = {
 
 
 def _school_feature_access(user):
-    """CEO-controlled per-school module visibility (None when unscoped)."""
+    """CEO-controlled per-school module visibility (None when unscoped).
+
+    Read-only (no get_or_create): a missing row means every module is
+    enabled, which is exactly what ``getattr(access, feature, True)``
+    consumers already assume. Avoids a write attempt per page load.
+    """
     school = getattr(user, "school", None)
     if school is None:
         return None
-    access, _ = SchoolFeatureAccess.objects.get_or_create(school=school)
-    return access
+    return SchoolFeatureAccess.objects.filter(school=school).first()
 
 
 def _sidebar_perms(user):
@@ -740,10 +763,14 @@ def _sidebar_perms(user):
     Admins get everything by default, then the CEO's per-school module
     matrix trims what the school may see. Non-admin users see only what
     their school admin granted them.
+
+    Always fresh (no object-level cache) so permission edits apply on the
+    next render. Callers that need it repeatedly should fetch it ONCE and
+    pass it down (portal_nav threads it through _perm_nav).
     """
     if not user.is_authenticated:
         return {}
-    if user.is_superuser or getattr(user, "role", None) in ("ceo", "admin"):
+    if user.is_superuser or getattr(user, "role", None) in ("ceo", "admin", "CEO"):
         perms = {key: True for key, _ in _PERM_FIELDS}
         perms["curriculum"] = True
         access = _school_feature_access(user)
@@ -754,7 +781,7 @@ def _sidebar_perms(user):
                     perms[key] = False
         school = getattr(user, "school", None)
         if school is not None:
-            control = SchoolControl.objects.filter(school=school).first()
+            control = SchoolControl.objects.filter(school=school).only("is_suspended").first()
             if control is not None and control.is_suspended:
                 return {key: False for key in perms}
         return perms
@@ -987,6 +1014,10 @@ def login_view(request):
             # Clear any stale queued messages (e.g. from failed attempts
             # before this successful login) so dashboards start clean.
             list(messages.get_messages(request))
+            from .audit import log_event, EVENT_TYPE_LOGIN
+            log_event(user, getattr(user, "school", None), "Signed in",
+                      action_type=EVENT_TYPE_LOGIN, module="core",
+                      model_name="Session", request=request)
 
             # =========================
             # SAAS TRIAL AUTO-CREATION
@@ -1498,7 +1529,8 @@ from .models import (
     SchoolFeatureAccess,
     FeeStructure,
     FeeItem,
-    Invoice)
+    Invoice,
+    SchoolAdmin)
 from collections import Counter
 import io
 from .forms import ElectionForm
@@ -1606,6 +1638,19 @@ def get_school(user):
         return school
 
     return None
+
+def school_terms(school):
+    """Terms selectable for a school: its own terms plus global ones.
+
+    Most schools have no school-specific terms, and legacy data uses
+    global terms (school=NULL). Filtering strictly by school would make
+    the exam form unsaveable for those schools, so fall back to global.
+    """
+    qs = Term.objects.filter(school=school)
+    if qs.exists():
+        return qs
+    return Term.objects.filter(school__isnull=True)
+
 # ---------------- SUBJECT HEADERS ----------------
 SUBJECT_HEADERS = ["ENG", "KIS", "MAT", "INTSCI", "PRETECH", "CRE", "SST"]
 
@@ -1639,6 +1684,10 @@ def login_view(request):
             # Clear any stale queued messages (e.g. from failed attempts
             # before this successful login) so dashboards start clean.
             list(messages.get_messages(request))
+            from .audit import log_event, EVENT_TYPE_LOGIN
+            log_event(user, getattr(user, "school", None), "Signed in",
+                      action_type=EVENT_TYPE_LOGIN, module="core",
+                      model_name="Session", request=request)
 
             # =========================
             # SAAS TRIAL AUTO-CREATION
@@ -1849,8 +1898,19 @@ def edit_teacher(request, id):
     elif hasattr(user, "schooladmin") and user.schooladmin:
         school = user.schooladmin.school
 
+    elif (str(getattr(user, "role", "")).lower() == "ceo"
+          or user.is_superuser):
+        # CEO / Control Tower accounts have no tenant school of their own;
+        # edit within the teacher's current school instead of erroring.
+        teacher = get_object_or_404(Teacher, pk=id)
+        school = teacher.school
+        form = TeacherForm(request.POST or None, instance=teacher)
+        classes = SchoolClass.objects.filter(school=school)
+        subjects = Subject.objects.filter(school=school)
+        return _save_teacher_edits(request, teacher, school, form, classes, subjects)
+
     else:
-        return redirect("home")  # or show error page
+        return redirect("/teachers-and-staff/?tab=teachers")
 
     teacher = get_object_or_404(Teacher, pk=id, school=school)
 
@@ -1867,13 +1927,24 @@ def edit_teacher(request, id):
     subjects = Subject.objects.filter(school=school)
 
     if request.method == "POST":
+        return _save_teacher_edits(request, teacher, school, form, classes, subjects)
+
+    return render(request, "results/edit_teacher.html", {
+        "form": form,
+        "teacher": teacher,
+        "classes": classes,
+        "subjects": subjects
+    })
+
+
+def _save_teacher_edits(request, teacher, school, form, classes, subjects):
+    """Shared POST/render body for edit_teacher (tenant admins and CEO)."""
+    if request.method == "POST":
         if form.is_valid():
             # Keep the tenant school: TeacherForm posts no school value for
             # school admins, and a bound ModelForm would blank it on save.
-            teacher.school_id = keep_school_id
-
             teacher = form.save(commit=False)
-            teacher.school_id = keep_school_id
+            teacher.school_id = school.pk
             teacher.save()
             form.save_m2m()
 
@@ -1990,8 +2061,8 @@ def add_exam(request):
     if request.method == "POST":
         form = ExamForm(request.POST)
 
-        # Show only this school's terms
-        form.fields["term"].queryset = Term.objects.all()
+        # Show this school's terms (plus global terms when it has none)
+        form.fields["term"].queryset = school_terms(school)
 
         if form.is_valid():
             exam = form.save(commit=False)
@@ -2022,8 +2093,8 @@ def add_exam(request):
     else:
         form = ExamForm()
 
-        # Show only this school's terms
-        form.fields["term"].queryset = Term.objects.all()
+        # Show this school's terms (plus global terms when it has none)
+        form.fields["term"].queryset = school_terms(school)
 
     return render(request, "results/add_exam.html", {
         "form": form
@@ -2043,10 +2114,8 @@ def edit_exam(request, exam_id):
     if request.method == "POST":
         form = ExamForm(request.POST, instance=exam)
 
-        # Show only this school's terms
-        form.fields["term"].queryset = Term.objects.filter(
-            school=school
-        )
+        # Show this school's terms (plus global terms when it has none)
+        form.fields["term"].queryset = school_terms(school)
 
         if form.is_valid():
             updated_exam = form.save(commit=False)
@@ -2071,10 +2140,8 @@ def edit_exam(request, exam_id):
     else:
         form = ExamForm(instance=exam)
 
-        # Show only this school's terms
-        form.fields["term"].queryset = Term.objects.filter(
-            school=school
-        )
+        # Show this school's terms (plus global terms when it has none)
+        form.fields["term"].queryset = school_terms(school)
 
     return render(request, "results/edit_exam.html", {
         "form": form,
@@ -2458,6 +2525,11 @@ def edit_result(request, result_id):
         pk=result_id
     )
 
+    requester_school = get_school(request.user)
+    if requester_school is not None and result.school_id != requester_school.pk:
+        messages.error(request, "That result belongs to another school.")
+        return redirect("dashboard")
+
     school = result.school
 
     students = Student.objects.filter(
@@ -2586,6 +2658,10 @@ def edit_result(request, result_id):
 @login_required
 def delete_result(request, result_id):
     result = get_object_or_404(Result, pk=result_id)
+    requester_school = get_school(request.user)
+    if requester_school is not None and result.school_id != requester_school.pk:
+        messages.error(request, "That result belongs to another school.")
+        return redirect("dashboard")
     if request.method == "POST":
         # ✅ Audit Log (before delete so we still have the data)
         AuditLog.objects.create(
@@ -2605,10 +2681,14 @@ def _calculate_exam_trends(student):
     """Helper function to calculate exam trend data."""
     exam_labels, exam_points = [], []
     if student:
+        gsys = grading.get_active_system(student.school)
         exams = Exam.objects.filter(result__student=student).order_by("year").distinct()
         for ex in exams:
             results = Result.objects.filter(student=student, exam=ex)
-            total_points = sum(POINTS_MAP.get(performance_level(r.marks), 0) for r in results)
+            total_points = sum(
+                grading.calculate_grade(r.marks, grading_system=gsys)["points"]
+                for r in results
+            )
             exam_labels.append(ex.name)
             exam_points.append(total_points)
     return exam_labels, exam_points
@@ -2652,6 +2732,13 @@ def student_report(request):
     if exam_id:
         exam = (get_object_or_404(Exam, pk=exam_id, school=school)
                 if school else get_object_or_404(Exam, pk=exam_id))
+    # Cross-tenant guard: a school user may only read reports for their own
+    # students/exams even when ids are guessed. Control Tower (school=None)
+    # keeps its all-school access.
+    if school is not None and student is not None and student.school_id != school.pk:
+        student = None
+    if school is not None and exam is not None and exam.school_id != school.pk:
+        exam = None
 
     context = build_report_card_context(student, exam, school, request=request)
     context.update({
@@ -2804,6 +2891,11 @@ def report_cards_bulk_print(request):
     if school and exam:
         students = list(students[:BULK_MAX_STUDENTS])
         cards, failures = _bulk_render_cards(school, exam, students, request)
+        from .audit import log_event, EVENT_TYPE_REPORT_CARD
+        log_event(request.user, school, "Generated report cards (print view)",
+                  action_type=EVENT_TYPE_REPORT_CARD, module="academic_hub",
+                  model_name="ReportCard", details=f"{len(cards)} student(s), exam {exam}",
+                  request=request)
 
     return render(request, "results/report_cards_bulk_print.html", {
         "cards": cards,
@@ -2827,6 +2919,12 @@ def report_cards_bulk_pdf(request):
     cards, failures = _bulk_render_cards(school, exam, students, request)
     if not cards:
         raise Http404("No report cards could be generated for the selected students.")
+
+    from .audit import log_event, EVENT_TYPE_REPORT_CARD
+    log_event(request.user, school, "Generated report cards (PDF)",
+              action_type=EVENT_TYPE_REPORT_CARD, module="academic_hub",
+              model_name="ReportCard", details=f"{len(cards)} student(s), exam {exam}",
+              request=request)
 
     html = render_to_string("results/report_cards_bulk_print.html", {
         "cards": cards,
@@ -3472,6 +3570,10 @@ def dashboard(request):
         # school-admin view (their Control Tower stays on /ceo-dashboard/).
         school = user.school or School.objects.first()
 
+        # Class/stream filter options for the Quick Report Export dialog.
+        report_classes = SchoolClass.objects.filter(school=school).order_by("name")
+        report_streams = Stream.objects.filter(school=school).order_by("name")
+
         # Live subscription status shown in the dashboard header
         subscription = getattr(school, "schoolsubscription", None)
         subscription_info = None
@@ -3497,7 +3599,9 @@ def dashboard(request):
                 if subscription.end_date else "",
             }
 
-        teachers = Teacher.objects.filter(school=school)
+        teachers = Teacher.objects.filter(school=school).select_related(
+            "user", "teacherpermission"
+        )
         # =========================================================
         # STAFF PERMISSIONS TABLE (teachers + staff, effective)
         # =========================================================
@@ -3548,7 +3652,7 @@ def dashboard(request):
 
         audit_logs_all = AuditLog.objects.filter(
             user__school=school
-        ).order_by("-timestamp")
+        ).select_related("user").order_by("-timestamp")
 
         # ---- Pagination: 10 rows per page for the big dashboard tables ----
         # `page` drives the Student Matrix AND Weekly Attendance tables,
@@ -3582,11 +3686,14 @@ def dashboard(request):
         perm_card = [dict(e, granted={
             field: getattr(e["perm"], field, False)
             for _p, field in _PERM_FIELDS}) for e in perm_card]
-        # Header labels: (short label, field name, human title)
+        # Header labels: (post key, short label, field name, human title).
+        # The post key lets the dashboard card render REAL checkboxes that
+        # submit to bulk_update_staff_permissions with the same
+        # "<key>_<kind>_<id>" naming as the full permissions page.
         perm_card_fields = [
-            (label.replace("can_", "").replace("_", " ").title(), field,
-             label.replace("can_", "").replace("_", " ").title())
-            for label, field in _PERM_FIELDS]
+            (k, k.replace("can_", "").replace("_", " ").title(), f,
+             k.replace("can_", "").replace("_", " ").title())
+            for k, f in _PERM_FIELDS]
 
         activity_card = list(audit_logs_all[:8])
 
@@ -3835,6 +3942,8 @@ def dashboard(request):
             "overall_avg": overall_avg,
             "subscription": subscription_info,
             "import_formats": IMPORT_FORMATS,
+            "report_classes": report_classes,
+            "report_streams": report_streams,
         })
 
     # =========================================================
@@ -3893,6 +4002,10 @@ def dashboard(request):
     # =========================================================
     # FALLBACK
     # =========================================================
+    if getattr(user, "role", "") in ("ceo", "super_admin"):
+        # Tower-role users (without superuser flag) belong in the Control
+        # Tower; /dashboard/ has no school context for them.
+        return redirect("ceo_dashboard")
     if getattr(user, "role", "") == "student":
         return redirect("student_dashboard")
     if getattr(user, "role", "") == "parent":
@@ -4075,6 +4188,12 @@ def mark_attendance(request):
 @login_required
 @require_perm("can_upload_marks")
 def upload_marks(request):
+    if request.method == "POST":
+        from .audit import log_event, EVENT_TYPE_UPLOAD
+        log_event(request.user, getattr(request.user, "school", None),
+                  "Uploaded marks (Excel import)",
+                  action_type=EVENT_TYPE_UPLOAD, module="academic_hub",
+                  model_name="Result", request=request)
 
     school = get_school(request.user)
     gsys_upload = grading.get_active_system(school)
@@ -4424,13 +4543,22 @@ def upload_marks(request):
                 # =================================================
                 # OVERALL PERFORMANCE
                 # =================================================
-                grand_pl = (
-                    grading.calculate_grade(
-                        total_points // len(subject_results),
-                        grading_system=gsys_upload,
-                    )["grade_code"]
-                    if subject_results else ""
-                )
+                # Grand PL = combined level of the subjects the student
+                # actually sat: average their points and map back to the
+                # band carrying that point value.
+                grand_pl = ""
+                if subject_results:
+                    avg_points = total_points / len(subject_results)
+                    legend_rows = sorted(
+                        grading.grading_legend(grading_system=gsys_upload),
+                        key=lambda item: -item["points"],
+                    )
+                    for item in legend_rows:
+                        if item["points"] <= avg_points:
+                            grand_pl = item["grade_code"]
+                            break
+                    if not grand_pl and legend_rows:
+                        grand_pl = legend_rows[-1]["grade_code"]
 
                 processed.append({
                     "student": normalized_name,
@@ -4531,6 +4659,11 @@ def upload_marks(request):
 
 @login_required
 def download_marks_template(request):
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+    log_event(request.user, getattr(request.user, "school", None),
+              "Downloaded marks upload template",
+              action_type=EVENT_TYPE_DOWNLOAD, module="academic_hub",
+              model_name="MarkTemplate", request=request)
     """Return a pre-built .xlsx marks template for the selected exam."""
 
     school = get_school(request.user)
@@ -4717,8 +4850,8 @@ def export_results_pdf(request):
     if not exam_id:
         return redirect("export_selection_page")
 
-    exam = get_object_or_404(Exam, id=exam_id)
     school = get_object_or_404(School, id=request.user.school.id)
+    exam = get_object_or_404(Exam, id=exam_id, school=school)
 
     # Optional roster filters from the Export Results tab.
     class_id = request.POST.get("class") or request.GET.get("class") or ""
@@ -4744,6 +4877,9 @@ def school_admin_dashboard(request):
 
     # Include exams linked to this school
     exams = Exam.objects.filter(school=school)
+    # Class/stream filter options for the Quick Report Export dialog.
+    report_classes = SchoolClass.objects.filter(school=school).order_by("name")
+    report_streams = Stream.objects.filter(school=school).order_by("name")
 
     # Build weekdays (Monday–Friday of current week)
     today = date.today()
@@ -4759,7 +4895,9 @@ def school_admin_dashboard(request):
 
     return render(request, "results/school_admin_dashboard.html", {
         "students": students,
-        "exams": exams,  # <-- now available in template
+        "exams": exams,
+        "report_classes": report_classes,
+        "report_streams": report_streams,  # <-- now available in template
         "week_days": week_days,
         "attendance_lookup": attendance_lookup,
     })
@@ -5176,7 +5314,8 @@ def attendance_list(request):
     streams_for_class = []
     if class_id:
         try:
-            sc = SchoolClass.objects.get(pk=class_id)
+            sc = (SchoolClass.objects.get(pk=class_id)
+                  if is_ceo else SchoolClass.objects.get(pk=class_id, school=request.user.school))
             if sc.stream:
                 streams_for_class = [sc.stream]
         except SchoolClass.DoesNotExist:
@@ -5492,6 +5631,23 @@ def fee_defaulters_pdf(request):
 
     return response
 
+def _election_school(user):
+    """School scope for election views. Returns None for CEO/superusers
+    (they see every school). Covers every staff profile style: the direct
+    user.school FK, SchoolAdmin profiles and Teacher profiles."""
+    if not user.is_authenticated:
+        return None
+    if user.is_superuser or user.role == "ceo":
+        return None
+    if getattr(user, "school_id", None):
+        return user.school
+    if hasattr(user, "schooladmin"):
+        return user.schooladmin.school
+    if hasattr(user, "teacher"):
+        return user.teacher.school
+    return None
+
+
 @login_required
 @require_perm("can_manage_elections")
 def election_list(request):
@@ -5499,27 +5655,20 @@ def election_list(request):
     if request.user.role == "ceo" or request.user.is_superuser:
         elections = Election.objects.select_related("school").all().order_by("start_date")
     else:
-        # Default: no school
-        school = None
-
-        # If the user is a school admin
-        if hasattr(request.user, "schooladmin"):
-            school = request.user.schooladmin.school
-
-        # If the user is a teacher
-        elif hasattr(request.user, "teacher"):
-            school = request.user.teacher.school
-
+        school = _election_school(request.user)
         elections = Election.objects.filter(school=school) if school else Election.objects.none()
 
     # Filters
     election_name = request.GET.get("election_name", "")
     school_id = request.GET.get("school_id", "")
+    election_type = request.GET.get("election_type", "")
 
     if election_name:
         elections = elections.filter(title__icontains=election_name)
     if school_id:
         elections = elections.filter(school_id=school_id)
+    if election_type in ("student", "staff"):
+        elections = elections.filter(election_type=election_type)
 
     # Analytics across the (filtered) set
     kpis = {
@@ -5534,6 +5683,7 @@ def election_list(request):
         "elections": elections,
         "election_name": election_name,
         "school_id": school_id,
+        "election_type": election_type,
         "schools": School.objects.all(),  # for CEO dropdown
         "kpis": kpis,
     }
@@ -5547,11 +5697,7 @@ def election_detail(request, election_id):
     if request.user.role == "ceo" or request.user.is_superuser:
         election = get_object_or_404(Election, id=election_id)
     else:
-        school = getattr(request.user, "school", None)
-        if school is None and hasattr(request.user, "schooladmin"):
-            school = request.user.schooladmin.school
-        elif school is None and hasattr(request.user, "teacher"):
-            school = request.user.teacher.school
+        school = _election_school(request.user)
         election = get_object_or_404(Election, id=election_id, school=school)
 
     candidates = election.candidates.all().order_by("position", "name")
@@ -5591,11 +5737,7 @@ def election_results(request, election_id):
     if request.user.role == "ceo" or request.user.is_superuser:
         election = get_object_or_404(Election, id=election_id)
     else:
-        school = getattr(request.user, "school", None)
-        if school is None and hasattr(request.user, "schooladmin"):
-            school = request.user.schooladmin.school
-        elif school is None and hasattr(request.user, "teacher"):
-            school = request.user.teacher.school
+        school = _election_school(request.user)
         election = get_object_or_404(Election, id=election_id, school=school)
 
     candidates = election.candidates.all().order_by("position", "name")
@@ -5648,39 +5790,252 @@ def create_candidate(request, election_id):
     if request.user.role == "ceo" or request.user.is_superuser:
         election = get_object_or_404(Election, id=election_id)
     else:
-        school = getattr(request.user, "school", None)
-        if school is None and hasattr(request.user, "schooladmin"):
-            school = request.user.schooladmin.school
-        if school is None and hasattr(request.user, "teacher"):
-            school = request.user.teacher.school
+        school = _election_school(request.user)
         if school is None:
             messages.error(request, "Invalid role.")
             return redirect("dashboard")
 
         election = get_object_or_404(Election, id=election_id, school=school)
 
+    is_staff_election = election.election_type == "staff"
+    school = election.school
+
+    # Class/stream filter options for the student picker.
+    classes = SchoolClass.objects.filter(school=school).order_by("name")
+    streams = Stream.objects.filter(school=school).order_by("name")
+
+    sel_class = request.GET.get("class_id", "") or request.POST.get("class_id", "")
+    sel_stream = request.GET.get("stream_id", "") or request.POST.get("stream_id", "")
+
+    students = Student.objects.none()
+    roster = []
+    if not is_staff_election:
+        students = Student.objects.filter(school=school).select_related("student_class", "student_class__stream")
+        if sel_class:
+            students = students.filter(student_class_id=sel_class)
+        if sel_stream:
+            students = students.filter(student_class__stream_id=sel_stream)
+        students = students.order_by("name")
+    else:
+        # Every staff member INCLUDING teachers, grouped for the picker.
+        roster = _staff_roster(school)
+
     if request.method == "POST":
-        form = CandidateForm(request.POST)
+        person_kind = request.POST.get("person_kind", "")
+        person_id = request.POST.get("person_id", "")
+        # Grouped staff select submits "kind:id" composite values.
+        if person_id and ":" in person_id and not person_kind:
+            person_kind, person_id = person_id.split(":", 1)
+        post = request.POST.copy()
+        person, picked_name = _resolve_election_person(school, person_kind, person_id)
+        if picked_name and not (post.get("name") or "").strip():
+            # Name auto-fills from the picked student/staff member. Registry
+            # entries with no linked account resolve to a name-only pick,
+            # which is also filled here; the column is NOT NULL so
+            # validation needs it populated.
+            post["name"] = picked_name
+        form = CandidateForm(post)
+
         if form.is_valid():
-            candidate = form.save(commit=False)
-            candidate.election = election
-
-            # Auto-assign staff/student depending on role
-            if hasattr(request.user, "teacher"):
-                candidate.staff = request.user.teacher
-            elif hasattr(request.user, "student"):
-                candidate.student = request.user.student
-
-            candidate.save()
-            messages.success(request, "Candidate added successfully.")
-            return redirect("election_list")
+            if person is None and not (form.cleaned_data.get("name") or "").strip():
+                # Nothing picked from the electorate and no name typed.
+                form.add_error("name", "Pick a candidate from the list or type a name.")
+            else:
+                candidate = form.save(commit=False)
+                candidate.election = election
+                if isinstance(person, Student):
+                    candidate.student = person
+                    candidate.teacher = None
+                    candidate.staff = None
+                elif isinstance(person, Teacher):
+                    candidate.teacher = person
+                    candidate.student = None
+                    candidate.staff = None
+                elif person is not None:
+                    candidate.staff = person
+                    candidate.student = None
+                    candidate.teacher = None
+                # person is None but a name was typed: save as a manual
+                # (unlinked) candidate for backward compatibility.
+                if picked_name:
+                    candidate.name = picked_name
+                elif person is not None:
+                    candidate.name = str(person)
+                candidate.save()
+                messages.success(
+                    request,
+                    f"Candidate {candidate.name} added"
+                    + (f" as {candidate.position}." if candidate.position else "."),
+                )
+                return redirect("create_candidate", election_id=election.id)
+        elif not person and not (form.data.get("name") or "").strip():
+            # Nothing picked and nothing typed: replace the bare "required"
+            # message with actionable guidance.
+            form.add_error("name", "Pick a candidate from the list or type a name.")
     else:
         form = CandidateForm()
 
     return render(request, "results/create_candidate.html", {
         "form": form,
-        "election": election
+        "election": election,
+        "is_staff_election": is_staff_election,
+        "classes": classes,
+        "streams": streams,
+        "students": students,
+        "roster": roster,
+        "sel_class": sel_class,
+        "sel_stream": sel_stream,
     })
+
+
+def _teacher_label(t):
+    """Best display name for a Teacher row: full_name, linked user's name,
+    their username, then a stable fallback. Never empty."""
+    if t.full_name and t.full_name.strip():
+        return t.full_name.strip()
+    if t.user:
+        name = t.user.get_full_name().strip()
+        if name:
+            return name
+        return t.user.username or f"Teacher #{t.id}"
+    return f"Teacher #{t.id}"
+
+
+def _resolve_election_person(school, person_kind, person_id):
+    """Map a candidate-picker choice to (person_object, display_name).
+
+    person_kind is one of: student, teacher, staff_record (manual staff
+    registry entry) or staff_user (admin/other staff account). Returns
+    (None, "") when the choice is missing or invalid."""
+    if not person_kind or not person_id:
+        return None, ""
+
+    if person_kind == "student":
+        s = Student.objects.filter(id=person_id, school=school).first()
+        return (s, s.name) if s else (None, "")
+
+    if person_kind == "teacher":
+        t = Teacher.objects.filter(id=person_id, school=school).first()
+        if not t:
+            return None, ""
+        return t, _teacher_label(t)
+
+    if person_kind == "staff_record":
+        rec = StaffRecord.objects.filter(id=person_id, school=school).select_related("teacher", "user").first()
+        if not rec:
+            return None, ""
+        if rec.teacher_id:
+            return rec.teacher, rec.name or _teacher_label(rec.teacher)
+        if rec.user_id:
+            return rec.user, rec.name or (rec.user.get_full_name() or rec.user.username)
+        # Registry entry with no linked account: keep the name only.
+        return None, rec.name
+
+    if person_kind == "staff_user":
+        u = (
+            User.objects.filter(id=person_id, school=school, is_active=True)
+            .exclude(role="student")
+            .exclude(role="parent")
+            .exclude(is_superuser=True)
+            .first()
+        )
+        if not u:
+            return None, ""
+        return u, (u.get_full_name() or u.username)
+
+    return None, ""
+
+
+def _staff_roster(school):
+    """All staff of a school INCLUDING teachers, deduplicated.
+
+    Sources: Teacher rows, StaffRecord entries (the auto-synced staff
+    registry plus manually added staff) and admin/other staff user accounts
+    not already represented. Yields (kind, id, name, meta) tuples."""
+    people = []
+    seen_teachers, seen_users = set(), set()
+
+    for t in Teacher.objects.filter(school=school).order_by("full_name"):
+        label = _teacher_label(t)
+        role_bits = ["Teacher" if t.teacher_type == "school" else t.get_teacher_type_display()]
+        if t.tsc_number:
+            role_bits.append(f"TSC {t.tsc_number}")
+        people.append(("teacher", t.id, label, " - ".join(role_bits)))
+        seen_teachers.add(t.id)
+        if t.user_id:
+            seen_users.add(t.user_id)
+
+    for rec in (
+        StaffRecord.objects.filter(school=school)
+        .exclude(role="Teacher", teacher__isnull=False)
+        .select_related("teacher", "user")
+        .order_by("name")
+    ):
+        if rec.teacher_id and rec.teacher_id in seen_teachers:
+            if rec.user_id:
+                seen_users.add(rec.user_id)
+            continue
+        if rec.user_id and rec.user_id in seen_users:
+            continue
+        people.append(("staff_record", rec.id, rec.name, rec.get_role_display()))
+        if rec.teacher_id:
+            seen_teachers.add(rec.teacher_id)
+        if rec.user_id:
+            seen_users.add(rec.user_id)
+
+    for u in (
+        User.objects.filter(school=school, is_active=True)
+        .exclude(role="student")
+        .exclude(role="parent")
+        .exclude(is_superuser=True)
+        .exclude(role="teacher")
+        .order_by("first_name", "last_name")
+    ):
+        if u.id in seen_users:
+            continue
+        people.append(("staff_user", u.id, u.get_full_name() or u.username, u.get_role_display()))
+        seen_users.add(u.id)
+
+    return people
+
+
+@login_required
+def election_people(request, election_id):
+    """JSON feed of eligible candidates for an election.
+
+    student elections -> students (filtered by class/stream query params);
+    staff elections -> every staff member including teachers."""
+    if request.user.role == "ceo" or request.user.is_superuser:
+        election = get_object_or_404(Election, id=election_id)
+    else:
+        school = _election_school(request.user)
+        election = get_object_or_404(Election, id=election_id, school=school)
+
+    school = election.school
+    people = []
+
+    if election.election_type == "staff":
+        for kind, pid, name, meta in _staff_roster(school):
+            people.append({"id": pid, "kind": kind, "name": name, "meta": meta})
+    else:
+        qs = Student.objects.filter(school=school).select_related("student_class", "student_class__stream")
+        class_id = request.GET.get("class_id")
+        stream_id = request.GET.get("stream_id")
+        if class_id:
+            qs = qs.filter(student_class_id=class_id)
+        if stream_id:
+            qs = qs.filter(student_class__stream_id=stream_id)
+        for s in qs.order_by("name"):
+            meta_bits = []
+            if s.student_class:
+                meta_bits.append(s.student_class.name)
+                if s.student_class.stream:
+                    meta_bits.append(s.student_class.stream.name)
+            if s.student_id:
+                meta_bits.append(s.student_id)
+            people.append({"id": s.id, "kind": "student", "name": s.name, "meta": " - ".join(meta_bits)})
+
+    return JsonResponse({"people": people})
 
 
 @login_required
@@ -5870,6 +6225,10 @@ def add_fee(request):
 @login_required
 def fee_success(request, pk):
     fee = get_object_or_404(Fee, pk=pk)
+    requester_school = get_school(request.user)
+    if requester_school is not None and fee.school_id != requester_school.pk:
+        messages.error(request, "That receipt belongs to another school.")
+        return redirect("dashboard")
     return render(request, "results/fee_success.html", {"fee": fee})
 
 @login_required
@@ -6352,6 +6711,12 @@ def upload_material(request):
             uploaded_by=uploaded_by
         )
 
+        from .audit import log_event, EVENT_TYPE_UPLOAD
+        log_event(request.user, school, f"Uploaded document: {title}",
+                  action_type=EVENT_TYPE_UPLOAD, module="documents",
+                  model_name="LearningMaterial",
+                  details=f"{material_type} | {file.name}", request=request)
+
         messages.success(request, "Material uploaded successfully!")
         return redirect("upload_material")
 
@@ -6565,6 +6930,10 @@ def activate_paid_plan(request, school_id):
 def download_school_report(request, school_id):
 
     school = School.objects.get(id=school_id)
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+    log_event(request.user, school, "Downloaded school report (PDF)",
+              action_type=EVENT_TYPE_DOWNLOAD, module="control_tower",
+              model_name="School", object_id=school_id, request=request)
 
     file_path = generate_school_report(school)
 
@@ -7616,6 +7985,71 @@ def settings(request):
             messages.success(request, "Global settings saved.")
             return redirect("settings")
 
+        # ---- Top ticker (Banner tab — own save button) ----
+        if action == "save_ticker":
+            config.ticker_text = request.POST.get("ticker_text", "").strip()
+            config.ticker_enabled = "ticker_enabled" in request.POST
+            config.ticker_on_dashboards = "ticker_on_dashboards" in request.POST
+            try:
+                config.ticker_speed = max(4, min(120, int(request.POST.get("ticker_speed") or 18)))
+            except Exception:
+                config.ticker_speed = 18
+            config.ticker_direction = (
+                "right" if request.POST.get("ticker_direction") == "right"
+                else "left")
+            config.save()
+            from django.core.cache import cache
+            cache.delete("banner_context")
+            AuditLog.objects.create(
+                user=request.user, school=None,
+                action="Updated top ticker",
+                action_type="settings", module="settings",
+                model_name="SystemSetting", object_id=str(config.pk),
+                action_details=(
+                    f"ticker={'on' if config.ticker_enabled else 'off'}, "
+                    f"speed={config.ticker_speed}s, "
+                    f"dir={config.ticker_direction}"),
+            )
+            messages.success(request, "Ticker settings saved.")
+            return redirect("settings")
+
+        # ---- Scheduled update notice (Banner tab — own save button) ----
+        if action == "save_update_notice":
+            config.update_notice_enabled = "update_notice_enabled" in request.POST
+            config.update_title = request.POST.get("update_title", "").strip()[:200]
+            config.update_message = request.POST.get("update_message", "").strip()
+
+            def _parse_dt(name):
+                raw = (request.POST.get(name) or "").strip()
+                if not raw:
+                    return None
+                try:
+                    from django.utils import timezone as _tz
+                    import datetime as _dt
+                    parsed = _dt.datetime.fromisoformat(raw)
+                    if _tz.is_naive(parsed):
+                        parsed = _tz.make_aware(parsed)
+                    return parsed
+                except Exception:
+                    return None
+
+            config.update_scheduled_at = _parse_dt("update_scheduled_at")
+            config.update_show_until = _parse_dt("update_show_until")
+            config.save()
+            from django.core.cache import cache
+            cache.delete("banner_context")
+            AuditLog.objects.create(
+                user=request.user, school=None,
+                action="Updated scheduled update notice",
+                action_type="settings", module="settings",
+                model_name="SystemSetting", object_id=str(config.pk),
+                action_details=(
+                    f"update_notice={'on' if config.update_notice_enabled else 'off'}, "
+                    f"title={config.update_title}"),
+            )
+            messages.success(request, "Update notice saved.")
+            return redirect("settings")
+
         # ---- Platform payment configuration (Integrations tab) ----
         if action == "save_payment_config":
             from modules.payments.models import PlatformPaymentConfiguration
@@ -7671,6 +8105,28 @@ def settings(request):
                 object_id=str(sms_row.pk),
             )
             messages.success(request, "SMS settings saved.")
+            return redirect("settings")
+
+        # ---- WhatsApp Cloud API configuration (Integrations tab) ----
+        if action == "save_whatsapp_config":
+            from modules.communication.models import WhatsAppSettings
+
+            wa_row = WhatsAppSettings.load()
+            wa_row.phone_number_id = request.POST.get("phone_number_id", "").strip()
+            if request.POST.get("wa_token"):
+                wa_row.set_token(request.POST.get("wa_token").strip())
+            if request.POST.get("verify_token"):
+                wa_row.set_verify_token(request.POST.get("verify_token").strip())
+            wa_row.updated_by = request.user
+            wa_row.save()
+            from django.core.cache import cache
+            cache.delete("wa_live_flag")
+            AuditLog.objects.create(
+                user=request.user, school=None, action="Updated WhatsApp Cloud API settings",
+                action_type="settings", module="settings",
+                model_name="WhatsAppSettings", object_id=str(wa_row.pk),
+            )
+            messages.success(request, "WhatsApp Cloud API settings saved.")
             return redirect("settings")
 
         # ---- Email provider configuration (Integrations tab) ------
@@ -7831,6 +8287,13 @@ def settings(request):
     def _sms_mask(value):
         return (value[:3] + "*" * max(4, len(value) - 3)) if value else ""
 
+    from modules.communication.models import WhatsAppSettings as _WASettings
+
+    wa_row = _WASettings.load()
+
+    def _wa_mask(value):
+        return (value[:6] + "..." + value[-4:]) if len(value or "") > 12 else ("set" if value else "")
+
     from modules.email.models import EmailSettings
 
     email_row = EmailSettings.get_solo()
@@ -7853,8 +8316,10 @@ def settings(request):
             "schools_using": tpl.derived_systems.filter(school__isnull=False).count(),
         })
 
+    banner_ctx = SystemSetting.banner_context()
     return render(request, "results/settings.html", {
         "config": config,
+        "update_notice_status": banner_ctx["update_notice_status"],
         "plans": plans,
         "all_plans": all_plans,
         "school_rows": school_rows,
@@ -7868,6 +8333,14 @@ def settings(request):
             "api_key": _sms_mask(sms_row.api_key),
             "shortcode": _sms_mask(sms_row.shortcode),
         },
+        "wa_settings": wa_row,
+        "wa_masked": {
+            "token": _wa_mask(wa_row.token),
+            "phone_number_id": wa_row.phone_number_id,
+            "verify_token": _wa_mask(wa_row.verify_token),
+        },
+        "wa_webhook_url": request.build_absolute_uri("/modules/communication/whatsapp/webhook/"),
+        "wa_webhook_verify_url": request.build_absolute_uri("/modules/communication/whatsapp/webhook/verify/"),
         "email_settings": email_row,
         "email_masked": {
             "smtp_username": _email_mask(email_row.smtp_username),
@@ -7988,6 +8461,11 @@ def edit_profile(request):
     return render(request, "results/edit_profile.html", {"form": form})
 
 def download_weekly_overview(request):
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+    log_event(request.user, getattr(request.user, "school", None),
+              "Downloaded weekly attendance overview",
+              action_type=EVENT_TYPE_DOWNLOAD, module="attendance",
+              model_name="Attendance", request=request)
 
     start_date = request.GET.get("start_date")
     end_date = request.GET.get("end_date")
@@ -9734,7 +10212,7 @@ def generate_invoice(request):
     # ================= CREATE INVOICE =================
     if request.method == "POST":
 
-        student = Student.objects.get(id=request.POST["student"])
+        student = get_object_or_404(Student, id=request.POST["student"], school=school)
 
         tuition = Decimal(request.POST.get("tuition") or 0)
         transport = Decimal(request.POST.get("transport") or 0)
@@ -10489,6 +10967,11 @@ from django.contrib.auth.decorators import login_required
 
 @login_required
 def download_students_pdf(request):
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+    log_event(request.user, getattr(request.user, "school", None),
+              "Downloaded students list (PDF)",
+              action_type=EVENT_TYPE_DOWNLOAD, module="admissions",
+              model_name="Student", request=request)
 
     # ======================================
     # SAFE SCHOOL FETCH
@@ -10717,12 +11200,17 @@ def timetable_grid(request):
     })
 
 @csrf_exempt
+@login_required
 def move_timetable(request):
 
     data = json.loads(request.body)
 
     timetable = Timetable.objects.get(id=data["id"])
     slot = TimeSlot.objects.get(id=data["slot"])
+
+    requester_school = get_school(request.user)
+    if requester_school is not None and timetable.school_id != requester_school.pk:
+        return JsonResponse({"ok": False, "error": "That timetable belongs to another school."}, status=403)
 
     # ⚠ CONFLICT CHECK
     conflict = Timetable.objects.filter(
@@ -10910,6 +11398,11 @@ from reportlab.lib import colors
 from .models import Timetable, TimeSlot
 
 def download_teacher_timetable(request):
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+    log_event(request.user, getattr(request.user, "school", None),
+              "Downloaded teacher timetable",
+              action_type=EVENT_TYPE_DOWNLOAD, module="timetable",
+              model_name="Timetable", request=request)
 
     teacher_id = request.GET.get("teacher")
 
@@ -10964,6 +11457,11 @@ def download_teacher_timetable(request):
     return response
 
 def download_master_timetable(request):
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+    log_event(request.user, getattr(request.user, "school", None),
+              "Downloaded master timetable",
+              action_type=EVENT_TYPE_DOWNLOAD, module="timetable",
+              model_name="Timetable", request=request)
 
     response = HttpResponse(content_type='application/pdf')
     response['Content-Disposition'] = 'attachment; filename="master_timetable.pdf"'
@@ -11343,6 +11841,11 @@ import io
 
 @login_required
 def download_receipt_pdf(request, fee_id):
+    from .audit import log_event, EVENT_TYPE_DOWNLOAD
+    log_event(request.user, getattr(request.user, "school", None),
+              "Downloaded fee receipt (PDF)",
+              action_type=EVENT_TYPE_DOWNLOAD, module="accounts",
+              model_name="Fee", object_id=fee_id, request=request)
 
     fee = get_object_or_404(Fee, id=fee_id)
 
@@ -12055,6 +12558,22 @@ def hr_dashboard(request):
         school=school
     ).select_related("teacher__user").order_by("name")
 
+    # TSC / payroll numbers resolved once here so the HR tables never touch
+    # reverse one-to-ones in templates (missing records would 500).
+    staff_by_user = {sr.user_id: sr for sr in staff_records if sr.user_id}
+
+    def _attach_numbers(rows):
+        for row in rows:
+            sr = staff_by_user.get(row.user_id)
+            row.payroll_number = sr.payroll_number if sr else None
+            row.tsc_number = (
+                sr.teacher.tsc_number if sr and sr.teacher_id else None
+            )
+
+    _attach_numbers(contracts)
+    _attach_numbers(leave_requests)
+    _attach_numbers(payroll_records)
+
     staff_users = _User.objects.filter(
         contracts__school=school
     ).distinct() | _User.objects.filter(
@@ -12545,6 +13064,10 @@ def payslip_view(request, pk):
     import calendar as cal
     school = get_school(request.user)
     record = get_object_or_404(PayrollRecord, pk=pk, school=school)
+    from .models import StaffRecord
+    sr = StaffRecord.objects.filter(user=record.user).select_related("teacher").first()
+    record.payroll_number = sr.payroll_number if sr else None
+    record.tsc_number = sr.teacher.tsc_number if sr and sr.teacher_id else None
     return render(request, "results/payslip.html", {
         "record":     record,
         "month_name": cal.month_name[record.month],
@@ -12829,6 +13352,7 @@ def teachers_and_staff(request):
         email = request.POST.get("email", "").strip()
         phone = request.POST.get("phone", "").strip()
         national_id = request.POST.get("national_id", "").strip()
+        payroll_number = request.POST.get("payroll_number", "").strip()
 
         if not name:
             messages.error(request, "Staff name is required.")
@@ -12842,6 +13366,7 @@ def teachers_and_staff(request):
                 email=email or None,
                 phone=phone or None,
                 national_id=national_id or None,
+                payroll_number=payroll_number or None,
                 police_clearance=request.FILES.get("police_clearance"),
                 national_id_file=request.FILES.get("national_id_file"),
             )
@@ -12857,7 +13382,9 @@ def teachers_and_staff(request):
     docs_on_file = 0
     if school:
         sync_teachers_to_staff(school)
-        staff_list = StaffRecord.objects.filter(school=school)
+        staff_list = StaffRecord.objects.filter(school=school).select_related(
+            "teacher", "user"
+        )
         if tab == "teachers":
             staff_list = staff_list.filter(role="Teacher")
         elif tab == "non_teaching":
@@ -12869,7 +13396,14 @@ def teachers_and_staff(request):
     # ---- Teacher directory (same query as teacher_list) ----
     teachers = Teacher.objects.none()
     if school:
-        teachers = Teacher.objects.filter(school=school).prefetch_related("classes")
+        teachers = list(
+            Teacher.objects.filter(school=school)
+            .select_related("staff_record")
+            .prefetch_related("classes")
+        )
+        for t in teachers:
+            sr = getattr(t, "staff_record", None)
+            t.payroll_number = sr.payroll_number if sr else None
 
     total_staff = (
         StaffRecord.objects.filter(school=school).count() if school else 0
@@ -12922,6 +13456,7 @@ def staff_management(request):
         email = request.POST.get("email", "").strip()
         phone = request.POST.get("phone", "").strip()
         national_id = request.POST.get("national_id", "").strip()
+        payroll_number = request.POST.get("payroll_number", "").strip()
 
         if not name:
             messages.error(request, "Staff name is required.")
@@ -12935,6 +13470,7 @@ def staff_management(request):
                 email=email or None,
                 phone=phone or None,
                 national_id=national_id or None,
+                payroll_number=payroll_number or None,
                 police_clearance=request.FILES.get("police_clearance"),
                 national_id_file=request.FILES.get("national_id_file"),
             )
@@ -12972,6 +13508,8 @@ def edit_staff(request, pk):
     staff.email = request.POST.get("email", "").strip() or None
     staff.phone = request.POST.get("phone", "").strip() or None
     staff.national_id = request.POST.get("national_id", "").strip() or None
+    if "payroll_number" in request.POST:
+        staff.payroll_number = request.POST.get("payroll_number", "").strip() or None
 
     if request.FILES.get("police_clearance"):
         staff.police_clearance = request.FILES["police_clearance"]

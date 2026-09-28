@@ -404,13 +404,20 @@ class SchemeEntry(models.Model):
     strand = models.CharField(max_length=300, blank=True)
     sub_strand = models.CharField(max_length=300, blank=True)
     learning_outcomes = models.TextField(blank=True)
+    # KICD scheme-of-work columns (additive: blank keeps old rows valid).
+    key_inquiry = models.TextField(
+        blank=True,
+        help_text="Key inquiry questions, e.g. 'Which are the major parts of...?'",
+    )
+    activities = models.TextField(blank=True)
+    resources = models.TextField(blank=True)
+    # Reference column of the official template: textbook + page range.
+    reference = models.TextField(blank=True)
+    assessment = models.TextField(blank=True)
+    remarks = models.TextField(blank=True)
     competencies = models.TextField(blank=True)
     values = models.TextField(blank=True)
     pcis = models.TextField(blank=True)
-    activities = models.TextField(blank=True)
-    resources = models.TextField(blank=True)
-    assessment = models.TextField(blank=True)
-    remarks = models.TextField(blank=True)
     source_sections = models.ManyToManyField(CurriculumSection, blank=True)
 
     class Meta:

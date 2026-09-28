@@ -163,13 +163,20 @@ def meeting_create(request):
             if pid.startswith("u:"):
                 uid = pid.split(":", 1)[1]
                 user = User.objects.filter(id=uid).first()
-                if user:
+                # Tenant guard: same school as the meeting (or a tower user).
+                if user and (
+                    user.is_superuser or user.role in ("ceo", "super_admin")
+                    or user.school_id == meeting.school_id
+                    or (_is_ceo(request.user))
+                ):
                     BoardroomAttendee.objects.get_or_create(
                         meeting=meeting, user=user,
                         defaults={"status": "invited"})
             elif pid.startswith("s:"):
                 sid = pid.split(":", 1)[1]
-                staff = StaffRecord.objects.filter(id=sid).first()
+                staff = StaffRecord.objects.filter(
+                    id=sid, school=meeting.school
+                ).first()
                 if staff:
                     BoardroomAttendee.objects.create(
                         meeting=meeting, name=staff.name, status="invited")
