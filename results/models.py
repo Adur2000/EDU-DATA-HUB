@@ -3602,6 +3602,16 @@ class StaffRecord(models.Model):
         verbose_name="National ID Number"
     )
 
+    # Payroll reference number used by HR & Payroll (contracts, payslips,
+    # advances). Unique per school; teachers get one auto-assigned from
+    # their staff record sync when left blank.
+    payroll_number = models.CharField(
+        max_length=30,
+        null=True,
+        blank=True,
+        verbose_name="Payroll Number"
+    )
+
     # Uploaded documents (PDF/image). Both optional at creation time.
     police_clearance = models.FileField(
         upload_to="staff_documents/police_clearance/",

@@ -29,6 +29,8 @@ td{padding:9px 14px;border-bottom:1px solid #e9ecef;font-size:10pt;}
   <div class="ps-body">
     <div class="ps-meta">
       <div class="item"><strong>Employee</strong><span>{{ record.user.get_full_name|default:record.user.username }}</span></div>
+      <div class="item"><strong>Payroll No.</strong><span>{{ record.payroll_number|default:"—" }}</span></div>
+      <div class="item"><strong>TSC No.</strong><span>{{ record.tsc_number|default:"—" }}</span></div>
       <div class="item"><strong>Pay Period</strong><span>{{ month_name }} {{ record.year }}</span></div>
       <div class="item"><strong>Generated</strong><span>{{ record.created_at|date:"d M Y" }}</span></div>
       <div class="item"><strong>Status</strong><span>{% if record.is_paid %}✅ Paid{% else %}⏳ Pending{% endif %}</span></div>

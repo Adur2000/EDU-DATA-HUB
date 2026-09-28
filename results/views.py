@@ -12277,6 +12277,22 @@ def hr_dashboard(request):
         school=school
     ).select_related("teacher__user").order_by("name")
 
+    # TSC / payroll numbers resolved once here so the HR tables never touch
+    # reverse one-to-ones in templates (missing records would 500).
+    staff_by_user = {sr.user_id: sr for sr in staff_records if sr.user_id}
+
+    def _attach_numbers(rows):
+        for row in rows:
+            sr = staff_by_user.get(row.user_id)
+            row.payroll_number = sr.payroll_number if sr else None
+            row.tsc_number = (
+                sr.teacher.tsc_number if sr and sr.teacher_id else None
+            )
+
+    _attach_numbers(contracts)
+    _attach_numbers(leave_requests)
+    _attach_numbers(payroll_records)
+
     staff_users = _User.objects.filter(
         contracts__school=school
     ).distinct() | _User.objects.filter(
@@ -12767,6 +12783,10 @@ def payslip_view(request, pk):
     import calendar as cal
     school = get_school(request.user)
     record = get_object_or_404(PayrollRecord, pk=pk, school=school)
+    from .models import StaffRecord
+    sr = StaffRecord.objects.filter(user=record.user).select_related("teacher").first()
+    record.payroll_number = sr.payroll_number if sr else None
+    record.tsc_number = sr.teacher.tsc_number if sr and sr.teacher_id else None
     return render(request, "results/payslip.html", {
         "record":     record,
         "month_name": cal.month_name[record.month],
@@ -13051,6 +13071,7 @@ def teachers_and_staff(request):
         email = request.POST.get("email", "").strip()
         phone = request.POST.get("phone", "").strip()
         national_id = request.POST.get("national_id", "").strip()
+        payroll_number = request.POST.get("payroll_number", "").strip()
 
         if not name:
             messages.error(request, "Staff name is required.")
@@ -13064,6 +13085,7 @@ def teachers_and_staff(request):
                 email=email or None,
                 phone=phone or None,
                 national_id=national_id or None,
+                payroll_number=payroll_number or None,
                 police_clearance=request.FILES.get("police_clearance"),
                 national_id_file=request.FILES.get("national_id_file"),
             )
@@ -13079,7 +13101,9 @@ def teachers_and_staff(request):
     docs_on_file = 0
     if school:
         sync_teachers_to_staff(school)
-        staff_list = StaffRecord.objects.filter(school=school)
+        staff_list = StaffRecord.objects.filter(school=school).select_related(
+            "teacher", "user"
+        )
         if tab == "teachers":
             staff_list = staff_list.filter(role="Teacher")
         elif tab == "non_teaching":
@@ -13091,7 +13115,14 @@ def teachers_and_staff(request):
     # ---- Teacher directory (same query as teacher_list) ----
     teachers = Teacher.objects.none()
     if school:
-        teachers = Teacher.objects.filter(school=school).prefetch_related("classes")
+        teachers = list(
+            Teacher.objects.filter(school=school)
+            .select_related("staff_record")
+            .prefetch_related("classes")
+        )
+        for t in teachers:
+            sr = getattr(t, "staff_record", None)
+            t.payroll_number = sr.payroll_number if sr else None
 
     total_staff = (
         StaffRecord.objects.filter(school=school).count() if school else 0
@@ -13144,6 +13175,7 @@ def staff_management(request):
         email = request.POST.get("email", "").strip()
         phone = request.POST.get("phone", "").strip()
         national_id = request.POST.get("national_id", "").strip()
+        payroll_number = request.POST.get("payroll_number", "").strip()
 
         if not name:
             messages.error(request, "Staff name is required.")
@@ -13157,6 +13189,7 @@ def staff_management(request):
                 email=email or None,
                 phone=phone or None,
                 national_id=national_id or None,
+                payroll_number=payroll_number or None,
                 police_clearance=request.FILES.get("police_clearance"),
                 national_id_file=request.FILES.get("national_id_file"),
             )
@@ -13194,6 +13227,8 @@ def edit_staff(request, pk):
     staff.email = request.POST.get("email", "").strip() or None
     staff.phone = request.POST.get("phone", "").strip() or None
     staff.national_id = request.POST.get("national_id", "").strip() or None
+    if "payroll_number" in request.POST:
+        staff.payroll_number = request.POST.get("payroll_number", "").strip() or None
 
     if request.FILES.get("police_clearance"):
         staff.police_clearance = request.FILES["police_clearance"]
