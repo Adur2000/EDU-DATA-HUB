@@ -240,7 +240,7 @@ class TeacherForm(forms.ModelForm):
 
     class Meta:
         model = Teacher
-        fields = ["full_name", "email", "password", "school", "subjects"]
+        fields = ["full_name", "email", "tsc_number", "password", "school", "subjects"]
         widgets = {
             "school": forms.Select(attrs={"class": "form-control"}),
             "subjects": forms.SelectMultiple(attrs={"class": "form-control"}),
@@ -248,6 +248,9 @@ class TeacherForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["tsc_number"].help_text = (
+            "Optional — printed in the header of your exported schemes of work."
+        )
         # School admins never pick a school — the view enforces their own.
         self.fields["school"].required = False
         self.fields["school"].empty_label = "(auto — your school)"

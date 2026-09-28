@@ -93,6 +93,15 @@ input, select {
             <input type="email" name="email"
                    value="{{ teacher.email }}" required>
 
+            <!-- TSC NUMBER (OPTIONAL) -->
+            <label>TSC Number (optional)</label>
+            <input type="text" name="tsc_number" maxlength="30"
+                   value="{{ teacher.tsc_number|default_if_none:'' }}"
+                   placeholder="e.g. 123456">
+            <p style="font-size:12px;color:#64748b;margin:4px 0 0;">
+                Printed in the header of this teacher's exported schemes of work.
+            </p>
+
             <!-- PASSWORD (OPTIONAL UPDATE) -->
             <label>Password (leave blank to keep current)</label>
             <input type="password" name="password"

@@ -122,7 +122,7 @@ class TeacherForm(forms.ModelForm):
 
     class Meta:
         model = Teacher
-        fields = ("full_name", "email", "password", "school", "subjects")
+        fields = ("full_name", "email", "password", "school", "tsc_number", "subjects")
 
     def save(self, commit=True):
         teacher = super().save(commit=False)
@@ -148,7 +148,7 @@ class TeacherAdmin(admin.ModelAdmin):
     search_fields = ("full_name", "email")
     list_filter = ("school",)
     filter_horizontal = ("subjects",)
-    fields = ("full_name", "email", "password", "school", "subjects")
+    fields = ("full_name", "email", "password", "school", "tsc_number", "subjects")
 
 
 @admin.register(SchoolAdmin)

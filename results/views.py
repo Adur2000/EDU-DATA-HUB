@@ -1491,7 +1491,8 @@ from .models import (
     SchoolFeatureAccess,
     FeeStructure,
     FeeItem,
-    Invoice)
+    Invoice,
+    SchoolAdmin)
 from collections import Counter
 import io
 from .forms import ElectionForm
@@ -1859,8 +1860,19 @@ def edit_teacher(request, id):
     elif hasattr(user, "schooladmin") and user.schooladmin:
         school = user.schooladmin.school
 
+    elif (str(getattr(user, "role", "")).lower() == "ceo"
+          or user.is_superuser):
+        # CEO / Control Tower accounts have no tenant school of their own;
+        # edit within the teacher's current school instead of erroring.
+        teacher = get_object_or_404(Teacher, pk=id)
+        school = teacher.school
+        form = TeacherForm(request.POST or None, instance=teacher)
+        classes = SchoolClass.objects.filter(school=school)
+        subjects = Subject.objects.filter(school=school)
+        return _save_teacher_edits(request, teacher, school, form, classes, subjects)
+
     else:
-        return redirect("home")  # or show error page
+        return redirect("/teachers-and-staff/?tab=teachers")
 
     teacher = get_object_or_404(Teacher, pk=id, school=school)
 
@@ -1877,13 +1889,24 @@ def edit_teacher(request, id):
     subjects = Subject.objects.filter(school=school)
 
     if request.method == "POST":
+        return _save_teacher_edits(request, teacher, school, form, classes, subjects)
+
+    return render(request, "results/edit_teacher.html", {
+        "form": form,
+        "teacher": teacher,
+        "classes": classes,
+        "subjects": subjects
+    })
+
+
+def _save_teacher_edits(request, teacher, school, form, classes, subjects):
+    """Shared POST/render body for edit_teacher (tenant admins and CEO)."""
+    if request.method == "POST":
         if form.is_valid():
             # Keep the tenant school: TeacherForm posts no school value for
             # school admins, and a bound ModelForm would blank it on save.
-            teacher.school_id = keep_school_id
-
             teacher = form.save(commit=False)
-            teacher.school_id = keep_school_id
+            teacher.school_id = school.pk
             teacher.save()
             form.save_m2m()
 
