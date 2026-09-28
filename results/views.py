@@ -3847,19 +3847,31 @@ def dashboard(request):
         else:
             _day_counts = {}
 
-        attendance_trend_dates = []
-        attendance_trend_present = []
-        attendance_trend_absent = []
-        _d = trend_start
-        while _d <= trend_end:
-            _counts = _day_counts.get(_d, {})
-            attendance_trend_dates.append(_d.strftime("%d %b"))
-            attendance_trend_present.append(_counts.get("Present", 0))
-            # "Absent" line includes Late — any student not marked present
-            attendance_trend_absent.append(
-                _counts.get("Absent", 0) + _counts.get("Late", 0)
-            )
-            _d += timedelta(days=1)
+        def _trend_series(start, end):
+            """Daily present/absent series for one window (absent includes late)."""
+            dates, present, absent = [], [], []
+            if start and end and end >= start:
+                d = start
+                while d <= end:
+                    c = _day_counts.get(d, {})
+                    dates.append(d.strftime("%d %b"))
+                    present.append(c.get("Present", 0))
+                    absent.append(c.get("Absent", 0) + c.get("Late", 0))
+                    d += timedelta(days=1)
+            return {"labels": dates, "present": present, "absent": absent}
+
+        # Full term/year-to-date series (default view) plus fixed 7/30/90-day
+        # windows for the Attendance Analytics range buttons.
+        _base = _trend_series(trend_start, trend_end)
+        attendance_trend_dates = _base["labels"]
+        attendance_trend_present = _base["present"]
+        attendance_trend_absent = _base["absent"]
+        attendance_ranges = {}
+        for _days in (7, 30, 90):
+            _wstart = _today - timedelta(days=_days - 1)
+            if trend_start and _wstart < trend_start:
+                _wstart = trend_start
+            attendance_ranges[str(_days)] = _trend_series(_wstart, min(_today, trend_end))
         fee_labels = ["Collected", "Pending"]
         fee_values = [collected_fees, pending_fees]
         
@@ -3911,6 +3923,7 @@ def dashboard(request):
             "attendance_trend_dates_json": json.dumps(attendance_trend_dates),
             "attendance_trend_present_json": json.dumps(attendance_trend_present),
             "attendance_trend_absent_json": json.dumps(attendance_trend_absent),
+            "attendance_ranges_json": json.dumps(attendance_ranges),
 
             "attendance_lookup": attendance_lookup,
             "week_days_display": week_days,

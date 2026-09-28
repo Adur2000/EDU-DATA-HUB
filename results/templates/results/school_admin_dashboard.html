@@ -2377,7 +2377,10 @@ const attendanceTrendDates = safeParse('{{ attendance_trend_dates_json|default:"
 const attendanceTrendPresent = safeParse('{{ attendance_trend_present_json|default:"[]"|escapejs }}', []);
 const attendanceTrendAbsent = safeParse('{{ attendance_trend_absent_json|default:"[]"|escapejs }}', []);
 
-new Chart(document.getElementById('attendanceChart'), {
+const attendanceRanges = safeParse('{{ attendance_ranges_json|default:"{}"|escapejs }}', {});
+const attendanceRangeLabels = { '7': 'Last 7 days', '30': 'Last 30 days', '90': 'Last 90 days' };
+
+const attendanceChart = new Chart(document.getElementById('attendanceChart'), {
     type: 'line',
     data: {
         labels: attendanceTrendDates,
@@ -2414,6 +2417,14 @@ new Chart(document.getElementById('attendanceChart'), {
             }
         },
         scales: {
+            x: {
+                ticks: {
+                    maxRotation: 0,
+                    autoSkip: true,
+                    maxTicksLimit: 12,
+                    font: { size: 10 }
+                }
+            },
             y: {
                 beginAtZero: true,
                 ticks: { precision: 0 }
@@ -2421,6 +2432,27 @@ new Chart(document.getElementById('attendanceChart'), {
         }
     }
 });
+
+// Range buttons: 7d / 30d / 90d swap the chart data + card label instantly.
+(function () {
+    const card = document.getElementById('attendanceChart').closest('.chart-card');
+    if (!card) return;
+    const labelEl = card.querySelector('.ana-sub');
+    card.querySelectorAll('.ana-range-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const days = btn.getAttribute('data-range');
+            const win = attendanceRanges[days];
+            card.querySelectorAll('.ana-range-btn').forEach(function (b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            if (!win) return;
+            attendanceChart.data.labels = win.labels || [];
+            attendanceChart.data.datasets[0].data = win.present || [];
+            attendanceChart.data.datasets[1].data = win.absent || [];
+            attendanceChart.update();
+            if (labelEl) labelEl.textContent = attendanceRangeLabels[days] || labelEl.textContent;
+        });
+    });
+})();
 
 </script>
     <div class="ana-cardhead">
