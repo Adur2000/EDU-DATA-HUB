@@ -539,9 +539,20 @@ def _pdf_response(request, title, headers, rows, filename, school=None, subtitle
     logo_url = ""
     if school is not None and getattr(school, "logo", None):
         logo_url = school.logo.url
+
+    # One clean heading line: the title often already embeds the school name
+    # (e.g. "Rachar Comprehensive School - Targeter RESULTS"), so strip that
+    # prefix and join any remaining scope info to avoid duplication.
+    heading = title or ""
+    if school_name:
+        heading = heading.replace(f"{school_name} - ", "").replace(
+            f"{school_name} – ", "").replace(f"{school_name}: ", "")
+    if subtitle and subtitle not in heading:
+        heading = f"{heading} · {subtitle}" if heading else subtitle
+
     html = render_to_string("results/report_pdf.html", {
         "title": title,
-        "subtitle": subtitle,
+        "report_heading": heading or "Report",
         "headers": headers,
         "rows": rows,
         "today": datetime.date.today(),
