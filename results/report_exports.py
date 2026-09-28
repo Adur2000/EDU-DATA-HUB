@@ -89,29 +89,53 @@ def _collect_academic(school, exam=None, class_id=None, stream_id=None):
     # The school's active grading system drives every level/points value
     # (legacy CBC fallback when the school has none configured).
     gsys = grading.get_active_system(school)
-    points_map = {item["grade_code"]: item["points"] for item in grading.grading_legend(grading_system=gsys)}
+
+    # Points lookup for the Grand PL grade used when a student is missing a
+    # subject entirely (their average grade needs points for every band).
+    legend_all = grading.grading_legend(grading_system=gsys)
+    points_map = {item["grade_code"]: item["points"] for item in legend_all}
+    band_of = {item["grade_code"]: item["points"] for item in legend_all}
+    rank_codes = [
+        code for _, code in sorted(
+            ((item["points"], item["grade_code"]) for item in legend_all),
+            reverse=True,
+        )
+    ]
+
+    def _grade_from_points(total_points, count):
+        """Average the points across subjects done, then map back to the
+        grade band that carries that point value."""
+        if not count:
+            return ""
+        avg = total_points / count
+        for code in rank_codes:
+            if points_map.get(code, 0) <= avg:
+                return code
+        return rank_codes[-1] if rank_codes else ""
 
     ranked = []  # (total_points, row_without_sno)
     for student in students:
         row = [student.name]
         total_marks = 0
         total_points = 0
+        subjects_done = 0
         for subj in subjects:
             res = exam_results.filter(student=student, subject__name__iexact=subj).first()
             if res is not None:
                 marks = res.marks
                 pl = grading.calculate_grade(marks, grading_system=gsys)["grade_code"]
+                total_marks += marks
+                total_points += points_map.get(pl, 0)
+                subjects_done += 1
             else:
-                marks = 0
+                marks = ""
                 pl = ""
             row.append(marks)
             row.append(pl)
-            total_marks += marks
-            total_points += points_map.get(pl, 0)
-        grand_pl = (
-            grading.calculate_grade(total_points // len(subjects), grading_system=gsys)["grade_code"]
-            if subjects else ""
-        )
+        # Grand PL = the combined performance level of every subject the
+        # student actually sat (average of those subject points, mapped back
+        # to the band with that point value) — not divided by all subjects.
+        grand_pl = _grade_from_points(total_points, subjects_done)
         row.extend([total_marks, total_points, grand_pl])
         ranked.append((total_points, row))
 
@@ -415,22 +439,6 @@ def _collect_payroll(school):
         ])
     title = f"Payroll Register {period}" if period else "Payroll Register"
     return title, headers, rows
-
-
-def _grade(marks):
-    try:
-        marks = float(marks)
-    except (TypeError, ValueError):
-        return "-"
-    if marks >= 80:
-        return "A"
-    if marks >= 70:
-        return "B"
-    if marks >= 60:
-        return "C"
-    if marks >= 50:
-        return "D"
-    return "E"
 
 
 _COLLECTORS = {

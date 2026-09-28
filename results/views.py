@@ -2643,10 +2643,14 @@ def _calculate_exam_trends(student):
     """Helper function to calculate exam trend data."""
     exam_labels, exam_points = [], []
     if student:
+        gsys = grading.get_active_system(student.school)
         exams = Exam.objects.filter(result__student=student).order_by("year").distinct()
         for ex in exams:
             results = Result.objects.filter(student=student, exam=ex)
-            total_points = sum(POINTS_MAP.get(performance_level(r.marks), 0) for r in results)
+            total_points = sum(
+                grading.calculate_grade(r.marks, grading_system=gsys)["points"]
+                for r in results
+            )
             exam_labels.append(ex.name)
             exam_points.append(total_points)
     return exam_labels, exam_points
@@ -4495,13 +4499,22 @@ def upload_marks(request):
                 # =================================================
                 # OVERALL PERFORMANCE
                 # =================================================
-                grand_pl = (
-                    grading.calculate_grade(
-                        total_points // len(subject_results),
-                        grading_system=gsys_upload,
-                    )["grade_code"]
-                    if subject_results else ""
-                )
+                # Grand PL = combined level of the subjects the student
+                # actually sat: average their points and map back to the
+                # band carrying that point value.
+                grand_pl = ""
+                if subject_results:
+                    avg_points = total_points / len(subject_results)
+                    legend_rows = sorted(
+                        grading.grading_legend(grading_system=gsys_upload),
+                        key=lambda item: -item["points"],
+                    )
+                    for item in legend_rows:
+                        if item["points"] <= avg_points:
+                            grand_pl = item["grade_code"]
+                            break
+                    if not grand_pl and legend_rows:
+                        grand_pl = legend_rows[-1]["grade_code"]
 
                 processed.append({
                     "student": normalized_name,

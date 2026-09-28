@@ -50,31 +50,6 @@
             margin-top: 3px;
         }
 
-        /* ── Summary chips strip ───────────────────────────────────── */
-        .chips {
-            width: 100%;
-            margin-bottom: 12px;
-        }
-        .chip-cell {
-            background: #f1f5f9;
-            border: 1px solid #e2e8f0;
-            padding: 6px 10px;
-            width: 25%;
-        }
-        .chip-cell.accent { background: #eff6ff; border-color: #bfdbfe; }
-        .chip-label {
-            font-size: 7.5px;
-            color: #64748b;
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
-            font-weight: bold;
-        }
-        .chip-value {
-            font-size: 13px;
-            font-weight: bold;
-            color: #0f172a;
-        }
-
         /* ── Data table ────────────────────────────────────────────── */
         table.data {
             width: 100%;
@@ -141,27 +116,6 @@
         </table>
         <div class="meta">Generated on {{ today|date:"F j, Y" }} · EduData Hub Quick Report Export</div>
     </div>
-
-    <table class="chips" cellpadding="0" cellspacing="0">
-        <tr>
-            <td class="chip-cell accent">
-                <div class="chip-label">Records</div>
-                <div class="chip-value">{{ rows|length }}</div>
-            </td>
-            <td class="chip-cell">
-                <div class="chip-label">Report</div>
-                <div class="chip-value">{{ title|truncatechars:22 }}</div>
-            </td>
-            <td class="chip-cell">
-                <div class="chip-label">Prepared</div>
-                <div class="chip-value">{{ today|date:"d M Y" }}</div>
-            </td>
-            <td class="chip-cell">
-                <div class="chip-label">Source</div>
-                <div class="chip-value">EduData Hub</div>
-            </td>
-        </tr>
-    </table>
 
     <table class="data">
         <thead>
