@@ -3532,6 +3532,10 @@ def dashboard(request):
         # school-admin view (their Control Tower stays on /ceo-dashboard/).
         school = user.school or School.objects.first()
 
+        # Class/stream filter options for the Quick Report Export dialog.
+        report_classes = SchoolClass.objects.filter(school=school).order_by("name")
+        report_streams = Stream.objects.filter(school=school).order_by("name")
+
         # Live subscription status shown in the dashboard header
         subscription = getattr(school, "schoolsubscription", None)
         subscription_info = None
@@ -3900,6 +3904,8 @@ def dashboard(request):
             "overall_avg": overall_avg,
             "subscription": subscription_info,
             "import_formats": IMPORT_FORMATS,
+            "report_classes": report_classes,
+            "report_streams": report_streams,
         })
 
     # =========================================================
