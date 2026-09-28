@@ -4833,6 +4833,9 @@ def school_admin_dashboard(request):
 
     # Include exams linked to this school
     exams = Exam.objects.filter(school=school)
+    # Class/stream filter options for the Quick Report Export dialog.
+    report_classes = SchoolClass.objects.filter(school=school).order_by("name")
+    report_streams = Stream.objects.filter(school=school).order_by("name")
 
     # Build weekdays (Monday–Friday of current week)
     today = date.today()
@@ -4848,7 +4851,9 @@ def school_admin_dashboard(request):
 
     return render(request, "results/school_admin_dashboard.html", {
         "students": students,
-        "exams": exams,  # <-- now available in template
+        "exams": exams,
+        "report_classes": report_classes,
+        "report_streams": report_streams,  # <-- now available in template
         "week_days": week_days,
         "attendance_lookup": attendance_lookup,
     })
@@ -5582,6 +5587,23 @@ def fee_defaulters_pdf(request):
 
     return response
 
+def _election_school(user):
+    """School scope for election views. Returns None for CEO/superusers
+    (they see every school). Covers every staff profile style: the direct
+    user.school FK, SchoolAdmin profiles and Teacher profiles."""
+    if not user.is_authenticated:
+        return None
+    if user.is_superuser or user.role == "ceo":
+        return None
+    if getattr(user, "school_id", None):
+        return user.school
+    if hasattr(user, "schooladmin"):
+        return user.schooladmin.school
+    if hasattr(user, "teacher"):
+        return user.teacher.school
+    return None
+
+
 @login_required
 @require_perm("can_manage_elections")
 def election_list(request):
@@ -5589,27 +5611,20 @@ def election_list(request):
     if request.user.role == "ceo" or request.user.is_superuser:
         elections = Election.objects.select_related("school").all().order_by("start_date")
     else:
-        # Default: no school
-        school = None
-
-        # If the user is a school admin
-        if hasattr(request.user, "schooladmin"):
-            school = request.user.schooladmin.school
-
-        # If the user is a teacher
-        elif hasattr(request.user, "teacher"):
-            school = request.user.teacher.school
-
+        school = _election_school(request.user)
         elections = Election.objects.filter(school=school) if school else Election.objects.none()
 
     # Filters
     election_name = request.GET.get("election_name", "")
     school_id = request.GET.get("school_id", "")
+    election_type = request.GET.get("election_type", "")
 
     if election_name:
         elections = elections.filter(title__icontains=election_name)
     if school_id:
         elections = elections.filter(school_id=school_id)
+    if election_type in ("student", "staff"):
+        elections = elections.filter(election_type=election_type)
 
     # Analytics across the (filtered) set
     kpis = {
@@ -5624,6 +5639,7 @@ def election_list(request):
         "elections": elections,
         "election_name": election_name,
         "school_id": school_id,
+        "election_type": election_type,
         "schools": School.objects.all(),  # for CEO dropdown
         "kpis": kpis,
     }
@@ -5637,11 +5653,7 @@ def election_detail(request, election_id):
     if request.user.role == "ceo" or request.user.is_superuser:
         election = get_object_or_404(Election, id=election_id)
     else:
-        school = getattr(request.user, "school", None)
-        if school is None and hasattr(request.user, "schooladmin"):
-            school = request.user.schooladmin.school
-        elif school is None and hasattr(request.user, "teacher"):
-            school = request.user.teacher.school
+        school = _election_school(request.user)
         election = get_object_or_404(Election, id=election_id, school=school)
 
     candidates = election.candidates.all().order_by("position", "name")
@@ -5681,11 +5693,7 @@ def election_results(request, election_id):
     if request.user.role == "ceo" or request.user.is_superuser:
         election = get_object_or_404(Election, id=election_id)
     else:
-        school = getattr(request.user, "school", None)
-        if school is None and hasattr(request.user, "schooladmin"):
-            school = request.user.schooladmin.school
-        elif school is None and hasattr(request.user, "teacher"):
-            school = request.user.teacher.school
+        school = _election_school(request.user)
         election = get_object_or_404(Election, id=election_id, school=school)
 
     candidates = election.candidates.all().order_by("position", "name")
@@ -5738,39 +5746,244 @@ def create_candidate(request, election_id):
     if request.user.role == "ceo" or request.user.is_superuser:
         election = get_object_or_404(Election, id=election_id)
     else:
-        school = getattr(request.user, "school", None)
-        if school is None and hasattr(request.user, "schooladmin"):
-            school = request.user.schooladmin.school
-        if school is None and hasattr(request.user, "teacher"):
-            school = request.user.teacher.school
+        school = _election_school(request.user)
         if school is None:
             messages.error(request, "Invalid role.")
             return redirect("dashboard")
 
         election = get_object_or_404(Election, id=election_id, school=school)
 
+    is_staff_election = election.election_type == "staff"
+    school = election.school
+
+    # Class/stream filter options for the student picker.
+    classes = SchoolClass.objects.filter(school=school).order_by("name")
+    streams = Stream.objects.filter(school=school).order_by("name")
+
+    sel_class = request.GET.get("class_id", "") or request.POST.get("class_id", "")
+    sel_stream = request.GET.get("stream_id", "") or request.POST.get("stream_id", "")
+
+    students = Student.objects.none()
+    roster = []
+    if not is_staff_election:
+        students = Student.objects.filter(school=school).select_related("student_class", "student_class__stream")
+        if sel_class:
+            students = students.filter(student_class_id=sel_class)
+        if sel_stream:
+            students = students.filter(student_class__stream_id=sel_stream)
+        students = students.order_by("name")
+    else:
+        # Every staff member INCLUDING teachers, grouped for the picker.
+        roster = _staff_roster(school)
+
     if request.method == "POST":
-        form = CandidateForm(request.POST)
+        person_kind = request.POST.get("person_kind", "")
+        person_id = request.POST.get("person_id", "")
+        # Grouped staff select submits "kind:id" composite values.
+        if person_id and ":" in person_id and not person_kind:
+            person_kind, person_id = person_id.split(":", 1)
+        post = request.POST.copy()
+        person, picked_name = _resolve_election_person(school, person_kind, person_id)
+        if person is not None and not (post.get("name") or "").strip():
+            # Name auto-fills from the picked student/staff member; the model
+            # column is NOT NULL so validation needs it populated.
+            post["name"] = picked_name
+        form = CandidateForm(post)
+
         if form.is_valid():
-            candidate = form.save(commit=False)
-            candidate.election = election
-
-            # Auto-assign staff/student depending on role
-            if hasattr(request.user, "teacher"):
-                candidate.staff = request.user.teacher
-            elif hasattr(request.user, "student"):
-                candidate.student = request.user.student
-
-            candidate.save()
-            messages.success(request, "Candidate added successfully.")
-            return redirect("election_list")
+            if person is None and not (form.cleaned_data.get("name") or "").strip():
+                # Nothing picked from the electorate and no name typed.
+                form.add_error("name", "Pick a candidate from the list or type a name.")
+            else:
+                candidate = form.save(commit=False)
+                candidate.election = election
+                if isinstance(person, Student):
+                    candidate.student = person
+                    candidate.teacher = None
+                    candidate.staff = None
+                elif isinstance(person, Teacher):
+                    candidate.teacher = person
+                    candidate.student = None
+                    candidate.staff = None
+                elif person is not None:
+                    candidate.staff = person
+                    candidate.student = None
+                    candidate.teacher = None
+                # person is None but a name was typed: save as a manual
+                # (unlinked) candidate for backward compatibility.
+                if person is not None:
+                    candidate.name = picked_name or str(person)
+                candidate.save()
+                messages.success(
+                    request,
+                    f"Candidate {candidate.name} added"
+                    + (f" as {candidate.position}." if candidate.position else "."),
+                )
+                return redirect("create_candidate", election_id=election.id)
     else:
         form = CandidateForm()
 
     return render(request, "results/create_candidate.html", {
         "form": form,
-        "election": election
+        "election": election,
+        "is_staff_election": is_staff_election,
+        "classes": classes,
+        "streams": streams,
+        "students": students,
+        "roster": roster,
+        "sel_class": sel_class,
+        "sel_stream": sel_stream,
     })
+
+
+def _teacher_label(t):
+    """Best display name for a Teacher row: full_name, linked user's name,
+    their username, then a stable fallback. Never empty."""
+    if t.full_name and t.full_name.strip():
+        return t.full_name.strip()
+    if t.user:
+        name = t.user.get_full_name().strip()
+        if name:
+            return name
+        return t.user.username or f"Teacher #{t.id}"
+    return f"Teacher #{t.id}"
+
+
+def _resolve_election_person(school, person_kind, person_id):
+    """Map a candidate-picker choice to (person_object, display_name).
+
+    person_kind is one of: student, teacher, staff_record (manual staff
+    registry entry) or staff_user (admin/other staff account). Returns
+    (None, "") when the choice is missing or invalid."""
+    if not person_kind or not person_id:
+        return None, ""
+
+    if person_kind == "student":
+        s = Student.objects.filter(id=person_id, school=school).first()
+        return (s, s.name) if s else (None, "")
+
+    if person_kind == "teacher":
+        t = Teacher.objects.filter(id=person_id, school=school).first()
+        if not t:
+            return None, ""
+        return t, _teacher_label(t)
+
+    if person_kind == "staff_record":
+        rec = StaffRecord.objects.filter(id=person_id, school=school).select_related("teacher", "user").first()
+        if not rec:
+            return None, ""
+        if rec.teacher_id:
+            return rec.teacher, rec.name or _teacher_label(rec.teacher)
+        if rec.user_id:
+            return rec.user, rec.name or (rec.user.get_full_name() or rec.user.username)
+        # Registry entry with no linked account: keep the name only.
+        return None, rec.name
+
+    if person_kind == "staff_user":
+        u = (
+            User.objects.filter(id=person_id, school=school, is_active=True)
+            .exclude(role="student")
+            .exclude(role="parent")
+            .exclude(is_superuser=True)
+            .first()
+        )
+        if not u:
+            return None, ""
+        return u, (u.get_full_name() or u.username)
+
+    return None, ""
+
+
+def _staff_roster(school):
+    """All staff of a school INCLUDING teachers, deduplicated.
+
+    Sources: Teacher rows, StaffRecord entries (the auto-synced staff
+    registry plus manually added staff) and admin/other staff user accounts
+    not already represented. Yields (kind, id, name, meta) tuples."""
+    people = []
+    seen_teachers, seen_users = set(), set()
+
+    for t in Teacher.objects.filter(school=school).order_by("full_name"):
+        label = _teacher_label(t)
+        role_bits = ["Teacher" if t.teacher_type == "school" else t.get_teacher_type_display()]
+        if t.tsc_number:
+            role_bits.append(f"TSC {t.tsc_number}")
+        people.append(("teacher", t.id, label, " - ".join(role_bits)))
+        seen_teachers.add(t.id)
+        if t.user_id:
+            seen_users.add(t.user_id)
+
+    for rec in (
+        StaffRecord.objects.filter(school=school)
+        .exclude(role="Teacher", teacher__isnull=False)
+        .select_related("teacher", "user")
+        .order_by("name")
+    ):
+        if rec.teacher_id and rec.teacher_id in seen_teachers:
+            if rec.user_id:
+                seen_users.add(rec.user_id)
+            continue
+        if rec.user_id and rec.user_id in seen_users:
+            continue
+        people.append(("staff_record", rec.id, rec.name, rec.get_role_display()))
+        if rec.teacher_id:
+            seen_teachers.add(rec.teacher_id)
+        if rec.user_id:
+            seen_users.add(rec.user_id)
+
+    for u in (
+        User.objects.filter(school=school, is_active=True)
+        .exclude(role="student")
+        .exclude(role="parent")
+        .exclude(is_superuser=True)
+        .exclude(role="teacher")
+        .order_by("first_name", "last_name")
+    ):
+        if u.id in seen_users:
+            continue
+        people.append(("staff_user", u.id, u.get_full_name() or u.username, u.get_role_display()))
+        seen_users.add(u.id)
+
+    return people
+
+
+@login_required
+def election_people(request, election_id):
+    """JSON feed of eligible candidates for an election.
+
+    student elections -> students (filtered by class/stream query params);
+    staff elections -> every staff member including teachers."""
+    if request.user.role == "ceo" or request.user.is_superuser:
+        election = get_object_or_404(Election, id=election_id)
+    else:
+        school = _election_school(request.user)
+        election = get_object_or_404(Election, id=election_id, school=school)
+
+    school = election.school
+    people = []
+
+    if election.election_type == "staff":
+        for kind, pid, name, meta in _staff_roster(school):
+            people.append({"id": pid, "kind": kind, "name": name, "meta": meta})
+    else:
+        qs = Student.objects.filter(school=school).select_related("student_class", "student_class__stream")
+        class_id = request.GET.get("class_id")
+        stream_id = request.GET.get("stream_id")
+        if class_id:
+            qs = qs.filter(student_class_id=class_id)
+        if stream_id:
+            qs = qs.filter(student_class__stream_id=stream_id)
+        for s in qs.order_by("name"):
+            meta_bits = []
+            if s.student_class:
+                meta_bits.append(s.student_class.name)
+                if s.student_class.stream:
+                    meta_bits.append(s.student_class.stream.name)
+            if s.student_id:
+                meta_bits.append(s.student_id)
+            people.append({"id": s.id, "kind": "student", "name": s.name, "meta": " - ".join(meta_bits)})
+
+    return JsonResponse({"people": people})
 
 
 @login_required

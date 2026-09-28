@@ -144,16 +144,21 @@ def _collect_academic(school, exam=None, class_id=None, stream_id=None):
     rows = [[sno] + row for sno, (_, row) in enumerate(ranked, start=1)]
 
     title = f"{school.name} - {exam_name} RESULTS" if (school is not None and exam_name) else "Academic Performance Report"
-    scope = {"exam_name": exam_name}
-    if class_id or stream_id:
-        scope_bits = []
-        if class_id:
-            from .models import SchoolClass as _SC
-            scope_bits.append(_SC.objects.filter(pk=class_id).values_list("name", flat=True).first() or "")
-        if stream_id:
-            from .models import Stream as _ST
-            scope_bits.append(f"{_ST.objects.filter(pk=stream_id).values_list('name', flat=True).first() or ''} stream")
-        scope["exam_name"] = " · ".join(b for b in [exam_name] + scope_bits if b)
+    scope_bits = []
+    if class_id:
+        from .models import SchoolClass as _SC
+        scope_bits.append(_SC.objects.filter(pk=class_id).values_list("name", flat=True).first() or "")
+    if stream_id:
+        from .models import Stream as _ST
+        scope_bits.append(f"{_ST.objects.filter(pk=stream_id).values_list('name', flat=True).first() or ''} stream")
+    scope_bits = [b for b in scope_bits if b]
+    scope = {
+        # Excel subtitle: exam plus scope. PDF keeps scope_bits separately -
+        # its heading already ends with the exam name, so repeating it there
+        # would print the exam twice on the blue title line.
+        "exam_name": " · ".join([b for b in [exam_name] + scope_bits if b]),
+        "scope_bits": scope_bits,
+    }
     return title, headers, rows, scope
 
 
@@ -534,6 +539,50 @@ def _link_callback(uri, rel):
     return uri
 
 
+def _column_widths(headers, rows, total_pt=774.0):
+    """Point-based column widths for the PDF data table.
+
+    xhtml2pdf honours point widths on <th> but ignores percentages and
+    <colgroup>, so widths are computed in points and scaled to the
+    printable page width. Each column first receives the minimum its
+    longest header word and longest unbroken cell need; remaining width is
+    shared proportionally to content length."""
+    if not headers:
+        return []
+
+    HEADER_PT = 5.0   # ~avg uppercase glyph at the 7.5px header font
+    BODY_PT = 3.8     # ~avg glyph at the 8px body font
+    PAD = 8.0         # cell padding
+
+    mins, weights = [], []
+    for i, h in enumerate(headers):
+        hstr = str(h)
+        max_cell = max_word = 0
+        for row in rows[:60]:
+            if i < len(row):
+                cell = str(row[i] if row[i] is not None else "")
+                max_cell = max(max_cell, len(cell))
+                max_word = max(max_word, max((len(w) for w in cell.split()), default=0))
+        hword = max((len(w) for w in hstr.split()), default=0)
+        # Short headers fit on one line; long ones may wrap between words.
+        hmin = len(hstr) if len(hstr) <= 14 else hword
+        min_pt = max(hmin * HEADER_PT + PAD, max_word * BODY_PT + PAD, 22.0)
+        mins.append(min_pt)
+        weights.append(max(len(hstr) * 0.4, min(max_cell, 24) * 0.6, 4.0))
+
+    spare = max(total_pt - sum(mins), 0.0)
+    weight_total = sum(weights) or 1.0
+    widths = [m + spare * w / weight_total for m, w in zip(mins, weights)]
+    if sum(widths) > total_pt:  # minimums alone overflow: squeeze evenly
+        scale = total_pt / sum(widths)
+        widths = [w * scale for w in widths]
+    # Integer points only: xhtml2pdf ignores float values in the width
+    # attribute (int("23.5") fails), which silently reverts to auto layout.
+    int_widths = [int(w) for w in widths]
+    int_widths[-1] += int(total_pt) - sum(int_widths)  # absorb rounding remainder
+    return int_widths
+
+
 def _pdf_response(request, title, headers, rows, filename, school=None, subtitle=""):
     school_name = school.name if school is not None else ""
     logo_url = ""
@@ -550,10 +599,14 @@ def _pdf_response(request, title, headers, rows, filename, school=None, subtitle
     if subtitle and subtitle not in heading:
         heading = f"{heading} · {subtitle}" if heading else subtitle
 
+    widths = _column_widths(headers, rows)
+    cols = [{"label": str(h), "width": w} for h, w in zip(headers, widths)]
+
     html = render_to_string("results/report_pdf.html", {
         "title": title,
         "report_heading": heading or "Report",
         "headers": headers,
+        "cols": cols,
         "rows": rows,
         "today": datetime.date.today(),
         "school_name": school_name,
@@ -596,8 +649,14 @@ def report_export(request, report_key, fmt):
             # Fall back to the school's most recent exam so a plain export
             # still produces a report.
             exam = Exam.objects.filter(school=school).order_by("-id").first()
-        title, headers, rows, extra = _collect_academic(school, exam)
-        subtitle = extra.get("exam_name", "")
+        class_id = request.GET.get("class_id") or None
+        stream_id = request.GET.get("stream_id") or None
+        title, headers, rows, extra = _collect_academic(
+            school, exam, class_id=class_id, stream_id=stream_id)
+        exam_label = extra.get("exam_name", "")
+        # The PDF heading already ends with the exam name ("... RESULTS"), so
+        # give it only the class/stream scope; Excel shows the full label.
+        subtitle = exam_label if fmt == "excel" else " · ".join(extra.get("scope_bits", []))
     else:
         title, headers, rows = _COLLECTORS[report_key](school)
 

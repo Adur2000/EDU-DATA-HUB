@@ -631,6 +631,20 @@ a.locked-link:hover { opacity: 1; }
                 <option value="{{ e.id }}">{{ e.name }}</option>
                 {% endfor %}
             </select>
+            <label for="reportClassSelect" style="margin-top:10px;">🏫 Class (optional)</label>
+            <select id="reportClassSelect">
+                <option value="">All classes</option>
+                {% for c in report_classes %}
+                <option value="{{ c.id }}">{{ c.name }}</option>
+                {% endfor %}
+            </select>
+            <label for="reportStreamSelect" style="margin-top:10px;">🚻 Stream (optional)</label>
+            <select id="reportStreamSelect">
+                <option value="">All streams</option>
+                {% for st in report_streams %}
+                <option value="{{ st.id }}">{{ st.name }}</option>
+                {% endfor %}
+            </select>
         </div>
         <div class="report-dialog-actions">
             <a href="#" class="report-format-btn excel" id="reportExcelBtn">
@@ -1622,6 +1636,8 @@ body.dark-mode .ana-legend b { color: #f1f5f9; }
 
     var examRow = document.getElementById('reportExamRow');
     var examSelect = document.getElementById('reportExamSelect');
+    var classSelect = document.getElementById('reportClassSelect');
+    var streamSelect = document.getElementById('reportStreamSelect');
     var examBase = { excel: '', pdf: '' };
 
     function buildExamLinks() {
@@ -1632,14 +1648,27 @@ body.dark-mode .ana-legend b { color: #f1f5f9; }
             return;
         }
         var sep = function (u) { return u.indexOf('?') === -1 ? '?' : '&'; };
-        excelBtn.href = examBase.excel + sep(examBase.excel) + 'exam_id=' + encodeURIComponent(id);
-        pdfBtn.href = examBase.pdf + sep(examBase.pdf) + 'exam_id=' + encodeURIComponent(id);
+        var q = 'exam_id=' + encodeURIComponent(id);
+        if (classSelect && classSelect.value) {
+            q += '&class_id=' + encodeURIComponent(classSelect.value);
+        }
+        if (streamSelect && streamSelect.value) {
+            q += '&stream_id=' + encodeURIComponent(streamSelect.value);
+        }
+        excelBtn.href = examBase.excel + sep(examBase.excel) + q;
+        pdfBtn.href = examBase.pdf + sep(examBase.pdf) + q;
         excelBtn.classList.remove('disabled');
         pdfBtn.classList.remove('disabled');
     }
 
     if (examSelect) {
         examSelect.addEventListener('change', buildExamLinks);
+    }
+    if (classSelect) {
+        classSelect.addEventListener('change', buildExamLinks);
+    }
+    if (streamSelect) {
+        streamSelect.addEventListener('change', buildExamLinks);
     }
 
     menu.querySelectorAll('.reports-item').forEach(function (item) {
@@ -1665,6 +1694,8 @@ body.dark-mode .ana-legend b { color: #f1f5f9; }
                     examBase.excel = excelBtn.href;
                     examBase.pdf = pdfBtn.href;
                     examSelect.value = '';
+                    if (classSelect) classSelect.value = '';
+                    if (streamSelect) streamSelect.value = '';
                     buildExamLinks();
                 }
             }

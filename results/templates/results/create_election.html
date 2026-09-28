@@ -11,46 +11,54 @@
   <a href="{% url 'election_list' %}" class="el-btn el-btn-light"><i class="bi bi-arrow-left me-1"></i>Back to Elections</a>
 </div>
 
-<div class="row g-4">
+<div class="row g-3">
   <div class="col-lg-8">
     <div class="el-card">
       <div class="el-card-header"><i class="bi bi-clipboard-check"></i> Election Details</div>
-      <form method="post" class="p-4">
+      <form method="post" class="p-3">
         {% csrf_token %}
         {% if form.non_field_errors %}
-        <div class="alert alert-danger py-2" style="font-size:.85rem;">{{ form.non_field_errors }}</div>
+        <div class="alert alert-danger py-2" style="font-size:.82rem;">{{ form.non_field_errors }}</div>
         {% endif %}
         <div class="row g-3">
           <div class="col-12">
-            <label class="form-label fw-semibold" style="font-size:.85rem;">Election Title *</label>
+            <label class="form-label fw-semibold" style="font-size:.8rem;">Election Title *</label>
             {{ form.title }}
-            {% if form.title.errors %}<div class="text-danger" style="font-size:.78rem;">{{ form.title.errors }}</div>{% endif %}
+            {% if form.title.errors %}<div class="text-danger" style="font-size:.74rem;">{{ form.title.errors }}</div>{% endif %}
           </div>
           <div class="col-md-6">
-            <label class="form-label fw-semibold" style="font-size:.85rem;">Election Type *</label>
-            {{ form.election_type }}
-            {% if form.election_type.errors %}<div class="text-danger" style="font-size:.78rem;">{{ form.election_type.errors }}</div>{% endif %}
+            <label class="form-label fw-semibold" style="font-size:.8rem;">Election Type *</label>
+            <select name="election_type" class="form-control" required>
+              <option value="">— Select type —</option>
+              <option value="student" {% if form.election_type.value == "student" %}selected{% endif %}>🎓 Students</option>
+              <option value="staff" {% if form.election_type.value == "staff" %}selected{% endif %}>👔 Staff</option>
+            </select>
+            <div class="form-text" style="font-size:.72rem;">
+              <b>Students</b> → pick candidates from a student list (filter by class &amp; stream).<br>
+              <b>Staff</b> → candidates come from all staff, including teachers.
+            </div>
+            {% if form.election_type.errors %}<div class="text-danger" style="font-size:.74rem;">{{ form.election_type.errors }}</div>{% endif %}
           </div>
           {% if request.user.role == "ceo" or request.user.is_superuser %}
           <div class="col-md-6">
-            <label class="form-label fw-semibold" style="font-size:.85rem;">School *</label>
+            <label class="form-label fw-semibold" style="font-size:.8rem;">School *</label>
             {{ form.school }}
-            {% if form.school.errors %}<div class="text-danger" style="font-size:.78rem;">{{ form.school.errors }}</div>{% endif %}
+            {% if form.school.errors %}<div class="text-danger" style="font-size:.74rem;">{{ form.school.errors }}</div>{% endif %}
           </div>
           {% endif %}
           <div class="col-md-6">
-            <label class="form-label fw-semibold" style="font-size:.85rem;">Voting Starts *</label>
+            <label class="form-label fw-semibold" style="font-size:.8rem;">Voting Starts *</label>
             {{ form.start_date }}
-            {% if form.start_date.errors %}<div class="text-danger" style="font-size:.78rem;">{{ form.start_date.errors }}</div>{% endif %}
+            {% if form.start_date.errors %}<div class="text-danger" style="font-size:.74rem;">{{ form.start_date.errors }}</div>{% endif %}
           </div>
           <div class="col-md-6">
-            <label class="form-label fw-semibold" style="font-size:.85rem;">Voting Ends *</label>
+            <label class="form-label fw-semibold" style="font-size:.8rem;">Voting Ends *</label>
             {{ form.end_date }}
-            {% if form.end_date.errors %}<div class="text-danger" style="font-size:.78rem;">{{ form.end_date.errors }}</div>{% endif %}
+            {% if form.end_date.errors %}<div class="text-danger" style="font-size:.74rem;">{{ form.end_date.errors }}</div>{% endif %}
           </div>
         </div>
-        <div class="mt-4 d-flex gap-2">
-          <button type="submit" class="el-btn el-btn-primary" style="padding:11px 26px;">
+        <div class="mt-3 d-flex gap-2">
+          <button type="submit" class="el-btn el-btn-primary" style="padding:10px 24px;">
             <i class="bi bi-rocket-takeoff me-1"></i>Create Election
           </button>
           <a href="{% url 'election_list' %}" class="el-btn el-btn-light">Cancel</a>
@@ -60,18 +68,24 @@
   </div>
 
   <div class="col-lg-4">
-    <div class="el-card p-4">
-      <h6 class="fw-bold mb-3" style="font-size:.9rem;"><i class="bi bi-lightbulb me-1" style="color:#f59e0b;"></i>How it works</h6>
-      <ul class="mb-0" style="font-size:.83rem;color:#475569;line-height:2;padding-left:1.1rem;">
+    <div class="el-card p-3">
+      <h6 class="fw-bold mb-2" style="font-size:.85rem;"><i class="bi bi-lightbulb me-1" style="color:#f59e0b;"></i>How it works</h6>
+      <ul class="mb-0" style="font-size:.78rem;color:#475569;line-height:1.9;padding-left:1.05rem;">
         <li><b>1. Create</b> — name the election and set the voting window.</li>
-        <li><b>2. Nominate</b> — add candidates with positions and manifestos.</li>
+        <li><b>2. Nominate</b> — pick candidates from the student or staff list and assign positions.</li>
         <li><b>3. Vote</b> — voters pick their candidate while the election is live.</li>
         <li><b>4. Results</b> — live analytics, turnout and the winner are published automatically.</li>
       </ul>
     </div>
-    <div class="el-card p-4 mt-3" style="background:linear-gradient(135deg,#1e1b4b,#312e81);color:#fff;border:none;">
-      <h6 class="fw-bold mb-2" style="font-size:.9rem;"><i class="bi bi-shield-lock me-1"></i>Fair by design</h6>
-      <p class="mb-0" style="font-size:.8rem;opacity:.85;">One voter, one vote. Voting is locked outside the scheduled window and each account can only vote once.</p>
+    <div class="el-card p-3 mt-3" style="background:linear-gradient(135deg,#1e1b4b,#312e81);color:#fff;border:none;">
+      <h6 class="fw-bold mb-2" style="font-size:.85rem;"><i class="bi bi-shield-lock me-1"></i>Fair by design</h6>
+      <p class="mb-0" style="font-size:.76rem;opacity:.85;">One voter, one vote. Voting is locked outside the scheduled window and each account can only vote once.</p>
+    </div>
+    <div class="el-card p-3 mt-3">
+      <h6 class="fw-bold mb-2" style="font-size:.85rem;"><i class="bi bi-award me-1" style="color:#6366f1;"></i>Position ideas</h6>
+      <p class="mb-0" style="font-size:.74rem;color:#475569;line-height:1.7;">
+        Head Prefect · Deputy · Class Rep · Sports Captain · Treasurer · Secretary · Health, Library &amp; Environment Prefects. For staff: Chairperson, Committee Member, Welfare Officer.
+      </p>
     </div>
   </div>
 </div>

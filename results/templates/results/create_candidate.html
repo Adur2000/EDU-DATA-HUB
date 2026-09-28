@@ -6,80 +6,213 @@
 <div class="el-page-head">
   <div>
     <h1>🤝 Add Candidate</h1>
-    <div class="sub">Nominate a candidate for <strong>{{ election.title }}</strong> — {{ election.school.name }}.</div>
+    <div class="sub">
+      Nominate a candidate for <strong>{{ election.title }}</strong> — {{ election.school.name }}
+      {% if is_staff_election %}(staff election — all staff including teachers){% else %}(student election){% endif %}
+    </div>
   </div>
   <div class="d-flex gap-2">
+    <a href="{% url 'election_detail' election.id %}" class="el-btn el-btn-light"><i class="bi bi-box-arrow-in-right me-1"></i>Ballot</a>
     <a href="{% url 'election_results' election.id %}" class="el-btn el-btn-light"><i class="bi bi-bar-chart me-1"></i>Results</a>
     <a href="{% url 'election_list' %}" class="el-btn el-btn-light"><i class="bi bi-arrow-left me-1"></i>Back</a>
   </div>
 </div>
 
-<div class="row g-4">
+<div class="row g-3">
   <div class="col-lg-8">
     <div class="el-card">
       <div class="el-card-header"><i class="bi bi-person-plus"></i> Candidate Details</div>
-      <form method="post" class="p-4">
+      <form method="post" class="p-3" id="candidateForm">
         {% csrf_token %}
         {% if form.non_field_errors %}
-        <div class="alert alert-danger py-2" style="font-size:.85rem;">{{ form.non_field_errors }}</div>
+        <div class="alert alert-danger py-2" style="font-size:.82rem;">{{ form.non_field_errors }}</div>
         {% endif %}
         <div class="row g-3">
+
+          {% if is_staff_election %}
+          {# ── STAFF ELECTION: pick from the full staff roster (incl. teachers) ── #}
           <div class="col-12">
-            <label class="form-label fw-semibold" style="font-size:.85rem;">Candidate Name *</label>
-            {{ form.name }}
-            {% if form.name.errors %}<div class="text-danger" style="font-size:.78rem;">{{ form.name.errors }}</div>{% endif %}
+            <label class="form-label fw-semibold" style="font-size:.8rem;">Staff Member *</label>
+            <select name="person_id" id="personSelect" class="form-control" required>
+              <option value="">— Select a staff member —</option>
+              <optgroup label="Teachers">
+                {% for kind, pid, name, meta in roster %}{% if kind == "teacher" %}
+                <option value="{{ kind }}:{{ pid }}">{{ name }}{% if meta %} · {{ meta }}{% endif %}</option>
+                {% endif %}{% endfor %}
+              </optgroup>
+              <optgroup label="Other Staff">
+                {% for kind, pid, name, meta in roster %}{% if kind != "teacher" %}
+                <option value="{{ kind }}:{{ pid }}">{{ name }}{% if meta %} · {{ meta }}{% endif %}</option>
+                {% endif %}{% endfor %}
+              </optgroup>
+            </select>
+            <div class="form-text" style="font-size:.72rem;">Every staff member appears here — teachers and non-teaching staff alike.</div>
+          </div>
+
+          {% else %}
+          {# ── STUDENT ELECTION: student dropdown with class & stream filters ── #}
+          <div class="col-md-4">
+            <label class="form-label fw-semibold" style="font-size:.8rem;">Class</label>
+            <select id="classFilter" class="form-control">
+              <option value="">All classes</option>
+              {% for c in classes %}
+              <option value="{{ c.id }}" {% if sel_class == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold" style="font-size:.8rem;">Stream</label>
+            <select id="streamFilter" class="form-control">
+              <option value="">All streams</option>
+              {% for st in streams %}
+              <option value="{{ st.id }}" {% if sel_stream == st.id|stringformat:"s" %}selected{% endif %}>{{ st.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4 d-flex align-items-end">
+            <button type="button" id="applyFilter" class="el-btn el-btn-ghost" style="height:38px;">
+              <i class="bi bi-funnel me-1"></i>Apply
+            </button>
           </div>
           <div class="col-12">
-            <label class="form-label fw-semibold" style="font-size:.85rem;">Position</label>
+            <label class="form-label fw-semibold" style="font-size:.8rem;">Student *</label>
+            <select name="person_id" id="personSelect" class="form-control" required>
+              <option value="">— Select a student —</option>
+              {% for s in students %}
+              <option value="student:{{ s.id }}">{{ s.name }}{% if s.student_class %} · {{ s.student_class.name }}{% if s.student_class.stream %} {{ s.student_class.stream.name }}{% endif %}{% endif %}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text" style="font-size:.72rem;">Filter by class and stream to narrow the list, then pick the student.</div>
+          </div>
+          {% endif %}
+
+          <div class="col-md-6">
+            <label class="form-label fw-semibold" style="font-size:.8rem;">Position / Role *</label>
             {{ form.position }}
-            <div class="form-text" style="font-size:.76rem;">e.g. Head Prefect, Deputy, Class Rep, Sports Captain, Treasurer</div>
+            <div class="form-text" style="font-size:.72rem;">e.g. Head Prefect, Deputy, Class Rep, Sports Captain, Treasurer</div>
+            {% if form.position.errors %}<div class="text-danger" style="font-size:.74rem;">{{ form.position.errors }}</div>{% endif %}
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold" style="font-size:.8rem;">Candidate Name</label>
+            {{ form.name }}
+            <div class="form-text" style="font-size:.72rem;">Auto-filled from your selection; type a name to add someone outside the list.</div>
+            {% if form.name.errors %}<div class="text-danger" style="font-size:.74rem;">{{ form.name.errors }}</div>{% endif %}
           </div>
           <div class="col-12">
-            <label class="form-label fw-semibold" style="font-size:.85rem;">Manifesto</label>
+            <label class="form-label fw-semibold" style="font-size:.8rem;">Manifesto</label>
             {{ form.manifesto }}
-            <div class="form-text" style="font-size:.76rem;">What does this candidate stand for? Voters see this on the ballot.</div>
+            <div class="form-text" style="font-size:.72rem;">What does this candidate stand for? Voters see this on the ballot.</div>
           </div>
         </div>
-        <div class="mt-4 d-flex gap-2">
-          <button type="submit" class="el-btn el-btn-success" style="padding:11px 26px;">
+        <div class="mt-3 d-flex gap-2">
+          <button type="submit" class="el-btn el-btn-success" style="padding:10px 24px;">
             <i class="bi bi-person-check me-1"></i>Save Candidate
           </button>
           <a href="{% url 'election_list' %}" class="el-btn el-btn-light">Done</a>
         </div>
       </form>
     </div>
+
+    <!-- Saved candidates -->
+    <div class="el-card mt-3">
+      <div class="el-card-header">
+        <i class="bi bi-people"></i> Candidates Nominated
+        <span class="badge bg-white text-primary ms-2" style="font-size:.72rem;">{{ election.candidates.count }}</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table el-table mb-0">
+          <thead>
+            <tr><th>Candidate</th><th>Position</th><th>Manifesto</th></tr>
+          </thead>
+          <tbody>
+            {% for c in election.candidates.all %}
+            <tr>
+              <td><strong style="font-size:.82rem;">{{ c.name }}</strong></td>
+              <td>{% if c.position %}<span class="el-badge b-count">{{ c.position }}</span>{% else %}—{% endif %}</td>
+              <td style="font-size:.76rem;color:#64748b;">{{ c.manifesto|default:"—"|truncatechars:80 }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="3" class="text-center py-4 text-muted" style="font-size:.82rem;">No candidates yet — nominate the first one above.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 
   <div class="col-lg-4">
-    <div class="el-card p-4">
-      <h6 class="fw-bold mb-3" style="font-size:.9rem;"><i class="bi bi-info-circle me-1" style="color:#6366f1;"></i>Election Snapshot</h6>
+    <div class="el-card p-3">
+      <h6 class="fw-bold mb-3" style="font-size:.85rem;"><i class="bi bi-info-circle me-1" style="color:#6366f1;"></i>Election Snapshot</h6>
       <div class="mb-2 d-flex justify-content-between align-items-center">
-        <span style="font-size:.82rem;color:#64748b;">Status</span>
+        <span style="font-size:.78rem;color:#64748b;">Status</span>
         {% if election.status == "live" %}<span class="el-badge b-live">Live</span>
         {% elif election.status == "upcoming" %}<span class="el-badge b-upcoming">Upcoming</span>
         {% else %}<span class="el-badge b-ended">Ended</span>{% endif %}
       </div>
       <div class="mb-2 d-flex justify-content-between align-items-center">
-        <span style="font-size:.82rem;color:#64748b;">Type</span>
+        <span style="font-size:.78rem;color:#64748b;">Type</span>
         <span class="el-badge {% if election.election_type == 'staff' %}b-type-staff{% else %}b-type-student{% endif %}">
           {{ election.get_election_type_display }}
         </span>
       </div>
       <div class="mb-2 d-flex justify-content-between align-items-center">
-        <span style="font-size:.82rem;color:#64748b;">Candidates</span>
+        <span style="font-size:.78rem;color:#64748b;">Candidates</span>
         <strong>{{ election.candidates.count }}</strong>
       </div>
       <div class="mb-2 d-flex justify-content-between align-items-center">
-        <span style="font-size:.82rem;color:#64748b;">Votes Cast</span>
+        <span style="font-size:.78rem;color:#64748b;">Registered Voters</span>
+        <strong>{{ election.voter_count }}</strong>
+      </div>
+      <div class="mb-2 d-flex justify-content-between align-items-center">
+        <span style="font-size:.78rem;color:#64748b;">Votes Cast</span>
         <strong>{{ election.votes_cast }}</strong>
       </div>
       <div class="mt-3 pt-3 border-top" style="border-color:#eef2f9 !important;">
-        <div style="font-size:.74rem;color:#64748b;">Voting window</div>
-        <div style="font-size:.85rem;font-weight:600;" class="mt-1">
+        <div style="font-size:.7rem;color:#64748b;">Voting window</div>
+        <div style="font-size:.8rem;font-weight:600;" class="mt-1">
           {{ election.start_date|date:"M j, Y H:i" }} — {{ election.end_date|date:"M j, Y H:i" }}
         </div>
       </div>
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Student elections: class/stream filters reload the picker via the JSON feed.
+(function () {
+  var classSel = document.getElementById('classFilter');
+  var streamSel = document.getElementById('streamFilter');
+  var applyBtn = document.getElementById('applyFilter');
+  var personSel = document.getElementById('personSelect');
+  if (!classSel || !personSel) return;
+
+  function loadPeople() {
+    var url = '{% url "election_people" election.id %}';
+    var params = [];
+    if (classSel && classSel.value) params.push('class_id=' + encodeURIComponent(classSel.value));
+    if (streamSel && streamSel.value) params.push('stream_id=' + encodeURIComponent(streamSel.value));
+    if (params.length) url += '?' + params.join('&');
+
+    personSel.innerHTML = '<option value="">Loading…</option>';
+    fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var opts = '<option value="">— Select a student —</option>';
+        (data.people || []).forEach(function (p) {
+          opts += '<option value="' + p.kind + ':' + p.id + '">' + p.name + (p.meta ? ' \u00b7 ' + p.meta : '') + '</option>';
+        });
+        personSel.innerHTML = opts;
+      })
+      .catch(function () {
+        personSel.innerHTML = '<option value="">Could not load students — retry</option>';
+      });
+  }
+
+  if (applyBtn) applyBtn.addEventListener('click', loadPeople);
+  if (streamSel) streamSel.addEventListener('change', loadPeople);
+  if (classSel) classSel.addEventListener('change', loadPeople);
+})();
+</script>
 {% endblock %}

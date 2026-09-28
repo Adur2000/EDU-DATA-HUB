@@ -41,24 +41,29 @@
             margin-top: 4px;
         }
 
-        /* ── Data table: full bordered grid (xhtml2pdf-safe) ───────── */
+        /* ── Data table: full bordered grid (xhtml2pdf-safe) ─────────
+           Table width comes from the width="774" attribute (A4 landscape
+           minus margins). A CSS width here would switch xhtml2pdf into
+           auto-layout and make it ignore the per-column <th> widths. */
         table.data {
-            width: 100%;
         }
         table.data th {
             background-color: #16324f;
             color: #ffffff;
             padding: 5px 4px;
-            text-align: left;
+            text-align: center;
             font-size: 7.5px;
             border: 0.5px solid #16324f;
         }
         table.data td {
             border: 0.5px solid #cbd5e1;
-            padding: 3px 4px;
+            /* NOTE: no CSS padding here - a td padding rule makes
+               xhtml2pdf ignore every column width attribute. Cell spacing
+               is applied via cellpadding on the <table> element instead. */
             font-size: 8px;
             color: #1e293b;
         }
+        td.ctr { text-align: center; }
 
         .empty {
             text-align: center;
@@ -97,7 +102,27 @@
         <div class="meta">Generated on {{ today|date:"F j, Y" }} · EduData Hub Quick Report Export</div>
     </div>
 
-    <table class="data" cellpadding="0" cellspacing="0">
+    {% if cols %}
+    <table class="data" cellpadding="4" cellspacing="0" width="774">
+        <thead>
+            <tr>
+                {% for c in cols %}<th width="{{ c.width }}">{{ c.label }}</th>{% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+            <tr>
+                {% for cell in row %}
+                <td>{% if forloop.first %}<b>{{ cell }}</b>{% else %}{{ cell }}{% endif %}</td>
+                {% endfor %}
+            </tr>
+            {% empty %}
+            <tr><td colspan="{{ cols|length }}" class="empty">No data available for this report.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <table class="data" cellpadding="4" cellspacing="0" width="774">
         <thead>
             <tr>
                 {% for h in headers %}
@@ -117,6 +142,7 @@
             {% endfor %}
         </tbody>
     </table>
+    {% endif %}
 
     {% if watermark %}
     <div class="watermark">{{ watermark }}</div>

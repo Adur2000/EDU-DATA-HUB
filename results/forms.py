@@ -357,13 +357,39 @@ class ElectionForm(forms.ModelForm):
 # =====================================================
 # CANDIDATE FORM
 # =====================================================
+#: Common student-leadership positions offered as quick picks in the
+#: candidate form (a custom title can still be typed).
+POSITION_CHOICES = [
+    ("", "Select a position (optional)"),
+    ("Head Prefect", "Head Prefect"),
+    ("Deputy Head Prefect", "Deputy Head Prefect"),
+    ("Class Representative", "Class Representative"),
+    ("Sports Captain", "Sports Captain"),
+    ("Treasurer", "Treasurer"),
+    ("Secretary", "Secretary"),
+    ("Health Prefect", "Health Prefect"),
+    ("Dining Hall Prefect", "Dining Hall Prefect"),
+    ("Library Prefect", "Library Prefect"),
+    ("Environment Prefect", "Environment Prefect"),
+    ("Chairperson", "Chairperson"),
+    ("Vice Chairperson", "Vice Chairperson"),
+    ("Organizing Secretary", "Organizing Secretary"),
+    ("Committee Member", "Committee Member"),
+]
+
+
 class CandidateForm(forms.ModelForm):
+    position = forms.ChoiceField(
+        choices=POSITION_CHOICES,
+        required=False,
+        widget=forms.Select(attrs={"class": "form-control"}),
+    )
+
     class Meta:
         model = Candidate
         fields = ["name", "position", "manifesto"]
         widgets = {
             "name": forms.TextInput(attrs={"class": "form-control", "placeholder": "Candidate full name"}),
-            "position": forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. Head Prefect, Class Rep, Sports Captain"}),
             "manifesto": forms.Textarea(attrs={"class": "form-control", "rows": 4, "placeholder": "What does this candidate stand for?"}),
         }
 

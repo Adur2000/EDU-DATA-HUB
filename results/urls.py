@@ -129,6 +129,7 @@ urlpatterns = [
     path("elections/create/", views.create_election, name="create_election"),
     path("elections/<int:election_id>/results/", views.election_results, name="election_results"),
     path("elections/<int:election_id>/", views.election_detail, name="election_detail"),
+    path("elections/<int:election_id>/people/", views.election_people, name="election_people"),
     path("elections/<int:election_id>/candidates/create/", views.create_candidate, name="create_candidate"),
     path("attendance/list/", views.attendance_list, name="attendance_list"),
     path("attendance/list/export/excel/", views.attendance_list_excel, name="attendance_list_excel"),
