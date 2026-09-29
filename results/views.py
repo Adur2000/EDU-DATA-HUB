@@ -1091,16 +1091,113 @@ def login_view(request):
 def logout_view(request):
     logout(request)
     return redirect("login")
-# views.py
 def register_view(request):
-    if request.method == "POST":
-        username = request.POST["username"]
-        password = request.POST["password"]
-        # create user
-        user = User.objects.create_user(username=username, password=password)
-        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    """Create-your-school signup: brand-new users register their school,
+    become its School Admin with a 30-day trial, and land on their
+    dashboard ready to add students, staff and classes."""
+    if request.user.is_authenticated:
         return redirect("dashboard")
-    return render(request, "results/register.html")
+
+    errors = {}
+    values = {"school_name": "", "full_name": "", "username": "", "email": ""}
+
+    if request.method == "POST":
+        import re as _re
+        from datetime import date as _date
+        from datetime import timedelta as _td
+
+        from django.db import transaction as _transaction
+
+        from .models import School as _School, SchoolSubscription as _Sub
+
+        values["school_name"] = (request.POST.get("school_name") or "").strip()
+        values["full_name"] = (request.POST.get("full_name") or "").strip()
+        values["username"] = (request.POST.get("username") or "").strip()
+        values["email"] = (request.POST.get("email") or "").strip().lower()
+        password1 = request.POST.get("password1") or ""
+        password2 = request.POST.get("password2") or ""
+
+        if not values["school_name"]:
+            errors["school_name"] = "School name is required."
+        if not values["full_name"]:
+            errors["full_name"] = "Your full name is required."
+        if not values["username"]:
+            errors["username"] = "Username is required."
+        elif " " in values["username"] or ":" in values["username"] or "@" in values["username"]:
+            # ':' is reserved for SchoolCode:ID logins; keep usernames simple.
+            errors["username"] = "Use letters, numbers, dots, dashes or underscores only."
+        elif User.objects.filter(username__iexact=values["username"]).exists():
+            errors["username"] = "That username is already taken."
+        if values["email"] and User.objects.filter(email__iexact=values["email"]).exists():
+            errors["email"] = "An account with that email already exists."
+        if len(password1) < 6:
+            errors["password1"] = "Password must be at least 6 characters."
+        if password1 != password2:
+            errors["password2"] = "Passwords do not match."
+
+        if not errors:
+            with _transaction.atomic():
+                # Unique school code, matching the SCH0001 convention that
+                # student/parent logins (SchoolCode:ID) depend on.
+                existing_codes = list(
+                    _School.objects.exclude(code__isnull=True)
+                    .values_list("code", flat=True)
+                )
+                max_n = 0
+                for code in existing_codes:
+                    m = _re.match(r"^SCH(\d+)$", code)
+                    if m:
+                        max_n = max(max_n, int(m.group(1)))
+                school_code = None
+                candidate = max_n + 1
+                while candidate <= 999999:
+                    trial_code = f"SCH{candidate:04d}"
+                    if trial_code not in existing_codes:
+                        school_code = trial_code
+                        break
+                    candidate += 1
+                if school_code is None:
+                    import secrets as _secrets
+                    school_code = f"SCH{_secrets.randbelow(900000) + 100000}"
+
+                school = _School.objects.create(
+                    name=values["school_name"], code=school_code
+                )
+                parts = values["full_name"].split(" ", 1)
+                user = User.objects.create_user(
+                    username=values["username"],
+                    email=values["email"] or None,
+                    password=password1,
+                    first_name=parts[0],
+                    last_name=parts[1] if len(parts) > 1 else "",
+                    role="admin",
+                    school=school,
+                )
+                # 30-day trial so every module is reachable immediately.
+                # A post_save signal may already have created a subscription
+                # row for the new school — update it rather than colliding.
+                _Sub.objects.update_or_create(
+                    school=school,
+                    defaults={
+                        "plan_type": "trial",
+                        "start_date": _date.today(),
+                        "end_date": _date.today() + _td(days=30),
+                        "is_active": True,
+                    },
+                )
+            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+            messages.success(
+                request,
+                f"Welcome to EduData Hub, {user.first_name or user.username}! "
+                f"Your school {school.name} (code {school.code}) is ready — "
+                "start by adding students, teachers and classes.",
+            )
+            return redirect("school_admin_dashboard")
+
+    return render(request, "results/register.html", {
+        "errors": errors,
+        "values": values,
+    })
 
 # ---------------- STUDENTS CRUD ----------------
 @login_required
@@ -1761,16 +1858,6 @@ def login_view(request):
 def logout_view(request):
     logout(request)
     return redirect("login")
-# views.py
-def register_view(request):
-    if request.method == "POST":
-        username = request.POST["username"]
-        password = request.POST["password"]
-        # create user
-        user = User.objects.create_user(username=username, password=password)
-        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-        return redirect("dashboard")
-    return render(request, "results/register.html")
 
 
 # ---------------- TEACHERS CRUD ----------------
@@ -3588,6 +3675,10 @@ def dashboard(request):
         # Class/stream filter options for the Quick Report Export dialog.
         report_classes = SchoolClass.objects.filter(school=school).order_by("name")
         report_streams = Stream.objects.filter(school=school).order_by("name")
+        # Terms for the Analytics Summary export filter (Analytics page filter).
+        report_terms = (
+            Term.objects.filter(school=school).order_by("-start_date")
+        )
 
         # Live subscription status shown in the dashboard header
         subscription = getattr(school, "schoolsubscription", None)
@@ -3972,6 +4063,7 @@ def dashboard(request):
             "import_formats": IMPORT_FORMATS,
             "report_classes": report_classes,
             "report_streams": report_streams,
+            "report_terms": report_terms,
         })
 
     # =========================================================
