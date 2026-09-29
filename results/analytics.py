@@ -14,6 +14,9 @@ from .models import (
     Subject,
     Teacher,
     SchoolClass,
+    Exam,
+    Stream,
+    Term,
 )
 
 
@@ -88,11 +91,39 @@ def analytics_dashboard(request):
     # FILTERS
     # ==========================================
 
-    term_filter = request.GET.get("term")
+    term_filter = (request.GET.get("term") or "").strip()
+    exam_filter = (request.GET.get("exam") or "").strip()
+    stream_filter = (request.GET.get("stream") or "").strip()
     compare = request.GET.get("compare", "exam")
 
     if term_filter:
         results = results.filter(exam__term__name=term_filter)
+    if exam_filter:
+        results = results.filter(exam_id=exam_filter) if exam_filter.isdigit() else results.filter(exam__name=exam_filter)
+    if stream_filter:
+        # A class belongs to at most one stream, so filtering by stream
+        # narrows results to the classes attached to that stream.
+        results = results.filter(student__student_class__stream__name=stream_filter)
+
+    # Filter option lists. Term options union the school's own terms with
+    # legacy school=NULL terms reachable through the school's exams so the
+    # dropdown always shows every term with data.
+    _term_ids = set(
+        Term.objects.filter(school=school).values_list("id", flat=True)
+    ) | set(
+        Exam.objects.filter(school=school)
+        .exclude(term__isnull=True)
+        .values_list("term_id", flat=True)
+    )
+    term_options = list(
+        Term.objects.filter(id__in=_term_ids).order_by("-start_date", "name")
+    )
+    exam_options = list(
+        Exam.objects.filter(school=school).order_by("-year", "-id")
+    )
+    stream_options = list(
+        Stream.objects.filter(school=school).order_by("name")
+    )
 
     # ==========================================
     # COMPARISON ITEMS (exam vs term)
@@ -736,6 +767,11 @@ def analytics_dashboard(request):
             "latest_exam_name": latest_exam_name,
             "compare": compare,
             "term_filter": term_filter,
+            "exam_filter": exam_filter,
+            "stream_filter": stream_filter,
+            "term_options": term_options,
+            "exam_options": exam_options,
+            "stream_options": stream_options,
 
             # Attendance tab
             "classes_qs": classes_qs,
@@ -826,6 +862,8 @@ def analytics_pdf(request):
     term_filter = request.GET.get("term") or ""
     compare = request.GET.get("compare") or "exam"
     class_filter = request.GET.get("class") or ""
+    exam_filter = (request.GET.get("exam") or "").strip()
+    stream_filter = (request.GET.get("stream") or "").strip()
 
     scope_bits = []
     if class_filter:
@@ -835,6 +873,21 @@ def analytics_pdf(request):
     if term_filter:
         results = results.filter(exam__term__name=term_filter)
         scope_bits.append(f"Term: {term_filter}")
+    if exam_filter:
+        if exam_filter.isdigit():
+            results = results.filter(exam_id=exam_filter)
+            exam_obj = Exam.objects.filter(
+                id=exam_filter, school=school).first()
+            scope_bits.append(f"Exam: {exam_obj.name if exam_obj else exam_filter}")
+        else:
+            results = results.filter(exam__name=exam_filter)
+            scope_bits.append(f"Exam: {exam_filter}")
+    if stream_filter:
+        results = results.filter(
+            student__student_class__stream__name=stream_filter)
+        students = students.filter(
+            student_class__stream__name=stream_filter)
+        scope_bits.append(f"Stream: {stream_filter}")
     scope_bits.append("Compared per exam" if compare != "term" else "Compared per term")
 
     overall_avg = results.aggregate(a=Avg("marks"))["a"]
