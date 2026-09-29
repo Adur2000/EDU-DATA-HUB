@@ -3675,9 +3675,18 @@ def dashboard(request):
         # Class/stream filter options for the Quick Report Export dialog.
         report_classes = SchoolClass.objects.filter(school=school).order_by("name")
         report_streams = Stream.objects.filter(school=school).order_by("name")
-        # Terms for the Analytics Summary export filter (Analytics page filter).
-        report_terms = (
-            Term.objects.filter(school=school).order_by("-start_date")
+        # Terms for the Analytics Summary export filter. Some legacy Term
+        # rows have school=NULL and are only reachable through the school's
+        # exams, so union them with the school's own terms and de-duplicate.
+        _term_ids = set(
+            Term.objects.filter(school=school).values_list("id", flat=True)
+        ) | set(
+            Exam.objects.filter(school=school)
+            .exclude(term__isnull=True)
+            .values_list("term_id", flat=True)
+        )
+        report_terms = Term.objects.filter(id__in=_term_ids).order_by(
+            "-start_date", "name"
         )
 
         # Live subscription status shown in the dashboard header
