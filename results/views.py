@@ -11653,9 +11653,22 @@ def generate_invoice_pdf(request, invoice_id):
         school=school
     )
 
-    return render(request, "results/invoice_pdf.html", {
-        "invoice": invoice
-    })
+    payments = invoice.payments.order_by("date_paid")
+    html = render_to_string("results/invoice_pdf.html", {
+        "invoice": invoice,
+        "payments": payments,
+        "school": school,
+        "school_logo_url": (
+            school.logo.url if getattr(school, "logo", None) else ""
+        ),
+        "today": timezone.now().date(),
+    }, request=request)
+    response = HttpResponse(content_type="application/pdf")
+    response["Content-Disposition"] = (
+        f'attachment; filename="{invoice.invoice_number}.pdf"'
+    )
+    pisa.CreatePDF(html, dest=response, link_callback=_pdf_link_callback)
+    return response
 
 
 

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>{{ invoice.invoice_number }}</title>
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 1.4cm 1.4cm 1.8cm 1.4cm;
+        }
+        body {
+            font-family: Helvetica, Arial, sans-serif;
+            color: #0f172a;
+            font-size: 10px;
+        }
+
+        /* ── Masthead (xhtml2pdf-safe: plain sizing, per-cell borders) ── */
+        .masthead { margin-bottom: 10px; }
+        .school-logo { height: 40px; }
+        .school-name {
+            font-size: 16px;
+            font-weight: bold;
+            margin: 0;
+        }
+        .report-title {
+            font-size: 11px;
+            font-weight: bold;
+            color: #2563eb;
+            margin: 3px 0 0;
+        }
+        .meta { color: #64748b; font-size: 8.5px; margin-top: 4px; }
+
+        h3.section {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #16324f;
+            border-bottom: 1px solid #16324f;
+            padding-bottom: 3px;
+            margin: 14px 0 6px;
+        }
+
+        /* Party boxes: two-column table, borders per-cell */
+        table.party { width: 523px; border-collapse: collapse; }
+        table.party td {
+            vertical-align: top;
+            width: 261px;
+            font-size: 9.5px;
+        }
+        table.party .box {
+            border: 0.5px solid #cbd5e1;
+            padding: 8px;
+        }
+        table.party b { color: #16324f; }
+        table.party .lbl { color: #64748b; font-size: 8.5px; }
+
+        /* Fee breakdown: full bordered grid, width attribute drives layout */
+        table.data { border-collapse: collapse; }
+        table.data th {
+            background-color: #16324f;
+            color: #ffffff;
+            padding: 5px 4px;
+            text-align: left;
+            font-size: 8px;
+            border: 0.5px solid #16324f;
+        }
+        table.data td {
+            border: 0.5px solid #cbd5e1;
+            font-size: 9px;
+            color: #0f172a;
+        }
+        table.data td.num, table.data th.num { text-align: right; }
+        table.data tr.alt td { background-color: #f8fafc; }
+
+        /* Totals block */
+        table.totals { width: 260px; border-collapse: collapse; }
+        table.totals td {
+            padding: 4px 6px;
+            font-size: 9.5px;
+            border: 0.5px solid #cbd5e1;
+        }
+        table.totals td.lbl { color: #475569; }
+        table.totals td.val { text-align: right; font-weight: bold; }
+        table.totals tr.grand td {
+            background-color: #16324f;
+            color: #ffffff;
+            font-weight: bold;
+            font-size: 10.5px;
+        }
+        table.totals tr.balance td {
+            background-color: #fef9c3;
+            font-weight: bold;
+        }
+
+        .status-chip {
+            display: inline-block;
+            padding: 3px 10px;
+            font-size: 9px;
+            font-weight: bold;
+            color: #ffffff;
+            background-color: #2563eb;
+        }
+        .status-Paid { background-color: #16a34a; }
+        .status-PartiallyPaid { background-color: #d97706; }
+        .status-Pending { background-color: #dc2626; }
+
+        .notes {
+            border: 0.5px solid #cbd5e1;
+            background-color: #f8fafc;
+            padding: 8px;
+            font-size: 9px;
+            color: #334155;
+        }
+        .footer {
+            margin-top: 16px;
+            padding-top: 6px;
+            border-top: 0.5px solid #cbd5e1;
+            color: #94a3b8;
+            font-size: 8px;
+        }
+        .thanks { font-size: 9.5px; color: #334155; margin-top: 12px; }
+    </style>
+</head>
+<body>
+
+    <!-- Masthead -->
+    <table width="523" style="border-collapse:collapse;">
+        <tr>
+            <td width="70" style="vertical-align:middle;">
+                {% if school_logo_url %}<img class="school-logo" src="{{ school_logo_url }}">{% endif %}
+            </td>
+            <td style="vertical-align:middle;">
+                <p class="school-name">{{ school.name }}</p>
+                <p class="report-title">STUDENT FEE INVOICE</p>
+                <p class="meta">Invoice {{ invoice.invoice_number }} · {{ invoice.term }}{% if invoice.academic_year %} · {{ invoice.academic_year }}{% endif %}</p>
+            </td>
+            <td width="120" style="vertical-align:middle;text-align:right;">
+                <span class="status-chip status-{{ invoice.status|cut:' ' }}">{{ invoice.status }}</span>
+                <p class="meta" style="margin-top:6px;">Issued: {{ invoice.created_at|date:"d b Y" }}<br>
+                {% if invoice.due_date %}Due: {{ invoice.due_date|date:"d b Y" }}{% endif %}</p>
+            </td>
+        </tr>
+    </table>
+
+    <!-- Parties -->
+    <table class="party" width="523" cellpadding="0" cellspacing="0">
+        <tr>
+            <td width="261" style="padding-right:6px;">
+                <div class="box">
+                    <b>BILLED TO</b><br>
+                    <span class="lbl">Student:</span> {{ invoice.student.name }}<br>
+                    <span class="lbl">Adm No:</span> {{ invoice.student.student_id }}<br>
+                    <span class="lbl">Class:</span> {{ invoice.student.student_class|default:"—" }}
+                </div>
+            </td>
+            <td width="261" style="padding-left:6px;">
+                <div class="box">
+                    <b>FROM</b><br>
+                    <span class="lbl">School:</span> {{ school.name }}<br>
+                    <span class="lbl">Term:</span> {{ invoice.term }}{% if invoice.academic_year %} · {{ invoice.academic_year }}{% endif %}<br>
+                    <span class="lbl">Invoice #:</span> {{ invoice.invoice_number }}
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    <!-- Fee breakdown -->
+    <h3 class="section">Fee Breakdown</h3>
+    <table class="data" width="523">
+        <thead>
+            <tr>
+                <th width="313">Item</th>
+                <th width="210" class="num">Amount (KES)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% if invoice.balance_brought_forward %}
+            <tr>
+                <td>Balance brought forward</td>
+                <td class="num">{{ invoice.balance_brought_forward|floatformat:2 }}</td>
+            </tr>
+            {% endif %}
+            <tr class="alt">
+                <td>Tuition</td>
+                <td class="num">{{ invoice.tuition|floatformat:2 }}</td>
+            </tr>
+            <tr>
+                <td>Transport</td>
+                <td class="num">{{ invoice.transport|floatformat:2 }}</td>
+            </tr>
+            <tr class="alt">
+                <td>Other fees</td>
+                <td class="num">{{ invoice.other_fees|floatformat:2 }}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <!-- Totals -->
+    <h3 class="section">Summary</h3>
+    <table class="totals" width="260">
+        <tr>
+            <td class="lbl">Grand total</td>
+            <td class="val">KES {{ invoice.grand_total|floatformat:2 }}</td>
+        </tr>
+        <tr>
+            <td class="lbl">Amount paid</td>
+            <td class="val">KES {{ invoice.paid_amount|floatformat:2 }}</td>
+        </tr>
+        <tr class="balance">
+            <td class="lbl">Balance due</td>
+            <td class="val">KES {{ invoice.balance|floatformat:2 }}</td>
+        </tr>
+    </table>
+
+    <!-- Payments -->
+    {% if payments %}
+    <h3 class="section">Payments Received</h3>
+    <table class="data" width="523">
+        <thead>
+            <tr>
+                <th width="90">Date</th>
+                <th width="110">Method</th>
+                <th width="173">Transaction</th>
+                <th width="150" class="num">Amount (KES)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in payments %}
+            <tr class="{% if forloop.counter0|divisibleby:2 %}alt{% endif %}">
+                <td>{{ p.date_paid|date:"d b Y" }}</td>
+                <td>{{ p.payment_method }}</td>
+                <td>{{ p.transaction_code|default:"—" }}</td>
+                <td class="num">{{ p.amount|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    <!-- Notes -->
+    {% if invoice.notes %}
+    <h3 class="section">Notes</h3>
+    <div class="notes">{{ invoice.notes|linebreaksbr }}</div>
+    {% endif %}
+
+    <p class="thanks">Thank you for your prompt payment. Please keep this invoice for your records.</p>
+
+    <div class="footer">
+        Generated by EduData Hub for {{ school.name }} on {{ today|date:"d b Y" }} · Invoice {{ invoice.invoice_number }}
+    </div>
+
+</body>
+</html>
