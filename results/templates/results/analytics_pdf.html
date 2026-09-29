@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>{{ title }}</title>
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 1.2cm 1.2cm 1.6cm 1.2cm;
+        }
+        body {
+            font-family: Helvetica, Arial, sans-serif;
+            color: #0f172a;
+            font-size: 10px;
+        }
+
+        /* ── Masthead (matches report_pdf.html family) ────────────── */
+        .masthead { padding: 2px 0; margin-bottom: 10px; }
+        .school-logo { height: 38px; }
+        .school-name {
+            font-size: 16px; font-weight: bold; color: #0f172a; margin: 0;
+        }
+        .report-title {
+            font-size: 10.5px; font-weight: bold; color: #2563eb; margin: 3px 0 0;
+        }
+        .meta { color: #64748b; font-size: 8.5px; margin-top: 4px; }
+
+        /* ── Section headings ─────────────────────────────────────── */
+        h2.section {
+            font-size: 10.5px; font-weight: bold; color: #16324f;
+            border-bottom: 1px solid #cbd5e1;
+            padding-bottom: 3px; margin: 14px 0 6px;
+        }
+
+        /* ── KPI band: single-row table of headline numbers ───────── */
+        table.kpi { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
+        table.kpi td {
+            background-color: #f1f5f9;
+            border: 0.5px solid #cbd5e1;
+            text-align: center;
+            padding: 7px 4px;
+            width: 25%;
+        }
+        .kpi .num { font-size: 15px; font-weight: bold; color: #16324f; }
+        .kpi .lbl { font-size: 7.5px; color: #64748b; margin-top: 2px; }
+
+        /* ── Insights box ─────────────────────────────────────────── */
+        .insights {
+            background-color: #eff6ff;
+            border: 0.5px solid #bfdbfe;
+            padding: 7px 9px;
+            margin: 8px 0 4px;
+        }
+        .insights p {
+            margin: 0 0 4px; font-size: 8.5px; color: #1e3a5f; line-height: 1.45;
+        }
+        .insights p:last-child { margin-bottom: 0; }
+        .insights .ic { font-weight: bold; }
+
+        /* ── Data tables ──────────────────────────────────────────── */
+        table.data { }
+        table.data th {
+            background-color: #16324f;
+            color: #ffffff;
+            padding: 4px 4px;
+            text-align: center;
+            font-size: 7.5px;
+            border: 0.5px solid #16324f;
+        }
+        table.data td {
+            border: 0.5px solid #cbd5e1;
+            font-size: 8px;
+            color: #1e293b;
+            text-align: center;
+        }
+        td.lft { text-align: left; }
+        td.b { font-weight: bold; }
+
+        .empty { text-align: center; color: #94a3b8; padding: 14px; font-size: 9px; }
+
+        .watermark {
+            position: absolute; left: 150px; top: 380px;
+            font-size: 34px; font-weight: bold; color: #eef2f7;
+        }
+
+        .report-footer {
+            margin-top: 12px; color: #94a3b8; font-size: 8px;
+        }
+        .footer-line { border-top: 0.5px solid #e2e8f0; padding-top: 5px; }
+        .footer-left { text-align: left; }
+        .footer-right { text-align: right; }
+    </style>
+</head>
+<body>
+    <div class="masthead">
+        {% if school_logo_url %}<img class="school-logo" src="{{ school_logo_url }}" alt="">{% endif %}
+        <p class="school-name">{{ school_name }}</p>
+        <p class="report-title">{{ report_heading }}{% if subtitle %} · {{ subtitle }}{% endif %}</p>
+        <div class="meta">Generated on {{ today|date:"F j, Y" }} · EduData Hub Analytics</div>
+    </div>
+
+    <!-- Headline KPIs -->
+    <table class="kpi" cellpadding="0" cellspacing="0">
+        <tr>
+            <td><div class="num">{{ overall_avg }}%</div><div class="lbl">School Average</div></td>
+            <td><div class="num">{{ overall_level }}</div><div class="lbl">Overall Grade</div></td>
+            <td><div class="num">{{ overall_students }}</div><div class="lbl">Students Assessed</div></td>
+            <td><div class="num">{{ overall_n }}</div><div class="lbl">Results Analysed</div></td>
+        </tr>
+    </table>
+
+    <!-- Key insights -->
+    <h2 class="section">Key Insights</h2>
+    <div class="insights">
+        {% for i in insights %}<p><span class="ic">›</span> {{ i }}</p>{% endfor %}
+        {% if not insights %}<p>No result data available for the selected scope yet.</p>{% endif %}
+    </div>
+
+    <!-- Performance by class -->
+    <h2 class="section">Performance by Class</h2>
+    <table class="data" cellpadding="4" cellspacing="0" width="523">
+        <thead><tr><th width="190">Class</th><th width="110">Average %</th><th width="110">Grade</th><th width="113">Results</th></tr></thead>
+        <tbody>
+            {% for c in class_rows %}
+            <tr><td class="lft b">{{ c.label }}</td><td>{{ c.avg }}</td><td>{{ c.level }}</td><td>{{ c.n }}</td></tr>
+            {% empty %}<tr><td colspan="4" class="empty">No class data in this scope.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Performance by subject -->
+    <h2 class="section">Performance by Subject</h2>
+    <table class="data" cellpadding="4" cellspacing="0" width="523">
+        <thead><tr><th width="190">Subject</th><th width="110">Average %</th><th width="110">Grade</th><th width="113">Results</th></tr></thead>
+        <tbody>
+            {% for s in subject_rows %}
+            <tr><td class="lft b">{{ s.label }}</td><td>{{ s.avg }}</td><td>{{ s.level }}</td><td>{{ s.n }}</td></tr>
+            {% empty %}<tr><td colspan="4" class="empty">No subject data in this scope.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Gender comparison -->
+    {% if gender_rows %}
+    <h2 class="section">Gender Comparison</h2>
+    <table class="data" cellpadding="4" cellspacing="0" width="523">
+        <thead><tr><th width="190">Gender</th><th width="110">Average %</th><th width="110">Grade</th><th width="113">Students</th></tr></thead>
+        <tbody>
+            {% for g in gender_rows %}
+            <tr><td class="lft b">{{ g.label }}</td><td>{{ g.avg }}</td><td>{{ g.level }}</td><td>{{ g.n }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    <!-- Term trend -->
+    {% if trend_rows %}
+    <h2 class="section">Term-on-Term Trend</h2>
+    <table class="data" cellpadding="4" cellspacing="0" width="523">
+        <thead><tr><th width="190">Term</th><th width="160">Average %</th><th width="173">Grade</th></tr></thead>
+        <tbody>
+            {% for t in trend_rows %}
+            <tr><td class="lft b">{{ t.term }}</td><td>{{ t.avg }}</td><td>{{ t.level }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    <!-- Top performers -->
+    <h2 class="section">Top 10 Students</h2>
+    <table class="data" cellpadding="4" cellspacing="0" width="523">
+        <thead><tr><th width="45">#</th><th width="205">Student</th><th width="105">Class</th><th width="80">Total</th><th width="88">Avg %</th></tr></thead>
+        <tbody>
+            {% for s in top_students %}
+            <tr><td>{{ s.rank }}</td><td class="lft b">{{ s.name }}</td><td>{{ s.class }}</td><td>{{ s.total }}</td><td>{{ s.avg }}</td></tr>
+            {% empty %}<tr><td colspan="5" class="empty">No student data in this scope.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Needs attention -->
+    <h2 class="section">Needs Attention — Bottom 10</h2>
+    <table class="data" cellpadding="4" cellspacing="0" width="523">
+        <thead><tr><th width="45">#</th><th width="205">Student</th><th width="105">Class</th><th width="80">Total</th><th width="88">Avg %</th></tr></thead>
+        <tbody>
+            {% for s in bottom_students %}
+            <tr><td>{{ s.rank }}</td><td class="lft b">{{ s.name }}</td><td>{{ s.class }}</td><td>{{ s.total }}</td><td>{{ s.avg }}</td></tr>
+            {% empty %}<tr><td colspan="5" class="empty">No student data in this scope.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {% if grading_legend %}
+    <h2 class="section">Grading Scale Used</h2>
+    <table class="data" cellpadding="4" cellspacing="0" width="523">
+        <thead><tr><th width="130">Grade</th><th width="160">Marks Range</th><th width="233">Points</th></tr></thead>
+        <tbody>
+            {% for g in grading_legend %}
+            <tr><td class="b">{{ g.grade_code }}</td>
+                <td>{{ g.min_mark }}% – {{ g.max_mark }}%</td>
+                <td>{{ g.points }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    {% if watermark %}<div class="watermark">{{ watermark }}</div>{% endif %}
+
+    <div class="report-footer footer-line">
+        <span class="footer-left">{{ school_name|default:"Student Result Management System" }} — confidential, for internal school use</span>
+        &nbsp;·&nbsp;
+        <span class="footer-right">Generated by EduData Hub · {{ today|date:"d M Y" }}</span>
+    </div>
+</body>
+</html>

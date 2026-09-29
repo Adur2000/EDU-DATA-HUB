@@ -3,7 +3,7 @@ from django.contrib.auth import views as auth_views
 from . import views
 from django.conf import settings
 from django.conf.urls.static import static
-from .analytics import analytics_dashboard
+from .analytics import analytics_dashboard, analytics_pdf
 from .demo_views import demo_login
 from .report_exports import report_export
 from . import grading_views
@@ -285,6 +285,7 @@ urlpatterns = [
     path("add-purchase/", views.add_purchase, name="add_purchase"),
     path("add-consumption/", views.add_consumption, name="add_consumption"),
     path('analytics/', analytics_dashboard, name='analytics_dashboard'),
+    path('analytics/export/pdf/', analytics_pdf, name='analytics_pdf'),
 
 
     

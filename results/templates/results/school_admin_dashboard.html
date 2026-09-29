@@ -607,6 +607,17 @@ a.locked-link:hover { opacity: 1; }
         <div class="reports-empty">No reports available.</div>
         {% endfor %}
 
+        <!-- Analytics Summary (from the Analytics page) -->
+        <div class="reports-divider"></div>
+        <button type="button" class="reports-item analytics-item"
+                data-label="Analytics Summary"
+                data-icon="🧠"
+                data-analytics="1"
+                title="Export the synthesised analytics as a PDF with insights">
+            <span class="reports-item-icon">🧠</span>
+            <span class="reports-item-label">Analytics Summary (PDF)</span>
+        </button>
+
         <!-- Onboarding: import existing school data -->
         <div class="reports-divider"></div>
         <button type="button" class="reports-item upload-item" id="uploadDataBtn">
@@ -645,6 +656,27 @@ a.locked-link:hover { opacity: 1; }
                 <option value="{{ st.id }}">{{ st.name }}</option>
                 {% endfor %}
             </select>
+        </div>
+        <div class="report-exam-row" id="reportAnalyticsRow" hidden>
+            <label for="reportTermSelect">🗓 Term (optional)</label>
+            <select id="reportTermSelect">
+                <option value="">All terms</option>
+                {% for t in report_terms %}
+                <option value="{{ t.name }}">{{ t.name }}</option>
+                {% endfor %}
+            </select>
+            <label for="reportAnalyticsClassSelect" style="margin-top:10px;">🏫 Class (optional)</label>
+            <select id="reportAnalyticsClassSelect">
+                <option value="">Whole school</option>
+                {% for c in report_classes %}
+                <option value="{{ c.name }}">{{ c.name }}</option>
+                {% endfor %}
+            </select>
+            <p style="font-size:12px;color:#64748b;margin:10px 0 0;">
+                Exports a designed PDF with headline KPIs, key insights,
+                class/subject/gender breakdowns, trends and top/bottom students —
+                respecting the filters above.
+            </p>
         </div>
         <div class="report-dialog-actions">
             <a href="#" class="report-format-btn excel" id="reportExcelBtn">
@@ -1638,7 +1670,29 @@ body.dark-mode .ana-legend b { color: #f1f5f9; }
     var examSelect = document.getElementById('reportExamSelect');
     var classSelect = document.getElementById('reportClassSelect');
     var streamSelect = document.getElementById('reportStreamSelect');
+    var analyticsRow = document.getElementById('reportAnalyticsRow');
+    var termSelect = document.getElementById('reportTermSelect');
+    var analyticsClassSelect = document.getElementById('reportAnalyticsClassSelect');
     var examBase = { excel: '', pdf: '' };
+
+    function buildAnalyticsUrl() {
+        var q = [];
+        if (termSelect && termSelect.value) {
+            q.push('term=' + encodeURIComponent(termSelect.value));
+        }
+        if (analyticsClassSelect && analyticsClassSelect.value) {
+            q.push('class=' + encodeURIComponent(analyticsClassSelect.value));
+        }
+        var base = '{% url 'analytics_pdf' %}';
+        var url = q.length ? base + '?' + q.join('&') : base;
+        pdfBtn.href = url;
+        pdfBtn.classList.remove('disabled');
+        excelBtn.classList.add('disabled');
+        excelBtn.removeAttribute('href');
+    }
+
+    if (termSelect) termSelect.addEventListener('change', buildAnalyticsUrl);
+    if (analyticsClassSelect) analyticsClassSelect.addEventListener('change', buildAnalyticsUrl);
 
     function buildExamLinks() {
         var id = examSelect ? examSelect.value : '';
@@ -1683,11 +1737,25 @@ body.dark-mode .ana-legend b { color: #f1f5f9; }
             var icon = item.getAttribute('data-icon') || '📊';
             dialogIcon.textContent = icon;
             dialogLabel.textContent = label;
-            excelBtn.href = item.getAttribute('data-excel');
-            pdfBtn.href = item.getAttribute('data-pdf');
+            var isAnalytics = item.getAttribute('data-analytics') === '1';
+            if (isAnalytics) {
+                // Analytics Summary: PDF-only export with term/class filters.
+                excelBtn.removeAttribute('href');
+                pdfBtn.href = '{% url 'analytics_pdf' %}';
+                if (analyticsRow) {
+                    analyticsRow.hidden = false;
+                    if (termSelect) termSelect.value = '';
+                    if (analyticsClassSelect) analyticsClassSelect.value = '';
+                }
+                if (examRow) examRow.hidden = true;
+            } else {
+                excelBtn.href = item.getAttribute('data-excel');
+                pdfBtn.href = item.getAttribute('data-pdf');
+                if (analyticsRow) analyticsRow.hidden = true;
+            }
             excelBtn.classList.remove('disabled');
             pdfBtn.classList.remove('disabled');
-            if (examRow && examSelect) {
+            if (!isAnalytics && examRow && examSelect) {
                 var needsExam = item.getAttribute('data-exam') === '1';
                 examRow.hidden = !needsExam;
                 if (needsExam) {
