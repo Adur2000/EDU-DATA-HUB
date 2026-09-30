@@ -54,7 +54,7 @@
         <div class="at-err">{{ form.non_field_errors|first }}</div>
         {% endif %}
 
-        <form method="post">
+        <form method="post" enctype="multipart/form-data">
             {% csrf_token %}
             <div class="at-grid">
                 {% for field in form %}

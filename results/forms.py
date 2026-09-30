@@ -240,7 +240,7 @@ class TeacherForm(forms.ModelForm):
 
     class Meta:
         model = Teacher
-        fields = ["full_name", "email", "tsc_number", "password", "school", "subjects"]
+        fields = ["full_name", "photo", "email", "tsc_number", "password", "school", "subjects"]
         widgets = {
             "school": forms.Select(attrs={"class": "form-control"}),
             "subjects": forms.SelectMultiple(attrs={"class": "form-control"}),
@@ -254,6 +254,10 @@ class TeacherForm(forms.ModelForm):
         # School admins never pick a school — the view enforces their own.
         self.fields["school"].required = False
         self.fields["school"].empty_label = "(auto — your school)"
+        self.fields["photo"].help_text = (
+            "Optional — PNG or JPG passport photo shown in the teachers "
+            "directory."
+        )
 
     def save(self, commit=True):
         teacher = super().save(commit=False)

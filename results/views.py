@@ -1578,7 +1578,7 @@ def edit_teacher(request, id):
 
     teacher = get_object_or_404(Teacher, pk=id, school=school)
 
-    form = TeacherForm(request.POST or None, instance=teacher)
+    form = TeacherForm(request.POST or None, request.FILES or None, instance=teacher)
 
     classes = SchoolClass.objects.filter(school=school)
     subjects = Subject.objects.filter(school=school)
@@ -1884,7 +1884,7 @@ def teacher_list(request):
 @login_required
 def add_teacher(request, school_id=None):
 
-    form = TeacherForm(request.POST or None)
+    form = TeacherForm(request.POST or None, request.FILES or None)
 
     if request.method == "POST" and form.is_valid():
         from django.db import transaction
@@ -2006,7 +2006,7 @@ def edit_teacher(request, id):
         # edit within the teacher's current school instead of erroring.
         teacher = get_object_or_404(Teacher, pk=id)
         school = teacher.school
-        form = TeacherForm(request.POST or None, instance=teacher)
+        form = TeacherForm(request.POST or None, request.FILES or None, instance=teacher)
         classes = SchoolClass.objects.filter(school=school)
         subjects = Subject.objects.filter(school=school)
         return _save_teacher_edits(request, teacher, school, form, classes, subjects)
@@ -2023,7 +2023,7 @@ def edit_teacher(request, id):
     # save below would wipe the teacher's school.
     keep_school_id = teacher.school_id
 
-    form = TeacherForm(request.POST or None, instance=teacher)
+    form = TeacherForm(request.POST or None, request.FILES or None, instance=teacher)
 
     classes = SchoolClass.objects.filter(school=school)
     subjects = Subject.objects.filter(school=school)
@@ -13531,6 +13531,7 @@ def teachers_and_staff(request):
                 payroll_number=payroll_number or None,
                 police_clearance=request.FILES.get("police_clearance"),
                 national_id_file=request.FILES.get("national_id_file"),
+                photo=request.FILES.get("photo"),
             )
             messages.success(request, f"Staff member '{name}' added successfully.")
         return redirect("teachers_and_staff")
@@ -13635,6 +13636,7 @@ def staff_management(request):
                 payroll_number=payroll_number or None,
                 police_clearance=request.FILES.get("police_clearance"),
                 national_id_file=request.FILES.get("national_id_file"),
+                photo=request.FILES.get("photo"),
             )
             messages.success(request, f"Staff member '{name}' added successfully.")
 
@@ -13677,6 +13679,8 @@ def edit_staff(request, pk):
         staff.police_clearance = request.FILES["police_clearance"]
     if request.FILES.get("national_id_file"):
         staff.national_id_file = request.FILES["national_id_file"]
+    if request.FILES.get("photo"):
+        staff.photo = request.FILES["photo"]
 
     staff.save()
     messages.success(request, f"Staff member '{staff.name}' updated successfully.")

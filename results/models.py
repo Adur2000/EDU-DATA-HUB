@@ -3627,6 +3627,15 @@ class StaffRecord(models.Model):
         verbose_name="National ID Document"
     )
 
+    # Profile picture shown in the Teachers & Staff directory tables
+    # (uploaded via the Add Staff modal or the teacher's record).
+    photo = models.ImageField(
+        upload_to="staff_photos/",
+        null=True,
+        blank=True,
+        verbose_name="Profile Picture"
+    )
+
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -3650,6 +3659,7 @@ def _teacher_staff_defaults(teacher):
         "role": "Teacher",
         "email": teacher.email,
         "user": teacher.user,
+        "photo": teacher.photo,
     }
 
 
@@ -3657,13 +3667,27 @@ def _apply_teacher_staff_defaults(rec, teacher):
     """Keep an existing teacher-linked staff record's name/email in sync
     (the admin's role choice is respected after creation)."""
     defaults = _teacher_staff_defaults(teacher)
-    changed = False
+    update_fields = []
     for field in ("name", "email", "user"):
         if defaults[field] is not None and getattr(rec, field) != defaults[field]:
             setattr(rec, field, defaults[field])
-            changed = True
-    if changed:
-        rec.save(update_fields=["name", "email", "user"])
+            update_fields.append(field)
+    # Photos flow one way: a teacher's Add-Teacher photo fills an empty
+    # staff photo but never overwrites one chosen on the staff record.
+    # The file is copied (not referenced) so deleting one record never
+    # removes the other's picture.
+    if teacher.photo and not rec.photo:
+        import os
+
+        from django.core.files.base import File
+
+        with teacher.photo.open("rb") as src:
+            rec.photo.save(
+                os.path.basename(teacher.photo.name), File(src), save=False
+            )
+        update_fields.append("photo")
+    if update_fields:
+        rec.save(update_fields=update_fields)
 
 
 def sync_teachers_to_staff(school):
