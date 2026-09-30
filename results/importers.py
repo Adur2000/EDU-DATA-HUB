@@ -39,11 +39,12 @@ IMPORT_FORMATS = {
             {"name": "Gender", "required": False, "desc": "Male or Female"},
             {"name": "Date of Birth", "required": False, "desc": "YYYY-MM-DD e.g. 2010-05-14"},
             {"name": "Class", "required": False, "desc": "Class name e.g. Grade 4 (created automatically if missing)"},
+            {"name": "Stream", "required": False, "desc": "Optional — stream for the class e.g. East (must match a stream that already exists in your school)"},
             {"name": "Parent Name", "required": False, "desc": "Parent / guardian full name"},
             {"name": "Parent Phone", "required": False, "desc": "e.g. 0712345678"},
             {"name": "Student Type", "required": False, "desc": "Day Scholar, Boarding or Weekly Boarding"},
         ],
-        "notes": "Re-uploading updates existing students (matched by Student ID).",
+        "notes": "Re-uploading updates existing students (matched by Student ID). Stream is optional — when filled it must match a stream already in your school.",
     },
     "teachers": {
         "label": "Teachers",
@@ -346,10 +347,50 @@ def _import_students(school, user, rows, header_map):
             errors.append((idx, "Student ID and Name are required"))
             continue
         class_name = _get(row, header_map, "class")
+        stream_name = _get(row, header_map, "stream")
         student_class = None
         if class_name:
-            student_class, _ = SchoolClass.objects.get_or_create(
-                school=school, name=class_name)
+            if stream_name:
+                # Stream is optional, but when given it must match a stream
+                # that already exists in the school (never auto-created).
+                stream = Stream.objects.filter(
+                    school=school, name__iexact=stream_name).first()
+                if stream is None:
+                    errors.append((
+                        idx,
+                        f"Stream '{stream_name}' does not exist in your school "
+                        "— add it first (Streams page) or leave Stream blank"))
+                    continue
+                student_class = (SchoolClass.objects
+                                 .filter(school=school, name=class_name,
+                                         stream=stream)
+                                 .order_by("id").first())
+                if student_class is None:
+                    # Same-name classes exist per stream; tolerate case
+                    # differences in the class name before creating one.
+                    student_class = (SchoolClass.objects
+                                     .filter(school=school,
+                                             name__iexact=class_name,
+                                             stream=stream)
+                                     .order_by("id").first())
+                if student_class is None:
+                    student_class = SchoolClass.objects.create(
+                        school=school, name=class_name, stream=stream)
+            else:
+                # No stream given: pick the school's first class with this
+                # name (filter avoids MultipleObjectsReturned when the school
+                # has the same class name in several streams).
+                student_class = (SchoolClass.objects
+                                 .filter(school=school, name=class_name)
+                                 .order_by("id").first())
+                if student_class is None:
+                    student_class = (SchoolClass.objects
+                                     .filter(school=school,
+                                             name__iexact=class_name)
+                                     .order_by("id").first())
+                if student_class is None:
+                    student_class = SchoolClass.objects.create(
+                        school=school, name=class_name)
         Student.objects.update_or_create(
             school=school, student_id=student_id,
             defaults={
