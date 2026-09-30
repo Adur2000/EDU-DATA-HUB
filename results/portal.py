@@ -338,7 +338,9 @@ def provision_teacher_account(teacher, username, raw_password):
     )
     if created:
         user.set_password(raw_password)
-        user.save(update_fields=["password"])
+        # Privacy: a first login must replace the admin-issued password.
+        user.must_change_password = True
+        user.save(update_fields=["password", "must_change_password"])
     elif not (user.first_name or user.last_name):
         user.first_name, user.last_name = first, last
         user.save(update_fields=["first_name", "last_name"])
@@ -466,6 +468,13 @@ def portal_nav(role, user=None):
                                  dash, key, perms=_perms)
             nav.append(item)
         nav.append({"label": "Settings", "icon": "⚙️", "url": _r("teacher_settings")})
+    elif role == "staff":
+        # Non-teaching staff: a light workspace (teacher hub shell renders
+        # an empty schedule when the account has no Teacher record).
+        nav = [
+            {"label": "Dashboard", "icon": "⌂", "url": _r("staff_dashboard")},
+            {"label": "Notifications", "icon": "🔔", "url": _r("notifications")},
+        ]
     elif role == "parent":
         pay = _r("module_payments:parent_payment_home")
         # `group` keys drive the grouped sidebar sections in portal_base.

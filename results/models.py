@@ -691,6 +691,7 @@ class User(AbstractUser):
         ("super_admin", "Super Admin"),
         ("admin", "School Admin"),
         ("teacher", "Teacher"),
+        ("staff", "Staff"),
         ("student", "Student"),
         ("parent", "Parent"),
     ]
@@ -699,6 +700,11 @@ class User(AbstractUser):
     school = models.ForeignKey(School, on_delete=models.SET_NULL, null=True, blank=True)
     last_activity = models.DateTimeField(null=True, blank=True)
     image = models.ImageField(upload_to="profile_pics/", null=True, blank=True)
+
+    # First-login privacy: when True the middleware forces a password
+    # change before any other page is reachable. Set at account creation
+    # (teachers/staff) and whenever an admin resets the password.
+    must_change_password = models.BooleanField(default=False)
 
     groups = models.ManyToManyField(Group, related_name="results_user_set", blank=True)
     user_permissions = models.ManyToManyField(Permission, related_name="results_user_permissions_set", blank=True)
@@ -3846,6 +3852,32 @@ def create_staff_permission(sender, instance, created, **kwargs):
     if kwargs.get("raw"):
         return  # raw load (fixtures/loaddata): no side effects
     StaffPermission.objects.get_or_create(staff=instance)
+
+
+def apply_role_permissions(instance):
+    """Seed the StaffPermission row from the staff member's directory role.
+
+    An Accountant needs the finance dashboard to actually open, so the
+    money permissions are granted when the record is created or when the
+    role is changed to Accountant. Other roles keep the admin-managed
+    permission matrix untouched.
+    """
+    if instance.role != "Accountant":
+        return
+    perm, _ = StaffPermission.objects.get_or_create(staff=instance)
+    changed = False
+    for field in (
+        "can_manage_accountant",   # opens the Accountant dashboard itself
+        "can_manage_fees",         # fees tab
+        "can_add_fee_payment",     # record payments
+        "can_view_fee_records",    # payment history
+        "can_manage_accounting",   # accounting tab
+    ):
+        if not getattr(perm, field, False):
+            setattr(perm, field, True)
+            changed = True
+    if changed:
+        perm.save()
 
 
 # =========================================================================

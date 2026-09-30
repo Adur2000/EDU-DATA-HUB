@@ -2561,7 +2561,7 @@ const attendanceChart = new Chart(document.getElementById('attendanceChart'), {
                 </tr>
             </thead>
             <tbody>
-                {% for entry in perm_card %}
+                {% for entry in perm_page_entries %}
                 <tr>
                     <td class="ana-stickycell ana-who"><span class="ana-avatar" aria-hidden="true">{{ entry.name|slice:":2"|upper }}</span><span class="ana-name">{{ entry.name|default:"—" }}</span></td>
                     <td>{% if entry.kind == 't' %}👩‍🏫 Teacher{% else %}🧑‍💼 Staff{% endif %}</td>
@@ -2581,6 +2581,7 @@ const attendanceChart = new Chart(document.getElementById('attendanceChart'), {
         </table>
         </div>
     </div>
+        {% include "results/partials/pager.html" with page_obj=perm_page param="perm_page" request=request label="Staff Permissions" %}
         <div class="perm-card-foot">
             <span class="perm-card-hint">Tick to grant · untick to revoke — saves for everyone shown</span>
             <button type="submit" class="sap-btn teal">💾 Save Permissions</button>

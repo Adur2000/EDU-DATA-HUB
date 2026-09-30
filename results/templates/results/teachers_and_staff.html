@@ -133,7 +133,9 @@ tr:hover td{background:#f4f7fc;}
                                 <div class="ts-av-fb">{{ teacher.full_name|default:"?"|slice:":1"|upper }}</div>
                             {% endif %}
                         </td>
-                        <td><strong style="color:#1e3c72;">👤 {{ teacher.full_name }}</strong></td>
+                        <td><strong style="color:#1e3c72;">👤 {{ teacher.full_name }}</strong>
+                            {% if teacher.login_username %}<div style="font-size:8pt;color:#64748b;">🔑 {{ teacher.login_username }}</div>{% endif %}
+                        </td>
                         <td>{{ teacher.tsc_number|default:"—" }}</td>
                         <td>{{ teacher.payroll_number|default:"—" }}</td>
                         <td>📧 {{ teacher.email|default:"—" }}</td>
@@ -169,6 +171,7 @@ tr:hover td{background:#f4f7fc;}
                         <th>Photo</th>
                         <th>Name</th>
                         <th>Role</th>
+                        <th>Login</th>
                         <th>TSC No.</th>
                         <th>Payroll No.</th>
                         <th>Email</th>
@@ -199,10 +202,14 @@ tr:hover td{background:#f4f7fc;}
                                     data-national="{{ s.national_id|default:'—' }}"
                                     data-tsc="{{ s.teacher.tsc_number|default:'—' }}"
                                     data-payroll="{{ s.payroll_number|default:'—' }}"
+                                    data-login="{% if s.user %}{{ s.user.username }}{% endif %}"
                                     onclick="openManage(this)">👤 {{ s.name }}</button>
                         </td>
                         <td><span class="badge b-role">{{ s.get_role_display }}</span></td>
                         <td>{{ s.teacher.tsc_number|default:"—" }}</td>
+                        <td>
+                            {% if s.user %}🔑 {{ s.user.username }}{% else %}<span class="no-doc">No login</span>{% endif %}
+                        </td>
                         <td>{{ s.payroll_number|default:"—" }}</td>
                         <td>{{ s.email|default:"—" }}</td>
                         <td>{{ s.phone|default:"—" }}</td>
@@ -220,7 +227,7 @@ tr:hover td{background:#f4f7fc;}
                         <td>{{ s.created_at|date:"d M Y" }}</td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="11" class="empty">No staff members yet — click <strong>＋ Add Staff</strong> to register the first staff member.</td></tr>
+                    <tr><td colspan="12" class="empty">No staff members yet — click <strong>＋ Add Staff</strong> to register the first staff member.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -257,6 +264,20 @@ tr:hover td{background:#f4f7fc;}
                 <div class="form-row">
                     <label>Phone Number</label>
                     <input type="text" name="phone" placeholder="+254 7XX XXX XXX">
+                </div>
+            </div>
+            <div class="form-grid">
+                <div class="form-row">
+                    <label>Login Username</label>
+                    <input type="text" name="username" placeholder="e.g. jane.w"
+                           autocomplete="off">
+                    <div class="file-hint">The staff member will log in with this username and the password below.</div>
+                </div>
+                <div class="form-row">
+                    <label>Login Password</label>
+                    <input type="password" name="password" placeholder="Min. 6 characters"
+                           autocomplete="new-password">
+                    <div class="file-hint">Optional — they'll be asked to change it on first login.</div>
                 </div>
             </div>
             <div class="form-grid">
@@ -305,6 +326,7 @@ tr:hover td{background:#f4f7fc;}
         <div class="summary-line"><span>National ID</span><span id="mNational">—</span></div>
         <div class="summary-line"><span>TSC No.</span><span id="mTsc">—</span></div>
         <div class="summary-line"><span>Payroll No.</span><span id="mPayroll">—</span></div>
+        <div class="summary-line"><span>Login Username</span><span id="mLogin">—</span></div>
         <div class="manage-btns">
             <button type="button" class="btn btn-primary" onclick="openEdit()">✏️ Edit</button>
             <button type="button" class="btn btn-danger" onclick="openDelete()">🗑️ Delete</button>
@@ -339,6 +361,19 @@ tr:hover td{background:#f4f7fc;}
                 <div class="form-row">
                     <label>Phone Number</label>
                     <input type="text" name="phone" id="ePhone" placeholder="+254 7XX XXX XXX">
+                </div>
+            </div>
+            <div class="form-grid">
+                <div class="form-row">
+                    <label>Login Username</label>
+                    <input type="text" name="username" id="eUsername" autocomplete="off">
+                    <div class="file-hint">Leave blank to keep the current username.</div>
+                </div>
+                <div class="form-row">
+                    <label>New Password</label>
+                    <input type="password" name="password" placeholder="Leave blank to keep current"
+                           autocomplete="new-password">
+                    <div class="file-hint">If set, they must change it at next login.</div>
                 </div>
             </div>
             <div class="form-grid">
@@ -418,6 +453,8 @@ function openManage(btn){
     document.getElementById('mNational').textContent = btn.dataset.national;
     document.getElementById('mTsc').textContent = btn.dataset.tsc;
     document.getElementById('mPayroll').textContent = btn.dataset.payroll;
+    document.getElementById('mLogin').textContent = btn.dataset.login || 'No login yet';
+    document.getElementById('eUsername').value = btn.dataset.login || '';
     document.getElementById('dName').textContent = btn.dataset.name;
 
     openModal('manageModal');

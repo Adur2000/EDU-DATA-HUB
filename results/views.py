@@ -1054,6 +1054,16 @@ def login_view(request):
             if hasattr(user, "role") and user.role == "teacher":
                 return redirect("teacher_dashboard")
 
+            if hasattr(user, "role") and user.role == "staff":
+                # Role-based landing: an Accountant goes straight to the
+                # Accountant (finance) dashboard.
+                try:
+                    if user.staff_record.role == "Accountant":
+                        return redirect("accountant_dashboard")
+                except Exception:
+                    pass
+                return redirect("staff_dashboard")
+
             # =========================
             # STUDENT / PARENT PORTALS
             # =========================
@@ -1821,6 +1831,16 @@ def login_view(request):
             if hasattr(user, "role") and user.role == "teacher":
                 return redirect("teacher_dashboard")
 
+            if hasattr(user, "role") and user.role == "staff":
+                # Role-based landing: an Accountant goes straight to the
+                # Accountant (finance) dashboard.
+                try:
+                    if user.staff_record.role == "Accountant":
+                        return redirect("accountant_dashboard")
+                except Exception:
+                    pass
+                return redirect("staff_dashboard")
+
             # =========================
             # STUDENT / PARENT PORTALS
             # =========================
@@ -1921,10 +1941,15 @@ def add_teacher(request, school_id=None):
                         "A teacher with this email already exists in the system.")
                     raise ValueError("dup-email")
 
-                # ---- unique username from the email ----
+                # ---- login username: explicit field or derived from email ----
                 UserM = get_user_model()
                 raw_password = form.cleaned_data.get("password") or get_random_string(10)
-                base_u = (teacher.email or teacher.full_name or "teacher").split("@")[0].split()[0][:140] or "teacher"
+                base_u = (
+                    form.cleaned_data.get("username").strip()
+                    or (teacher.email or teacher.full_name or "teacher").split("@")[0].split()[0][:140]
+                    or "teacher"
+                )
+                base_u = base_u.replace(" ", "_")[:140] or "teacher"
                 username, i = base_u, 2
                 while UserM.objects.filter(username__iexact=username).exclude(
                         email=(teacher.email or "")).exists():
@@ -1940,6 +1965,7 @@ def add_teacher(request, school_id=None):
                         school=school,
                         first_name=(teacher.full_name or "").split()[0][:150] if teacher.full_name else "",
                         last_name=" ".join((teacher.full_name or "").split()[1:])[:150],
+                        must_change_password=True,
                     )
                 except Exception:
                     user = None  # email collision or similar — teacher record still saves
@@ -3801,6 +3827,15 @@ def dashboard(request):
         perm_card = [dict(e, granted={
             field: getattr(e["perm"], field, False)
             for _p, field in _PERM_FIELDS}) for e in perm_card]
+        # The card renders the PAGINATED table (perm_page) so every
+        # teacher/staff is reachable, not just the top-8 slice; enrich the
+        # visible page the same way for the granted-map lookups.
+        perm_page_entries = [
+            dict(e, granted={
+                field: getattr(e["perm"], field, False)
+                for _p, field in _PERM_FIELDS})
+            for e in perm_page.object_list
+        ]
         # Header labels: (post key, short label, field name, human title).
         # The post key lets the dashboard card render REAL checkboxes that
         # submit to bulk_update_staff_permissions with the same
@@ -4050,6 +4085,7 @@ def dashboard(request):
             "students_card": students_card,
             "perm_card": perm_card,
             "perm_card_fields": perm_card_fields,
+            "perm_page_entries": perm_page_entries,
             "activity_card": activity_card,
 
             "teacher_records": teacher_records,
@@ -12491,7 +12527,8 @@ def api_reset_user_password(request, user_id):
         )
 
     target.set_password(new_password)
-    target.save()
+    target.must_change_password = True
+    target.save(update_fields=["password", "must_change_password"])
 
     x_forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
     ip = x_forwarded.split(",")[0] if x_forwarded else request.META.get("REMOTE_ADDR")
@@ -13507,7 +13544,9 @@ def teachers_and_staff(request):
 
     school = get_school(request.user)
 
-    # Handle the Add-Staff modal POST exactly as staff_management does.
+    # Handle the Add-Staff modal POST exactly as staff_management does,
+    # plus optional login credentials (username + password) for the new
+    # staff member's portal account.
     if request.method == "POST" and school:
         name = request.POST.get("name", "").strip()
         role = request.POST.get("role", "").strip()
@@ -13515,13 +13554,20 @@ def teachers_and_staff(request):
         phone = request.POST.get("phone", "").strip()
         national_id = request.POST.get("national_id", "").strip()
         payroll_number = request.POST.get("payroll_number", "").strip()
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password", "")
 
         if not name:
             messages.error(request, "Staff name is required.")
         elif role not in dict(StaffRecord.ROLE_CHOICES):
             messages.error(request, "Please select a valid role.")
+        elif password and len(password) < 6:
+            messages.error(request, "Password must be at least 6 characters.")
+        elif username and User.objects.filter(username__iexact=username).exists():
+            messages.error(
+                request, f"Username '{username}' is already taken.")
         else:
-            StaffRecord.objects.create(
+            rec = StaffRecord.objects.create(
                 school=school,
                 name=name,
                 role=role,
@@ -13533,7 +13579,31 @@ def teachers_and_staff(request):
                 national_id_file=request.FILES.get("national_id_file"),
                 photo=request.FILES.get("photo"),
             )
-            messages.success(request, f"Staff member '{name}' added successfully.")
+            from .models import apply_role_permissions
+            apply_role_permissions(rec)
+            if username and password:
+                first = name.split()[0][:150] if name.split() else ""
+                last = " ".join(name.split()[1:])[:150]
+                login_user = User.objects.create_user(
+                    username=username,
+                    email=email or "",
+                    password=password,
+                    role="staff",
+                    school=school,
+                    first_name=first,
+                    last_name=last,
+                    must_change_password=True,
+                )
+                rec.user = login_user
+                rec.save(update_fields=["user"])
+                messages.success(
+                    request,
+                    f"Staff member '{name}' added. Login — username: {username}, "
+                    "password as entered (they will be asked to change it on "
+                    "first login).")
+            else:
+                messages.success(
+                    request, f"Staff member '{name}' added successfully.")
         return redirect("teachers_and_staff")
 
     tab = request.GET.get("tab", "staff")
@@ -13567,6 +13637,10 @@ def teachers_and_staff(request):
         for t in teachers:
             sr = getattr(t, "staff_record", None)
             t.payroll_number = sr.payroll_number if sr else None
+            t.login_username = (
+                t.user.username if t.user_id else
+                (sr.user.username if sr and sr.user_id else None)
+            )
 
     total_staff = (
         StaffRecord.objects.filter(school=school).count() if school else 0
@@ -13620,13 +13694,19 @@ def staff_management(request):
         phone = request.POST.get("phone", "").strip()
         national_id = request.POST.get("national_id", "").strip()
         payroll_number = request.POST.get("payroll_number", "").strip()
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password", "")
 
         if not name:
             messages.error(request, "Staff name is required.")
         elif role not in dict(StaffRecord.ROLE_CHOICES):
             messages.error(request, "Please select a valid role.")
+        elif password and len(password) < 6:
+            messages.error(request, "Password must be at least 6 characters.")
+        elif username and User.objects.filter(username__iexact=username).exists():
+            messages.error(request, f"Username '{username}' is already taken.")
         else:
-            StaffRecord.objects.create(
+            rec = StaffRecord.objects.create(
                 school=school,
                 name=name,
                 role=role,
@@ -13638,7 +13718,31 @@ def staff_management(request):
                 national_id_file=request.FILES.get("national_id_file"),
                 photo=request.FILES.get("photo"),
             )
-            messages.success(request, f"Staff member '{name}' added successfully.")
+            from .models import apply_role_permissions
+            apply_role_permissions(rec)
+            if username and password:
+                first = name.split()[0][:150] if name.split() else ""
+                last = " ".join(name.split()[1:])[:150]
+                login_user = User.objects.create_user(
+                    username=username,
+                    email=email or "",
+                    password=password,
+                    role="staff",
+                    school=school,
+                    first_name=first,
+                    last_name=last,
+                    must_change_password=True,
+                )
+                rec.user = login_user
+                rec.save(update_fields=["user"])
+                messages.success(
+                    request,
+                    f"Staff member '{name}' added. Login — username: {username}, "
+                    "password as entered (they will be asked to change it on "
+                    "first login).")
+            else:
+                messages.success(
+                    request, f"Staff member '{name}' added successfully.")
 
         return redirect("staff_management")
 
@@ -13682,7 +13786,57 @@ def edit_staff(request, pk):
     if request.FILES.get("photo"):
         staff.photo = request.FILES["photo"]
 
+    # ----- login credentials (username / password) -----
+    new_username = (request.POST.get("username") or "").strip()
+    new_password = request.POST.get("password") or ""
+
+    login_user = staff.user or (
+        staff.teacher.user
+        if staff.teacher_id and staff.teacher.user_id else None
+    )
+
+    if new_password and len(new_password) < 6:
+        messages.error(request, "Password must be at least 6 characters.")
+        return redirect("teachers_and_staff")
+
+    current_username = login_user.username if login_user else ""
+    if new_username and new_username.lower() != current_username.lower():
+        if User.objects.filter(username__iexact=new_username).exclude(
+                pk=login_user.pk if login_user else None).exists():
+            messages.error(request, f"Username '{new_username}' is already taken.")
+            return redirect("teachers_and_staff")
+
+    if new_username or new_password:
+        if login_user is None:
+            if not (new_username and new_password):
+                messages.error(
+                    request,
+                    "To create a login, provide both username and password.")
+                return redirect("teachers_and_staff")
+            first = staff.name.split()[0][:150] if staff.name.split() else ""
+            last = " ".join(staff.name.split()[1:])[:150]
+            login_user = User.objects.create_user(
+                username=new_username,
+                email=staff.email or "",
+                password=new_password,
+                role="staff",
+                school=staff.school,
+                first_name=first,
+                last_name=last,
+                must_change_password=True,
+            )
+            staff.user = login_user
+        else:
+            if new_username:
+                login_user.username = new_username
+            if new_password:
+                login_user.set_password(new_password)
+                login_user.must_change_password = True
+            login_user.save()
+
     staff.save()
+    from .models import apply_role_permissions
+    apply_role_permissions(staff)
     messages.success(request, f"Staff member '{staff.name}' updated successfully.")
     return redirect("staff_management")
 

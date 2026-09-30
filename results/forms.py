@@ -237,10 +237,17 @@ class TeacherForm(forms.ModelForm):
         widget=forms.PasswordInput, required=False,
         help_text="Login password for the teacher's portal account (optional).",
     )
+    username = forms.CharField(
+        max_length=150, required=False,
+        help_text=(
+            "Login username for the teacher. Leave blank to auto-generate "
+            "from the email address."
+        ),
+    )
 
     class Meta:
         model = Teacher
-        fields = ["full_name", "photo", "email", "tsc_number", "password", "school", "subjects"]
+        fields = ["full_name", "photo", "email", "tsc_number", "password", "username", "school", "subjects"]
         widgets = {
             "school": forms.Select(attrs={"class": "form-control"}),
             "subjects": forms.SelectMultiple(attrs={"class": "form-control"}),

@@ -13,6 +13,7 @@ from .decorators import control_tower_required
 from .finance_hub import finance as finance_hub
 from . import portal_views
 from . import password_reset_views
+from . import password_policy
 from . import portal_modules
 from . import audit_views
 from . import views_people
@@ -28,6 +29,8 @@ urlpatterns = [
 
     # AUTH
     path("login/", views.login_view, name="login"),
+    path("change-password/", password_policy.change_password_first_login, name="change_password_first_login"),
+    path("staff/dashboard/", portal_views.staff_dashboard, name="staff_dashboard"),
     path("logout/", views.logout_view, name="logout"),
     path("dashboard/", views.dashboard, name="dashboard"),
     path("register/", views.register_view, name="register"),
