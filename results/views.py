@@ -131,6 +131,9 @@ _PERM_FIELDS = [
     ("exams", "can_manage_exams"),
     ("analytics", "can_view_analytics"),
     ("attendance", "can_mark_attendance"),
+    ("communication", "can_access_communication"),
+    ("sports", "can_access_sports"),
+    ("discipline", "can_access_discipline"),
     ("fee_records", "can_view_fee_records"),
     ("exam_results", "can_view_exam_results"),
     ("teacher_records", "can_view_teacher_records"),
@@ -161,13 +164,24 @@ _PERM_FIELDS = [
     ("accountant", "can_manage_accountant"),
     ("transport", "can_access_transport"),
     ("health", "can_access_health"),
-    ("communication", "can_access_communication"),
     ("erp", "can_access_erp"),
-    ("sports", "can_access_sports"),
     ("approvals", "can_manage_approvals"),
     ("accommodation", "can_access_accommodation"),
-    ("discipline", "can_access_discipline"),
 ]
+
+# Friendly header labels for permission keys (sidebar-matching wording).
+# Keys not listed here fall back to the auto-generated title.
+_PERM_LABELS = {
+    "communication": "Messages",
+    "sports": "Sports & Clubs",
+    "discipline": "Discipline",
+}
+
+
+def _perm_label(key):
+    """Human header label for a permission key (sidebar-matching)."""
+    return _PERM_LABELS.get(
+        key, key.replace("can_", "").replace("_", " ").title())
 # NOTE: curriculum flags are intentionally NOT in _PERM_FIELDS - they are
 # admin-only grants handled explicitly in bulk_update_teacher_permissions.
 
@@ -489,7 +503,7 @@ def admin_staff_permissions_page(request):
     return render(request, "results/school_admin/staff_permissions.html", {
         "page_obj": page_obj,
         "entries": page_obj.object_list,
-        "perm_fields": _PERM_FIELDS,
+        "perm_fields": [(k, f, _perm_label(k)) for k, f in _PERM_FIELDS],
         "q": q,
         "kind_filter": kind_f,
         "total_entries": len(perm_entries),
@@ -3841,8 +3855,7 @@ def dashboard(request):
         # submit to bulk_update_staff_permissions with the same
         # "<key>_<kind>_<id>" naming as the full permissions page.
         perm_card_fields = [
-            (k, k.replace("can_", "").replace("_", " ").title(), f,
-             k.replace("can_", "").replace("_", " ").title())
+            (k, _perm_label(k), f, _perm_label(k))
             for k, f in _PERM_FIELDS]
 
         activity_card = list(audit_logs_all[:8])

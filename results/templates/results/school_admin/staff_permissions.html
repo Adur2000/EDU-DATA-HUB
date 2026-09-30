@@ -36,8 +36,8 @@
                     <tr>
                         <th class="ana-stickycell">Name</th>
                         <th>Type</th>
-                        {% for key, field in perm_fields %}
-                        <th title="{{ key|title }}">{{ key|title }}</th>
+                        {% for key, field, label in perm_fields %}
+                        <th title="{{ field }}">{{ label }}</th>
                         {% endfor %}
                         {% if request.user.is_superuser or request.user.role == 'admin' %}
                         <th title="Curriculum access (admin-only grant)">Curriculum</th>
@@ -53,7 +53,7 @@
                             <span class="ana-name">{{ entry.name|default:"—" }}</span>
                         </td>
                         <td>{% if entry.kind == 't' %}👩‍🏫 Teacher{% else %}🧑‍💼 Staff{% endif %}</td>
-                        {% for key, field in perm_fields %}
+                        {% for key, field, label in perm_fields %}
                         <td>
                             <input class="ana-dotinput" type="checkbox"
                                    name="{{ key }}_{{ entry.kind }}_{{ entry.id }}"

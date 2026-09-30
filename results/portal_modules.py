@@ -226,7 +226,32 @@ def _upsert_batch(school, teacher_user, klass, exam, subject, status="draft"):
     return batch
 
 
-@login_required
+def _same_name_class_hint(school, klass, allowed_ids=None):
+    """Same-name classes in this school that actually have students.
+
+    Schools often keep one class per stream with the same display name
+    ("Grade 9" in East and in north). A teacher assigned the empty twin
+    sees "No students" and assumes the whole grade is empty; this finds
+    the sibling classes where the learners actually are.
+
+    allowed_ids: class ids the current user may load (None = all, admin).
+    """
+    if klass is None:
+        return []
+    hints = []
+    for c in (SchoolClass.objects.filter(school=school, name=klass.name)
+              .exclude(pk=klass.pk).select_related("stream")):
+        n = Student.objects.filter(school=school, student_class=c).count()
+        if n:
+            label = f"{c.name} · {c.stream.name}" if c.stream else c.name
+            hints.append({
+                "cls": c, "label": label, "count": n,
+                "stream_id": c.stream_id or "",
+                "allowed": True if allowed_ids is None else c.pk in allowed_ids,
+            })
+    return hints
+
+
 def teacher_marks_entry(request):
     user = request.user
     golive = _require_teacher(user)
@@ -323,6 +348,8 @@ def teacher_marks_entry(request):
                 "klass": klass, "exam": exam, "subject": subject,
                 "students": students, "existing": existing,
                 "locked": False,
+                "sibling_classes": _same_name_class_hint(
+                    school, klass, allowed_ids=class_ids),
             })
 
     return render(request, "results/portal/teacher_marks_entry.html", ctx)
@@ -795,6 +822,7 @@ def admin_marks_entry(request):
                 "klass": klass, "exam": exam, "subject": subject,
                 "students": students, "existing": existing,
                 "is_admin": True,
+                "sibling_classes": _same_name_class_hint(school, klass),
             })
     return render(request, "results/portal/admin_marks_entry.html", ctx)
 
