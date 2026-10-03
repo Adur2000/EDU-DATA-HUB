@@ -7,6 +7,8 @@ app_name = "module_payments"
 urlpatterns = [
     # Parent portal
     path("parent/", views.parent_payment_home, name="parent_payment_home"),
+    path("parent/status/<str:reference>/", views.parent_payment_status, name="parent_payment_status"),
+    path("parent/receipt/<str:reference>/", views.parent_receipt_pdf, name="parent_receipt_pdf"),
     path("initiate/", views.initiate_payment, name="initiate_payment"),
 
     # Accountant real-time feed

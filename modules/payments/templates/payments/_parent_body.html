@@ -106,7 +106,7 @@
       {% if enabled %}
         <h3>📱 M-Pesa Express</h3>
         <div class="hint">Enter the amount and your Safaricom number — you'll get an STK push prompt on your phone. Enter your PIN to confirm.</div>
-        <form id="pay-form" method="post" action="{% url 'module_payments:initiate_payment' %}">
+        <form id="pay-form" method="post" action="{% url 'module_payments:initiate_payment' %}" data-status-url="{% url 'module_payments:parent_payment_status' 'REF' %}">
           {% csrf_token %}
           <div class="payx-field">
             <label>Amount (KES)</label>
@@ -174,7 +174,12 @@
             <td><b>{{ tx.reference }}</b></td>
             <td>KES {{ tx.amount|floatformat:0|intcomma }}</td>
             <td><span class="payx-badge {% if tx.status == 'success' %}ok{% elif tx.status == 'processing' %}wait{% else %}bad{% endif %}">{{ tx.get_status_display }}</span></td>
-            <td>{{ tx.mpesa_receipt_number|default:"—" }}</td>
+            <td>
+              {% if tx.status == 'success' %}
+                <a href="{% url 'module_payments:parent_receipt_pdf' tx.reference %}" title="Download PDF receipt" style="color:#0284c7;font-weight:700;text-decoration:none;white-space:nowrap;">🧾 PDF</a>
+                {% if tx.mpesa_receipt_number %}<div style="font-size:.66rem;color:#94a3b8;">{{ tx.mpesa_receipt_number }}</div>{% endif %}
+              {% else %}—{% endif %}
+            </td>
             <td class="when">{{ tx.initiated_at|date:"d M Y, g:i A" }}</td>
           </tr>
           {% endfor %}
@@ -237,6 +242,39 @@
     });
     var form = document.getElementById("pay-form");
     if (form) {
+      var statusBase = form.getAttribute("data-status-url") || "";
+      function payShowWaiting(ref) {
+        result.innerHTML = '<div class="pay-notice">📲 Check your phone for the ' +
+          'M-Pesa prompt and enter your PIN. Reference: <strong>' + ref + '</strong>' +
+          '<div style="margin-top:6px;">⏳ Waiting for confirmation…</div></div>';
+      }
+      function payShowSuccess(s) {
+        result.innerHTML = '<div class="pay-notice">' +
+          '✅ <strong>Payment received — thank you!</strong><br>' +
+          '<span style="font-size:.85em;">KES ' + (s.amount || '') +
+          (s.receipt_number ? ' · M-Pesa receipt ' + s.receipt_number : '') + '</span>' +
+          '<div style="margin-top:10px;"><a class="payx-btn" ' +
+          'style="display:inline-block;width:auto;padding:10px 20px;font-size:13.5px;text-decoration:none;" ' +
+          'href="' + s.receipt_url + '">🧾 Download Receipt</a></div></div>';
+      }
+      function payShowFailed() {
+        result.innerHTML = '<div class="pay-notice pay-notice--warn">' +
+          '❌ The payment did not go through. If the prompt was cancelled, ' +
+          'no money was deducted — you can try again.</div>';
+      }
+      function payPollStatus(ref, attempt) {
+        if (!statusBase || attempt > 30) return; // give up silently after ~90s
+        fetch(statusBase.replace('REF', encodeURIComponent(ref)), { credentials: 'same-origin' })
+          .then(function (r) { return r.json(); })
+          .then(function (s) {
+            if (s.ok && s.status === 'success') payShowSuccess(s);
+            else if (s.ok && s.status === 'failed') payShowFailed();
+            else if (s.ok) setTimeout(function () { payPollStatus(ref, attempt + 1); }, 3000);
+          })
+          .catch(function () {
+            setTimeout(function () { payPollStatus(ref, attempt + 1); }, 4000);
+          });
+      }
       form.addEventListener("submit", function (e) {
         e.preventDefault();
         var result = document.getElementById("pay-result");
@@ -248,9 +286,8 @@
           .then(function (data) {
             if (btn) { btn.disabled = false; btn.textContent = "💬 Send STK Push"; }
             if (data.ok) {
-              result.innerHTML = '<div class="pay-notice">✅ Check your phone for the ' +
-                'M-Pesa prompt and enter your PIN. Reference: <strong>' +
-                data.transaction_id + '</strong></div>';
+              payShowWaiting(data.transaction_id);
+              payPollStatus(data.transaction_id, 0);
             } else if (data.coming_soon) {
               if (overlay) overlay.classList.add("pay-modal--open");
             } else {

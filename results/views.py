@@ -12040,6 +12040,18 @@ def download_receipt_pdf(request, fee_id):
 
     fee = get_object_or_404(Fee, id=fee_id)
 
+    # Parents may only download receipts for their own children's payments
+    # (office/accountant flows are unchanged). Portal parents have their own
+    # payment endpoints; this guard closes the generic receipt URL for them.
+    if getattr(request.user, "role", "") == "parent":
+        from modules.payments.services import parent_owns_student
+
+        if not (
+            fee.received_by_id == request.user.id
+            or parent_owns_student(request.user, fee.student)
+        ):
+            return HttpResponse("Forbidden", status=403)
+
     def _link_callback(uri, rel):
         from django.conf import settings
         import os
