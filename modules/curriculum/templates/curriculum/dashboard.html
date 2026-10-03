@@ -23,7 +23,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="topbar"><div class="brand">EduData Hub</div><div class="actions"><a class="back" href="{% url analytics_url %}">Analytics</a><a class="back" href="{% url 'module_curriculum:weekly_planner' %}">Weekly Planner</a><a class="back" href="{% url 'module_curriculum:search' %}">Search</a><a class="back" href="{% url 'dashboard' %}">← Dashboard</a></div></div>
+  <div class="topbar"><div class="brand">EduData Hub</div><div class="actions"><a class="back" href="{% url analytics_url %}">Analytics</a>{% if can_manage %}<a class="back" href="{% url 'module_curriculum:manual_calendar' %}">Terms Dates</a>{% endif %}<a class="back" href="{% url 'module_curriculum:weekly_planner' %}">Weekly Planner</a><a class="back" href="{% url 'module_curriculum:search' %}">Search</a><a class="back" href="{% url 'dashboard' %}">← Dashboard</a></div></div>
   <div class="hero"><div class="eyebrow">Curriculum Intelligence</div><h1>Plan from official curriculum evidence.</h1><p>Turn uploaded curriculum documents and academic calendars into grounded schemes of work and classroom-ready lesson plans.</p></div>
 </header>
 <main class="wrap">

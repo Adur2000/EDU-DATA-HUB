@@ -29,8 +29,21 @@ urlpatterns = [
     path("resources/<int:pk>/action/", views.resource_action, name="resource_action"),
     path("versions/<int:pk>/action/", views.version_action, name="version_action"),
     path("calendars/<int:pk>/action/", views.calendar_action, name="calendar_action"),
+    path("calendars/manual/", views.manual_calendar, name="manual_calendar"),
+    path(
+        "calendars/manual/<int:draft_pk>/pdf/", views.manual_calendar_pdf,
+        name="manual_calendar_pdf",
+    ),
+    path(
+        "calendars/manual/<int:draft_pk>/docx/", views.manual_calendar_docx,
+        name="manual_calendar_docx",
+    ),
     path("adopt/", views.adopt_content, name="adopt_content"),
     path("planner/", views.weekly_planner, name="weekly_planner"),
     path("search/", views.curriculum_search, name="search"),
     path("entries/<int:entry_pk>/regenerate/", views.regenerate_entry, name="regenerate_entry"),
+    path(
+        "entries/<int:entry_pk>/reflection/", views.update_entry_reflection,
+        name="update_entry_reflection",
+    ),
 ]

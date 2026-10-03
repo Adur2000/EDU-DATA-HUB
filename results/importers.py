@@ -479,7 +479,11 @@ def _import_exams(school, user, rows, header_map):
         term = None
         term_name = _get(row, header_map, "term")
         if term_name:
-            term, _ = Term.objects.get_or_create(school=school, name=term_name)
+            # Adopt the platform-wide Term 1/2/3 instead of cloning one per
+            # school (per-school clones duplicated the curriculum dropdowns).
+            term = Term.objects.filter(school__isnull=True, name=term_name).first()
+            if term is None:
+                term, _ = Term.objects.get_or_create(school=school, name=term_name)
         Exam.objects.get_or_create(
             school=school, name=name, year=year, term=term,
             defaults={"max_score": int(to_float(_get(row, header_map, "max score")) or 100)})

@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.db.models import Count, Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.db import transaction
 from django.views.decorators.http import require_POST
@@ -16,16 +17,19 @@ from .forms import (
     SchemeForm,
 )
 from .models import (
-    AcademicCalendar, AcademicWeek, CalendarAdoption, Curriculum,
+    AcademicCalendar, AcademicWeek, CalendarAdoption, CalendarDraft,
+    CalendarDraftRow, Curriculum,
     CurriculumAdoption, CurriculumDocument, CurriculumSection,
     CurriculumVersion, LessonPlan, Resource, ResourceChunk, SchemeEntry,
     SchemeOfWork, TeachingRecord,
 )
 from .permissions import CONTROL_ROLES, curriculum_required
 from .services import (
+    build_draft_calendar, calendar_docx, detect_draft_kind,
+    format_date_long,
     generate_calendar_weeks, generate_scheme_entries, parse_calendar_document,
     parse_curriculum_document, parse_resource_document, populate_lesson_plan,
-    regenerate_scheme_entry, render_pdf, scheme_docx,
+    regenerate_scheme_entry, render_pdf, scheme_docx, scheme_rows,
 )
 from . import analytics
 
@@ -215,7 +219,27 @@ def create_lesson(request):
 @curriculum_gate
 def scheme_detail(request, pk):
     scheme = get_object_or_404(_scoped(SchemeOfWork.objects.all(), request), pk=pk)
-    return render(request, "curriculum/scheme_detail.html", {"scheme": scheme})
+    return render(
+        request,
+        "curriculum/scheme_detail.html",
+        {"scheme": scheme, "rows": scheme_rows(scheme)},
+    )
+
+
+@curriculum_gate
+@require_POST
+def update_entry_reflection(request, entry_pk):
+    """Save the teacher's post-lesson reflection for one scheme row."""
+    # SchemeEntry has no school column; scope through the parent scheme.
+    entry = get_object_or_404(
+        SchemeEntry.objects.select_related("scheme", "scheme__school"),
+        pk=entry_pk,
+        scheme__in=_scoped(SchemeOfWork.objects.all(), request),
+    )
+    entry.reflection = request.POST.get("reflection", "").strip()[:4000]
+    entry.save(update_fields=["reflection"])
+    messages.success(request, "Reflection saved.")
+    return redirect("module_curriculum:scheme_detail", pk=entry.scheme_id)
 
 
 @curriculum_gate
@@ -256,7 +280,7 @@ def export_scheme_pdf(request, pk):
     return FileResponse(
         render_pdf(
             "curriculum/scheme_pdf.html",
-            {"scheme": scheme, "tsc_number": tsc_number},
+            {"scheme": scheme, "tsc_number": tsc_number, "rows": scheme_rows(scheme)},
         ),
         as_attachment=True, filename=f"scheme-{scheme.pk}.pdf",
     )
@@ -794,3 +818,231 @@ def regenerate_entry(request, entry_pk):
     except ValueError as exc:
         messages.error(request, str(exc))
     return redirect("module_curriculum:scheme_detail", pk=entry.scheme_id)
+
+
+# =========================================================
+# MANUAL "TERMS DATE" CALENDAR (table entry from Control Tower)
+# =========================================================
+
+def _draft_scope(request):
+    """Control Tower sees every terms-date table; school users only theirs."""
+    drafts = CalendarDraft.objects.all()
+    if request.curriculum_permissions["control"]:
+        return drafts
+    return drafts.filter(school=request.user.school)
+
+
+def _draft_url(draft):
+    return f"{reverse('module_curriculum:manual_calendar')}?draft={draft.pk}"
+
+
+def _save_draft_rows(draft, request):
+    """Persist the posted TERMS DATE table (labels, kinds, dates, order).
+
+    Rows are validated first so a bad date never half-saves the table.
+    """
+    from datetime import date
+
+    labels = request.POST.getlist("label")
+    kinds = request.POST.getlist("kind")
+    openings = request.POST.getlist("opening")
+    closings = request.POST.getlist("closing")
+    row_ids = request.POST.getlist("row_id")
+    raw_delete = request.POST.get("delete_row")
+    delete_index = int(raw_delete) if raw_delete and raw_delete.isdigit() else None
+
+    def parse_date(raw):
+        raw = (raw or "").strip()
+        return date.fromisoformat(raw) if raw else None
+
+    existing = {}
+    for row in draft.rows.all():
+        existing[row.pk] = row
+
+    plan = []
+    for index in range(len(labels)):
+        label = (labels[index] if index < len(labels) else "").strip()
+        if not label:
+            continue
+        kind = kinds[index] if index < len(kinds) else ""
+        if kind not in dict(CalendarDraftRow.KIND_CHOICES):
+            kind = detect_draft_kind(label)
+        if kind is None:
+            raise ValueError(
+                f"'{label}' is not a recognised row type — pick Term, Half "
+                "term, Holiday or Exams."
+            )
+        opening = parse_date(openings[index] if index < len(openings) else "")
+        closing = parse_date(closings[index] if index < len(closings) else "")
+        if opening and closing and closing < opening:
+            raise ValueError(
+                f"{label}: the closing date cannot be before the opening date."
+            )
+        row_id = (row_ids[index].strip() if index < len(row_ids) else "")
+        plan.append((index, row_id, label, kind, opening, closing))
+
+    with transaction.atomic():
+        if delete_index is not None:
+            for index, row_id, *_ in plan:
+                if index == delete_index and row_id and int(row_id) in existing:
+                    existing[int(row_id)].delete()
+            plan = [item for item in plan if item[0] != delete_index]
+        order = 0
+        for _index, row_id, label, kind, opening, closing in plan:
+            row = existing.get(int(row_id)) if row_id.isdigit() else None
+            if row is None:
+                row = CalendarDraftRow(draft=draft, label=label)
+            row.label = label
+            row.kind = kind
+            row.opening = opening
+            row.closing = closing
+            row.order = order
+            order += 1
+            row.save()
+
+    year_raw = request.POST.get("year", "").strip()
+    if year_raw.isdigit():
+        draft.year = int(year_raw)
+    if "title" in request.POST:
+        draft.title = request.POST.get("title", "").strip()[:120]
+    draft.save()
+
+
+@curriculum_manage
+def manual_calendar(request):
+    """The TERMS DATE table: enter dates manually instead of uploading a
+    calendar PDF, build academic weeks, amend, and export Word/PDF."""
+    drafts = _draft_scope(request)
+    if request.method == "POST":
+        action = request.POST.get("action", "save")
+        draft_pk = request.POST.get("draft")
+
+        if action == "create":
+            try:
+                year = int(request.POST.get("year") or timezone.localdate().year)
+            except ValueError:
+                year = timezone.localdate().year
+            school = (
+                None if request.curriculum_permissions["control"]
+                else request.user.school
+            )
+            draft = CalendarDraft.objects.create(
+                school=school, year=year, created_by=request.user
+            )
+            seed = (
+                ("Term I", "term"), ("Half term", "half_term"),
+                ("April Holiday", "holiday"), ("Term II", "term"),
+                ("Half term", "half_term"), ("August Holiday", "holiday"),
+                ("Term III", "term"), ("KPLEA", "exam"), ("KILEA", "exam"),
+                ("KJSEA & KPLEA", "exam"), ("KCSE", "exam"),
+                ("December Holiday", "holiday"),
+            )
+            for order, (label, kind) in enumerate(seed):
+                CalendarDraftRow.objects.create(
+                    draft=draft, order=order, label=label, kind=kind
+                )
+            messages.success(
+                request,
+                f"{draft.display_title} created — enter the dates, then "
+                "Save & build.",
+            )
+            return redirect(_draft_url(draft))
+
+        draft = get_object_or_404(drafts, pk=draft_pk) if draft_pk else None
+        if draft is None:
+            messages.error(request, "Open or create a terms-date table first.")
+            return redirect("module_curriculum:manual_calendar")
+
+        try:
+            _save_draft_rows(draft, request)
+        except ValueError as exc:
+            messages.error(request, str(exc))
+            return redirect(_draft_url(draft))
+
+        if action == "build":
+            try:
+                calendars, unmatched = build_draft_calendar(draft)
+            except ValueError as exc:
+                messages.error(request, str(exc))
+                return redirect(_draft_url(draft))
+            messages.success(
+                request,
+                f"Built {len(calendars)} term calendar(s) with academic weeks "
+                "and published them — schemes are ready to generate.",
+            )
+            if unmatched:
+                messages.warning(
+                    request,
+                    "Outside every term (no weeks to mark): " + ", ".join(unmatched),
+                )
+        else:
+            messages.success(request, "Terms date table saved.")
+        return redirect(_draft_url(draft))
+
+    draft = None
+    raw_draft = request.GET.get("draft", "")
+    if raw_draft.isdigit():
+        draft = get_object_or_404(drafts, pk=raw_draft)
+    elif drafts.exists():
+        draft = drafts.first()
+    rows = list(draft.rows.all()) if draft else []
+    built_calendars = []
+    if draft:
+        built_calendars = AcademicCalendar.objects.filter(
+            draft_rows__draft=draft
+        ).distinct().annotate(week_count=Count("weeks"))
+    return render(
+        request,
+        "curriculum/manual_calendar.html",
+        {
+            "drafts": drafts,
+            "draft": draft,
+            "rows": rows,
+            "table_rows": [
+                {
+                    "row": row,
+                    "opening_long": format_date_long(row.opening),
+                    "closing_long": format_date_long(row.closing),
+                    "duration": row.duration,
+                }
+                for row in rows
+            ],
+            "kind_choices": CalendarDraftRow.KIND_CHOICES,
+            "built_calendars": built_calendars,
+            "default_year": draft.year if draft else timezone.localdate().year,
+        },
+    )
+
+
+@curriculum_manage
+def manual_calendar_pdf(request, draft_pk):
+    draft = get_object_or_404(_draft_scope(request), pk=draft_pk)
+    return FileResponse(
+        render_pdf(
+            "curriculum/calendar_manual_pdf.html",
+            {
+                "draft": draft,
+                "table_rows": [
+                    {
+                        "row": row,
+                        "opening_long": format_date_long(row.opening),
+                        "closing_long": format_date_long(row.closing),
+                        "duration": row.duration,
+                    }
+                    for row in draft.rows.all()
+                ],
+            },
+        ),
+        as_attachment=True,
+        filename=f"terms-date-{draft.year}.pdf",
+    )
+
+
+@curriculum_manage
+def manual_calendar_docx(request, draft_pk):
+    draft = get_object_or_404(_draft_scope(request), pk=draft_pk)
+    return FileResponse(
+        calendar_docx(draft),
+        as_attachment=True,
+        filename=f"terms-date-{draft.year}.docx",
+    )

@@ -12,7 +12,8 @@ from results.models import (
 )
 
 from .models import (
-    AcademicCalendar, CalendarAdoption, Curriculum, CurriculumAdoption,
+    AcademicCalendar, AcademicWeek, CalendarAdoption, CalendarDraft,
+    Curriculum, CurriculumAdoption,
     CurriculumDocument, CurriculumLevel, CurriculumSection, CurriculumVersion,
     Grade, LearningArea, LessonPlan, Resource, SchemeEntry, SchemeOfWork,
     TeachingRecord,
@@ -676,3 +677,480 @@ class CurriculumWorkflowTests(CurriculumPermissionTests):
         )
         scheme.refresh_from_db()
         self.assertEqual(scheme.status, "submitted")
+
+class SchemeBreakWeekTests(TestCase):
+    """Break weeks from the uploaded calendar (half-term / holiday / closing)
+    render as full-width rows aligned 1:1 with the calendar, lesson content is
+    only distributed across instructional weeks, and the PDF/DOCX use the new
+    10-column layout ending in Reflection."""
+
+    CALENDAR_HTML = (
+        "<html><body><p>"
+        "Term 1 January 4, 2027 April 16, 2027 14 Weeks<br/>"
+        "Term 1 Half-Term February 8, 2027 February 12, 2027<br/>"
+        "April Holidays April 5, 2027 April 9, 2027<br/>"
+        "Closing April 16, 2027"
+        "</p></body></html>"
+    )
+
+    def setUp(self):
+        from xhtml2pdf import pisa
+
+        self.school = School.objects.create(name="Break Week School")
+        self.user = User.objects.create_superuser(
+            username="break-admin", password="safe-test-password"
+        )
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"end_date": date.today() + timedelta(days=30), "is_active": True},
+        )
+        SchoolFeatureAccess.objects.create(school=self.school, curriculum=True)
+        self.year = AcademicYear.objects.create(school=self.school, name="2027")
+        self.term = Term.objects.create(
+            school=self.school, academic_year=self.year, name="Term 1"
+        )
+        self.subject = Subject.objects.create(school=self.school, name="Mathematics")
+        curriculum = Curriculum.objects.create(name="CBC", code="cbc-brk")
+        version = CurriculumVersion.objects.create(
+            curriculum=curriculum, label="Official", year=2027
+        )
+        level = CurriculumLevel.objects.create(curriculum=curriculum, name="Basic")
+        self.grade = Grade.objects.create(
+            level=level, name="Grade 5", code="grade-5-brk"
+        )
+        area = LearningArea.objects.create(
+            curriculum=curriculum, name="Mathematics", code="math-brk"
+        )
+        writer = PdfWriter()
+        writer.add_blank_page(width=612, height=792)
+        stream = io.BytesIO()
+        writer.write(stream)
+        self.document = CurriculumDocument.objects.create(
+            curriculum_version=version, grade=self.grade, learning_area=area,
+            title="Grade 5 Mathematics",
+            file=SimpleUploadedFile("curriculum.pdf", stream.getvalue(), "application/pdf"),
+            uploaded_by=self.user,
+        )
+        parse_curriculum_document(self.document)
+        CurriculumSection.objects.create(
+            document=self.document, section_type="strand", title="Numbers",
+            content="Numbers", order=1, review_status="approved",
+        )
+        CurriculumSection.objects.create(
+            document=self.document, section_type="outcome", title="Learning Outcome",
+            content="Represent fractions using concrete materials.",
+            order=2, review_status="approved",
+        )
+        self.document.status = "ready"
+        self.document.save()
+
+        pdf = io.BytesIO()
+        pisa.CreatePDF(self.CALENDAR_HTML, dest=pdf)
+        self.source = AcademicCalendar.objects.create(
+            school=self.school, title="2027 Calendar",
+            start_date=date(2027, 1, 4), end_date=date(2027, 4, 16),
+            source_document=SimpleUploadedFile(
+                "calendar.pdf", pdf.getvalue(), "application/pdf"
+            ),
+            uploaded_by=self.user,
+        )
+
+    def _parsed_calendar(self):
+        from .services import parse_calendar_document
+
+        calendars = parse_calendar_document(self.source)
+        self.assertEqual(len(calendars), 1)
+        return calendars[0]
+
+    def _scheme_for(self, calendar):
+        scheme = SchemeOfWork.objects.create(
+            school=self.school, teacher=self.user, academic_year=self.year,
+            term=self.term, grade=self.grade, subject=self.subject,
+            calendar=calendar, title="Break-aware scheme",
+        )
+        generate_scheme_entries(scheme)
+        return scheme
+
+    def test_calendar_flags_half_term_holiday_and_closing_weeks(self):
+        calendar = self._parsed_calendar()
+        weeks = list(calendar.weeks.all())
+        self.assertEqual(len(weeks), 15)  # Jan 4 – Apr 16 2027
+        by_kind = {w.break_kind: w for w in weeks if w.break_kind}
+        self.assertEqual(set(by_kind), {"half_term", "holiday", "closing"})
+        self.assertEqual(by_kind["half_term"].start_date, date(2027, 2, 8))
+        self.assertEqual(by_kind["holiday"].start_date, date(2027, 4, 5))
+        self.assertEqual(by_kind["closing"].end_date, date(2027, 4, 16))
+        for week in by_kind.values():
+            self.assertFalse(week.is_instructional)
+            self.assertTrue(week.is_break)
+
+    def test_generation_skips_break_weeks_and_rows_stay_aligned(self):
+        from .services import scheme_rows
+
+        calendar = self._parsed_calendar()
+        scheme = self._scheme_for(calendar)
+        weeks = list(calendar.weeks.all())
+        break_weeks = [w for w in weeks if w.is_break]
+        teaching_weeks = [w for w in weeks if not w.is_break]
+
+        created = scheme.entries.count()
+        self.assertEqual(created, len(teaching_weeks))
+        self.assertEqual(
+            list(scheme.entries.values_list("week_id", flat=True)),
+            [w.pk for w in teaching_weeks],
+        )
+        self.assertFalse(
+            scheme.entries.filter(week_id__in=[w.pk for w in break_weeks]).exists()
+        )
+
+        rows = scheme_rows(scheme)
+        self.assertEqual(len(rows), len(weeks))
+        self.assertEqual(
+            [r["kind"] for r in rows].count("break"), len(break_weeks)
+        )
+        for index, week in enumerate(weeks):
+            row = rows[index]
+            self.assertEqual(row["week"], week)
+            if week.is_break:
+                self.assertEqual(row["kind"], "break")
+                self.assertIsNone(row["entry"])
+            else:
+                self.assertEqual(row["kind"], "lesson")
+                self.assertEqual(row["entry"].week, week)
+
+    def test_pdf_export_uses_new_layout_with_break_rows(self):
+        from pypdf import PdfReader
+
+        calendar = self._parsed_calendar()
+        scheme = self._scheme_for(calendar)
+        self.client.force_login(self.user)
+        response = self.client.get(
+            reverse("module_curriculum:export_scheme_pdf", args=[scheme.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response["Content-Type"].startswith("application/pdf"))
+        pdf_bytes = b"".join(response.streaming_content)
+        text = "\n".join(
+            page.extract_text() or ""
+            for page in PdfReader(io.BytesIO(pdf_bytes)).pages
+        )
+        # Header cells wrap across lines in extraction; compare on one line.
+        flat = " ".join(text.split())
+        for label in (
+            "Lesson Learning outcomes", "Learning Experience",
+            "Key Inquiry Question(s)", "Learning Resources",
+            "Assessment Methods", "Reflection",
+        ):
+            self.assertIn(label, flat)
+        self.assertIn("HALF TERM BREAK", flat)
+        self.assertIn("HOLIDAY", flat)
+        self.assertIn("TERM CLOSING", flat)
+        # The old final column (textbook reference) is gone.
+        self.assertNotRegex(flat, r"\bRef\b")
+
+    def test_pdf_export_survives_a_scheme_without_teacher(self):
+        """Schemes created by an admin (no teacher FK) must not 500 — the
+        NAME header lookup crashed on None (seen in live preview logs)."""
+        calendar = self._parsed_calendar()
+        scheme = self._scheme_for(calendar)
+        scheme.teacher = None
+        scheme.save(update_fields=["teacher"])
+        self.client.force_login(self.user)
+        response = self.client.get(
+            reverse("module_curriculum:export_scheme_pdf", args=[scheme.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        # The detail page also renders without a teacher.
+        page = self.client.get(
+            reverse("module_curriculum:scheme_detail", args=[scheme.pk])
+        )
+        self.assertEqual(page.status_code, 200)
+
+    def test_reflection_can_be_saved_for_an_entry(self):
+        calendar = self._parsed_calendar()
+        scheme = self._scheme_for(calendar)
+        entry = scheme.entries.first()
+        self.assertIsNotNone(entry)
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse("module_curriculum:update_entry_reflection", args=[entry.pk]),
+            {"reflection": "Learners struggled with naming; revisit next week."},
+        )
+        self.assertEqual(response.status_code, 302)
+        entry.refresh_from_db()
+        self.assertEqual(
+            entry.reflection, "Learners struggled with naming; revisit next week."
+        )
+
+
+class ManualCalendarTests(TestCase):
+    """Control Tower enters the TERMS DATE table manually (no PDF upload):
+    picture-style rows, year at the top, build academic weeks with break
+    flags, amend/delete rows, and export Word + PDF."""
+
+    def setUp(self):
+        self.ctl = User.objects.create_superuser(
+            username="manual-cal-admin", password="safe-test-password"
+        )
+        self.client.force_login(self.ctl)
+
+    def _create(self, year="2026"):
+        response = self.client.post(
+            reverse("module_curriculum:manual_calendar"),
+            {"action": "create", "year": year},
+        )
+        self.assertEqual(response.status_code, 302)
+        return CalendarDraft.objects.get(pk=response.url.split("draft=")[-1])
+
+    def _payload(self, draft, action="save", dates=None, overrides=None):
+        dates = dates or {}
+        overrides = overrides or {}
+        rows = list(draft.rows.all())
+        payload = {
+            "action": action,
+            "draft": str(draft.pk),
+            "year": "2026",
+            "title": overrides.get("title", ""),
+            "label": [], "kind": [], "opening": [], "closing": [], "row_id": [],
+        }
+        for index, row in enumerate(rows):
+            opening, closing = dates.get(index, ("", ""))
+            payload["label"].append(overrides.get(index, row.label))
+            payload["kind"].append(row.kind)
+            payload["opening"].append(opening)
+            payload["closing"].append(closing)
+            payload["row_id"].append(str(row.pk))
+        return payload
+
+    def test_create_prefills_the_official_table_structure(self):
+        draft = self._create()
+        self.assertEqual(draft.year, 2026)
+        self.assertEqual(
+            list(draft.rows.values_list("label", flat=True)),
+            [
+                "Term I", "Half term", "April Holiday", "Term II", "Half term",
+                "August Holiday", "Term III", "KPLEA", "KILEA",
+                "KJSEA & KPLEA", "KCSE", "December Holiday",
+            ],
+        )
+        self.assertEqual(
+            list(draft.rows.values_list("kind", flat=True))[:4],
+            ["term", "half_term", "holiday", "term"],
+        )
+
+    def test_durations_match_the_official_table(self):
+        draft = self._create()
+        rows = list(draft.rows.all())
+        # Same dates as the pictured example.
+        rows[0].opening, rows[0].closing = date(2026, 1, 5), date(2026, 4, 2)
+        rows[1].opening, rows[1].closing = date(2026, 2, 25), date(2026, 3, 1)
+        rows[2].opening, rows[2].closing = date(2026, 4, 7), date(2026, 4, 24)
+        rows[7].opening, rows[7].closing = date(2026, 10, 26), date(2026, 10, 29)
+        rows[10].opening, rows[10].closing = date(2026, 11, 2), date(2026, 11, 20)
+        for row in rows:
+            row.save()
+        self.assertEqual(rows[0].duration, "13 Weeks")
+        self.assertEqual(rows[1].duration, "5 Days")
+        self.assertEqual(rows[2].duration, "3 Weeks")
+        self.assertEqual(rows[7].duration, "4 Days")
+        self.assertEqual(rows[10].duration, "3 Weeks")
+
+    def test_build_creates_published_terms_and_flags_break_weeks(self):
+        draft = self._create()
+        dates = {
+            0: ("2026-01-05", "2026-04-02"),   # Term I
+            1: ("2026-02-25", "2026-03-01"),   # half term (inside Term I)
+            2: ("2026-04-07", "2026-04-24"),   # April Holiday (between terms)
+            3: ("2026-04-27", "2026-07-31"),   # Term II
+            4: ("2026-06-24", "2026-06-28"),   # half term (inside Term II)
+            # remaining rows left empty -> skipped by the build
+        }
+        response = self.client.post(
+            reverse("module_curriculum:manual_calendar"),
+            self._payload(draft, action="build", dates=dates),
+        )
+        self.assertEqual(response.status_code, 302)
+
+        term1 = AcademicCalendar.objects.get(title="2026 Term 1")
+        term2 = AcademicCalendar.objects.get(title="2026 Term 2")
+        for calendar in (term1, term2):
+            self.assertEqual(calendar.status, "published")
+            self.assertTrue(calendar.weeks.exists())
+
+        weeks1 = list(term1.weeks.order_by("number"))
+        self.assertEqual(len(weeks1), 13)  # 5 Jan – 2 Apr 2026
+        kinds = {w.number: w.break_kind for w in weeks1 if w.break_kind}
+        self.assertEqual(set(kinds.values()), {"half_term", "closing"})
+        # Half-term week contains 25 Feb; closing week contains 2 Apr.
+        self.assertTrue(
+            term1.weeks.filter(break_kind="half_term").filter(
+                start_date__lte=date(2026, 2, 25), end_date__gte=date(2026, 3, 1)
+            ).exists()
+        )
+        self.assertTrue(
+            term1.weeks.filter(break_kind="closing").filter(
+                start_date__lte=date(2026, 4, 2), end_date__gte=date(2026, 4, 2)
+            ).exists()
+        )
+        # Term II half term + closing.
+        self.assertEqual(
+            term2.weeks.filter(break_kind="half_term").count(), 1
+        )
+        self.assertEqual(term2.weeks.filter(break_kind="closing").count(), 1)
+        # The April Holiday sits between terms -> no holiday weeks, reported.
+        self.assertFalse(
+            AcademicWeek.objects.filter(break_kind="holiday").exists()
+        )
+        draft.refresh_from_db()
+        self.assertIsNotNone(draft.built_at)
+        # Term rows are linked for rebuilds.
+        term_row = draft.rows.filter(kind="term").first()
+        self.assertIsNotNone(term_row.calendar)
+        self.assertEqual(term_row.calendar.title, "2026 Term 1")
+
+    def test_amend_row_and_rebuild_is_safe_without_schemes(self):
+        draft = self._create()
+        dates = {0: ("2026-01-05", "2026-04-02")}
+        self.client.post(
+            reverse("module_curriculum:manual_calendar"),
+            self._payload(draft, action="build", dates=dates),
+        )
+        # Amend: rename the term row (correct words) and delete a blank row.
+        rows = list(draft.rows.all())
+        payload = self._payload(
+            draft, action="save", overrides={0: "Term One (revised)"}
+        )
+        payload["delete_row"] = "1"  # remove "Half term"
+        response = self.client.post(
+            reverse("module_curriculum:manual_calendar"), payload
+        )
+        self.assertEqual(response.status_code, 302)
+        draft.refresh_from_db()
+        self.assertEqual(draft.rows.count(), 11)
+        self.assertEqual(draft.rows.first().label, "Term One (revised)")
+
+    def test_build_rejects_bad_dates(self):
+        draft = self._create()
+        response = self.client.post(
+            reverse("module_curriculum:manual_calendar"),
+            self._payload(
+                draft, action="build",
+                dates={0: ("2026-04-02", "2026-01-05")},  # reversed
+            ),
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(AcademicCalendar.objects.filter(title__contains="Term").exists())
+
+    def test_exports_word_and_pdf(self):
+        from pypdf import PdfReader
+
+        draft = self._create()
+        draft.rows.filter(order=0).update(
+            opening=date(2026, 1, 5), closing=date(2026, 4, 2)
+        )
+        pdf = self.client.get(
+            reverse("module_curriculum:manual_calendar_pdf", args=[draft.pk])
+        )
+        self.assertEqual(pdf.status_code, 200)
+        text = " ".join(
+            (page.extract_text() or "")
+            for page in PdfReader(io.BytesIO(b"".join(pdf.streaming_content))).pages
+        )
+        flat = " ".join(text.split())
+        for label in ("TERMS DATE 2026", "OPENING", "CLOSING", "DURATION",
+                      "Term I", "5th January 2026", "2nd April 2026", "13 Weeks"):
+            self.assertIn(label, flat)
+
+        docx = self.client.get(
+            reverse("module_curriculum:manual_calendar_docx", args=[draft.pk])
+        )
+        self.assertEqual(docx.status_code, 200)
+        self.assertIn("wordprocessingml", docx["Content-Type"])
+        import zipfile
+
+        with zipfile.ZipFile(io.BytesIO(b"".join(docx.streaming_content))) as archive:
+            xml = archive.read("word/document.xml").decode()
+        self.assertIn("Term I", xml)  # table content present in the document
+
+    def test_school_admin_sees_only_their_own_tables(self):
+        school = School.objects.create(name="Manual Cal School")
+        SchoolFeatureAccess.objects.create(school=school, curriculum=True)
+        SchoolSubscription.objects.update_or_create(
+            school=school,
+            defaults={"end_date": date.today() + timedelta(days=30), "is_active": True},
+        )
+        platform = CalendarDraft.objects.create(year=2026)  # Control Tower table
+        school_draft = CalendarDraft.objects.create(school=school, year=2026)
+        admin = User.objects.create_user(
+            username="manual-cal-school", password="test-password",
+            role="admin", school=school,
+        )
+        self.client.force_login(admin)
+        # Can open their own table.
+        response = self.client.get(
+            reverse("module_curriculum:manual_calendar") + f"?draft={school_draft.pk}"
+        )
+        self.assertEqual(response.status_code, 200)
+        # Cannot open the platform table (404) nor export it.
+        blocked = self.client.get(
+            reverse("module_curriculum:manual_calendar") + f"?draft={platform.pk}"
+        )
+        self.assertEqual(blocked.status_code, 404)
+        blocked_export = self.client.get(
+            reverse("module_curriculum:manual_calendar_pdf", args=[platform.pk])
+        )
+        self.assertEqual(blocked_export.status_code, 404)
+
+
+
+class SharedTermDropdownTests(TestCase):
+    """Curriculum dropdowns show exactly the platform Term 1/2/3 that every
+    school adopts — never per-school clones."""
+
+    def setUp(self):
+        self.shared = [
+            Term.objects.get_or_create(school=None, name=name)[0]
+            for name in ("Term 1", "Term 2", "Term 3")
+        ]
+        self.school = School.objects.create(name="Dropdown School")
+        SchoolFeatureAccess.objects.create(school=self.school, curriculum=True)
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"end_date": date.today() + timedelta(days=30), "is_active": True},
+        )
+        # Per-school clones — the rows that used to duplicate the dropdown.
+        for name in ("Term 1", "Term 2", "Term 3"):
+            Term.objects.create(school=self.school, name=name)
+        self.admin = User.objects.create_user(
+            username="dropdown-admin", password="test-password",
+            role="admin", school=self.school,
+        )
+        self.ctl = User.objects.create_superuser(
+            username="dropdown-ctl", password="safe-test-password"
+        )
+
+    def _names(self, form):
+        return list(form.fields["term"].queryset.values_list("name", flat=True))
+
+    def test_scheme_form_shows_exactly_three_terms_for_every_role(self):
+        from .forms import SchemeForm
+
+        for user in (self.ctl, self.admin):
+            names = self._names(SchemeForm(user=user))
+            self.assertEqual(sorted(names), ["Term 1", "Term 2", "Term 3"])
+            self.assertEqual(len(names), 3, f"duplicates for {user.username}")
+
+    def test_calendar_form_shows_exactly_three_terms_for_every_role(self):
+        from .forms import AcademicCalendarForm
+
+        for user in (self.ctl, self.admin):
+            names = self._names(AcademicCalendarForm(user=user))
+            self.assertEqual(sorted(names), ["Term 1", "Term 2", "Term 3"])
+            self.assertEqual(len(names), 3, f"duplicates for {user.username}")
+
+    def test_shared_queryset_never_returns_school_clones(self):
+        from .forms import _shared_term_queryset
+
+        queryset = _shared_term_queryset()
+        self.assertFalse(queryset.filter(school__isnull=False).exists())
+        self.assertEqual(queryset.count(), 3)
