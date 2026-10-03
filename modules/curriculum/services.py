@@ -10,6 +10,8 @@ from docx import Document
 from pypdf import PdfReader
 from xhtml2pdf import pisa
 
+from results.models import AcademicYear, School
+
 from .models import (
     AcademicCalendar, AcademicWeek, CurriculumSection, LessonPlan, ResourceChunk,
     SchemeEntry,
@@ -797,6 +799,30 @@ def detect_draft_kind(label):
 
 
 @transaction.atomic
+def academic_year_for_calendar_year(year, school=None):
+    """AcademicYear for a TERMS DATE calendar year.
+
+    Years are school-scoped, so reuse an existing record with that name (the
+    school's own first, then any school's — every school in the system runs
+    the same calendar year) and only create one when none exists anywhere.
+    """
+    name = str(year)
+    if school is not None:
+        year_obj, _ = AcademicYear.objects.get_or_create(school=school, name=name)
+        return year_obj
+    found = (
+        AcademicYear.objects.filter(name=name)
+        .order_by("-is_current", "school_id")
+        .first()
+    )
+    if found:
+        return found
+    fallback = School.objects.order_by("pk").first()
+    if fallback is None:
+        return None
+    return AcademicYear.objects.get_or_create(school=fallback, name=name)[0]
+
+
 def build_draft_calendar(draft):
     """Create/update term calendars from a manually entered TERMS DATE draft
     and stamp break weeks (half-term / holiday / exams / closing).
@@ -834,6 +860,9 @@ def build_draft_calendar(draft):
             calendar = AcademicCalendar.objects.create(
                 school=draft.school,
                 title=f"{draft.year} Term {index}",
+                academic_year=academic_year_for_calendar_year(
+                    draft.year, draft.school
+                ),
                 start_date=row.opening,
                 end_date=row.closing,
                 status="published",
@@ -857,6 +886,11 @@ def build_draft_calendar(draft):
             calendar.end_date = row.closing
             calendar.status = "published"
             calendar.save(update_fields=["start_date", "end_date", "status"])
+            if calendar.academic_year_id is None:
+                calendar.academic_year = academic_year_for_calendar_year(
+                    draft.year, draft.school
+                )
+                calendar.save(update_fields=["academic_year"])
             if dates_changed or not calendar.weeks.exists():
                 generate_calendar_weeks(calendar)
         row.calendar = calendar

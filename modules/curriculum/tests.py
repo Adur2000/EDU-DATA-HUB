@@ -13,13 +13,14 @@ from results.models import (
 
 from .models import (
     AcademicCalendar, AcademicWeek, CalendarAdoption, CalendarDraft,
-    Curriculum, CurriculumAdoption,
+    CalendarDraftRow, Curriculum, CurriculumAdoption,
     CurriculumDocument, CurriculumLevel, CurriculumSection, CurriculumVersion,
     Grade, LearningArea, LessonPlan, Resource, SchemeEntry, SchemeOfWork,
     TeachingRecord,
 )
 from .services import (
-    generate_calendar_weeks, generate_scheme_entries, parse_curriculum_document,
+    build_draft_calendar, generate_calendar_weeks, generate_scheme_entries,
+    parse_curriculum_document,
 )
 
 
@@ -1491,3 +1492,102 @@ class SystemGradeSyncTests(TestCase):
         # Two schools own a "Grade 7" class… only one Grade row may exist.
         self.assertEqual(Grade.objects.filter(name="Grade 7").count(), 1)
         self.assertEqual(Grade.objects.filter(name="Grade 9").count(), 1)
+
+
+class CalendarYearBuilderTests(TestCase):
+    """The Terms Dates calendar year drives the academic year across the
+    builder (defaulting to the current year), and Control Tower dropdowns are
+    never school-specific."""
+
+    def setUp(self):
+        self.ctl = User.objects.create_superuser(
+            username="cy-ctl", password="safe-test-password"
+        )
+        self.client.force_login(self.ctl)
+        self.school = School.objects.create(name="Cy School")
+        self.other = School.objects.create(name="Cy Other School")
+        self.year = AcademicYear.objects.create(school=self.school, name="2033")
+        self.current = AcademicYear.objects.create(
+            school=self.school, name="2034", is_current=True,
+        )
+        # Another school runs the same current year — must NOT add an option.
+        AcademicYear.objects.create(school=self.other, name="2034")
+        self.term = Term.objects.create(
+            school=None, academic_year=self.year, name="Term 1"
+        )
+        self.subject = Subject.objects.create(school=self.school, name="Mathematics")
+        Subject.objects.create(school=self.other, name="Mathematics")
+        curriculum = Curriculum.objects.create(name="Cy CBC", code="cy-cbc")
+        level = CurriculumLevel.objects.create(curriculum=curriculum, name="Basic")
+        self.grade = Grade.objects.create(level=level, name="Grade 4", code="cy-g4")
+
+    def test_initial_year_is_the_current_year_then_a_running_calendar(self):
+        from .forms import SchemeForm
+
+        # No calendars yet -> the system's current year is pre-selected.
+        self.assertEqual(
+            SchemeForm().fields["academic_year"].initial, self.current.pk
+        )
+        # A running Terms Dates calendar takes over as the default.
+        y2026 = AcademicYear.objects.create(school=self.school, name="2026")
+        AcademicCalendar.objects.create(
+            school=None, title="2026 Whole Year",
+            start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+        )
+        self.assertEqual(SchemeForm().fields["academic_year"].initial, y2026.pk)
+
+    def test_scheme_year_always_follows_the_selected_calendar(self):
+        from .forms import SchemeForm
+
+        cal = AcademicCalendar.objects.create(
+            school=None, title="2033 Span", academic_year=self.year,
+            start_date=date(2033, 5, 1), end_date=date(2033, 8, 1),
+        )
+        form = SchemeForm(data={
+            "academic_year": str(self.current.pk),  # wrong on purpose
+            "term": str(self.term.pk),
+            "grade": str(self.grade.pk),
+            "subject": str(self.subject.pk),
+            "calendar": str(cal.pk),
+            "title": "Year follows calendar",
+        })
+        self.assertTrue(form.is_valid(), dict(form.errors))
+        self.assertEqual(form.cleaned_data["academic_year"], self.year)
+
+    def test_builder_dropdowns_are_never_school_specific(self):
+        from .forms import CurriculumDocumentForm, ResourceForm, SchemeForm
+
+        scheme = SchemeForm()
+        years = list(scheme.fields["academic_year"].queryset)
+        # One option per calendar year even though two schools run 2034.
+        self.assertEqual([y.name for y in years].count("2034"), 1)
+        self.assertEqual(len(years), 2)  # 2034 + 2033
+        # Plain labels — no school names on builder dropdowns.
+        self.assertEqual(
+            scheme.fields["academic_year"].label_from_instance(self.current),
+            "2034",
+        )
+        # Subjects listed once per name, not once per school.
+        self.assertEqual(list(scheme.fields["subject"].queryset), [self.subject])
+        self.assertEqual(
+            list(CurriculumDocumentForm().fields["subject"].queryset),
+            [self.subject],
+        )
+        self.assertEqual(
+            list(ResourceForm().fields["subject"].queryset), [self.subject]
+        )
+
+    def test_terms_date_build_stamps_the_calendar_year(self):
+        from .services import build_draft_calendar
+
+        draft = CalendarDraft.objects.create(
+            school=None, year=2036, created_by=self.ctl
+        )
+        CalendarDraftRow.objects.create(
+            draft=draft, order=1, label="Term I", kind="term",
+            opening=date(2036, 5, 1), closing=date(2036, 8, 7),
+        )
+        calendars, unmatched = build_draft_calendar(draft)
+        self.assertEqual(len(calendars), 1)
+        self.assertIsNotNone(calendars[0].academic_year_id)
+        self.assertEqual(calendars[0].academic_year.name, "2036")

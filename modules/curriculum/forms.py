@@ -68,6 +68,67 @@ def _year_for_calendar(calendar):
     return years.order_by("school_id").first()
 
 
+def _years_by_name():
+    """One AcademicYear per calendar-year label.
+
+    Years are school-scoped records, but schools in this system all run the
+    same calendar years — the builder must not list '2026' once per school.
+    Prefers the record flagged is_current.
+    """
+    seen, pks = set(), []
+    for pk, name in AcademicYear.objects.order_by(
+        "-is_current", "school_id", "-name"
+    ).values_list("pk", "name"):
+        if name in seen:
+            continue
+        seen.add(name)
+        pks.append(pk)
+    return AcademicYear.objects.filter(pk__in=pks).order_by("-name")
+
+
+def _subjects_by_name():
+    """One Subject per name — Control Tower builds for every school, so the
+    subject list must not be school-specific (one 'Mathematics', not one per
+    school that has it)."""
+    seen, pks = set(), []
+    for pk, name in Subject.objects.order_by("name", "school_id").values_list(
+        "pk", "name"
+    ):
+        if not name or name in seen:
+            continue
+        seen.add(name)
+        pks.append(pk)
+    return Subject.objects.filter(pk__in=pks).order_by("name")
+
+
+def _form_year_initial():
+    """Year to pre-select: the running Terms Dates calendar's year first,
+    else the system's current year — what the schools in the system use."""
+    today = timezone.localdate()
+    running = AcademicCalendar.objects.filter(
+        start_date__lte=today, end_date__gte=today
+    ).order_by("-start_date").first()
+    year = _year_for_calendar(running)
+    if year:
+        return year.pk
+    year = (
+        AcademicYear.objects.filter(is_current=True)
+        .order_by("school_id")
+        .first()
+    )
+    if year:
+        return year.pk
+    year = _year_for_calendar(
+        AcademicCalendar.objects.order_by("-start_date").first()
+    )
+    if year:
+        return year.pk
+    year = AcademicYear.objects.filter(name=str(today.year)).order_by(
+        "school_id"
+    ).first()
+    return year.pk if year else None
+
+
 def sync_system_grades():
     """Mirror the classes used across the system into curriculum Grades.
 
@@ -153,20 +214,14 @@ class CurriculumDocumentForm(forms.ModelForm):
         self.fields["subject"].help_text = (
             "Stored as the document's learning area so generation always matches."
         )
-        # Pre-select the year of the calendar that is running now.
+        # Platform builder: one option per calendar year / subject name, with
+        # plain labels — never listed once per school.
+        self.fields["academic_year"].queryset = _years_by_name()
+        self.fields["academic_year"].label_from_instance = lambda obj: obj.name
+        self.fields["subject"].queryset = _subjects_by_name()
+        # Pre-select the current year (the running calendar's year first).
         if not self.is_bound:
-            today = timezone.localdate()
-            running = (
-                AcademicCalendar.objects.filter(
-                    start_date__lte=today, end_date__gte=today
-                )
-                .order_by("-start_date")
-                .first()
-                or AcademicCalendar.objects.order_by("-start_date").first()
-            )
-            running_year = _year_for_calendar(running)
-            if running_year:
-                self.fields["academic_year"].initial = running_year.pk
+            self.fields["academic_year"].initial = _form_year_initial()
         self.order_fields([
             "academic_year", "term", "grade", "subject", "calendar",
             "title", "file",
@@ -228,6 +283,9 @@ class ResourceForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         sync_system_grades()
+        # Books serve every school: subjects listed once per name, not once
+        # per school that teaches them.
+        self.fields["subject"].queryset = _subjects_by_name()
         self.fields["grade"].required = True
         self.fields["grade"].help_text = (
             "The class this book is for — the same list the Scheme step uses."
@@ -327,8 +385,25 @@ class SchemeForm(forms.ModelForm):
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         sync_system_grades()
-        # Always the shared Term 1/2/3 trio (control and school users alike).
+        # Always the shared Term 1/2/3 trio; every calendar (current and
+        # previous years alike) newest first — a calendar spans a whole year.
         self.fields["term"].queryset = _shared_term_queryset()
+        self.fields["calendar"].queryset = AcademicCalendar.objects.all().order_by(
+            "-start_date"
+        )
+        # Calendar drives the academic year (generation needs its weeks
+        # anyway), so the year field is optional and always derived.
+        for name in ("term", "grade", "subject", "calendar"):
+            self.fields[name].required = True
+        self.fields["academic_year"].required = False
+        self.fields["academic_year"].help_text = (
+            "Taken automatically from the calendar you select — the current "
+            "year by default."
+        )
+        self.fields["academic_year"].label_from_instance = lambda obj: obj.name
+        self.fields["calendar"].help_text = (
+            "Current or previous year — a calendar runs for the whole year."
+        )
         is_control = user and (
             user.is_superuser or user.role in {"ceo", "super_admin"}
         )
@@ -338,7 +413,30 @@ class SchemeForm(forms.ModelForm):
             self.fields["subject"].queryset = Subject.objects.filter(school=school)
             self.fields["calendar"].queryset = AcademicCalendar.objects.filter(
                 Q(school=school) | Q(school__isnull=True)
-            )
+            ).order_by("-start_date")
+        else:
+            # Control Tower builds for every school: one option per year and
+            # per subject name, never school-specific duplicates.
+            self.fields["academic_year"].queryset = _years_by_name()
+            self.fields["subject"].queryset = _subjects_by_name()
+        if not self.is_bound:
+            self.fields["academic_year"].initial = _form_year_initial()
+
+    def clean(self):
+        cleaned = super().clean()
+        calendar = cleaned.get("calendar")
+        if calendar:
+            # The academic year always follows the calendar — the TERMS DATE
+            # calendar year wins over whatever was picked (or pre-selected).
+            year = _year_for_calendar(calendar)
+            if year:
+                cleaned["academic_year"] = year
+            elif not cleaned.get("academic_year"):
+                self.add_error(
+                    "academic_year",
+                    "No academic year matches this calendar — pick one manually.",
+                )
+        return cleaned
 
 
 class LessonPlanForm(forms.ModelForm):
