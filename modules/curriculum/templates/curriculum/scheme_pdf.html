@@ -29,7 +29,7 @@
 <div class="doc-title">{{ scheme.subject.name|upper }} SCHEME OF WORK {{ scheme.grade.name|upper }} {{ scheme.term.name|upper }}</div>
 
 <table class="head-box">
-  <tr><td class="lbl">NAME</td><td>{{ scheme.teacher.get_full_name|default:scheme.teacher.username|default:"&nbsp;" }}</td></tr>
+  <tr><td class="lbl">NAME</td><td>{% if scheme.teacher %}{{ scheme.teacher.get_full_name|default:scheme.teacher.username }}{% else %}&nbsp;{% endif %}</td></tr>
   <tr><td class="lbl">TSC NO.</td><td>{{ tsc_number|default:"&nbsp;" }}</td></tr>
   <tr><td class="lbl">SCHOOL</td><td>{{ scheme.school.name }}</td></tr>
 </table>

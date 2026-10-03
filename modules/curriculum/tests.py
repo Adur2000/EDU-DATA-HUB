@@ -848,6 +848,24 @@ class SchemeBreakWeekTests(TestCase):
         # The old final column (textbook reference) is gone.
         self.assertNotRegex(flat, r"\bRef\b")
 
+    def test_pdf_export_survives_a_scheme_without_teacher(self):
+        """Schemes created by an admin (no teacher FK) must not 500 — the
+        NAME header lookup crashed on None (seen in live preview logs)."""
+        calendar = self._parsed_calendar()
+        scheme = self._scheme_for(calendar)
+        scheme.teacher = None
+        scheme.save(update_fields=["teacher"])
+        self.client.force_login(self.user)
+        response = self.client.get(
+            reverse("module_curriculum:export_scheme_pdf", args=[scheme.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        # The detail page also renders without a teacher.
+        page = self.client.get(
+            reverse("module_curriculum:scheme_detail", args=[scheme.pk])
+        )
+        self.assertEqual(page.status_code, 200)
+
     def test_reflection_can_be_saved_for_an_entry(self):
         calendar = self._parsed_calendar()
         scheme = self._scheme_for(calendar)
