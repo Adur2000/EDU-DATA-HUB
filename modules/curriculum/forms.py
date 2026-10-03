@@ -110,6 +110,18 @@ class ResourceForm(forms.ModelForm):
         return resource
 
 
+def _shared_term_queryset():
+    """The platform-wide Term 1/2/3 that every school adopts.
+
+    Prevents duplicate entries in the curriculum dropdowns (per-school term
+    clones used to appear alongside the shared trio).
+    """
+    shared = Term.objects.filter(school__isnull=True)
+    if shared.exists():
+        return shared
+    return Term.objects.all().order_by("name", "school_id")
+
+
 class AcademicCalendarForm(forms.ModelForm):
     status = forms.ChoiceField(
         choices=[
@@ -137,6 +149,9 @@ class AcademicCalendarForm(forms.ModelForm):
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        # Terms are platform-wide (Term 1/2/3) and adopted by every school —
+        # never list per-school clones in the dropdown.
+        self.fields["term"].queryset = _shared_term_queryset()
         is_control = user and (
             user.is_superuser or user.role in {"ceo", "super_admin"}
         )
@@ -144,7 +159,6 @@ class AcademicCalendarForm(forms.ModelForm):
             self.fields["school"].queryset = School.objects.filter(pk=user.school_id)
             self.fields["school"].initial = user.school_id
             self.fields["academic_year"].queryset = AcademicYear.objects.filter(school=user.school)
-            self.fields["term"].queryset = Term.objects.filter(school=user.school)
 
     def clean(self):
         cleaned = super().clean()
@@ -167,6 +181,8 @@ class SchemeForm(forms.ModelForm):
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        # Always the shared Term 1/2/3 trio (control and school users alike).
+        self.fields["term"].queryset = _shared_term_queryset()
         is_control = user and (
             user.is_superuser or user.role in {"ceo", "super_admin"}
         )
@@ -175,7 +191,7 @@ class SchemeForm(forms.ModelForm):
             self.fields["school"].queryset = School.objects.filter(pk=user.school_id)
             self.fields["school"].initial = user.school_id
             self.fields["academic_year"].queryset = AcademicYear.objects.filter(school=school)
-            self.fields["term"].queryset = Term.objects.filter(school=school)
+            self.fields["term"].queryset = _shared_term_queryset()
             self.fields["subject"].queryset = Subject.objects.filter(school=school)
             self.fields["calendar"].queryset = AcademicCalendar.objects.filter(
                 Q(school=school) | Q(school__isnull=True)

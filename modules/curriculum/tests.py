@@ -1100,3 +1100,57 @@ class ManualCalendarTests(TestCase):
             reverse("module_curriculum:manual_calendar_pdf", args=[platform.pk])
         )
         self.assertEqual(blocked_export.status_code, 404)
+
+
+
+class SharedTermDropdownTests(TestCase):
+    """Curriculum dropdowns show exactly the platform Term 1/2/3 that every
+    school adopts — never per-school clones."""
+
+    def setUp(self):
+        self.shared = [
+            Term.objects.get_or_create(school=None, name=name)[0]
+            for name in ("Term 1", "Term 2", "Term 3")
+        ]
+        self.school = School.objects.create(name="Dropdown School")
+        SchoolFeatureAccess.objects.create(school=self.school, curriculum=True)
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"end_date": date.today() + timedelta(days=30), "is_active": True},
+        )
+        # Per-school clones — the rows that used to duplicate the dropdown.
+        for name in ("Term 1", "Term 2", "Term 3"):
+            Term.objects.create(school=self.school, name=name)
+        self.admin = User.objects.create_user(
+            username="dropdown-admin", password="test-password",
+            role="admin", school=self.school,
+        )
+        self.ctl = User.objects.create_superuser(
+            username="dropdown-ctl", password="safe-test-password"
+        )
+
+    def _names(self, form):
+        return list(form.fields["term"].queryset.values_list("name", flat=True))
+
+    def test_scheme_form_shows_exactly_three_terms_for_every_role(self):
+        from .forms import SchemeForm
+
+        for user in (self.ctl, self.admin):
+            names = self._names(SchemeForm(user=user))
+            self.assertEqual(sorted(names), ["Term 1", "Term 2", "Term 3"])
+            self.assertEqual(len(names), 3, f"duplicates for {user.username}")
+
+    def test_calendar_form_shows_exactly_three_terms_for_every_role(self):
+        from .forms import AcademicCalendarForm
+
+        for user in (self.ctl, self.admin):
+            names = self._names(AcademicCalendarForm(user=user))
+            self.assertEqual(sorted(names), ["Term 1", "Term 2", "Term 3"])
+            self.assertEqual(len(names), 3, f"duplicates for {user.username}")
+
+    def test_shared_queryset_never_returns_school_clones(self):
+        from .forms import _shared_term_queryset
+
+        queryset = _shared_term_queryset()
+        self.assertFalse(queryset.filter(school__isnull=False).exists())
+        self.assertEqual(queryset.count(), 3)
