@@ -338,19 +338,14 @@ class ControlTowerCentreTests(TestCase):
         stream = io.BytesIO()
         writer.write(stream)
         self._login_ceo()
+        subject = Subject.objects.create(school=self.school, name="Science")
         response = self.client.post(
             reverse("module_curriculum:upload_resource"),
             {
                 "title": "Grade 7 Science Textbook",
                 "resource_type": "textbook",
-                "curriculum_name": "CBC",
-                "curriculum_code": "centre-cbc",
-                "version_label": "Official",
-                "version_year": "2027",
-                "grade_name": "Grade 7",
-                "grade_code": "grade-7",
-                "learning_area_name": "Science",
-                "learning_area_code": "sci",
+                "grade": self.grade.pk,
+                "subject": subject.pk,
                 "file": SimpleUploadedFile("book.pdf", stream.getvalue(), "application/pdf"),
             },
         )
@@ -1154,3 +1149,178 @@ class SharedTermDropdownTests(TestCase):
         queryset = _shared_term_queryset()
         self.assertFalse(queryset.filter(school__isnull=False).exists())
         self.assertEqual(queryset.count(), 3)
+
+
+
+class DashboardBuilderTests(TestCase):
+    """Curriculum builder page: the Calendar step is gone (Terms Dates at the
+    top replaced it), uploaded books are visible, and both upload forms
+    collect the same detail block."""
+
+    def setUp(self):
+        self.ctl = User.objects.create_superuser(
+            username="builder-ctl", password="safe-test-password"
+        )
+        self.client.force_login(self.ctl)
+
+    def test_dashboard_lists_uploaded_books_without_calendar_step(self):
+        Resource.objects.create(
+            title="Junior Maths Textbook", resource_type="textbook",
+            status="ready", is_approved=True, page_count=120,
+            file=SimpleUploadedFile("book.pdf", b"%PDF-1.4", "application/pdf"),
+        )
+        response = self.client.get(reverse("module_curriculum:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        # Calendar tab/pane removed — Terms Dates lives in the top menu now.
+        self.assertNotIn('data-tab="calendar"', body)
+        self.assertNotIn('id="calendar"', body)
+        self.assertIn("Terms Dates", body)
+        # The uploaded book is visible with an openable file link.
+        self.assertContains(response, "Junior Maths Textbook")
+        self.assertContains(response, "Textbooks &amp; resources")
+        self.assertEqual(len(response.context["resources"]), 1)
+        self.assertEqual(response.context["counts"]["resources"], 1)
+        self.assertIn("Open PDF", body)
+
+    def test_upload_forms_match_the_scheme_fields(self):
+        from django.forms import ModelChoiceField
+
+        from .forms import CurriculumDocumentForm, ResourceForm, SchemeForm
+
+        doc_form = CurriculumDocumentForm()
+        res_form = ResourceForm()
+        doc_fields = list(doc_form.fields)
+        scheme_fields = list(SchemeForm().fields)
+        # The Curriculum PDF step IS the Scheme step plus the file, same order.
+        self.assertEqual(doc_fields[: len(scheme_fields)], scheme_fields)
+        self.assertEqual(doc_fields[len(scheme_fields):], ["file"])
+        # Free-typed curriculum/class/subject blocks are gone everywhere.
+        free_text = [
+            "curriculum_name", "curriculum_code", "version_label",
+            "version_year", "level_name", "grade_name", "grade_code",
+            "learning_area_name", "learning_area_code",
+        ]
+        for name in free_text:
+            self.assertNotIn(name, doc_fields)
+            self.assertNotIn(name, res_form.fields)
+        # Class (grade) and subject are real system dropdowns on both uploads.
+        for fields in (doc_form.fields, res_form.fields):
+            self.assertIsInstance(fields["grade"], ModelChoiceField)
+            self.assertIsInstance(fields["subject"], ModelChoiceField)
+        # New documents must carry the same context as new schemes.
+        for name in ("school", "academic_year", "term", "grade", "subject"):
+            self.assertTrue(doc_form.fields[name].required)
+            self.assertTrue(SchemeForm().fields[name].required)
+
+
+class CurriculumUploadParityTests(TestCase):
+    """Curriculum PDF + resource uploads collect the scheme fields and land on
+    the same grade/subject records, so generation never mismatches."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Parity School")
+        self.ctl = User.objects.create_superuser(
+            username="parity-ctl", password="safe-test-password"
+        )
+        self.client.force_login(self.ctl)
+        self.year = AcademicYear.objects.create(school=self.school, name="2029")
+        self.term = Term.objects.create(
+            school=None, academic_year=self.year, name="Term 1"
+        )
+        self.subject = Subject.objects.create(school=self.school, name="Mathematics")
+        self.curriculum = Curriculum.objects.create(
+            name="Parity CBC", code="parity-cbc"
+        )
+        level = CurriculumLevel.objects.create(
+            curriculum=self.curriculum, name="Basic"
+        )
+        self.grade = Grade.objects.create(
+            level=level, name="Grade 8", code="parity-g8"
+        )
+        self.calendar = AcademicCalendar.objects.create(
+            school=self.school, title="2029 Term 1", academic_year=self.year,
+            term=self.term, start_date=date(2029, 1, 7), end_date=date(2029, 1, 20),
+        )
+        writer = PdfWriter()
+        writer.add_blank_page(width=612, height=792)
+        stream = io.BytesIO()
+        writer.write(stream)
+        self.pdf = stream.getvalue()
+
+    def _payload(self, **overrides):
+        data = {
+            "school": self.school.pk,
+            "academic_year": self.year.pk,
+            "term": self.term.pk,
+            "grade": self.grade.pk,
+            "subject": self.subject.pk,
+            "calendar": self.calendar.pk,
+            "title": "Grade 8 Mathematics Curriculum",
+        }
+        data.update(overrides)
+        return data
+
+    def test_document_upload_stores_scheme_context_and_retrieves(self):
+        response = self.client.post(
+            reverse("module_curriculum:upload_document"),
+            {**self._payload(),
+             "file": SimpleUploadedFile("curriculum.pdf", self.pdf, "application/pdf")},
+        )
+        self.assertEqual(response.status_code, 302)
+        document = CurriculumDocument.objects.get(
+            title="Grade 8 Mathematics Curriculum"
+        )
+        self.assertEqual(document.school, self.school)
+        self.assertEqual(document.academic_year, self.year)
+        self.assertEqual(document.term, self.term)
+        self.assertEqual(document.grade, self.grade)
+        self.assertEqual(document.subject, self.subject)
+        self.assertEqual(document.calendar, self.calendar)
+        self.assertIsNotNone(document.curriculum_version)
+        # The learning area mirrors the subject name so retrieval matches.
+        self.assertEqual(document.learning_area.name, self.subject.name)
+        # Approved content is retrievable for schemes of the same grade+subject.
+        document.status = "ready"
+        document.save(update_fields=["status", "updated_at"])
+        CurriculumSection.objects.create(
+            document=document, section_type="outcome", title="Outcome",
+            content="Represent fractions with concrete materials.", order=1,
+            review_status="approved",
+        )
+        from .services import retrieve_sections
+        self.assertEqual(len(retrieve_sections(self.grade, self.subject.name)), 1)
+
+    def test_document_upload_rejects_a_subject_from_another_school(self):
+        other = School.objects.create(name="Other Parity School")
+        foreign = Subject.objects.create(school=other, name="Physics")
+        response = self.client.post(
+            reverse("module_curriculum:upload_document"),
+            {**self._payload(subject=foreign.pk, title="Mismatched Upload"),
+             "file": SimpleUploadedFile("curriculum.pdf", self.pdf, "application/pdf")},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(
+            CurriculumDocument.objects.filter(title="Mismatched Upload").exists()
+        )
+
+    def test_resource_upload_selects_class_and_subject(self):
+        science = Subject.objects.create(school=self.school, name="Integrated Science")
+        response = self.client.post(
+            reverse("module_curriculum:upload_resource"),
+            {
+                "title": "Grade 8 Integrated Science Book",
+                "resource_type": "textbook",
+                "grade": self.grade.pk,
+                "subject": science.pk,
+                "file": SimpleUploadedFile("book.pdf", self.pdf, "application/pdf"),
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        resource = Resource.objects.get(title="Grade 8 Integrated Science Book")
+        self.assertEqual(resource.grade, self.grade)
+        self.assertEqual(resource.learning_area.name, science.name)
+        self.assertEqual(
+            resource.curriculum_version,
+            self.curriculum.versions.order_by("-year").first(),
+        )

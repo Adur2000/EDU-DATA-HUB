@@ -94,6 +94,29 @@ class CurriculumDocument(models.Model):
     learning_area = models.ForeignKey(
         LearningArea, on_delete=models.SET_NULL, null=True, blank=True
     )
+    # Planning context — mirrors SchemeOfWork so the Curriculum PDF upload
+    # collects exactly the same dropdowns as the Scheme step (nullable so
+    # older rows stay valid; the upload form requires them for new documents).
+    school = models.ForeignKey(
+        "results.School", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="curriculum_documents",
+    )
+    academic_year = models.ForeignKey(
+        "results.AcademicYear", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="curriculum_documents",
+    )
+    term = models.ForeignKey(
+        "results.Term", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="curriculum_documents",
+    )
+    subject = models.ForeignKey(
+        "results.Subject", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="curriculum_documents",
+    )
+    calendar = models.ForeignKey(
+        "AcademicCalendar", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="curriculum_documents",
+    )
     title = models.CharField(max_length=240)
     publisher = models.CharField(max_length=160, blank=True)
     source_year = models.PositiveIntegerField(null=True, blank=True)

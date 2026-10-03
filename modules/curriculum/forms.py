@@ -1,5 +1,7 @@
 from django import forms
 from django.db.models import Q
+from django.utils import timezone
+from django.utils.text import slugify
 
 from results.models import AcademicYear, School, SchoolClass, Subject, Term
 
@@ -9,49 +11,121 @@ from .models import (
 )
 
 
+def _version_for_grade(grade):
+    """Latest curriculum version for the grade's curriculum.
+
+    Falls back to creating an 'Official' current-year version so an upload can
+    never fail (or leave curriculum_version NULL) on a fresh system.
+    """
+    curriculum = grade.level.curriculum
+    version = curriculum.versions.order_by("-year").first()
+    if version is None:
+        version = CurriculumVersion.objects.create(
+            curriculum=curriculum, label="Official", year=timezone.localdate().year
+        )
+    return version
+
+
+def _learning_area_for_subject(curriculum, subject):
+    """Learning area whose name equals the subject name.
+
+    Scheme/lesson retrieval ranks sections by the subject name, so storing the
+    learning area under the SAME name guarantees generation matches — no
+    free-typed class/subject drift between uploads and plans.
+    """
+    area = LearningArea.objects.filter(
+        curriculum=curriculum, name__iexact=subject.name
+    ).first()
+    if area:
+        return area
+    code = slugify(subject.name) or "subject"
+    candidate, suffix = code, 2
+    while LearningArea.objects.filter(curriculum=curriculum, code=candidate).exists():
+        candidate = f"{code}-{suffix}"
+        suffix += 1
+    return LearningArea.objects.create(
+        curriculum=curriculum, name=subject.name, code=candidate
+    )
+
+
 class CurriculumDocumentForm(forms.ModelForm):
-    curriculum_name = forms.CharField(max_length=120, initial="CBC")
-    curriculum_code = forms.SlugField(max_length=40, initial="cbc")
-    version_label = forms.CharField(max_length=80, initial="Official")
-    version_year = forms.IntegerField(min_value=1900, max_value=2200)
-    level_name = forms.CharField(max_length=100, initial="Basic Education")
-    grade_name = forms.CharField(max_length=100)
-    grade_code = forms.SlugField(max_length=40)
-    learning_area_name = forms.CharField(max_length=120)
-    learning_area_code = forms.SlugField(max_length=50)
+    """Curriculum PDF upload.
+
+    Collects EXACTLY the Scheme of Work fields (School · Academic year · Term ·
+    Grade · Subject · Calendar · Title) plus the file, so the document always
+    lines up with the schemes and lesson plans it feeds. Grade and Subject are
+    system dropdowns — never free-typed class names that fail to match.
+    """
 
     class Meta:
         model = CurriculumDocument
-        fields = ["title", "publisher", "source_year", "file"]
+        fields = [
+            "school", "academic_year", "term", "grade", "subject", "calendar",
+            "title", "file",
+        ]
         widgets = {"file": forms.ClearableFileInput(attrs={"accept": ".pdf"})}
 
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Same scoping as SchemeForm: the shared Term 1/2/3 trio for everyone;
+        # school users are pinned to their own school, years, subjects and
+        # calendars (Control Tower sees them all).
+        self.fields["term"].queryset = _shared_term_queryset()
+        is_control = user and (
+            user.is_superuser or user.role in {"ceo", "super_admin"}
+        )
+        if user and not is_control:
+            school = user.school
+            self.fields["school"].queryset = School.objects.filter(pk=user.school_id)
+            self.fields["school"].initial = user.school_id
+            self.fields["academic_year"].queryset = AcademicYear.objects.filter(school=school)
+            self.fields["subject"].queryset = Subject.objects.filter(school=school)
+            self.fields["calendar"].queryset = AcademicCalendar.objects.filter(
+                Q(school=school) | Q(school__isnull=True)
+            )
+        # Nullable on legacy rows — required for every new upload (the grade
+        # drives retrieval; the rest keeps documents aligned with schemes).
+        for name in ("school", "academic_year", "term", "grade", "subject"):
+            self.fields[name].required = True
+        self.fields["grade"].help_text = (
+            "The class this document covers — the same list the Scheme and "
+            "Lesson steps use."
+        )
+        self.fields["subject"].help_text = (
+            "Stored as the document's learning area so generation always matches."
+        )
+        self.order_fields([
+            "school", "academic_year", "term", "grade", "subject", "calendar",
+            "title", "file",
+        ])
+
+    def clean(self):
+        cleaned = super().clean()
+        school = cleaned.get("school")
+        school_id = getattr(school, "id", None)
+        for field in ("academic_year", "term", "subject"):
+            value = cleaned.get(field)
+            if value and value.school_id not in {None, school_id}:
+                self.add_error(
+                    field,
+                    f"{field.replace('_', ' ').title()} must belong to the selected "
+                    "school or be a global (platform-wide) record.",
+                )
+        calendar = cleaned.get("calendar")
+        if calendar and calendar.school_id not in {None, school_id}:
+            self.add_error(
+                "calendar", "Calendar must be global or belong to the selected school."
+            )
+        return cleaned
+
     def save(self, user=None, commit=True):
-        curriculum, _ = Curriculum.objects.get_or_create(
-            code=self.cleaned_data["curriculum_code"],
-            defaults={"name": self.cleaned_data["curriculum_name"]},
-        )
-        version, _ = CurriculumVersion.objects.get_or_create(
-            curriculum=curriculum,
-            label=self.cleaned_data["version_label"],
-            year=self.cleaned_data["version_year"],
-        )
-        level, _ = CurriculumLevel.objects.get_or_create(
-            curriculum=curriculum, name=self.cleaned_data["level_name"]
-        )
-        grade, _ = Grade.objects.get_or_create(
-            level=level,
-            code=self.cleaned_data["grade_code"],
-            defaults={"name": self.cleaned_data["grade_name"]},
-        )
-        area, _ = LearningArea.objects.get_or_create(
-            curriculum=curriculum,
-            code=self.cleaned_data["learning_area_code"],
-            defaults={"name": self.cleaned_data["learning_area_name"]},
-        )
+        grade = self.cleaned_data["grade"]
+        subject = self.cleaned_data["subject"]
+        version = _version_for_grade(grade)
         document = super().save(commit=False)
         document.curriculum_version = version
         document.grade = grade
-        document.learning_area = area
+        document.learning_area = _learning_area_for_subject(version.curriculum, subject)
         document.uploaded_by = user
         if commit:
             document.save()
@@ -59,52 +133,45 @@ class CurriculumDocumentForm(forms.ModelForm):
 
 
 class ResourceForm(forms.ModelForm):
-    """Control Tower upload for textbooks, guides and other resources."""
+    """Control Tower upload for textbooks, guides and other resources.
 
-    curriculum_name = forms.CharField(max_length=120, initial="CBC")
-    curriculum_code = forms.SlugField(max_length=40, initial="cbc")
-    version_label = forms.CharField(max_length=80, initial="Official")
-    version_year = forms.IntegerField(min_value=1900, max_value=2200)
-    grade_name = forms.CharField(max_length=100)
-    grade_code = forms.SlugField(max_length=40)
-    learning_area_name = forms.CharField(max_length=120)
-    learning_area_code = forms.SlugField(max_length=50)
+    Class (Grade) and Subject use the SAME system dropdowns as the Scheme
+    step, and the subject is stored as the book's learning area so approved
+    books always retrieve for the plans that need them.
+    """
+
+    subject = forms.ModelChoiceField(
+        queryset=Subject.objects.all(),
+        help_text="Stored as the book's learning area so it matches schemes.",
+    )
 
     class Meta:
         model = Resource
         fields = [
-            "title", "resource_type", "author", "publisher", "publication_year",
-            "description", "file",
+            "title", "resource_type", "grade", "subject", "author", "publisher",
+            "publication_year", "description", "file",
         ]
         widgets = {"file": forms.ClearableFileInput(attrs={"accept": ".pdf"})}
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["grade"].required = True
+        self.fields["grade"].help_text = (
+            "The class this book is for — the same list the Scheme step uses."
+        )
+        self.order_fields([
+            "title", "resource_type", "grade", "subject", "author", "publisher",
+            "publication_year", "description", "file",
+        ])
+
     def save(self, commit=True):
-        curriculum, _ = Curriculum.objects.get_or_create(
-            code=self.cleaned_data["curriculum_code"],
-            defaults={"name": self.cleaned_data["curriculum_name"]},
-        )
-        version, _ = CurriculumVersion.objects.get_or_create(
-            curriculum=curriculum,
-            label=self.cleaned_data["version_label"],
-            year=self.cleaned_data["version_year"],
-        )
-        level, _ = CurriculumLevel.objects.get_or_create(
-            curriculum=curriculum, name="Basic Education"
-        )
-        grade, _ = Grade.objects.get_or_create(
-            level=level,
-            code=self.cleaned_data["grade_code"],
-            defaults={"name": self.cleaned_data["grade_name"]},
-        )
-        area, _ = LearningArea.objects.get_or_create(
-            curriculum=curriculum,
-            code=self.cleaned_data["learning_area_code"],
-            defaults={"name": self.cleaned_data["learning_area_name"]},
-        )
+        grade = self.cleaned_data["grade"]
+        subject = self.cleaned_data["subject"]
+        version = _version_for_grade(grade)
         resource = super().save(commit=False)
         resource.curriculum_version = version
         resource.grade = grade
-        resource.learning_area = area
+        resource.learning_area = _learning_area_for_subject(version.curriculum, subject)
         if commit:
             resource.save()
         return resource

@@ -59,7 +59,9 @@ def dashboard(request):
     documents = CurriculumDocument.objects.select_related(
         "curriculum_version__curriculum", "grade", "learning_area"
     )[:12]
-    calendars = _scoped(AcademicCalendar.objects.all(), request)[:12]
+    resources = Resource.objects.select_related(
+        "curriculum_version__curriculum", "grade", "learning_area"
+    )[:12]
     schemes = _scoped(
         SchemeOfWork.objects.select_related("school", "subject", "grade", "term"), request
     )[:12]
@@ -68,17 +70,17 @@ def dashboard(request):
     )[:12]
     context = {
         "documents": documents,
-        "calendars": calendars,
+        "resources": resources,
         "schemes": schemes,
         "lessons": lessons,
-        "document_form": CurriculumDocumentForm(),
-        "calendar_form": AcademicCalendarForm(user=request.user),
+        "document_form": CurriculumDocumentForm(user=request.user),
         "scheme_form": SchemeForm(user=request.user),
         "lesson_form": LessonPlanForm(
             school=_school(request), user=request.user,
             can_manage=request.curriculum_permissions["manage"],
         ),
         "can_manage": request.curriculum_permissions["manage"],
+        "is_control": request.curriculum_permissions["control"],
         "analytics_url": (
             "module_curriculum:control_dashboard"
             if request.curriculum_permissions["control"]
@@ -88,7 +90,8 @@ def dashboard(request):
         ),
         "counts": {
             "documents": CurriculumDocument.objects.filter(status="ready").count(),
-            "weeks": sum(calendar.weeks.count() for calendar in calendars),
+            "weeks": AcademicWeek.objects.count(),
+            "resources": Resource.objects.count(),
             "schemes": _scoped(SchemeOfWork.objects.all(), request).count(),
             "lessons": _scoped(LessonPlan.objects.all(), request).count(),
         },
@@ -402,7 +405,7 @@ def control_centre(request, tab="library"):
     context = {
         "tab": tab,
         "tabs": _centre_tabs(tab),
-        "document_form": CurriculumDocumentForm(),
+        "document_form": CurriculumDocumentForm(user=request.user),
         "resource_form": ResourceForm(),
         "calendar_form": AcademicCalendarForm(user=request.user),
     }
