@@ -521,7 +521,7 @@ def scheme_docx(scheme, tsc_number=""):
     rows = (
         ("NAME", scheme.teacher.get_full_name() if scheme.teacher else ""),
         ("TSC NO.", tsc_number or ""),
-        ("SCHOOL", scheme.school.name),
+        ("SCHOOL", scheme.school.name if scheme.school else "All schools"),
     )
     for row, (label, value) in zip(head.rows, rows):
         row.cells[0].text = label
@@ -540,7 +540,7 @@ def scheme_docx(scheme, tsc_number=""):
         if cell.paragraphs[0].runs:
             cell.paragraphs[0].runs[0].bold = True
     for cell, value in zip(info.rows[1].cells, (
-        scheme.school.name, scheme.grade.name, scheme.subject.name,
+        scheme.school.name if scheme.school else "All schools", scheme.grade.name, scheme.subject.name,
         scheme.term.name, scheme.academic_year.name,
     )):
         cell.text = value

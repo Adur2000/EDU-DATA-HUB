@@ -419,10 +419,17 @@ class CalendarAdoption(models.Model):
 
 class SchemeOfWork(models.Model):
     STATUS_CHOICES = [
-        ("draft", "Draft"), ("submitted", "Submitted"), ("approved", "Approved"),
+        ("draft", "Draft"),
+        ("submitted", "Submitted"), ("approved", "Approved"),
         ("rejected", "Rejected"),
     ]
-    school = models.ForeignKey("results.School", on_delete=models.CASCADE, related_name="schemes")
+    # school is NULL for platform-wide schemes: built once for every school
+    # and pushed to schools after publishing. School users' own generations
+    # still stamp their school server-side.
+    school = models.ForeignKey(
+        "results.School", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="schemes",
+    )
     teacher = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
     )

@@ -14,7 +14,7 @@ from .analytics import (
 )
 from .forms import (
     AcademicCalendarForm, CurriculumDocumentForm, LessonPlanForm, ResourceForm,
-    SchemeForm,
+    SchemeForm, _year_for_calendar,
 )
 from .models import (
     AcademicCalendar, AcademicWeek, CalendarAdoption, CalendarDraft,
@@ -43,14 +43,31 @@ def _school(request):
     return getattr(request.user, "school", None)
 
 
+def _document_calendar_years():
+    """calendar pk → academic year pk map for the Curriculum PDF form.
+
+    Uses the same derivation as the form validation (calendar FK, else the
+    year its run starts in) so the browser sync and the server agree.
+    """
+    mapping = {}
+    for cal in AcademicCalendar.objects.select_related("academic_year", "school"):
+        year = _year_for_calendar(cal)
+        mapping[str(cal.pk)] = year.pk if year else 0
+    return mapping
+
+
 def _scoped(queryset, request):
     if request.user.is_superuser or request.user.role in CONTROL_ROLES:
         return queryset
     school = _school(request)
-    queryset = queryset.filter(school=school)
+    # Platform-wide records (school=NULL) are visible to every school —
+    # that is how Control Tower pushes built documents down to schools.
+    queryset = queryset.filter(Q(school=school) | Q(school__isnull=True))
     permissions = getattr(request, "curriculum_permissions", {})
     if not permissions.get("manage") and hasattr(queryset.model, "teacher"):
-        queryset = queryset.filter(teacher=request.user)
+        queryset = queryset.filter(
+            Q(teacher=request.user) | Q(teacher__isnull=True)
+        )
     return queryset
 
 
@@ -74,6 +91,9 @@ def dashboard(request):
         "schemes": schemes,
         "lessons": lessons,
         "document_form": CurriculumDocumentForm(user=request.user),
+        # calendar pk → academic year pk, so the upload form can follow the
+        # selected calendar's year in the browser (the server enforces it too).
+        "document_calendar_years": _document_calendar_years(),
         "scheme_form": SchemeForm(user=request.user),
         "lesson_form": LessonPlanForm(
             school=_school(request), user=request.user,

@@ -107,7 +107,9 @@ def teacher_materials(request):
 
     if tab == "schemes":
         from modules.curriculum.models import SchemeOfWork
-        qs = (SchemeOfWork.objects.filter(school=school, status="approved")
+        qs = (SchemeOfWork.objects.filter(
+            Q(school=school) | Q(school__isnull=True), status="approved"
+        )
               .select_related("subject", "grade", "term"))
         if subjects:
             qs = qs.filter(subject_id__in=[s.id for s in subjects])
@@ -150,7 +152,9 @@ def teacher_materials(request):
 
     else:  # curriculum intelligence
         from modules.curriculum.models import SchemeOfWork, LessonPlan, TeachingRecord
-        schemes = SchemeOfWork.objects.filter(school=school, teacher=user)
+        schemes = SchemeOfWork.objects.filter(
+            Q(school=school) | Q(school__isnull=True), teacher=user
+        )
         lessons = LessonPlan.objects.filter(school=school, teacher=user)
         total_planned = cal.monthrange(date.today().year, date.today().month)[1]
         taught = TeachingRecord.objects.filter(teacher=user).count()
@@ -180,7 +184,10 @@ def teacher_material_download(request, kind, pk):
         title, fobj = obj.title, obj.file
     elif kind == "scheme":
         from modules.curriculum.models import SchemeOfWork
-        obj = get_object_or_404(SchemeOfWork, pk=pk, school=school)
+        obj = get_object_or_404(
+            SchemeOfWork.objects.filter(Q(school=school) | Q(school__isnull=True)),
+            pk=pk,
+        )
         title, fobj = obj.title, None
     else:
         from modules.curriculum.models import LessonPlan

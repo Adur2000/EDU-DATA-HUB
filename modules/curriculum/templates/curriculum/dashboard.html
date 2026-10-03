@@ -47,8 +47,10 @@
       <div class="pane active" id="document"><form method="post" enctype="multipart/form-data" action="{% url 'module_curriculum:upload_document' %}">{% csrf_token %}
         <div class="fields">{% for field in document_form %}<div class="field {% if field.name == 'file' or field.name == 'title' %}full{% endif %}"><label>{{ field.label }}</label>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>{% endfor %}</div>
         <button class="primary">Upload and build knowledge base</button>
-        <small>Same <b>School · Academic year · Term · Grade · Subject · Calendar</b> dropdowns as the Scheme step — generation always matches.</small>
-      </form></div>{% endif %}
+        <small>Same <b>Term · Grade · Subject · Calendar</b> dropdowns as the Scheme step — the <b>academic year follows the selected calendar</b>; curriculum is built once for every school.</small>
+      </form>{{ document_calendar_years|json_script:"docCalYears" }}<script>
+(function(){var pane=document.getElementById('document');if(!pane)return;var cal=pane.querySelector('[name="calendar"]');var yr=pane.querySelector('[name="academic_year"]');var map={};try{map=JSON.parse(document.getElementById('docCalYears').textContent);}catch(e){}if(!cal||!yr)return;cal.addEventListener('change',function(){var id=map[String(cal.value)];if(id&&yr.querySelector('option[value="'+id+'"]'))yr.value=String(id);});})();
+</script></div>{% endif %}
       <div class="pane {% if not is_control %}active{% endif %}" id="scheme"><form method="post" action="{% url 'module_curriculum:create_scheme' %}">{% csrf_token %}
         <div class="fields">{% for field in scheme_form %}<div class="field {% if field.name == 'title' %}full{% endif %}"><label>{{ field.label }}</label>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>{% endfor %}</div>
         <button class="primary">Generate grounded Scheme of Work</button>
