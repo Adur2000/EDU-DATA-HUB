@@ -12,9 +12,10 @@ import logging
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -142,6 +143,73 @@ def initiate_payment(request):
             {"ok": False, "message": "Payment initiation failed. Please try again."},
             status=502,
         )
+
+
+@login_required
+def parent_payment_status(request, reference):
+    """JSON status of one of the parent's own online payments. The Make
+    Payment page polls this after an STK push; once the transaction turns
+    successful it exposes receipt_url so the parent can download instantly."""
+    tx = _parent_transaction_for(request, reference)
+    if not tx:
+        return JsonResponse({"ok": False, "detail": "Not found"}, status=404)
+    payload = {
+        "ok": True,
+        "status": tx.status,
+        "reference": tx.reference,
+        "amount": str(tx.amount),
+        "receipt_number": tx.mpesa_receipt_number or "",
+    }
+    if tx.status == "success":
+        payload["receipt_url"] = reverse(
+            "module_payments:parent_receipt_pdf", args=[tx.reference]
+        )
+    return JsonResponse(payload)
+
+
+@login_required
+def parent_receipt_pdf(request, reference):
+    """Downloadable PDF receipt for one of the parent's own successful
+    online payments. Reuses the existing receipt PDF engine, with a strict
+    ownership check: a parent can only ever reach their own payments."""
+    tx = _parent_transaction_for(request, reference)
+    if not tx:
+        return HttpResponse("Not found", status=404)
+    if tx.status != "success":
+        messages.warning(
+            request,
+            "A receipt becomes available once the payment succeeds.",
+        )
+        return redirect("module_payments:parent_payment_home")
+    fee = services.find_fee_for_transaction(tx)
+    if not fee:
+        messages.warning(
+            request,
+            "Receipt not found for this payment — please contact the school office.",
+        )
+        return redirect("module_payments:parent_payment_home")
+    from results.views import download_receipt_pdf  # lazy: avoids import cycle
+
+    return download_receipt_pdf(request, fee.id)
+
+
+def _parent_transaction_for(request, reference):
+    """Resolve a PaymentTransaction the requesting parent owns (their own
+    transaction, or one for a student linked to them). Returns None when the
+    reference is unknown or does not belong to the requester."""
+    tx = (
+        PaymentTransaction.objects.filter(reference=reference)
+        .select_related("student", "student__school")
+        .first()
+    )
+    if not tx:
+        return None
+    user = request.user
+    if tx.parent_id == user.id:
+        return tx
+    if user.role == "parent" and services.parent_owns_student(user, tx.student):
+        return tx
+    return None
 
 
 # ---------------------------------------------------------------------------

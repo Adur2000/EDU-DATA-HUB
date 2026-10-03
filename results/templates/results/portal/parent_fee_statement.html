@@ -240,7 +240,7 @@
         {% if payments %}
           <div style="overflow-x:auto;">
             <table class="fex-table">
-              <thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Term</th></tr></thead>
+              <thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th><th>Term</th><th>Receipt</th></tr></thead>
               <tbody>
               {% for p in payments %}
                 <tr>
@@ -249,6 +249,7 @@
                   <td>{{ p.payment_method|default:"—" }}</td>
                   <td>{{ p.transaction_code|default:"—" }}</td>
                   <td>{{ p.term|default:"—" }}</td>
+                  <td><a href="{% url 'download_receipt_pdf' p.id %}" title="Download PDF receipt" style="color:#0284c7;font-weight:700;text-decoration:none;white-space:nowrap;">🧾 Receipt</a></td>
                 </tr>
               {% endfor %}
               </tbody>

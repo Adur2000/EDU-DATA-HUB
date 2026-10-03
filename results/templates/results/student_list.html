@@ -191,6 +191,25 @@ table.adm tbody tr:hover{background:#f8fbff;}
 .btn-save{background:#1d4ed8;color:#fff;border:none;} .btn-save:hover{background:#1e40af;}
 .btn-cancel{background:#fff;color:#334155;border:1px solid #e2e8f0;} .btn-cancel:hover{border-color:#94a3b8;}
 .btn-del{background:#dc2626;color:#fff;border:none;} .btn-del:hover{background:#b91c1c;}
+/* View popup */
+.vp-hero{background:linear-gradient(135deg,#eff6ff,#f8fafc);padding:24px 22px 18px;
+    text-align:center;border-bottom:1px solid #eef2f7;}
+.vp-photo{width:76px;height:76px;border-radius:50%;object-fit:cover;border:3px solid #fff;
+    box-shadow:0 4px 14px rgba(15,23,42,.15);margin:0 auto 10px;display:block;}
+.vp-photo.ph{background:#1d4ed8;color:#fff;display:flex;align-items:center;justify-content:center;
+    font-size:1.8rem;}
+.vp-name{font-size:1.15rem;font-weight:800;color:#0f172a;}
+.vp-sub{font-size:.78rem;color:#64748b;margin-top:3px;}
+.vp-rows{padding:8px 0;}
+.vp-row{display:flex;justify-content:space-between;align-items:center;gap:14px;
+    padding:11px 22px;border-bottom:1px solid #f1f5f9;font-size:.86rem;}
+.vp-row:last-child{border-bottom:none;}
+.vp-k{color:#475569;font-weight:700;display:flex;align-items:center;gap:8px;font-size:.8rem;}
+.vp-v{color:#0f172a;font-weight:700;text-align:right;}
+.vp-v.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600;}
+.vp-rank{display:inline-flex;align-items:center;gap:6px;background:#eff6ff;color:#1d4ed8;
+    padding:4px 12px;border-radius:999px;font-weight:800;font-size:.8rem;}
+.vp-rank.top{background:#fef9c3;color:#854d0e;}
 /* Delete confirm */
 .del-box{text-align:center;padding:10px 4px 0;}
 .del-icon{width:64px;height:64px;border-radius:50%;background:#fef2f2;display:flex;
@@ -357,7 +376,8 @@ table.adm tbody tr:hover{background:#f8fbff;}
                     <td>{{ student.prefect_of_class|yesno:"⭐,—" }}</td>
                     <td>
                         <div class="adm-actions">
-                            <a href="{% url 'student_detail' student.id %}" class="adm-act view">View</a>
+                            <button type="button" class="adm-act view js-view"
+                                    data-student='{{ student.view_json|escapejs }}'>View</button>
                             <button type="button" class="adm-act edit js-edit"
                                     data-student="{{ student.edit_json }}">Edit</button>
                             <button type="button" class="adm-act del js-del"
@@ -377,6 +397,42 @@ table.adm tbody tr:hover{background:#f8fbff;}
         </div>
 
         {% include "results/partials/pagination.html" with page_obj=page_obj item_name="students" %}
+    </div>
+</div>
+
+<!-- ═══════════ VIEW POPUP (in-page) ═══════════ -->
+<div class="modal-backdrop" id="viewBackdrop">
+    <div class="modal" style="max-width:560px;" role="dialog" aria-modal="true" aria-label="Student profile">
+        <div class="modal-head">
+            <h3>👤 Student Profile</h3>
+            <button type="button" class="modal-close" onclick="closeModal('viewBackdrop')">✕</button>
+        </div>
+        <div class="modal-body" style="padding:0;">
+            <div class="vp-hero">
+                <img id="vpPhoto" class="vp-photo" src="" alt="" style="display:none;">
+                <div id="vpAvatar" class="vp-photo ph">👤</div>
+                <div class="vp-name" id="vpName">—</div>
+                <div class="vp-sub">Student Profile Information</div>
+            </div>
+            <div class="vp-rows">
+                <div class="vp-row"><span class="vp-k">🆔 Student ID</span><span class="vp-v mono" id="vpSid">—</span></div>
+                <div class="vp-row"><span class="vp-k">👤 Full Name</span><span class="vp-v" id="vpFull">—</span></div>
+                <div class="vp-row"><span class="vp-k">⚧ Gender</span><span class="vp-v"><span id="vpGender" class="pill male">—</span></span></div>
+                <div class="vp-row"><span class="vp-k">🏫 Class</span><span class="vp-v" id="vpClass">—</span></div>
+                <div class="vp-row"><span class="vp-k">📘 Stream</span><span class="vp-v" id="vpStream">—</span></div>
+                <div class="vp-row"><span class="vp-k">🎓 Type</span><span class="vp-v" id="vpType">—</span></div>
+                <div class="vp-row"><span class="vp-k">🎂 Date of Birth</span><span class="vp-v" id="vpDob">—</span></div>
+                <div class="vp-row"><span class="vp-k">💰 Fees</span><span class="vp-v"><span id="vpFee" class="fee-pill fee-none">—</span></span></div>
+                <div class="vp-row"><span class="vp-k">🏅 Rank (latest exam)</span><span class="vp-v" id="vpRank">—</span></div>
+                <div class="vp-row"><span class="vp-k">👨‍👩‍👧 Parent</span><span class="vp-v" id="vpParent">—</span></div>
+                <div class="vp-row"><span class="vp-k">📞 Phone</span><span class="vp-v mono" id="vpPhone">—</span></div>
+            </div>
+        </div>
+        <div class="modal-foot">
+            <button type="button" class="adm-btn btn-cancel" onclick="closeModal('viewBackdrop')">Close</button>
+            <a id="vpEditLink" href="#" class="adm-btn primary" onclick="fromViewToEdit(event)">✏️ Edit This Student</a>
+            <a id="vpDetailLink" href="#" class="adm-btn ghost">Full Profile →</a>
+        </div>
     </div>
 </div>
 
@@ -686,10 +742,71 @@ table.adm tbody tr:hover{background:#f8fbff;}
         });
     });
 
+    /* ══════════ VIEW POPUP ══════════ */
+    var currentView = null;
+    function openViewModal(s){
+        currentView = s;
+        var set = function(id, text){ var el = document.getElementById(id); if(el) el.textContent = text; };
+        set("vpName", s.name || "—");
+        set("vpSid", s.student_id || "—");
+        set("vpFull", s.name || "—");
+        set("vpClass", s.class_name || "—");
+        set("vpStream", s.stream_name || "—");
+        set("vpType", s.type_label || "—");
+        set("vpDob", s.dob_display || "—");
+        set("vpParent", s.parent_name || "—");
+        set("vpPhone", s.parent_phone || "—");
+        var g = document.getElementById("vpGender");
+        if(g){
+            g.textContent = s.gender || "—";
+            g.className = "pill " + (s.gender === "Female" ? "female" : "male");
+        }
+        var f = document.getElementById("vpFee");
+        if(f){
+            if(s.fee_status === "paid"){ f.textContent = "✔ Cleared"; f.className = "fee-pill fee-paid"; }
+            else if(s.fee_status === "partial"){ f.textContent = (s.fee_balance || "—") + " due"; f.className = "fee-pill fee-partial"; }
+            else if(s.fee_status === "unpaid"){ f.textContent = (s.fee_balance || "—") + " due"; f.className = "fee-pill fee-unpaid"; }
+            else { f.textContent = "No invoice"; f.className = "fee-pill fee-none"; }
+        }
+        var r = document.getElementById("vpRank");
+        if(r){
+            if(s.rank){
+                var medal = s.rank === 1 ? " 🥇" : s.rank === 2 ? " 🥈" : s.rank === 3 ? " 🥉" : "";
+                r.innerHTML = '<span class="vp-rank ' + (s.rank <= 3 ? "top" : "") + '">#' +
+                    s.rank + " of " + s.of + medal + "</span>" +
+                    (s.exam ? '<span class=\"rank-sub\">' + s.exam + "</span>" : "");
+            } else { r.textContent = "—"; }
+        }
+        var ph = document.getElementById("vpPhoto");
+        var av = document.getElementById("vpAvatar");
+        if(ph && av){
+            if(s.photo_url){ ph.src = s.photo_url; ph.style.display = "block"; av.style.display = "none"; }
+            else { ph.style.display = "none"; av.style.display = "flex"; }
+        }
+        var el = document.getElementById("vpEditLink");
+        if(el) el.href = "#";
+        var dl = document.getElementById("vpDetailLink");
+        if(dl) dl.href = s.detail_url || "#";
+        openModal("viewBackdrop");
+    }
+
+    window.fromViewToEdit = function(ev){
+        ev.preventDefault();
+        closeModal("viewBackdrop");
+        if(currentView) openEditModal(currentView);
+        return false;
+    };
+
     /* ══════════ EVENT DELEGATION — survives any DOM/JS conflicts ══════════
-       One listener on document handles every row's Edit/Delete buttons,
+       One listener on document handles every row's View/Edit/Delete buttons,
        including rows re-rendered after filter changes. */
     document.addEventListener("click", function(e){
+        var viewBtn = e.target.closest(".js-view");
+        if(viewBtn){
+            var v = parsePayload(viewBtn);
+            if(v) openViewModal(v);
+            return;
+        }
         var editBtn = e.target.closest(".js-edit");
         if(editBtn){
             var s = parsePayload(editBtn);

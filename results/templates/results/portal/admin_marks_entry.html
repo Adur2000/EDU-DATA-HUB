@@ -165,7 +165,20 @@
       </form>
     </div>
     {% elif klass %}
-      <div class="pm-empty">No students in {{ klass.name }}.</div>
+      <div class="pm-empty">
+        <div>No students are enrolled in <b>{{ klass.name }}{% if klass.stream %} · {{ klass.stream.name }}{% endif %}</b>.</div>
+        {% if sibling_classes %}
+        <div style="margin-top:10px;">Students in a class named “{{ klass.name }}” are enrolled in:</div>
+        <ul style="list-style:none;padding:0;margin:8px 0 0;">
+          {% for sib in sibling_classes %}
+          <li style="margin:6px 0;">
+            <a class="btn btn-s" href="?tab=entry&amp;stream={{ sib.stream_id }}&amp;class={{ sib.cls.id }}&amp;exam={{ exam.id }}&amp;subject={{ subject.id }}">{{ sib.label }} — {{ sib.count }} student{{ sib.count|pluralize }} · load them →</a>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        <div style="margin-top:10px;">A student's class and stream are set on their record (Students → Edit).</div>
+      </div>
     {% endif %}
   {% endif %}
 </div>

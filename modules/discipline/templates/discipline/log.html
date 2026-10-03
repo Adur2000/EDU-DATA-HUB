@@ -77,7 +77,7 @@
                         <td><span class="pill {% if r.is_merit %}pill-merit{% else %}pill-demerit{% endif %}">{{ r.points|sign }}</span></td>
                         <td>{{ r.description|truncatechars:50 }}</td>
                         <td>{{ r.location|default:"—" }}</td>
-                        <td>{{ r.recorded_by.get_full_name|default:r.recorded_by.username|default:"—" }}</td>
+                        <td>{% if r.recorded_by %}{{ r.recorded_by.get_full_name|default:r.recorded_by.username }}{% else %}—{% endif %}</td>
                         <td>{{ r.timestamp|date:"M d, H:i" }}</td>
                         <td>
                             <span class="pill {% if r.status == 'Approved' %}pill-approved{% elif r.status == 'Pending' %}pill-pending{% elif r.status == 'Rejected' %}pill-rejected{% else %}pill-appeal{% endif %}">{{ r.status }}</span>

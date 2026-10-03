@@ -226,7 +226,32 @@ def _upsert_batch(school, teacher_user, klass, exam, subject, status="draft"):
     return batch
 
 
-@login_required
+def _same_name_class_hint(school, klass, allowed_ids=None):
+    """Same-name classes in this school that actually have students.
+
+    Schools often keep one class per stream with the same display name
+    ("Grade 9" in East and in north). A teacher assigned the empty twin
+    sees "No students" and assumes the whole grade is empty; this finds
+    the sibling classes where the learners actually are.
+
+    allowed_ids: class ids the current user may load (None = all, admin).
+    """
+    if klass is None:
+        return []
+    hints = []
+    for c in (SchoolClass.objects.filter(school=school, name=klass.name)
+              .exclude(pk=klass.pk).select_related("stream")):
+        n = Student.objects.filter(school=school, student_class=c).count()
+        if n:
+            label = f"{c.name} · {c.stream.name}" if c.stream else c.name
+            hints.append({
+                "cls": c, "label": label, "count": n,
+                "stream_id": c.stream_id or "",
+                "allowed": True if allowed_ids is None else c.pk in allowed_ids,
+            })
+    return hints
+
+
 def teacher_marks_entry(request):
     user = request.user
     golive = _require_teacher(user)
@@ -323,6 +348,8 @@ def teacher_marks_entry(request):
                 "klass": klass, "exam": exam, "subject": subject,
                 "students": students, "existing": existing,
                 "locked": False,
+                "sibling_classes": _same_name_class_hint(
+                    school, klass, allowed_ids=class_ids),
             })
 
     return render(request, "results/portal/teacher_marks_entry.html", ctx)
@@ -459,28 +486,73 @@ def teacher_self_attendance(request):
             messages.success(request, "Clocked out ✓")
         else:
             messages.warning(request, "No open clock-in for today.")
-    elif action == "leave":
-        from .models import LeaveRequest
+    elif action in ("leave", "offday"):
+        from datetime import datetime as _dt
+
+        from .models import LeaveRequest, Notification
+
+        school = _school_of(user)
+        if school is None:
+            messages.error(
+                request,
+                "Your account is not linked to a school, so the leave "
+                "request cannot be routed to your School Admin.",
+            )
+            return redirect("teacher_attendance_tabs")
+
+        offday = action == "offday"
+        raw_reason = request.POST.get("reason", "")
+        reason = ("[Off-day request] " + raw_reason) if offday else raw_reason
+        leave_type = "unpaid" if offday else request.POST.get("leave_type", "annual")
+
+        start_raw = request.POST.get("start_date") or str(today)
+        end_raw = request.POST.get("end_date") or start_raw
+        try:
+            start_d = _dt.strptime(str(start_raw), "%Y-%m-%d").date()
+        except ValueError:
+            start_d = today
+        try:
+            end_d = _dt.strptime(str(end_raw), "%Y-%m-%d").date()
+        except ValueError:
+            end_d = start_d
+        if end_d < start_d:
+            end_d = start_d
+        days = (end_d - start_d).days + 1
+
         lr = LeaveRequest.objects.create(
-            user=user, school=_school_of(user),
-            leave_type=request.POST.get("leave_type", "annual"),
-            start_date=request.POST.get("start_date") or today,
-            end_date=request.POST.get("end_date") or today,
-            reason=request.POST.get("reason", ""),
+            user=user, school=school,
+            leave_type=leave_type,
+            start_date=start_d,
+            end_date=end_d,
+            days_count=days,
+            reason=reason,
             status="pending",
         )
-        messages.success(request, "Leave application submitted to the School Admin.")
-    elif action == "offday":
-        from .models import LeaveRequest
-        LeaveRequest.objects.create(
-            user=user, school=_school_of(user),
-            leave_type="unpaid",  # off-day request
-            start_date=request.POST.get("start_date") or today,
-            end_date=request.POST.get("end_date") or today,
-            reason="[Off-day request] " + request.POST.get("reason", ""),
-            status="pending",
-        )
-        messages.success(request, "Off-day request submitted.")
+
+        # Tell the school's admins a leave request is waiting on them.
+        type_label = lr.get_leave_type_display()
+        who = user.get_full_name() or user.username
+        range_txt = f"{start_d:%d %b %Y}" + (
+            f" – {end_d:%d %b %Y}" if end_d != start_d else "")
+        for _admin in get_user_model().objects.filter(
+                school=school, role="admin", is_active=True):
+            Notification.objects.create(
+                school=school,
+                actor=user,
+                message=(
+                    f"📋 {who} requested {type_label} ({days} day"
+                    f"{'s' if days != 1 else ''}, {range_txt}) — approve it in "
+                    f"HR & Payroll → Leave Requests. Ref #{lr.pk}."
+                ),
+            )
+
+        if offday:
+            messages.success(request, "Off-day request submitted to the School Admin.")
+        else:
+            messages.success(
+                request,
+                f"Leave application submitted to the School Admin "
+                f"({days} day{'s' if days != 1 else ''}).")
     return redirect("teacher_attendance_tabs")
 
 
@@ -750,6 +822,7 @@ def admin_marks_entry(request):
                 "klass": klass, "exam": exam, "subject": subject,
                 "students": students, "existing": existing,
                 "is_admin": True,
+                "sibling_classes": _same_name_class_hint(school, klass),
             })
     return render(request, "results/portal/admin_marks_entry.html", ctx)
 

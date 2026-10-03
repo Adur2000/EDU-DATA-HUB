@@ -131,6 +131,9 @@ _PERM_FIELDS = [
     ("exams", "can_manage_exams"),
     ("analytics", "can_view_analytics"),
     ("attendance", "can_mark_attendance"),
+    ("communication", "can_access_communication"),
+    ("sports", "can_access_sports"),
+    ("discipline", "can_access_discipline"),
     ("fee_records", "can_view_fee_records"),
     ("exam_results", "can_view_exam_results"),
     ("teacher_records", "can_view_teacher_records"),
@@ -161,13 +164,24 @@ _PERM_FIELDS = [
     ("accountant", "can_manage_accountant"),
     ("transport", "can_access_transport"),
     ("health", "can_access_health"),
-    ("communication", "can_access_communication"),
     ("erp", "can_access_erp"),
-    ("sports", "can_access_sports"),
     ("approvals", "can_manage_approvals"),
     ("accommodation", "can_access_accommodation"),
-    ("discipline", "can_access_discipline"),
 ]
+
+# Friendly header labels for permission keys (sidebar-matching wording).
+# Keys not listed here fall back to the auto-generated title.
+_PERM_LABELS = {
+    "communication": "Messages",
+    "sports": "Sports & Clubs",
+    "discipline": "Discipline",
+}
+
+
+def _perm_label(key):
+    """Human header label for a permission key (sidebar-matching)."""
+    return _PERM_LABELS.get(
+        key, key.replace("can_", "").replace("_", " ").title())
 # NOTE: curriculum flags are intentionally NOT in _PERM_FIELDS - they are
 # admin-only grants handled explicitly in bulk_update_teacher_permissions.
 
@@ -271,35 +285,52 @@ def _rank_map(school, exam=None):
 
 def _latest_exam_rank_map(school, students):
     """student_id -> {"rank", "of", "exam"} for the latest exam each student's
-    class actually sat (same definition the parent portal uses).
+    class actually sat, ranked exactly like report-card generation:
 
-    One query for the latest exam per class + one per-exam ranking query for
-    the classes on this page — no per-student N+1."""
+    * cohort = every student in the same class (same school)
+    * score  = sum(marks) / (n * exam.max_score) * 100 per student
+    * competition ranking — ties share the same position
+
+    One query for the latest exam per class + one ranking query per class —
+    no per-student N+1."""
     from .models import Result
+    from django.db.models import Sum, Count
     if not students:
         return {}
     class_ids = {s.student_class_id for s in students if s.student_class_id}
     out = {}
     for cls_id in class_ids:
         latest_exam_id = (
-            Result.objects.filter(student__student_class_id=cls_id)
+            Result.objects.filter(student__student_class_id=cls_id,
+                                  student__school=school)
             .order_by("-exam__year", "-exam_id")
             .values_list("exam_id", flat=True).first()
         )
         if not latest_exam_id:
             continue
-        exam_name = (Exam.objects.filter(pk=latest_exam_id)
-                     .values_list("name", flat=True).first() or "")
-        per_student = (Result.objects.filter(exam_id=latest_exam_id,
-                                             student__student_class_id=cls_id)
-                       .values("student_id").annotate(a=Avg("marks")))
-        ranked = sorted(per_student,
-                        key=lambda r: (r["a"] if r["a"] is not None else 0),
-                        reverse=True)
-        cohort = len(ranked)
-        for idx, row in enumerate(ranked, start=1):
-            out[row["student_id"]] = {"rank": idx, "of": cohort,
-                                      "exam": exam_name}
+        exam_row = Exam.objects.filter(pk=latest_exam_id).values_list(
+            "name", "max_score").first()
+        if not exam_row:
+            continue
+        exam_name, max_score = exam_row[0], exam_row[1] or 100
+        rows = (Result.objects.filter(exam_id=latest_exam_id,
+                                      student__student_class_id=cls_id,
+                                      student__school=school)
+                .values("student_id")
+                .annotate(total=Sum("marks"), n=Count("id")))
+        scored = []
+        for row in rows:
+            n = row["n"] or 0
+            pct = round((row["total"] or 0) / (n * max_score) * 100, 4) if n else 0
+            scored.append((row["student_id"], pct))
+        scored.sort(key=lambda t: t[1], reverse=True)
+        ranks, prev, rank = {}, None, 0
+        for i, (sid, pct) in enumerate(scored, start=1):
+            if pct != prev:
+                rank, prev = i, pct
+            ranks[sid] = rank
+        for sid, r in ranks.items():
+            out[sid] = {"rank": r, "of": len(scored), "exam": exam_name}
     return out
 
 
@@ -472,7 +503,7 @@ def admin_staff_permissions_page(request):
     return render(request, "results/school_admin/staff_permissions.html", {
         "page_obj": page_obj,
         "entries": page_obj.object_list,
-        "perm_fields": _PERM_FIELDS,
+        "perm_fields": [(k, f, _perm_label(k)) for k, f in _PERM_FIELDS],
         "q": q,
         "kind_filter": kind_f,
         "total_entries": len(perm_entries),
@@ -575,8 +606,17 @@ def _perm_record_for(user):
     if t is not None and getattr(t, "teacherpermission", None) is not None:
         return t.teacherpermission
     if user.email:
-        t2 = (Teacher.objects.filter(email__iexact=user.email)
-              .select_related("teacherpermission").first())
+        # Prefer a roster row in the user's own school: demo data often
+        # duplicates the same person across schools, and a cross-school
+        # email match silently shadowed the real permission row.
+        t2 = None
+        if user.school_id:
+            t2 = (Teacher.objects.filter(email__iexact=user.email,
+                                         school_id=user.school_id)
+                  .select_related("teacherpermission").first())
+        if t2 is None:
+            t2 = (Teacher.objects.filter(email__iexact=user.email)
+                  .select_related("teacherpermission").first())
         if t2 is not None and getattr(t2, "teacherpermission", None) is not None:
             return t2.teacherpermission
     try:
@@ -586,8 +626,14 @@ def _perm_record_for(user):
     if rec is not None and getattr(rec, "staffpermission", None) is not None:
         return rec.staffpermission
     if user.email:
-        rec2 = (StaffRecord.objects.filter(email__iexact=user.email)
-                .select_related("staffpermission").first())
+        rec2 = None
+        if user.school_id:
+            rec2 = (StaffRecord.objects.filter(email__iexact=user.email,
+                                               school_id=user.school_id)
+                    .select_related("staffpermission").first())
+        if rec2 is None:
+            rec2 = (StaffRecord.objects.filter(email__iexact=user.email)
+                    .select_related("staffpermission").first())
         if rec2 is not None and getattr(rec2, "staffpermission", None) is not None:
             return rec2.staffpermission
     return None
@@ -1022,6 +1068,16 @@ def login_view(request):
             if hasattr(user, "role") and user.role == "teacher":
                 return redirect("teacher_dashboard")
 
+            if hasattr(user, "role") and user.role == "staff":
+                # Role-based landing: an Accountant goes straight to the
+                # Accountant (finance) dashboard.
+                try:
+                    if user.staff_record.role == "Accountant":
+                        return redirect("accountant_dashboard")
+                except Exception:
+                    pass
+                return redirect("staff_dashboard")
+
             # =========================
             # STUDENT / PARENT PORTALS
             # =========================
@@ -1059,16 +1115,113 @@ def login_view(request):
 def logout_view(request):
     logout(request)
     return redirect("login")
-# views.py
 def register_view(request):
-    if request.method == "POST":
-        username = request.POST["username"]
-        password = request.POST["password"]
-        # create user
-        user = User.objects.create_user(username=username, password=password)
-        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    """Create-your-school signup: brand-new users register their school,
+    become its School Admin with a 30-day trial, and land on their
+    dashboard ready to add students, staff and classes."""
+    if request.user.is_authenticated:
         return redirect("dashboard")
-    return render(request, "results/register.html")
+
+    errors = {}
+    values = {"school_name": "", "full_name": "", "username": "", "email": ""}
+
+    if request.method == "POST":
+        import re as _re
+        from datetime import date as _date
+        from datetime import timedelta as _td
+
+        from django.db import transaction as _transaction
+
+        from .models import School as _School, SchoolSubscription as _Sub
+
+        values["school_name"] = (request.POST.get("school_name") or "").strip()
+        values["full_name"] = (request.POST.get("full_name") or "").strip()
+        values["username"] = (request.POST.get("username") or "").strip()
+        values["email"] = (request.POST.get("email") or "").strip().lower()
+        password1 = request.POST.get("password1") or ""
+        password2 = request.POST.get("password2") or ""
+
+        if not values["school_name"]:
+            errors["school_name"] = "School name is required."
+        if not values["full_name"]:
+            errors["full_name"] = "Your full name is required."
+        if not values["username"]:
+            errors["username"] = "Username is required."
+        elif " " in values["username"] or ":" in values["username"] or "@" in values["username"]:
+            # ':' is reserved for SchoolCode:ID logins; keep usernames simple.
+            errors["username"] = "Use letters, numbers, dots, dashes or underscores only."
+        elif User.objects.filter(username__iexact=values["username"]).exists():
+            errors["username"] = "That username is already taken."
+        if values["email"] and User.objects.filter(email__iexact=values["email"]).exists():
+            errors["email"] = "An account with that email already exists."
+        if len(password1) < 6:
+            errors["password1"] = "Password must be at least 6 characters."
+        if password1 != password2:
+            errors["password2"] = "Passwords do not match."
+
+        if not errors:
+            with _transaction.atomic():
+                # Unique school code, matching the SCH0001 convention that
+                # student/parent logins (SchoolCode:ID) depend on.
+                existing_codes = list(
+                    _School.objects.exclude(code__isnull=True)
+                    .values_list("code", flat=True)
+                )
+                max_n = 0
+                for code in existing_codes:
+                    m = _re.match(r"^SCH(\d+)$", code)
+                    if m:
+                        max_n = max(max_n, int(m.group(1)))
+                school_code = None
+                candidate = max_n + 1
+                while candidate <= 999999:
+                    trial_code = f"SCH{candidate:04d}"
+                    if trial_code not in existing_codes:
+                        school_code = trial_code
+                        break
+                    candidate += 1
+                if school_code is None:
+                    import secrets as _secrets
+                    school_code = f"SCH{_secrets.randbelow(900000) + 100000}"
+
+                school = _School.objects.create(
+                    name=values["school_name"], code=school_code
+                )
+                parts = values["full_name"].split(" ", 1)
+                user = User.objects.create_user(
+                    username=values["username"],
+                    email=values["email"] or None,
+                    password=password1,
+                    first_name=parts[0],
+                    last_name=parts[1] if len(parts) > 1 else "",
+                    role="admin",
+                    school=school,
+                )
+                # 30-day trial so every module is reachable immediately.
+                # A post_save signal may already have created a subscription
+                # row for the new school — update it rather than colliding.
+                _Sub.objects.update_or_create(
+                    school=school,
+                    defaults={
+                        "plan_type": "trial",
+                        "start_date": _date.today(),
+                        "end_date": _date.today() + _td(days=30),
+                        "is_active": True,
+                    },
+                )
+            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+            messages.success(
+                request,
+                f"Welcome to EduData Hub, {user.first_name or user.username}! "
+                f"Your school {school.name} (code {school.code}) is ready — "
+                "start by adding students, teachers and classes.",
+            )
+            return redirect("school_admin_dashboard")
+
+    return render(request, "results/register.html", {
+        "errors": errors,
+        "values": values,
+    })
 
 # ---------------- STUDENTS CRUD ----------------
 @login_required
@@ -1120,8 +1273,10 @@ def student_list(request):
     ranks = _rank_map(request.user.school)
     exam_ranks = _latest_exam_rank_map(request.user.school, page_students)
 
-    # Row-action payloads for the in-page edit/delete modals.
+    # Row-action payloads for the in-page edit/delete/view modals.
     for _s in page_students:
+        _fb = fee_balances.get(_s.id) or {}
+        _xr = exam_ranks.get(_s.id) or {}
         _s.edit_json = json.dumps({
             "id": _s.id, "name": _s.name, "student_id": _s.student_id,
             "gender": _s.gender, "student_class_id": _s.student_class_id,
@@ -1134,6 +1289,25 @@ def student_list(request):
         _s.delete_json = json.dumps({
             "id": _s.id, "name": _s.name, "student_id": _s.student_id,
             "class_name": str(_s.student_class) if _s.student_class else "",
+        })
+        _s.view_json = json.dumps({
+            "id": _s.id, "name": _s.name, "student_id": _s.student_id,
+            "gender": _s.gender,
+            "class_name": str(_s.student_class) if _s.student_class else "—",
+            "stream_name": (str(_s.student_class.stream)
+                            if _s.student_class and _s.student_class.stream else "—"),
+            "type_label": _s.student_type_label,
+            "dob_display": _s.date_of_birth.strftime("%b %d, %Y") if _s.date_of_birth else "—",
+            "parent_name": _s.parent_name or "—",
+            "parent_phone": _s.parent_phone or "—",
+            "prefect": bool(_s.prefect_of_class),
+            "photo_url": _s.photo.url if _s.photo else "",
+            "fee_status": _fb.get("status"),
+            "fee_balance": _fb.get("balance_display", "—"),
+            "in_credit": bool(_fb.get("in_credit")),
+            "rank": _xr.get("rank"), "of": _xr.get("of"),
+            "exam": _xr.get("exam"),
+            "detail_url": reverse("student_detail", args=[_s.id]),
         })
 
     outstanding_total = sum(
@@ -1428,7 +1602,7 @@ def edit_teacher(request, id):
 
     teacher = get_object_or_404(Teacher, pk=id, school=school)
 
-    form = TeacherForm(request.POST or None, instance=teacher)
+    form = TeacherForm(request.POST or None, request.FILES or None, instance=teacher)
 
     classes = SchoolClass.objects.filter(school=school)
     subjects = Subject.objects.filter(school=school)
@@ -1671,6 +1845,16 @@ def login_view(request):
             if hasattr(user, "role") and user.role == "teacher":
                 return redirect("teacher_dashboard")
 
+            if hasattr(user, "role") and user.role == "staff":
+                # Role-based landing: an Accountant goes straight to the
+                # Accountant (finance) dashboard.
+                try:
+                    if user.staff_record.role == "Accountant":
+                        return redirect("accountant_dashboard")
+                except Exception:
+                    pass
+                return redirect("staff_dashboard")
+
             # =========================
             # STUDENT / PARENT PORTALS
             # =========================
@@ -1708,16 +1892,6 @@ def login_view(request):
 def logout_view(request):
     logout(request)
     return redirect("login")
-# views.py
-def register_view(request):
-    if request.method == "POST":
-        username = request.POST["username"]
-        password = request.POST["password"]
-        # create user
-        user = User.objects.create_user(username=username, password=password)
-        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
-        return redirect("dashboard")
-    return render(request, "results/register.html")
 
 
 # ---------------- TEACHERS CRUD ----------------
@@ -1744,7 +1918,7 @@ def teacher_list(request):
 @login_required
 def add_teacher(request, school_id=None):
 
-    form = TeacherForm(request.POST or None)
+    form = TeacherForm(request.POST or None, request.FILES or None)
 
     if request.method == "POST" and form.is_valid():
         from django.db import transaction
@@ -1781,10 +1955,15 @@ def add_teacher(request, school_id=None):
                         "A teacher with this email already exists in the system.")
                     raise ValueError("dup-email")
 
-                # ---- unique username from the email ----
+                # ---- login username: explicit field or derived from email ----
                 UserM = get_user_model()
                 raw_password = form.cleaned_data.get("password") or get_random_string(10)
-                base_u = (teacher.email or teacher.full_name or "teacher").split("@")[0].split()[0][:140] or "teacher"
+                base_u = (
+                    form.cleaned_data.get("username").strip()
+                    or (teacher.email or teacher.full_name or "teacher").split("@")[0].split()[0][:140]
+                    or "teacher"
+                )
+                base_u = base_u.replace(" ", "_")[:140] or "teacher"
                 username, i = base_u, 2
                 while UserM.objects.filter(username__iexact=username).exclude(
                         email=(teacher.email or "")).exists():
@@ -1800,6 +1979,7 @@ def add_teacher(request, school_id=None):
                         school=school,
                         first_name=(teacher.full_name or "").split()[0][:150] if teacher.full_name else "",
                         last_name=" ".join((teacher.full_name or "").split()[1:])[:150],
+                        must_change_password=True,
                     )
                 except Exception:
                     user = None  # email collision or similar — teacher record still saves
@@ -1866,7 +2046,7 @@ def edit_teacher(request, id):
         # edit within the teacher's current school instead of erroring.
         teacher = get_object_or_404(Teacher, pk=id)
         school = teacher.school
-        form = TeacherForm(request.POST or None, instance=teacher)
+        form = TeacherForm(request.POST or None, request.FILES or None, instance=teacher)
         classes = SchoolClass.objects.filter(school=school)
         subjects = Subject.objects.filter(school=school)
         return _save_teacher_edits(request, teacher, school, form, classes, subjects)
@@ -1883,7 +2063,7 @@ def edit_teacher(request, id):
     # save below would wipe the teacher's school.
     keep_school_id = teacher.school_id
 
-    form = TeacherForm(request.POST or None, instance=teacher)
+    form = TeacherForm(request.POST or None, request.FILES or None, instance=teacher)
 
     classes = SchoolClass.objects.filter(school=school)
     subjects = Subject.objects.filter(school=school)
@@ -3535,6 +3715,19 @@ def dashboard(request):
         # Class/stream filter options for the Quick Report Export dialog.
         report_classes = SchoolClass.objects.filter(school=school).order_by("name")
         report_streams = Stream.objects.filter(school=school).order_by("name")
+        # Terms for the Analytics Summary export filter. Some legacy Term
+        # rows have school=NULL and are only reachable through the school's
+        # exams, so union them with the school's own terms and de-duplicate.
+        _term_ids = set(
+            Term.objects.filter(school=school).values_list("id", flat=True)
+        ) | set(
+            Exam.objects.filter(school=school)
+            .exclude(term__isnull=True)
+            .values_list("term_id", flat=True)
+        )
+        report_terms = Term.objects.filter(id__in=_term_ids).order_by(
+            "-start_date", "name"
+        )
 
         # Live subscription status shown in the dashboard header
         subscription = getattr(school, "schoolsubscription", None)
@@ -3648,13 +3841,21 @@ def dashboard(request):
         perm_card = [dict(e, granted={
             field: getattr(e["perm"], field, False)
             for _p, field in _PERM_FIELDS}) for e in perm_card]
+        # The card renders the PAGINATED table (perm_page) so every
+        # teacher/staff is reachable, not just the top-8 slice; enrich the
+        # visible page the same way for the granted-map lookups.
+        perm_page_entries = [
+            dict(e, granted={
+                field: getattr(e["perm"], field, False)
+                for _p, field in _PERM_FIELDS})
+            for e in perm_page.object_list
+        ]
         # Header labels: (post key, short label, field name, human title).
         # The post key lets the dashboard card render REAL checkboxes that
         # submit to bulk_update_staff_permissions with the same
         # "<key>_<kind>_<id>" naming as the full permissions page.
         perm_card_fields = [
-            (k, k.replace("can_", "").replace("_", " ").title(), f,
-             k.replace("can_", "").replace("_", " ").title())
+            (k, _perm_label(k), f, _perm_label(k))
             for k, f in _PERM_FIELDS]
 
         activity_card = list(audit_logs_all[:8])
@@ -3809,19 +4010,31 @@ def dashboard(request):
         else:
             _day_counts = {}
 
-        attendance_trend_dates = []
-        attendance_trend_present = []
-        attendance_trend_absent = []
-        _d = trend_start
-        while _d <= trend_end:
-            _counts = _day_counts.get(_d, {})
-            attendance_trend_dates.append(_d.strftime("%d %b"))
-            attendance_trend_present.append(_counts.get("Present", 0))
-            # "Absent" line includes Late — any student not marked present
-            attendance_trend_absent.append(
-                _counts.get("Absent", 0) + _counts.get("Late", 0)
-            )
-            _d += timedelta(days=1)
+        def _trend_series(start, end):
+            """Daily present/absent series for one window (absent includes late)."""
+            dates, present, absent = [], [], []
+            if start and end and end >= start:
+                d = start
+                while d <= end:
+                    c = _day_counts.get(d, {})
+                    dates.append(d.strftime("%d %b"))
+                    present.append(c.get("Present", 0))
+                    absent.append(c.get("Absent", 0) + c.get("Late", 0))
+                    d += timedelta(days=1)
+            return {"labels": dates, "present": present, "absent": absent}
+
+        # Full term/year-to-date series (default view) plus fixed 7/30/90-day
+        # windows for the Attendance Analytics range buttons.
+        _base = _trend_series(trend_start, trend_end)
+        attendance_trend_dates = _base["labels"]
+        attendance_trend_present = _base["present"]
+        attendance_trend_absent = _base["absent"]
+        attendance_ranges = {}
+        for _days in (7, 30, 90):
+            _wstart = _today - timedelta(days=_days - 1)
+            if trend_start and _wstart < trend_start:
+                _wstart = trend_start
+            attendance_ranges[str(_days)] = _trend_series(_wstart, min(_today, trend_end))
         fee_labels = ["Collected", "Pending"]
         fee_values = [collected_fees, pending_fees]
         
@@ -3873,6 +4086,7 @@ def dashboard(request):
             "attendance_trend_dates_json": json.dumps(attendance_trend_dates),
             "attendance_trend_present_json": json.dumps(attendance_trend_present),
             "attendance_trend_absent_json": json.dumps(attendance_trend_absent),
+            "attendance_ranges_json": json.dumps(attendance_ranges),
 
             "attendance_lookup": attendance_lookup,
             "week_days_display": week_days,
@@ -3884,6 +4098,7 @@ def dashboard(request):
             "students_card": students_card,
             "perm_card": perm_card,
             "perm_card_fields": perm_card_fields,
+            "perm_page_entries": perm_page_entries,
             "activity_card": activity_card,
 
             "teacher_records": teacher_records,
@@ -3906,6 +4121,7 @@ def dashboard(request):
             "import_formats": IMPORT_FORMATS,
             "report_classes": report_classes,
             "report_streams": report_streams,
+            "report_terms": report_terms,
         })
 
     # =========================================================
@@ -8530,8 +8746,11 @@ def download_weekly_overview(request):
 
     return response
 
+@login_required
 def student_detail(request, pk):
-    student = get_object_or_404(Student, id=pk)
+    school = get_school(request.user)
+    student = (get_object_or_404(Student, id=pk, school=school)
+               if school else get_object_or_404(Student, id=pk))
 
     return render(request, "results/student_detail.html", {
         "student": student
@@ -11483,9 +11702,22 @@ def generate_invoice_pdf(request, invoice_id):
         school=school
     )
 
-    return render(request, "results/invoice_pdf.html", {
-        "invoice": invoice
-    })
+    payments = invoice.payments.order_by("date_paid")
+    html = render_to_string("results/invoice_pdf.html", {
+        "invoice": invoice,
+        "payments": payments,
+        "school": school,
+        "school_logo_url": (
+            school.logo.url if getattr(school, "logo", None) else ""
+        ),
+        "today": timezone.now().date(),
+    }, request=request)
+    response = HttpResponse(content_type="application/pdf")
+    response["Content-Disposition"] = (
+        f'attachment; filename="{invoice.invoice_number}.pdf"'
+    )
+    pisa.CreatePDF(html, dest=response, link_callback=_pdf_link_callback)
+    return response
 
 
 
@@ -11807,6 +12039,18 @@ def download_receipt_pdf(request, fee_id):
               model_name="Fee", object_id=fee_id, request=request)
 
     fee = get_object_or_404(Fee, id=fee_id)
+
+    # Parents may only download receipts for their own children's payments
+    # (office/accountant flows are unchanged). Portal parents have their own
+    # payment endpoints; this guard closes the generic receipt URL for them.
+    if getattr(request.user, "role", "") == "parent":
+        from modules.payments.services import parent_owns_student
+
+        if not (
+            fee.received_by_id == request.user.id
+            or parent_owns_student(request.user, fee.student)
+        ):
+            return HttpResponse("Forbidden", status=403)
 
     def _link_callback(uri, rel):
         from django.conf import settings
@@ -12308,7 +12552,8 @@ def api_reset_user_password(request, user_id):
         )
 
     target.set_password(new_password)
-    target.save()
+    target.must_change_password = True
+    target.save(update_fields=["password", "must_change_password"])
 
     x_forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
     ip = x_forwarded.split(",")[0] if x_forwarded else request.META.get("REMOTE_ADDR")
@@ -12635,6 +12880,16 @@ def approve_leave(request, pk):
     lr.status      = "approved"
     lr.approved_by = request.user
     lr.save()
+    from .models import Notification as _Notif
+    _Notif.objects.create(
+        school=school,
+        actor=request.user,
+        message=(
+            f"✅ Your {lr.get_leave_type_display()} request "
+            f"({lr.start_date:%d %b} – {lr.end_date:%d %b}) was APPROVED by "
+            f"{request.user.get_full_name() or request.user.username}."
+        ),
+    )
     messages.success(request, f"Leave for {lr.user.get_full_name()} approved.")
     return redirect("hr_dashboard")
 
@@ -12653,6 +12908,16 @@ def reject_leave(request, pk):
     lr.approved_by      = request.user
     lr.rejection_reason = reason
     lr.save()
+    from .models import Notification as _Notif
+    _Notif.objects.create(
+        school=school,
+        actor=request.user,
+        message=(
+            f"❌ Your {lr.get_leave_type_display()} request "
+            f"({lr.start_date:%d %b} – {lr.end_date:%d %b}) was rejected. "
+            f"Reason: {reason}"
+        ),
+    )
     messages.warning(request, f"Leave for {lr.user.get_full_name()} rejected.")
     return redirect("hr_dashboard")
 
@@ -13304,7 +13569,9 @@ def teachers_and_staff(request):
 
     school = get_school(request.user)
 
-    # Handle the Add-Staff modal POST exactly as staff_management does.
+    # Handle the Add-Staff modal POST exactly as staff_management does,
+    # plus optional login credentials (username + password) for the new
+    # staff member's portal account.
     if request.method == "POST" and school:
         name = request.POST.get("name", "").strip()
         role = request.POST.get("role", "").strip()
@@ -13312,13 +13579,20 @@ def teachers_and_staff(request):
         phone = request.POST.get("phone", "").strip()
         national_id = request.POST.get("national_id", "").strip()
         payroll_number = request.POST.get("payroll_number", "").strip()
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password", "")
 
         if not name:
             messages.error(request, "Staff name is required.")
         elif role not in dict(StaffRecord.ROLE_CHOICES):
             messages.error(request, "Please select a valid role.")
+        elif password and len(password) < 6:
+            messages.error(request, "Password must be at least 6 characters.")
+        elif username and User.objects.filter(username__iexact=username).exists():
+            messages.error(
+                request, f"Username '{username}' is already taken.")
         else:
-            StaffRecord.objects.create(
+            rec = StaffRecord.objects.create(
                 school=school,
                 name=name,
                 role=role,
@@ -13328,8 +13602,33 @@ def teachers_and_staff(request):
                 payroll_number=payroll_number or None,
                 police_clearance=request.FILES.get("police_clearance"),
                 national_id_file=request.FILES.get("national_id_file"),
+                photo=request.FILES.get("photo"),
             )
-            messages.success(request, f"Staff member '{name}' added successfully.")
+            from .models import apply_role_permissions
+            apply_role_permissions(rec)
+            if username and password:
+                first = name.split()[0][:150] if name.split() else ""
+                last = " ".join(name.split()[1:])[:150]
+                login_user = User.objects.create_user(
+                    username=username,
+                    email=email or "",
+                    password=password,
+                    role="staff",
+                    school=school,
+                    first_name=first,
+                    last_name=last,
+                    must_change_password=True,
+                )
+                rec.user = login_user
+                rec.save(update_fields=["user"])
+                messages.success(
+                    request,
+                    f"Staff member '{name}' added. Login — username: {username}, "
+                    "password as entered (they will be asked to change it on "
+                    "first login).")
+            else:
+                messages.success(
+                    request, f"Staff member '{name}' added successfully.")
         return redirect("teachers_and_staff")
 
     tab = request.GET.get("tab", "staff")
@@ -13363,6 +13662,10 @@ def teachers_and_staff(request):
         for t in teachers:
             sr = getattr(t, "staff_record", None)
             t.payroll_number = sr.payroll_number if sr else None
+            t.login_username = (
+                t.user.username if t.user_id else
+                (sr.user.username if sr and sr.user_id else None)
+            )
 
     total_staff = (
         StaffRecord.objects.filter(school=school).count() if school else 0
@@ -13416,13 +13719,19 @@ def staff_management(request):
         phone = request.POST.get("phone", "").strip()
         national_id = request.POST.get("national_id", "").strip()
         payroll_number = request.POST.get("payroll_number", "").strip()
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password", "")
 
         if not name:
             messages.error(request, "Staff name is required.")
         elif role not in dict(StaffRecord.ROLE_CHOICES):
             messages.error(request, "Please select a valid role.")
+        elif password and len(password) < 6:
+            messages.error(request, "Password must be at least 6 characters.")
+        elif username and User.objects.filter(username__iexact=username).exists():
+            messages.error(request, f"Username '{username}' is already taken.")
         else:
-            StaffRecord.objects.create(
+            rec = StaffRecord.objects.create(
                 school=school,
                 name=name,
                 role=role,
@@ -13432,8 +13741,33 @@ def staff_management(request):
                 payroll_number=payroll_number or None,
                 police_clearance=request.FILES.get("police_clearance"),
                 national_id_file=request.FILES.get("national_id_file"),
+                photo=request.FILES.get("photo"),
             )
-            messages.success(request, f"Staff member '{name}' added successfully.")
+            from .models import apply_role_permissions
+            apply_role_permissions(rec)
+            if username and password:
+                first = name.split()[0][:150] if name.split() else ""
+                last = " ".join(name.split()[1:])[:150]
+                login_user = User.objects.create_user(
+                    username=username,
+                    email=email or "",
+                    password=password,
+                    role="staff",
+                    school=school,
+                    first_name=first,
+                    last_name=last,
+                    must_change_password=True,
+                )
+                rec.user = login_user
+                rec.save(update_fields=["user"])
+                messages.success(
+                    request,
+                    f"Staff member '{name}' added. Login — username: {username}, "
+                    "password as entered (they will be asked to change it on "
+                    "first login).")
+            else:
+                messages.success(
+                    request, f"Staff member '{name}' added successfully.")
 
         return redirect("staff_management")
 
@@ -13474,8 +13808,60 @@ def edit_staff(request, pk):
         staff.police_clearance = request.FILES["police_clearance"]
     if request.FILES.get("national_id_file"):
         staff.national_id_file = request.FILES["national_id_file"]
+    if request.FILES.get("photo"):
+        staff.photo = request.FILES["photo"]
+
+    # ----- login credentials (username / password) -----
+    new_username = (request.POST.get("username") or "").strip()
+    new_password = request.POST.get("password") or ""
+
+    login_user = staff.user or (
+        staff.teacher.user
+        if staff.teacher_id and staff.teacher.user_id else None
+    )
+
+    if new_password and len(new_password) < 6:
+        messages.error(request, "Password must be at least 6 characters.")
+        return redirect("teachers_and_staff")
+
+    current_username = login_user.username if login_user else ""
+    if new_username and new_username.lower() != current_username.lower():
+        if User.objects.filter(username__iexact=new_username).exclude(
+                pk=login_user.pk if login_user else None).exists():
+            messages.error(request, f"Username '{new_username}' is already taken.")
+            return redirect("teachers_and_staff")
+
+    if new_username or new_password:
+        if login_user is None:
+            if not (new_username and new_password):
+                messages.error(
+                    request,
+                    "To create a login, provide both username and password.")
+                return redirect("teachers_and_staff")
+            first = staff.name.split()[0][:150] if staff.name.split() else ""
+            last = " ".join(staff.name.split()[1:])[:150]
+            login_user = User.objects.create_user(
+                username=new_username,
+                email=staff.email or "",
+                password=new_password,
+                role="staff",
+                school=staff.school,
+                first_name=first,
+                last_name=last,
+                must_change_password=True,
+            )
+            staff.user = login_user
+        else:
+            if new_username:
+                login_user.username = new_username
+            if new_password:
+                login_user.set_password(new_password)
+                login_user.must_change_password = True
+            login_user.save()
 
     staff.save()
+    from .models import apply_role_permissions
+    apply_role_permissions(staff)
     messages.success(request, f"Staff member '{staff.name}' updated successfully.")
     return redirect("staff_management")
 

@@ -296,9 +296,48 @@ body {
         <div class="card"><h4>📚 Avg Score by Subject</h4><canvas id="subjectChart" style="max-height:200px;"></canvas></div>
     </div>
 
-    <div class="compare-toggle" style="margin-top:28px;">
-        <a href="?compare=exam" class="{% if compare == 'exam' or not compare %}active-compare{% endif %}">Per Exam</a>
-        <a href="?compare=term" class="{% if compare == 'term' %}active-compare{% endif %}">Per Term</a>
+    <!-- FILTER BAR — Term / Exam / Stream -->
+    <form method="GET" id="resForm">
+        <input type="hidden" name="compare" value="{{ compare }}">
+        <div class="filter-form" style="margin-bottom:20px;">
+            <div>
+                <label>Filter by Term</label>
+                <select name="term" onchange="document.getElementById('resForm').submit()">
+                    <option value="">All Terms</option>
+                    {% for t in term_options %}
+                    <option value="{{ t.name }}" {% if term_filter == t.name %}selected{% endif %}>{{ t.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label>Filter by Exam</label>
+                <select name="exam" onchange="document.getElementById('resForm').submit()">
+                    <option value="">All Exams</option>
+                    {% for ex in exam_options %}
+                    <option value="{{ ex.id }}" {% if exam_filter == ex.id|stringformat:"s" %}selected{% endif %}>{{ ex.name }}{% if ex.term %} — {{ ex.term.name }}{% endif %} ({{ ex.year }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label>Filter by Stream</label>
+                <select name="stream" onchange="document.getElementById('resForm').submit()">
+                    <option value="">All Streams</option>
+                    {% for st in stream_options %}
+                    <option value="{{ st.name }}" {% if stream_filter == st.name %}selected{% endif %}>{{ st.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% if term_filter or exam_filter or stream_filter %}
+            <div style="display:flex;align-items:flex-end;">
+                <a href="?compare={{ compare }}" class="filter-btn secondary">✕ Clear</a>
+            </div>
+            {% endif %}
+        </div>
+    </form>
+
+    <div class="compare-toggle" style="margin-top:8px;">
+        <a href="?compare=exam{% if term_filter %}&term={{ term_filter|urlencode }}{% endif %}{% if exam_filter %}&exam={{ exam_filter }}{% endif %}{% if stream_filter %}&stream={{ stream_filter|urlencode }}{% endif %}" class="{% if compare == 'exam' or not compare %}active-compare{% endif %}">Per Exam</a>
+        <a href="?compare=term{% if term_filter %}&term={{ term_filter|urlencode }}{% endif %}{% if exam_filter %}&exam={{ exam_filter }}{% endif %}{% if stream_filter %}&stream={{ stream_filter|urlencode }}{% endif %}" class="{% if compare == 'term' %}active-compare{% endif %}">Per Term</a>
     </div>
 
     <!-- SECTION 1 — BY GENDER -->

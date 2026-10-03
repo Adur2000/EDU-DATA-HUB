@@ -90,7 +90,7 @@
         </div>
 
         <div class="et-body">
-            <form method="post">
+            <form method="post" enctype="multipart/form-data">
                 {% csrf_token %}
 
                 <div class="et-section-label">Profile</div>
@@ -116,6 +116,13 @@
                         <label>Password <span style="text-transform:none;color:#94a3b8;">(leave blank to keep current)</span></label>
                         <input type="password" name="password"
                                placeholder="New password (optional)" autocomplete="new-password">
+                    </div>
+                    <div class="et-row">
+                        <label>Profile Picture <span style="text-transform:none;color:#94a3b8;">(optional)</span></label>
+                        <input type="file" name="photo" accept=".jpg,.jpeg,.png,.webp">
+                        {% if teacher.photo %}
+                        <div class="et-hint">A photo is already on file — choose a new file to replace it.</div>
+                        {% endif %}
                     </div>
                 </div>
 

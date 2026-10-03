@@ -14,6 +14,9 @@ from .models import (
     Subject,
     Teacher,
     SchoolClass,
+    Exam,
+    Stream,
+    Term,
 )
 
 
@@ -88,11 +91,39 @@ def analytics_dashboard(request):
     # FILTERS
     # ==========================================
 
-    term_filter = request.GET.get("term")
+    term_filter = (request.GET.get("term") or "").strip()
+    exam_filter = (request.GET.get("exam") or "").strip()
+    stream_filter = (request.GET.get("stream") or "").strip()
     compare = request.GET.get("compare", "exam")
 
     if term_filter:
         results = results.filter(exam__term__name=term_filter)
+    if exam_filter:
+        results = results.filter(exam_id=exam_filter) if exam_filter.isdigit() else results.filter(exam__name=exam_filter)
+    if stream_filter:
+        # A class belongs to at most one stream, so filtering by stream
+        # narrows results to the classes attached to that stream.
+        results = results.filter(student__student_class__stream__name=stream_filter)
+
+    # Filter option lists. Term options union the school's own terms with
+    # legacy school=NULL terms reachable through the school's exams so the
+    # dropdown always shows every term with data.
+    _term_ids = set(
+        Term.objects.filter(school=school).values_list("id", flat=True)
+    ) | set(
+        Exam.objects.filter(school=school)
+        .exclude(term__isnull=True)
+        .values_list("term_id", flat=True)
+    )
+    term_options = list(
+        Term.objects.filter(id__in=_term_ids).order_by("-start_date", "name")
+    )
+    exam_options = list(
+        Exam.objects.filter(school=school).order_by("-year", "-id")
+    )
+    stream_options = list(
+        Stream.objects.filter(school=school).order_by("name")
+    )
 
     # ==========================================
     # COMPARISON ITEMS (exam vs term)
@@ -736,6 +767,11 @@ def analytics_dashboard(request):
             "latest_exam_name": latest_exam_name,
             "compare": compare,
             "term_filter": term_filter,
+            "exam_filter": exam_filter,
+            "stream_filter": stream_filter,
+            "term_options": term_options,
+            "exam_options": exam_options,
+            "stream_options": stream_options,
 
             # Attendance tab
             "classes_qs": classes_qs,
@@ -774,3 +810,242 @@ def analytics_dashboard(request):
             ),
         }
     )
+
+
+# =====================================================
+# PDF EXPORT — Analytics Summary (insights report)
+# =====================================================
+@login_required
+@require_perm("can_view_analytics")
+def analytics_pdf(request):
+    """Export the synthesised analytics as a print-ready PDF summary.
+
+    Respects the same filters as the analytics page: ``term`` (which
+    exam term to analyse), ``compare`` (per-exam vs per-term comparison)
+    and ``class`` (one class or the whole school). Built from the same
+    computations the dashboard uses so the export always matches what
+    the school sees on screen.
+    """
+    import datetime as _dt
+
+    from django.http import HttpResponse
+    from django.template.loader import render_to_string
+    from xhtml2pdf import pisa
+
+    from .report_exports import _link_callback
+    from .utils.school import get_school
+
+    school = get_school(request.user)
+    if school is None:
+        return HttpResponse("No school linked to your account.", status=403)
+
+    # ---- Recompute the dashboard numbers with the SAME filters ----
+    # analytics_dashboard() returns an HttpResponse, so call its data
+    # path by re-running the querysets it uses (light duplication, but
+    # exact): gender/class/subject averages, term trend, top/bottom
+    # students, improvement, and the latest-exam subject rankings.
+
+    gsys = grading.get_active_system(school)
+    legend = grading.grading_legend(grading_system=gsys)
+    points_map = {item["grade_code"]: item["points"] for item in legend}
+
+    def level(score):
+        return grading.calculate_grade(score, grading_system=gsys)["grade_code"]
+
+    results = (
+        Result.objects.filter(student__school=school)
+        .select_related("student", "student__student_class", "subject",
+                        "exam", "exam__term")
+    )
+    students = Student.objects.filter(school=school).select_related("student_class")
+
+    term_filter = request.GET.get("term") or ""
+    compare = request.GET.get("compare") or "exam"
+    class_filter = request.GET.get("class") or ""
+    exam_filter = (request.GET.get("exam") or "").strip()
+    stream_filter = (request.GET.get("stream") or "").strip()
+
+    scope_bits = []
+    if class_filter:
+        results = results.filter(student__student_class__name=class_filter)
+        students = students.filter(student_class__name=class_filter)
+        scope_bits.append(f"Class: {class_filter}")
+    if term_filter:
+        results = results.filter(exam__term__name=term_filter)
+        scope_bits.append(f"Term: {term_filter}")
+    if exam_filter:
+        if exam_filter.isdigit():
+            results = results.filter(exam_id=exam_filter)
+            exam_obj = Exam.objects.filter(
+                id=exam_filter, school=school).first()
+            scope_bits.append(f"Exam: {exam_obj.name if exam_obj else exam_filter}")
+        else:
+            results = results.filter(exam__name=exam_filter)
+            scope_bits.append(f"Exam: {exam_filter}")
+    if stream_filter:
+        results = results.filter(
+            student__student_class__stream__name=stream_filter)
+        students = students.filter(
+            student_class__stream__name=stream_filter)
+        scope_bits.append(f"Stream: {stream_filter}")
+    scope_bits.append("Compared per exam" if compare != "term" else "Compared per term")
+
+    overall_avg = results.aggregate(a=Avg("marks"))["a"]
+    overall_avg = round(overall_avg, 1) if overall_avg is not None else 0
+    overall_level = level(overall_avg) if results.exists() else "-"
+    n_results = results.count()
+    n_students = students.filter(
+        id__in=results.values_list("student_id", flat=True).distinct()
+    ).count()
+
+    gender_stats = list(
+        results.values("student__gender")
+        .annotate(avg_score=Avg("marks"))
+        .order_by("student__gender")
+    )
+    gender_rows = [
+        {"label": (g["student__gender"] or "Unspecified"),
+         "avg": round(g["avg_score"], 1),
+         "level": level(g["avg_score"]),
+         "n": results.filter(student__gender=g["student__gender"])
+                     .values("student").distinct().count()}
+        for g in gender_stats
+    ]
+
+    class_stats = list(
+        results.values("student__student_class__name")
+        .annotate(avg_score=Avg("marks"), n=Count("id"))
+        .order_by("-avg_score")
+    )
+    class_rows = [
+        {"label": c["student__student_class__name"] or "Unassigned",
+         "avg": round(c["avg_score"], 1),
+         "level": level(c["avg_score"]),
+         "n": c["n"]}
+        for c in class_stats
+    ]
+
+    subject_stats = list(
+        results.values("subject__name")
+        .annotate(avg_score=Avg("marks"), n=Count("id"))
+        .order_by("-avg_score")
+    )
+    subject_rows = [
+        {"label": s["subject__name"],
+         "avg": round(s["avg_score"], 1),
+         "level": level(s["avg_score"]),
+         "n": s["n"]}
+        for s in subject_stats
+    ]
+
+    # Term trend (avg per term, respecting class filter)
+    trend_rows = []
+    term_names = list(
+        results.values_list("exam__term__name", flat=True).distinct()
+    )
+    for term in term_names:
+        if not term:
+            continue
+        t_avg = results.filter(exam__term__name=term).aggregate(
+            a=Avg("marks"))["a"]
+        if t_avg is not None:
+            trend_rows.append({"term": term, "avg": round(t_avg, 1),
+                               "level": level(t_avg)})
+
+    # Top / bottom students (ranked by total marks in scope)
+    student_rows = []
+    for student in students:
+        s_qs = results.filter(student=student)
+        total = s_qs.aggregate(t=Sum("marks"))["t"]
+        avg = s_qs.aggregate(a=Avg("marks"))["a"]
+        if total is None:
+            continue
+        student_rows.append({
+            "name": student.name,
+            "class": student.student_class.name if student.student_class else "-",
+            "total": round(total, 1),
+            "avg": round(avg, 1) if avg is not None else 0,
+            "level": level(avg) if avg is not None else "-",
+        })
+    student_rows.sort(key=lambda r: r["total"], reverse=True)
+    for i, row in enumerate(student_rows, start=1):
+        row["rank"] = i
+    top_students = student_rows[:10]
+    bottom_students = list(reversed(student_rows[-10:] if len(student_rows) >= 10
+                                    else student_rows))
+    bottom_students = [r for r in student_rows[-10:]]
+    bottom_students.reverse()
+
+    # Insight sentences
+    best_class = class_rows[0] if class_rows else None
+    weak_class = class_rows[-1] if class_rows else None
+    best_subject = subject_rows[0] if subject_rows else None
+    weak_subject = subject_rows[-1] if subject_rows else None
+    top_student = top_students[0] if top_students else None
+
+    insights = []
+    if overall_avg:
+        insights.append(
+            f"School-wide average is {overall_avg}% "
+            f"(grade {overall_level}) across {n_results} results "
+            f"from {n_students} students.")
+    if best_class and weak_class and best_class["label"] != weak_class["label"]:
+        gap = round(best_class["avg"] - weak_class["avg"], 1)
+        insights.append(
+            f"{best_class['label']} leads with {best_class['avg']}% while "
+            f"{weak_class['label']} trails at {weak_class['avg']}% — "
+            f"a {gap} point gap to close.")
+    if best_subject and weak_subject and best_subject["label"] != weak_subject["label"]:
+        insights.append(
+            f"Strongest subject: {best_subject['label']} ({best_subject['avg']}%). "
+            f"Needs attention: {weak_subject['label']} ({weak_subject['avg']}%).")
+    if gender_rows and len(gender_rows) == 2:
+        a, b = gender_rows[0], gender_rows[1]
+        insights.append(
+            f"{a['label']} students average {a['avg']}% vs "
+            f"{b['label']} at {b['avg']}%.")
+    if top_student:
+        insights.append(
+            f"Top performer: {top_student['name']} "
+            f"({top_student['class']}) with {top_student['total']} marks "
+            f"({top_student['avg']}% average).")
+    if trend_rows and len(trend_rows) >= 2:
+        first, last = trend_rows[0], trend_rows[-1]
+        delta = round(last["avg"] - first["avg"], 1)
+        direction = "improved" if delta > 0 else (
+            "declined" if delta < 0 else "held steady")
+        insights.append(
+            f"Performance {direction} from {first['avg']}% "
+            f"({first['term']}) to {last['avg']}% ({last['term']}).")
+
+    title = f"{school.name} — Analytics Summary"
+    subtitle = " · ".join(scope_bits) if scope_bits else ""
+
+    html = render_to_string("results/analytics_pdf.html", {
+        "title": title,
+        "report_heading": "Analytics Summary",
+        "subtitle": subtitle,
+        "today": _dt.date.today(),
+        "school_name": school.name,
+        "school_logo_url": (
+            school.logo.url if getattr(school, "logo", None) else ""
+        ),
+        "watermark": school.name,
+        "overall_avg": overall_avg,
+        "overall_level": overall_level,
+        "overall_n": n_results,
+        "overall_students": n_students,
+        "insights": insights,
+        "gender_rows": gender_rows,
+        "class_rows": class_rows,
+        "subject_rows": subject_rows,
+        "trend_rows": trend_rows,
+        "top_students": top_students,
+        "bottom_students": bottom_students,
+        "grading_legend": legend,
+    }, request=request)
+
+    response = HttpResponse(content_type="application/pdf")
+    response["Content-Disposition"] = 'attachment; filename="analytics_summary.pdf"'
+    pisa.CreatePDF(html, dest=response, link_callback=_link_callback)
+    return response

@@ -77,6 +77,43 @@ def resolve_parent_student(parent_user, student_id=None):
     return None
 
 
+def parent_owns_student(user, student) -> bool:
+    """True when a portal user is linked to the student — via the explicit
+    link table, or the same phone-number fallback the payment flows use."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    if StudentParentLink.objects.filter(parent=user, student=student).exists():
+        return True
+    phone = (user.username or "")[-9:]
+    if phone and len(phone) == 9:
+        return bool((student.parent_phone or "").endswith(phone))
+    return False
+
+
+def find_fee_for_transaction(transaction_row):
+    """Locate the results.Fee row a successful online payment created.
+
+    The Fee engine stores the M-Pesa receipt (or the internal reference) in
+    transaction_code and mentions the reference in notes as a fallback."""
+    if not transaction_row or transaction_row.status != "success":
+        return None
+    codes = [
+        c for c in (transaction_row.mpesa_receipt_number, transaction_row.reference)
+        if c
+    ]
+    fee = None
+    if codes:
+        fee = Fee.objects.filter(
+            student=transaction_row.student, transaction_code__in=codes,
+        ).order_by("-id").first()
+    if fee is None:
+        fee = Fee.objects.filter(
+            student=transaction_row.student,
+            notes__icontains=transaction_row.reference,
+        ).order_by("-id").first()
+    return fee
+
+
 def normalize_phone(raw):
     """Normalise a Kenyan phone number to 2547XXXXXXXX / 2541XXXXXXXX."""
     digits = "".join(ch for ch in (raw or "") if ch.isdigit())

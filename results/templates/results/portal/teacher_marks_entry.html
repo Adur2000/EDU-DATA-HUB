@@ -113,7 +113,24 @@
     </form>
   </div>
   {% elif klass %}
-    <div class="empty">No students in {{ klass.name }}.</div>
+    <div class="empty">
+      <div>No students are enrolled in <b>{{ klass.name }}{% if klass.stream %} · {{ klass.stream.name }}{% endif %}</b>.</div>
+      {% if sibling_classes %}
+      <div style="margin-top:10px;">Students in a class named “{{ klass.name }}” are enrolled in:</div>
+      <ul style="list-style:none;padding:0;margin:8px 0 0;">
+        {% for sib in sibling_classes %}
+        <li style="margin:6px 0;">
+          {% if sib.allowed %}
+          <a class="btn btn-s" href="?stream={{ sib.stream_id }}&amp;class={{ sib.cls.id }}&amp;exam={{ exam.id }}&amp;subject={{ subject.id }}">{{ sib.label }} — {{ sib.count }} student{{ sib.count|pluralize }} · load them →</a>
+          {% else %}
+          <b>{{ sib.label }}</b> — {{ sib.count }} student{{ sib.count|pluralize }} · you are not assigned to this class; ask the admin to assign you or move the students.
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <div style="margin-top:10px;color:#64748b;">A student's class and stream are set on their record (school admin → Students → Edit).</div>
+    </div>
   {% endif %}
 </div>
 

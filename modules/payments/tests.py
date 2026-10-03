@@ -296,6 +296,103 @@ class ParentViewTests(PaymentsTestBase):
         self.assertEqual(response.status_code, 400)
 
 
+class ParentReceiptTests(PaymentsTestBase):
+    """Status polling + receipt download, strictly ownership-checked."""
+
+    def _successful_tx(self, reference="EDU-PAY-000777"):
+        tx = PaymentTransaction.objects.create(
+            school=self.school, student=self.student, parent=self.parent,
+            parent_name="Test Parent", parent_phone="254711222333",
+            amount=Decimal("1500.00"), reference=reference,
+            checkout_request_id="ws_CO_" + reference[-6:], status="processing",
+        )
+        applied_tx, _applied = finalize_payment(
+            checkout_request_id=tx.checkout_request_id, merchant_request_id="",
+            result_code=0, result_description="processed",
+            receipt_number="QKRCPT0001", callback_payload={},
+        )
+        return applied_tx
+
+    def _processing_tx(self, reference="EDU-PAY-000778"):
+        return PaymentTransaction.objects.create(
+            school=self.school, student=self.student, parent=self.parent,
+            amount=Decimal("500.00"), reference=reference,
+            checkout_request_id="ws_CO_" + reference[-6:], status="processing",
+        )
+
+    def test_status_reports_success_with_receipt_url(self):
+        tx = self._successful_tx()
+        self.client.force_login(self.parent)
+        response = self.client.get(
+            reverse("module_payments:parent_payment_status", args=[tx.reference])
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["status"], "success")
+        self.assertEqual(data["receipt_number"], "QKRCPT0001")
+        self.assertIn("receipt_url", data)
+
+    def test_status_processing_has_no_receipt_url(self):
+        tx = self._processing_tx()
+        self.client.force_login(self.parent)
+        response = self.client.get(
+            reverse("module_payments:parent_payment_status", args=[tx.reference])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "processing")
+        self.assertNotIn("receipt_url", response.json())
+
+    def test_status_blocked_for_other_parent(self):
+        self._processing_tx()
+        self.client.force_login(self.other_parent)
+        response = self.client.get(
+            reverse("module_payments:parent_payment_status", args=["EDU-PAY-000778"])
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_receipt_pdf_downloads_for_owning_parent(self):
+        tx = self._successful_tx()
+        self.client.force_login(self.parent)
+        response = self.client.get(
+            reverse("module_payments:parent_receipt_pdf", args=[tx.reference])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertTrue(response.content.startswith(b"%PDF"))
+
+    def test_receipt_pdf_blocked_while_processing(self):
+        self._processing_tx("EDU-PAY-000779")
+        self.client.force_login(self.parent)
+        response = self.client.get(
+            reverse("module_payments:parent_receipt_pdf", args=["EDU-PAY-000779"]),
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_receipt_pdf_blocked_for_other_parent(self):
+        self._successful_tx()
+        self.client.force_login(self.other_parent)
+        response = self.client.get(
+            reverse("module_payments:parent_receipt_pdf", args=["EDU-PAY-000777"])
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_generic_receipt_guard_allows_linked_parent_only(self):
+        # Office (cash) payment for student2 — no online transaction involved.
+        fee = Fee.objects.create(
+            school=self.school, student=self.student2,
+            amount=Decimal("300.00"), payment_method="Cash", term="Term 1",
+        )
+        self.client.force_login(self.parent)  # parent of self.student, not student2
+        response = self.client.get(reverse("download_receipt_pdf", args=[fee.id]))
+        self.assertEqual(response.status_code, 403)
+        self.client.force_login(self.other_parent)  # linked to student2
+        response = self.client.get(reverse("download_receipt_pdf", args=[fee.id]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertTrue(response.content.startswith(b"%PDF"))
+
+
 class FeedViewTests(PaymentsTestBase):
     def test_requires_accountant_role(self):
         self.client.force_login(self.parent)

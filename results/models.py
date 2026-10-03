@@ -691,6 +691,7 @@ class User(AbstractUser):
         ("super_admin", "Super Admin"),
         ("admin", "School Admin"),
         ("teacher", "Teacher"),
+        ("staff", "Staff"),
         ("student", "Student"),
         ("parent", "Parent"),
     ]
@@ -699,6 +700,11 @@ class User(AbstractUser):
     school = models.ForeignKey(School, on_delete=models.SET_NULL, null=True, blank=True)
     last_activity = models.DateTimeField(null=True, blank=True)
     image = models.ImageField(upload_to="profile_pics/", null=True, blank=True)
+
+    # First-login privacy: when True the middleware forces a password
+    # change before any other page is reachable. Set at account creation
+    # (teachers/staff) and whenever an admin resets the password.
+    must_change_password = models.BooleanField(default=False)
 
     groups = models.ManyToManyField(Group, related_name="results_user_set", blank=True)
     user_permissions = models.ManyToManyField(Permission, related_name="results_user_permissions_set", blank=True)
@@ -3627,6 +3633,15 @@ class StaffRecord(models.Model):
         verbose_name="National ID Document"
     )
 
+    # Profile picture shown in the Teachers & Staff directory tables
+    # (uploaded via the Add Staff modal or the teacher's record).
+    photo = models.ImageField(
+        upload_to="staff_photos/",
+        null=True,
+        blank=True,
+        verbose_name="Profile Picture"
+    )
+
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -3650,6 +3665,7 @@ def _teacher_staff_defaults(teacher):
         "role": "Teacher",
         "email": teacher.email,
         "user": teacher.user,
+        "photo": teacher.photo,
     }
 
 
@@ -3657,13 +3673,27 @@ def _apply_teacher_staff_defaults(rec, teacher):
     """Keep an existing teacher-linked staff record's name/email in sync
     (the admin's role choice is respected after creation)."""
     defaults = _teacher_staff_defaults(teacher)
-    changed = False
+    update_fields = []
     for field in ("name", "email", "user"):
         if defaults[field] is not None and getattr(rec, field) != defaults[field]:
             setattr(rec, field, defaults[field])
-            changed = True
-    if changed:
-        rec.save(update_fields=["name", "email", "user"])
+            update_fields.append(field)
+    # Photos flow one way: a teacher's Add-Teacher photo fills an empty
+    # staff photo but never overwrites one chosen on the staff record.
+    # The file is copied (not referenced) so deleting one record never
+    # removes the other's picture.
+    if teacher.photo and not rec.photo:
+        import os
+
+        from django.core.files.base import File
+
+        with teacher.photo.open("rb") as src:
+            rec.photo.save(
+                os.path.basename(teacher.photo.name), File(src), save=False
+            )
+        update_fields.append("photo")
+    if update_fields:
+        rec.save(update_fields=update_fields)
 
 
 def sync_teachers_to_staff(school):
@@ -3822,6 +3852,32 @@ def create_staff_permission(sender, instance, created, **kwargs):
     if kwargs.get("raw"):
         return  # raw load (fixtures/loaddata): no side effects
     StaffPermission.objects.get_or_create(staff=instance)
+
+
+def apply_role_permissions(instance):
+    """Seed the StaffPermission row from the staff member's directory role.
+
+    An Accountant needs the finance dashboard to actually open, so the
+    money permissions are granted when the record is created or when the
+    role is changed to Accountant. Other roles keep the admin-managed
+    permission matrix untouched.
+    """
+    if instance.role != "Accountant":
+        return
+    perm, _ = StaffPermission.objects.get_or_create(staff=instance)
+    changed = False
+    for field in (
+        "can_manage_accountant",   # opens the Accountant dashboard itself
+        "can_manage_fees",         # fees tab
+        "can_add_fee_payment",     # record payments
+        "can_view_fee_records",    # payment history
+        "can_manage_accounting",   # accounting tab
+    ):
+        if not getattr(perm, field, False):
+            setattr(perm, field, True)
+            changed = True
+    if changed:
+        perm.save()
 
 
 # =========================================================================

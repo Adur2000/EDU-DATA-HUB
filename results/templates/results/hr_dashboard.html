@@ -78,7 +78,7 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
 <div class="kpi-row">
   <div class="kpi blue"><div class="n">{{ total_staff }}</div><div class="l">Total Staff</div></div>
   <div class="kpi green"><div class="n">{{ active_contracts }}</div><div class="l">Active Contracts</div></div>
-  <div class="kpi orange"><div class="n">{{ pending_leaves }}</div><div class="l">Pending Leaves</div></div>
+  <div class="kpi orange" {% if pending_leaves %}onclick="location.hash='#tab-leaves';document.getElementById('tab-leaves').scrollIntoView({behavior:'smooth'});" style="cursor:pointer;" title="Click to review pending leave requests"{% endif %}><div class="n">{{ pending_leaves }}</div><div class="l">Pending Leaves{% if pending_leaves %} — awaiting your approval{% endif %}</div></div>
   <div class="kpi purple"><div class="n">KES {{ payroll_this_month|floatformat:0 }}</div><div class="l">Payroll This Month</div></div>
 </div>
 
@@ -126,6 +126,11 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
     <strong style="color:#1a3a4a;">Leave Requests</strong>
     <button class="btn btn-primary" onclick="openModal('addLeaveModal')">+ New Leave Request</button>
   </div>
+  {% if pending_leaves %}
+  <div style="background:#fff8e6;border:1px solid #ffc107;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:9.5pt;color:#856404;">
+    ⏳ <strong>{{ pending_leaves }}</strong> leave request{{ pending_leaves|pluralize }} from your staff (teachers apply from their dashboard) {{ pending_leaves|pluralize:"is,are" }} waiting for your approval below.
+  </div>
+  {% endif %}
   <div class="tbl-wrap">
   <table>
     <thead><tr>

@@ -607,6 +607,17 @@ a.locked-link:hover { opacity: 1; }
         <div class="reports-empty">No reports available.</div>
         {% endfor %}
 
+        <!-- Analytics Summary (from the Analytics page) -->
+        <div class="reports-divider"></div>
+        <button type="button" class="reports-item analytics-item"
+                data-label="Analytics Summary"
+                data-icon="🧠"
+                data-analytics="1"
+                title="Export the synthesised analytics as a PDF with insights">
+            <span class="reports-item-icon">🧠</span>
+            <span class="reports-item-label">Analytics Summary (PDF)</span>
+        </button>
+
         <!-- Onboarding: import existing school data -->
         <div class="reports-divider"></div>
         <button type="button" class="reports-item upload-item" id="uploadDataBtn">
@@ -646,8 +657,36 @@ a.locked-link:hover { opacity: 1; }
                 {% endfor %}
             </select>
         </div>
+        <div class="report-exam-row" id="reportAnalyticsRow" hidden>
+            <label for="reportTermSelect">🗓 Term (optional)</label>
+            <select id="reportTermSelect">
+                <option value="">All terms</option>
+                {% for t in report_terms %}
+                <option value="{{ t.name }}">{{ t.name }}</option>
+                {% endfor %}
+            </select>
+            <label for="reportAnalyticsExamSelect" style="margin-top:10px;">📝 Exam (optional)</label>
+            <select id="reportAnalyticsExamSelect">
+                <option value="">All exams</option>
+                {% for e in exams %}
+                <option value="{{ e.id }}">{{ e.name }}{% if e.term %} — {{ e.term.name }}{% endif %}</option>
+                {% endfor %}
+            </select>
+            <label for="reportAnalyticsClassSelect" style="margin-top:10px;">🏫 Class (optional)</label>
+            <select id="reportAnalyticsClassSelect">
+                <option value="">Whole school</option>
+                {% for c in report_classes %}
+                <option value="{{ c.name }}">{{ c.name }}</option>
+                {% endfor %}
+            </select>
+            <p style="font-size:12px;color:#64748b;margin:10px 0 0;">
+                Exports a designed PDF with headline KPIs, key insights,
+                class/subject/gender breakdowns, trends and top/bottom students —
+                respecting the term, exam and class filters above.
+            </p>
+        </div>
         <div class="report-dialog-actions">
-            <a href="#" class="report-format-btn excel" id="reportExcelBtn">
+            <a href="#" class="report-format-btn excel hide-when-disabled" id="reportExcelBtn">
                 <span class="report-format-icon">📗</span>
                 <span class="report-format-text">
                     <b>Export to Excel</b>
@@ -738,23 +777,33 @@ a.locked-link:hover { opacity: 1; }
 .upload-dialog {
     max-width: 560px;
     width: calc(100vw - 40px);
+    /* Keep the whole dialog on screen: it scrolls internally so the
+       Upload button is always reachable on phones. */
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px 14px 12px;
 }
+.upload-dialog .report-dialog-icon { font-size: 22px; margin-bottom: 4px; }
+.upload-dialog .report-dialog-title { font-size: 15px; margin: 0 0 4px; }
+.upload-dialog .report-dialog-sub { font-size: 11.5px; margin: 0 0 10px; }
 .upload-types {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-    gap: 8px;
-    margin: 0 0 14px;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 6px;
+    margin: 0 0 10px;
 }
 .upload-type-btn {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
+    gap: 6px;
+    padding: 7px 9px;
     border: 1.5px solid #e2e8f0;
-    border-radius: 10px;
+    border-radius: 9px;
     background: #fff;
     color: #0f172a;
-    font-size: 13px;
+    font-size: 11.5px;
     font-weight: 600;
     cursor: pointer;
     text-align: left;
@@ -769,15 +818,15 @@ a.locked-link:hover { opacity: 1; }
     background: #eef2ff;
     box-shadow: 0 2px 8px rgba(99, 102, 241, .2);
 }
-.upload-type-icon { font-size: 17px; }
+.upload-type-icon { font-size: 14px; }
 .upload-guide {
     text-align: left;
-    margin: 4px 0 14px;
+    margin: 4px 0 10px;
     padding: 12px;
     border: 1px dashed #cbd5e1;
     border-radius: 12px;
     background: #f8fafc;
-    max-height: 240px;
+    max-height: 160px;
     overflow-y: auto;
 }
 .upload-guide-head {
@@ -785,13 +834,13 @@ a.locked-link:hover { opacity: 1; }
     justify-content: space-between;
     align-items: center;
     gap: 10px;
-    margin-bottom: 10px;
-    font-size: 14px;
+    margin-bottom: 8px;
+    font-size: 12.5px;
     color: #0f172a;
 }
 .upload-template-link {
     color: #4f46e5;
-    font-size: 12.5px;
+    font-size: 11.5px;
     font-weight: 700;
     text-decoration: none;
     white-space: nowrap;
@@ -800,17 +849,17 @@ a.locked-link:hover { opacity: 1; }
 .upload-cols {
     width: 100%;
     border-collapse: collapse;
-    font-size: 12px;
+    font-size: 11px;
 }
 .upload-cols th {
     text-align: left;
     background: #eef2ff;
     color: #3730a3;
-    padding: 6px 8px;
+    padding: 4px 6px;
     border-bottom: 2px solid #c7d2fe;
 }
 .upload-cols td {
-    padding: 6px 8px;
+    padding: 4px 6px;
     border-bottom: 1px solid #e2e8f0;
     color: #334155;
     vertical-align: top;
@@ -818,13 +867,13 @@ a.locked-link:hover { opacity: 1; }
 .upload-cols code {
     background: #eef2ff;
     color: #4338ca;
-    padding: 1px 5px;
+    padding: 1px 4px;
     border-radius: 4px;
-    font-size: 11.5px;
+    font-size: 10.5px;
 }
 .upload-notes {
-    margin: 8px 2px 0;
-    font-size: 12px;
+    margin: 6px 2px 0;
+    font-size: 11px;
     color: #b45309;
 }
 .upload-form {
@@ -834,25 +883,25 @@ a.locked-link:hover { opacity: 1; }
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 12px 14px;
+    padding: 9px 12px;
     border: 1.5px dashed #94a3b8;
     border-radius: 10px;
     background: #f8fafc;
     color: #475569;
-    font-size: 13px;
+    font-size: 12px;
     cursor: pointer;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
 }
 .upload-file-label:hover { border-color: #6366f1; color: #4338ca; }
-.upload-file-icon { font-size: 18px; }
+.upload-file-icon { font-size: 16px; }
 .upload-submit {
     width: 100%;
-    padding: 12px;
+    padding: 11px;
     border: none;
     border-radius: 10px;
     background: linear-gradient(135deg, #16a34a, #15803d);
     color: #fff;
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 700;
     cursor: pointer;
     box-shadow: 0 3px 10px rgba(22, 163, 74, .3);
@@ -1076,12 +1125,17 @@ body.dark-mode .reports-divider { background: #334155; }
     position: relative;
     background: #fff;
     border-radius: 16px;
-    max-width: 420px;
+    max-width: 340px;
     width: 100%;
-    padding: 28px 24px 24px;
+    padding: 20px 18px 18px;
     box-shadow: 0 24px 60px rgba(15, 23, 42, .35);
     animation: reportsIn .18s ease;
     text-align: center;
+}
+/* Analytics export keeps the dialog narrow: the disabled Excel option is
+   hidden rather than greyed out to save vertical space. */
+.report-format-btn.disabled.hide-when-disabled {
+    display: none;
 }
 .report-dialog-close {
     position: absolute;
@@ -1101,18 +1155,18 @@ body.dark-mode .reports-divider { background: #334155; }
     background: #e2e8f0;
 }
 .report-dialog-icon {
-    font-size: 40px;
-    margin-bottom: 8px;
+    font-size: 32px;
+    margin-bottom: 6px;
 }
 .report-dialog-title {
-    margin: 0 0 6px;
-    font-size: 19px;
+    margin: 0 0 4px;
+    font-size: 17px;
     color: #0f172a;
 }
 .report-dialog-sub {
-    margin: 0 0 20px;
+    margin: 0 0 14px;
     color: #64748b;
-    font-size: 13.5px;
+    font-size: 13px;
 }
 .report-dialog-actions {
     display: grid;gap:12px; }
@@ -1124,7 +1178,7 @@ body.dark-mode .reports-divider { background: #334155; }
     text-align: left;
     text-decoration: none;
     border-radius: 12px;
-    padding: 14px 16px;
+    padding: 11px 14px;
     border: 1.5px solid #e2e8f0;
     transition: border-color .12s ease, transform .12s ease, box-shadow .12s ease;
 }
@@ -1638,7 +1692,34 @@ body.dark-mode .ana-legend b { color: #f1f5f9; }
     var examSelect = document.getElementById('reportExamSelect');
     var classSelect = document.getElementById('reportClassSelect');
     var streamSelect = document.getElementById('reportStreamSelect');
+    var analyticsRow = document.getElementById('reportAnalyticsRow');
+    var termSelect = document.getElementById('reportTermSelect');
+    var analyticsClassSelect = document.getElementById('reportAnalyticsClassSelect');
+    var analyticsExamSelect = document.getElementById('reportAnalyticsExamSelect');
     var examBase = { excel: '', pdf: '' };
+
+    function buildAnalyticsUrl() {
+        var q = [];
+        if (termSelect && termSelect.value) {
+            q.push('term=' + encodeURIComponent(termSelect.value));
+        }
+        if (analyticsExamSelect && analyticsExamSelect.value) {
+            q.push('exam=' + encodeURIComponent(analyticsExamSelect.value));
+        }
+        if (analyticsClassSelect && analyticsClassSelect.value) {
+            q.push('class=' + encodeURIComponent(analyticsClassSelect.value));
+        }
+        var base = '{% url 'analytics_pdf' %}';
+        var url = q.length ? base + '?' + q.join('&') : base;
+        pdfBtn.href = url;
+        pdfBtn.classList.remove('disabled');
+        excelBtn.classList.add('disabled');
+        excelBtn.removeAttribute('href');
+    }
+
+    if (termSelect) termSelect.addEventListener('change', buildAnalyticsUrl);
+    if (analyticsClassSelect) analyticsClassSelect.addEventListener('change', buildAnalyticsUrl);
+    if (analyticsExamSelect) analyticsExamSelect.addEventListener('change', buildAnalyticsUrl);
 
     function buildExamLinks() {
         var id = examSelect ? examSelect.value : '';
@@ -1683,11 +1764,26 @@ body.dark-mode .ana-legend b { color: #f1f5f9; }
             var icon = item.getAttribute('data-icon') || '📊';
             dialogIcon.textContent = icon;
             dialogLabel.textContent = label;
-            excelBtn.href = item.getAttribute('data-excel');
-            pdfBtn.href = item.getAttribute('data-pdf');
+            var isAnalytics = item.getAttribute('data-analytics') === '1';
+            if (isAnalytics) {
+                // Analytics Summary: PDF-only export with term/class filters.
+                excelBtn.removeAttribute('href');
+                pdfBtn.href = '{% url 'analytics_pdf' %}';
+                if (analyticsRow) {
+                    analyticsRow.hidden = false;
+                    if (termSelect) termSelect.value = '';
+                    if (analyticsClassSelect) analyticsClassSelect.value = '';
+                    if (analyticsExamSelect) analyticsExamSelect.value = '';
+                }
+                if (examRow) examRow.hidden = true;
+            } else {
+                excelBtn.href = item.getAttribute('data-excel');
+                pdfBtn.href = item.getAttribute('data-pdf');
+                if (analyticsRow) analyticsRow.hidden = true;
+            }
             excelBtn.classList.remove('disabled');
             pdfBtn.classList.remove('disabled');
-            if (examRow && examSelect) {
+            if (!isAnalytics && examRow && examSelect) {
                 var needsExam = item.getAttribute('data-exam') === '1';
                 examRow.hidden = !needsExam;
                 if (needsExam) {
@@ -2377,7 +2473,10 @@ const attendanceTrendDates = safeParse('{{ attendance_trend_dates_json|default:"
 const attendanceTrendPresent = safeParse('{{ attendance_trend_present_json|default:"[]"|escapejs }}', []);
 const attendanceTrendAbsent = safeParse('{{ attendance_trend_absent_json|default:"[]"|escapejs }}', []);
 
-new Chart(document.getElementById('attendanceChart'), {
+const attendanceRanges = safeParse('{{ attendance_ranges_json|default:"{}"|escapejs }}', {});
+const attendanceRangeLabels = { '7': 'Last 7 days', '30': 'Last 30 days', '90': 'Last 90 days' };
+
+const attendanceChart = new Chart(document.getElementById('attendanceChart'), {
     type: 'line',
     data: {
         labels: attendanceTrendDates,
@@ -2414,6 +2513,14 @@ new Chart(document.getElementById('attendanceChart'), {
             }
         },
         scales: {
+            x: {
+                ticks: {
+                    maxRotation: 0,
+                    autoSkip: true,
+                    maxTicksLimit: 12,
+                    font: { size: 10 }
+                }
+            },
             y: {
                 beginAtZero: true,
                 ticks: { precision: 0 }
@@ -2421,6 +2528,27 @@ new Chart(document.getElementById('attendanceChart'), {
         }
     }
 });
+
+// Range buttons: 7d / 30d / 90d swap the chart data + card label instantly.
+(function () {
+    const card = document.getElementById('attendanceChart').closest('.chart-card');
+    if (!card) return;
+    const labelEl = card.querySelector('.ana-sub');
+    card.querySelectorAll('.ana-range-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const days = btn.getAttribute('data-range');
+            const win = attendanceRanges[days];
+            card.querySelectorAll('.ana-range-btn').forEach(function (b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            if (!win) return;
+            attendanceChart.data.labels = win.labels || [];
+            attendanceChart.data.datasets[0].data = win.present || [];
+            attendanceChart.data.datasets[1].data = win.absent || [];
+            attendanceChart.update();
+            if (labelEl) labelEl.textContent = attendanceRangeLabels[days] || labelEl.textContent;
+        });
+    });
+})();
 
 </script>
     <div class="ana-cardhead">
@@ -2438,12 +2566,12 @@ new Chart(document.getElementById('attendanceChart'), {
                     <th class="ana-stickycell">Staff</th>
                     <th>Type</th>
                     {% for f in perm_card_fields %}
-                    <th title="{{ f.2 }}">{{ f.0 }}</th>
+                    <th title="{{ f.2 }}">{{ f.1 }}</th>
                     {% endfor %}
                 </tr>
             </thead>
             <tbody>
-                {% for entry in perm_card %}
+                {% for entry in perm_page_entries %}
                 <tr>
                     <td class="ana-stickycell ana-who"><span class="ana-avatar" aria-hidden="true">{{ entry.name|slice:":2"|upper }}</span><span class="ana-name">{{ entry.name|default:"—" }}</span></td>
                     <td>{% if entry.kind == 't' %}👩‍🏫 Teacher{% else %}🧑‍💼 Staff{% endif %}</td>
@@ -2463,6 +2591,7 @@ new Chart(document.getElementById('attendanceChart'), {
         </table>
         </div>
     </div>
+        {% include "results/partials/pager.html" with page_obj=perm_page param="perm_page" request=request label="Staff Permissions" %}
         <div class="perm-card-foot">
             <span class="perm-card-hint">Tick to grant · untick to revoke — saves for everyone shown</span>
             <button type="submit" class="sap-btn teal">💾 Save Permissions</button>

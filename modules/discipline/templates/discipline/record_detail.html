@@ -43,7 +43,7 @@
                 <dt>Description</dt><dd>{{ record.description }}</dd>
                 <dt>Location</dt><dd>{{ record.location|default:"—" }}</dd>
                 <dt>Witness</dt><dd>{{ record.witness|default:"—" }}</dd>
-                <dt>Recorded by</dt><dd>{{ record.recorded_by.get_full_name|default:record.recorded_by.username|default:"—" }}</dd>
+                <dt>Recorded by</dt><dd>{% if record.recorded_by %}{{ record.recorded_by.get_full_name|default:record.recorded_by.username }}{% else %}—{% endif %}</dd>
                 <dt>Timestamp</dt><dd>{{ record.timestamp|date:"M d, Y H:i" }}</dd>
                 {% if record.attachments %}
                 <dt>Evidence</dt><dd><a href="{{ record.attachments.url }}" target="_blank" rel="noopener">Download attachment</a></dd>

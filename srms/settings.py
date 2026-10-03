@@ -139,6 +139,9 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',  # required
     'results.middleware.AuditMiddleware',
+    # First-login privacy: users flagged must_change_password are held on
+    # the change-password page until they pick a new one.
+    'results.password_policy.ForcePasswordChangeMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',     # required
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     # Subscription enforcement: expired plans get redirected to Payment

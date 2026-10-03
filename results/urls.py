@@ -3,7 +3,7 @@ from django.contrib.auth import views as auth_views
 from . import views
 from django.conf import settings
 from django.conf.urls.static import static
-from .analytics import analytics_dashboard
+from .analytics import analytics_dashboard, analytics_pdf
 from .demo_views import demo_login
 from .report_exports import report_export
 from . import grading_views
@@ -13,6 +13,7 @@ from .decorators import control_tower_required
 from .finance_hub import finance as finance_hub
 from . import portal_views
 from . import password_reset_views
+from . import password_policy
 from . import portal_modules
 from . import audit_views
 from . import views_people
@@ -28,6 +29,8 @@ urlpatterns = [
 
     # AUTH
     path("login/", views.login_view, name="login"),
+    path("change-password/", password_policy.change_password_first_login, name="change_password_first_login"),
+    path("staff/dashboard/", portal_views.staff_dashboard, name="staff_dashboard"),
     path("logout/", views.logout_view, name="logout"),
     path("dashboard/", views.dashboard, name="dashboard"),
     path("register/", views.register_view, name="register"),
@@ -285,6 +288,7 @@ urlpatterns = [
     path("add-purchase/", views.add_purchase, name="add_purchase"),
     path("add-consumption/", views.add_consumption, name="add_consumption"),
     path('analytics/', analytics_dashboard, name='analytics_dashboard'),
+    path('analytics/export/pdf/', analytics_pdf, name='analytics_pdf'),
 
 
     

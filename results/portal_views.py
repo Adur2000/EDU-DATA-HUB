@@ -32,9 +32,20 @@ def _home_for_role(user):
         # Control Tower staff must never land on a school dashboard — that is
         # a cross-tenant exposure, not just a wrong link.
         return "ceo_dashboard"
+    if role == "staff":
+        # A staff member added as an Accountant lands directly on the
+        # Accountant (finance) dashboard; other roles get the generic hub.
+        try:
+            if user.staff_record.role == "Accountant":
+                return "accountant_dashboard"
+        except Exception:
+            pass
+        return "staff_dashboard"
+
     return {
         "teacher": "teacher_dashboard",
         "admin": "school_admin_dashboard",
+        "staff": "staff_dashboard",
         "student": "student_dashboard",
         "parent": "parent_dashboard",
     }.get(role, "dashboard")
@@ -189,7 +200,7 @@ def parent_fee_statement(request):
 @login_required
 def teacher_dashboard(request):
     user = request.user
-    if getattr(user, "role", None) != "teacher":
+    if getattr(user, "role", None) not in ("teacher", "staff"):
         return redirect(_home_for_role(user))
     data = teacher_dashboard_data(user)
     ctx = _portal_ctx(user, data)
@@ -197,6 +208,27 @@ def teacher_dashboard(request):
         "d": data,
         "page_title": "Teacher Dashboard",
         "page_subtitle": "My Teaching Hub • Plan • Teach • Assess • Inspire",
+    })
+    return render(request, "results/portal/teacher_dashboard.html", ctx)
+
+
+# ----------------------------------------------------------------------
+# Staff (non-teaching) portal
+# ----------------------------------------------------------------------
+@login_required
+def staff_dashboard(request):
+    """Portal home for non-teaching staff logins created from the
+    Add-Staff form. Reuses the teacher hub shell, which degrades gracefully
+    when the account has no Teacher record (empty classes / schedule)."""
+    user = request.user
+    if getattr(user, "role", None) != "staff":
+        return redirect(_home_for_role(user))
+    data = teacher_dashboard_data(user)
+    ctx = _portal_ctx(user, data)
+    ctx.update({
+        "d": data,
+        "page_title": "Staff Dashboard",
+        "page_subtitle": "My Workspace • School Support Hub",
     })
     return render(request, "results/portal/teacher_dashboard.html", ctx)
 
