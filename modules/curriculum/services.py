@@ -188,6 +188,8 @@ def parse_calendar_document(calendar, year=None):
     term_rows = []      # (term_no, opening, closing)
     half_terms = []     # (start, end)
     exam_windows = []   # (start, end)
+    holiday_windows = []  # (start, end)
+    closing_windows = []  # (start, end)
 
     for line in lines:
         lowered = line.lower()
@@ -201,11 +203,26 @@ def parse_calendar_document(calendar, year=None):
                 half_terms.append((start, end))
             continue
 
+        # Holiday rows read 'April Holidays  April 6 - 10, 2026' and must be
+        # matched before the term-row pattern below.
+        if "holiday" in lowered:
+            start, end = _parse_date_range(dates, year)
+            if start and end and end >= start:
+                holiday_windows.append((start, end))
+            continue
+
         term_match = re.match(r"term\s*(\d)\b", lowered)
         if term_match and "half" not in lowered and len(dates) >= 2:
             opening, closing = _parse_date_range(dates, year)
             if opening and closing and closing > opening:
                 term_rows.append((int(term_match.group(1)), opening, closing))
+            continue
+
+        # Explicit closing rows: 'Closing April 3, 2026' / 'Close of term ...'
+        if "clos" in lowered:
+            start, end = _parse_date_range(dates, year)
+            if start and end and end >= start:
+                closing_windows.append((start, end))
             continue
 
         if any(
@@ -241,14 +258,36 @@ def parse_calendar_document(calendar, year=None):
         for week in term_calendar.weeks.all():
             if any(overlaps(week.start_date, week.end_date, ht) for ht in half_terms):
                 week.half_term = True
+                week.break_kind = "half_term"
                 week.is_instructional = False
                 week.label = f"Week {week.number} (half-term)"
-                week.save(update_fields=["half_term", "is_instructional", "label"])
+                week.save(update_fields=[
+                    "half_term", "break_kind", "is_instructional", "label",
+                ])
             elif any(overlaps(week.start_date, week.end_date, ex) for ex in exam_windows):
                 week.is_examination = True
+                week.break_kind = "examination"
                 week.is_instructional = False
                 week.label = f"Week {week.number} (national exams)"
-                week.save(update_fields=["is_examination", "is_instructional", "label"])
+                week.save(update_fields=[
+                    "is_examination", "break_kind", "is_instructional", "label",
+                ])
+            elif any(
+                overlaps(week.start_date, week.end_date, hol) for hol in holiday_windows
+            ):
+                week.break_kind = "holiday"
+                week.is_instructional = False
+                week.label = f"Week {week.number} (holiday)"
+                week.save(update_fields=["break_kind", "is_instructional", "label"])
+            elif any(
+                overlaps(week.start_date, week.end_date, cw) for cw in closing_windows
+            ) or (week.start_date <= closing <= week.end_date):
+                # The week holding the term's closing date is the closing week,
+                # even when the calendar states it only via the term row.
+                week.break_kind = "closing"
+                week.is_instructional = False
+                week.label = f"Week {week.number} (closing)"
+                week.save(update_fields=["break_kind", "is_instructional", "label"])
         created.append(term_calendar)
     return created
 
@@ -327,10 +366,19 @@ def generate_scheme_entries(scheme, user=None):
     if not weeks:
         raise ValueError("The selected calendar has no academic weeks.")
 
+    # Break weeks (half-term, holiday, exams, closing) stay visible in the
+    # scheme grid — they render as full-width rows at their calendar position —
+    # but lesson content is only distributed across instructional weeks.
+    teaching_weeks = [w for w in weeks if not w.is_break]
+    if not teaching_weeks:
+        raise ValueError(
+            "The selected calendar has no instructional weeks (all weeks are breaks)."
+        )
+
     # AI path first; falls back to deterministic keyword generation.
     if ai.ai_enabled():
         created = ai.generate_scheme_with_ai(
-            scheme, sections, weeks, school=scheme.school, user=user,
+            scheme, sections, teaching_weeks, school=scheme.school, user=user,
         )
         if created:
             scheme.generation_method = "ai"
@@ -339,11 +387,16 @@ def generate_scheme_entries(scheme, user=None):
 
     strand = ""
     sub_strand = ""
-    buckets = [[] for _ in weeks]
+    buckets = [[] for _ in teaching_weeks]
     for index, section in enumerate(sections):
-        buckets[min(index * len(weeks) // max(len(sections), 1), len(weeks) - 1)].append(section)
+        buckets[
+            min(
+                index * len(teaching_weeks) // max(len(sections), 1),
+                len(teaching_weeks) - 1,
+            )
+        ].append(section)
 
-    for index, (week, bucket) in enumerate(zip(weeks, buckets), start=1):
+    for index, (week, bucket) in enumerate(zip(teaching_weeks, buckets), start=1):
         typed = {}
         for section in bucket:
             typed.setdefault(section.section_type, []).append(section)
@@ -375,6 +428,37 @@ def generate_scheme_entries(scheme, user=None):
     scheme.generation_notes = "Keyword retrieval fallback (AI unavailable or failed)."
     scheme.save(update_fields=["generation_method", "generation_notes", "updated_at"])
     return scheme.entries.count()
+
+
+def scheme_rows(scheme):
+    """Grid rows for a scheme, aligned 1:1 with the calendar's weeks.
+
+    Returns a list of {"kind": "lesson" | "break", "week": AcademicWeek|None,
+    "entry": SchemeEntry|None}. Break weeks (half-term, holiday, exams,
+    closing) always appear at their calendar position so the printed scheme
+    lines up with the uploaded calendar; lesson rows carry the entry for that
+    week. Schemes without a calendar fall back to a plain entry list.
+    """
+    weeks = list(scheme.calendar.weeks.all()) if scheme.calendar_id else []
+    entries = list(scheme.entries.select_related("week").order_by("sequence"))
+    if not weeks:
+        return [
+            {"kind": "lesson", "week": entry.week, "entry": entry}
+            for entry in entries
+        ]
+    entry_by_week = {entry.week_id: entry for entry in entries if entry.week_id}
+    rows = []
+    for week in weeks:
+        entry = entry_by_week.get(week.pk)
+        if week.is_break:
+            rows.append({"kind": "break", "week": week, "entry": None})
+        elif entry is not None:
+            rows.append({"kind": "lesson", "week": week, "entry": entry})
+    used = {row["entry"].pk for row in rows if row["entry"]}
+    for entry in entries:  # entries not bound to this calendar (safety net)
+        if entry.pk not in used:
+            rows.append({"kind": "lesson", "week": entry.week, "entry": entry})
+    return rows
 
 
 def populate_lesson_plan(lesson, user=None):
@@ -466,10 +550,10 @@ def scheme_docx(scheme, tsc_number=""):
     grid = document.add_table(rows=1, cols=10)
     grid.style = "Table Grid"
     headers = (
-        "Wk", "Lsn", "Strand/Theme", "Sub strand",
-        "Specific learning outcomes", "Key inquiry Questions",
-        "Learning experiences", "Learning Resources",
-        "Assessment", "Ref",
+        "Week", "Lesson", "Strand", "Sub-strand",
+        "Lesson Learning outcomes", "Learning Experience",
+        "Key Inquiry Question(s)", "Learning Resources",
+        "Assessment Methods", "Reflection",
     )
     for cell, label in zip(grid.rows[0].cells, headers):
         cell.text = label
@@ -478,16 +562,37 @@ def scheme_docx(scheme, tsc_number=""):
             cell.paragraphs[0].runs[0].font.size = Pt(8)
 
     last_week = None
-    for entry in scheme.entries.select_related("week"):
-        week_no = entry.week.number if entry.week else entry.sequence
+    for row_data in scheme_rows(scheme):
+        if row_data["kind"] == "break":
+            week = row_data["week"]
+            cells = grid.add_row().cells
+            merged = cells[0]
+            for other in cells[1:]:
+                merged = merged.merge(other)
+            merged.text = (
+                f"{week.break_title} · Week {week.number} · "
+                f"{week.start_date.strftime('%d %b %Y')} – "
+                f"{week.end_date.strftime('%d %b %Y')}"
+            )
+            for paragraph in merged.paragraphs:
+                for run in paragraph.runs:
+                    run.font.bold = True
+                    run.font.size = Pt(8)
+            continue
+        week = row_data["week"]
+        entry = row_data["entry"]
+        week_no = week.number if week else entry.sequence
         wk = str(week_no) if week_no != last_week else ""
         last_week = week_no
+        resources = entry.resources or ""
+        if entry.reference:
+            resources = (resources + "\nRef: " + entry.reference).strip()
         values = (
             wk, str(entry.sequence), entry.strand, entry.sub_strand,
             "By the end of the lesson the learner should be able to:\n"
             + (entry.learning_outcomes or ""),
-            entry.key_inquiry, entry.activities, entry.resources,
-            entry.assessment, entry.reference,
+            entry.activities, entry.key_inquiry, resources,
+            entry.assessment, entry.reflection,
         )
         row = grid.add_row()
         for cell, value in zip(row.cells, values):
@@ -658,3 +763,184 @@ def regenerate_scheme_entry(entry, user=None):
     entry.source_sections.set(sections[:25])
     entry.save()
     return entry
+
+
+
+# =========================================================
+# MANUAL "TERMS DATE" CALENDAR (Control Tower table entry)
+# =========================================================
+
+def format_date_long(value):
+    """'5th January 2026' — the printed style of the official table."""
+    if not value:
+        return "\u2014"
+    day = value.day
+    suffix = "th" if 11 <= day <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(day, "th")
+    return f"{day}{suffix} {value.strftime('%B %Y')}"
+
+
+def detect_draft_kind(label):
+    """Infer a row type from its label; None when it cannot be recognised."""
+    lowered = (label or "").lower()
+    if "half" in lowered:
+        return "half_term"
+    if any(key in lowered for key in ("holiday", "vacation", "break of")):
+        return "holiday"
+    if any(
+        key in lowered
+        for key in ("kpsea", "klea", "kjsea", "kplea", "kjsa", "kcse", "exam")
+    ):
+        return "exam"
+    if "term" in lowered:
+        return "term"
+    return None
+
+
+@transaction.atomic
+def build_draft_calendar(draft):
+    """Create/update term calendars from a manually entered TERMS DATE draft
+    and stamp break weeks (half-term / holiday / exams / closing).
+
+    Term calendars are published immediately so schemes can be generated from
+    them straight away. Returns (term_calendars, labels_outside_any_term).
+    """
+    all_rows = list(draft.rows.all())
+    if not all_rows:
+        raise ValueError("Add at least one row before building the calendar.")
+    for row in all_rows:
+        if bool(row.opening) != bool(row.closing):
+            raise ValueError(
+                f"{row.label}: enter BOTH opening and closing dates "
+                "(or leave both empty to skip this row)."
+            )
+        if row.opening and row.closing and row.closing < row.opening:
+            raise ValueError(
+                f"{row.label}: the closing date cannot be before the opening date."
+            )
+    # Rows with no dates yet are simply not part of this build.
+    rows = [row for row in all_rows if row.opening and row.closing]
+    if not rows:
+        raise ValueError("Enter dates on at least one row before building.")
+    term_rows = [row for row in rows if row.kind == "term"]
+    if not term_rows:
+        raise ValueError(
+            "Enter dates on at least one Term row (e.g. 'Term I')."
+        )
+
+    calendars = []
+    for index, row in enumerate(term_rows, start=1):
+        calendar = row.calendar
+        if calendar is None:
+            calendar = AcademicCalendar.objects.create(
+                school=draft.school,
+                title=f"{draft.year} Term {index}",
+                start_date=row.opening,
+                end_date=row.closing,
+                status="published",
+                uploaded_by=draft.created_by,
+            )
+            generate_calendar_weeks(calendar)
+        else:
+            dates_changed = (
+                calendar.start_date != row.opening
+                or calendar.end_date != row.closing
+            )
+            if dates_changed and SchemeEntry.objects.filter(
+                week__calendar=calendar
+            ).exists():
+                raise ValueError(
+                    f"{calendar.title} already has scheme entries planned against "
+                    "its weeks, so its dates cannot be rebuilt. Archive that "
+                    "calendar or adjust only rows that need no date change."
+                )
+            calendar.start_date = row.opening
+            calendar.end_date = row.closing
+            calendar.status = "published"
+            calendar.save(update_fields=["start_date", "end_date", "status"])
+            if dates_changed or not calendar.weeks.exists():
+                generate_calendar_weeks(calendar)
+        row.calendar = calendar
+        row.save(update_fields=["calendar"])
+        calendars.append(calendar)
+
+    # The week holding each term's closing date becomes the closing week.
+    for row, calendar in zip(term_rows, calendars):
+        closing_week = calendar.weeks.filter(
+            start_date__lte=row.closing, end_date__gte=row.closing
+        ).first()
+        if closing_week is not None and not closing_week.break_kind:
+            closing_week.break_kind = "closing"
+            closing_week.is_instructional = False
+            closing_week.label = f"Week {closing_week.number} (closing)"
+            closing_week.save(
+                update_fields=["break_kind", "is_instructional", "label"]
+            )
+
+    # Break rows (half-term / holiday / exams) mark every week they overlap.
+    break_kind_map = {
+        "half_term": "half_term",
+        "holiday": "holiday",
+        "exam": "examination",
+    }
+    unmatched = []
+    for row in rows:
+        if row.kind == "term":
+            continue
+        break_kind = break_kind_map[row.kind]
+        hit = False
+        for calendar in calendars:
+            for week in calendar.weeks.all():
+                if week.start_date <= row.closing and week.end_date >= row.opening:
+                    if break_kind == "half_term":
+                        week.half_term = True
+                    elif break_kind == "examination":
+                        week.is_examination = True
+                    week.break_kind = break_kind
+                    week.is_instructional = False
+                    week.label = f"Week {week.number} ({row.label})"
+                    week.save(update_fields=[
+                        "half_term", "is_examination", "break_kind",
+                        "is_instructional", "label",
+                    ])
+                    hit = True
+        if not hit:
+            unmatched.append(row.label)
+
+    draft.built_at = timezone.now()
+    draft.save(update_fields=["built_at", "updated_at"])
+    return calendars, unmatched
+
+
+def calendar_docx(draft):
+    """The TERMS DATE table as a Word document (same layout as the PDF)."""
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Pt as DocxPt
+
+    document = Document()
+    title = document.add_paragraph(draft.display_title)
+    title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    for run in title.runs:
+        run.bold = True
+        run.font.size = DocxPt(14)
+
+    table = document.add_table(rows=1, cols=4)
+    table.style = "Table Grid"
+    for cell, label in zip(table.rows[0].cells, ("", "OPENING", "CLOSING", "DURATION")):
+        cell.text = label
+        if cell.paragraphs[0].runs:
+            cell.paragraphs[0].runs[0].bold = True
+
+    for row in draft.rows.all():
+        values = (
+            row.label,
+            format_date_long(row.opening),
+            format_date_long(row.closing),
+            row.duration,
+        )
+        for cell, value in zip(table.add_row().cells, values):
+            cell.text = value
+
+    output = io.BytesIO()
+    document.save(output)
+    output.seek(0)
+    return output

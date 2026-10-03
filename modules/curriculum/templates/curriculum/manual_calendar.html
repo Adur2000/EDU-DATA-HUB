@@ -1,0 +1,180 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terms Date Calendar · Curriculum Intelligence</title>
+<style>
+  :root{--ink:#10233f;--muted:#63728a;--line:#dce5f0;--brand:#1967d2;--brand2:#7048e8;--bg:#f4f7fb}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}
+  a{color:inherit}
+  .top{background:linear-gradient(120deg,#102a56,#1967d2 62%,#7048e8);color:#fff;padding:20px 5vw}
+  .topbar,.wrap{max-width:1180px;margin:auto}
+  .topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .brand{font-weight:800;font-size:17px}
+  .back{border:1px solid #ffffff55;padding:8px 13px;border-radius:10px;text-decoration:none;margin-left:6px}
+  .wrap{padding:22px 5vw 60px}
+  .msgs .m{padding:10px 14px;border-radius:10px;margin-bottom:8px;font-weight:600}
+  .m.success{background:#e5f7ec;color:#14804a;border:1px solid #b7e6cd}
+  .m.error{background:#fdecec;color:#b3261e;border:1px solid #f3c1bc}
+  .m.warning{background:#fff6e5;color:#8a5a00;border:1px solid #f2dca8}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:0 8px 24px #16345a0d;margin-bottom:18px}
+  h1{font-size:20px;margin:4px 0 2px;text-align:center;letter-spacing:.6px}
+  .sub{color:var(--muted);font-size:13px}
+  .toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:12px 0}
+  .btn{border:1px solid var(--line);background:#fff;padding:9px 14px;border-radius:9px;font-weight:700;cursor:pointer;color:#17345f;text-decoration:none;font-size:13px}
+  .btn.primary{background:linear-gradient(120deg,var(--brand),var(--brand2));color:#fff;border-color:transparent}
+  .btn.ghost{background:#f8faff}
+  input,select{font:inherit;padding:7px 9px;border:1px solid #cbd7e6;border-radius:8px;background:#fff}
+  input[type=date]{min-width:150px}
+  .yearbox{display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:10px;flex-wrap:wrap}
+  .yearbox input{width:110px;text-align:center;font-weight:800;font-size:16px}
+  .yearbox .ttl{width:230px}
+  table.tt{width:100%;border-collapse:collapse;background:#fff}
+  table.tt th,table.tt td{border:2px solid #22303f;padding:8px;vertical-align:middle}
+  table.tt th{background:#1f2937;color:#fff;font-size:12.5px;letter-spacing:.5px;text-align:center}
+  table.tt th.blank{background:#31405a}
+  td.first{display:flex;gap:7px;align-items:center}
+  td.first input[type=text]{flex:1;min-width:150px;font-weight:700}
+  td.first select{font-size:12px;padding:6px}
+  td.dur{text-align:center;font-weight:800;white-space:nowrap;background:#f6f8fc}
+  td.act{text-align:center}
+  .del{border:1px solid #e2b4ae;background:#fff1f0;color:#b3261e;border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:700}
+  .drafts{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px}
+  .drafts a{border:1px solid var(--line);border-radius:99px;padding:6px 13px;text-decoration:none;font-size:12.5px;background:#fff}
+  .drafts a.on{background:#eef3ff;border-color:#9db8f5;font-weight:700;color:#1b4fa8}
+  .built{border:1px solid #b7e6cd;background:#f2fbf6;border-radius:10px;padding:10px 13px;margin-top:12px;font-size:13px}
+  .built b{color:#14804a}
+  .mini{font-size:12px;border:1px solid var(--line);padding:6px 9px;border-radius:8px;text-decoration:none;background:#fff}
+  .empty{padding:26px;text-align:center;border:1px dashed #c8d5e5;border-radius:12px;color:var(--muted)}
+  .help{font-size:12.5px;color:var(--muted);margin:6px 0 12px}
+</style></head>
+<body>
+<header class="top"><div class="topbar">
+  <div class="brand">Curriculum Intelligence</div>
+  <div>
+    <a class="back" href="{% url 'module_curriculum:dashboard' %}">Builder</a>
+    <a class="back" href="{% url 'module_curriculum:control_centre_tab' 'calendars' %}">Control Centre</a>
+    <a class="back" href="{% url 'dashboard' %}">Dashboard</a>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <div class="msgs">{% for message in messages %}<div class="m {{ message.tags }}">{{ message }}</div>{% endfor %}</div>
+
+  {% if not draft %}
+    <div class="empty">
+      <p><b>No terms-date table yet.</b></p>
+      <p class="sub">Create one and the standard structure (Term I → December Holiday) is pre-filled — you only enter the dates.</p>
+      <form method="post" action="{% url 'module_curriculum:manual_calendar' %}">{% csrf_token %}
+        <input type="hidden" name="action" value="create">
+        <label>Calendar year <input type="number" name="year" value="{{ default_year }}" min="2000" max="2100"></label>
+        <button class="btn primary">Create terms-date table</button>
+      </form>
+    </div>
+  {% else %}
+    {% if drafts %}
+      <div class="drafts">{% for d in drafts %}<a href="?draft={{ d.pk }}" {% if d.pk == draft.pk %}class="on"{% endif %}>{{ d.display_title }}</a>{% endfor %}
+        <form method="post" action="{% url 'module_curriculum:manual_calendar' %}" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="create"><input type="hidden" name="year" value="{{ draft.year }}"><button class="mini">＋ New table</button></form></div>
+    {% endif %}
+
+    <div class="card">
+      <form method="post" action="{% url 'module_curriculum:manual_calendar' %}">{% csrf_token %}
+        <input type="hidden" name="draft" value="{{ draft.pk }}">
+
+        <h1 id="titleText">TERMS DATE {{ draft.year }}</h1>
+        <div class="yearbox">
+          <span class="sub">Calendar year</span>
+          <input type="number" name="year" value="{{ draft.year }}" min="2000" max="2100" onchange="syncYear()">
+          <span class="sub">Title (optional)</span>
+          <input class="ttl" type="text" name="title" value="{{ draft.title }}" placeholder="e.g. TERMS DATE 2026" onchange="syncTitle()">
+        </div>
+        <p class="help">Rows match the official table: first column = the row heading, then the opening date, closing date; duration is computed automatically. Term rows create term calendars; half-term / holiday / exam rows mark those weeks. Click <b>Save &amp; build</b> when the table is ready — academic weeks are generated and published so schemes can be built immediately.</p>
+
+        <table class="tt">
+          <thead><tr>
+            <th class="blank" style="width:38%">TERMS / BREAKS</th>
+            <th style="width:19%">OPENING</th>
+            <th style="width:19%">CLOSING</th>
+            <th style="width:15%">DURATION</th>
+            <th style="width:9%"></th>
+          </tr></thead>
+          <tbody id="rows" data-count="{{ rows|length }}">
+          {% for r in table_rows %}
+            <tr>
+              <td class="first">
+                <input type="hidden" name="row_id" value="{{ r.row.pk }}">
+                <input type="text" name="label" value="{{ r.row.label }}" placeholder="e.g. Term IV">
+                <select name="kind">{% for value, label in kind_choices %}<option value="{{ value }}" {% if r.row.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+              </td>
+              <td><input type="date" name="opening" value="{{ r.row.opening|date:'Y-m-d'|default_if_none:'' }}" onchange="calcDur(this)"></td>
+              <td><input type="date" name="closing" value="{{ r.row.closing|date:'Y-m-d'|default_if_none:'' }}" onchange="calcDur(this)"></td>
+              <td class="dur">{{ r.duration }}</td>
+              <td class="act"><button type="submit" name="delete_row" value="{{ forloop.counter0 }}" class="del" title="Delete row">✕</button></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+
+        <div class="toolbar">
+          <button type="button" class="btn ghost" onclick="addRow()">＋ Add row</button>
+          <button type="submit" class="btn">Save</button>
+          <button type="submit" class="btn primary" name="action" value="build">Save &amp; build calendar weeks</button>
+          <span style="flex:1"></span>
+          <a class="btn ghost" href="{% url 'module_curriculum:manual_calendar_docx' draft.pk %}">⬇ Word</a>
+          <a class="btn ghost" href="{% url 'module_curriculum:manual_calendar_pdf' draft.pk %}">⬇ PDF</a>
+        </div>
+      </form>
+
+      {% if built_calendars %}
+        <div class="built"><b>Built ✓</b> {{ built_calendars|length }} term calendar(s) published:
+          {% for c in built_calendars %}<span class="mini">{{ c.title }} · {{ c.start_date }} – {{ c.end_date }} · {{ c.week_count }} weeks</span> {% endfor %}
+          {% if draft.built_at %}<br><small class="sub">Last built {{ draft.built_at|date:"j M Y H:i" }}</small>{% endif %}
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+</main>
+
+<script>
+const KINDS = [{% for value, label in kind_choices %}["{{ value }}","{{ label }}"],{% endfor %}];
+function kindOptions(){
+  return KINDS.map(([v,l]) => `<option value="${v}">${l}</option>`).join("");
+}
+function addRow(){
+  const tbody = document.getElementById("rows");
+  const i = tbody.dataset.count++;
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td class="first">
+      <input type="hidden" name="row_id" value="">
+      <input type="text" name="label" placeholder="e.g. Term IV">
+      <select name="kind">${kindOptions()}</select>
+    </td>
+    <td><input type="date" name="opening" onchange="calcDur(this)"></td>
+    <td><input type="date" name="closing" onchange="calcDur(this)"></td>
+    <td class="dur">—</td>
+    <td class="act"><button type="submit" name="delete_row" value="${i}" class="del" title="Delete row">✕</button></td>`;
+  tbody.appendChild(tr);
+  tr.querySelector("input[type=text]").focus();
+}
+function fmtDur(open, close){
+  if(!open || !close) return "—";
+  const a = new Date(open), b = new Date(close);
+  if(b < a) return "—";
+  const span = Math.round((b - a) / 86400000) + 1;
+  if(span < 10) return span + (span === 1 ? " Day" : " Days");
+  const weeks = Math.round(span / 7);
+  return weeks + (weeks === 1 ? " Week" : " Weeks");
+}
+function calcDur(el){
+  const row = el.closest("tr");
+  const [open] = row.querySelectorAll('input[name=opening]');
+  const [close] = row.querySelectorAll('input[name=closing]');
+  row.querySelector(".dur").textContent = fmtDur(open.value, close.value);
+}
+function syncYear(){
+  const y = document.querySelector('input[name=year]').value;
+  document.getElementById("titleText").textContent =
+    (document.querySelector('input[name=title]').value || "TERMS DATE " + y).trim() || "TERMS DATE " + y;
+}
+function syncTitle(){ syncYear(); }
+</script>
+</body></html>

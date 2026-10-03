@@ -219,6 +219,19 @@ class AcademicWeek(models.Model):
     half_term = models.BooleanField(default=False)
     is_examination = models.BooleanField(default=False)
     is_instructional = models.BooleanField(default=True)
+    BREAK_KIND_CHOICES = [
+        ("half_term", "Half-Term Break"),
+        ("holiday", "Holiday"),
+        ("examination", "National Exams"),
+        ("closing", "Term Closing"),
+    ]
+    # Which kind of non-teaching week this is, so scheme-of-work grids can
+    # render a full-width break row ("HALF TERM BREAK" / "HOLIDAY" /
+    # "TERM CLOSING") at exactly the right calendar position.
+    break_kind = models.CharField(
+        max_length=20, choices=BREAK_KIND_CHOICES, blank=True, default="",
+        help_text="Set for non-teaching weeks so schemes show a break row.",
+    )
 
     class Meta:
         ordering = ["number"]
@@ -226,6 +239,30 @@ class AcademicWeek(models.Model):
 
     def __str__(self):
         return self.label or f"Week {self.number}"
+
+    @property
+    def is_break(self):
+        """Half-term / holiday / examination / closing / other non-teaching week."""
+        if self.break_kind or self.half_term or self.is_examination:
+            return True
+        return not self.is_instructional
+
+    @property
+    def break_title(self):
+        """Centre text for the full-width break row in scheme grids."""
+        titles = {
+            "half_term": "HALF TERM BREAK",
+            "holiday": "HOLIDAY",
+            "examination": "NATIONAL EXAMS",
+            "closing": "TERM CLOSING",
+        }
+        if self.break_kind:
+            return titles.get(self.break_kind, "BREAK")
+        if self.half_term:
+            return "HALF TERM BREAK"
+        if self.is_examination:
+            return "NATIONAL EXAMS"
+        return "NON-TEACHING WEEK"
 
 
 class Resource(models.Model):
@@ -415,6 +452,10 @@ class SchemeEntry(models.Model):
     reference = models.TextField(blank=True)
     assessment = models.TextField(blank=True)
     remarks = models.TextField(blank=True)
+    reflection = models.TextField(
+        blank=True,
+        help_text="Teacher's post-lesson reflection; filled in after the lesson.",
+    )
     competencies = models.TextField(blank=True)
     values = models.TextField(blank=True)
     pcis = models.TextField(blank=True)
@@ -561,3 +602,73 @@ class TeachingRecord(models.Model):
 
     def __str__(self):
         return f"{self.lesson.title} — {self.get_completion_status_display()}"
+
+
+class CalendarDraft(models.Model):
+    """Manually entered 'TERMS DATE' calendar document (Control Tower /
+    school admin) — the table alternative to uploading a calendar PDF."""
+
+    school = models.ForeignKey(
+        "results.School", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="curriculum_calendar_drafts",
+    )
+    year = models.PositiveIntegerField()
+    title = models.CharField(max_length=120, blank=True, default="")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="calendar_drafts",
+    )
+    built_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return self.display_title
+
+    @property
+    def display_title(self):
+        return self.title or f"TERMS DATE {self.year}"
+
+
+class CalendarDraftRow(models.Model):
+    """One line of the TERMS DATE table: a term, half-term, holiday or
+    examination window with its opening/closing dates."""
+
+    KIND_CHOICES = [
+        ("term", "Term"),
+        ("half_term", "Half term"),
+        ("holiday", "Holiday"),
+        ("exam", "Exams"),
+    ]
+    draft = models.ForeignKey(
+        CalendarDraft, on_delete=models.CASCADE, related_name="rows"
+    )
+    order = models.PositiveIntegerField(default=0)
+    label = models.CharField(max_length=120)
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES, default="term")
+    opening = models.DateField(null=True, blank=True)
+    closing = models.DateField(null=True, blank=True)
+    calendar = models.ForeignKey(
+        AcademicCalendar, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="draft_rows",
+    )
+
+    class Meta:
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        return self.label
+
+    @property
+    def duration(self):
+        """'13 Weeks' / '5 Days' as printed in the official table."""
+        if not self.opening or not self.closing or self.closing < self.opening:
+            return "—"
+        span = (self.closing - self.opening).days + 1
+        if span < 10:
+            return f"{span} Day{'s' if span != 1 else ''}"
+        weeks = round(span / 7)
+        return f"{weeks} Week{'s' if weeks != 1 else ''}"

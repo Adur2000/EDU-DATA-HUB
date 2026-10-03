@@ -156,6 +156,7 @@
   <section class="card">
     <h2>Academic Calendars</h2>
     <p class="sub">Only published calendars generate academic weeks for school planning.</p>
+    <p><a class="mini primary" href="{% url 'module_curriculum:manual_calendar' %}">📅 Enter terms dates manually (table) →</a> — type the OPENING / CLOSING dates instead of uploading a PDF, then Save &amp; build.</p>
     <div class="upload">
       <form method="post" enctype="multipart/form-data" action="{% url 'module_curriculum:create_calendar' %}">{% csrf_token %}
         {% for field in calendar_form %}<div><label>{{ field.label }}</label>{{ field }}</div>{% endfor %}
