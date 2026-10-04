@@ -6,8 +6,8 @@ from results.models import School, User
 
 from .models import (
     AIUsageEvent, AcademicCalendar, CalendarAdoption, CurriculumAdoption,
-    CurriculumDocument, CurriculumVersion, LessonPlan, SchemeEntry,
-    SchemeOfWork, TeachingRecord,
+    CurriculumDocument, CurriculumVersion, LessonDelivery, LessonPlan,
+    SchemeEntry, SchemeOfWork, TeachingRecord,
 )
 
 
@@ -195,7 +195,22 @@ def control_tower_dashboard_data():
             calendar_adoption_count, total_schools
         ),
         "total_schools": total_schools,
-        "ai_usage": usage,
-        "ready_documents": CurriculumDocument.objects.filter(status="ready").count(),
+        "ai_usage": usage,        "ready_documents": CurriculumDocument.objects.filter(status="ready").count(),
         "failed_documents": CurriculumDocument.objects.filter(status="failed").count(),
     }
+
+
+def lesson_delivery_status_counts(school=None, teacher=None):
+    """LessonDelivery status breakdown for the school and Control Tower
+    dashboards — the foundation of the Action Centre and delivery health."""
+    queryset = LessonDelivery.objects.all()
+    if school:
+        queryset = queryset.filter(lesson__school=school)
+    if teacher:
+        queryset = queryset.filter(lesson__teacher=teacher)
+    counts = (
+        queryset.values("status").annotate(total=Count("id")).order_by("status")
+    )
+    result = {status: 0 for status, _ in LessonDelivery.COMPLETION_STATUSES}
+    result.update({row["status"]: row["total"] for row in counts})
+    return result

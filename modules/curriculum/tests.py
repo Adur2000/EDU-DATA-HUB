@@ -15,8 +15,8 @@ from .models import (
     AcademicCalendar, AcademicWeek, CalendarAdoption, CalendarDraft,
     Curriculum, CurriculumAdoption,
     CurriculumDocument, CurriculumLevel, CurriculumSection, CurriculumVersion,
-    Grade, LearningArea, LessonPlan, Resource, SchemeEntry, SchemeOfWork,
-    TeachingRecord,
+    Grade, LearningArea, LessonDelivery, LessonPlan, Resource, SchemeEntry,
+    SchemeOfWork,
 )
 from .services import (
     generate_calendar_weeks, generate_scheme_entries, parse_curriculum_document,
@@ -407,8 +407,10 @@ class ControlTowerCentreTests(TestCase):
         calendar_adoption = CalendarAdoption.objects.get(school=self.school)
         self.assertEqual(calendar_adoption.calendar, calendar)
 
-    def test_mark_taught_creates_teaching_record_and_feeds_coverage(self):
-        from .analytics import school_dashboard_data
+    def test_mark_taught_records_lesson_delivery_lifecycle(self):
+        """mark_taught drives the LessonDelivery lifecycle (plan -> ready ->
+        taught -> reflected -> assessed) instead of a flat teaching record."""
+        from .analytics import lesson_delivery_status_counts
 
         subject = Subject.objects.create(school=self.school, name="Biology")
         school_class = SchoolClass.objects.create(school=self.school, name="Grade 7 East")
@@ -421,20 +423,33 @@ class ControlTowerCentreTests(TestCase):
         response = self.client.post(
             reverse("module_curriculum:mark_taught", args=[lesson.pk]),
             {
-                "completion_status": "taught",
-                "learners_reached": "30",
-                "assessment_conducted": "on",
+                "status": "taught",
+                "actual_date": date.today().isoformat(),
+                "duration_minutes": "40",
+                "coverage_percent": "80",
                 "reflection": "Practical went well.",
+                "follow_up_required": "on",
             },
         )
         self.assertEqual(response.status_code, 302)
-        record = TeachingRecord.objects.get(lesson=lesson)
-        self.assertEqual(record.completion_status, "taught")
-        self.assertTrue(record.assessment_conducted)
-        # Coverage analytics see the taught lesson.
-        data = school_dashboard_data(self.school)
-        self.assertEqual(data["lessons_taught"], 1)
-        self.assertGreater(data["taught_coverage"], 0)
+        delivery = LessonDelivery.objects.get(lesson=lesson)
+        self.assertEqual(delivery.status, "taught")
+        self.assertEqual(delivery.coverage_percent, 80)
+        self.assertEqual(delivery.actual_duration_minutes, 40)
+        self.assertEqual(delivery.planned_date, lesson.lesson_date)
+        self.assertTrue(delivery.follow_up_required)
+        self.assertEqual(delivery.recorded_by, self.teacher_user)
+        # Delivery analytics see the taught lesson.
+        counts = lesson_delivery_status_counts(school=self.school)
+        self.assertEqual(counts["taught"], 1)
+        # Lifecycle enforcement: taught -> assessed skips reflection and is blocked.
+        response = self.client.post(
+            reverse("module_curriculum:mark_taught", args=[lesson.pk]),
+            {"status": "assessed"},
+        )
+        self.assertEqual(response.status_code, 302)
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.status, "taught")
 
     def test_weekly_planner_uses_existing_timetable(self):
         from results.models import SchoolClass as SC, Stream, Subject as Sub, Teacher as T

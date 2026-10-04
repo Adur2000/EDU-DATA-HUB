@@ -1,5 +1,8 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import Q
 
 
 class Curriculum(models.Model):
@@ -672,3 +675,122 @@ class CalendarDraftRow(models.Model):
             return f"{span} Day{'s' if span != 1 else ''}"
         weeks = round(span / 7)
         return f"{weeks} Week{'s' if weeks != 1 else ''}"
+
+
+LESSON_DELIVERY_STATUS_CODES = [
+    "planned", "ready", "taught", "reflected", "assessed",
+    "partially_taught", "not_taught", "rescheduled", "cancelled",
+]
+
+
+class LessonDelivery(models.Model):
+    """Every planned lesson has a real delivery lifecycle instead of a flat
+    mark_taught = yes/no.
+
+    PLANNED -> READY -> TAUGHT -> REFLECTED -> ASSESSED
+
+    Exception states keep the same record while something changed:
+    PARTIALLY_TAUGHT, NOT_TAUGHT, RESCHEDULED, CANCELLED.
+    """
+
+    PLANNED = "planned"
+    READY = "ready"
+    TAUGHT = "taught"
+    REFLECTED = "reflected"
+    ASSESSED = "assessed"
+
+    PARTIALLY_TAUGHT = "partially_taught"
+    NOT_TAUGHT = "not_taught"
+    RESCHEDULED = "rescheduled"
+    CANCELLED = "cancelled"
+
+    COMPLETION_STATUSES = [
+        (PLANNED, "Planned"),
+        (READY, "Ready"),
+        (TAUGHT, "Taught"),
+        (REFLECTED, "Reflected"),
+        (ASSESSED, "Assessed"),
+        (PARTIALLY_TAUGHT, "Partially Taught"),
+        (NOT_TAUGHT, "Not Taught"),
+        (RESCHEDULED, "Rescheduled"),
+        (CANCELLED, "Cancelled"),
+    ]
+
+    lesson = models.OneToOneField(
+        "LessonPlan", on_delete=models.CASCADE, related_name="delivery",
+        verbose_name="Lesson",
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=COMPLETION_STATUSES,
+        default=PLANNED,
+    )
+    planned_date = models.DateField(null=True, blank=True)
+    actual_date = models.DateField(null=True, blank=True)
+    actual_duration_minutes = models.PositiveIntegerField(null=True, blank=True)
+    coverage_percent = models.PositiveSmallIntegerField(
+        default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+    )
+    reason = models.TextField(blank=True)
+    reflection = models.TextField(blank=True)
+    outcome_achieved = models.BooleanField(null=True, blank=True)
+    follow_up_required = models.BooleanField(default=False)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="lesson_deliveries",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        if self.pk is None:
+            if self.status not in {
+                LessonDelivery.PLANNED,
+                LessonDelivery.READY,
+                LessonDelivery.TAUGHT,
+                LessonDelivery.REFLECTED,
+                LessonDelivery.ASSESSED,
+            }:
+                raise ValidationError(
+                    "A new delivery must start at Planned, Ready, Taught, Reflected, or Assessed."
+                )
+        else:
+            previous_status = type(self)._base_manager.get(pk=self.pk).status
+            validate_delivery_status_transition(previous_status, self.status)
+        super().save(*args, **kwargs)
+
+    class Meta:
+        verbose_name = "Lesson Delivery"
+        verbose_name_plural = "Lesson Deliveries"
+        ordering = ["lesson"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(status__in=LESSON_DELIVERY_STATUS_CODES),
+                name="lesson_delivery_valid_status",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.lesson} - {self.get_status_display()}"
+
+    @property
+    def is_exception(self):
+        return self.status in {
+            self.PARTIALLY_TAUGHT,
+            self.NOT_TAUGHT,
+            self.RESCHEDULED,
+            self.CANCELLED,
+        }
+
+    @property
+    def is_final(self):
+        return self.status in {
+            self.TAUGHT,
+            self.REFLECTED,
+            self.ASSESSED,
+            self.CANCELLED,
+        }
