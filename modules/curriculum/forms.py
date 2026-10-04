@@ -1,5 +1,7 @@
 from django import forms
 from django.db.models import Q
+from django.utils import timezone
+from django.utils.text import slugify
 
 from results.models import AcademicYear, School, SchoolClass, Subject, Term
 
@@ -9,49 +11,248 @@ from .models import (
 )
 
 
+def _version_for_grade(grade):
+    """Latest curriculum version for the grade's curriculum.
+
+    Falls back to creating an 'Official' current-year version so an upload can
+    never fail (or leave curriculum_version NULL) on a fresh system.
+    """
+    curriculum = grade.level.curriculum
+    version = curriculum.versions.order_by("-year").first()
+    if version is None:
+        version = CurriculumVersion.objects.create(
+            curriculum=curriculum, label="Official", year=timezone.localdate().year
+        )
+    return version
+
+
+def _learning_area_for_subject(curriculum, subject):
+    """Learning area whose name equals the subject name.
+
+    Scheme/lesson retrieval ranks sections by the subject name, so storing the
+    learning area under the SAME name guarantees generation matches — no
+    free-typed class/subject drift between uploads and plans.
+    """
+    area = LearningArea.objects.filter(
+        curriculum=curriculum, name__iexact=subject.name
+    ).first()
+    if area:
+        return area
+    code = slugify(subject.name) or "subject"
+    candidate, suffix = code, 2
+    while LearningArea.objects.filter(curriculum=curriculum, code=candidate).exists():
+        candidate = f"{code}-{suffix}"
+        suffix += 1
+    return LearningArea.objects.create(
+        curriculum=curriculum, name=subject.name, code=candidate
+    )
+
+
+def _year_for_calendar(calendar):
+    """Academic year the calendar runs in — read-only, never writes.
+
+    Uses the calendar's own year FK when present; otherwise matches the year
+    the calendar's run starts in (years are school-scoped, so a global
+    calendar borrows an existing record with that name — deterministic by
+    school id). Returns None when nothing matches.
+    """
+    if calendar is None:
+        return None
+    if calendar.academic_year_id:
+        return calendar.academic_year
+    years = AcademicYear.objects.filter(name=str(calendar.start_date.year))
+    if calendar.school_id:
+        own = years.filter(school_id=calendar.school_id).first()
+        if own:
+            return own
+    return years.order_by("school_id").first()
+
+
+def _years_by_name():
+    """One AcademicYear per calendar-year label.
+
+    Years are school-scoped records, but schools in this system all run the
+    same calendar years — the builder must not list '2026' once per school.
+    Prefers the record flagged is_current.
+    """
+    seen, pks = set(), []
+    for pk, name in AcademicYear.objects.order_by(
+        "-is_current", "school_id", "-name"
+    ).values_list("pk", "name"):
+        if name in seen:
+            continue
+        seen.add(name)
+        pks.append(pk)
+    return AcademicYear.objects.filter(pk__in=pks).order_by("-name")
+
+
+def _subjects_by_name():
+    """One Subject per name — Control Tower builds for every school, so the
+    subject list must not be school-specific (one 'Mathematics', not one per
+    school that has it)."""
+    seen, pks = set(), []
+    for pk, name in Subject.objects.order_by("name", "school_id").values_list(
+        "pk", "name"
+    ):
+        if not name or name in seen:
+            continue
+        seen.add(name)
+        pks.append(pk)
+    return Subject.objects.filter(pk__in=pks).order_by("name")
+
+
+def _form_year_initial():
+    """Year to pre-select: the running Terms Dates calendar's year first,
+    else the system's current year — what the schools in the system use."""
+    today = timezone.localdate()
+    running = AcademicCalendar.objects.filter(
+        start_date__lte=today, end_date__gte=today
+    ).order_by("-start_date").first()
+    year = _year_for_calendar(running)
+    if year:
+        return year.pk
+    year = (
+        AcademicYear.objects.filter(is_current=True)
+        .order_by("school_id")
+        .first()
+    )
+    if year:
+        return year.pk
+    year = _year_for_calendar(
+        AcademicCalendar.objects.order_by("-start_date").first()
+    )
+    if year:
+        return year.pk
+    year = AcademicYear.objects.filter(name=str(today.year)).order_by(
+        "school_id"
+    ).first()
+    return year.pk if year else None
+
+
+def sync_system_grades():
+    """Mirror the classes used across the system into curriculum Grades.
+
+    Every distinct SchoolClass name (from any school) becomes a curriculum
+    Grade, so the Grade dropdowns on Scheme, Curriculum PDF and Resources
+    always list every class that exists in the product — not only the ones
+    somebody typed into a curriculum upload. Idempotent: two queries once
+    everything is in sync.
+    """
+    names = sorted(
+        n for n in SchoolClass.objects.values_list("name", flat=True).distinct() if n
+    )
+    if not names:
+        return 0
+    level = (
+        CurriculumLevel.objects.filter(grades__isnull=False).first()
+        or CurriculumLevel.objects.select_related("curriculum").first()
+    )
+    if level is None:
+        curriculum, _ = Curriculum.objects.get_or_create(
+            code="cbc", defaults={"name": "CBC"}
+        )
+        level, _ = CurriculumLevel.objects.get_or_create(
+            curriculum=curriculum, name="Basic Education"
+        )
+    known_codes = set(Grade.objects.filter(level=level).values_list("code", flat=True))
+    known_names = set(Grade.objects.values_list("name", flat=True))
+    created = 0
+    for name in names:
+        code = slugify(name) or "class"
+        if name in known_names or code in known_codes:
+            continue
+        _, made = Grade.objects.get_or_create(
+            level=level, code=code, defaults={"name": name}
+        )
+        created += int(made)
+        known_names.add(name)
+        known_codes.add(code)
+    return created
+
+
 class CurriculumDocumentForm(forms.ModelForm):
-    curriculum_name = forms.CharField(max_length=120, initial="CBC")
-    curriculum_code = forms.SlugField(max_length=40, initial="cbc")
-    version_label = forms.CharField(max_length=80, initial="Official")
-    version_year = forms.IntegerField(min_value=1900, max_value=2200)
-    level_name = forms.CharField(max_length=100, initial="Basic Education")
-    grade_name = forms.CharField(max_length=100)
-    grade_code = forms.SlugField(max_length=40)
-    learning_area_name = forms.CharField(max_length=120)
-    learning_area_code = forms.SlugField(max_length=50)
+    """Curriculum PDF upload.
+
+    Documents are built ONCE for the whole platform and pushed to schools
+    later, so there is no School field. Everything else mirrors SchemeForm
+    (Academic year · Term · Grade · Subject · Calendar · Title) plus the file,
+    and the ACADEMIC YEAR always follows the selected calendar — calendars run
+    for a whole year, so pick the current or any previous one and the year can
+    never disagree with it. Grade and Subject are system dropdowns.
+    """
 
     class Meta:
         model = CurriculumDocument
-        fields = ["title", "publisher", "source_year", "file"]
+        fields = [
+            "academic_year", "term", "grade", "subject", "calendar",
+            "title", "file",
+        ]
         widgets = {"file": forms.ClearableFileInput(attrs={"accept": ".pdf"})}
 
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        sync_system_grades()
+        # Shared Term 1/2/3 trio, and every calendar — current and previous
+        # years alike — newest first (a calendar always spans a whole year).
+        self.fields["term"].queryset = _shared_term_queryset()
+        self.fields["calendar"].queryset = AcademicCalendar.objects.all().order_by(
+            "-start_date"
+        )
+        # Required: grade drives retrieval; calendar drives the academic year.
+        for name in ("term", "grade", "subject", "calendar"):
+            self.fields[name].required = True
+        self.fields["academic_year"].help_text = (
+            "Taken automatically from the calendar you select."
+        )
+        self.fields["calendar"].help_text = (
+            "Current or previous year — a calendar runs for the whole year."
+        )
+        self.fields["grade"].help_text = (
+            "The class this document covers — the same list the Scheme and "
+            "Lesson steps use."
+        )
+        self.fields["subject"].help_text = (
+            "Stored as the document's learning area so generation always matches."
+        )
+        # Platform builder: one option per calendar year / subject name, with
+        # plain labels — never listed once per school.
+        self.fields["academic_year"].queryset = _years_by_name()
+        self.fields["academic_year"].label_from_instance = lambda obj: obj.name
+        self.fields["subject"].queryset = _subjects_by_name()
+        # Pre-select the current year (the running calendar's year first).
+        if not self.is_bound:
+            self.fields["academic_year"].initial = _form_year_initial()
+        self.order_fields([
+            "academic_year", "term", "grade", "subject", "calendar",
+            "title", "file",
+        ])
+
+    def clean(self):
+        cleaned = super().clean()
+        calendar = cleaned.get("calendar")
+        if calendar:
+            # The academic year always follows the calendar, so the two can
+            # never disagree — whatever was picked (or pre-selected) is
+            # replaced by the calendar's year: its own FK, or the year its
+            # run starts in when the calendar carries no year record.
+            year = _year_for_calendar(calendar)
+            if year:
+                cleaned["academic_year"] = year
+            elif not cleaned.get("academic_year"):
+                self.add_error(
+                    "academic_year",
+                    "No academic year matches this calendar — pick one manually.",
+                )
+        return cleaned
+
     def save(self, user=None, commit=True):
-        curriculum, _ = Curriculum.objects.get_or_create(
-            code=self.cleaned_data["curriculum_code"],
-            defaults={"name": self.cleaned_data["curriculum_name"]},
-        )
-        version, _ = CurriculumVersion.objects.get_or_create(
-            curriculum=curriculum,
-            label=self.cleaned_data["version_label"],
-            year=self.cleaned_data["version_year"],
-        )
-        level, _ = CurriculumLevel.objects.get_or_create(
-            curriculum=curriculum, name=self.cleaned_data["level_name"]
-        )
-        grade, _ = Grade.objects.get_or_create(
-            level=level,
-            code=self.cleaned_data["grade_code"],
-            defaults={"name": self.cleaned_data["grade_name"]},
-        )
-        area, _ = LearningArea.objects.get_or_create(
-            curriculum=curriculum,
-            code=self.cleaned_data["learning_area_code"],
-            defaults={"name": self.cleaned_data["learning_area_name"]},
-        )
+        grade = self.cleaned_data["grade"]
+        subject = self.cleaned_data["subject"]
+        version = _version_for_grade(grade)
         document = super().save(commit=False)
         document.curriculum_version = version
         document.grade = grade
-        document.learning_area = area
+        document.learning_area = _learning_area_for_subject(version.curriculum, subject)
         document.uploaded_by = user
         if commit:
             document.save()
@@ -59,52 +260,49 @@ class CurriculumDocumentForm(forms.ModelForm):
 
 
 class ResourceForm(forms.ModelForm):
-    """Control Tower upload for textbooks, guides and other resources."""
+    """Control Tower upload for textbooks, guides and other resources.
 
-    curriculum_name = forms.CharField(max_length=120, initial="CBC")
-    curriculum_code = forms.SlugField(max_length=40, initial="cbc")
-    version_label = forms.CharField(max_length=80, initial="Official")
-    version_year = forms.IntegerField(min_value=1900, max_value=2200)
-    grade_name = forms.CharField(max_length=100)
-    grade_code = forms.SlugField(max_length=40)
-    learning_area_name = forms.CharField(max_length=120)
-    learning_area_code = forms.SlugField(max_length=50)
+    Class (Grade) and Subject use the SAME system dropdowns as the Scheme
+    step, and the subject is stored as the book's learning area so approved
+    books always retrieve for the plans that need them.
+    """
+
+    subject = forms.ModelChoiceField(
+        queryset=Subject.objects.all(),
+        help_text="Stored as the book's learning area so it matches schemes.",
+    )
 
     class Meta:
         model = Resource
         fields = [
-            "title", "resource_type", "author", "publisher", "publication_year",
-            "description", "file",
+            "title", "resource_type", "grade", "subject", "author", "publisher",
+            "publication_year", "description", "file",
         ]
         widgets = {"file": forms.ClearableFileInput(attrs={"accept": ".pdf"})}
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        sync_system_grades()
+        # Books serve every school: subjects listed once per name, not once
+        # per school that teaches them.
+        self.fields["subject"].queryset = _subjects_by_name()
+        self.fields["grade"].required = True
+        self.fields["grade"].help_text = (
+            "The class this book is for — the same list the Scheme step uses."
+        )
+        self.order_fields([
+            "title", "resource_type", "grade", "subject", "author", "publisher",
+            "publication_year", "description", "file",
+        ])
+
     def save(self, commit=True):
-        curriculum, _ = Curriculum.objects.get_or_create(
-            code=self.cleaned_data["curriculum_code"],
-            defaults={"name": self.cleaned_data["curriculum_name"]},
-        )
-        version, _ = CurriculumVersion.objects.get_or_create(
-            curriculum=curriculum,
-            label=self.cleaned_data["version_label"],
-            year=self.cleaned_data["version_year"],
-        )
-        level, _ = CurriculumLevel.objects.get_or_create(
-            curriculum=curriculum, name="Basic Education"
-        )
-        grade, _ = Grade.objects.get_or_create(
-            level=level,
-            code=self.cleaned_data["grade_code"],
-            defaults={"name": self.cleaned_data["grade_name"]},
-        )
-        area, _ = LearningArea.objects.get_or_create(
-            curriculum=curriculum,
-            code=self.cleaned_data["learning_area_code"],
-            defaults={"name": self.cleaned_data["learning_area_name"]},
-        )
+        grade = self.cleaned_data["grade"]
+        subject = self.cleaned_data["subject"]
+        version = _version_for_grade(grade)
         resource = super().save(commit=False)
         resource.curriculum_version = version
         resource.grade = grade
-        resource.learning_area = area
+        resource.learning_area = _learning_area_for_subject(version.curriculum, subject)
         if commit:
             resource.save()
         return resource
@@ -175,45 +373,69 @@ class AcademicCalendarForm(forms.ModelForm):
 
 
 class SchemeForm(forms.ModelForm):
+    """Scheme builder — no School field: schemes are built once for every
+    school and pushed to schools after publishing (school users' own
+    generations are stamped with their school server-side).
+    """
+
     class Meta:
         model = SchemeOfWork
-        fields = ["school", "academic_year", "term", "grade", "subject", "calendar", "title"]
+        fields = ["academic_year", "term", "grade", "subject", "calendar", "title"]
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        # Always the shared Term 1/2/3 trio (control and school users alike).
+        sync_system_grades()
+        # Always the shared Term 1/2/3 trio; every calendar (current and
+        # previous years alike) newest first — a calendar spans a whole year.
         self.fields["term"].queryset = _shared_term_queryset()
+        self.fields["calendar"].queryset = AcademicCalendar.objects.all().order_by(
+            "-start_date"
+        )
+        # Calendar drives the academic year (generation needs its weeks
+        # anyway), so the year field is optional and always derived.
+        for name in ("term", "grade", "subject", "calendar"):
+            self.fields[name].required = True
+        self.fields["academic_year"].required = False
+        self.fields["academic_year"].help_text = (
+            "Taken automatically from the calendar you select — the current "
+            "year by default."
+        )
+        self.fields["academic_year"].label_from_instance = lambda obj: obj.name
+        self.fields["calendar"].help_text = (
+            "Current or previous year — a calendar runs for the whole year."
+        )
         is_control = user and (
             user.is_superuser or user.role in {"ceo", "super_admin"}
         )
         if user and not is_control:
             school = user.school
-            self.fields["school"].queryset = School.objects.filter(pk=user.school_id)
-            self.fields["school"].initial = user.school_id
             self.fields["academic_year"].queryset = AcademicYear.objects.filter(school=school)
-            self.fields["term"].queryset = _shared_term_queryset()
             self.fields["subject"].queryset = Subject.objects.filter(school=school)
             self.fields["calendar"].queryset = AcademicCalendar.objects.filter(
                 Q(school=school) | Q(school__isnull=True)
-            )
+            ).order_by("-start_date")
+        else:
+            # Control Tower builds for every school: one option per year and
+            # per subject name, never school-specific duplicates.
+            self.fields["academic_year"].queryset = _years_by_name()
+            self.fields["subject"].queryset = _subjects_by_name()
+        if not self.is_bound:
+            self.fields["academic_year"].initial = _form_year_initial()
 
     def clean(self):
         cleaned = super().clean()
-        school = cleaned.get("school")
-        school_id = getattr(school, "id", None)
-        # Academic years and terms are frequently platform-global
-        # (school=NULL) — most schools never create their own. Reject only
-        # rows that belong to a DIFFERENT school, and accept global ones.
-        for field in ("academic_year", "term", "subject"):
-            value = cleaned.get(field)
-            if value and value.school_id not in {None, school_id}:
-                self.add_error(
-                    field,
-                    f"{field.replace('_', ' ').title()} must belong to the selected school or be a global (platform-wide) record.",
-                )
         calendar = cleaned.get("calendar")
-        if calendar and calendar.school_id not in {None, school_id}:
-            self.add_error("calendar", "Calendar must be global or belong to the selected school.")
+        if calendar:
+            # The academic year always follows the calendar — the TERMS DATE
+            # calendar year wins over whatever was picked (or pre-selected).
+            year = _year_for_calendar(calendar)
+            if year:
+                cleaned["academic_year"] = year
+            elif not cleaned.get("academic_year"):
+                self.add_error(
+                    "academic_year",
+                    "No academic year matches this calendar — pick one manually.",
+                )
         return cleaned
 
 
@@ -233,14 +455,18 @@ class LessonPlanForm(forms.ModelForm):
             self.fields["school_class"].queryset = SchoolClass.objects.filter(school=school)
             self.fields["subject"].queryset = Subject.objects.filter(school=school)
             self.fields["scheme_entry"].queryset = (
-                self.fields["scheme_entry"].queryset.filter(scheme__school=school)
+                self.fields["scheme_entry"].queryset.filter(
+                    Q(scheme__school=school) | Q(scheme__school__isnull=True)
+                )
             )
             self.fields["timetable"].queryset = (
                 self.fields["timetable"].queryset.filter(school=school)
             )
             if user and not can_manage:
                 self.fields["scheme_entry"].queryset = (
-                    self.fields["scheme_entry"].queryset.filter(scheme__teacher=user)
+                    self.fields["scheme_entry"].queryset.filter(
+                        Q(scheme__teacher=user) | Q(scheme__teacher__isnull=True)
+                    )
                 )
                 self.fields["timetable"].queryset = (
                     self.fields["timetable"].queryset.filter(teacher__user=user)
@@ -257,8 +483,8 @@ class LessonPlanForm(forms.ModelForm):
             if value and value.school_id != school_id:
                 self.add_error(field, "Selection must belong to the lesson school.")
         if entry:
-            if entry.scheme.school_id != school_id:
-                self.add_error("scheme_entry", "Scheme entry must belong to the lesson school.")
+            if entry.scheme.school_id not in {None, school_id}:
+                self.add_error("scheme_entry", "Scheme entry must belong to the lesson school or be from a platform-wide scheme.")
             if subject and entry.scheme.subject_id != subject.id:
                 self.add_error("scheme_entry", "Scheme entry subject must match the lesson subject.")
         if timetable:

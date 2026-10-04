@@ -31,12 +31,12 @@
 <table class="head-box">
   <tr><td class="lbl">NAME</td><td>{% if scheme.teacher %}{{ scheme.teacher.get_full_name|default:scheme.teacher.username }}{% else %}&nbsp;{% endif %}</td></tr>
   <tr><td class="lbl">TSC NO.</td><td>{{ tsc_number|default:"&nbsp;" }}</td></tr>
-  <tr><td class="lbl">SCHOOL</td><td>{{ scheme.school.name }}</td></tr>
+  <tr><td class="lbl">SCHOOL</td><td>{{ scheme.school.name|default:"All schools" }}</td></tr>
 </table>
 
 <table class="info">
   <tr><td class="h">SCHOOL</td><td class="h">GRADE</td><td class="h">LEARNING AREA</td><td class="h">TERM</td><td class="h">YEAR</td></tr>
-  <tr><td>{{ scheme.school.name }}</td><td>{{ scheme.grade.name }}</td><td>{{ scheme.subject.name }}</td><td>{{ scheme.term.name }}</td><td>{{ scheme.academic_year.name }}</td></tr>
+  <tr><td>{{ scheme.school.name|default:"All schools" }}</td><td>{{ scheme.grade.name }}</td><td>{{ scheme.subject.name }}</td><td>{{ scheme.term.name }}</td><td>{{ scheme.academic_year.name }}</td></tr>
 </table>
 
 <table class="grid" width="779" cellpadding="4">

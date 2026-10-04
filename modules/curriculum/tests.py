@@ -13,13 +13,14 @@ from results.models import (
 
 from .models import (
     AcademicCalendar, AcademicWeek, CalendarAdoption, CalendarDraft,
-    Curriculum, CurriculumAdoption,
+    CalendarDraftRow, Curriculum, CurriculumAdoption,
     CurriculumDocument, CurriculumLevel, CurriculumSection, CurriculumVersion,
     Grade, LearningArea, LessonDelivery, LessonPlan, Resource, SchemeEntry,
     SchemeOfWork,
 )
 from .services import (
-    generate_calendar_weeks, generate_scheme_entries, parse_curriculum_document,
+    build_draft_calendar, generate_calendar_weeks, generate_scheme_entries,
+    parse_curriculum_document,
 )
 
 
@@ -338,19 +339,14 @@ class ControlTowerCentreTests(TestCase):
         stream = io.BytesIO()
         writer.write(stream)
         self._login_ceo()
+        subject = Subject.objects.create(school=self.school, name="Science")
         response = self.client.post(
             reverse("module_curriculum:upload_resource"),
             {
                 "title": "Grade 7 Science Textbook",
                 "resource_type": "textbook",
-                "curriculum_name": "CBC",
-                "curriculum_code": "centre-cbc",
-                "version_label": "Official",
-                "version_year": "2027",
-                "grade_name": "Grade 7",
-                "grade_code": "grade-7",
-                "learning_area_name": "Science",
-                "learning_area_code": "sci",
+                "grade": self.grade.pk,
+                "subject": subject.pk,
                 "file": SimpleUploadedFile("book.pdf", stream.getvalue(), "application/pdf"),
             },
         )
@@ -1169,3 +1165,444 @@ class SharedTermDropdownTests(TestCase):
         queryset = _shared_term_queryset()
         self.assertFalse(queryset.filter(school__isnull=False).exists())
         self.assertEqual(queryset.count(), 3)
+
+
+
+class DashboardBuilderTests(TestCase):
+    """Curriculum builder page: the Calendar step is gone (Terms Dates at the
+    top replaced it), uploaded books are visible, and both upload forms
+    collect the same detail block."""
+
+    def setUp(self):
+        self.ctl = User.objects.create_superuser(
+            username="builder-ctl", password="safe-test-password"
+        )
+        self.client.force_login(self.ctl)
+
+    def test_dashboard_lists_uploaded_books_without_calendar_step(self):
+        Resource.objects.create(
+            title="Junior Maths Textbook", resource_type="textbook",
+            status="ready", is_approved=True, page_count=120,
+            file=SimpleUploadedFile("book.pdf", b"%PDF-1.4", "application/pdf"),
+        )
+        response = self.client.get(reverse("module_curriculum:dashboard"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        # Calendar tab/pane removed — Terms Dates lives in the top menu now.
+        self.assertNotIn('data-tab="calendar"', body)
+        self.assertNotIn('id="calendar"', body)
+        self.assertIn("Terms Dates", body)
+        # The uploaded book is visible with an openable file link.
+        self.assertContains(response, "Junior Maths Textbook")
+        self.assertContains(response, "Textbooks &amp; resources")
+        self.assertEqual(len(response.context["resources"]), 1)
+        self.assertEqual(response.context["counts"]["resources"], 1)
+        self.assertIn("Open PDF", body)
+
+    def test_upload_forms_match_the_scheme_fields(self):
+        from django.forms import ModelChoiceField
+
+        from .forms import CurriculumDocumentForm, ResourceForm, SchemeForm
+
+        doc_form = CurriculumDocumentForm()
+        res_form = ResourceForm()
+        doc_fields = list(doc_form.fields)
+        scheme_fields = list(SchemeForm().fields)
+        # Neither upload asks for a School — both are built for every school.
+        self.assertEqual(
+            doc_fields,
+            ["academic_year", "term", "grade", "subject", "calendar", "title", "file"],
+        )
+        self.assertEqual(scheme_fields, doc_fields[:-1])  # Scheme = doc step − file
+        self.assertNotIn("school", doc_fields)
+        self.assertNotIn("school", scheme_fields)
+        # Free-typed curriculum/class/subject blocks are gone everywhere.
+        free_text = [
+            "curriculum_name", "curriculum_code", "version_label",
+            "version_year", "level_name", "grade_name", "grade_code",
+            "learning_area_name", "learning_area_code",
+        ]
+        for name in free_text:
+            self.assertNotIn(name, doc_fields)
+            self.assertNotIn(name, res_form.fields)
+        # Class (grade) and subject are real system dropdowns on both uploads.
+        for fields in (doc_form.fields, res_form.fields):
+            self.assertIsInstance(fields["grade"], ModelChoiceField)
+            self.assertIsInstance(fields["subject"], ModelChoiceField)
+        # Same required core as the scheme form…
+        for name in ("term", "grade", "subject"):
+            self.assertTrue(doc_form.fields[name].required)
+            self.assertTrue(SchemeForm().fields[name].required)
+        # …but on documents the calendar drives the academic year.
+        self.assertTrue(doc_form.fields["calendar"].required)
+        self.assertFalse(doc_form.fields["academic_year"].required)
+
+
+class SchoolLessSchemeTests(TestCase):
+    """Schemes are built for every school: no School field, and school-NULL
+    schemes stay visible and usable across the system."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Push Target School")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"end_date": date.today() + timedelta(days=30), "is_active": True},
+        )
+        SchoolFeatureAccess.objects.create(school=self.school, curriculum=True)
+        self.admin = User.objects.create_user(
+            username="sl-admin", password="test-password", role="admin",
+            school=self.school,
+        )
+        self.teacher_user = User.objects.create_user(
+            username="sl-teacher", password="test-password", role="teacher",
+            school=self.school, email="sl-teacher@example.test",
+        )
+        self.teacher = Teacher.objects.create(
+            school=self.school, user=self.teacher_user,
+            email=self.teacher_user.email, full_name="SL Teacher",
+        )
+        self.teacher.teacherpermission.can_access_curriculum = True
+        self.teacher.teacherpermission.save(update_fields=["can_access_curriculum"])
+        self.year = AcademicYear.objects.create(school=self.school, name="2032")
+        self.term = Term.objects.create(
+            school=None, academic_year=self.year, name="Term 1"
+        )
+        self.subject = Subject.objects.create(school=self.school, name="Mathematics")
+        curriculum = Curriculum.objects.create(name="SL CBC", code="sl-cbc")
+        level = CurriculumLevel.objects.create(curriculum=curriculum, name="Basic")
+        self.grade = Grade.objects.create(level=level, name="Grade 6", code="sl-g6")
+        self.calendar = AcademicCalendar.objects.create(
+            school=None, title="2032 Whole Year", academic_year=self.year,
+            start_date=date(2032, 1, 6), end_date=date(2032, 12, 17),
+        )
+        # Built for all schools — no school stamped.
+        self.global_scheme = SchemeOfWork.objects.create(
+            academic_year=self.year, term=self.term, grade=self.grade,
+            subject=self.subject, calendar=self.calendar,
+            title="Scheme for every school",
+        )
+
+    def test_scheme_form_has_no_school_field_and_saves_platform_wide(self):
+        from .forms import SchemeForm
+
+        self.assertNotIn("school", SchemeForm().fields)
+        form = SchemeForm(data={
+            "academic_year": str(self.year.pk), "term": str(self.term.pk),
+            "grade": str(self.grade.pk), "subject": str(self.subject.pk),
+            "calendar": str(self.calendar.pk), "title": "Built for all",
+        })
+        self.assertTrue(form.is_valid(), dict(form.errors))
+        scheme = form.save(commit=False)
+        self.assertIsNone(scheme.school)  # pushed to schools after publishing
+
+    def test_school_admin_sees_a_platform_scheme(self):
+        self.client.force_login(self.admin)
+        detail = self.client.get(
+            reverse("module_curriculum:scheme_detail", args=[self.global_scheme.pk])
+        )
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, "Scheme for every school")
+        dashboard = self.client.get(reverse("module_curriculum:dashboard"))
+        self.assertContains(dashboard, "Scheme for every school")
+
+    def test_teacher_plans_a_lesson_from_a_platform_scheme(self):
+        entry = SchemeEntry.objects.create(
+            scheme=self.global_scheme, sequence=1, strand="Numbers"
+        )
+        school_class = SchoolClass.objects.create(school=self.school, name="Grade 6B")
+        self.client.force_login(self.teacher_user)
+        self.client.post(
+            reverse("module_curriculum:create_lesson"),
+            {
+                "school_class": school_class.pk,
+                "subject": self.subject.pk,
+                "lesson_date": date(2032, 1, 8).isoformat(),
+                "title": "Platform scheme lesson",
+                "scheme_entry": entry.pk,
+                "timetable": "",
+            },
+        )
+        lesson = LessonPlan.objects.filter(title="Platform scheme lesson").first()
+        self.assertIsNotNone(lesson)
+        self.assertEqual(lesson.scheme_entry, entry)
+
+
+class CurriculumUploadParityTests(TestCase):
+    """Curriculum PDF + resource uploads collect the scheme fields and land on
+    the same grade/subject records, so generation never mismatches."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Parity School")
+        self.ctl = User.objects.create_superuser(
+            username="parity-ctl", password="safe-test-password"
+        )
+        self.client.force_login(self.ctl)
+        self.year = AcademicYear.objects.create(school=self.school, name="2029")
+        self.term = Term.objects.create(
+            school=None, academic_year=self.year, name="Term 1"
+        )
+        self.subject = Subject.objects.create(school=self.school, name="Mathematics")
+        self.curriculum = Curriculum.objects.create(
+            name="Parity CBC", code="parity-cbc"
+        )
+        level = CurriculumLevel.objects.create(
+            curriculum=self.curriculum, name="Basic"
+        )
+        self.grade = Grade.objects.create(
+            level=level, name="Grade 8", code="parity-g8"
+        )
+        self.calendar = AcademicCalendar.objects.create(
+            school=self.school, title="2029 Term 1", academic_year=self.year,
+            term=self.term, start_date=date(2029, 1, 7), end_date=date(2029, 1, 20),
+        )
+        writer = PdfWriter()
+        writer.add_blank_page(width=612, height=792)
+        stream = io.BytesIO()
+        writer.write(stream)
+        self.pdf = stream.getvalue()
+
+    def _payload(self, **overrides):
+        data = {
+            "academic_year": self.year.pk,
+            "term": self.term.pk,
+            "grade": self.grade.pk,
+            "subject": self.subject.pk,
+            "calendar": self.calendar.pk,
+            "title": "Grade 8 Mathematics Curriculum",
+        }
+        data.update(overrides)
+        return data
+
+    def test_document_upload_stores_scheme_context_and_retrieves(self):
+        response = self.client.post(
+            reverse("module_curriculum:upload_document"),
+            {**self._payload(),
+             "file": SimpleUploadedFile("curriculum.pdf", self.pdf, "application/pdf")},
+        )
+        self.assertEqual(response.status_code, 302)
+        document = CurriculumDocument.objects.get(
+            title="Grade 8 Mathematics Curriculum"
+        )
+        self.assertEqual(document.school, None)  # built once for all schools
+        # The year came from the calendar, not from the dropdown.
+        self.assertEqual(document.academic_year, self.calendar.academic_year)
+        self.assertEqual(document.term, self.term)
+        self.assertEqual(document.grade, self.grade)
+        self.assertEqual(document.subject, self.subject)
+        self.assertEqual(document.calendar, self.calendar)
+        self.assertIsNotNone(document.curriculum_version)
+        # The learning area mirrors the subject name so retrieval matches.
+        self.assertEqual(document.learning_area.name, self.subject.name)
+        # Approved content is retrievable for schemes of the same grade+subject.
+        document.status = "ready"
+        document.save(update_fields=["status", "updated_at"])
+        CurriculumSection.objects.create(
+            document=document, section_type="outcome", title="Outcome",
+            content="Represent fractions with concrete materials.", order=1,
+            review_status="approved",
+        )
+        from .services import retrieve_sections
+        self.assertEqual(len(retrieve_sections(self.grade, self.subject.name)), 1)
+
+    def test_academic_year_always_follows_the_selected_calendar(self):
+        other_year = AcademicYear.objects.create(school=self.school, name="2030")
+        response = self.client.post(
+            reverse("module_curriculum:upload_document"),
+            {**self._payload(academic_year=other_year.pk),
+             "file": SimpleUploadedFile("curriculum.pdf", self.pdf, "application/pdf")},
+        )
+        self.assertEqual(response.status_code, 302)
+        document = CurriculumDocument.objects.get(
+            title="Grade 8 Mathematics Curriculum"
+        )
+        # Whatever was chosen in the year dropdown, the calendar's year wins.
+        self.assertEqual(document.academic_year, self.calendar.academic_year)
+        self.assertEqual(document.academic_year, self.year)
+        # No school on the document — it is pushed to schools after publishing.
+        self.assertIsNone(document.school)
+
+    def test_year_derives_from_the_calendar_run_when_it_has_no_year(self):
+        # Live calendars were built without an academic_year FK — the year
+        # must still come from the calendar's run.
+        yearless = AcademicCalendar.objects.create(
+            school=self.school, title="2031 Whole Year",
+            start_date=date(2031, 1, 6), end_date=date(2031, 12, 18),
+        )
+        target = AcademicYear.objects.create(school=self.school, name="2031")
+        response = self.client.post(
+            reverse("module_curriculum:upload_document"),
+            {**self._payload(academic_year=self.year.pk, calendar=yearless.pk),
+             "file": SimpleUploadedFile("curriculum.pdf", self.pdf, "application/pdf")},
+        )
+        self.assertEqual(response.status_code, 302)
+        document = CurriculumDocument.objects.get(
+            title="Grade 8 Mathematics Curriculum"
+        )
+        # Posted 2029, but the calendar runs in 2031 — the calendar wins.
+        self.assertEqual(document.academic_year, target)
+
+    def test_calendar_is_required_so_the_year_is_always_known(self):
+        payload = self._payload()
+        payload.pop("calendar")
+        response = self.client.post(
+            reverse("module_curriculum:upload_document"),
+            {**payload,
+             "file": SimpleUploadedFile("curriculum.pdf", self.pdf, "application/pdf")},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(CurriculumDocument.objects.exists())
+
+    def test_resource_upload_selects_class_and_subject(self):
+        science = Subject.objects.create(school=self.school, name="Integrated Science")
+        response = self.client.post(
+            reverse("module_curriculum:upload_resource"),
+            {
+                "title": "Grade 8 Integrated Science Book",
+                "resource_type": "textbook",
+                "grade": self.grade.pk,
+                "subject": science.pk,
+                "file": SimpleUploadedFile("book.pdf", self.pdf, "application/pdf"),
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        resource = Resource.objects.get(title="Grade 8 Integrated Science Book")
+        self.assertEqual(resource.grade, self.grade)
+        self.assertEqual(resource.learning_area.name, science.name)
+        self.assertEqual(
+            resource.curriculum_version,
+            self.curriculum.versions.order_by("-year").first(),
+        )
+
+
+class SystemGradeSyncTests(TestCase):
+    """Grade dropdowns mirror every class that exists across the system —
+    not just the grades typed into a curriculum upload."""
+
+    def setUp(self):
+        self.school_a = School.objects.create(name="Sync School A")
+        self.school_b = School.objects.create(name="Sync School B")
+        curriculum = Curriculum.objects.create(name="Sync CBC", code="sync-cbc")
+        level = CurriculumLevel.objects.create(curriculum=curriculum, name="Basic")
+        Grade.objects.create(level=level, name="Grade 8", code="grade-8")
+        SchoolClass.objects.create(school=self.school_a, name="Grade 7")
+        SchoolClass.objects.create(school=self.school_a, name="Grade 9")
+        SchoolClass.objects.create(school=self.school_b, name="Form 1")
+
+    def test_every_grade_dropdown_lists_classes_across_the_system(self):
+        from .forms import CurriculumDocumentForm, ResourceForm, SchemeForm
+
+        for form in (SchemeForm(), CurriculumDocumentForm(), ResourceForm()):
+            with self.subTest(form=type(form).__name__):
+                names = [str(g) for g in form.fields["grade"].queryset]
+                for expected in ("Grade 8", "Grade 7", "Grade 9", "Form 1"):
+                    self.assertIn(expected, names)
+
+    def test_sync_is_idempotent_and_never_duplicates_a_class(self):
+        from .forms import sync_system_grades
+
+        sync_system_grades()
+        before = Grade.objects.count()
+        self.assertEqual(sync_system_grades(), 0)
+        self.assertEqual(Grade.objects.count(), before)
+        # Two schools own a "Grade 7" class… only one Grade row may exist.
+        self.assertEqual(Grade.objects.filter(name="Grade 7").count(), 1)
+        self.assertEqual(Grade.objects.filter(name="Grade 9").count(), 1)
+
+
+class CalendarYearBuilderTests(TestCase):
+    """The Terms Dates calendar year drives the academic year across the
+    builder (defaulting to the current year), and Control Tower dropdowns are
+    never school-specific."""
+
+    def setUp(self):
+        self.ctl = User.objects.create_superuser(
+            username="cy-ctl", password="safe-test-password"
+        )
+        self.client.force_login(self.ctl)
+        self.school = School.objects.create(name="Cy School")
+        self.other = School.objects.create(name="Cy Other School")
+        self.year = AcademicYear.objects.create(school=self.school, name="2033")
+        self.current = AcademicYear.objects.create(
+            school=self.school, name="2034", is_current=True,
+        )
+        # Another school runs the same current year — must NOT add an option.
+        AcademicYear.objects.create(school=self.other, name="2034")
+        self.term = Term.objects.create(
+            school=None, academic_year=self.year, name="Term 1"
+        )
+        self.subject = Subject.objects.create(school=self.school, name="Mathematics")
+        Subject.objects.create(school=self.other, name="Mathematics")
+        curriculum = Curriculum.objects.create(name="Cy CBC", code="cy-cbc")
+        level = CurriculumLevel.objects.create(curriculum=curriculum, name="Basic")
+        self.grade = Grade.objects.create(level=level, name="Grade 4", code="cy-g4")
+
+    def test_initial_year_is_the_current_year_then_a_running_calendar(self):
+        from .forms import SchemeForm
+
+        # No calendars yet -> the system's current year is pre-selected.
+        self.assertEqual(
+            SchemeForm().fields["academic_year"].initial, self.current.pk
+        )
+        # A running Terms Dates calendar takes over as the default.
+        y2026 = AcademicYear.objects.create(school=self.school, name="2026")
+        AcademicCalendar.objects.create(
+            school=None, title="2026 Whole Year",
+            start_date=date(2026, 1, 1), end_date=date(2026, 12, 31),
+        )
+        self.assertEqual(SchemeForm().fields["academic_year"].initial, y2026.pk)
+
+    def test_scheme_year_always_follows_the_selected_calendar(self):
+        from .forms import SchemeForm
+
+        cal = AcademicCalendar.objects.create(
+            school=None, title="2033 Span", academic_year=self.year,
+            start_date=date(2033, 5, 1), end_date=date(2033, 8, 1),
+        )
+        form = SchemeForm(data={
+            "academic_year": str(self.current.pk),  # wrong on purpose
+            "term": str(self.term.pk),
+            "grade": str(self.grade.pk),
+            "subject": str(self.subject.pk),
+            "calendar": str(cal.pk),
+            "title": "Year follows calendar",
+        })
+        self.assertTrue(form.is_valid(), dict(form.errors))
+        self.assertEqual(form.cleaned_data["academic_year"], self.year)
+
+    def test_builder_dropdowns_are_never_school_specific(self):
+        from .forms import CurriculumDocumentForm, ResourceForm, SchemeForm
+
+        scheme = SchemeForm()
+        years = list(scheme.fields["academic_year"].queryset)
+        # One option per calendar year even though two schools run 2034.
+        self.assertEqual([y.name for y in years].count("2034"), 1)
+        self.assertEqual(len(years), 2)  # 2034 + 2033
+        # Plain labels — no school names on builder dropdowns.
+        self.assertEqual(
+            scheme.fields["academic_year"].label_from_instance(self.current),
+            "2034",
+        )
+        # Subjects listed once per name, not once per school.
+        self.assertEqual(list(scheme.fields["subject"].queryset), [self.subject])
+        self.assertEqual(
+            list(CurriculumDocumentForm().fields["subject"].queryset),
+            [self.subject],
+        )
+        self.assertEqual(
+            list(ResourceForm().fields["subject"].queryset), [self.subject]
+        )
+
+    def test_terms_date_build_stamps_the_calendar_year(self):
+        from .services import build_draft_calendar
+
+        draft = CalendarDraft.objects.create(
+            school=None, year=2036, created_by=self.ctl
+        )
+        CalendarDraftRow.objects.create(
+            draft=draft, order=1, label="Term I", kind="term",
+            opening=date(2036, 5, 1), closing=date(2036, 8, 7),
+        )
+        calendars, unmatched = build_draft_calendar(draft)
+        self.assertEqual(len(calendars), 1)
+        self.assertIsNotNone(calendars[0].academic_year_id)
+        self.assertEqual(calendars[0].academic_year.name, "2036")

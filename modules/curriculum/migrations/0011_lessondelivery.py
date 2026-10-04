@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('module_curriculum', '0008_calendardraft_calendardraftrow'),
+        ('module_curriculum', '0010_alter_schemeofwork_school'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

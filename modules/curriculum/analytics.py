@@ -25,7 +25,9 @@ def _planning_completeness(queryset):
 
 def teacher_dashboard_data(user):
     today = date.today()
-    schemes = SchemeOfWork.objects.filter(school=user.school, teacher=user)
+    schemes = SchemeOfWork.objects.filter(
+        Q(school=user.school) | Q(school__isnull=True), teacher=user
+    )
     lessons = LessonPlan.objects.filter(school=user.school, teacher=user)
     records = TeachingRecord.objects.filter(teacher=user)
     current_week = (
@@ -56,7 +58,9 @@ def teacher_dashboard_data(user):
 
 def school_dashboard_data(school):
     today = date.today()
-    schemes = SchemeOfWork.objects.filter(school=school)
+    schemes = SchemeOfWork.objects.filter(
+        Q(school=school) | Q(school__isnull=True)
+    )
     lessons = LessonPlan.objects.filter(school=school)
     teacher_total = User.objects.filter(school=school, role="teacher", is_active=True).count()
     participating_ids = set(
