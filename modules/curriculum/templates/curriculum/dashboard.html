@@ -12,11 +12,13 @@
     .topbar,.hero,.wrap{max-width:1280px;margin:auto}.topbar{display:flex;justify-content:space-between;align-items:center}.brand{font-weight:800;font-size:18px}.back{border:1px solid #ffffff55;padding:8px 13px;border-radius:10px;text-decoration:none}
     .hero{padding:38px 0 12px}.eyebrow{text-transform:uppercase;letter-spacing:2px;font-size:11px;opacity:.75}.hero h1{font-size:clamp(28px,4vw,48px);margin:8px 0}.hero p{max-width:760px;color:#dceaff;font-size:16px}
     .wrap{padding:26px 24px 60px}.messages{list-style:none;padding:0}.messages li{padding:12px 15px;border-radius:10px;background:#fff;border-left:4px solid var(--brand);margin-bottom:10px;box-shadow:0 3px 14px #17345a12}
-    .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:14px;margin-top:-46px}.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 28px #17345a12;transition:.15s transform}.stat:hover{transform:translateY(-2px)}.stat b{font-size:28px;display:block}.stat span{color:var(--muted)}
+    .calbar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:linear-gradient(120deg,#eef4ff,#f3efff);border:1px solid #cfdcf5;border-left:5px solid var(--brand);border-radius:16px;padding:16px 18px;box-shadow:0 6px 20px #17345a0d}.calbar.none{background:linear-gradient(120deg,#fff7ed,#fef2f2);border-color:#f3d4b6;border-left-color:var(--warn)}
+    .calbar .cal-title{font-size:18px;font-weight:800}.calbar .cal-meta{color:#3d5070;font-size:13px;margin-top:2px}.calbar .cta{display:inline-block;text-decoration:none;border-radius:10px;padding:10px 15px;background:linear-gradient(120deg,var(--brand),var(--brand2));color:#fff;font-weight:700;font-size:13px;white-space:nowrap}
+    .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:14px;margin-top:20px}.stat{background:#fff;border:1px solid var(--line);border-top:4px solid var(--brand);border-radius:16px;padding:18px;box-shadow:0 8px 28px #17345a12;transition:.15s transform}.stat:hover{transform:translateY(-2px)}.stat:nth-child(2){border-top-color:#7048e8}.stat:nth-child(3){border-top-color:#0e8f6e}.stat:nth-child(4){border-top-color:#b45309}.stat:nth-child(5){border-top-color:#0e7490}.stat b{font-size:28px;display:block}.stat span{color:var(--muted)}
     .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:22px;margin-top:24px}.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 5px 22px #17345a0b}.card h2{margin:0 0 4px;font-size:19px}.sub{color:var(--muted);margin:0 0 18px}
     .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}.tabs button{border:1px solid var(--line);background:#f8faff;padding:9px 13px;border-radius:9px;cursor:pointer;font-weight:700;color:#40516c;transition:.15s transform, .15s box-shadow}.tabs button:hover{transform:translateY(-1px);box-shadow:0 4px 12px #17345a18}.tabs button.active{background:var(--brand);color:white;border-color:var(--brand)}.pane{display:none}.pane.active{display:block}.card.span2{grid-column:1/-1}form small{color:var(--muted);font-size:11.5px}
     form{display:grid;gap:11px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.field{display:grid;gap:5px}.field.full{grid-column:1/-1}label{font-size:12px;font-weight:700;color:#40516c}input,select,textarea{width:100%;border:1px solid #cbd7e6;border-radius:9px;padding:10px;background:white;color:var(--ink)}button.primary{border:0;border-radius:10px;padding:11px 16px;background:linear-gradient(120deg,var(--brand),var(--brand2));color:#fff;font-weight:700;cursor:pointer}
-    .list{display:grid;gap:10px}.item{border:1px solid var(--line);border-radius:12px;padding:13px;display:flex;justify-content:space-between;gap:12px;align-items:center}.item b{display:block}.meta{font-size:12px;color:var(--muted)}.pill{display:inline-block;font-size:11px;padding:3px 8px;border-radius:99px;background:#e7f0ff;color:#175ab1}.pill.ready,.pill.approved{background:#e2f6eb;color:var(--ok)}
+    .list{display:grid;gap:10px}.item{border:1px solid var(--line);border-radius:12px;padding:13px;display:flex;justify-content:space-between;gap:12px;align-items:center}.item b{display:block}.meta{font-size:12px;color:var(--muted)}.pill{display:inline-block;font-size:11px;padding:3px 9px;border-radius:99px;background:#e7f0ff;color:#175ab1}.pill.ready,.pill.approved{background:#e2f6eb;color:var(--ok)}.pill.submitted{background:#fff3dc;color:var(--warn)}.pill.rejected,.pill.failed{background:#fde8e8;color:var(--bad)}.pill.draft{background:#eef1f6;color:#4b5a70}.pill.processing{background:#e8f6fb;color:#0e7490}
     .empty{padding:24px;text-align:center;border:1px dashed #c8d5e5;border-radius:12px;color:var(--muted)}.actions{display:flex;gap:7px;flex-wrap:wrap}.mini{font-size:12px;text-decoration:none;border:1px solid var(--line);padding:6px 9px;border-radius:8px}
     @media(max-width:850px){.stats{grid-template-columns:repeat(2,1fr);margin-top:-28px}.grid{grid-template-columns:1fr}.fields{grid-template-columns:1fr}.field.full{grid-column:auto}}
   </style>
@@ -24,10 +26,27 @@
 <body>
 <header class="top">
   <div class="topbar"><div class="brand">EduData Hub</div><div class="actions"><a class="back" href="{% url analytics_url %}">Analytics</a>{% if can_manage %}<a class="back" href="{% url 'module_curriculum:manual_calendar' %}">Terms Dates</a>{% endif %}<a class="back" href="{% url 'module_curriculum:weekly_planner' %}">Weekly Planner</a><a class="back" href="{% url 'module_curriculum:search' %}">Search</a><a class="back" href="{% url 'dashboard' %}">← Dashboard</a></div></div>
-  <div class="hero"><div class="eyebrow">Curriculum Intelligence</div><h1>Plan from official curriculum evidence.</h1><p>Turn uploaded curriculum documents, textbooks and terms dates into grounded schemes of work and classroom-ready lesson plans.</p></div>
+  <div class="hero"><div class="eyebrow">Curriculum Intelligence</div><h1>Plan from official curriculum evidence.</h1><p>One calendar built from your Terms Dates, grounded schemes of work and classroom-ready lesson plans — generated only from approved curriculum content.</p></div>
 </header>
 <main class="wrap">
   {% if messages %}<ul class="messages">{% for message in messages %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
+  {% if calendar %}
+  <section class="calbar">
+    <div>
+      <div class="cal-title">📅 {{ calendar.title }}</div>
+      <div class="cal-meta">{{ calendar.start_date }} – {{ calendar.end_date }} · {{ calendar.weeks.count }} academic weeks{% if calendar.school %} · {{ calendar.school }}{% else %} · used by every school{% endif %}</div>
+    </div>
+    {% if can_manage %}<a class="cta" href="{% url 'module_curriculum:manual_calendar' %}">Edit Terms Dates</a>{% endif %}
+  </section>
+  {% else %}
+  <section class="calbar none">
+    <div>
+      <div class="cal-title">📅 No academic calendar yet</div>
+      <div class="cal-meta">Enter the Terms Dates table once — it builds the calendar and counts the academic weeks everyone plans against.</div>
+    </div>
+    {% if can_manage %}<a class="cta" href="{% url 'module_curriculum:manual_calendar' %}">Enter Terms Dates</a>{% endif %}
+  </section>
+  {% endif %}
   <section class="stats">
     <div class="stat"><b>{{ counts.documents }}</b><span>Ready documents</span></div>
     <div class="stat"><b>{{ counts.resources }}</b><span>Books &amp; resources</span></div>
@@ -39,31 +58,22 @@
     <div class="card">
       <h2>Build teaching documents</h2><p class="sub">Complete each source step before generating the next document.</p>
       <div class="tabs">
-        {% if is_control %}<button class="active" data-tab="document">1. Curriculum PDF</button>{% endif %}
-        <button {% if not is_control %}class="active"{% endif %} data-tab="scheme">{% if is_control %}2.{% else %}1.{% endif %} Scheme</button>
-        <button data-tab="lesson">{% if is_control %}3.{% else %}2.{% endif %} Lesson</button>
+        <button class="active" data-tab="scheme">1. Scheme of Work</button>
+        <button data-tab="lesson">2. Lesson Plan</button>
       </div>
-      {% if is_control %}
-      <div class="pane active" id="document"><form method="post" enctype="multipart/form-data" action="{% url 'module_curriculum:upload_document' %}">{% csrf_token %}
-        <div class="fields">{% for field in document_form %}<div class="field {% if field.name == 'file' or field.name == 'title' %}full{% endif %}"><label>{{ field.label }}</label>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>{% endfor %}</div>
-        <button class="primary">Upload and build knowledge base</button>
-        <small>Same <b>Term · Grade · Subject · Calendar</b> dropdowns as the Scheme step — the <b>academic year follows the selected calendar</b>; curriculum is built once for every school.</small>
-      </form></div>{% endif %}{{ document_calendar_years|json_script:"docCalYears" }}<script>
-(function(){var map={};try{map=JSON.parse(document.getElementById('docCalYears').textContent);}catch(e){}document.querySelectorAll('.pane').forEach(function(pane){var cal=pane.querySelector('[name="calendar"]');var yr=pane.querySelector('[name="academic_year"]');if(!cal||!yr)return;function sync(){var id=map[String(cal.value)];if(id&&yr.querySelector('option[value="'+id+'"]'))yr.value=String(id);}cal.addEventListener('change',sync);sync();});})();
-</script>
-      <div class="pane {% if not is_control %}active{% endif %}" id="scheme"><form method="post" action="{% url 'module_curriculum:create_scheme' %}">{% csrf_token %}
+      <div class="pane active" id="scheme"><form method="post" action="{% url 'module_curriculum:create_scheme' %}">{% csrf_token %}
         <div class="fields">{% for field in scheme_form %}<div class="field {% if field.name == 'title' %}full{% endif %}"><label>{{ field.label }}</label>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>{% endfor %}</div>
         <button class="primary">Generate grounded Scheme of Work</button>
-        <small>Academic weeks come from <b>Terms Dates</b> in the menu above.</small>
+        <small>Academic weeks come from <b>Terms Dates</b> — breaks and holidays are kept out of the teaching weeks automatically.</small>
       </form></div>
       <div class="pane" id="lesson"><form method="post" action="{% url 'module_curriculum:create_lesson' %}">{% csrf_token %}
-        {% if is_control %}<div class="field"><label>School ID</label><input name="school" type="number" required></div>{% endif %}
+        {% if is_control %}<div class="field"><label>School</label><select name="school" required>{% for s in schools %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select><small>Control Tower builds plans for a school's real classes; school staff always plan for their own school.</small></div>{% endif %}
         <div class="fields">{% for field in lesson_form %}<div class="field {% if field.name == 'title' %}full{% endif %}"><label>{{ field.label }}</label>{{ field }}{% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}</div>{% endfor %}</div>
         <button class="primary">Generate lesson plan</button>
       </form></div>
     </div>
     <div class="card">
-      <h2>Curriculum knowledge</h2><p class="sub">Official documents parsed into searchable sections.</p>
+      <h2>Curriculum knowledge</h2><p class="sub">Official documents parsed into searchable sections — uploaded once in the Control Centre.</p>
       <div class="list">{% for document in documents %}<div class="item"><div><b>{{ document.title }}</b><div class="meta">{{ document.grade|default:"All grades" }} · {{ document.learning_area|default:"General" }} · {{ document.page_count }} pages · {{ document.sections.count }} sections</div></div><span class="pill {{ document.status }}">{{ document.get_status_display }}</span></div>{% empty %}<div class="empty">No curriculum document has been uploaded yet.</div>{% endfor %}</div>
     </div>
     <div class="card span2">
@@ -71,8 +81,8 @@
       <div class="list">{% for resource in resources %}<div class="item"><div><b>{{ resource.title }}</b><div class="meta">{{ resource.get_resource_type_display }} · {{ resource.grade|default:"All grades" }} · {{ resource.learning_area|default:"General" }}{% if resource.author %} · {{ resource.author }}{% endif %}{% if resource.publication_year %} · {{ resource.publication_year }}{% endif %} · {{ resource.page_count }} pages{% if resource.curriculum_version %} · {{ resource.curriculum_version.curriculum.name }} {{ resource.curriculum_version.label }} {{ resource.curriculum_version.year }}{% endif %}</div></div><div class="actions"><span class="pill {% if resource.is_approved %}ready{% endif %}">{% if resource.is_approved %}Approved{% else %}{{ resource.get_status_display }}{% endif %}</span>{% if resource.file %}<a class="mini" href="{{ resource.file.url }}" target="_blank" rel="noopener">Open PDF ↗</a>{% endif %}</div></div>{% empty %}<div class="empty">No books uploaded yet — add them in <b>Control Centre → Textbooks &amp; Resources</b>.</div>{% endfor %}</div>
     </div>
     <div class="card">
-      <h2>Schemes of work</h2><p class="sub">Generated only from uploaded curriculum evidence.</p>
-      <div class="list">{% for scheme in schemes %}<div class="item"><div><b>{{ scheme.title }}</b><div class="meta">{{ scheme.subject }} · {{ scheme.grade }} · {{ scheme.entries.count }} weeks</div></div><div class="actions"><span class="pill {{ scheme.status }}">{{ scheme.get_status_display }}</span><a class="mini" href="{% url 'module_curriculum:scheme_detail' scheme.pk %}">Open</a></div></div>{% empty %}<div class="empty">No schemes generated yet.</div>{% endfor %}</div>
+      <h2>Schemes of work</h2><p class="sub">Built once for the platform; each school runs the version pushed to it.</p>
+      <div class="list">{% for scheme in schemes %}<div class="item"><div><b>{{ scheme.title }}</b><div class="meta">{{ scheme.subject }} · {{ scheme.grade }} · {{ scheme.entries.count }} weeks{% if not scheme.school %} · all schools{% endif %}</div></div><div class="actions"><span class="pill {{ scheme.status }}">{{ scheme.get_status_display }}</span><a class="mini" href="{% url 'module_curriculum:scheme_detail' scheme.pk %}">Open</a></div></div>{% empty %}<div class="empty">No schemes generated yet.</div>{% endfor %}</div>
     </div>
     <div class="card">
       <h2>Lesson plans</h2><p class="sub">Classroom plans linked to schemes and timetables.</p>

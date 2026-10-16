@@ -18,7 +18,7 @@ from .analytics import (
 )
 from .forms import (
     AcademicCalendarForm, CurriculumDocumentForm, LessonPlanForm, ResourceForm,
-    SchemeForm, _year_for_calendar,
+    SchemeForm,
 )
 from .models import (
     AcademicCalendar, AcademicWeek, CalendarAdoption, CalendarDraft,
@@ -53,17 +53,25 @@ def _school(request):
     return getattr(request.user, "school", None)
 
 
-def _document_calendar_years():
-    """calendar pk → academic year pk map for the Curriculum PDF form.
-
-    Uses the same derivation as the form validation (calendar FK, else the
-    year its run starts in) so the browser sync and the server agree.
-    """
-    mapping = {}
-    for cal in AcademicCalendar.objects.select_related("academic_year", "school"):
-        year = _year_for_calendar(cal)
-        mapping[str(cal.pk)] = year.pk if year else 0
-    return mapping
+def _active_calendar(request):
+    """The calendar schools actually plan with: their adopted one when they
+    have it, otherwise the published calendar covering today — the one
+    built from the TERMS DATE table."""
+    school = _school(request)
+    if school is not None:
+        adoption = CalendarAdoption.objects.filter(
+            school=school
+        ).select_related("calendar").first()
+        if adoption is not None:
+            return adoption.calendar
+    today = timezone.localdate()
+    return (
+        AcademicCalendar.objects.filter(
+            status="published", start_date__lte=today, end_date__gte=today
+        )
+        .order_by("-start_date")
+        .first()
+    )
 
 
 def _tsc_number(user):
@@ -125,10 +133,6 @@ def dashboard(request):
         "resources": resources,
         "schemes": schemes,
         "lessons": lessons,
-        "document_form": CurriculumDocumentForm(user=request.user),
-        # calendar pk → academic year pk, so the upload form can follow the
-        # selected calendar's year in the browser (the server enforces it too).
-        "document_calendar_years": _document_calendar_years(),
         "scheme_form": SchemeForm(user=request.user),
         "lesson_form": LessonPlanForm(
             school=_school(request), user=request.user,
@@ -136,6 +140,14 @@ def dashboard(request):
         ),
         "can_manage": request.curriculum_permissions["manage"],
         "is_control": request.curriculum_permissions["control"],
+        # Control Tower picks a school from a dropdown (a lesson belongs to
+        # a real class); school users always plan for their own school.
+        "schools": (
+            School.objects.order_by("name")
+            if request.curriculum_permissions["control"] else []
+        ),
+        # The calendar this builder plans against — built from Terms Dates.
+        "calendar": _active_calendar(request),
         "analytics_url": (
             "module_curriculum:control_dashboard"
             if request.curriculum_permissions["control"]
@@ -638,7 +650,6 @@ def control_centre(request, tab="library"):
         "tabs": _centre_tabs(tab),
         "document_form": CurriculumDocumentForm(user=request.user),
         "resource_form": ResourceForm(),
-        "calendar_form": AcademicCalendarForm(user=request.user),
     }
 
     if tab == "library":
@@ -882,37 +893,63 @@ def calendar_action(request, pk):
 @curriculum_manage
 def adopt_content(request):
     """School Admin adoption: GET shows what is available, POST adopts the
-    latest published curriculum version and/or calendar for the school."""
+    latest published curriculum version and/or calendar for the school.
+
+    Control Tower can push the same official version/calendar to EVERY
+    school in one action (`push_all=1`), which is how a platform-wide
+    calendar built from the TERMS DATE table reaches every school."""
     school = _school(request)
-    if request.curriculum_permissions["control"]:
-        school_id = request.POST.get("school") or request.GET.get("school")
-        if school_id:
-            school = get_object_or_404(School, pk=school_id)
-    if school is None:
+    control = request.curriculum_permissions["control"]
+    school_id = request.POST.get("school") or request.GET.get("school")
+    if control and school_id and school_id != "all":
+        school = get_object_or_404(School, pk=school_id)
+    push_all = bool(control and request.POST.get("push_all") == "1")
+    if school is None and not push_all:
         messages.error(request, "Your account is not linked to a school.")
         return redirect("module_curriculum:dashboard")
 
     if request.method == "POST":
         curriculum_id = request.POST.get("curriculum_version")
         calendar_id = request.POST.get("calendar")
+        version = None
+        calendar = None
         if curriculum_id:
             version = get_object_or_404(
                 CurriculumVersion, pk=curriculum_id, status="published"
-            )
-            adoption, _ = CurriculumAdoption.objects.update_or_create(
-                school=school, defaults={"curriculum_version": version},
             )
         if calendar_id:
             calendar = get_object_or_404(
                 AcademicCalendar, pk=calendar_id, status="published"
             )
-            CalendarAdoption.objects.update_or_create(
-                school=school, defaults={"calendar": calendar},
+        if version is None and calendar is None:
+            messages.error(
+                request,
+                "Pick a curriculum version and/or an academic calendar to push.",
             )
-        messages.success(
-            request,
-            f"{school.name} adopted the selected official curriculum and calendar.",
+            return redirect("module_curriculum:adopt_content")
+        targets = list(School.objects.all()) if push_all else [school]
+        for target in targets:
+            if version is not None:
+                CurriculumAdoption.objects.update_or_create(
+                    school=target, defaults={"curriculum_version": version},
+                )
+            if calendar is not None:
+                CalendarAdoption.objects.update_or_create(
+                    school=target, defaults={"calendar": calendar},
+                )
+        pushed = " · ".join(
+            str(item) for item in (version, calendar) if item is not None
         )
+        if push_all:
+            messages.success(
+                request,
+                f"Pushed {pushed} to all {len(targets)} schools.",
+            )
+        else:
+            messages.success(
+                request,
+                f"{school.name} adopted {pushed}.",
+            )
         return redirect("module_curriculum:adopt_content")
 
     return render(
@@ -1281,15 +1318,18 @@ def manual_calendar(request):
             except ValueError as exc:
                 messages.error(request, str(exc))
                 return redirect(_draft_url(draft))
+            calendar = calendars[0] if calendars else None
             messages.success(
                 request,
-                f"Built {len(calendars)} term calendar(s) with academic weeks "
-                "and published them — schemes are ready to generate.",
+                f"{calendar.title if calendar else 'Calendar'} built from these "
+                f"term dates: {calendar.weeks.count() if calendar else 0} academic "
+                "weeks, published for every school — schemes are ready to generate.",
             )
             if unmatched:
                 messages.warning(
                     request,
-                    "Outside every term (no weeks to mark): " + ", ".join(unmatched),
+                    "These rows fall outside the terms, so no weeks were marked: "
+                    + ", ".join(unmatched),
                 )
         else:
             messages.success(request, "Terms date table saved.")

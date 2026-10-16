@@ -428,6 +428,58 @@ class ControlTowerCentreTests(TestCase):
         calendar_adoption = CalendarAdoption.objects.get(school=self.school)
         self.assertEqual(calendar_adoption.calendar, calendar)
 
+    def test_control_tower_can_push_to_all_schools(self):
+        """One action pushes the published version/calendar to every school —
+        schemes and calendars are built once for the whole platform."""
+        other = School.objects.create(name="Push-All School")
+        year = AcademicYear.objects.create(school=self.school, name="2027")
+        calendar = AcademicCalendar.objects.create(
+            school=None, title="Academic Calendar 2027", academic_year=year,
+            start_date=date(2027, 1, 4), end_date=date(2027, 3, 26),
+        )
+        self._login_ceo()
+        self.client.post(
+            reverse("module_curriculum:version_action", args=[self.version.pk]),
+            {"action": "publish"},
+        )
+        self.client.post(
+            reverse("module_curriculum:calendar_action", args=[calendar.pk]),
+            {"action": "publish"},
+        )
+        response = self.client.post(
+            reverse("module_curriculum:adopt_content"),
+            {
+                "push_all": "1", "school": str(self.school.pk),
+                "curriculum_version": self.version.pk, "calendar": calendar.pk,
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        adopted = set(
+            CurriculumAdoption.objects.filter(
+                curriculum_version=self.version
+            ).values_list("school_id", flat=True)
+        )
+        self.assertEqual(adopted, {self.school.pk, other.pk})
+        self.assertEqual(
+            set(
+                CalendarAdoption.objects.filter(calendar=calendar).values_list(
+                    "school_id", flat=True
+                )
+            ),
+            {self.school.pk, other.pk},
+        )
+
+    def test_push_all_requires_something_to_push(self):
+        self._login_ceo()
+        before = School.objects.count()
+        response = self.client.post(
+            reverse("module_curriculum:adopt_content"), {"push_all": "1"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(CurriculumAdoption.objects.count(), 0)
+        self.assertEqual(CalendarAdoption.objects.count(), 0)
+        self.assertEqual(School.objects.count(), before)
+
     def test_mark_taught_records_lesson_delivery_lifecycle(self):
         """mark_taught drives the LessonDelivery lifecycle (plan -> ready ->
         taught -> reflected -> assessed) instead of a flat teaching record."""
@@ -996,58 +1048,87 @@ class ManualCalendarTests(TestCase):
         self.assertEqual(rows[7].duration, "4 Days")
         self.assertEqual(rows[10].duration, "3 Weeks")
 
-    def test_build_creates_published_terms_and_flags_break_weeks(self):
+    def test_build_creates_one_calendar_for_the_whole_table(self):
+        """The TERMS DATE table becomes ONE calendar — named after the table,
+        spanning the first term opening to the last term closing, with weeks
+        counted straight off the entered dates. Term rows are the teaching
+        windows; half-term, holiday and closing weeks are non-teaching."""
         draft = self._create()
         dates = {
-            0: ("2026-01-05", "2026-04-02"),   # Term I
+            0: ("2026-01-05", "2026-04-02"),   # Term I (13 weeks)
             1: ("2026-02-25", "2026-03-01"),   # half term (inside Term I)
             2: ("2026-04-07", "2026-04-24"),   # April Holiday (between terms)
             3: ("2026-04-27", "2026-07-31"),   # Term II
             4: ("2026-06-24", "2026-06-28"),   # half term (inside Term II)
             # remaining rows left empty -> skipped by the build
         }
+        # The name typed on the table becomes the calendar's name.
+        response = self.client.post(
+            reverse("module_curriculum:manual_calendar"),
+            self._payload(
+                draft, action="build", dates=dates,
+                overrides={"title": "Academic Calendar 2026"},
+            ),
+        )
+        self.assertEqual(response.status_code, 302)
+
+        calendar = AcademicCalendar.objects.get()
+        self.assertEqual(calendar.title, "Academic Calendar 2026")
+        self.assertEqual(calendar.status, "published")
+        self.assertEqual(calendar.start_date, date(2026, 1, 5))
+        self.assertEqual(calendar.end_date, date(2026, 7, 31))
+        # Built by Control Tower → one global calendar for every school.
+        self.assertIsNone(calendar.school_id)
+
+        weeks = list(calendar.weeks.order_by("number"))
+        # 5 Jan – 31 Jul 2026, counted in whole weeks from the first date.
+        expected = ((date(2026, 7, 31) - date(2026, 1, 5)).days + 1 + 6) // 7
+        self.assertEqual(len(weeks), expected)
+        self.assertEqual(
+            [week.number for week in weeks], list(range(1, len(weeks) + 1))
+        )
+        # Teaching weeks are only the weeks inside the two term rows:
+        # Term I 13 weeks (11 teaching), Term II 14 weeks (12 teaching).
+        self.assertEqual(
+            calendar.weeks.filter(is_instructional=True).count(), 23
+        )
+        self.assertEqual(
+            calendar.weeks.filter(break_kind="half_term").count(), 2
+        )
+        self.assertEqual(calendar.weeks.filter(break_kind="closing").count(), 2)
+        holiday = calendar.weeks.filter(break_kind="holiday")
+        self.assertEqual(holiday.count(), 3)  # 7–24 April, week by week
+        self.assertIn("April Holiday", holiday.first().label)
+        # Every row of the table belongs to this one calendar.
+        self.assertEqual(
+            set(draft.rows.values_list("calendar", flat=True)), {calendar.pk}
+        )
+        draft.refresh_from_db()
+        self.assertIsNotNone(draft.built_at)
+
+    def test_gap_between_terms_is_never_a_teaching_week(self):
+        """Weeks inside the calendar but outside every term row (no holiday
+        row entered for them) are still non-instructional, so plans never
+        schedule lessons into a gap between terms."""
+        draft = self._create()
+        dates = {
+            0: ("2026-01-05", "2026-01-30"),   # Term I: 4 weeks
+            3: ("2026-02-16", "2026-03-13"),   # Term II: 4 weeks
+            # 2 weeks of February sit between the terms with no row.
+        }
         response = self.client.post(
             reverse("module_curriculum:manual_calendar"),
             self._payload(draft, action="build", dates=dates),
         )
         self.assertEqual(response.status_code, 302)
-
-        term1 = AcademicCalendar.objects.get(title="2026 Term 1")
-        term2 = AcademicCalendar.objects.get(title="2026 Term 2")
-        for calendar in (term1, term2):
-            self.assertEqual(calendar.status, "published")
-            self.assertTrue(calendar.weeks.exists())
-
-        weeks1 = list(term1.weeks.order_by("number"))
-        self.assertEqual(len(weeks1), 13)  # 5 Jan – 2 Apr 2026
-        kinds = {w.number: w.break_kind for w in weeks1 if w.break_kind}
-        self.assertEqual(set(kinds.values()), {"half_term", "closing"})
-        # Half-term week contains 25 Feb; closing week contains 2 Apr.
-        self.assertTrue(
-            term1.weeks.filter(break_kind="half_term").filter(
-                start_date__lte=date(2026, 2, 25), end_date__gte=date(2026, 3, 1)
-            ).exists()
-        )
-        self.assertTrue(
-            term1.weeks.filter(break_kind="closing").filter(
-                start_date__lte=date(2026, 4, 2), end_date__gte=date(2026, 4, 2)
-            ).exists()
-        )
-        # Term II half term + closing.
+        calendar = AcademicCalendar.objects.get()
+        self.assertEqual(calendar.weeks.count(), 10)  # 5 Jan – 13 Mar
         self.assertEqual(
-            term2.weeks.filter(break_kind="half_term").count(), 1
+            calendar.weeks.filter(is_instructional=True).count(), 6
         )
-        self.assertEqual(term2.weeks.filter(break_kind="closing").count(), 1)
-        # The April Holiday sits between terms -> no holiday weeks, reported.
-        self.assertFalse(
-            AcademicWeek.objects.filter(break_kind="holiday").exists()
-        )
-        draft.refresh_from_db()
-        self.assertIsNotNone(draft.built_at)
-        # Term rows are linked for rebuilds.
-        term_row = draft.rows.filter(kind="term").first()
-        self.assertIsNotNone(term_row.calendar)
-        self.assertEqual(term_row.calendar.title, "2026 Term 1")
+        gaps = calendar.weeks.filter(break_kind="holiday")
+        self.assertEqual(gaps.count(), 2)
+        self.assertFalse(gaps.filter(is_instructional=True).exists())
 
     def test_amend_row_and_rebuild_is_safe_without_schemes(self):
         draft = self._create()

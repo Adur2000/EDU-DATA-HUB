@@ -154,21 +154,15 @@
 
 {% elif tab == "calendars" %}
   <section class="card">
-    <h2>Academic Calendars</h2>
-    <p class="sub">Only published calendars generate academic weeks for school planning.</p>
-    <p><a class="mini primary" href="{% url 'module_curriculum:manual_calendar' %}">📅 Enter terms dates manually (table) →</a> — type the OPENING / CLOSING dates instead of uploading a PDF, then Save &amp; build.</p>
-    <div class="upload">
-      <form method="post" enctype="multipart/form-data" action="{% url 'module_curriculum:create_calendar' %}">{% csrf_token %}
-        {% for field in calendar_form %}<div><label>{{ field.label }}</label>{{ field }}</div>{% endfor %}
-        <div class="full"><button class="mini primary">Create calendar</button></div>
-      </form>
-    </div>
+    <h2>Academic Calendar</h2>
+    <p class="sub">One calendar drives Curriculum Intelligence — built from the TERMS DATE table you enter by hand, counting the academic weeks. No PDF upload, no per-term calendars.</p>
+    <p><a class="mini primary" href="{% url 'module_curriculum:manual_calendar' %}">📅 Open Terms Dates &amp; build the calendar →</a></p>
     <div class="tablewrap"><table>
-      <tr><th>Title</th><th>School</th><th>Term</th><th>Range</th><th>Weeks</th><th>Status</th><th>Actions</th></tr>
+      <tr><th>Calendar</th><th>School</th><th>Range</th><th>Weeks</th><th>Status</th><th>Actions</th></tr>
       {% for calendar in calendars %}
         <tr>
           <td><b>{{ calendar.title }}</b> <small class="sub">v{{ calendar.version }}</small></td>
-          <td>{{ calendar.school|default:"Global" }}</td><td>{{ calendar.term|default:"—" }}</td>
+          <td>{{ calendar.school|default:"Global" }}</td>
           <td>{{ calendar.start_date }} – {{ calendar.end_date }}</td><td>{{ calendar.week_count }}</td>
           <td><span class="pill {% if calendar.status == 'published' %}ok{% endif %}">{{ calendar.get_status_display }}</span></td>
           <td>
@@ -176,7 +170,7 @@
             {% if calendar.status == 'published' %}<form class="inline" method="post" action="{% url 'module_curriculum:calendar_action' calendar.pk %}">{% csrf_token %}<input type="hidden" name="action" value="archive"><button class="mini danger">Archive</button></form>{% endif %}
           </td>
         </tr>
-      {% empty %}<tr><td colspan="7"><div class="empty">No calendars yet.</div></td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="6"><div class="empty">No calendar yet — enter the TERMS DATE table above to build it.</div></td></tr>{% endfor %}
     </table></div>
   </section>
 
@@ -212,7 +206,7 @@
 {% elif tab == "push" %}
   <section class="card">
     <h2>Push to Schools</h2>
-    <p class="sub">Pick a school and the published curriculum version and/or calendar it should use. The school's admins see it immediately in their Curriculum builder; schemes already written keep their old version.</p>
+    <p class="sub">Schemes and calendars are built once for the whole platform — here you decide which official version and calendar each school runs, or push the same one to <b>every school at once</b>.</p>
     {% if not published_versions and not published_calendars %}
       <div class="empty">Nothing to push yet — publish a curriculum version and/or calendar first (Library / Academic Calendars tabs).</div>
     {% else %}
@@ -238,7 +232,12 @@
             {% for calendar in published_calendars %}<option value="{{ calendar.pk }}">{{ calendar.title }} v{{ calendar.version }} ({{ calendar.start_date }} – {{ calendar.end_date }})</option>{% endfor %}
           </select>
         </div>
-        <div class="full"><button class="mini primary">Push to school</button></div>
+        <div class="full" style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="mini primary">Push to selected school</button>
+          {% if user.is_superuser or user.role == 'ceo' or user.role == 'super_admin' %}
+          <button class="mini" name="push_all" value="1" title="Adopt the same official version and calendar in every school">🌍 Push to all schools</button>
+          {% endif %}
+        </div>
       </form>
     </div>
     <div class="tablewrap"><table>

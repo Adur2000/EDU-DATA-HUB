@@ -1060,11 +1060,18 @@ def academic_year_for_calendar_year(year, school=None):
 
 
 def build_draft_calendar(draft):
-    """Create/update term calendars from a manually entered TERMS DATE draft
-    and stamp break weeks (half-term / holiday / exams / closing).
+    """Create/update the ONE calendar for a manually entered TERMS DATE
+    table, counting academic weeks from those dates.
 
-    Term calendars are published immediately so schemes can be generated from
-    them straight away. Returns (term_calendars, labels_outside_any_term).
+    The whole table becomes a single calendar spanning the first term
+    opening to the last term closing, named after the table — so every
+    school plans on the same calendar instead of juggling one calendar per
+    term. Term rows are the teaching windows; half-term, holiday and exam
+    rows (and any unlabelled gap between terms) mark non-instructional
+    weeks so schemes render breaks at the right position.
+
+    The calendar is published immediately so schemes can be generated from
+    it straight away. Returns (calendars, rows_outside_the_calendar).
     """
     all_rows = list(draft.rows.all())
     if not all_rows:
@@ -1089,55 +1096,71 @@ def build_draft_calendar(draft):
             "Enter dates on at least one Term row (e.g. 'Term I')."
         )
 
-    calendars = []
-    for index, row in enumerate(term_rows, start=1):
-        calendar = row.calendar
-        if calendar is None:
-            calendar = AcademicCalendar.objects.create(
-                school=draft.school,
-                title=f"{draft.year} Term {index}",
-                academic_year=academic_year_for_calendar_year(
-                    draft.year, draft.school
-                ),
-                start_date=row.opening,
-                end_date=row.closing,
-                status="published",
-                uploaded_by=draft.created_by,
+    # ONE calendar for the whole table: it spans the first term opening to
+    # the last term closing and carries the table's name, so the calendar
+    # built here is THE calendar used across Curriculum Intelligence.
+    span_start = min(row.opening for row in term_rows)
+    span_end = max(row.closing for row in term_rows)
+
+    calendar = next(
+        (row.calendar for row in all_rows if row.calendar_id is not None), None
+    )
+    if calendar is None:
+        calendar = AcademicCalendar.objects.create(
+            school=draft.school,
+            title=draft.display_title,
+            academic_year=academic_year_for_calendar_year(
+                draft.year, draft.school
+            ),
+            start_date=span_start,
+            end_date=span_end,
+            status="published",
+            uploaded_by=draft.created_by,
+        )
+        generate_calendar_weeks(calendar)
+    else:
+        dates_changed = (
+            calendar.start_date != span_start or calendar.end_date != span_end
+        )
+        if dates_changed and SchemeEntry.objects.filter(
+            week__calendar=calendar
+        ).exists():
+            raise ValueError(
+                f"{calendar.title} already has scheme entries planned against "
+                "its weeks, so its dates cannot be rebuilt. Archive that "
+                "calendar or adjust only rows that need no date change."
             )
+        calendar.title = draft.display_title
+        calendar.start_date = span_start
+        calendar.end_date = span_end
+        calendar.status = "published"
+        update_fields = ["title", "start_date", "end_date", "status"]
+        if calendar.academic_year_id is None:
+            calendar.academic_year = academic_year_for_calendar_year(
+                draft.year, draft.school
+            )
+            update_fields.append("academic_year")
+        calendar.save(update_fields=update_fields)
+        if dates_changed or not calendar.weeks.exists():
             generate_calendar_weeks(calendar)
-        else:
-            dates_changed = (
-                calendar.start_date != row.opening
-                or calendar.end_date != row.closing
-            )
-            if dates_changed and SchemeEntry.objects.filter(
-                week__calendar=calendar
-            ).exists():
-                raise ValueError(
-                    f"{calendar.title} already has scheme entries planned against "
-                    "its weeks, so its dates cannot be rebuilt. Archive that "
-                    "calendar or adjust only rows that need no date change."
-                )
-            calendar.start_date = row.opening
-            calendar.end_date = row.closing
-            calendar.status = "published"
-            calendar.save(update_fields=["start_date", "end_date", "status"])
-            if calendar.academic_year_id is None:
-                calendar.academic_year = academic_year_for_calendar_year(
-                    draft.year, draft.school
-                )
-                calendar.save(update_fields=["academic_year"])
-            if dates_changed or not calendar.weeks.exists():
-                generate_calendar_weeks(calendar)
-        row.calendar = calendar
-        row.save(update_fields=["calendar"])
-        calendars.append(calendar)
+    # Every row of the table belongs to this one calendar.
+    draft.rows.update(calendar=calendar)
+
+    weeks = list(calendar.weeks.order_by("number"))
+
+    def overlapping(row):
+        return [
+            week for week in weeks
+            if week.start_date <= row.closing and week.end_date >= row.opening
+        ]
 
     # The week holding each term's closing date becomes the closing week.
-    for row, calendar in zip(term_rows, calendars):
-        closing_week = calendar.weeks.filter(
-            start_date__lte=row.closing, end_date__gte=row.closing
-        ).first()
+    for row in term_rows:
+        closing_week = next(
+            (week for week in weeks
+             if week.start_date <= row.closing and week.end_date >= row.closing),
+            None,
+        )
         if closing_week is not None and not closing_week.break_kind:
             closing_week.break_kind = "closing"
             closing_week.is_instructional = False
@@ -1156,29 +1179,40 @@ def build_draft_calendar(draft):
     for row in rows:
         if row.kind == "term":
             continue
-        break_kind = break_kind_map[row.kind]
         hit = False
-        for calendar in calendars:
-            for week in calendar.weeks.all():
-                if week.start_date <= row.closing and week.end_date >= row.opening:
-                    if break_kind == "half_term":
-                        week.half_term = True
-                    elif break_kind == "examination":
-                        week.is_examination = True
-                    week.break_kind = break_kind
-                    week.is_instructional = False
-                    week.label = f"Week {week.number} ({row.label})"
-                    week.save(update_fields=[
-                        "half_term", "is_examination", "break_kind",
-                        "is_instructional", "label",
-                    ])
-                    hit = True
+        for week in overlapping(row):
+            break_kind = break_kind_map[row.kind]
+            if break_kind == "half_term":
+                week.half_term = True
+            elif break_kind == "examination":
+                week.is_examination = True
+            week.break_kind = break_kind
+            week.is_instructional = False
+            week.label = f"Week {week.number} ({row.label})"
+            week.save(update_fields=[
+                "half_term", "is_examination", "break_kind",
+                "is_instructional", "label",
+            ])
+            hit = True
         if not hit:
             unmatched.append(row.label)
 
+    # Weeks inside the calendar but outside every term row are gaps between
+    # terms: never teaching weeks, so planning never schedules into them.
+    term_week_pks = {
+        week.pk for row in term_rows for week in overlapping(row)
+    }
+    for week in weeks:
+        if week.pk in term_week_pks or week.break_kind:
+            continue
+        week.break_kind = "holiday"
+        week.is_instructional = False
+        week.label = f"Week {week.number} (between terms)"
+        week.save(update_fields=["break_kind", "is_instructional", "label"])
+
     draft.built_at = timezone.now()
     draft.save(update_fields=["built_at", "updated_at"])
-    return calendars, unmatched
+    return [calendar], unmatched
 
 
 def calendar_docx(draft):
