@@ -17,8 +17,8 @@ from .models import (
     AcademicCalendar, AcademicWeek, CalendarAdoption, CalendarDraft,
     CalendarDraftRow, Curriculum, CurriculumAdoption,
     CurriculumDocument, CurriculumLevel, CurriculumSection, CurriculumVersion,
-    Grade, LearningArea, LessonPlan, Resource, ResourceChunk, SchemeEntry,
-    SchemeOfWork, TeachingRecord,
+    Grade, LearningArea, LessonDelivery, LessonPlan, Resource, ResourceChunk,
+    SchemeEntry, SchemeOfWork,
 )
 from .services import (
     build_draft_calendar, generate_calendar_weeks, generate_scheme_entries,
@@ -428,8 +428,10 @@ class ControlTowerCentreTests(TestCase):
         calendar_adoption = CalendarAdoption.objects.get(school=self.school)
         self.assertEqual(calendar_adoption.calendar, calendar)
 
-    def test_mark_taught_creates_teaching_record_and_feeds_coverage(self):
-        from .analytics import school_dashboard_data
+    def test_mark_taught_records_lesson_delivery_lifecycle(self):
+        """mark_taught drives the LessonDelivery lifecycle (plan -> ready ->
+        taught -> reflected -> assessed) instead of a flat teaching record."""
+        from .analytics import lesson_delivery_status_counts
 
         subject = Subject.objects.create(school=self.school, name="Biology")
         school_class = SchoolClass.objects.create(school=self.school, name="Grade 7 East")
@@ -442,20 +444,33 @@ class ControlTowerCentreTests(TestCase):
         response = self.client.post(
             reverse("module_curriculum:mark_taught", args=[lesson.pk]),
             {
-                "completion_status": "taught",
-                "learners_reached": "30",
-                "assessment_conducted": "on",
+                "status": "taught",
+                "actual_date": date.today().isoformat(),
+                "duration_minutes": "40",
+                "coverage_percent": "80",
                 "reflection": "Practical went well.",
+                "follow_up_required": "on",
             },
         )
         self.assertEqual(response.status_code, 302)
-        record = TeachingRecord.objects.get(lesson=lesson)
-        self.assertEqual(record.completion_status, "taught")
-        self.assertTrue(record.assessment_conducted)
-        # Coverage analytics see the taught lesson.
-        data = school_dashboard_data(self.school)
-        self.assertEqual(data["lessons_taught"], 1)
-        self.assertGreater(data["taught_coverage"], 0)
+        delivery = LessonDelivery.objects.get(lesson=lesson)
+        self.assertEqual(delivery.status, "taught")
+        self.assertEqual(delivery.coverage_percent, 80)
+        self.assertEqual(delivery.actual_duration_minutes, 40)
+        self.assertEqual(delivery.planned_date, lesson.lesson_date)
+        self.assertTrue(delivery.follow_up_required)
+        self.assertEqual(delivery.recorded_by, self.teacher_user)
+        # Delivery analytics see the taught lesson.
+        counts = lesson_delivery_status_counts(school=self.school)
+        self.assertEqual(counts["taught"], 1)
+        # Lifecycle enforcement: taught -> assessed skips reflection and is blocked.
+        response = self.client.post(
+            reverse("module_curriculum:mark_taught", args=[lesson.pk]),
+            {"status": "assessed"},
+        )
+        self.assertEqual(response.status_code, 302)
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.status, "taught")
 
     def test_weekly_planner_uses_existing_timetable(self):
         from results.models import SchoolClass as SC, Stream, Subject as Sub, Teacher as T
@@ -1949,7 +1964,7 @@ class IntegrityHardeningTests(TestCase):
     # mark_taught input validation
     # ------------------------------------------------------------------
     def _post_taught(self, **extra):
-        payload = {"completion_status": "taught"}
+        payload = {"status": "taught"}
         payload.update(extra)
         return self.client.post(
             reverse("module_curriculum:mark_taught", args=[self.lesson.pk]),
@@ -1957,28 +1972,39 @@ class IntegrityHardeningTests(TestCase):
         )
 
     def test_mark_taught_rejects_invalid_input_without_500(self):
+        """Malformed dates/numbers never 500 and never leave a delivery
+        behind — the LessonDelivery lifecycle only records validated input."""
         self.client.force_login(self.teacher_user)
-        response = self._post_taught(taught_date="not-a-date")
+        response = self._post_taught(actual_date="not-a-date")
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(TeachingRecord.objects.count(), 0)
+        self.assertEqual(LessonDelivery.objects.count(), 0)
 
-        response = self._post_taught(learners_reached="abc")
+        response = self._post_taught(planned_date="03/10/2026")
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(TeachingRecord.objects.count(), 0)
+        self.assertEqual(LessonDelivery.objects.count(), 0)
 
-        response = self._post_taught(actual_duration_minutes="-5")
+        response = self._post_taught(duration_minutes="abc")
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(TeachingRecord.objects.count(), 0)
+        self.assertEqual(LessonDelivery.objects.count(), 0)
+
+        response = self._post_taught(duration_minutes="-5")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(LessonDelivery.objects.count(), 0)
+
+        response = self._post_taught(coverage_percent="wild")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(LessonDelivery.objects.count(), 0)
 
         # Valid payload still records normally.
         response = self._post_taught(
-            learners_reached="32", actual_duration_minutes="40",
-            taught_date=date.today().isoformat(),
+            duration_minutes="40", coverage_percent="80",
+            actual_date=date.today().isoformat(),
         )
         self.assertEqual(response.status_code, 302)
-        record = TeachingRecord.objects.get(lesson=self.lesson)
-        self.assertEqual(record.learners_reached, 32)
-        self.assertEqual(record.actual_duration_minutes, 40)
+        delivery = LessonDelivery.objects.get(lesson=self.lesson)
+        self.assertEqual(delivery.status, "taught")
+        self.assertEqual(delivery.actual_duration_minutes, 40)
+        self.assertEqual(delivery.coverage_percent, 80)
 
     # ------------------------------------------------------------------
     # Lesson exports

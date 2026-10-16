@@ -1,4 +1,7 @@
+import datetime
+
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.db.models import Count, Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -21,8 +24,8 @@ from .models import (
     AcademicCalendar, AcademicWeek, CalendarAdoption, CalendarDraft,
     CalendarDraftRow, Curriculum,
     CurriculumAdoption, CurriculumDocument, CurriculumSection,
-    CurriculumVersion, Grade, LessonPlan, Resource, SchemeEntry,
-    SchemeOfWork, TeachingRecord,
+    CurriculumVersion, Grade, LessonDelivery, LessonPlan, Resource,
+    SchemeEntry, SchemeOfWork,
 )
 from .permissions import CONTROL_ROLES, curriculum_required
 from .services import (
@@ -32,6 +35,7 @@ from .services import (
     parse_calendar_document,
     parse_curriculum_document, parse_resource_document, populate_lesson_plan,
     regenerate_scheme_entry, render_pdf, scheme_docx, scheme_rows,
+    validate_delivery_status_transition,
 )
 from . import analytics, retrieval
 
@@ -351,7 +355,16 @@ def export_scheme_pdf(request, pk):
 @curriculum_gate
 def lesson_detail(request, pk):
     lesson = get_object_or_404(_scoped(LessonPlan.objects.all(), request), pk=pk)
-    return render(request, "curriculum/lesson_detail.html", {"lesson": lesson})
+    delivery = LessonDelivery.objects.filter(lesson=lesson).first()
+    return render(
+        request,
+        "curriculum/lesson_detail.html",
+        {
+            "lesson": lesson,
+            "delivery": delivery,
+            "delivery_statuses": LessonDelivery.COMPLETION_STATUSES,
+        },
+    )
 
 
 @curriculum_gate
@@ -390,6 +403,130 @@ def export_lesson_pdf(request, pk):
             {"lesson": lesson, "tsc_number": _tsc_number(lesson.teacher)},
         ),
         as_attachment=True, filename=f"lesson-{lesson.pk}.pdf",
+    )
+
+
+@curriculum_gate
+def mark_taught(request, lesson_pk):
+    """Record actual lesson delivery — the LessonDelivery lifecycle
+    (plan → ready → taught → reflected → assessed, with exceptions).
+
+    Replaces the old yes/no mark_taught: captures planned/actual dates,
+    duration, coverage, reason-if-not-taught, reflection and follow-up.
+    """
+    lesson = get_object_or_404(_scoped(LessonPlan.objects.all(), request), pk=lesson_pk)
+    if request.method == "POST":
+        status = request.POST.get("status") or LessonDelivery.TAUGHT
+        valid_statuses = {code for code, _ in LessonDelivery.COMPLETION_STATUSES}
+        if status not in valid_statuses:
+            messages.error(request, "Unknown delivery status.")
+            return redirect("module_curriculum:lesson_detail", pk=lesson.pk)
+        # Validate numbers and dates BEFORE the transaction: int() and
+        # save() raise on malformed input, which would 500 the request or
+        # leave a half-written delivery behind.
+        planned_raw = request.POST.get("planned_date") or ""
+        planned_date = parse_date(planned_raw) if planned_raw else lesson.lesson_date
+        actual_raw = request.POST.get("actual_date") or ""
+        actual_date = parse_date(actual_raw) if actual_raw else None
+        if (planned_raw and planned_date is None) or (actual_raw and actual_date is None):
+            messages.error(
+                request,
+                "That delivery date is not a valid date — nothing was saved.",
+            )
+            return redirect("module_curriculum:lesson_detail", pk=lesson.pk)
+        duration, error = _non_negative_int(
+            request.POST.get("duration_minutes"), "Duration"
+        )
+        if error:
+            messages.error(request, error)
+            return redirect("module_curriculum:lesson_detail", pk=lesson.pk)
+        coverage, error = _non_negative_int(
+            request.POST.get("coverage_percent"), "Coverage"
+        )
+        if error:
+            messages.error(request, error)
+            return redirect("module_curriculum:lesson_detail", pk=lesson.pk)
+        coverage = max(0, min(100, coverage or 0))
+        with transaction.atomic():
+            delivery = (
+                LessonDelivery.objects.select_for_update()
+                .filter(lesson=lesson).first()
+            )
+            if delivery is None:
+                delivery = LessonDelivery(
+                    lesson=lesson,
+                    planned_date=lesson.lesson_date,
+                )
+            previous_status = (
+                delivery.status if delivery.pk else LessonDelivery.PLANNED
+            )
+            try:
+                validate_delivery_status_transition(previous_status, status)
+            except ValidationError as exc:
+                messages.error(request, "; ".join(exc.messages))
+                return redirect("module_curriculum:lesson_detail", pk=lesson.pk)
+            planned_date = request.POST.get("planned_date") or lesson.lesson_date
+            actual_date = request.POST.get("actual_date") or None
+            duration = request.POST.get("duration_minutes") or None
+            coverage = request.POST.get("coverage_percent") or 0
+            delivery.status = status
+            delivery.planned_date = planned_date
+            delivery.actual_date = actual_date
+            delivery.actual_duration_minutes = duration
+            delivery.coverage_percent = coverage
+            delivery.reason = request.POST.get("reason", "").strip()[:2000]
+            delivery.reflection = request.POST.get("reflection", "").strip()[:4000]
+            delivery.outcome_achieved = request.POST.get("outcome_achieved")
+            if delivery.outcome_achieved is not None:
+                delivery.outcome_achieved = delivery.outcome_achieved == "on"
+            delivery.follow_up_required = bool(request.POST.get("follow_up_required"))
+            delivery.recorded_by = request.user
+            delivery.save()
+        messages.success(
+            request, f"Delivery recorded: {delivery.get_status_display()}."
+        )
+    return redirect("module_curriculum:lesson_detail", pk=lesson.pk)
+
+
+@curriculum_gate
+def teacher_today(request):
+    """Teacher's 'My Teaching — Today' workspace: today's timetable lessons
+    joined to their delivery lifecycle, plus this week's preparation state."""
+    today = timezone.localdate()
+    day_name = today.strftime("%A")
+    lessons = _scoped(LessonPlan.objects.all(), request).filter(
+        lesson_date=today,
+    ).select_related("subject", "school_class", "scheme_entry__scheme")
+    deliveries = {
+        d.lesson_id: d
+        for d in LessonDelivery.objects.filter(
+            lesson__in=lessons,
+        ).select_related("lesson__subject", "lesson__school_class")
+    }
+    week_start = today - datetime.timedelta(days=today.weekday())
+    week_end = week_start + datetime.timedelta(days=6)
+    week_lessons = _scoped(LessonPlan.objects.all(), request).filter(
+        lesson_date__range=[week_start, week_end],
+    )
+    week_prepared = week_lessons.exclude(status="draft").count()
+    return render(
+        request,
+        "curriculum/teacher_today.html",
+        {
+            "today": today,
+            "day_name": day_name,
+            "items": [
+                {
+                    "lesson": lesson,
+                    "delivery": deliveries.get(lesson.pk),
+                }
+                for lesson in lessons
+            ],
+            "week_total": week_lessons.count(),
+            "week_prepared": week_prepared,
+            "week_need_preparation": week_lessons.count() - week_prepared,
+            "delivery_statuses": LessonDelivery.COMPLETION_STATUSES,
+        },
     )
 
 
@@ -969,67 +1106,6 @@ def _non_negative_int(raw, label):
     return value, None
 
 
-@curriculum_gate
-@require_POST
-def mark_taught(request, lesson_pk):
-    """Record what happened after the lesson; feeds coverage analytics.
-
-    Every field is validated BEFORE anything is written: an invalid date or
-    number is rejected with a message and a redirect (never a 500), and no
-    partial TeachingRecord is left behind for the learner to trip over.
-    """
-    lesson = get_object_or_404(_scoped(LessonPlan.objects.all(), request), pk=lesson_pk)
-
-    status = request.POST.get("completion_status")
-    valid_statuses = {choice[0] for choice in TeachingRecord.COMPLETION_STATUSES}
-    if status is not None and status not in valid_statuses:
-        messages.error(request, "Pick a valid completion status — nothing was saved.")
-        return redirect("module_curriculum:lesson_detail", pk=lesson.pk)
-
-    taught_date = lesson.lesson_date
-    raw_date = (request.POST.get("taught_date") or "").strip()
-    if raw_date:
-        parsed = parse_date(raw_date)
-        if parsed is None:
-            messages.error(
-                request, "That taught date is not a valid date — nothing was saved."
-            )
-            return redirect("module_curriculum:lesson_detail", pk=lesson.pk)
-        taught_date = parsed
-
-    duration, error = _non_negative_int(
-        request.POST.get("actual_duration_minutes"), "Duration"
-    )
-    if error:
-        messages.error(request, error)
-        return redirect("module_curriculum:lesson_detail", pk=lesson.pk)
-    learners, error = _non_negative_int(
-        request.POST.get("learners_reached"), "Learners reached"
-    )
-    if error:
-        messages.error(request, error)
-        return redirect("module_curriculum:lesson_detail", pk=lesson.pk)
-
-    record, _ = TeachingRecord.objects.get_or_create(
-        lesson=lesson,
-        defaults={"teacher": request.user, "taught_date": taught_date},
-    )
-    record.teacher = record.teacher or request.user
-    record.taught_date = taught_date
-    if status is not None:
-        record.completion_status = status
-    if duration is not None:
-        record.actual_duration_minutes = duration
-    if learners is not None:
-        record.learners_reached = learners
-    record.assessment_conducted = request.POST.get("assessment_conducted") == "on"
-    record.outcome_achieved = request.POST.get("outcome_achieved") != "off"
-    record.reflection = request.POST.get("reflection", "")
-    record.challenges = request.POST.get("challenges", "")
-    record.follow_up_required = request.POST.get("follow_up_required") == "on"
-    record.save()
-    messages.success(request, "Teaching record saved — coverage updated.")
-    return redirect("module_curriculum:lesson_detail", pk=lesson.pk)
 
 
 @curriculum_gate

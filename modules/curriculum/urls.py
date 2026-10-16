@@ -22,6 +22,7 @@ urlpatterns = [
     path("lessons/<int:pk>/docx/", views.export_lesson_docx, name="export_lesson_docx"),
     path("lessons/<int:pk>/pdf/", views.export_lesson_pdf, name="export_lesson_pdf"),
     path("lessons/<int:lesson_pk>/taught/", views.mark_taught, name="mark_taught"),
+    path("teacher-today/", views.teacher_today, name="teacher_today"),
     path("control-centre/", views.control_centre, name="control_centre"),
     path("control-centre/<str:tab>/", views.control_centre, name="control_centre_tab"),
     path("review/<int:document_id>/", views.section_review, name="section_review"),

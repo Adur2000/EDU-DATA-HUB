@@ -12,11 +12,12 @@ from docx import Document
 from pypdf import PdfReader
 from xhtml2pdf import pisa
 
+from django.core.exceptions import ValidationError
 from results.models import AcademicYear, School
 
 from .models import (
-    AcademicCalendar, AcademicWeek, CurriculumSection, LessonPlan, ResourceChunk,
-    SchemeEntry,
+    AcademicCalendar, AcademicWeek, CurriculumSection, LessonDelivery, LessonPlan,
+    ResourceChunk, SchemeEntry,
 )
 from . import ai
 
@@ -492,6 +493,57 @@ def generate_scheme_entries(scheme, user=None):
     scheme.generation_notes = "Keyword retrieval fallback (AI unavailable or failed)."
     scheme.save(update_fields=["generation_method", "generation_notes", "updated_at"])
     return scheme.entries.count()
+
+
+def validate_delivery_status_transition(current_status, new_status):
+    """Enforce the LessonDelivery lifecycle; never allow backward jumps.
+
+    Re-saving the same status is always allowed so delivery details
+    (coverage, reflection, dates) can be corrected without reopening.
+    """
+    if current_status == new_status:
+        return
+    if current_status == LessonDelivery.PLANNED and new_status not in {
+        LessonDelivery.READY,
+        LessonDelivery.TAUGHT,
+        LessonDelivery.PARTIALLY_TAUGHT,
+        LessonDelivery.RESCHEDULED,
+        LessonDelivery.CANCELLED,
+    }:
+        raise ValidationError(
+            "A planned lesson must first be set ready, moved, or cancelled."
+        )
+    if current_status == LessonDelivery.READY and new_status not in {
+        LessonDelivery.TAUGHT,
+        LessonDelivery.PARTIALLY_TAUGHT,
+        LessonDelivery.RESCHEDULED,
+        LessonDelivery.CANCELLED,
+    }:
+        raise ValidationError(
+            "A ready lesson must be marked taught, moved, or cancelled."
+        )
+    if current_status == LessonDelivery.TAUGHT and new_status not in {
+        LessonDelivery.REFLECTED,
+        LessonDelivery.NOT_TAUGHT,
+        LessonDelivery.RESCHEDULED,
+        LessonDelivery.CANCELLED,
+    }:
+        raise ValidationError(
+            "A taught lesson must be reflected, marked not taught, rescheduled, or cancelled."
+        )
+    if current_status == LessonDelivery.REFLECTED and new_status not in {
+        LessonDelivery.ASSESSED,
+        LessonDelivery.PARTIALLY_TAUGHT,
+        LessonDelivery.NOT_TAUGHT,
+        LessonDelivery.CANCELLED,
+    }:
+        raise ValidationError(
+            "A reflected lesson must be assessed, moved to an exception state, or cancelled."
+        )
+    if current_status == LessonDelivery.ASSESSED:
+        raise ValidationError(
+            "An assessed lesson cannot be changed. Reopen an exception first."
+        )
 
 
 def scheme_rows(scheme):

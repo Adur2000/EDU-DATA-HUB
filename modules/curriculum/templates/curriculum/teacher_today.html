@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>My Teaching — Today</title>
+  <style>
+    body{margin:0;background:#f5f7fb;color:#14243c;font:15px/1.6 Arial}
+    .head{background:linear-gradient(120deg,#12325f,#226ed4);color:#fff;padding:28px 6vw}
+    .head a{color:#fff}
+    .wrap{max-width:1000px;margin:24px auto;padding:0 20px}
+    .card{background:#fff;border:1px solid #dae3ef;border-radius:12px;padding:18px;margin-bottom:15px}
+    .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700}
+    .badge.planned{background:#e8f0fe;color:#1b60b6}
+    .badge.ready{background:#e7f6ec;color:#14804a}
+    .badge.taught{background:#14804a;color:#fff}
+    .badge.reflected{background:#0d5c36;color:#fff}
+    .badge.assessed{background:#0a3d24;color:#fff}
+    .badge.exception{background:#fdeaea;color:#b02a2a}
+    .row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-top:1px solid #eef2f8}
+    .row:first-of-type{border-top:0}
+    .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+    .stat{background:#f5f7fb;border:1px solid #dae3ef;border-radius:10px;padding:12px}
+    .stat b{display:block;font-size:22px;color:#12325f}
+    @media(max-width:700px){.row{flex-direction:column;align-items:flex-start}}
+  </style>
+</head>
+<body>
+<header class="head">
+  <a href="{% url 'module_curriculum:dashboard' %}">← Curriculum Intelligence</a>
+  <h1>My Teaching — {{ day_name }}, {{ today|date:"d M Y" }}</h1>
+  <p>Today's lessons with their delivery lifecycle, plus this week's preparation state.</p>
+</header>
+<main class="wrap">
+  <div class="card">
+    <div class="stats">
+      <div class="stat"><b>{{ items|length }}</b>lessons today</div>
+      <div class="stat"><b>{{ week_total }}</b>lessons this week</div>
+      <div class="stat"><b>{{ week_prepared }}</b>prepared</div>
+      <div class="stat"><b>{{ week_need_preparation }}</b>need preparation</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:15px;color:#1b60b6;margin:0 0 6px">Today's lessons</h2>
+    {% if items %}
+      {% for item in items %}
+        <div class="row">
+          <div>
+            <strong>{{ item.lesson.subject }} — {{ item.lesson.school_class }}</strong>
+            <div style="color:#63728a;font-size:13px">{{ item.lesson.title }}</div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center">
+            {% if item.delivery %}
+              <span class="badge {{ item.delivery.status }}{% if item.delivery.is_exception %} exception{% endif %}">{{ item.delivery.get_status_display }}</span>
+            {% else %}
+              <span class="badge planned">Not started</span>
+            {% endif %}
+            <a class="btn" style="background:linear-gradient(120deg,#2563eb,#6d4aff);color:#fff;border:0;border-radius:9px;padding:8px 14px;font-weight:700;text-decoration:none" href="{% url 'module_curriculum:lesson_detail' item.lesson.pk %}">Open</a>
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <p style="color:#63728a">No lessons scheduled for today. Use the <a href="{% url 'module_curriculum:weekly_planner' %}">Weekly Planner</a> to prepare ahead.</p>
+    {% endif %}
+  </div>
+</main>
+</body>
+</html>
