@@ -114,7 +114,7 @@
         <tr>
           <td><b>{{ document.title }}</b><br><small class="sub">{{ document.publisher }} {{ document.source_year }}</small></td>
           <td>{{ document.curriculum_version }}</td><td>{{ document.grade|default:"—" }}</td><td>{{ document.learning_area|default:"—" }}</td>
-          <td><span class="pill {% if document.status == 'ready' %}ok{% elif document.status == 'failed' %}bad{% elif document.status == 'processing' %}warn{% endif %}">{{ document.get_status_display }}</span></td>
+          <td><span class="pill {% if document.status == 'ready' %}ok{% elif document.status == 'failed' %}bad{% elif document.status == 'processing' %}warn{% endif %}">{{ document.get_status_display }}</span>{% if document.status == 'failed' and document.processing_error %}<br><small class="sub" style="color:var(--bad)">{{ document.processing_error|truncatechars:180 }}</small>{% endif %}</td>
           <td>{{ document.page_count }}</td><td>{{ document.sections.count }}</td>
           <td>{% if document.sections.count %}<a class="mini" href="{% url 'module_curriculum:section_review' document.pk %}">Review extraction</a>{% else %}—{% endif %}</td>
         </tr>
@@ -139,7 +139,7 @@
           <td><b>{{ resource.title }}</b><br><small class="sub">{{ resource.author }} {{ resource.publisher }} {{ resource.publication_year }}</small></td>
           <td>{{ resource.get_resource_type_display }}</td><td>{{ resource.grade|default:"—" }}</td><td>{{ resource.learning_area|default:"—" }}</td>
           <td>{{ resource.page_count }}</td><td>{{ resource.chunks.count }}</td>
-          <td><span class="pill {% if resource.is_approved %}ok{% else %}warn{% endif %}">{% if resource.is_approved %}Approved{% else %}Unapproved{% endif %}</span></td>
+          <td><span class="pill {% if resource.is_approved %}ok{% else %}warn{% endif %}">{% if resource.is_approved %}Approved{% else %}Unapproved{% endif %}</span>{% if resource.status == 'failed' %} <span class="pill bad">Parsing failed</span>{% if resource.processing_error %}<br><small class="sub" style="color:var(--bad)">{{ resource.processing_error|truncatechars:180 }}</small>{% endif %}{% endif %}</td>
           <td>
             <form class="inline" method="post" action="{% url 'module_curriculum:resource_action' resource.pk %}">{% csrf_token %}
               {% if not resource.is_approved %}<input type="hidden" name="action" value="approve"><button class="mini primary">Approve</button>
@@ -193,6 +193,7 @@
       <a class="mini {% if scope == 'pending' %}primary{% endif %}" href="?scope=pending">Pending</a>
       <a class="mini {% if scope == 'approved' %}primary{% endif %}" href="?scope=approved">Approved</a>
       <a class="mini {% if scope == 'rejected' %}primary{% endif %}" href="?scope=rejected">Rejected</a>
+      <form class="inline" method="post" action="{% url 'module_curriculum:reindex_content' %}">{% csrf_token %}<button class="mini primary" title="Embed approved content for semantic retrieval (idempotent; no-op without a provider key)">Re-index for semantic search</button></form>
     </div>
     <div class="tablewrap"><table>
       <tr><th>Document</th><th>Type</th><th>Title</th><th>Page</th><th>Status</th><th>Review</th></tr>

@@ -10,9 +10,13 @@
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}
     .head{background:linear-gradient(120deg,#0f2749,#2563eb,#6d4aff);color:#fff;padding:20px 4vw}.head a{color:#fff}
     .wrap{max-width:1000px;margin:auto;padding:20px}
-    .search{display:flex;gap:10px;margin-bottom:18px}
-    .search input{flex:1;border:1px solid #cbd7e6;border-radius:10px;padding:12px;background:#fff;font-size:15px}
+    .search{display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+    .search input{flex:1;min-width:220px;border:1px solid #cbd7e6;border-radius:10px;padding:12px;background:#fff;font-size:15px}
     .search button{border:0;border-radius:10px;padding:12px 20px;background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;font-weight:700;cursor:pointer}
+    .filters{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+    .filters select{border:1px solid #cbd7e6;border-radius:9px;padding:9px;background:#fff;font-size:13px;max-width:230px}
+    .filters .clear a{font-size:13px;color:var(--blue);text-decoration:none}
+    .mode{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:99px;padding:3px 10px;color:var(--muted);background:#f8faff;margin-bottom:14px}
     .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px;box-shadow:0 5px 18px #16345a0c}
     .card h2{margin:0 0 8px;font-size:17px}
     .hit{padding:12px 0;border-bottom:1px solid var(--line)}
@@ -33,9 +37,29 @@
   <form class="search" method="get">
     <input name="q" value="{{ query }}" placeholder='Try "fractions", "measurement time", "photosynthesis"…' autofocus>
     <button>Search</button>
+    {% if filter_grade_id %}<input type="hidden" name="grade" value="{{ filter_grade_id }}">{% endif %}
+    {% if filter_type %}<input type="hidden" name="type" value="{{ filter_type }}">{% endif %}
+    {% if filter_document_id %}<input type="hidden" name="document" value="{{ filter_document_id }}">{% endif %}
+  </form>
+  <form class="filters" method="get">
+    <select name="grade" onchange="this.form.submit()">
+      <option value="">All grades</option>
+      {% for item in filter_grades %}<option value="{{ item.pk }}" {% if item.pk|stringformat:"s" == filter_grade_id|stringformat:"s" %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+    </select>
+    <select name="type" onchange="this.form.submit()">
+      <option value="">All content types</option>
+      {% for code, label in section_types %}<option value="{{ code }}" {% if code == filter_type %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="document" onchange="this.form.submit()">
+      <option value="">All source documents</option>
+      {% for item in filter_documents %}<option value="{{ item.pk }}" {% if item.pk|stringformat:"s" == filter_document_id|stringformat:"s" %}selected{% endif %}>{{ item.title }}{% if item.grade %} ({{ item.grade }}){% endif %}</option>{% endfor %}
+    </select>
+    {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+    {% if active_filters %}<span class="clear"><a href="{% url 'module_curriculum:search' %}?q={{ query|urlencode }}">Clear filters</a></span>{% endif %}
   </form>
 
-  {% if query %}
+  {% if query or active_filters %}
+    <span class="mode">Retrieval: {{ retrieval_mode_label }}</span>
     <div class="card">
       <h2>📘 Curriculum content ({{ section_results|length }})</h2>
       {% for section in section_results %}

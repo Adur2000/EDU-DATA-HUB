@@ -18,7 +18,7 @@ Builder master specification. Status meanings:
 | Generate academic weeks | Implemented | Calendar start/end dates generate numbered weeks and weekday counts. |
 | Generate Schemes of Work | Implemented | Weekly entries are generated from matching uploaded curriculum sections. |
 | Generate Lesson Plans | Implemented | Lesson plans are generated from a selected Scheme of Work entry. |
-| DOCX and PDF export | Partial | Schemes export to DOCX and PDF. Lesson-plan export is not included. |
+| DOCX and PDF export | Implemented | Schemes and lesson plans both export to DOCX and PDF. |
 | Curriculum updates without code changes | Implemented | Curricula, versions, levels, grades, learning areas, and documents are database records. |
 | Never hardcode CBC content | Implemented | No CBC learning content is embedded in source code. |
 
@@ -39,7 +39,7 @@ Builder master specification. Status meanings:
 | Link document to curriculum, grade, subject, version, publisher, year, status | Implemented | Curriculum, grade, learning area, version, publisher, source year, and processing status are stored. |
 | Read every page and extract text | Implemented | `pypdf` reads all pages and saves extracted text. |
 | Detect headings and typed curriculum sections | Partial | Strands, sub-strands, outcomes, competencies, values, PCIs, activities, resources, assessments, and notes are classified heuristically. Glossary, examples, and projects do not have dedicated types. |
-| Searchable structured knowledge | Partial | Structured indexed rows exist and generation retrieves them. A user-facing curriculum search screen and semantic vector search are not included. |
+| Searchable structured knowledge | Implemented | Structured indexed rows exist and generation retrieves them. A tenant-scoped search screen filters by grade, content type and source document, and ranks results through the shared retrieval layer. |
 | Store in PostgreSQL | Partial | The models support PostgreSQL through `DATABASE_URL`; Replit development currently uses SQLite. |
 
 ## 4. AI curriculum reader and retrieval
@@ -48,7 +48,7 @@ Builder master specification. Status meanings:
 |---|---|---|
 | Understand hierarchy and automatically tag sections | Partial | Heading-based classification exists; parent-child hierarchy and AI classification are not complete. |
 | Retrieve by grade and subject | Implemented | Generation filters by grade and ranks matching learning-area/section content. |
-| Embeddings and vector RAG | Not implemented | No embedding provider or vector index is connected. |
+| Embeddings and vector RAG | Implemented | When `OPENAI_API_KEY` is set, approved sections and resource chunks are embedded; retrieval fuses cosine similarity with keyword ranking as hybrid search and falls back to deterministic keyword ranking without a provider (the active mode is always reported). |
 | Ground outputs in uploaded documents | Partial | Scheme fields are copied from retrieved source sections and retain source-section links. Generic lesson-method text is still template-generated. |
 | Avoid unsupported curriculum topics | Implemented | Scheme generation fails when matching parsed curriculum evidence is unavailable. |
 
@@ -100,7 +100,7 @@ Builder master specification. Status meanings:
 | Print | Partial | PDFs are printable; there is no dedicated browser print view. |
 | School name, subject, year, term | Implemented | Included in exports. |
 | Logo, teacher, page numbers, header/footer, signatures | Not implemented | These formatting elements still need to be added. |
-| Lesson-plan DOCX/PDF | Not implemented | Only Scheme of Work export is available. |
+| Lesson-plan DOCX/PDF | Implemented | The lesson detail screen downloads DOCX and PDF carrying the school header block (teacher name, TSC no., school) and every lesson section. |
 
 ## 10. Dashboards and permissions
 
@@ -109,7 +109,7 @@ Builder master specification. Status meanings:
 | Basic counts and recent records | Implemented | Ready documents, weeks, schemes, lessons, and recent records are shown. |
 | Teacher pending/current-week/planning dashboard | Implemented | Teachers see the current week, pending plans, planning completeness, and only their own records. |
 | School planning, teachers behind, compliance, subject analytics | Implemented | School dashboards calculate planning completeness, lesson-preparation gaps, approvals, subject planning, usage, calendar state, and compliance from tenant-scoped records. |
-| Control Tower version adoption and AI-usage statistics | Implemented | The Control Tower reports explicit curriculum/calendar adoption and recorded provider-backed usage; it correctly shows zero and states embeddings are disabled when no calls exist. |
+| Control Tower version adoption and AI-usage statistics | Implemented | The Control Tower reports explicit curriculum/calendar adoption and recorded provider-backed usage; it correctly shows zero and states embeddings are disabled when no calls exist. A live Retrieval & indexing card reports the active mode and embedding coverage, with an idempotent Re-index action (Control Tower only). |
 | Control Tower, admin, teacher role gate | Implemented | Control Tower is global, school admins are school-scoped, and teachers/staff require explicit linked-account permissions. |
 | Granular SchoolFeatureAccess and ModulePermission integration | Implemented | Curriculum feature access and separate access/manage permissions are exposed in existing governance and staff-permission controls. |
 
@@ -129,7 +129,7 @@ Builder master specification. Status meanings:
 The current module is a working, tenant-aware **release** for curriculum
 PDF ingestion, academic weeks, grounded Scheme of Work generation, lesson-plan
 generation, audited approvals, role-specific dashboards, permissions, explicit
-version adoption, and Scheme exports. It does **not yet satisfy** the
-master specification's semantic AI, automated calendar extraction, editing and
+version adoption, Scheme and lesson-plan exports, and hybrid approved-content retrieval with a deterministic keyword fallback. It does **not yet satisfy** the
+master specification's automated calendar extraction, editing and
 revision workflows, advanced exports, or background-processing
 requirements.

@@ -1,9 +1,11 @@
 import datetime
+import hashlib
 import io
 import re
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.template.loader import render_to_string
 from docx import Document
@@ -44,57 +46,118 @@ def _classify_heading(text):
     return "content"
 
 
-@transaction.atomic
+def _content_signature(section_type, title, content):
+    """Stable identity of an extracted block, used to make reprocessing
+    idempotent: unchanged blocks keep their row (and with it the human
+    review state, embeddings, and scheme provenance links)."""
+    payload = "\x1f".join((section_type, title, content)).encode("utf-8")
+    return hashlib.sha1(payload).hexdigest()
+
+
 def parse_curriculum_document(document):
+    """Extract typed curriculum sections from an uploaded PDF.
+
+    Reprocessing is IDEMPOTENT: blocks whose (type, title, content) are
+    unchanged keep their existing row — approved review state, embeddings,
+    and SchemeEntry.source_sections provenance all survive. New blocks enter
+    as ``pending`` for the human review queue; blocks that disappeared from
+    the PDF are removed.
+
+    A PDF with no extractable text (a scanned/image-only file) is marked
+    ``failed`` with a clear diagnostic instead of silently succeeding with
+    zero sections. Failure state is saved OUTSIDE the parse transaction so
+    it survives the rollback of partial extraction.
+    """
     document.status = "processing"
     document.processing_error = ""
     document.save(update_fields=["status", "processing_error", "updated_at"])
-    document.sections.all().delete()
     try:
-        document.file.open("rb")
-        reader = PdfReader(document.file)
-        pages = []
-        sections = []
-        order = 0
-        for page_number, page in enumerate(reader.pages, start=1):
-            text = (page.extract_text() or "").strip()
-            pages.append(text)
-            # Heading lines like "STRAND 1.0 NUMBERS" include digits and
-            # dots — the class must allow them or whole PDFs collapse into
-            # a single unreviewable block.
-            blocks = [block.strip() for block in re.split(r"\n\s*\n|(?=\n[A-Z0-9][A-Z0-9 \-/.]{3,}\n)", text) if block.strip()]
-            for block in blocks:
-                lines = [line.strip() for line in block.splitlines() if line.strip()]
-                if not lines:
+        with transaction.atomic():
+            document.file.open("rb")
+            reader = PdfReader(document.file)
+            pages = []
+            parsed = []  # (section_type, title, content, page_number, order)
+            order = 0
+            for page_number, page in enumerate(reader.pages, start=1):
+                text = (page.extract_text() or "").strip()
+                pages.append(text)
+                # Heading lines like "STRAND 1.0 NUMBERS" include digits and
+                # dots — the class must allow them or whole PDFs collapse into
+                # a single unreviewable block.
+                blocks = [block.strip() for block in re.split(r"\n\s*\n|(?=\n[A-Z0-9][A-Z0-9 \-/.]{3,}\n)", text) if block.strip()]
+                for block in blocks:
+                    lines = [line.strip() for line in block.splitlines() if line.strip()]
+                    if not lines:
+                        continue
+                    title = lines[0][:300]
+                    content = "\n".join(lines[1:]).strip() or title
+                    section_type = _classify_heading(title)
+                    parsed.append((section_type, title, content, page_number, order))
+                    order += 1
+            extracted_text = "\n\n".join(pages)
+            if not extracted_text:
+                raise ValueError(
+                    "No text could be extracted from this PDF. It is probably "
+                    "a scanned or image-only document — OCR is not enabled on "
+                    "this server, so please upload a text-based PDF."
+                )
+            extracted_at = timezone.now().isoformat()
+            existing_by_signature = {}
+            for section in document.sections.all():
+                signature = _content_signature(
+                    section.section_type, section.title, section.content
+                )
+                existing_by_signature.setdefault(signature, []).append(section)
+            keep_ids = []
+            created = []
+            for section_type, title, content, page_number, block_order in parsed:
+                signature = _content_signature(section_type, title, content)
+                candidates = existing_by_signature.get(signature)
+                if candidates:
+                    section = candidates.pop(0)
+                    keep_ids.append(section.pk)
+                    if (section.page_number != page_number
+                            or section.order != block_order):
+                        section.page_number = page_number
+                        section.order = block_order
+                        section.save(update_fields=["page_number", "order"])
                     continue
-                title = lines[0][:300]
-                content = "\n".join(lines[1:]).strip() or title
-                section_type = _classify_heading(title)
-                sections.append(
+                created.append(
                     CurriculumSection(
                         document=document,
                         section_type=section_type,
                         title=title,
                         content=content,
                         page_number=page_number,
-                        order=order,
+                        order=block_order,
+                        # Extraction provenance: which extractor produced this
+                        # block and when, for the review queue and audits.
+                        metadata={
+                            "extractor": "pypdf-heading-v1",
+                            "extracted_at": extracted_at,
+                        },
                     )
                 )
-                order += 1
-        if sections:
-            CurriculumSection.objects.bulk_create(sections)
-            # Index the new sections for AI retrieval (no-op without a key).
-            ai.embed_sections(sections)
-        document.page_count = len(reader.pages)
-        document.extracted_text = "\n\n".join(pages)
-        document.status = "ready"
-        document.save(
-            update_fields=[
-                "page_count", "extracted_text", "status",
-                "processing_error", "updated_at",
-            ]
-        )
+            if keep_ids:
+                document.sections.exclude(pk__in=keep_ids).delete()
+            else:
+                document.sections.all().delete()
+            if created:
+                CurriculumSection.objects.bulk_create(created)
+                # Index new sections for AI retrieval (no-op without a key).
+                ai.embed_sections(created)
+            document.page_count = len(reader.pages)
+            document.extracted_text = extracted_text
+            document.status = "ready"
+            document.save(
+                update_fields=[
+                    "page_count", "extracted_text", "status",
+                    "processing_error", "updated_at",
+                ]
+            )
     except Exception as exc:
+        # Saved after the atomic block has rolled back the partial parse, so
+        # the diagnostic survives (the old in-transaction save was lost).
         document.status = "failed"
         document.processing_error = str(exc)[:2000]
         document.save(update_fields=["status", "processing_error", "updated_at"])
@@ -319,39 +382,38 @@ def generate_calendar_weeks(calendar):
     return calendar.weeks.count()
 
 
-def retrieve_sections(grade, subject_name, limit=60):
-    """Hybrid retrieval: dense embedding ranking when AI is configured,
-    keyword ranking as the deterministic fallback.
+def retrieve_sections(grade, subject_name, limit=60, school=None):
+    """Approved-evidence retrieval for scheme/lesson generation.
 
-    Only HUMAN-APPROVED curriculum sections are retrieved — AI extraction is
-    never authoritative until a Control Tower administrator approves it.
+    Delegates to the modular retrieval layer (``modules.curriculum.retrieval``)
+    which enforces HUMAN-APPROVED-only candidates, tenant scoping (the
+    school's documents plus platform-wide ones), and hybrid keyword/semantic
+    ranking with the deterministic keyword path as guaranteed fallback.
     """
+    from . import retrieval
+
+    sections_qs = CurriculumSection.objects.filter(
+        document__status="ready",
+        document__grade=grade,
+        review_status="approved",
+    )
+    if school is not None:
+        sections_qs = sections_qs.filter(
+            Q(document__school=school) | Q(document__school__isnull=True)
+        )
     sections = list(
-        CurriculumSection.objects.filter(
-            document__status="ready",
-            document__grade=grade,
-            review_status="approved",
-        ).select_related("document", "document__learning_area")[:1000]
+        sections_qs.select_related("document", "document__learning_area")[:1000]
     )
     if not sections:
         return []
-
-    query = f"{subject_name} {grade.name}"
-    query_vector = ai._query_embedding(query)
-    if query_vector is not None:
-        return ai.rank_sections_by_embedding(sections, query_vector, limit)
-
-    subject_terms = {part.lower() for part in re.findall(r"\w+", subject_name) if len(part) > 2}
-    ranked = []
-    for section in sections:
-        haystack = (
-            f"{section.title} {section.content} "
-            f"{section.document.learning_area or ''}"
-        ).lower()
-        score = sum(haystack.count(term) for term in subject_terms)
-        ranked.append((score, section.order, section))
-    ranked.sort(key=lambda row: (-row[0], row[1]))
-    return [row[2] for row in ranked[:limit]]
+    ranked, _mode = retrieval.rank_sections(
+        sections,
+        keyword_query=subject_name,
+        semantic_query=f"{subject_name} {grade.name}",
+        limit=limit,
+        order_getter=lambda section: section.order,
+    )
+    return ranked
 
 
 @transaction.atomic
@@ -360,7 +422,7 @@ def generate_scheme_entries(scheme, user=None):
     weeks = list(
         (scheme.calendar.weeks.all() if scheme.calendar_id else AcademicWeek.objects.none())
     )
-    sections = retrieve_sections(scheme.grade, scheme.subject.name)
+    sections = retrieve_sections(scheme.grade, scheme.subject.name, school=scheme.school)
     if not sections:
         raise ValueError(
             "No parsed curriculum content matches this grade. Upload and process a curriculum PDF first."
@@ -609,6 +671,95 @@ def scheme_docx(scheme, tsc_number=""):
     return output
 
 
+def lesson_docx(lesson, tsc_number=""):
+    """Lesson plan as a Word document, styled like the scheme export.
+
+    Header: NAME / TSC NO. / SCHOOL, then the school/class/subject/date
+    strip, the curriculum reference (when the lesson hangs off a scheme
+    entry), then every lesson-plan section.
+    """
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+
+    document = Document()
+    document.add_paragraph(
+        f"{lesson.subject.name.upper()} LESSON PLAN · {lesson.school_class.name.upper()}",
+        style="Title",
+    )
+
+    head = document.add_table(rows=3, cols=2)
+    head.style = "Table Grid"
+    head.alignment = WD_TABLE_ALIGNMENT.CENTER
+    head_rows = (
+        ("NAME", lesson.teacher.get_full_name() if lesson.teacher else ""),
+        ("TSC NO.", tsc_number or ""),
+        ("SCHOOL", lesson.school.name if lesson.school else ""),
+    )
+    for row, (label, value) in zip(head.rows, head_rows):
+        row.cells[0].text = label
+        if row.cells[0].paragraphs[0].runs:
+            row.cells[0].paragraphs[0].runs[0].bold = True
+        row.cells[1].text = value or ""
+
+    document.add_paragraph()
+
+    info = document.add_table(rows=2, cols=5)
+    info.style = "Table Grid"
+    info.alignment = WD_TABLE_ALIGNMENT.CENTER
+    for cell, label in zip(
+        info.rows[0].cells, ("SCHOOL", "CLASS", "SUBJECT", "DATE", "STATUS")
+    ):
+        cell.text = label
+        if cell.paragraphs[0].runs:
+            cell.paragraphs[0].runs[0].bold = True
+    for cell, value in zip(info.rows[1].cells, (
+        lesson.school.name, lesson.school_class.name, lesson.subject.name,
+        lesson.lesson_date.strftime("%d %b %Y"), lesson.get_status_display(),
+    )):
+        cell.text = value
+
+    document.add_paragraph()
+
+    entry = lesson.scheme_entry
+    if entry is not None:
+        ref = document.add_table(rows=2, cols=3)
+        ref.style = "Table Grid"
+        ref.alignment = WD_TABLE_ALIGNMENT.CENTER
+        for cell, label in zip(ref.rows[0].cells, ("Strand", "Sub-strand", "Learning outcomes")):
+            cell.text = label
+            if cell.paragraphs[0].runs:
+                cell.paragraphs[0].runs[0].bold = True
+        ref.rows[1].cells[0].text = entry.strand or ""
+        ref.rows[1].cells[1].text = entry.sub_strand or ""
+        ref.rows[1].cells[2].text = entry.learning_outcomes or ""
+        document.add_paragraph()
+
+    sections = (
+        ("Lesson title", lesson.title),
+        ("Lesson objectives", lesson.objectives),
+        ("Introduction / prior learning", lesson.introduction),
+        ("Teacher activities", lesson.teacher_activities),
+        ("Learner activities", lesson.learner_activities),
+        ("Differentiated learning", lesson.differentiated_learning),
+        ("Teaching and learning resources", lesson.resources),
+        ("Assessment for learning", lesson.assessment),
+        ("Homework", lesson.homework),
+        ("Remedial activities", lesson.remedial_activities),
+        ("Extension / enrichment", lesson.extension_activities),
+        ("Safety considerations", lesson.safety_considerations),
+        ("Teacher reflection / follow-up", lesson.reflection),
+    )
+    for heading, body in sections:
+        para = document.add_paragraph()
+        run = para.add_run(f"{heading}:")
+        run.bold = True
+        para.add_run(f" {(body or '—').strip()}")
+
+    output = io.BytesIO()
+    document.save(output)
+    output.seek(0)
+    return output
+
+
 def render_pdf(template_name, context):
     output = io.BytesIO()
     html = render_to_string(template_name, context)
@@ -619,75 +770,110 @@ def render_pdf(template_name, context):
     return output
 
 
-@transaction.atomic
 def parse_resource_document(resource):
     """Extract and chunk an uploaded textbook/guide into ResourceChunks.
 
     The parsing is deliberately light (headings + blocks, like the curriculum
     parser) so it works offline without AI; embeddings are added when a key
-    is configured.
+    is configured. Reprocessing is idempotent (unchanged blocks keep their
+    row and embeddings), and a textless (scanned) PDF fails with a clear
+    diagnostic instead of silently producing zero chunks.
     """
     resource.status = "processing"
     resource.processing_error = ""
     resource.save(update_fields=["status", "processing_error", "updated_at"])
-    resource.chunks.all().delete()
     try:
-        resource.file.open("rb")
-        reader = PdfReader(resource.file)
-        pages = []
-        chunks = []
-        order = 0
-        for page_number, page in enumerate(reader.pages, start=1):
-            text = (page.extract_text() or "").strip()
-            pages.append(text)
-            blocks = [
-                block.strip()
-                for block in re.split(r"\n\s*\n|(?=\n[A-Z0-9][A-Z0-9 \-/.]{3,}\n)", text)
-                if block.strip()
-            ]
-            for block in blocks:
-                lines = [line.strip() for line in block.splitlines() if line.strip()]
-                if not lines:
+        with transaction.atomic():
+            resource.file.open("rb")
+            reader = PdfReader(resource.file)
+            pages = []
+            parsed = []  # (chunk_type, title, content, page_number, order)
+            order = 0
+            for page_number, page in enumerate(reader.pages, start=1):
+                text = (page.extract_text() or "").strip()
+                pages.append(text)
+                blocks = [
+                    block.strip()
+                    for block in re.split(r"\n\s*\n|(?=\n[A-Z0-9][A-Z0-9 \-/.]{3,}\n)", text)
+                    if block.strip()
+                ]
+                for block in blocks:
+                    lines = [line.strip() for line in block.splitlines() if line.strip()]
+                    if not lines:
+                        continue
+                    title = lines[0][:300]
+                    content = "\n".join(lines[1:]).strip() or title
+                    lowered = title.lower()
+                    if "chapter" in lowered or "unit" in lowered:
+                        chunk_type = "chapter"
+                    elif "example" in lowered:
+                        chunk_type = "example"
+                    elif "exercise" in lowered or "question" in lowered:
+                        chunk_type = "exercise"
+                    elif "activity" in lowered:
+                        chunk_type = "activity"
+                    elif "define" in lowered or "definition" in lowered or "glossary" in lowered:
+                        chunk_type = "definition"
+                    else:
+                        chunk_type = "content"
+                    parsed.append((chunk_type, title, content, page_number, order))
+                    order += 1
+            extracted_text = "\n\n".join(pages)
+            if not extracted_text:
+                raise ValueError(
+                    "No text could be extracted from this PDF. It is probably "
+                    "a scanned or image-only document — OCR is not enabled on "
+                    "this server, so please upload a text-based PDF."
+                )
+            existing_by_signature = {}
+            for chunk in resource.chunks.all():
+                signature = _content_signature(
+                    chunk.chunk_type, chunk.title, chunk.content
+                )
+                existing_by_signature.setdefault(signature, []).append(chunk)
+            keep_ids = []
+            created = []
+            for chunk_type, title, content, page_number, block_order in parsed:
+                signature = _content_signature(chunk_type, title, content)
+                candidates = existing_by_signature.get(signature)
+                if candidates:
+                    chunk = candidates.pop(0)
+                    keep_ids.append(chunk.pk)
+                    if (chunk.page_number != page_number
+                            or chunk.order != block_order):
+                        chunk.page_number = page_number
+                        chunk.order = block_order
+                        chunk.save(update_fields=["page_number", "order"])
                     continue
-                title = lines[0][:300]
-                content = "\n".join(lines[1:]).strip() or title
-                lowered = title.lower()
-                if "chapter" in lowered or "unit" in lowered:
-                    chunk_type = "chapter"
-                elif "example" in lowered:
-                    chunk_type = "example"
-                elif "exercise" in lowered or "question" in lowered:
-                    chunk_type = "exercise"
-                elif "activity" in lowered:
-                    chunk_type = "activity"
-                elif "define" in lowered or "definition" in lowered or "glossary" in lowered:
-                    chunk_type = "definition"
-                else:
-                    chunk_type = "content"
-                chunks.append(
+                created.append(
                     ResourceChunk(
                         resource=resource,
                         chunk_type=chunk_type,
                         title=title,
                         content=content,
                         page_number=page_number,
-                        order=order,
+                        order=block_order,
                     )
                 )
-                order += 1
-        if chunks:
-            ResourceChunk.objects.bulk_create(chunks)
-            ai.embed_chunks(chunks)
-        resource.page_count = len(reader.pages)
-        resource.extracted_text = "\n\n".join(pages)
-        resource.status = "ready"
-        resource.save(
-            update_fields=[
-                "page_count", "extracted_text", "status",
-                "processing_error", "updated_at",
-            ]
-        )
+            if keep_ids:
+                resource.chunks.exclude(pk__in=keep_ids).delete()
+            else:
+                resource.chunks.all().delete()
+            if created:
+                ResourceChunk.objects.bulk_create(created)
+                ai.embed_chunks(created)
+            resource.page_count = len(reader.pages)
+            resource.extracted_text = extracted_text
+            resource.status = "ready"
+            resource.save(
+                update_fields=[
+                    "page_count", "extracted_text", "status",
+                    "processing_error", "updated_at",
+                ]
+            )
     except Exception as exc:
+        # Saved after the atomic block has rolled back the partial parse, so
+        # the diagnostic survives (the old in-transaction save was lost).
         resource.status = "failed"
         resource.processing_error = str(exc)[:2000]
         resource.save(update_fields=["status", "processing_error", "updated_at"])
@@ -698,7 +884,13 @@ def parse_resource_document(resource):
 
 
 def retrieve_resource_chunks(grade, subject_name, limit=30):
-    """Approved-resource retrieval feeding scheme/lesson generation."""
+    """Approved-resource retrieval feeding scheme/lesson generation.
+
+    Delegates to the modular retrieval layer — approved, ready resources
+    only, with hybrid ranking and deterministic keyword fallback.
+    """
+    from . import retrieval
+
     chunks = list(
         ResourceChunk.objects.filter(
             resource__status="ready",
@@ -708,32 +900,24 @@ def retrieve_resource_chunks(grade, subject_name, limit=30):
     )
     if not chunks:
         return []
-    query_vector = ai._query_embedding(f"{subject_name} {grade.name}")
-    if query_vector is not None:
-        scored = []
-        for chunk in chunks:
-            vector = chunk.embedding or None
-            if vector:
-                scored.append((-ai._cosine(query_vector, vector), chunk.order, chunk))
-            else:
-                scored.append((float("inf"), chunk.order, chunk))
-        scored.sort(key=lambda row: (row[0], row[1]))
-        return [row[2] for row in scored[:limit]]
-    subject_terms = {p.lower() for p in re.findall(r"\w+", subject_name) if len(p) > 2}
-    ranked = []
-    for chunk in chunks:
-        haystack = f"{chunk.title} {chunk.content}".lower()
-        score = sum(haystack.count(term) for term in subject_terms)
-        ranked.append((score, chunk.order, chunk))
-    ranked.sort(key=lambda row: (-row[0], row[1]))
-    return [row[2] for row in ranked[:limit]]
+    ranked, _mode = retrieval.rank_sections(
+        chunks,
+        keyword_query=subject_name,
+        semantic_query=f"{subject_name} {grade.name}",
+        limit=limit,
+        order_getter=lambda chunk: chunk.order,
+        text_getter=retrieval._chunk_text,
+    )
+    return ranked
 
 
 def regenerate_scheme_entry(entry, user=None):
     """Rebuild a single scheme row from approved curriculum content without
     touching the rest of the scheme (targeted regeneration)."""
     scheme = entry.scheme
-    sections = retrieve_sections(scheme.grade, scheme.subject.name, limit=40)
+    sections = retrieve_sections(
+        scheme.grade, scheme.subject.name, limit=40, school=scheme.school
+    )
     if not sections:
         raise ValueError(
             "No approved curriculum content matches this grade yet. "

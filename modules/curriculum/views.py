@@ -4,6 +4,7 @@ from django.http import FileResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.db import transaction
 from django.views.decorators.http import require_POST
 
@@ -20,23 +21,28 @@ from .models import (
     AcademicCalendar, AcademicWeek, CalendarAdoption, CalendarDraft,
     CalendarDraftRow, Curriculum,
     CurriculumAdoption, CurriculumDocument, CurriculumSection,
-    CurriculumVersion, LessonPlan, Resource, ResourceChunk, SchemeEntry,
+    CurriculumVersion, Grade, LessonPlan, Resource, SchemeEntry,
     SchemeOfWork, TeachingRecord,
 )
 from .permissions import CONTROL_ROLES, curriculum_required
 from .services import (
     build_draft_calendar, calendar_docx, detect_draft_kind,
     format_date_long,
-    generate_calendar_weeks, generate_scheme_entries, parse_calendar_document,
+    generate_calendar_weeks, generate_scheme_entries, lesson_docx,
+    parse_calendar_document,
     parse_curriculum_document, parse_resource_document, populate_lesson_plan,
     regenerate_scheme_entry, render_pdf, scheme_docx, scheme_rows,
 )
-from . import analytics
+from . import analytics, retrieval
 
 
 curriculum_gate = curriculum_required()
 curriculum_manage = curriculum_required(manage=True)
 curriculum_control = curriculum_required(control=True)
+
+# Valid search facets — anything else in the query string is ignored so a
+# crafted `type=` value can never widen or break a search.
+_SECTION_TYPES = {code for code, _ in CurriculumSection.SECTION_TYPES}
 
 
 def _school(request):
@@ -54,6 +60,31 @@ def _document_calendar_years():
         year = _year_for_calendar(cal)
         mapping[str(cal.pk)] = year.pk if year else 0
     return mapping
+
+
+def _tsc_number(user):
+    """TSC registration for the teacher behind ``user`` (empty when absent).
+
+    Shared by every export so the header block is identical across the
+    scheme and lesson DOCX/PDF downloads.
+    """
+    if user is None:
+        return ""
+    teacher = Teacher.objects.filter(user=user).first()
+    if teacher is None:
+        return ""
+    return getattr(teacher, "tsc_number", "") or ""
+
+
+def _can_write(request, school_id):
+    """Platform-wide records (school=NULL) are read-only for school users.
+
+    Schools still *see* pushed-down platform content — that is how Control
+    Tower distributes documents — but only Control Tower may change it, so a
+    school account can never approve, rewrite or regenerate official
+    platform records.
+    """
+    return school_id is not None or request.curriculum_permissions["control"]
 
 
 def _scoped(queryset, request):
@@ -259,6 +290,13 @@ def update_entry_reflection(request, entry_pk):
         pk=entry_pk,
         scheme__in=_scoped(SchemeOfWork.objects.all(), request),
     )
+    if not _can_write(request, entry.scheme.school_id):
+        messages.error(
+            request,
+            "Platform-wide scheme rows are read-only for schools — Control "
+            "Tower manages that content.",
+        )
+        return redirect("module_curriculum:scheme_detail", pk=entry.scheme_id)
     entry.reflection = request.POST.get("reflection", "").strip()[:4000]
     entry.save(update_fields=["reflection"])
     messages.success(request, "Reflection saved.")
@@ -269,10 +307,18 @@ def update_entry_reflection(request, entry_pk):
 @require_POST
 def update_scheme_status(request, pk):
     scheme = get_object_or_404(_scoped(SchemeOfWork.objects.all(), request), pk=pk)
+    if not _can_write(request, scheme.school_id):
+        messages.error(
+            request,
+            "Platform-wide schemes are read-only for schools — Control Tower "
+            "manages that content.",
+        )
+        return redirect("module_curriculum:scheme_detail", pk=pk)
     status = request.POST.get("status")
     if _transition_status(
         scheme, status, request.user, request.curriculum_permissions["manage"],
         request.POST.get("rejection_reason", ""),
+        can_control=request.curriculum_permissions["control"],
     ):
         messages.success(request, f"Scheme status changed to {scheme.get_status_display()}.")
     else:
@@ -283,12 +329,8 @@ def update_scheme_status(request, pk):
 @curriculum_gate
 def export_scheme_docx(request, pk):
     scheme = get_object_or_404(_scoped(SchemeOfWork.objects.all(), request), pk=pk)
-    tsc_number = ""
-    teacher = Teacher.objects.filter(user=scheme.teacher).first() if scheme.teacher_id else None
-    if teacher is not None:
-        tsc_number = getattr(teacher, "tsc_number", "") or ""
     return FileResponse(
-        scheme_docx(scheme, tsc_number=tsc_number), as_attachment=True,
+        scheme_docx(scheme, tsc_number=_tsc_number(scheme.teacher)), as_attachment=True,
         filename=f"scheme-{scheme.pk}.docx",
     )
 
@@ -296,10 +338,7 @@ def export_scheme_docx(request, pk):
 @curriculum_gate
 def export_scheme_pdf(request, pk):
     scheme = get_object_or_404(_scoped(SchemeOfWork.objects.all(), request), pk=pk)
-    tsc_number = ""
-    teacher = Teacher.objects.filter(user=scheme.teacher).first() if scheme.teacher_id else None
-    if teacher is not None:
-        tsc_number = getattr(teacher, "tsc_number", "") or ""
+    tsc_number = _tsc_number(scheme.teacher)
     return FileResponse(
         render_pdf(
             "curriculum/scheme_pdf.html",
@@ -323,6 +362,7 @@ def update_lesson_status(request, pk):
     if _transition_status(
         lesson, status, request.user, request.curriculum_permissions["manage"],
         request.POST.get("rejection_reason", ""),
+        can_control=request.curriculum_permissions["control"],
     ):
         messages.success(request, f"Lesson status changed to {lesson.get_status_display()}.")
     else:
@@ -330,7 +370,31 @@ def update_lesson_status(request, pk):
     return redirect("module_curriculum:lesson_detail", pk=pk)
 
 
-def _transition_status(record, target, actor, can_manage, rejection_reason):
+@curriculum_gate
+def export_lesson_docx(request, pk):
+    """Lesson plan as a Word document (tenant-scoped like the detail view)."""
+    lesson = get_object_or_404(_scoped(LessonPlan.objects.all(), request), pk=pk)
+    return FileResponse(
+        lesson_docx(lesson, tsc_number=_tsc_number(lesson.teacher)),
+        as_attachment=True, filename=f"lesson-{lesson.pk}.docx",
+    )
+
+
+@curriculum_gate
+def export_lesson_pdf(request, pk):
+    """Printable A4 lesson plan (same scoping as the detail view)."""
+    lesson = get_object_or_404(_scoped(LessonPlan.objects.all(), request), pk=pk)
+    return FileResponse(
+        render_pdf(
+            "curriculum/lesson_pdf.html",
+            {"lesson": lesson, "tsc_number": _tsc_number(lesson.teacher)},
+        ),
+        as_attachment=True, filename=f"lesson-{lesson.pk}.pdf",
+    )
+
+
+def _transition_status(record, target, actor, can_manage, rejection_reason,
+                       can_control=False):
     rejection_reason = rejection_reason.strip()
     with transaction.atomic():
         current = type(record).objects.select_for_update().get(pk=record.pk)
@@ -346,8 +410,18 @@ def _transition_status(record, target, actor, can_manage, rejection_reason):
                 and target == "draft"
             )
         )
-        if not (owner_submit or manager_review) or (
-            target == "rejected" and not rejection_reason
+        # Nobody signs off on their own work. Control Tower is the exception
+        # only because it is the sole reviewer of platform-wide content it
+        # authored itself — there is nobody else to approve it.
+        self_approval = (
+            target == "approved"
+            and current.teacher_id == actor.id
+            and not can_control
+        )
+        if (
+            not (owner_submit or manager_review)
+            or self_approval
+            or (target == "rejected" and not rejection_reason)
         ):
             return False
         current.status = target
@@ -605,6 +679,34 @@ def resource_action(request, pk):
 
 @curriculum_control
 @require_POST
+def reindex_content(request):
+    """Embed approved content for semantic retrieval (idempotent).
+
+    Control Tower only. Without a provider key this is an honest no-op that
+    says why semantic retrieval is off, and a broken key never breaks the
+    review queue — keyword retrieval keeps working either way.
+    """
+    indexed = retrieval.reindex()
+    if indexed:
+        messages.success(
+            request,
+            f"Indexed {indexed} approved item{'s' if indexed != 1 else ''} "
+            "for semantic retrieval.",
+        )
+    elif not retrieval.index_status()["provider_enabled"]:
+        messages.warning(
+            request,
+            "OPENAI_API_KEY is not configured, so semantic retrieval stays OFF. "
+            "Keyword retrieval keeps working — add the key and re-run "
+            "Re-index to enable hybrid search.",
+        )
+    else:
+        messages.success(request, "Index is already up to date.")
+    return redirect("module_curriculum:control_centre_tab", tab="review")
+
+
+@curriculum_control
+@require_POST
 def version_action(request, pk):
     """Publish / archive a curriculum version."""
     version = get_object_or_404(CurriculumVersion, pk=pk)
@@ -762,55 +864,163 @@ def weekly_planner(request):
     return render(request, "curriculum/weekly_planner.html", context)
 
 
+def _int_param(value):
+    """Integer query parameter, or ``None`` when absent/unusable."""
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+
+
 @curriculum_gate
 def curriculum_search(request):
-    """Global curriculum search across approved sections and resources."""
+    """Approved-content search, routed through the shared retrieval layer.
+
+    The same approval gating, tenant scoping and ranking that scheme/lesson
+    generation use apply here, so search can never surface unreviewed AI
+    output or another tenant's documents. The mode that actually produced
+    the ranking is reported to the UI instead of being assumed.
+    """
     query = (request.GET.get("q") or "").strip()
+    raw_grade = (request.GET.get("grade") or "").strip()
+    raw_type = (request.GET.get("type") or "").strip()
+    raw_document = (request.GET.get("document") or "").strip()
+
+    grade_id = _int_param(raw_grade)
+    document_id = _int_param(raw_document)
+    # A supplied-but-unusable filter narrows to nothing rather than silently
+    # widening the results; unknown numeric ids behave the same way inside
+    # the query. Unknown content types are ignored (they filter nothing).
+    unusable = bool(
+        (raw_grade and grade_id is None) or (raw_document and document_id is None)
+    )
+    section_type = raw_type if raw_type in _SECTION_TYPES else ""
+
+    is_control = request.curriculum_permissions["control"]
+    school = None if is_control else _school(request)
+    scoped = not is_control
+
+    # Filter dropdowns are scoped exactly like the results they produce.
+    documents_qs = CurriculumDocument.objects.filter(status="ready")
+    if scoped:
+        documents_qs = documents_qs.filter(Q(school=school) | Q(school__isnull=True))
+    filter_documents = documents_qs.select_related("grade").order_by("title")
+    filter_grades = Grade.objects.filter(pk__in=documents_qs.values("grade_id")) \
+        .exclude(pk=None).order_by("name")
+
+    active_filters = bool(raw_grade or raw_type or raw_document)
+    active = bool(query or active_filters)
+
     section_results = []
     resource_results = []
-    if query:
-        section_results = list(
-            CurriculumSection.objects.filter(
-                review_status="approved",
-                document__status="ready",
-            ).filter(
-                Q(title__icontains=query) | Q(content__icontains=query)
-            ).select_related("document", "document__grade", "document__learning_area")[:40]
+    mode = retrieval.index_status()["mode"]
+    if active and not unusable:
+        section_hit = retrieval.search_sections(
+            query, school=school, scoped=scoped, grade=grade_id,
+            section_types=[section_type] if section_type else None,
+            document=document_id,
         )
-        resource_results = list(
-            ResourceChunk.objects.filter(
-                resource__status="ready", resource__is_approved=True,
-            ).filter(
-                Q(title__icontains=query) | Q(content__icontains=query)
-            ).select_related("resource", "resource__grade")[:40]
-        )
+        section_results = list(section_hit)
+        mode = section_hit.mode
+        # Approved resources form a separate library with no curriculum-
+        # document link, so they browse by query/grade only.
+        if query or grade_id is not None:
+            resource_hit = retrieval.search_resources(query, grade=grade_id)
+            resource_results = list(resource_hit)
+            if resource_hit.mode == retrieval.MODE_HYBRID:
+                mode = retrieval.MODE_HYBRID
+
     return render(
-        request, "curriculum/search.html",
-        {"query": query, "section_results": section_results, "resource_results": resource_results},
+        request,
+        "curriculum/search.html",
+        {
+            "query": query,
+            "section_results": section_results,
+            "resource_results": resource_results,
+            "retrieval_mode": mode,
+            "retrieval_mode_label": retrieval.describe_mode(mode),
+            "section_types": CurriculumSection.SECTION_TYPES,
+            "filter_grades": filter_grades,
+            "filter_documents": filter_documents,
+            "filter_grade_id": raw_grade,
+            "filter_type": raw_type,
+            "filter_document_id": raw_document,
+            "active_filters": active_filters,
+        },
     )
+
+
+def _non_negative_int(raw, label):
+    """Optional non-negative whole number → ``(value, error_message)``.
+
+    Empty input yields ``(None, None)`` (leave the stored value alone);
+    anything malformed yields a message and no value so a bad payload can
+    never be written or blow up the save.
+    """
+    raw = (raw or "").strip()
+    if not raw:
+        return None, None
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return None, f"{label} must be a whole number — nothing was saved."
+    if value < 0:
+        return None, f"{label} cannot be negative — nothing was saved."
+    return value, None
 
 
 @curriculum_gate
 @require_POST
 def mark_taught(request, lesson_pk):
-    """Record what happened after the lesson; feeds coverage analytics."""
+    """Record what happened after the lesson; feeds coverage analytics.
+
+    Every field is validated BEFORE anything is written: an invalid date or
+    number is rejected with a message and a redirect (never a 500), and no
+    partial TeachingRecord is left behind for the learner to trip over.
+    """
     lesson = get_object_or_404(_scoped(LessonPlan.objects.all(), request), pk=lesson_pk)
+
+    status = request.POST.get("completion_status")
+    valid_statuses = {choice[0] for choice in TeachingRecord.COMPLETION_STATUSES}
+    if status is not None and status not in valid_statuses:
+        messages.error(request, "Pick a valid completion status — nothing was saved.")
+        return redirect("module_curriculum:lesson_detail", pk=lesson.pk)
+
+    taught_date = lesson.lesson_date
+    raw_date = (request.POST.get("taught_date") or "").strip()
+    if raw_date:
+        parsed = parse_date(raw_date)
+        if parsed is None:
+            messages.error(
+                request, "That taught date is not a valid date — nothing was saved."
+            )
+            return redirect("module_curriculum:lesson_detail", pk=lesson.pk)
+        taught_date = parsed
+
+    duration, error = _non_negative_int(
+        request.POST.get("actual_duration_minutes"), "Duration"
+    )
+    if error:
+        messages.error(request, error)
+        return redirect("module_curriculum:lesson_detail", pk=lesson.pk)
+    learners, error = _non_negative_int(
+        request.POST.get("learners_reached"), "Learners reached"
+    )
+    if error:
+        messages.error(request, error)
+        return redirect("module_curriculum:lesson_detail", pk=lesson.pk)
+
     record, _ = TeachingRecord.objects.get_or_create(
         lesson=lesson,
-        defaults={"teacher": request.user, "taught_date": lesson.lesson_date},
+        defaults={"teacher": request.user, "taught_date": taught_date},
     )
     record.teacher = record.teacher or request.user
-    taught_date = request.POST.get("taught_date")
-    if taught_date:
-        record.taught_date = taught_date
-    status = request.POST.get("completion_status")
-    if status in {choice[0] for choice in TeachingRecord.COMPLETION_STATUSES}:
+    record.taught_date = taught_date
+    if status is not None:
         record.completion_status = status
-    duration = request.POST.get("actual_duration_minutes")
-    if duration:
+    if duration is not None:
         record.actual_duration_minutes = duration
-    learners = request.POST.get("learners_reached")
-    if learners:
+    if learners is not None:
         record.learners_reached = learners
     record.assessment_conducted = request.POST.get("assessment_conducted") == "on"
     record.outcome_achieved = request.POST.get("outcome_achieved") != "off"
@@ -835,6 +1045,13 @@ def regenerate_entry(request, entry_pk):
             _scoped(SchemeOfWork.objects.all(), request).select_related("school"),
             entries__pk=entry_pk,
         ).entries.get(pk=entry_pk)
+    if not _can_write(request, entry.scheme.school_id):
+        messages.error(
+            request,
+            "Platform-wide scheme rows are read-only for schools — Control "
+            "Tower manages that content.",
+        )
+        return redirect("module_curriculum:scheme_detail", pk=entry.scheme_id)
     try:
         regenerate_scheme_entry(entry, user=request.user)
         messages.success(request, f"Entry {entry.sequence} regenerated from approved curriculum.")

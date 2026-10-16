@@ -70,18 +70,39 @@ def school_dashboard_data(school):
         schemes.filter(status__in=["submitted", "approved"])
         .exclude(teacher=None).values_list("teacher_id", flat=True)
     )
-    teachers_behind = []
-    for teacher in User.objects.filter(school=school, role="teacher", is_active=True):
-        past_entries = SchemeEntry.objects.filter(
-            scheme__school=school, scheme__teacher=teacher,
+    # Two aggregate queries total (the previous version ran two queries per
+    # teacher — O(2N) — which does not scale to a large school staff).
+    planned_counts = dict(
+        SchemeEntry.objects.filter(
+            scheme__school=school,
             week__end_date__lt=today,
-        ).count()
-        prepared = SchemeEntry.objects.filter(
-            scheme__school=school, scheme__teacher=teacher,
+        )
+        .exclude(scheme__teacher=None)
+        .values_list("scheme__teacher_id")
+        .annotate(total=Count("id"))
+    )
+    prepared_rows = (
+        SchemeEntry.objects.filter(
+            scheme__school=school,
             week__end_date__lt=today,
             lesson_plans__status__in=["submitted", "approved"],
-            lesson_plans__school=school, lesson_plans__teacher=teacher,
-        ).distinct().count()
+            lesson_plans__school=school,
+        )
+        .exclude(scheme__teacher=None)
+        .values_list("scheme__teacher_id", "lesson_plans__teacher_id")
+        .annotate(total=Count("id", distinct=True))
+    )
+    prepared_counts = {
+        scheme_teacher_id: total
+        for scheme_teacher_id, lesson_teacher_id, total in prepared_rows
+        # A teacher only "prepared" entries whose lessons they themselves
+        # submitted/approved (matches the original per-teacher semantics).
+        if scheme_teacher_id == lesson_teacher_id
+    }
+    teachers_behind = []
+    for teacher in User.objects.filter(school=school, role="teacher", is_active=True):
+        past_entries = planned_counts.get(teacher.pk, 0)
+        prepared = prepared_counts.get(teacher.pk, 0)
         if past_entries > prepared:
             teachers_behind.append({
                 "teacher": teacher,
@@ -149,6 +170,8 @@ def school_dashboard_data(school):
 
 
 def control_tower_dashboard_data():
+    from . import retrieval
+
     schools = School.objects.all()
     total_schools = schools.count()
     latest_curriculum = CurriculumVersion.objects.filter(
@@ -200,6 +223,7 @@ def control_tower_dashboard_data():
         ),
         "total_schools": total_schools,
         "ai_usage": usage,
+        "retrieval": retrieval.index_status(),
         "ready_documents": CurriculumDocument.objects.filter(status="ready").count(),
         "failed_documents": CurriculumDocument.objects.filter(status="failed").count(),
     }

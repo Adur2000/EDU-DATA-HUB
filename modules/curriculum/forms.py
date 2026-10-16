@@ -227,6 +227,30 @@ class CurriculumDocumentForm(forms.ModelForm):
             "title", "file",
         ])
 
+    def clean_file(self):
+        """Refuse anything that is not actually a PDF.
+
+        Extension and content-type are just claims the client makes; a
+        renamed .txt/.html file would otherwise reach the parser and die
+        with a confusing ingestion error instead of a clear validation
+        message on the field the user actually picked.
+        """
+        upload = self.cleaned_data.get("file")
+        if not upload:
+            return upload
+        if not (upload.name or "").lower().endswith(".pdf"):
+            raise forms.ValidationError("Only PDF files can be uploaded.")
+        # Peek at the magic bytes, then rewind so the parser still reads the
+        # whole file exactly as it was uploaded.
+        upload.seek(0)
+        header = upload.read(1024)
+        upload.seek(0)
+        if b"%PDF-" not in header:
+            raise forms.ValidationError(
+                "That file is not a real PDF — check the file and upload it again."
+            )
+        return upload
+
     def clean(self):
         cleaned = super().clean()
         calendar = cleaned.get("calendar")
