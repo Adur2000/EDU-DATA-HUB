@@ -10889,6 +10889,68 @@ def approve_all_class(request, class_id):
     messages.success(request, "All pending results for the class have been approved.")
     return redirect("approval_dashboard")
 
+
+@login_required
+@require_perm("can_manage_approvals")
+def edit_approval(request, pk):
+    """School admin edits one exam-result entry listed on the approval table."""
+    approval = get_object_or_404(
+        ResultApproval, id=pk, result__school=get_school(request.user)
+    )
+    if request.method != "POST":
+        return redirect("approval_dashboard")
+
+    back = f"/results/approvals/?{request.POST.get('filter_qs', '').strip()}"
+
+    marks_raw = str(request.POST.get("marks", "")).strip()
+    try:
+        marks = float(marks_raw)
+    except (TypeError, ValueError):
+        marks = None
+    if marks is None or not (0 <= marks <= 100):
+        messages.error(request, "Marks must be a number between 0 and 100.")
+        return redirect(back)
+
+    exam_date_raw = str(request.POST.get("exam_date", "")).strip()
+    exam_date = None
+    if exam_date_raw:
+        try:
+            exam_date = date.fromisoformat(exam_date_raw)
+        except ValueError:
+            messages.error(request, "Exam date must be a valid date.")
+            return redirect(back)
+
+    approval.result.marks = marks
+    approval.result.exam_date = exam_date
+    approval.result.save()
+    approval.remarks = request.POST.get("remarks", "").strip() or None
+    approval.save()
+
+    messages.success(
+        request,
+        f"Updated {approval.result.student.name} — {approval.result.subject.name}.",
+    )
+    return redirect(back)
+
+
+@login_required
+@require_perm("can_manage_approvals")
+def delete_approval(request, pk):
+    """Delete one exam-result entry (its approval row + the result behind it)."""
+    if request.method != "POST":
+        return redirect("approval_dashboard")
+    approval = get_object_or_404(
+        ResultApproval, id=pk, result__school=get_school(request.user)
+    )
+    back = f"/results/approvals/?{request.POST.get('filter_qs', '').strip()}"
+    label = f"{approval.result.student.name} — {approval.result.subject.name}"
+    # Deleting the Result cascades to this approval row too, so class/subject
+    # summary counts (submitted vs approved+pending+rejected) stay consistent.
+    approval.result.delete()
+    messages.success(request, f"Deleted {label} from the approval list.")
+    return redirect(back)
+
+
 def no_school(request):
     return render(request, "results/no_school.html")
 

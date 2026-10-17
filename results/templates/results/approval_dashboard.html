@@ -129,6 +129,24 @@ tr:hover td { background: #eef4fd; }
 .pagination .current { background: #185a9d; color: #fff; border-color: #185a9d; }
 .pagination a:hover { background: #e9ecef; }
 
+/* ── Row action buttons (Edit / Delete) ── */
+.row-actions {
+    display: flex; gap: 4px; justify-content: center;
+    margin-top: 6px; flex-wrap: wrap;
+}
+.row-actions form { display: inline; }
+
+/* ── Modal fields (reject + edit) ── */
+.modal-box label {
+    display: block; font-size: 9.5pt; font-weight: 700;
+    color: #444; margin-bottom: 4px;
+}
+.modal-box input[type="number"], .modal-box input[type="date"] {
+    width: 100%; padding: 10px; border: 1px solid #ccc;
+    border-radius: 6px; font-size: 10pt; box-sizing: border-box;
+    margin-bottom: 12px;
+}
+
 /* ── Reject modal ── */
 .modal-backdrop {
     display: none; position: fixed; inset: 0;
@@ -343,9 +361,25 @@ tr:hover td { background: #eef4fd; }
                                     <input type="hidden" name="filter_qs" value="{{ filter_qs }}">
                                     <button type="submit" class="btn btn-warning btn-sm">↩ Re-approve</button>
                                 </form>
-                            {% else %}
-                                <span style="color:#aaa; font-size:9pt;">—</span>
                             {% endif %}
+                            <div class="row-actions">
+                                <!-- Edit (opens modal) -->
+                                <button type="button" class="btn btn-primary btn-sm"
+                                    onclick="openEdit(this)"
+                                    data-action="{% url 'edit_approval' a.id %}"
+                                    data-marks="{{ a.result.marks }}"
+                                    data-date="{{ a.result.exam_date|date:'Y-m-d' }}"
+                                    data-remarks="{{ a.remarks|default:'' }}"
+                                    data-label="{{ a.result.student.name }} — {{ a.result.subject.name }}"
+                                    title="Edit this entry">✏️ Edit</button>
+                                <!-- Delete -->
+                                <form method="post" action="{% url 'delete_approval' a.id %}"
+                                    onsubmit="return confirm('Delete {{ a.result.student.name|escapejs }} — {{ a.result.subject.name|escapejs }}?\n\nThis removes the exam result and its approval record. This cannot be undone.');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="filter_qs" value="{{ filter_qs }}">
+                                    <button type="submit" class="btn btn-danger btn-sm" title="Delete this entry">🗑 Delete</button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
 
@@ -574,6 +608,31 @@ tr:hover td { background: #eef4fd; }
 </div>
 
 <!-- ════════════════════════════════════════════════
+     EDIT MODAL
+════════════════════════════════════════════════ -->
+<div class="modal-backdrop" id="editModal">
+    <div class="modal-box">
+        <h4 style="color:#185a9d;">✏️ Edit Exam Entry</h4>
+        <p id="editLabel" style="color:#555; font-size:10pt; font-weight:700; margin:0 0 12px;"></p>
+        <form method="post" id="editForm">
+            {% csrf_token %}
+            <input type="hidden" name="filter_qs" value="{{ filter_qs }}">
+            <label for="editMarks">Marks (0 – 100)</label>
+            <input type="number" name="marks" id="editMarks" min="0" max="100" step="0.01" required>
+            <label for="editDate">Exam date (optional)</label>
+            <input type="date" name="exam_date" id="editDate">
+            <label for="editRemarks">Remarks (optional)</label>
+            <textarea name="remarks" id="editRemarks" placeholder="Add a note about this entry…"></textarea>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary"
+                    onclick="closeEdit()">Cancel</button>
+                <button type="submit" class="btn btn-primary">💾 Save changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
      REJECT MODAL
 ════════════════════════════════════════════════ -->
 <div class="modal-backdrop" id="rejectModal">
@@ -633,6 +692,25 @@ function closeReject() {
 // Close on backdrop click
 document.getElementById('rejectModal').addEventListener('click', function(e) {
     if (e.target === this) closeReject();
+});
+
+// ── Edit modal ──
+function openEdit(btn) {
+    const modal = document.getElementById('editModal');
+    const form  = document.getElementById('editForm');
+    form.action = btn.dataset.action || '';
+    document.getElementById('editMarks').value   = btn.dataset.marks || '';
+    document.getElementById('editDate').value    = btn.dataset.date || '';
+    document.getElementById('editRemarks').value = btn.dataset.remarks || '';
+    document.getElementById('editLabel').textContent = btn.dataset.label || '';
+    modal.classList.add('open');
+}
+function closeEdit() {
+    document.getElementById('editModal').classList.remove('open');
+}
+// Close on backdrop click
+document.getElementById('editModal').addEventListener('click', function(e) {
+    if (e.target === this) closeEdit();
 });
 </script>
 

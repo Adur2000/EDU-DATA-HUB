@@ -2882,14 +2882,25 @@ class BoardroomMeetingsTests(TestCase):
         body = self.client.get(reverse("module_boardroom:meetings")).content.decode()
         self.assertNotIn("Other's Meeting", body)
 
-    def test_sidebar_links_boardroom_for_admin_and_ceo(self):
+    def test_sidebar_boardroom_entry_shows_coming_soon(self):
+        # The sidebar entry no longer navigates — it announces "coming soon"
+        # instead, while the module itself stays reachable directly.
         self.client.force_login(self.ceo)
         body = self.client.get(reverse("ceo_dashboard")).content.decode()
         self.assertIn("Boardroom", body)
-        self.assertIn(reverse("module_boardroom:meetings"), body)
+        self.assertIn("comingSoon('Boardroom &amp; Meetings')", body)
+        self.assertNotIn(
+            f'href="{reverse("module_boardroom:meetings")}"', body)
         self.client.force_login(self.admin)
         body = self.client.get(reverse("dashboard")).content.decode()
         self.assertIn("Boardroom &amp; Meetings", body)
+        self.assertIn("comingSoon('Boardroom &amp; Meetings')", body)
+        self.assertNotIn(
+            f'href="{reverse("module_boardroom:meetings")}"', body)
+        # …and the boardroom module itself still renders when opened directly
+        self.assertEqual(
+            self.client.get(reverse("module_boardroom:meetings")).status_code,
+            200)
 
 
 class ElectionTests(TestCase):
@@ -3841,3 +3852,137 @@ class TuitionPhase1PagesTests(TestCase):
         self.assertEqual(resp.status_code, 404)
         resp = self.client.get(reverse("tuition_student_portal"))
         self.assertEqual(resp.status_code, 404)
+
+
+class ApprovalRowActionTests(TestCase):
+    """Exam Approval table: every entry gets working Edit and Delete actions,
+    and the Boardroom & Meetings sidebar entries show 'Coming soon' instead
+    of navigating (Control Tower + school admin dashboard)."""
+
+    def setUp(self):
+        from .models import ResultApproval
+        self.ResultApproval = ResultApproval
+
+        self.school = School.objects.create(name="Row Actions Academy")
+        self.other_school = School.objects.create(name="Neighbour Academy")
+        self.admin = User.objects.create_user(
+            username="row_actions_admin", email="ra@a.test",
+            password="x", role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        self.client.force_login(self.admin)
+        self.ceo = User.objects.create_superuser(
+            username="row_actions_ceo", email="re@a.test", password="x")
+
+        self.stream = Stream.objects.create(school=self.school, name="Blue")
+        self.cls = SchoolClass.objects.create(
+            name="8A", school=self.school, stream=self.stream)
+        self.exam = Exam.objects.create(
+            school=self.school, name="Opener", year=2026)
+        self.subj = Subject.objects.create(school=self.school, name="MAT")
+        self.student = Student.objects.create(
+            school=self.school, student_id="S-41", name="Amina Otieno",
+            student_class=self.cls)
+        self.result = Result.objects.create(
+            student=self.student, subject=self.subj, exam=self.exam,
+            marks=68.0, school=self.school)
+        self.approval = self.ResultApproval.objects.create(
+            result=self.result, submitted_by=self.admin,
+            status="approved", approved_by=self.admin)
+
+    def _other_school_approval(self):
+        o_stream = Stream.objects.create(school=self.other_school, name="Green")
+        o_cls = SchoolClass.objects.create(
+            name="7B", school=self.other_school, stream=o_stream)
+        o_exam = Exam.objects.create(
+            school=self.other_school, name="Opener", year=2026)
+        o_subj = Subject.objects.create(school=self.other_school, name="MAT")
+        o_student = Student.objects.create(
+            school=self.other_school, student_id="N-1",
+            name="Other Learner", student_class=o_cls)
+        o_result = Result.objects.create(
+            student=o_student, subject=o_subj, exam=o_exam,
+            marks=55.0, school=self.other_school)
+        return self.ResultApproval.objects.create(
+            result=o_result, submitted_by=self.admin, status="pending")
+
+    def test_row_renders_edit_and_delete_buttons(self):
+        resp = self.client.get(reverse("approval_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn(reverse("edit_approval", args=[self.approval.pk]), body)
+        self.assertIn(reverse("delete_approval", args=[self.approval.pk]), body)
+        self.assertIn("✏️ Edit", body)
+        self.assertIn("🗑 Delete", body)
+
+    def test_edit_updates_marks_date_and_remarks(self):
+        resp = self.client.post(
+            reverse("edit_approval", args=[self.approval.pk]),
+            {"marks": "81.5", "exam_date": "2026-03-04",
+             "remarks": "Recount applied", "filter_qs": ""})
+        self.assertEqual(resp.status_code, 302)
+        self.result.refresh_from_db()
+        self.approval.refresh_from_db()
+        self.assertEqual(self.result.marks, 81.5)
+        self.assertEqual(self.result.exam_date, date(2026, 3, 4))
+        self.assertEqual(self.approval.remarks, "Recount applied")
+
+    def test_edit_clears_remarks_and_rejects_bad_marks(self):
+        resp = self.client.post(
+            reverse("edit_approval", args=[self.approval.pk]),
+            {"marks": "90", "exam_date": "",
+             "remarks": "", "filter_qs": ""})
+        self.assertEqual(resp.status_code, 302)
+        self.result.refresh_from_db()
+        self.approval.refresh_from_db()
+        self.assertIsNone(self.result.exam_date)
+        self.assertIsNone(self.approval.remarks)
+
+        for bad in ("", "abc", "150", "-5"):
+            self.client.post(
+                reverse("edit_approval", args=[self.approval.pk]),
+                {"marks": bad, "exam_date": "", "remarks": "x",
+                 "filter_qs": ""})
+            self.result.refresh_from_db()
+            self.assertEqual(self.result.marks, 90.0,
+                             f"invalid marks {bad!r} must not be saved")
+
+    def test_delete_removes_row_and_its_result(self):
+        resp = self.client.post(
+            reverse("delete_approval", args=[self.approval.pk]),
+            {"filter_qs": ""})
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(
+            self.ResultApproval.objects.filter(pk=self.approval.pk).exists())
+        self.assertFalse(Result.objects.filter(pk=self.result.pk).exists())
+
+    def test_edit_and_delete_are_scoped_to_own_school(self):
+        other = self._other_school_approval()
+        for name in ("edit_approval", "delete_approval"):
+            resp = self.client.post(
+                reverse(name, args=[other.pk]),
+                {"marks": "99", "exam_date": "", "remarks": "",
+                 "filter_qs": ""})
+            self.assertEqual(resp.status_code, 404, name)
+        self.assertTrue(
+            self.ResultApproval.objects.filter(pk=other.pk).exists())
+        self.assertEqual(other.result.marks, 55.0)
+
+    def test_school_admin_sidebar_boardroom_is_coming_soon(self):
+        resp = self.client.get(reverse("school_admin_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("comingSoon('Boardroom &amp; Meetings')", body)
+        self.assertIn("cs-mini", body)
+        self.assertNotIn(
+            f'href="{reverse("module_boardroom:meetings")}"', body)
+
+    def test_control_tower_sidebars_boardroom_is_coming_soon(self):
+        self.client.force_login(self.ceo)
+        for name in ("ceo_dashboard", "activity_log", "add_user"):
+            resp = self.client.get(reverse(name))
+            self.assertEqual(resp.status_code, 200, f"{name} -> {resp.status_code}")
+            body = resp.content.decode()
+            self.assertIn("comingSoon('Boardroom &amp; Meetings')", body, name)
+            self.assertNotIn(
+                f'href="{reverse("module_boardroom:meetings")}"', body, name)

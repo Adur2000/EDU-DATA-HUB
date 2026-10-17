@@ -149,7 +149,7 @@
     </li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'discipline' %}" class="locked-link">⚖️ Discipline &amp; Behavior <span class="lock-ic">🔒</span></a></li>{% endif %}
     {% if sidebar_perms.health %}<li><a href="{% url 'module_health:dashboard' %}">🏥 Health &amp; Medical</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'health' %}" class="locked-link">🏥 Health &amp; Medical <span class="lock-ic">🔒</span></a></li>{% endif %}
     {% if sidebar_perms.communication %}<li><a href="{% url 'module_communication:dashboard' %}">💬 Communication &amp; Alerts</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'communication' %}" class="locked-link">💬 Communication &amp; Alerts <span class="lock-ic">🔒</span></a></li>{% endif %}
-    <li><a href="{% url 'module_boardroom:meetings' %}">🎥 Boardroom &amp; Meetings</a></li>
+    <li><a href="#" onclick="event.preventDefault(); comingSoon('Boardroom &amp; Meetings');">🎥 Boardroom &amp; Meetings <span class="cs-mini">soon</span></a></li>
     {% if sidebar_perms.erp %}<li><a href="{% url 'module_erp:dashboard' %}">🏭 ERP &amp; Operations</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'erp' %}" class="locked-link">🏭 ERP &amp; Operations <span class="lock-ic">🔒</span></a></li>{% endif %}
     {% if sidebar_perms.sports %}<li><a href="{% url 'module_sports:dashboard' %}">⚽ Sports &amp; Clubs</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'sports' %}" class="locked-link">⚽ Sports &amp; Clubs <span class="lock-ic">🔒</span></a></li>{% endif %}
 
@@ -176,6 +176,8 @@
     </script>
 
 </ul>
+
+    {% include "partials/coming_soon_toast.html" %}
 
     <!-- THEME BUTTON -->
     <button onclick="toggleTheme()">🌙 Mode</button>
