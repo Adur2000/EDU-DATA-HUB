@@ -1,0 +1,79 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block title %}Website &amp; Marketing{% endblock %} — Control Tower · EduData Hub</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+</head>
+<body class="ct-body">
+{% include "partials/ct_bars.html" %}
+
+<!-- ================= SIDEBAR ================= -->
+<aside class="ct-sidebar">
+    <div class="ct-brand">
+        <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+        <div>
+            <h2>EduData Hub</h2>
+            <small>Control Tower</small>
+        </div>
+    </div>
+    <div class="ct-nav-label">Command Center</div>
+    <nav class="ct-nav">
+        <a href="{% url 'ceo_dashboard' %}"><span class="ic">🌍</span><span>Control Tower</span></a>
+        <a href="{% url 'ceo_school_control' %}"><span class="ic">🛡️</span><span>School Governance</span></a>
+        <a href="{% url 'schools' %}"><span class="ic">🏫</span><span>Schools</span></a>
+        <a href="{% url 'finance' %}"><span class="ic">💰</span><span>Finance</span></a>
+        <a href="{% url 'reports' %}"><span class="ic">📈</span><span>Reports &amp; Analytics</span></a>
+        <a href="{% url 'module_communication:ceo_dashboard' %}"><span class="ic">💬</span><span>Communication</span></a>
+        <a href="{% url 'module_curriculum:control_centre' %}"><span class="ic">🧬</span><span>Curriculum Centre</span></a>
+        <a href="{% url 'website:ct_home' %}" {% if nav_section %}class="active"{% endif %}><span class="ic">🌐</span><span>Website Management</span></a>
+        <a href="#" onclick="event.preventDefault(); comingSoon('Boardroom &amp; Meetings');"><span class="ic">🎥</span><span>Boardroom &amp; Meetings</span><span class="cs-mini">soon</span></a>
+        <a href="{% url 'activity_log' %}"><span class="ic">📜</span><span>Activity Log</span></a>
+        <a href="{% url 'module_documentation:manager_home' %}"><span class="ic">📚</span><span>Docs</span></a>
+        <a href="{% url 'settings' %}"><span class="ic">⚙️</span><span>System Settings</span></a>
+    </nav>
+    <div class="ct-side-foot">
+        <div class="ct-who">
+            <span class="ct-avatar">{{ user.username|first|upper }}</span>
+            <div>
+                <b>{{ user.get_full_name|default:user.username }}</b>
+                <small>{% if user.role %}{{ user.role|title }}{% else %}Signed in{% endif %}</small>
+            </div>
+        </div>
+        <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="ct-logout"><span class="ic">🚪</span><span>Logout</span></button>
+        </form>
+    </div>
+    {% include "partials/coming_soon_toast.html" %}
+</aside>
+
+<!-- ================= MAIN ================= -->
+<main class="ct-main">
+    {% if messages %}
+    <div style="margin-bottom:14px;" aria-live="polite">
+        {% for message in messages %}
+        <div class="ct-kpi" style="padding:10px 16px;margin-bottom:8px;border-left:4px solid {% if message.tags == 'error' %}#ef4444{% elif message.tags == 'success' %}#22c55e{% else %}#6366f1{% endif %};">
+            {{ message }}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% if nav_section %}
+    <!-- ============ WEBSITE MANAGEMENT SUB-NAV ============ -->
+    <nav class="ct-subnav" aria-label="Website Management sections">
+        <a href="{% url 'website:ct_home' %}" {% if nav_section == 'overview' %}class="active"{% endif %}><span>🏠</span> Overview</a>
+        <a href="{% url 'website:ct_demo_list' %}" {% if nav_section == 'demos' %}class="active"{% endif %}><span>🎯</span> Demo Requests</a>
+        <a href="{% url 'website:ct_reports' %}" {% if nav_section == 'reports' %}class="active"{% endif %}><span>📊</span> Reports &amp; Funnels</a>
+        <a href="{% url 'website:ct_section_list' %}" {% if nav_section == 'sections' %}class="active"{% endif %}><span>📝</span> Content</a>
+        <a href="{% url 'website:ct_faq' %}" {% if nav_section == 'faqs' %}class="active"{% endif %}><span>❓</span> FAQs</a>
+        <a href="{% url 'website:ct_testimonials' %}" {% if nav_section == 'testimonials' %}class="active"{% endif %}><span>⭐</span> Testimonials</a>
+        <a href="{% url 'website:ct_media' %}" {% if nav_section == 'media' %}class="active"{% endif %}><span>🖼</span> Media</a>
+    </nav>
+    {% endif %}
+    {% block ct_content %}{% endblock %}
+</main>
+</body>
+</html>

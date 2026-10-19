@@ -1,0 +1,87 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}{{ seo_title|default:"EduData Hub — School management, results & curriculum intelligence" }}{% endblock %}</title>
+<meta name="description" content="{% block meta_desc %}{{ seo_description|default:'EduData Hub brings academic results, curriculum intelligence, fees & accounting, attendance, staff and analytics together for schools.' }}{% endblock %}">
+<meta name="robots" content="index, follow">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EduData Hub">
+<meta property="og:title" content="{% block og_title %}{{ seo_title|default:"EduData Hub" }}{% endblock %}">
+<meta property="og:description" content="{% block og_desc %}{{ seo_description|default:'School management, results & curriculum intelligence in one platform.' }}{% endblock %}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="{% static 'website/site.css' %}">
+{% block extra_head %}{% endblock %}
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="{% url 'website:home' %}">
+      <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub logo">
+      <span>EduData Hub</span>
+    </a>
+    <nav class="nav-links" aria-label="Main navigation">
+      <a href="{% url 'website:home' %}#features">Features</a>
+      <a href="{% url 'website:tour' %}">Product tour</a>
+      <a href="{% url 'website:home' %}#faq">FAQ</a>
+      <a href="{% url 'website:home' %}#contact">Contact</a>
+      <a class="btn btn-outline btn-sm" href="{% url 'login' %}">Proceed to Your Account</a>
+      <a class="btn btn-primary btn-sm" href="{% url 'website:book_demo' %}">Book a Demo</a>
+    </nav>
+  </div>
+</header>
+
+{% if announcement %}
+<div class="announce" role="status">{{ announcement }}</div>
+{% endif %}
+
+{% if messages %}
+<div class="wrap" role="status" aria-live="polite">
+  {% for message in messages %}
+  <div class="flash flash-{{ message.tags|default:'info' }}">{{ message }}</div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<main id="main">
+{% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer" id="contact">
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <h4>EduData Hub</h4>
+        <p style="margin:0 0 10px;">School management, academic results and
+        curriculum intelligence for modern schools.</p>
+        {% if contact.phone_number %}<p style="margin:0 0 6px;">📞 <a style="display:inline;" href="tel:{{ contact.phone_number }}">{{ contact.phone_number }}</a></p>{% endif %}
+        {% if contact.company_email %}<p style="margin:0 0 6px;">✉️ <a style="display:inline;" href="mailto:{{ contact.company_email }}">{{ contact.company_email }}</a></p>{% endif %}
+        {% if contact.whatsapp_link %}<p style="margin:0 0 6px;">💬 <a style="display:inline;" href="{{ contact.whatsapp_link }}" rel="noopener">WhatsApp us</a></p>{% endif %}
+        {% if contact.support_hours %}<p style="margin:0;">🕘 {{ contact.support_hours }}</p>{% endif %}
+      </div>
+      <div>
+        <h4>Product</h4>
+        <a href="{% url 'website:home' %}#features">Features</a>
+        <a href="{% url 'website:tour' %}">Product tour</a>
+        <a href="{% url 'website:book_demo' %}">Book a demo</a>
+        <a href="{% url 'login' %}">Proceed to your account</a>
+      </div>
+      <div>
+        <h4>Company</h4>
+        <a href="{% url 'website:submit_testimonial' %}">Share your story</a>
+        <a href="{% url 'website:privacy' %}">Privacy policy</a>
+        <a href="{% url 'website:terms' %}">Terms of service</a>
+      </div>
+    </div>
+    <div class="legal">
+      <span>© {% now "Y" %} EduData Hub. All rights reserved.</span>
+      <span>Built for schools, tuition centres and education teams.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

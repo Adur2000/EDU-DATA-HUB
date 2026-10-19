@@ -175,7 +175,15 @@ class CustomUserAdmin(BaseUserAdmin):
 # -----------------------
 # REGISTER OTHER MODELS
 # -----------------------
-admin.site.register(School)
+@admin.register(School)
+class SchoolAdmin(admin.ModelAdmin):
+    # search_fields is required so other ModelAdmins can use
+    # autocomplete_fields on their school FK (admin.E040).
+    list_display = ("name", "code", "tenant_mode")
+    search_fields = ("name", "code")
+    ordering = ("name",)
+
+
 admin.site.register(Subject)
 admin.site.register(Student, StudentAdmin)
 admin.site.register(Exam)

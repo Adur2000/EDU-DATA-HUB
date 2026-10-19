@@ -1,0 +1,127 @@
+{% extends "website/ct/ct_base.html" %}
+
+{% block title %}{% if section %}Edit {{ section.key }}{% else %}New section{% endif %}{% endblock %}
+
+{% block ct_content %}
+<div class="ct-topbar">
+    <div>
+        <p style="margin:0;"><a href="{% url 'website:ct_section_list' %}" style="color:var(--ct-muted);">← Content sections</a></p>
+        <h1>{% if section %}✏️ Edit “{{ section.key }}”{% else %}➕ New content section{% endif %}</h1>
+        <p class="sub">Plain text only — HTML is stripped automatically. Line breaks are preserved on the public site.</p>
+    </div>
+    {% if section %}
+    <div class="ct-tools">
+        <span class="ct-pill" style="background:{% if section.status == 'published' %}#22c55e33{% elif section.status == 'draft' %}#f5b94233{% else %}#8ea0bd33{% endif %};padding:4px 10px;border-radius:999px;font-size:.75rem;">
+            {{ section.get_status_display }}
+        </span>
+        {% if section.status == 'published' %}
+        <a class="ct-btn ghost" href="{% url 'website:home' %}#{{ section.key }}" target="_blank" rel="noopener">👁 View on site</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<div style="display:grid;grid-template-columns:1.5fr 1fr;gap:16px;align-items:start;">
+
+    <!-- ============ EDITOR ============ -->
+    <div class="ct-panel">
+        <form method="post">
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+            <div style="color:#fca5a5;font-size:.85rem;margin-bottom:10px;">
+                {% for e in form.non_field_errors %}{{ e }}{% endfor %}
+            </div>
+            {% endif %}
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <div>
+                    <label style="font-size:.75rem;color:var(--ct-muted);display:block;margin-bottom:4px;">Key *</label>
+                    {{ form.key }}
+                    <small style="color:var(--ct-muted);">Stable id used by templates, e.g. <code>home-hero</code>. Don't change existing keys.</small>
+                    {% for e in form.key.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+                </div>
+                <div>
+                    <label style="font-size:.75rem;color:var(--ct-muted);display:block;margin-bottom:4px;">Title / headline</label>
+                    {{ form.title }}
+                    {% for e in form.title.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+                </div>
+            </div>
+
+            <div style="margin-top:12px;">
+                <label style="font-size:.75rem;color:var(--ct-muted);display:block;margin-bottom:4px;">Body copy</label>
+                {{ form.body }}
+                {% for e in form.body.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 110px;gap:12px;margin-top:12px;">
+                <div>
+                    <label style="font-size:.75rem;color:var(--ct-muted);display:block;margin-bottom:4px;">Image (public media only)</label>
+                    {{ form.image }}
+                    {% for e in form.image.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+                </div>
+                <div>
+                    <label style="font-size:.75rem;color:var(--ct-muted);display:block;margin-bottom:4px;">Sort order</label>
+                    {{ form.sort_order }}
+                    {% for e in form.sort_order.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+                </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;">
+                <div>
+                    <label style="font-size:.75rem;color:var(--ct-muted);display:block;margin-bottom:4px;">SEO page title (max 70)</label>
+                    {{ form.seo_title }}
+                    {% for e in form.seo_title.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+                </div>
+                <div>
+                    <label style="font-size:.75rem;color:var(--ct-muted);display:block;margin-bottom:4px;">Meta description (max 160)</label>
+                    {{ form.seo_description }}
+                    {% for e in form.seo_description.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+                </div>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px;">
+                <label style="font-size:.75rem;color:var(--ct-muted);">Status</label>
+                {{ form.status }}
+                <span style="flex:1;"></span>
+                <button class="ct-btn ghost" type="submit" name="action" value="save">💾 Save draft</button>
+                <button class="ct-btn emerald" type="submit" name="action" value="publish">🚀 Publish</button>
+                {% if section and section.status == 'published' %}
+                <button class="ct-btn gold" type="submit" name="action" value="archive">📦 Archive</button>
+                {% endif %}
+            </div>
+            {% for e in form.status.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+        </form>
+    </div>
+
+    <!-- ============ REVISION HISTORY ============ -->
+    <div class="ct-panel">
+        <h3 style="margin-top:0;">🕘 Revision history</h3>
+        <p style="color:var(--ct-muted);font-size:.8rem;">Every save is snapshotted. Restore brings back
+        an earlier title, body and SEO copy.</p>
+
+        {% for rev in revisions %}
+        <div style="border-left:3px solid var(--ct-border-2);padding:8px 14px;margin-bottom:10px;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <b style="font-size:.85rem;">{{ rev.get_action_display }}</b>
+                <small style="color:var(--ct-muted);">{{ rev.created_at|date:"d M Y H:i" }} · {% if rev.actor %}{{ rev.actor.get_full_name|default:rev.actor.username }}{% else %}system{% endif %}</small>
+            </div>
+            {% if rev.snapshot.title or rev.snapshot.body %}
+            <div style="font-size:.82rem;margin-top:4px;color:var(--ct-muted);">
+                {% if rev.snapshot.title %}<b style="color:var(--ct-text);">{{ rev.snapshot.title }}</b><br>{% endif %}
+                {{ rev.snapshot.body|truncatechars:140|linebreaksbr }}
+            </div>
+            {% endif %}
+            {% if section %}
+            <form method="post" action="{% url 'website:ct_section_restore' section.pk rev.pk %}"
+                  style="margin-top:6px;" onsubmit="return confirm('Restore this earlier version? The current copy stays in history.');">
+                {% csrf_token %}
+                <button class="ct-btn ghost" type="submit" style="font-size:.72rem;padding:3px 8px;">↩ Restore this version</button>
+            </form>
+            {% endif %}
+        </div>
+        {% empty %}
+        <p style="color:var(--ct-muted);font-size:.85rem;">No revisions yet — history starts after your first save.</p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

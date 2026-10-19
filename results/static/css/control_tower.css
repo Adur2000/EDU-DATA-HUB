@@ -332,6 +332,43 @@
 .ct-tabpane { display: none; }
 .ct-tabpane.active { display: block; }
 
+/* ---------- Website Management sub-navigation ---------- */
+.ct-subnav {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 0 0 14px;
+    padding: 5px;
+    background: var(--ct-panel);
+    border: 1px solid var(--ct-border);
+    border-radius: 10px;
+}
+.ct-subnav a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    color: var(--ct-muted);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color 0.12s, background 0.12s, border-color 0.12s;
+}
+.ct-subnav a:hover {
+    color: var(--ct-text);
+    background: rgba(99, 102, 241, 0.1);
+}
+.ct-subnav a.active {
+    color: #fff;
+    border-color: var(--ct-indigo);
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.92), rgba(37, 99, 235, 0.92));
+}
+@media (max-width: 768px) {
+    .ct-subnav a { padding: 5px 9px; font-size: 11px; }
+}
+
 /* ---------- Tables ---------- */
 .ct-table-wrap { overflow-x: auto; }
 .ct-table {

@@ -4,13 +4,14 @@ from django.contrib.auth import views as auth_views
 from django.conf import settings
 from django.conf.urls.static import static
 from django.http import HttpResponse
-from django.views.generic import RedirectView
 from django.views.static import serve as static_serve
-from results import views as results_views
+from results import views as results_views  # noqa: F401  (login_view etc.)
 
 urlpatterns = [
-    # Root redirect
-    path("", RedirectView.as_view(url="/login/"), name="root"),
+    # Public marketing website (homepage, tour, demo booking, legal pages,
+    # sitemap/robots + Control Tower management under /control-tower/).
+    # Authenticated app routes stay untouched below.
+    path("", include("website.urls")),
 
     # Platform health check (Railway / Cloudflare monitors)
     path("healthz", lambda request: HttpResponse("ok"), name="healthz"),

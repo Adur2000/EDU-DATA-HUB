@@ -1,0 +1,103 @@
+{% extends "website/ct/ct_base.html" %}
+
+{% block title %}Media library{% endblock %}
+
+{% block ct_content %}
+<div class="ct-topbar">
+    <div>
+        <p style="margin:0;"><a href="{% url 'website:ct_marketing' %}" style="color:var(--ct-muted);">← Website &amp; Marketing</a></p>
+        <h1>🖼 Media library</h1>
+        <p class="sub">Product screenshots, banners and logos — JPG, PNG, WEBP or GIF, max 4 MB, every upload verified as a real image</p>
+    </div>
+</div>
+
+<div style="display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start;">
+
+    <!-- ============ UPLOAD ============ -->
+    <div class="ct-panel">
+        <h3 style="margin-top:0;">⬆ Upload image</h3>
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+            <div style="color:#fca5a5;font-size:.85rem;margin-bottom:10px;">
+                {% for e in form.non_field_errors %}{{ e }}{% endfor %}
+            </div>
+            {% endif %}
+
+            <div style="margin-bottom:10px;">
+                <label style="font-size:.75rem;color:var(--ct-muted);display:block;margin-bottom:4px;">Title *</label>
+                {{ form.title }}
+                {% for e in form.title.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+            </div>
+
+            <div style="margin-bottom:10px;">
+                <label style="font-size:.75rem;color:var(--ct-muted);display:block;margin-bottom:4px;">Type</label>
+                {{ form.kind }}
+                {% for e in form.kind.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+            </div>
+
+            <div style="margin-bottom:10px;">
+                <label style="font-size:.75rem;color:var(--ct-muted);display:block;margin-bottom:4px;">File *</label>
+                {{ form.file }}
+                {% for e in form.file.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+            </div>
+
+            <div style="margin-bottom:10px;">
+                <label style="font-size:.75rem;color:var(--ct-muted);display:block;margin-bottom:4px;">Alt text * (accessibility &amp; SEO)</label>
+                {{ form.alt_text }}
+                {% for e in form.alt_text.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+            </div>
+
+            <div style="margin-bottom:10px;">
+                <label style="font-size:.75rem;color:var(--ct-muted);display:block;margin-bottom:4px;">Caption</label>
+                {{ form.caption }}
+                {% for e in form.caption.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+            </div>
+
+            <label style="font-size:.85rem;display:flex;gap:6px;align-items:center;cursor:pointer;margin-bottom:12px;">
+                {{ form.is_public }} Show on the public marketing site
+            </label>
+            {% for e in form.is_public.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+
+            <button class="ct-btn emerald" type="submit" style="width:100%;justify-content:center;">⬆ Upload</button>
+        </form>
+    </div>
+
+    <!-- ============ GRID ============ -->
+    <div class="ct-panel">
+        <h3 style="margin-top:0;">Uploaded assets ({{ assets|length }})</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;">
+            {% for a in assets %}
+            <div style="border:1px solid var(--ct-border);border-radius:10px;overflow:hidden;background:var(--ct-panel-2);">
+                <div style="height:120px;display:flex;align-items:center;justify-content:center;background:#0b1220;">
+                    {% if a.file %}
+                    <img src="{{ a.file.url }}" alt="{{ a.alt_text }}" loading="lazy"
+                         style="max-width:100%;max-height:120px;object-fit:contain;">
+                    {% else %}
+                    <span style="color:var(--ct-muted);font-size:.8rem;">no file</span>
+                    {% endif %}
+                </div>
+                <div style="padding:8px 10px;">
+                    <b style="font-size:.82rem;display:block;">{{ a.title|truncatechars:36 }}</b>
+                    <small style="color:var(--ct-muted);font-size:.72rem;">
+                        {{ a.get_kind_display }}{% if a.width %} · {{ a.width }}×{{ a.height }}{% endif %}<br>
+                        {{ a.created_at|date:"d M Y" }}
+                        {% if a.is_public %} · <span style="color:#22c55e;">public</span>
+                        {% else %} · <span style="color:var(--ct-muted);">internal</span>{% endif %}
+                    </small>
+                    <form method="post" action="{% url 'website:ct_media_delete' a.pk %}" style="margin-top:6px;"
+                          onsubmit="return confirm('Delete {{ a.title|escapejs }}? It may be in use on the site.');">
+                        {% csrf_token %}
+                        <button class="ct-btn red" type="submit" style="font-size:.7rem;padding:3px 8px;">🗑 Delete</button>
+                    </form>
+                </div>
+            </div>
+            {% empty %}
+            <p style="color:var(--ct-muted);grid-column:1/-1;text-align:center;padding:26px;">
+                No images uploaded yet. Use the form to add your first screenshot or banner.
+            </p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

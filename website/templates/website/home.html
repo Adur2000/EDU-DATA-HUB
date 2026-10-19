@@ -1,0 +1,161 @@
+{% extends "website/base_public.html" %}
+{% load static %}
+
+{% block extra_head %}
+<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'images/EduData Hub logo design.png' %}">
+{% endblock %}
+
+{% block content %}
+<!-- ============ HERO ============ -->
+<section class="hero">
+  <div class="wrap">
+    <h1>{{ sections.home_hero.title|default:"Run your whole school from one clear dashboard." }}</h1>
+    <p class="lede">{{ sections.home_hero.body|default:"EduData Hub brings academic results, report cards, curriculum intelligence, fees &amp; accounting, attendance, staff, transport and analytics together — so your team spends less time on paperwork and more time on students." }}</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="{% url 'website:book_demo' %}">📅 Book a Demo</a>
+      <a class="btn btn-outline" href="{% url 'login' %}">🔐 Proceed to Your Account</a>
+    </div>
+    <div class="hero-badges">
+      <span>📊 Results &amp; report cards</span>
+      <span>🧬 Curriculum Intelligence</span>
+      <span>💰 Fees &amp; M-Pesa accounting</span>
+      <span>📍 Live transport tracking</span>
+      <span>🏥 Health passports</span>
+      <span>📈 School-wide analytics</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FEATURES ============ -->
+<section class="section" id="features">
+  <div class="wrap">
+    <h2>{{ sections.features_title.title|default:"Everything your school runs on, in one place" }}</h2>
+    <p class="sub">{{ sections.features_title.body|default:"Purpose-built modules that work together — no duplicate data entry, no spreadsheets to reconcile." }}</p>
+    <div class="feature-grid">
+      <div class="feature">
+        <div class="f-icon">🧬</div>
+        <h3>Curriculum Intelligence</h3>
+        <p>Turn any curriculum document into schemes of work and lesson plans with AI assistance, human review gates, coverage analytics and a searchable archive of approved content.</p>
+      </div>
+      <div class="feature">
+        <div class="f-icon">📝</div>
+        <h3>Academic results &amp; report cards</h3>
+        <p>Capture marks with configurable grading systems, run approval workflows, publish report cards and export polished PDFs and Word documents for every class.</p>
+      </div>
+      <div class="feature">
+        <div class="f-icon">💰</div>
+        <h3>Fees &amp; accounting</h3>
+        <p>Invoices, balances, fee structures, M-Pesa payments with SMS receipts, daily collections, payroll and finance reports — with an auditor-friendly trail.</p>
+      </div>
+      <div class="feature">
+        <div class="f-icon">📍</div>
+        <h3>Transport live tracking</h3>
+        <p>Real-time GPS on every school vehicle, trip history, geofence alerts and live maps so administrators and parents always know where the bus is.</p>
+      </div>
+      <div class="feature">
+        <div class="f-icon">📋</div>
+        <h3>Attendance &amp; staff management</h3>
+        <p>Daily attendance registers, defaulter lists, termly attendance reports, plus full teacher and staff records, departments and payroll.</p>
+      </div>
+      <div class="feature">
+        <div class="f-icon">🏥</div>
+        <h3>Student health records</h3>
+        <p>Health passports with allergies, chronic conditions, immunisations, growth metrics and clinic visits — visible to authorised staff only.</p>
+      </div>
+      <div class="feature">
+        <div class="f-icon">🧭</div>
+        <h3>Discipline &amp; behaviour tracking</h3>
+        <p>Record behaviour incidents, run escalating intervention plans and keep a full audit trail so every case is handled consistently and transparently.</p>
+      </div>
+      <div class="feature">
+        <div class="f-icon">💬</div>
+        <h3>Communication that reaches parents</h3>
+        <p>Send results, fee receipts and announcements by SMS, email and in-app inbox — with delivery logs and school-branded templates.</p>
+      </div>
+      <div class="feature">
+        <div class="f-icon">📈</div>
+        <h3>Analytics &amp; reporting</h3>
+        <p>School-wide dashboards, subject and class performance trends, pass-rate analytics and a CEO Control Tower view for multi-school operators.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PRODUCT SCREENSHOTS ============ -->
+{% if screenshots %}
+<section class="section alt" id="screenshots">
+  <div class="wrap">
+    <h2>See the product in action</h2>
+    <p class="sub">Real screens from EduData Hub. <a href="{% url 'website:tour' %}">Take the full product tour →</a></p>
+    <div class="shots">
+      {% for shot in screenshots %}
+      <figure class="shot" style="margin:0;">
+        <img src="{{ shot.file.url }}" alt="{{ shot.alt_text }}" loading="lazy" width="{{ shot.width|default:800 }}" height="{{ shot.height|default:500 }}">
+        {% if shot.caption %}<figcaption class="cap">{{ shot.caption }}</figcaption>{% endif %}
+      </figure>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- ============ CURRICULUM SHOWCASE ============ -->
+<section class="section">
+  <div class="wrap">
+    <h2>Curriculum Intelligence, built for real curriculum documents</h2>
+    <p class="sub">{{ sections.curriculum_showcase.body|default:"Upload a curriculum document and EduData Hub extracts its structure — strands, substrands, sections and learning objectives. Teachers get assisted schemes of work and lesson plans that are reviewed before publication, while leaders see curriculum coverage analytics across every grade. A semantic search returns only approved, published content — never raw AI output." }}</p>
+    <div class="feature-grid">
+      <div class="feature"><h3>📄 Document intelligence</h3><p>Structured extraction from curriculum PDFs with per-section human review and a version history of every change.</p></div>
+      <div class="feature"><h3>🗓 Calendars &amp; planners</h3><p>Term calendars drive weekly planners, lesson delivery tracking and teach-date validation for every class.</p></div>
+      <div class="feature"><h3>🔍 Grounded search</h3><p>Search approved curriculum sections and licensed resource books together, with filters by grade and content type.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TESTIMONIALS ============ -->
+{% if testimonials %}
+<section class="section alt" id="stories">
+  <div class="wrap">
+    <h2>What school leaders say</h2>
+    <p class="sub">Verified feedback from schools using EduData Hub.</p>
+    <div class="testi-grid">
+      {% for t in testimonials %}
+      <div class="testi">
+        <blockquote>“{{ t.quote }}”</blockquote>
+        <div class="who">{{ t.author_name }}</div>
+        <div class="where">{{ t.author_role }}{% if t.school_name %} · {{ t.school_name }}{% endif %}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- ============ FAQ ============ -->
+<section class="section faq" id="faq">
+  <div class="wrap">
+    <h2>Frequently asked questions</h2>
+    <p class="sub">Quick answers about EduData Hub.</p>
+    {% for f in faqs %}
+    <details {% if forloop.first %}open{% endif %}>
+      <summary>{{ f.question }}</summary>
+      <p>{{ f.answer|linebreaksbr }}</p>
+    </details>
+    {% empty %}
+    <details open><summary>How do I see EduData Hub in action?</summary><p>Book a demo and our team will walk you through the modules that matter to your school — results, fees, attendance, curriculum and more.</p></details>
+    <details><summary>Do we need to install anything?</summary><p>No. EduData Hub runs in the browser for administrators, teachers, parents and students — on desktop, tablet and phone.</p></details>
+    <details><summary>Is our school data private?</summary><p>Yes. Every school's records are isolated, dashboards are role-based, and only authorised users can access each area of the system.</p></details>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- ============ CONTACT / FINAL CTA ============ -->
+<section class="section alt">
+  <div class="wrap" style="text-align:center;">
+    <h2>Ready to see it with your own school's workflow?</h2>
+    <p class="sub" style="margin-left:auto;margin-right:auto;">Book a demo and we'll tailor the walkthrough to your programs, grades and finance setup.</p>
+    <a class="btn btn-primary" href="{% url 'website:book_demo' %}">Book a Demo</a>
+    <a class="btn btn-ghost" href="{% url 'login' %}">Proceed to Your Account</a>
+  </div>
+</section>
+{% endblock %}

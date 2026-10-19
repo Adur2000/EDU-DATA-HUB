@@ -1,0 +1,26 @@
+{% extends "website/base_public.html" %}
+
+{% block title %}Demo request received — EduData Hub{% endblock %}
+{% block meta_desc %}Thanks for requesting an EduData Hub demo. Our team will contact you shortly to confirm a time.{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="wrap" style="max-width:640px;text-align:center;">
+    <div class="form-card">
+      <div style="font-size:3rem;">✅</div>
+      <h1 style="margin:10px 0 6px;font-size:1.5rem;">Request received!</h1>
+      <p style="color:var(--muted);">Thank you — our team will contact you shortly to confirm a
+      suitable time for your personalised walkthrough.</p>
+      <div class="flash flash-info" style="text-align:left;">
+        <strong>Please note:</strong> your demo time is <strong>not confirmed yet</strong>.
+        We'll reach out (usually within one working day) to lock in the schedule and tailor the
+        session to your school.
+      </div>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px;">
+        <a class="btn btn-outline" href="{% url 'website:home' %}">Back to homepage</a>
+        <a class="btn btn-ghost" href="{% url 'login' %}">Proceed to Your Account</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

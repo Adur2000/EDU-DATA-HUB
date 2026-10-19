@@ -1,0 +1,59 @@
+{% extends "website/base_public.html" %}
+
+{% block title %}Share your story — EduData Hub{% endblock %}
+
+{% block content %}
+<section class="hero" style="padding:52px 0 46px;">
+  <div class="wrap">
+    <h1>Share your story</h1>
+    <p class="lede">If EduData Hub has helped your school, we'd love to hear about it.
+    Testimonials are reviewed by our team before they appear publicly.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="form-card">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <ul class="errorlist nonfield">{{ form.non_field_errors }}</ul>
+        {% endif %}
+        <div class="form-grid">
+          <div class="field full">
+            <label for="id_quote">Your testimonial *</label>
+            {{ form.quote }}
+            {% if form.quote.errors %}<ul class="errorlist">{% for e in form.quote.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+          <div class="field">
+            <label for="id_author_name">Your name *</label>
+            {{ form.author_name }}
+            {% if form.author_name.errors %}<ul class="errorlist">{% for e in form.author_name.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+          <div class="field">
+            <label for="id_author_role">Role (optional)</label>
+            {{ form.author_role }}
+          </div>
+          <div class="field">
+            <label for="id_school_name">School / organisation (optional)</label>
+            {{ form.school_name }}
+          </div>
+          <div class="field">
+            <label for="id_email">Email (optional — never published)</label>
+            {{ form.email }}
+          </div>
+          <div class="field full">
+            <span class="checkline">{{ form.consent_given }} <label for="id_consent_given">{{ form.consent_given.label }}</label></span>
+            {% if form.consent_given.errors %}<ul class="errorlist">{% for e in form.consent_given.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary btn-block">Submit for review</button>
+        </div>
+        <p class="form-note">Submissions are reviewed before publication. We never publish
+        private contact details.</p>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

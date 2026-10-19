@@ -1,0 +1,104 @@
+{% extends "website/ct/ct_base.html" %}
+
+{% block title %}Demo request — {{ demo.full_name }}{% endblock %}
+
+{% block ct_content %}
+<div class="ct-topbar">
+    <div>
+        <p style="margin:0;"><a href="{% url 'website:ct_demo_list' %}" style="color:var(--ct-muted);">← Demo Requests</a></p>
+        <h1>🎯 {{ demo.full_name }} — {{ demo.school_name }}</h1>
+        <p class="sub">Received {{ demo.created_at|date:"D, d M Y H:i" }}
+            {% if demo.submitted_ip %} · IP {{ demo.submitted_ip }}{% endif %}
+        </p>
+    </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1.4fr 1fr;gap:16px;align-items:start;">
+
+    <!-- ============ DETAILS + HISTORY ============ -->
+    <div>
+        <div class="ct-panel" style="margin-bottom:16px;">
+            <h3 style="margin-top:0;">Request details</h3>
+            <table class="ct-table" style="width:100%;">
+                <tr><th style="width:38%;">Email</th><td>{{ demo.work_email }}</td></tr>
+                <tr><th>Phone</th><td>{{ demo.phone }}</td></tr>
+                <tr><th>Role</th><td>{{ demo.professional_role }}</td></tr>
+                <tr><th>School</th><td>{{ demo.school_name }}</td></tr>
+                <tr><th>Population</th><td>{{ demo.get_student_population_display }}</td></tr>
+                <tr><th>Interests</th><td>{{ demo.interest_labels|join:", " }}</td></tr>
+                <tr><th>Format</th><td>{{ demo.get_demo_format_display }}</td></tr>
+                <tr><th>Preferred time</th><td>{{ demo.preferred_at|date:"D, d M Y H:i"|default:"—" }}{% if demo.contact_to_arrange %} (asked us to contact them){% endif %}</td></tr>
+                <tr><th>Marketing consent</th><td>{% if demo.marketing_consent %}✅ Yes{% else %}No{% endif %}</td></tr>
+                <tr><th>Lead source</th><td>{{ demo.source_label }}{% if demo.utm_source %} <small style="color:var(--ct-muted);">(UTM: {{ demo.utm_source }}{% if demo.utm_medium %} / {{ demo.utm_medium }}{% endif %}{% if demo.utm_campaign %} / {{ demo.utm_campaign }}{% endif %})</small>{% endif %}</td></tr>
+                {% if demo.referrer %}<tr><th>Referrer</th><td><small style="color:var(--ct-muted);word-break:break-all;">{{ demo.referrer }}</small></td></tr>{% endif %}
+                {% if demo.user_agent %}<tr><th>Browser / device</th><td><small style="color:var(--ct-muted);word-break:break-all;">{{ demo.user_agent }}</small></td></tr>{% endif %}
+                {% if demo.message %}<tr><th>Message</th><td>{{ demo.message|linebreaksbr }}</td></tr>{% endif %}
+                {% if demo.converted_school %}
+                <tr><th>🔄 Converted</th><td>Linked to <b>{{ demo.converted_school.name }}</b> on {{ demo.converted_at|date:"d M Y" }}</td></tr>
+                {% endif %}
+            </table>
+        </div>
+
+        <div class="ct-panel">
+            <h3 style="margin-top:0;">Contact history &amp; internal notes</h3>
+            <p style="color:var(--ct-muted);font-size:.8rem;">Visible only to Control Tower operators — never shown to schools or the public.</p>
+
+            <form method="post" action="{% url 'website:ct_demo_note' demo.pk %}" style="margin-bottom:18px;">
+                {% csrf_token %}
+                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;">
+                    {{ note_form.kind }}
+                    <textarea name="body" rows="2" maxlength="2000" required
+                              placeholder="Log a call, email, meeting or internal note…"
+                              style="flex:1;min-width:220px;background:var(--ct-panel-2);color:var(--ct-text);border:1px solid var(--ct-border);border-radius:8px;padding:10px;"></textarea>
+                    <button class="ct-btn" type="submit">Add</button>
+                </div>
+            </form>
+
+            {% for a in activities %}
+            <div style="border-left:3px solid var(--ct-border-2);padding:8px 14px;margin-bottom:10px;">
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <b style="font-size:.85rem;">{{ a.get_kind_display }}</b>
+                    <small style="color:var(--ct-muted);">{{ a.created_at|date:"d M Y H:i" }} · {% if a.actor %}{{ a.actor.get_full_name|default:a.actor.username }}{% else %}system{% endif %}</small>
+                </div>
+                <div style="font-size:.9rem;margin-top:4px;">{{ a.body|linebreaksbr }}</div>
+            </div>
+            {% empty %}
+            <p style="color:var(--ct-muted);">No contact history yet.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- ============ WORKFLOW ============ -->
+    <div>
+        <div class="ct-panel" style="margin-bottom:16px;">
+            <h3 style="margin-top:0;">Workflow</h3>
+            <form method="post" action="{% url 'website:ct_demo_update' demo.pk %}">
+                {% csrf_token %}
+                <label style="font-size:.75rem;color:var(--ct-muted);">Status</label>
+                {{ workflow_form.status }}<br><br>
+                <label style="font-size:.75rem;color:var(--ct-muted);">Assigned to</label>
+                {{ workflow_form.assigned_to }}<br><br>
+                <label style="font-size:.75rem;color:var(--ct-muted);">Confirmed demo time</label>
+                {{ workflow_form.scheduled_at }}<br><br>
+                {% for field in workflow_form %}
+                    {% for e in field.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+                {% endfor %}
+                <button class="ct-btn" type="submit" style="width:100%;">Save workflow</button>
+            </form>
+        </div>
+
+        <div class="ct-panel">
+            <h3 style="margin-top:0;">Record conversion</h3>
+            <p style="color:var(--ct-muted);font-size:.8rem;">When this prospect's school is onboarded,
+            link the <b>existing</b> school record created through the normal flow — this avoids
+            duplicate school records.</p>
+            <form method="post" action="{% url 'website:ct_demo_convert' demo.pk %}">
+                {% csrf_token %}
+                {{ convert_form.school }}<br><br>
+                {% for e in convert_form.school.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+                <button class="ct-btn gold" type="submit" style="width:100%;">Mark as converted</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

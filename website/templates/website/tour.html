@@ -1,0 +1,76 @@
+{% extends "website/base_public.html" %}
+{% load static %}
+
+{% block content %}
+<section class="hero" style="padding:52px 0 46px;">
+  <div class="wrap">
+    <h1>Product tour</h1>
+    <p class="lede">A guided look at EduData Hub — every screenshot below is from the real product.
+    Prefer a live walkthrough? <a style="color:#c7d2fe;" href="{% url 'website:book_demo' %}">Book a demo</a>.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <h2>Results &amp; report cards</h2>
+    <p class="sub">Enter and approve marks with your own grading system, publish results, and generate
+    report cards as polished PDFs or Word documents — per student, per class, or bulk for the whole school.</p>
+    <div class="feature-grid">
+      <div class="feature"><h3>✍️ Mark entry</h3><p>Configurable grading scales, per-exam mark capture and an approval workflow before anything is published.</p></div>
+      <div class="feature"><h3>📤 Exports</h3><p>Report cards, result sheets and bulk exports in PDF and DOCX, ready to print or email.</p></div>
+      <div class="feature"><h3>🔔 Parent notifications</h3><p>Publish results and let parents see them instantly in their portal — with SMS where configured.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="wrap">
+    <h2>Fees, M-Pesa &amp; accounting</h2>
+    <p class="sub">Fee structures, invoices, balances and payments in one ledger. Record M-Pesa payments,
+    issue SMS receipts, track daily collections and close the term with finance reports that balance.</p>
+    <div class="feature-grid">
+      <div class="feature"><h3>🧾 Invoices &amp; statements</h3><p>Per-student fee statements with balances, discounts and payment history parents can verify.</p></div>
+      <div class="feature"><h3>📱 M-Pesa reconciliation</h3><p>Capture payments against invoices with receipt numbers and an audit trail for every correction.</p></div>
+      <div class="feature"><h3>🧑‍💼 Payroll &amp; expenses</h3><p>Staff payroll runs, advances and store expenses sit alongside fees for a complete financial picture.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <h2>Attendance, staff &amp; daily operations</h2>
+    <p class="sub">Morning registers, defaulter lists, termly attendance analytics — plus complete teacher
+    and staff records with departments, contracts and payroll.</p>
+    <div class="feature-grid">
+      <div class="feature"><h3>📅 Registers</h3><p>Fast daily attendance per class with defaulter follow-up lists and term reports.</p></div>
+      <div class="feature"><h3>👥 People management</h3><p>Teacher, staff and student records with documents, guardians and role-based portal access.</p></div>
+      <div class="feature"><h3>📚 Library &amp; store</h3><p>Book lending with due dates, kiosk self-service and inventory for the school store.</p></div>
+    </div>
+  </div>
+</section>
+
+{% if screenshots %}
+<section class="section alt" id="gallery">
+  <div class="wrap">
+    <h2>Interface gallery</h2>
+    <p class="sub">Screens from the live product.</p>
+    <div class="shots">
+      {% for shot in screenshots %}
+      <figure class="shot" style="margin:0;">
+        <img src="{{ shot.file.url }}" alt="{{ shot.alt_text }}" loading="lazy">
+        {% if shot.caption %}<figcaption class="cap">{{ shot.caption }}</figcaption>{% endif %}
+      </figure>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="section">
+  <div class="wrap" style="text-align:center;">
+    <h2>See it with your own workflow</h2>
+    <p class="sub" style="margin-left:auto;margin-right:auto;">A demo takes about 30 minutes and is tailored to your school's programs.</p>
+    <a class="btn btn-primary" href="{% url 'website:book_demo' %}">Book a Demo</a>
+  </div>
+</section>
+{% endblock %}

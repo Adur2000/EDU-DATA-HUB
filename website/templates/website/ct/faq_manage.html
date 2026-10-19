@@ -1,0 +1,99 @@
+{% extends "website/ct/ct_base.html" %}
+
+{% block title %}FAQs{% endblock %}
+
+{% block ct_content %}
+<div class="ct-topbar">
+    <div>
+        <p style="margin:0;"><a href="{% url 'website:ct_marketing' %}" style="color:var(--ct-muted);">← Website &amp; Marketing</a></p>
+        <h1>❓ FAQ manager</h1>
+        <p class="sub">Questions &amp; answers shown on the public homepage</p>
+    </div>
+    <div class="ct-tools">
+        {% if faq %}
+        <a class="ct-btn ghost" href="{% url 'website:ct_faq_new' %}">＋ New FAQ</a>
+        {% endif %}
+    </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1.3fr 1fr;gap:16px;align-items:start;">
+
+    <!-- ============ EDITOR ============ -->
+    <div class="ct-panel">
+        <h3 style="margin-top:0;">{% if faq %}✏️ Edit FAQ{% else %}➕ New FAQ{% endif %}</h3>
+        <form method="post">
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+            <div style="color:#fca5a5;font-size:.85rem;margin-bottom:10px;">
+                {% for e in form.non_field_errors %}{{ e }}{% endfor %}
+            </div>
+            {% endif %}
+
+            <div style="margin-bottom:12px;">
+                <label style="font-size:.75rem;color:var(--ct-muted);display:block;margin-bottom:4px;">Question *</label>
+                {{ form.question }}
+                {% for e in form.question.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+            </div>
+
+            <div style="margin-bottom:12px;">
+                <label style="font-size:.75rem;color:var(--ct-muted);display:block;margin-bottom:4px;">Answer *</label>
+                {{ form.answer }}
+                {% for e in form.answer.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+            </div>
+
+            <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
+                <div>
+                    <label style="font-size:.75rem;color:var(--ct-muted);display:block;margin-bottom:4px;">Sort order</label>
+                    {{ form.sort_order }}
+                    {% for e in form.sort_order.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+                </div>
+                <label style="font-size:.85rem;display:flex;gap:6px;align-items:center;cursor:pointer;">
+                    {{ form.is_published }} Publish on the site
+                </label>
+                {% for e in form.is_published.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+            </div>
+
+            <div style="display:flex;gap:8px;margin-top:16px;">
+                <button class="ct-btn emerald" type="submit" name="action" value="save">💾 Save FAQ</button>
+                {% if faq %}
+                <button class="ct-btn red" type="submit" name="action" value="delete"
+                        onclick="return confirm('Delete this FAQ permanently?');">🗑 Delete</button>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+
+    <!-- ============ LIST ============ -->
+    <div class="ct-panel">
+        <h3 style="margin-top:0;">All FAQs ({{ faqs|length }})</h3>
+        <div class="ct-table-wrap">
+        <table class="ct-table" style="width:100%;">
+            <thead><tr><th>Question</th><th>Order</th><th>Live</th><th></th></tr></thead>
+            <tbody>
+                {% for f in faqs %}
+                <tr {% if faq and faq.pk == f.pk %}style="background:rgba(99,102,241,.12);"{% endif %}>
+                    <td>{{ f.question|truncatechars:60 }}</td>
+                    <td>{{ f.sort_order }}</td>
+                    <td>
+                        {% if f.is_published %}
+                        <span class="ct-pill" style="background:#22c55e33;padding:3px 8px;border-radius:999px;font-size:.7rem;">live</span>
+                        {% else %}
+                        <span class="ct-pill" style="background:#8ea0bd33;padding:3px 8px;border-radius:999px;font-size:.7rem;">hidden</span>
+                        {% endif %}
+                    </td>
+                    <td><a class="ct-btn ghost" href="{% url 'website:ct_faq_edit' f.pk %}">Edit →</a></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" style="text-align:center;color:var(--ct-muted);padding:22px;">
+                    No FAQs yet — add the first one.
+                </td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% if faq %}
+        <p style="margin-top:12px;"><a class="ct-btn ghost" href="{% url 'website:ct_faq_new' %}">＋ Create another FAQ</a></p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
