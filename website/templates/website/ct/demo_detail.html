@@ -13,6 +13,38 @@
     </div>
 </div>
 
+<!-- ============ DEMO OVERVIEW KPI CARDS ============ -->
+<div class="wm-kpi-grid" style="margin-bottom:16px;">
+    <div class="wm-kpi blue">
+        <div class="k-label">Status</div>
+        <div class="k-value">
+            <span class="wm-pill" style="background:#6366f133;color:#6366f1;border-color:#6366f155;">
+                {{ demo.get_status_display }}
+            </span>
+        </div>
+    </div>
+    <div class="wm-kpi">
+        <div class="k-label">School</div>
+        <div class="k-value">{{ demo.school_name }}</div>
+    </div>
+    <div class="wm-kpi amber">
+        <div class="k-label">Format</div>
+        <div class="k-value">{{ demo.get_demo_format_display }}</div>
+    </div>
+    <div class="wm-kpi green">
+        <div class="k-label">Interests</div>
+        <div class="k-value">{{ demo.interest_labels|join:", " }}</div>
+    </div>
+    <div class="wm-kpi amber">
+        <div class="k-label">Preferred time</div>
+        <div class="k-value">{{ demo.preferred_at|date:"D, d M Y H:i"|default:"Not yet scheduled" }}</div>
+    </div>
+    <div class="wm-kpi">
+        <div class="k-label">Assigned to</div>
+        <div class="k-value">{% if demo.assigned_to %}{{ demo.assigned_to.get_full_name|default:demo.assigned_to.username }}{% else %}—{% endif %}</div>
+    </div>
+</div>
+
 <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:16px;align-items:start;">
 
     <!-- ============ DETAILS + HISTORY ============ -->

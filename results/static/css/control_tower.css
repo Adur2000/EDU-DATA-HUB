@@ -424,7 +424,178 @@
     .ct-subnav a { padding: 5px 9px; font-size: 11px; }
 }
 
+/* ============================================================
+   Website Management — primary tab bar (small, colour-coded tabs
+   stacked along the top of each CMS page). Each tab = one workspace
+   section; colours encode state, the same palette as the rest of the
+   CMS: blue = primary, green = live/content, amber = pending review,
+   red = archived/rejected.
+   ========================================================== */
+.wm-tabs {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+    padding: 6px;
+    background: var(--wm-panel);
+    border: 1px solid var(--wm-border);
+    border-radius: 13px;
+    box-shadow: 0 2px 8px rgba(16, 26, 48, 0.05);
+}
+.wm-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    color: var(--wm-muted);
+    cursor: pointer;
+    transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease, transform 0.12s ease;
+}
+.wm-tab:hover {
+    color: var(--wm-text);
+    background: rgba(16, 26, 48, 0.05);
+}
+.wm-tab:active {
+    transform: translateY(0) scale(0.98);
+}
+.wm-tab.active {
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 2px 8px rgba(16, 26, 48, 0.15);
+}
+.wm-tab .ic { font-size: 14px; }
+
+/* Colour-coded tab variants — the CMS content colour system */
+.wm-tab.blue.active  { background: linear-gradient(135deg, #2563eb, #1d4ed8); border-color: transparent; }
+.wm-tab.green.active { background: linear-gradient(135deg, #22c55e, #15803d); border-color: transparent; }
+.wm-tab.amber.active { background: linear-gradient(135deg, #f59e0b, #d97706); border-color: transparent; }
+.wm-tab.red.active   { background: linear-gradient(135deg, #dc2626, #b91c1c); border-color: transparent; }
+.wm-tab.gold.active  { background: linear-gradient(135deg, #f5b942, #e09a1f); border-color: transparent; }
+.wm-tab.neutral.active { background: linear-gradient(135deg, #6366f1, #4338ca); border-color: transparent; }
+
+@media (max-width: 768px) {
+    .wm-tabs { gap: 3px; }
+    .wm-tab { padding: 6px 9px; font-size: 11px; border-radius: 8px; }
+    .wm-tab .ic { font-size: 12px; }
+}
+
+/* ---------- Tab panes ---------- */
+.wm-panes { display: grid; grid-template-columns: 1fr; gap: 0; }
+.wm-pane { display: none; }
+.wm-pane.active { display: block; }
+
+/* ---------- KPI cards (CMS hub) ---------- */
+.wm-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.wm-kpi {
+    position: relative; background: var(--wm-panel); border: 1px solid var(--wm-border);
+    border-radius: 13px; padding: 13px 15px 12px; box-shadow: 0 2px 8px rgba(16, 26, 48, 0.05);
+}
+.wm-kpi::after {
+    content: ""; position: absolute; inset: 0 0 auto 0; height: 3px;
+    background: linear-gradient(90deg, var(--wm-accent, var(--wm-accent)), transparent);
+}
+.wm-kpi .k-label { color: var(--wm-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+.wm-kpi .k-value { font-size: 24px; font-weight: 800; margin: 3px 0 2px; color: var(--wm-ink); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.wm-kpi .k-value small { font-size: 15px; font-weight: 600; color: var(--wm-muted); }
+.wm-kpi .k-delta { font-size: 12px; display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; color: var(--wm-muted); }
+.wm-kpi .k-delta.up { color: var(--wm-green); background: rgba(34, 197, 94, 0.12); }
+.wm-kpi .k-delta.down { color: var(--wm-red); background: rgba(220, 38, 38, 0.12); }
+.wm-kpi .k-delta.flat { color: var(--wm-muted); background: rgba(142, 160, 189, 0.12); }
+.wm-kpi.blue { --wm-accent: var(--wm-accent); }
+.wm-kpi.green { --wm-accent: var(--wm-green); }
+.wm-kpi.amber { --wm-accent: var(--wm-amber); }
+.wm-kpi.red { --wm-accent: var(--wm-red); }
+.wm-kpi.gold { --wm-accent: #f5b942; }
+.wm-kpi.white { background: #fff; border-color: var(--wm-border); box-shadow: 0 2px 8px rgba(16, 26, 48, 0.04); }
+.wm-kpi.white .k-label { color: var(--wm-muted); }
+.wm-kpi.white .k-value { color: var(--wm-ink); }
+.wm-kpi.white .k-delta { color: var(--wm-muted); }
+
+/* ---------- Dashboard-style KPI strip (compact, in-line) ---------- */
+.wm-kpis { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; margin-bottom: 14px; }
+.wm-kpis .wm-kpi { flex: 1 1 140px; min-width: 120px; padding: 10px 12px; }
+.wm-kpis .wm-kpi .k-value { font-size: 20px; }
+.wm-kpis .wm-kpi .k-label { font-size: 9px; }
+
+/* ---------- Panels / cards ---------- */
+.wm-card {
+    background: var(--wm-panel); border: 1px solid var(--wm-border); border-radius: 14px;
+    padding: 18px; box-shadow: 0 2px 8px rgba(16, 26, 48, 0.05);
+}
+.wm-card + .wm-card { margin-top: 16px; }
+.wm-card h2, .wm-card h3 { margin: 0 0 8px; font-size: 16px; font-weight: 800; letter-spacing: -0.01em; color: var(--wm-ink); }
+.wm-card .card-sub { color: var(--wm-muted); font-size: 12.5px; margin: 0 0 12px; }
+.wm-card .card-cta { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; }
+
 /* ---------- Tables ---------- */
+.wm-table-wrap { overflow-x: auto; position: relative; z-index: 1; }
+.wm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.wm-table th {
+    text-align: left; color: var(--wm-muted); font-size: 10.5px;
+    text-transform: uppercase; letter-spacing: 0.5px; padding: 9px 11px;
+    border-bottom: 2px solid var(--wm-border-2); white-space: nowrap;
+}
+.wm-table td { padding: 9px 11px; border-bottom: 1px solid var(--wm-border); vertical-align: middle; }
+.wm-table tbody tr { transition: background 0.12s; }
+.wm-table tbody tr:hover { background: rgba(37, 99, 235, 0.07); }
+.wm-table tbody tr:last-child td { border-bottom: none; }
+.wm-table .rank {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border-radius: 8px; font-weight: 800; font-size: 12px;
+}
+.wm-table .rank.r1 { background: rgba(245, 185, 66, 0.2); color: #b45309; }
+.wm-table .rank.r2 { background: rgba(148, 163, 184, 0.18); color: #94a3b8; }
+.wm-table .rank.r3 { background: rgba(217, 119, 6, 0.2); color: #d97706; }
+
+/* ---------- Status pills ---------- */
+.wm-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11px; font-weight: 800; padding: 5px 12px; border-radius: 999px;
+    letter-spacing: 0.3px; white-space: nowrap;
+    background: #6366f133; color: #6366f1; border: 1px solid #6366f155;
+    transition: all 0.12s ease;
+}
+.wm-pill:hover { background: #6366f122; border-color: #6366f166; }
+.wm-pill.new  { background: #6366f133; color: #6366f1; border-color: #6366f155; }
+.wm-pill.new:hover { background: #6366f122; border-color: #6366f166; }
+.wm-pill.scheduled { background: #f5b94233; color: #b45309; border-color: #f5b94255; }
+.wm-pill.scheduled:hover { background: #f5b94222; border-color: #f5b94266; }
+.wm-pill.completed { background: #22c55e33; color: #15803d; border-color: #22c55e55; }
+.wm-pill.completed:hover { background: #22c55e22; border-color: #22c55e66; }
+.wm-pill.follow_up { background: #f59e0b33; color: #b45309; border-color: #f59e0b55; }
+.wm-pill.follow_up:hover { background: #f59e0b22; border-color: #f59e0b66; }
+.wm-pill.closed { background: #8ea0bd33; color: #8ea0bd; border-color: #8ea0bd55; }
+.wm-pill.archived { background: #8ea0bd33; color: #8ea0bd; border-color: #8ea0bd55; }
+.wm-pill.live { background: #22c55e33; color: #15803d; border-color: #22c55e55; }
+
+/* ---------- Forms ---------- */
+.wm-form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.wm-form .full { grid-column: 1 / -1; }
+.wm-form label { display: block; font-size: 12px; font-weight: 700; color: var(--wm-ink); margin-bottom: 5px; }
+.wm-form input, .wm-form select, .wm-form textarea {
+    width: 100%; background: var(--wm-panel-2); border: 1px solid var(--wm-border-2);
+    border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 13px; color: var(--wm-text);
+}
+.wm-form input:focus, .wm-form select:focus, .wm-form textarea:focus {
+    border-color: var(--wm-accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+.wm-form .help { display: block; font-size: 11px; color: var(--wm-muted); margin-top: 4px; }
+.wm-form .error { color: var(--wm-red); font-size: 11.5px; margin-top: 4px; }
+
+/* ---------- Responsive CMS grid ---------- */
+.wm-grid-dual { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; align-items: start; }
+@media (max-width: 1024px) { .wm-grid-dual { grid-template-columns: 1fr; } }
+
 .ct-table-wrap { overflow-x: auto; position: relative; z-index: 1; }
 .ct-table {
     width: 100%;

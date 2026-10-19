@@ -63,18 +63,19 @@
     </div>
     {% endif %}
     {% if nav_section %}
-    <!-- ============ WEBSITE MANAGEMENT SUB-NAV ============ -->
-    <!-- The public-facing CMS colour system: blue = primary/draft, green = live,
-         amber = pending/review, red = archived/rejected. All four used at once
-         so the brand reads as content, not just admin chrome. -->
-    <nav class="ct-subnav" aria-label="Website Management sections">
-        <a href="{% url 'website:ct_home' %}" {% if nav_section == 'overview' %}class="active"{% endif %}><span class="ic">🏠</span><span>Overview</span></a>
-        <a href="{% url 'website:ct_demo_list' %}" {% if nav_section == 'demos' %}class="active"{% endif %}><span class="ic">🎯</span><span>Demo Requests</span></a>
-        <a href="{% url 'website:ct_reports' %}" {% if nav_section == 'reports' %}class="active"{% endif %}><span class="ic">📊</span><span>Reports &amp; Funnels</span></a>
-        <a href="{% url 'website:ct_section_list' %}" {% if nav_section == 'sections' %}class="active"{% endif %}><span class="ic">📝</span><span>Content</span></a>
-        <a href="{% url 'website:ct_faq' %}" {% if nav_section == 'faqs' %}class="active"{% endif %}><span class="ic">❓</span><span>FAQs</span></a>
-        <a href="{% url 'website:ct_testimonials' %}" {% if nav_section == 'testimonials' %}class="active"{% endif %}><span class="ic">⭐</span><span>Testimonials</span></a>
-        <a href="{% url 'website:ct_media' %}" {% if nav_section == 'media' %}class="active"{% endif %}><span class="ic">🖼</span><span>Media</span></a>
+    <!-- ============ WEBSITE MANAGEMENT PRIMARY TABS ============ -->
+    <!-- The CMS colour system: blue = primary/overview, green = content,
+         amber = pending review, red = reports/funnels. Small, colour-coded
+         tabs at the top of every CMS page so the workspace reads as a
+         coherent, modern application. -->
+    <nav class="wm-tabs" aria-label="Website Management sections">
+        <a href="{% url 'website:ct_home' %}" class="wm-tab {% if nav_section == 'overview' %}active blue{% endif %}"><span class="ic">🏠</span> Overview</a>
+        <a href="{% url 'website:ct_demo_list' %}" class="wm-tab {% if nav_section == 'demos' %}active blue{% endif %}"><span class="ic">🎯</span> Demo Requests</a>
+        <a href="{% url 'website:ct_reports' %}" class="wm-tab {% if nav_section == 'reports' %}active gold{% endif %}"><span class="ic">📊</span> Reports &amp; Funnels</a>
+        <a href="{% url 'website:ct_section_list' %}" class="wm-tab {% if nav_section == 'sections' %}active green{% endif %}"><span class="ic">📝</span> Contents</a>
+        <a href="{% url 'website:ct_faq' %}" class="wm-tab {% if nav_section == 'faqs' %}active amber{% endif %}"><span class="ic">❓</span> FAQs</a>
+        <a href="{% url 'website:ct_testimonials' %}" class="wm-tab {% if nav_section == 'testimonials' %}active amber{% endif %}"><span class="ic">⭐</span> Testimonials</a>
+        <a href="{% url 'website:ct_media' %}" class="wm-tab {% if nav_section == 'media' %}active green{% endif %}"><span class="ic">🖼</span> Media</a>
     </nav>
     {% endif %}
     {% block ct_content %}{% endblock %}

@@ -10,23 +10,23 @@
     </div>
 </div>
 
-<!-- ============ METRICS ============ -->
+<!-- ============ OVERVIEW KPI CARDS ============ -->
 <div class="wm-kpi-grid">
     <div class="wm-kpi blue">
         <div class="k-label">Total requests</div>
         <div class="k-value">{{ metrics.total }}</div>
     </div>
-    <div class="wm-kpi">
-        <div class="k-label">New</div>
-        <div class="k-value">{{ metrics.new }}</div>
+    <div class="wm-kpi green">
+        <div class="k-label">Completed</div>
+        <div class="k-value">{{ metrics.completed }}</div>
     </div>
     <div class="wm-kpi amber">
         <div class="k-label">Scheduled</div>
         <div class="k-value">{{ metrics.scheduled }}</div>
     </div>
-    <div class="wm-kpi green">
-        <div class="k-label">Completed</div>
-        <div class="k-value">{{ metrics.completed }}</div>
+    <div class="wm-kpi">
+        <div class="k-label">New / awaiting contact</div>
+        <div class="k-value">{{ metrics.new }}</div>
     </div>
     <div class="wm-kpi amber">
         <div class="k-label">Follow-ups due</div>
