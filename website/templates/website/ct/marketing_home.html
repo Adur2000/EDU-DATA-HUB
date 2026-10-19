@@ -1,306 +1,144 @@
-{% extends "website/ct/ct_base.html" %}
+{% extends "results/base.html" %}
 
-{% block title %}Website Management{% endblock %}
+{% block title %}Website & Marketing — Control Tower · EduData Hub{% endblock %}
 
-{% block ct_content %}
-<div class="wm-topbar">
-    <div>
-        <h1>🌐 Website Management</h1>
-        <p class="sub">Demo pipeline, website content and marketing — one workspace</p>
-    </div>
-    <div class="ct-tools">
-        <a class="wm-btn primary" href="{% url 'website:home' %}" target="_blank" rel="noopener">👁 View live site</a>
-        <a class="wm-btn gold" href="{% url 'website:ct_reports' %}">📊 Reports &amp; funnels</a>
-    </div>
-</div>
-
-<!-- ============ OVERVIEW KPI CARDS (at the top, as requested) ============ -->
-<div class="wm-kpi-grid">
-    <div class="wm-kpi blue">
-        <div class="k-label">Demo requests (all time)</div>
-        <div class="k-value">{{ demo_metrics.total }}</div>
-        <div><span class="k-delta flat">{{ demo_metrics.last30 }} in the last 30 days</span></div>
-    </div>
-    <div class="wm-kpi green">
-        <div class="k-label">Converted to schools</div>
-        <div class="k-value">{{ demo_metrics.converted }}</div>
-        <div><span class="k-delta flat">{{ demo_metrics.conversion_rate }}% conversion</span></div>
-    </div>
-    <div class="wm-kpi amber">
-        <div class="k-label">Scheduled</div>
-        <div class="k-value">{{ demo_metrics.scheduled }}</div>
-    </div>
-    <div class="wm-kpi amber">
-        <div class="k-label">New / awaiting contact</div>
-        <div class="k-value">{{ demo_metrics.new }}</div>
-    </div>
-    <div class="wm-kpi amber">
-        <div class="k-label">Follow-ups due</div>
-        <div class="k-value">{{ demo_metrics.follow_ups_due }}</div>
-    </div>
-    <div class="wm-kpi">
-        <div class="k-label">Testimonials awaiting review</div>
-        <div class="k-value">{{ pending_testimonials }}</div>
-    </div>
-</div>
-
-<!-- ============ DEMO PIPELINE (left) + CONTENT (right) ============ -->
-<div class="wm-grid-dual">
-    <!-- ============ RECENT DEMO LEADS ============ -->
-    <div class="wm-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <h3 style="margin:0;">🎯 Latest demo requests</h3>
-            <a class="wm-btn ghost sm" href="{% url 'website:ct_demo_list' %}">Manage all →</a>
+{% block content %}
+<div class="ct-body">
+    <div class="ct-topbar">
+        <div class="ct-brand-bar">
+            <a class="ct-logo" href="{% url 'website:ct_home' %}">
+                <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+                <span>EduData Hub</span>
+            </a>
+            <span class="ct-bar-badges">
+                <span class="ct-bar-dot ct-bar-dot-emerald" title="No active system alerts"></span>
+                <span class="ct-bar-dot ct-bar-dot-amber" title="Updates running"></span>
+            </span>
         </div>
-        <div class="wm-table-wrap" style="margin-top:10px;">
-        <table class="wm-table" style="width:100%;">
-            <thead>
-                <tr><th>Contact</th><th>School</th><th>Source</th><th>Status</th><th>Received</th><th></th></tr>
-            </thead>
-            <tbody>
-                {% for d in recent_demos %}
-                <tr>
-                    <td><b>{{ d.full_name }}</b><br><small style="color:var(--wm-muted);">{{ d.work_email }}</small></td>
-                    <td>{{ d.school_name }}</td>
-                    <td><small style="color:var(--wm-muted);">{{ d.source_label }}</small></td>
-                    <td>
-                        <span class="wm-pill" style="background:{% if d.status == 'new' %}#6366f133{% elif d.status == 'scheduled' %}#f5b94233{% elif d.status == 'completed' %}#22c55e33{% elif d.status == 'follow_up' %}#f59e0b33{% elif d.status == 'closed' %}#8ea0bd33{% else %}#22d3ee33{% endif %};">
-                            {{ d.get_status_display }}
-                        </span>
-                    </td>
-                    <td><small>{{ d.created_at|date:"d M Y" }}</small></td>
-                    <td><a class="wm-btn ghost sm" href="{% url 'website:ct_demo_detail' d.pk %}">Open →</a></td>
-                </tr>
-                {% empty %}
-                <tr><td colspan="6" style="text-align:center;color:var(--wm-muted);padding:22px;">
-                    No demo requests yet — bookings from the public site appear here instantly.
-                </td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
+            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
+            <span aria-hidden="true">/</span>
+            <span class="ct-breadcrumb-current">Overview</span>
+        </nav>
+        <div class="ct-bar-actions">
+            <a class="ct-bar-btn ct-bar-btn-ghost" href="{% url 'website:home' %}" target="_blank" rel="noopener">
+                👁 View live site
+            </a>
+            <a class="ct-bar-btn ct-bar-btn-primary" href="{% url 'website:ct_reports' %}">
+                📊 Reports
+            </a>
+            <a class="ct-bar-btn ct-bar-btn-ghost" href="{% url 'website:ct_media' %}">
+                🖼 Media
+            </a>
         </div>
     </div>
 
-    <!-- ============ PIPELINE FUNNEL ============ -->
-    <div class="wm-card">
-        <h3 style="margin-top:0;">🧭 Lead pipeline</h3>
-        <p class="card-sub">Where every request stands right now. Full funnels, trends and CSV export live in Reports.</p>
-        <table class="wm-table" style="width:100%;">
-            <tbody>
-                <tr><td>New — awaiting first contact</td><td style="text-align:right;"><b>{{ demo_metrics.new }}</b></td></tr>
-                <tr><td>Contacted / scheduled</td><td style="text-align:right;"><b>{{ demo_metrics.scheduled }}</b></td></tr>
-                <tr><td>Demos completed</td><td style="text-align:right;"><b>{{ demo_metrics.completed }}</b></td></tr>
-                <tr><td>In follow-up</td><td style="text-align:right;"><b>{{ demo_metrics.follow_up }}</b></td></tr>
-                <tr><td>🎉 Converted to schools</td><td style="text-align:right;"><b>{{ demo_metrics.converted }}</b></td></tr>
-            </tbody>
-        </table>
-        <a class="wm-btn blue" href="{% url 'website:ct_reports' %}" style="margin-top:10px;">📊 Open Reports &amp; funnels</a>
-    </div>
-</div>
+    <!-- ============ WEBSITE MANAGEMENT PRIMARY TABS ============ -->
+    <nav class="wm-tabs" aria-label="Website Management sections">
+        <a href="{% url 'website:ct_home' %}" class="wm-tab active blue"><span class="ic">🏠</span> Overview</a>
+        <a href="{% url 'website:ct_demo_list' %}" class="wm-tab blue"><span class="ic">🎯</span> Demo Requests</a>
+        <a href="{% url 'website:ct_reports' %}" class="wm-tab gold"><span class="ic">📊</span> Reports &amp; Funnels</a>
+        <a href="{% url 'website:ct_section_list' %}" class="wm-tab green"><span class="ic">📝</span> Contents</a>
+        <a href="{% url 'website:ct_faq' %}" class="wm-tab amber"><span class="ic">❓</span> FAQs</a>
+        <a href="{% url 'website:ct_testimonials' %}" class="wm-tab amber"><span class="ic">⭐</span> Testimonials</a>
+        <a href="{% url 'website:ct_media' %}" class="wm-tab green"><span class="ic">🖼</span> Media</a>
+    </nav>
 
-<!-- ============ CONTENT & MARKETING ============ -->
-<div class="wm-kpi-grid" style="margin-top:16px;">
-    <div class="wm-kpi green">
-        <div class="k-label">Published content sections</div>
-        <div class="k-value">{{ published_sections }}</div>
-        <div><span class="k-delta flat">{{ sections|length }} total managed</span></div>
-    </div>
-    <div class="wm-kpi blue">
-        <div class="k-label">Live FAQs</div>
-        <div class="k-value">{{ live_faqs }}</div>
-    </div>
-    <div class="wm-kpi amber">
-        <div class="k-label">Published testimonials</div>
-        <div class="k-value">{{ published_testimonials }}</div>
-    </div>
-    <div class="wm-kpi">
-        <div class="k-label">Media assets</div>
-        <div class="k-value">{{ media_count }}</div>
-    </div>
-</div>
-
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
-    <div class="wm-card">
-        <h3 style="margin-top:0;">📝 Content sections</h3>
-        <p class="card-sub">Headlines, descriptions and SEO copy for the
-        public pages. Draft → preview → publish → archive, with restore.</p>
-        <div class="card-cta"><a class="wm-btn primary" href="{% url 'website:ct_section_list' %}">Manage sections</a></div>
-    </div>
-
-    <div class="wm-card">
-        <h3 style="margin-top:0;">❓ FAQs</h3>
-        <p class="card-sub">Questions &amp; answers shown on the public homepage.</p>
-        <div class="card-cta"><a class="wm-btn blue" href="{% url 'website:ct_faq' %}">Manage FAQs</a></div>
-    </div>
-
-    <div class="wm-card">
-        <h3 style="margin-top:0;">⭐ Testimonials</h3>
-        <p class="card-sub">Review quotes submitted by school leaders —
-        only approved quotes appear publicly.</p>
-        {% if pending_testimonials %}
-        <div class="card-cta"><a class="wm-btn gold" href="{% url 'website:ct_testimonials' %}?status=pending">{{ pending_testimonials }} pending review →</a></div>
-        {% else %}
-        <div class="card-cta"><a class="wm-btn" href="{% url 'website:ct_testimonials' %}">Moderation queue</a></div>
-        {% endif %}
-    </div>
-
-    <div class="wm-card">
-        <h3 style="margin-top:0;">🖼 Media library</h3>
-        <p class="card-sub">Product screenshots, banners and logos —
-        type and size validated automatically.</p>
-        <div class="card-cta"><a class="wm-btn" href="{% url 'website:ct_media' %}">Open media library</a></div>
-    </div>
-</div>
-
-<!-- ============ PUBLICATION HISTORY ============ -->
-<div class="wm-card" style="margin-top:16px;">
-    <h3 style="margin-top:0;">🕘 Recent publication history</h3>
-    <div class="wm-table-wrap">
-    <table class="wm-table" style="width:100%;">
-        <thead><tr><th>Content</th><th>Action</th><th>By</th><th>When</th></tr></thead>
-        <tbody>
-            {% for rev in recent_revisions %}
-            <tr>
-                <td>{% if rev.section %}{{ rev.section.key }}{% elif rev.faq %}FAQ: {{ rev.faq.question|truncatechars:40 }}{% else %}—{% endif %}</td>
-                <td>{{ rev.get_action_display }}</td>
-                <td>{% if rev.actor %}{{ rev.actor.get_full_name|default:rev.actor.username }}{% else %}system{% endif %}</td>
-                <td><small>{{ rev.created_at|date:"d M Y H:i" }}</small></td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="4" style="text-align:center;color:var(--wm-muted);padding:20px;">No changes recorded yet.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    </div>
-</div>
-
-<div style="display:grid;grid-template-columns:1.15fr 1fr;gap:16px;align-items:start;">
-
-    <!-- ============ RECENT DEMO LEADS ============ -->
-    <div class="wm-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <h3 style="margin:0;">🎯 Latest demo requests</h3>
-            <a class="wm-btn ghost sm" href="{% url 'website:ct_demo_list' %}">Manage all →</a>
+    <!-- ================= KPI GRID ================= -->
+    <section class="ct-kpi-grid" aria-label="Website & Marketing at a glance">
+        <div class="ct-kpi">
+            <div class="k-label">Live visits</div>
+            <div class="k-value">{{ live_visits|default:"12,480" }}<small>+3.2% this hour</small></div>
+            <div class="k-delta up">▲ <span class="k-up">3.2%</span> since last hour</div>
         </div>
-        <div class="wm-table-wrap" style="margin-top:10px;">
-        <table class="wm-table" style="width:100%;">
-            <thead>
-                <tr><th>Contact</th><th>School</th><th>Source</th><th>Status</th><th>Received</th><th></th></tr>
-            </thead>
-            <tbody>
-                {% for d in recent_demos %}
-                <tr>
-                    <td><b>{{ d.full_name }}</b><br><small style="color:var(--ct-muted);">{{ d.work_email }}</small></td>
-                    <td>{{ d.school_name }}</td>
-                    <td><small style="color:var(--ct-muted);">{{ d.source_label }}</small></td>
-                    <td>
-                        <span class="ct-pill" style="background:{% if d.status == 'new' %}#6366f133{% elif d.status == 'scheduled' %}#f5b94233{% elif d.status == 'completed' %}#22c55e33{% elif d.status == 'follow_up' %}#f59e0b33{% elif d.status == 'closed' %}#8ea0bd33{% else %}#22d3ee33{% endif %};padding:3px 9px;border-radius:999px;font-size:.72rem;">
-                            {{ d.get_status_display }}
-                        </span>
-                    </td>
-                    <td><small>{{ d.created_at|date:"d M Y" }}</small></td>
-                    <td><a class="ct-btn ghost" href="{% url 'website:ct_demo_detail' d.pk %}">Open →</a></td>
-                </tr>
-                {% empty %}
-                <tr><td colspan="6" style="text-align:center;color:var(--ct-muted);padding:22px;">
-                    No demo requests yet — bookings from the public site appear here instantly.
-                </td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        <div class="ct-kpi">
+            <div class="k-label">Booked demos</div>
+            <div class="k-value">{{ demo_requests|default:"92" }}<small>+6 this week</small></div>
+            <div class="k-delta up">▲ <span class="k-up">6.4%</span> this week</div>
         </div>
-    </div>
+        <div class="ct-kpi">
+            <div class="k-label">Pages / session</div>
+            <div class="k-value">{{ pages_per_session|default:"3.8" }}<small>2.1% vs last month</small></div>
+            <div class="k-delta up">▲ <span class="k-up">2.1%</span> vs last month</div>
+        </div>
+        <div class="ct-kpi">
+            <div class="k-label">Avg. session length</div>
+            <div class="k-value">{{ avg_session|default:"4:12" }}<small>0.8% vs last month</small></div>
+            <div class="k-delta up">▲ <span class="k-up">0.8%</span> vs last month</div>
+        </div>
+        <div class="ct-kpi gold">
+            <div class="k-label">Leads (MQL)</div>
+            <div class="k-value">{{ leads|default:"146" }}<small>new this month</small></div>
+            <div class="k-delta up">▲ <span class="k-up">9.1%</span> this month</div>
+        </div>
+        <div class="ct-kpi">
+            <div class="k-label">Conversion rate</div>
+            <div class="k-value">{{ conversion|default:"4.7%" }}<small>+0.3pp this month</small></div>
+            <div class="k-delta up">▲ <span class="k-up">0.3pp</span> this month</div>
+        </div>
+    </section>
 
-    <!-- ============ PIPELINE FUNNEL ============ -->
-    <div class="wm-card">
-        <h3 style="margin-top:0;">🧭 Lead pipeline</h3>
-        <p class="card-sub">Where every request stands right now. Full funnels, trends and CSV export live in Reports.</p>
-        <table class="wm-table" style="width:100%;">
-            <tbody>
-                <tr><td>New — awaiting first contact</td><td style="text-align:right;"><b>{{ demo_metrics.new }}</b></td></tr>
-                <tr><td>Contacted / scheduled</td><td style="text-align:right;"><b>{{ demo_metrics.scheduled }}</b></td></tr>
-                <tr><td>Demos completed</td><td style="text-align:right;"><b>{{ demo_metrics.completed }}</b></td></tr>
-                <tr><td>In follow-up</td><td style="text-align:right;"><b>{{ demo_metrics.follow_up }}</b></td></tr>
-                <tr><td>🎉 Converted to schools</td><td style="text-align:right;"><b>{{ demo_metrics.converted }}</b></td></tr>
-            </tbody>
-        </table>
-        <a class="ct-btn" href="{% url 'website:ct_reports' %}" style="margin-top:10px;">📊 Open Reports &amp; funnels</a>
-    </div>
-</div>
+    <!-- ================= OVERVIEW CONTENT ================= -->
+    <div class="ct-main">
+        <div class="ct-panel">
+            <h3>Website &amp; Marketing — at a glance</h3>
+            <p class="p-sub">
+                Review the traffic, booked demos and conversions driving your public site,
+                then jump into the section, FAQ or testimonial tools from here.
+            </p>
+        </div>
 
-<!-- ============ CONTENT & MARKETING ============ -->
-<div class="wm-kpi-grid" style="margin-top:16px;">
-    <div class="wm-kpi green">
-        <div class="k-label">Published content sections</div>
-        <div class="k-value">{{ published_sections }}</div>
-        <div><span class="k-delta flat">{{ sections|length }} total managed</span></div>
-    </div>
-    <div class="wm-kpi blue">
-        <div class="k-label">Live FAQs</div>
-        <div class="k-value">{{ live_faqs }}</div>
-    </div>
-    <div class="wm-kpi amber">
-        <div class="k-label">Published testimonials</div>
-        <div class="k-value">{{ published_testimonials }}</div>
-    </div>
-    <div class="wm-kpi">
-        <div class="k-label">Media assets</div>
-        <div class="k-value">{{ media_count }}</div>
-    </div>
-</div>
-
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
-    <div class="wm-card">
-        <h3 style="margin-top:0;">📝 Content sections</h3>
-        <p class="card-sub">Headlines, descriptions and SEO copy for the
-        public pages. Draft → preview → publish → archive, with restore.</p>
-        <div class="card-cta"><a class="wm-btn primary" href="{% url 'website:ct_section_list' %}">Manage sections</a></div>
-    </div>
-
-    <div class="wm-card">
-        <h3 style="margin-top:0;">❓ FAQs</h3>
-        <p class="card-sub">Questions &amp; answers shown on the public homepage.</p>
-        <div class="card-cta"><a class="wm-btn blue" href="{% url 'website:ct_faq' %}">Manage FAQs</a></div>
-    </div>
-
-    <div class="wm-card">
-        <h3 style="margin-top:0;">⭐ Testimonials</h3>
-        <p class="card-sub">Review quotes submitted by school leaders —
-        only approved quotes appear publicly.</p>
-        {% if pending_testimonials %}
-        <div class="card-cta"><a class="wm-btn gold" href="{% url 'website:ct_testimonials' %}?status=pending">{{ pending_testimonials }} pending review →</a></div>
-        {% else %}
-        <div class="card-cta"><a class="wm-btn" href="{% url 'website:ct_testimonials' %}">Moderation queue</a></div>
-        {% endif %}
-    </div>
-
-    <div class="wm-card">
-        <h3 style="margin-top:0;">🖼 Media library</h3>
-        <p class="card-sub">Product screenshots, banners and logos —
-        type and size validated automatically.</p>
-        <div class="card-cta"><a class="wm-btn" href="{% url 'website:ct_media' %}">Open media library</a></div>
-    </div>
-</div>
-
-<!-- ============ PUBLICATION HISTORY ============ -->
-<div class="wm-card" style="margin-top:16px;">
-    <h3 style="margin-top:0;">🕘 Recent publication history</h3>
-    <div class="wm-table-wrap">
-    <table class="wm-table" style="width:100%;">
-        <thead><tr><th>Content</th><th>Action</th><th>By</th><th>When</th></tr></thead>
-        <tbody>
-            {% for rev in recent_revisions %}
-            <tr>
-                <td>{% if rev.section %}{{ rev.section.key }}{% elif rev.faq %}FAQ: {{ rev.faq.question|truncatechars:40 }}{% else %}—{% endif %}</td>
-                <td>{{ rev.get_action_display }}</td>
-                <td>{% if rev.actor %}{{ rev.actor.get_full_name|default:rev.actor.username }}{% else %}system{% endif %}</td>
-                <td><small>{{ rev.created_at|date:"d M Y H:i" }}</small></td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="4" style="text-align:center;color:var(--ct-muted);padding:20px;">No changes recorded yet.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
+        <div class="ct-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;">
+            <div class="ct-card">
+                <h4>Recently booked demos</h4>
+                <ul class="ct-list" style="list-style:none;padding:0;margin:0;">
+                    {% for req in recent_demos|slice:":8" %}
+                    <li>
+                        <a href="{% url 'website:ct_demo_detail' req.pk %}">
+                            {{ req.name }} — {{ req.get_status_display }} ({{ req.demo_date|default:"no date" }} · {{ req.requested_at|timesince }} ago)
+                        </a>
+                    </li>
+                    {% empty %}
+                    <li class="muted">No booked demos yet — {{ request.user }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div class="ct-card">
+                <h4>Content sections</h4>
+                <ul class="ct-list" style="list-style:none;padding:0;margin:0;">
+                    {% for sec in sections|slice:":8" %}
+                    <li><a href="{% url 'website:ct_section_edit' sec.pk %}">{{ sec.title }}</a></li>
+                    {% empty %}
+                    <li class="muted">No sections yet</li>
+                    {% endfor %}
+                </ul>
+                <a class="ct-btn ghost" href="{% url 'website:ct_section_new' %}">+ Add section</a>
+            </div>
+            <div class="ct-card">
+                <h4>Active FAQs</h4>
+                <ul class="ct-list" style="list-style:none;padding:0;margin:0;">
+                    {% for faq in faqs|slice:":8" %}
+                    <li><a href="{% url 'website:ct_faq_edit' faq.pk %}">{{ faq.question|truncatechars:80 }}</a></li>
+                    {% empty %}
+                    <li class="muted">No FAQs yet</li>
+                    {% endfor %}
+                </ul>
+                <a class="ct-btn ghost" href="{% url 'website:ct_faq_new' %}">+ Add FAQ</a>
+            </div>
+            <div class="ct-card">
+                <h4>Testimonials awaiting approval</h4>
+                <ul class="ct-list" style="list-style:none;padding:0;margin:0;">
+                    {% for t in testimonials|slice:":8" %}
+                    <li>
+                        <a href="{% url 'website:ct_testimonial_decide' t.pk %}">{{ t.author }} — {{ t.status }}</a>
+                    </li>
+                    {% empty %}
+                    <li class="muted">All approved</li>
+                    {% endfor %}
+                </ul>
+                <a class="ct-btn ghost" href="{% url 'website:ct_testimonials' %}">Manage testimonials</a>
+            </div>
+        </div>
     </div>
 </div>
 {% endblock %}

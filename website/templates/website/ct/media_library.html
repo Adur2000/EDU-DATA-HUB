@@ -1,0 +1,56 @@
+{% extends "results/base.html" %}
+
+{% block title %}Media library — Control Tower · EduData Hub{% endblock %}
+
+{% block content %}
+<div class="ct-body">
+    <div class="ct-topbar">
+        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
+            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
+            <span aria-hidden="true">/</span>
+            <span class="ct-breadcrumb-current">Media</span>
+        </nav>
+    </div>
+
+    <div class="ct-main">
+        <div class="ct-panel">
+            <h3>Media library</h3>
+            <p class="p-sub">Upload and manage images and files used by your public pages.</p>
+        </div>
+
+        <div class="ct-table-wrap">
+            <table class="ct-table">
+                <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Dimensions</th>
+                    <th>Uploaded</th>
+                    <th>Action</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for item in media_items %}
+                <tr>
+                    <td>{{ item.name }}</td>
+                    <td>{{ item.mime_type|default:"—" }}</td>
+                    <td>{{ item.width|default:""— }}×{{ item.height|default:""—" }}</td>
+                    <td>{{ item.created_at|date:"M d, Y" }}</td>
+                    <td>
+                        <form method="post" action="{% url 'website:ct_media_delete' item.pk %}" style="display:inline;" onsubmit="return confirm('Delete this media item?');">
+                            {% csrf_token %}
+                            <button class="ct-btn ghost" style="color:#f87171;border-color:rgba(239,68,68,.45);">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="muted" style="text-align:center;padding:24px;">No media yet. Upload from the toolbar.</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

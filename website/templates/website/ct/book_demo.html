@@ -1,0 +1,48 @@
+{% extends "results/base.html" %}
+
+{% block title %}Book a demo — EduData Hub{% endblock %}
+
+{% block content %}
+<div class="ct-body">
+    <div class="ct-topbar">
+        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
+            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
+            <span aria-hidden="true">/</span>
+            <span class="ct-breadcrumb-current">Book a demo</span>
+        </nav>
+    </div>
+
+    <div class="ct-main">
+        <div class="ct-panel" style="max-width:560px;margin:0 auto;">
+            <h3>Book a product walkthrough</h3>
+            <p class="p-sub">
+                Tell us a little about yourself and when you would like to see
+                <b>EduData Hub</b> in action. Our team will confirm the time shortly.
+            </p>
+
+            <form method="post" action="{% url 'website:demo_thanks' %}">
+                {% csrf_token %}
+                <div class="ct-form-group" style="margin-bottom:14px;">
+                    <label for="name">Full name</label>
+                    <input id="name" name="name" type="text" required style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--ct-border-2);border-radius:8px;background:var(--ct-panel);color:var(--ct-text);font-size:13px;">
+                </div>
+                <div class="ct-form-group" style="margin-bottom:14px;">
+                    <label for="email">Email</label>
+                    <input id="email" name="email" type="email" required style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--ct-border-2);border-radius:8px;background:var(--ct-panel);color:var(--ct-text);font-size:13px;">
+                </div>
+                <div class="ct-form-group" style="margin-bottom:14px;">
+                    <label for="company">Company</label>
+                    <input id="company" name="company" type="text" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--ct-border-2);border-radius:8px;background:var(--ct-panel);color:var(--ct-text);font-size:13px;">
+                </div>
+                <div class="ct-form-group" style="margin-bottom:14px;">
+                    <label for="demo_at">Preferred date</label>
+                    <input id="demo_at" name="demo_at" type="date" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--ct-border-2);border-radius:8px;background:var(--ct-panel);color:var(--ct-text);font-size:13px;">
+                </div>
+                <button class="ct-btn gold" type="submit" style="width:100%;">
+                    Request a demo
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

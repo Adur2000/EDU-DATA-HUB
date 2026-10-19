@@ -35,7 +35,6 @@ body { background: #f0f2f5; }
     gap: 4px;
     border-bottom: 2px solid #dee2e6;
     margin-bottom: 18px;
-    flex-wrap: wrap; /* phones: tabs stack instead of overflowing */
 }
 .tab-btn {
     padding: 9px 20px;
@@ -158,7 +157,6 @@ tr:hover td { background: #eef4fd; }
 .modal-box {
     background: #fff; border-radius: 12px;
     padding: 24px; width: 100%; max-width: 480px;
-    max-height: 86vh; overflow-y: auto; /* keyboard/short screens stay scrollable */
     box-shadow: 0 8px 30px rgba(0,0,0,.25);
 }
 .modal-box h4 { margin: 0 0 14px; color: #dc3545; }
@@ -173,13 +171,6 @@ tr:hover td { background: #eef4fd; }
     td, th { padding: 7px 6px; font-size: 9pt; }
     .filter-bar input, .filter-bar select { min-width: 130px; }
     .kpi-strip { gap: 8px; }
-    .card { padding: 14px; }
-    .tab-btn { padding: 8px 14px; font-size: 10pt; }
-    /* Comfortable touch targets on phones/tablets */
-    .btn { min-height: 40px; }
-    .btn-sm { padding: 9px 12px; font-size: 9.5pt; }
-    .toggle-btn { padding: 8px; min-width: 40px; min-height: 40px; }
-    .modal-box { padding: 16px; }
 }
 </style>
 

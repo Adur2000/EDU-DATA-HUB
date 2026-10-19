@@ -1,0 +1,37 @@
+{% extends "results/base.html" %}
+
+{% block title %}Restore section — Control Tower · EduData Hub{% endblock %}
+
+{% block content %}
+<div class="ct-body">
+    <div class="ct-topbar">
+        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
+            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
+            <span aria-hidden="true">/</span>
+            <span class="ct-breadcrumb-current">Restore section</span>
+        </nav>
+    </div>
+
+    <div class="ct-main">
+        <div class="ct-panel" style="max-width:720px;">
+            <h3>Restore “{{ section.title }}”</h3>
+            <p class="p-sub">
+                This will overwrite the live content of this section with the
+                selected revision.
+            </p>
+            <div class="ct-form-group" style="margin-bottom:14px;">
+                <label for="revision">Revision to restore</label>
+                <select id="revision" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--ct-border-2);border-radius:8px;background:var(--ct-panel);color:var(--ct-text);font-size:13px;">
+                    <option value="latest">Latest published version</option>
+                </select>
+            </div>
+            <form method="post" style="display:inline;">
+                {% csrf_token %}
+                <input type="hidden" name="revision_pk" value="{{ revision_pk }}">
+                <button class="ct-btn gold" type="submit">Restore this version</button>
+            </form>
+            <a class="ct-btn ghost" href="{% url 'website:ct_section_edit' section.pk %}">Cancel</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

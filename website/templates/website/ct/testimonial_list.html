@@ -1,0 +1,42 @@
+{% extends "results/base.html" %}
+
+{% block title %}Testimonials — Control Tower · EduData Hub{% endblock %}
+
+{% block content %}
+<div class="ct-body">
+    <div class="ct-topbar">
+        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
+            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
+            <span aria-hidden="true">/</span>
+            <span class="ct-breadcrumb-current">Testimonials</span>
+        </nav>
+    </div>
+
+    <div class="ct-main">
+        <div class="ct-panel">
+            <h3>Customer testimonials</h3>
+            <p class="p-sub">Collected from your users. Approve them to show on the public site.</p>
+            <a class="ct-btn gold" href="{% url 'website:ct_testimonials' %}">Review all testimonials</a>
+        </div>
+
+        <div class="ct-card" style="max-width:860px;">
+            <ul class="ct-list" style="list-style:none;padding:0;margin:0;">
+                {% for t in testimonials %}
+                <li>
+                    <div style="display:flex;gap:14px;align-items:flex-start;">
+                        <div style="flex:0 0 auto;font-size:2rem;">“</div>
+                        <div style="flex:1;">
+                            <b style="display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em;font-size:12px;color:var(--ct-muted);">{{ t.author }}{% if t.role %} · {{ t.role }}{% endif %}</b>
+                            <p style="margin:0;color:#e2e8f0;">{{ t.content|truncatechars:240 }}</p>
+                            <span class="ct-badge active" style="font-size:10px;">{{ t.get_status_display }}</span>
+                        </div>
+                    </div>
+                </li>
+                {% empty %}
+                <li class="muted">No approved testimonials yet.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

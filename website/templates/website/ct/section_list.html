@@ -1,59 +1,54 @@
-{% extends "website/ct/ct_base.html" %}
+{% extends "results/base.html" %}
 
-{% block title %}Content Sections{% endblock %}
+{% block title %}Content sections — Control Tower · EduData Hub{% endblock %}
 
-{% block ct_content %}
-<div class="ct-topbar">
-    <div>
-        <p style="margin:0;"><a href="{% url 'website:ct_marketing' %}" style="color:var(--ct-muted);">← Website &amp; Marketing</a></p>
-        <h1>📝 Content sections</h1>
-        <p class="sub">Editable copy blocks used across the public site — draft, preview, publish, archive</p>
+{% block content %}
+<div class="ct-body">
+    <div class="ct-topbar">
+        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
+            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
+            <span aria-hidden="true">/</span>
+            <span class="ct-breadcrumb-current">Contents</span>
+        </nav>
     </div>
-    <div class="ct-tools">
-        <a class="ct-btn" href="{% url 'website:home' %}" target="_blank" rel="noopener">👁 View live site</a>
-        <a class="ct-btn emerald" href="{% url 'website:ct_section_new' %}">＋ New section</a>
-    </div>
-</div>
 
-<div class="ct-panel">
-    <div class="ct-table-wrap">
-    <table class="ct-table" style="width:100%;">
-        <thead>
-            <tr>
-                <th>Key</th>
-                <th>Title</th>
-                <th>Status</th>
-                <th>SEO title</th>
-                <th>Order</th>
-                <th>Updated</th>
-                <th>By</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for s in sections %}
-            <tr>
-                <td><code style="color:var(--ct-text);">{{ s.key }}</code></td>
-                <td>{{ s.title|default:"—" }}</td>
-                <td>
-                    <span class="ct-pill" style="background:{% if s.status == 'published' %}#22c55e33{% elif s.status == 'draft' %}#f5b94233{% else %}#8ea0bd33{% endif %};padding:3px 9px;border-radius:999px;font-size:.72rem;">
-                        {{ s.get_status_display }}
-                    </span>
-                </td>
-                <td><small style="color:var(--ct-muted);">{{ s.seo_title|default:"—" }}</small></td>
-                <td>{{ s.sort_order }}</td>
-                <td><small>{{ s.updated_at|date:"d M Y H:i" }}</small></td>
-                <td><small>{% if s.updated_by %}{{ s.updated_by.get_full_name|default:s.updated_by.username }}{% else %}—{% endif %}</small></td>
-                <td><a class="ct-btn ghost" href="{% url 'website:ct_section_edit' s.pk %}">Edit →</a></td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="8" style="text-align:center;color:var(--ct-muted);padding:28px;">
-                No content sections yet. Create one to start editing the site copy — the public
-                pages keep working with their built-in defaults until you publish.
-            </td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div class="ct-main">
+        <div class="ct-panel">
+            <h3>Content sections</h3>
+            <p class="p-sub">Manage the blocks that make up your public pages.</p>
+            <a class="ct-btn gold" href="{% url 'website:ct_section_new' %}">+ New section</a>
+        </div>
+
+        <div class="ct-table-wrap">
+            <table class="ct-table">
+                <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Status</th>
+                    <th>Updated</th>
+                    <th>Action</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for sec in sections %}
+                <tr>
+                    <td>{{ sec.title }}</td>
+                    <td>
+                        <span class="ct-badge {% if sec.published %}active{% else %}neutral{% endif %}">
+                            {{ sec.get_published_display|default:"published" }}
+                        </span>
+                    </td>
+                    <td>{{ sec.updated_at|date:"M d, Y" }}</td>
+                    <td><a class="ct-btn ghost" href="{% url 'website:ct_section_edit' sec.pk %}">Edit</a></td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" class="muted" style="text-align:center;padding:24px;">No content sections yet.</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endblock %}

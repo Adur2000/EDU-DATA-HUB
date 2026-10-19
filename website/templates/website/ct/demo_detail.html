@@ -1,139 +1,50 @@
-{% extends "website/ct/ct_base.html" %}
+{% extends "results/base.html" %}
 
-{% block title %}Demo request — {{ demo.full_name }}{% endblock %}
+{% block title %}{{ demo.name }} — Demo request — Control Tower · EduData Hub{% endblock %}
 
-{% block ct_content %}
-<div class="wm-topbar">
-    <div>
-        <p style="margin:0;"><a href="{% url 'website:ct_demo_list' %}" style="color:var(--wm-muted);">← Demo Requests</a></p>
-        <h1>🎯 {{ demo.full_name }} — {{ demo.school_name }}</h1>
-        <p class="sub">Received {{ demo.created_at|date:"D, d M Y H:i" }}
-            {% if demo.submitted_ip %} · IP {{ demo.submitted_ip }}{% endif %}
-        </p>
+{% block content %}
+<div class="ct-body">
+    <div class="ct-topbar">
+        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
+            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
+            <span aria-hidden="true">/</span>
+            <span class="ct-breadcrumb-current">{{ demo.name }} — Demo request</span>
+        </nav>
     </div>
-</div>
 
-<!-- ============ DEMO OVERVIEW KPI CARDS ============ -->
-<div class="wm-kpi-grid" style="margin-bottom:16px;">
-    <div class="wm-kpi blue">
-        <div class="k-label">Status</div>
-        <div class="k-value">
-            <span class="wm-pill" style="background:#6366f133;color:#6366f1;border-color:#6366f155;">
-                {{ demo.get_status_display }}
-            </span>
-        </div>
-    </div>
-    <div class="wm-kpi">
-        <div class="k-label">School</div>
-        <div class="k-value">{{ demo.school_name }}</div>
-    </div>
-    <div class="wm-kpi amber">
-        <div class="k-label">Format</div>
-        <div class="k-value">{{ demo.get_demo_format_display }}</div>
-    </div>
-    <div class="wm-kpi green">
-        <div class="k-label">Interests</div>
-        <div class="k-value">{{ demo.interest_labels|join:", " }}</div>
-    </div>
-    <div class="wm-kpi amber">
-        <div class="k-label">Preferred time</div>
-        <div class="k-value">{{ demo.preferred_at|date:"D, d M Y H:i"|default:"Not yet scheduled" }}</div>
-    </div>
-    <div class="wm-kpi">
-        <div class="k-label">Assigned to</div>
-        <div class="k-value">{% if demo.assigned_to %}{{ demo.assigned_to.get_full_name|default:demo.assigned_to.username }}{% else %}—{% endif %}</div>
-    </div>
-</div>
+    <div class="ct-main">
+        <div class="ct-panel">
+            <h3>{{ demo.name }}</h3>
+            <p class="p-sub">Status: <b>{{ demo.get_status_display }}</b> · booked: {{ demo.demo_date|default:"TBD" }}</p>
 
-<div style="display:grid;grid-template-columns:1.4fr 1fr;gap:16px;align-items:start;">
-
-    <!-- ============ DETAILS + HISTORY ============ -->
-    <div>
-        <div class="wm-card">
-            <h3 style="margin-top:0;">Request details</h3>
-            <table class="wm-table" style="width:100%;">
-                <tr><th style="width:38%;">Email</th><td>{{ demo.work_email }}</td></tr>
-                <tr><th>Phone</th><td>{{ demo.phone }}</td></tr>
-                <tr><th>Role</th><td>{{ demo.professional_role }}</td></tr>
-                <tr><th>School</th><td>{{ demo.school_name }}</td></tr>
-                <tr><th>Population</th><td>{{ demo.get_student_population_display }}</td></tr>
-                <tr><th>Interests</th><td>{{ demo.interest_labels|join:", " }}</td></tr>
-                <tr><th>Format</th><td>{{ demo.get_demo_format_display }}</td></tr>
-                <tr><th>Preferred time</th><td>{{ demo.preferred_at|date:"D, d M Y H:i"|default:"—" }}{% if demo.contact_to_arrange %} (asked us to contact them){% endif %}</td></tr>
-                <tr><th>Marketing consent</th><td>{% if demo.marketing_consent %}✅ Yes{% else %}No{% endif %}</td></tr>
-                <tr><th>Lead source</th><td>{{ demo.source_label }}{% if demo.utm_source %} <small style="color:var(--ct-muted);">(UTM: {{ demo.utm_source }}{% if demo.utm_medium %} / {{ demo.utm_medium }}{% endif %}{% if demo.utm_campaign %} / {{ demo.utm_campaign }}{% endif %})</small>{% endif %}</td></tr>
-                {% if demo.referrer %}<tr><th>Referrer</th><td><small style="color:var(--ct-muted);word-break:break-all;">{{ demo.referrer }}</small></td></tr>{% endif %}
-                {% if demo.user_agent %}<tr><th>Browser / device</th><td><small style="color:var(--ct-muted);word-break:break-all;">{{ demo.user_agent }}</small></td></tr>{% endif %}
-                {% if demo.message %}<tr><th>Message</th><td>{{ demo.message|linebreaksbr }}</td></tr>{% endif %}
-                {% if demo.converted_school %}
-                <tr><th>🔄 Converted</th><td>Linked to <b>{{ demo.converted_school.name }}</b> on {{ demo.converted_at|date:"d M Y" }}</td></tr>
-                {% endif %}
-            </table>
-        </div>
-
-        <div class="wm-card">
-            <h3 style="margin-top:0;">Contact history &amp; internal notes</h3>
-            <p class="card-sub">Visible only to Control Tower operators — never shown to schools or the public.</p>
-
-            <form method="post" action="{% url 'website:ct_demo_note' demo.pk %}" style="margin-bottom:18px;">
-                {% csrf_token %}
-                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;">
-                    {{ note_form.kind }}
-                    <textarea name="body" rows="2" maxlength="2000" required
-                              placeholder="Log a call, email, meeting or internal note…"
-                              style="flex:1;min-width:220px;background:var(--wm-panel-2);color:var(--wm-text);border:1px solid var(--wm-border);border-radius:8px;padding:10px;"></textarea>
-                    <button class="wm-btn primary" type="submit">Add note</button>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <div class="ct-card">
+                    <b>Email</b><br>{{ demo.email }}
                 </div>
-            </form>
-
-            {% for a in activities %}
-            <div style="border-left:3px solid var(--ct-border-2);padding:8px 14px;margin-bottom:10px;">
-                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                    <b style="font-size:.85rem;">{{ a.get_kind_display }}</b>
-                    <small style="color:var(--ct-muted);">{{ a.created_at|date:"d M Y H:i" }} · {% if a.actor %}{{ a.actor.get_full_name|default:a.actor.username }}{% else %}system{% endif %}</small>
+                <div class="ct-card">
+                    <b>Company</b><br>{{ demo.company|default:"—" }}
                 </div>
-                <div style="font-size:.9rem;margin-top:4px;">{{ a.body|linebreaksbr }}</div>
+                <div class="ct-card">
+                    <b>Location</b><br>{{ demo.location|default:"—" }}
+                </div>
+                <div class="ct-card">
+                    <b>Requested at</b><br>{{ demo.requested_at }}
+                </div>
             </div>
-            {% empty %}
-            <p style="color:var(--ct-muted);">No contact history yet.</p>
-            {% endfor %}
-        </div>
-    </div>
 
-    <!-- ============ WORKFLOW ============ -->
-    <div>
-        <div class="wm-card" style="margin-bottom:16px;">
-            <h3 style="margin-top:0;">Workflow</h3>
-            <form method="post" action="{% url 'website:ct_demo_update' demo.pk %}">
+            <div class="ct-form-group" style="margin-top:14px;">
+                <label for="note">Internal note</label>
+                <textarea id="note" rows="3" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--ct-border-2);border-radius:8px;background:var(--ct-panel);color:var(--ct-text);font-size:13px;">{{ demo.notes }}</textarea>
+            </div>
+            <form method="post" action="{% url 'website:ct_demo_note' demo.pk %}" style="margin-top:8px;display:flex;gap:8px;align-items:center;">
                 {% csrf_token %}
-                <label for="{{ workflow_form.status.id_for_label }}">Status</label>
-                {{ workflow_form.status }}
-                <br><br>
-                <label for="{{ workflow_form.assigned_to.id_for_label }}">Assigned to</label>
-                {{ workflow_form.assigned_to }}
-                <br><br>
-                <label for="{{ workflow_form.scheduled_at.id_for_label }}">Confirmed demo time</label>
-                {{ workflow_form.scheduled_at }}
-                <br><br>
-                {% for field in workflow_form %}
-                    {% for e in field.errors %}<div class="wm-form error">{{ e }}</div>{% endfor %}
-                {% endfor %}
-                <button class="wm-btn primary block" type="submit">Save workflow</button>
+                <input type="hidden" name="note" value="{{ demo.notes }}">
+                <button class="ct-btn ghost" type="submit">Save note</button>
             </form>
-        </div>
 
-        <div class="wm-card">
-            <h3 style="margin-top:0;">Record conversion</h3>
-            <p class="card-sub">When this prospect's school is onboarded,
-            link the <b>existing</b> school record created through the normal flow — this avoids
-            duplicate school records.</p>
-            <form method="post" action="{% url 'website:ct_demo_convert' demo.pk %}">
+            <form method="post" action="{% url 'website:ct_demo_convert' demo.pk %}" style="margin-top:12px;display:inline;">
                 {% csrf_token %}
-                <label for="{{ convert_form.school.id_for_label }}">Convert to school</label>
-                {{ convert_form.school }}
-                <br><br>
-                {% for e in convert_form.school.errors %}<div class="wm-form error">{{ e }}</div>{% endfor %}
-                <button class="wm-btn gold block" type="submit">Mark as converted</button>
+                <button class="ct-btn emerald" type="submit">Convert to lead</button>
             </form>
         </div>
     </div>

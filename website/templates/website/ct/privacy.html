@@ -1,0 +1,33 @@
+{% extends "results/base.html" %}
+
+{% block title %}Privacy policy — EduData Hub{% endblock %}
+
+{% block content %}
+<div class="ct-body">
+    <div class="ct-topbar">
+        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
+            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
+            <span aria-hidden="true">/</span>
+            <span class="ct-breadcrumb-current">Privacy policy</span>
+        </nav>
+    </div>
+
+    <div class="ct-main">
+        <div class="ct-panel">
+            <h3>Privacy policy</h3>
+            <p class="p-sub">Last updated: {{ year }}</p>
+            <p>
+                EduData Hub takes your privacy seriously. This policy explains how we
+                collect, use and protect the information you provide when trying the
+                platform.
+            </p>
+            <h4>What we collect</h4>
+            <p>We only collect the information you choose to share with us, such as your name and contact details, when you book a demo.</p>
+            <h4>How we use it</h4>
+            <p>We use the information to respond to your request and to improve our services.</p>
+            <h4>Your rights</h4>
+            <p>You can ask us to delete your data at any time.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

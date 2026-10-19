@@ -1,0 +1,27 @@
+{% extends "results/base.html" %}
+
+{% block title %}Demo requested — EduData Hub{% endblock %}
+
+{% block content %}
+<div class="ct-body">
+    <div class="ct-topbar">
+        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
+            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
+            <span aria-hidden="true">/</span>
+            <span class="ct-breadcrumb-current">Thank you</span>
+        </nav>
+    </div>
+
+    <div class="ct-main">
+        <div class="ct-panel" style="max-width:520px;margin:0 auto;text-align:center;padding:32px 24px;">
+            <div style="font-size:2.4rem;margin-bottom:10px;">✅</div>
+            <h2 style="margin:0 0 6px;font-size:22px;">Demo request received</h2>
+            <p class="p-sub" style="margin-bottom:14px;">
+                Thanks, {{ request.user }}. Our team will confirm your preferred
+                time within one business day.
+            </p>
+            <a class="ct-btn gold" href="{% url 'website:ct_home' %}">← Back to overview</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

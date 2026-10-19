@@ -108,8 +108,6 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'django.contrib.humanize',
     'results.apps.ResultsConfig',  # your custom app
-    # Public marketing website + demo booking + Website & Marketing CMS
-    'website.apps.WebsiteConfig',
     # Feature modules (see docs/ARCHITECTURE.md)
     'modules.example.apps.ExampleConfig',
     'modules.transport.apps.TransportConfig',
@@ -132,10 +130,6 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
-    # Compresses HTML/JSON on the wire (the school dashboard's 317KB HTML
-    # drops to ~37KB) — the single biggest page-load win on mobile data.
-    # Skips anything already encoded and anything that doesn't get smaller.
-    'django.middleware.gzip.GZipMiddleware',
     # Resolves the real visitor IP from Cloudflare / Railway proxy headers.
     'srms.middleware.CloudflareRealIPMiddleware',
     # Serves collected static files with compression + far-future cache headers.

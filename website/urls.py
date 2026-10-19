@@ -1,9 +1,10 @@
-"""URLs for the public website & marketing app.
+"""URL configuration for the Control Tower website-management app.
 
-Public routes are mounted at the project root (see srms/urls.py); Control
-Tower management routes live under /control-tower/ so they can never collide
-with school-management application URLs.
+Public marketing routes are served by ``website.views`` and mounted at the
+project root (see srms/urls.py). Control Tower management routes are mounted
+under /control-tower/ so they can never collide with school-management URLs.
 """
+
 from django.urls import path
 
 from . import ct_views, views
@@ -24,44 +25,94 @@ urlpatterns = [
 
     # ── Control Tower: Demo Management ───────────────────────────────────
     path("control-tower/demos/", ct_views.demo_list, name="ct_demo_list"),
-    path("control-tower/demos/<int:pk>/", ct_views.demo_detail,
-         name="ct_demo_detail"),
-    path("control-tower/demos/<int:pk>/update/", ct_views.demo_update,
-         name="ct_demo_update"),
-    path("control-tower/demos/<int:pk>/note/", ct_views.demo_add_note,
-         name="ct_demo_note"),
-    path("control-tower/demos/<int:pk>/convert/", ct_views.demo_convert,
-         name="ct_demo_convert"),
+    path(
+        "control-tower/demos/<int:pk>/",
+        ct_views.demo_detail,
+        name="ct_demo_detail",
+    ),
+    path(
+        "control-tower/demos/<int:pk>/update/",
+        ct_views.demo_update,
+        name="ct_demo_update",
+    ),
+    path(
+        "control-tower/demos/<int:pk>/note/",
+        ct_views.demo_add_note,
+        name="ct_demo_note",
+    ),
+    path(
+        "control-tower/demos/<int:pk>/convert/",
+        ct_views.demo_convert,
+        name="ct_demo_convert",
+    ),
 
     # ── Control Tower: Website Management (hub + reports + CMS) ──────────
-    path("control-tower/website/", ct_views.website_home, name="ct_home"),
+    path(
+        "control-tower/website/",
+        ct_views.website_home,
+        name="ct_home",
+    ),
     # Backwards-compatible alias — older links/tests use ct_marketing.
-    path("control-tower/website/", ct_views.website_home,
-         name="ct_marketing"),
-    path("control-tower/website/reports/", ct_views.reports,
-         name="ct_reports"),
-    path("control-tower/website/reports/export/", ct_views.reports_export,
-         name="ct_reports_export"),
-    path("control-tower/website/sections/", ct_views.section_list,
-         name="ct_section_list"),
-    path("control-tower/website/sections/new/", ct_views.section_edit,
-         name="ct_section_new"),
-    path("control-tower/website/sections/<int:pk>/", ct_views.section_edit,
-         name="ct_section_edit"),
-    path("control-tower/website/sections/<int:pk>/restore/<int:revision_pk>/",
-         ct_views.section_restore, name="ct_section_restore"),
-    path("control-tower/website/faqs/", ct_views.faq_manage,
-         name="ct_faq"),
-    path("control-tower/website/faqs/new/", ct_views.faq_manage,
-         name="ct_faq_new"),
-    path("control-tower/website/faqs/<int:pk>/", ct_views.faq_manage,
-         name="ct_faq_edit"),
-    path("control-tower/website/testimonials/", ct_views.testimonial_review,
-         name="ct_testimonials"),
-    path("control-tower/website/testimonials/<int:pk>/decide/",
-         ct_views.testimonial_decide, name="ct_testimonial_decide"),
-    path("control-tower/website/media/", ct_views.media_library,
-         name="ct_media"),
-    path("control-tower/website/media/<int:pk>/delete/", ct_views.media_delete,
-         name="ct_media_delete"),
+    path(
+        "control-tower/website/",
+        ct_views.website_home,
+        name="ct_marketing",
+    ),
+    path(
+        "control-tower/website/reports/",
+        ct_views.reports,
+        name="ct_reports",
+    ),
+    path(
+        "control-tower/website/reports/export/",
+        ct_views.reports_export,
+        name="ct_reports_export",
+    ),
+    path(
+        "control-tower/website/sections/",
+        ct_views.section_list,
+        name="ct_section_list",
+    ),
+    path(
+        "control-tower/website/sections/new/",
+        ct_views.section_edit,
+        name="ct_section_new",
+    ),
+    path(
+        "control-tower/website/sections/<int:pk>/",
+        ct_views.section_edit,
+        name="ct_section_edit",
+    ),
+    path(
+        "control-tower/website/sections/<int:pk>/restore/<int:revision_pk>/",
+        ct_views.section_restore,
+        name="ct_section_restore",
+    ),
+    path("control-tower/website/faqs/", ct_views.faq_manage, name="ct_faq"),
+    path(
+        "control-tower/website/faqs/new/",
+        ct_views.faq_manage,
+        name="ct_faq_new",
+    ),
+    path(
+        "control-tower/website/faqs/<int:pk>/",
+        ct_views.faq_manage,
+        name="ct_faq_edit",
+    ),
+    path(
+        "control-tower/website/testimonials/",
+        ct_views.testimonial_review,
+        name="ct_testimonials",
+    ),
+    path(
+        "control-tower/website/testimonials/<int:pk>/decide/",
+        ct_views.testimonial_decide,
+        name="ct_testimonial_decide",
+    ),
+    path("control-tower/website/media/", ct_views.media_library, name="ct_media"),
+    path(
+        "control-tower/website/media/<int:pk>/delete/",
+        ct_views.media_delete,
+        name="ct_media_delete",
+    ),
 ]

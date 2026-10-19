@@ -1,0 +1,31 @@
+{% extends "results/base.html" %}
+
+{% block title %}Terms of service — EduData Hub{% endblock %}
+
+{% block content %}
+<div class="ct-body">
+    <div class="ct-topbar">
+        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
+            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
+            <span aria-hidden="true">/</span>
+            <span class="ct-breadcrumb-current">Terms of service</span>
+        </nav>
+    </div>
+
+    <div class="ct-main">
+        <div class="ct-panel">
+            <h3>Terms of service</h3>
+            <p class="p-sub">Last updated: {{ year }}</p>
+            <p>
+                By booking a demo or using the EduData Hub control tools you agree to
+                these terms. Explore the platform in good faith and respect the
+                confidentiality of any data you download.
+            </p>
+            <h4>Demo requests</h4>
+            <p>Your demo request is retained so our team can follow up with you.</p>
+            <h4>Account access</h4>
+            <p>Your account is personal to you and must not be shared with third parties.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

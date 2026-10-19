@@ -1,124 +1,57 @@
-{% extends "website/ct/ct_base.html" %}
+{% extends "results/base.html" %}
 
-{% block title %}Demo Requests{% endblock %}
+{% block title %}Demo requests — Control Tower · EduData Hub{% endblock %}
 
-{% block ct_content %}
-<div class="wm-topbar">
-    <div>
-        <h1>🎯 Demo Requests</h1>
-        <p class="sub">Public demo bookings — visible only to platform operators</p>
+{% block content %}
+<div class="ct-body">
+    <div class="ct-topbar">
+        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
+            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
+            <span aria-hidden="true">/</span>
+            <span class="ct-breadcrumb-current">Demo requests</span>
+        </nav>
     </div>
-</div>
 
-<!-- ============ OVERVIEW KPI CARDS ============ -->
-<div class="wm-kpi-grid">
-    <div class="wm-kpi blue">
-        <div class="k-label">Total requests</div>
-        <div class="k-value">{{ metrics.total }}</div>
-    </div>
-    <div class="wm-kpi green">
-        <div class="k-label">Completed</div>
-        <div class="k-value">{{ metrics.completed }}</div>
-    </div>
-    <div class="wm-kpi amber">
-        <div class="k-label">Scheduled</div>
-        <div class="k-value">{{ metrics.scheduled }}</div>
-    </div>
-    <div class="wm-kpi">
-        <div class="k-label">New / awaiting contact</div>
-        <div class="k-value">{{ metrics.new }}</div>
-    </div>
-    <div class="wm-kpi amber">
-        <div class="k-label">Follow-ups due</div>
-        <div class="k-value">{{ metrics.follow_ups_due }}</div>
-    </div>
-    <div class="wm-kpi green">
-        <div class="k-label">Converted</div>
-        <div class="k-value">{{ metrics.converted }}</div>
-        <div><span class="k-delta flat">{{ metrics.conversion_rate }}% conversion</span></div>
-    </div>
-</div>
-
-<!-- ============ FILTERS ============ -->
-<div class="wm-card">
-    <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
-        <div class="w-pull" style="flex:1 1 200px;">
-            <label for="q">Search</label>
-            <input id="q" name="q" value="{{ filters.q }}" placeholder="Name, email, school, phone…">
+    <div class="ct-main">
+        <div class="ct-panel">
+            <h3>Demo requests</h3>
+            <p class="p-sub">Prospects who have requested a walkthrough of <b>EduData Hub</b>.</p>
         </div>
-        <div class="w-pull" style="flex:1 1 150px;">
-            <label for="status">Status</label>
-            <select id="status" name="status">
-                <option value="">All statuses</option>
-                {% for value, label in status_choices %}
-                <option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>
+
+        <div class="ct-table-wrap">
+            <table class="ct-table">
+                <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Contact</th>
+                    <th>Requested</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for req in demo_requests %}
+                <tr>
+                    <td>{{ req.name }}</td>
+                    <td><a href="mailto:{{ req.email }}">{{ req.email }}</a>{% if req.company %} · {{ req.company }}{% endif %}</td>
+                    <td>{{ req.demo_date|default:"TBD" }}</td>
+                    <td><span class="ct-badge {% if req.status == "new" %}neutral{% elif req.status == "converted" %}paid{% else %}active{% endif %}">{{ req.get_status_display }}</span></td>
+                    <td>
+                        <a class="ct-btn ghost" href="{% url 'website:ct_demo_detail' req.pk %}">View</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="muted" style="text-align:center;padding:24px;">No demo requests yet. You'll find them here once prospects book a walkthrough.</td>
+                </tr>
                 {% endfor %}
-            </select>
+                </tbody>
+            </table>
         </div>
-        <div class="w-pull" style="flex:1 1 150px;">
-            <label for="school">School contains</label>
-            <input id="school" name="school" value="{{ filters.school }}">
-        </div>
-        <div class="w-pull" style="flex:1 1 140px;">
-            <label for="from">From</label>
-            <input id="from" type="date" name="from" value="{{ filters.from }}">
-        </div>
-        <div class="w-pull" style="flex:1 1 140px;">
-            <label for="to">To</label>
-            <input id="to" type="date" name="to" value="{{ filters.to }}">
-        </div>
-        <div style="flex:1 1 auto;display:flex;gap:8px;align-items:center;">
-            <button class="wm-btn primary" type="submit">Filter</button>
-            {% if filters.q or filters.status or filters.school or filters.from or filters.to %}
-            <a class="wm-btn ghost sm" href="{% url 'website:ct_demo_list' %}">Clear</a>
-            {% endif %}
-        </div>
-    </form>
-</div>
 
-<!-- ============ LIST ============ -->
-<div class="wm-card">
-    <table class="wm-table" style="width:100%;">
-        <thead>
-            <tr>
-                <th>Contact</th>
-                <th>School</th>
-                <th>Interests</th>
-                <th>Format</th>
-                <th>Source</th>
-                <th>Status</th>
-                <th>Assigned</th>
-                <th>Received</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for d in demo_requests %}
-            <tr>
-                <td>
-                    <b>{{ d.full_name }}</b><br>
-                    <small style="color:var(--ct-muted);">{{ d.work_email }} · {{ d.phone }}</small>
-                </td>
-                <td>{{ d.school_name }}<br><small style="color:var(--ct-muted);">{{ d.get_student_population_display }}</small></td>
-                <td><small>{{ d.interest_labels|join:", " }}</small></td>
-                <td>{{ d.get_demo_format_display }}</td>
-                <td><small style="color:var(--ct-muted);">{{ d.source_label }}</small></td>
-                <td>
-                    <span class="ct-pill" style="background:{% if d.status == 'new' %}#6366f133{% elif d.status == 'scheduled' %}#f5b94233{% elif d.status == 'completed' %}#22c55e33{% elif d.status == 'follow_up' %}#f59e0b33{% elif d.status == 'closed' %}#8ea0bd33{% else %}#22d3ee33{% endif %};">
-                        {{ d.get_status_display }}
-                    </span>
-                    {% if d.is_overdue_follow_up %}<span class="ct-pill" style="background:#ef444433;color:#fca5a5;">overdue</span>{% endif %}
-                </td>
-                <td>{% if d.assigned_to %}{{ d.assigned_to.get_full_name|default:d.assigned_to.username }}{% else %}—{% endif %}</td>
-                <td><small>{{ d.created_at|date:"d M Y" }}</small></td>
-                <td><a class="wm-btn ghost sm" href="{% url 'website:ct_demo_detail' d.pk %}">Open →</a></td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="9" style="text-align:center;color:var(--ct-muted);padding:28px;">
-                No demo requests match these filters.
-            </td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
+        <div class="ct-grid" style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;">
+            <a class="ct-btn gold" href="{% url 'website:book_demo' %}">+ Book a demo</a>
+        </div>
+    </div>
 </div>
 {% endblock %}

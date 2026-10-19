@@ -1,189 +1,50 @@
-{% extends "website/ct/ct_base.html" %}
+{% extends "results/base.html" %}
 
-{% block title %}Website Reports{% endblock %}
+{% block title %}Reports & funnels — Control Tower · EduData Hub{% endblock %}
 
-{% block ct_content %}
-<div class="ct-topbar">
-    <div>
-        <p style="margin:0;"><a href="{% url 'website:ct_home' %}" style="color:var(--ct-muted);">← Website Management</a></p>
-        <h1>📊 Website Reports &amp; Funnels</h1>
-        <p class="sub">Where demo leads come from, what they want, and how quickly we respond</p>
+{% block content %}
+<div class="ct-body">
+    <div class="ct-topbar">
+        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
+            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
+            <span aria-hidden="true">/</span>
+            <span class="ct-breadcrumb-current">Reports &amp; funnels</span>
+        </nav>
     </div>
-    <div class="ct-tools">
-        <a class="ct-btn emerald" href="{{ export_url }}">⬇ Export CSV</a>
-    </div>
-</div>
 
-<!-- ============ FILTERS ============ -->
-<div class="ct-panel" style="margin-bottom:14px;">
-    <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
-        <div>
-            <label style="font-size:.75rem;color:var(--ct-muted);">From</label><br>
-            <input type="date" name="from" value="{{ filters.from }}" class="ct-select">
+    <div class="ct-main">
+        <div class="ct-panel">
+            <h3>Reports &amp; funnels</h3>
+            <p class="p-sub">Export the marketing funnel metrics for your website, bookings and conversions.</p>
+            <a class="ct-btn gold" href="{% url 'website:ct_reports_export' %}">Export report</a>
         </div>
-        <div>
-            <label style="font-size:.75rem;color:var(--ct-muted);">To</label><br>
-            <input type="date" name="to" value="{{ filters.to }}" class="ct-select">
+
+        <div class="ct-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;">
+            <div class="ct-card">
+                <h4>Website traffic</h4>
+                <ul class="ct-list" style="list-style:none;padding:0;margin:0;">
+                    <li class="muted">Sessions, page views, users</li>
+                    <li class="muted">Bounce rate &amp; avg. session</li>
+                    <li class="muted">Top pages &amp; sources</li>
+                </ul>
+            </div>
+            <div class="ct-card">
+                <h4>Marketing funnel</h4>
+                <ul class="ct-list" style="list-style:none;padding:0;margin:0;">
+                    <li class="muted">Visited site</li>
+                    <li class="muted">Booked a demo</li>
+                    <li class="muted">Converted</li>
+                </ul>
+            </div>
+            <div class="ct-card">
+                <h4>Leads</h4>
+                <ul class="ct-list" style="list-style:none;padding:0;margin:0;">
+                    <li class="muted">MQLs created</li>
+                    <li class="muted">Demo requests</li>
+                    <li class="muted">Conversion rate</li>
+                </ul>
+            </div>
         </div>
-        <button class="ct-btn" type="submit">Apply range</button>
-        {% if filters.from or filters.to %}
-        <a class="ct-btn ghost" href="{% url 'website:ct_reports' %}">All time</a>
-        {% endif %}
-    </form>
-</div>
-
-<!-- ============ KPIs ============ -->
-<div class="ct-kpi-grid">
-    <div class="ct-kpi" style="--ct-accent:#6366f1;">
-        <div class="k-label">Demo requests</div>
-        <div class="k-value">{{ metrics.total }}</div>
-    </div>
-    <div class="ct-kpi" style="--ct-accent:#22c55e;">
-        <div class="k-label">Conversion rate</div>
-        <div class="k-value">{{ metrics.conversion_rate }}%</div>
-        <div><span class="k-delta flat">{{ metrics.converted }} converted</span></div>
-    </div>
-    <div class="ct-kpi" style="--ct-accent:#f5b942;">
-        <div class="k-label">Scheduled demos</div>
-        <div class="k-value">{{ metrics.scheduled }}</div>
-    </div>
-    <div class="ct-kpi" style="--ct-accent:#22d3ee;">
-        <div class="k-label">Completed demos</div>
-        <div class="k-value">{{ metrics.completed }}</div>
-    </div>
-    <div class="ct-kpi" style="--ct-accent:#f59e0b;">
-        <div class="k-label">Follow-ups due</div>
-        <div class="k-value">{{ metrics.follow_ups_due }}</div>
-    </div>
-    <div class="ct-kpi" style="--ct-accent:#a78bfa;">
-        <div class="k-label">Median first response</div>
-        <div class="k-value">{% if metrics.median_first_touch != None %}{{ metrics.median_first_touch }}h{% else %}—{% endif %}</div>
-        <div><span class="k-delta flat">request → first touch</span></div>
     </div>
 </div>
-
-<!-- ============ CHARTS ============ -->
-<div style="display:grid;grid-template-columns:1.4fr 1fr;gap:16px;align-items:start;">
-    <div class="ct-panel">
-        <h3 style="margin-top:0;">📈 Requests over time</h3>
-        <canvas id="trendChart" height="110"></canvas>
-        {% if not chart_has_trend %}{% endif %}
-        {% if not metrics.total %}<p style="color:var(--ct-muted);font-size:.85rem;text-align:center;padding:12px;">No demo requests in this range yet.</p>{% endif %}
-    </div>
-    <div class="ct-panel">
-        <h3 style="margin-top:0;">🎯 Demo format preference</h3>
-        <canvas id="formatChart" height="150"></canvas>
-    </div>
-</div>
-
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;margin-top:16px;">
-    <div class="ct-panel">
-        <h3 style="margin-top:0;">🔥 Most-requested areas</h3>
-        <canvas id="interestChart" height="150"></canvas>
-    </div>
-    <div class="ct-panel">
-        <h3 style="margin-top:0;">🧭 Lead sources</h3>
-        <canvas id="sourceChart" height="150"></canvas>
-    </div>
-</div>
-
-<!-- ============ FUNNEL + TABLES ============ -->
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;margin-top:16px;">
-    <div class="ct-panel">
-        <h3 style="margin-top:0;">🧭 Pipeline funnel</h3>
-        <table class="ct-table" style="width:100%;">
-            <tbody>
-                {% for label, n in funnel %}
-                <tr>
-                    <td>{{ label }}</td>
-                    <td style="text-align:right;"><b>{{ n }}</b></td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-
-    <div class="ct-panel">
-        <h3 style="margin-top:0;">🏫 Schools most interested</h3>
-        <table class="ct-table" style="width:100%;">
-            <thead><tr><th>School</th><th style="text-align:right;">Requests</th></tr></thead>
-            <tbody>
-                {% for row in top_schools %}
-                <tr><td>{{ row.school_name }}</td><td style="text-align:right;">{{ row.n }}</td></tr>
-                {% empty %}
-                <tr><td colspan="2" style="text-align:center;color:var(--ct-muted);padding:16px;">No data yet.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
-
-<div class="ct-panel" style="margin-top:16px;">
-    <h3 style="margin-top:0;">🎓 Student population of interested schools</h3>
-    <table class="ct-table" style="width:100%;">
-        <thead><tr><th>Size band</th><th style="text-align:right;">Requests</th></tr></thead>
-        <tbody>
-            {% for row in by_population %}
-            <tr><td>{{ row.label }}</td><td style="text-align:right;">{{ row.n }}</td></tr>
-            {% empty %}
-            <tr><td colspan="2" style="text-align:center;color:var(--ct-muted);padding:16px;">No data yet.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-
-<!-- Chart data (JSON, injected server-side) + Chart.js (same CDN as the dashboards) -->
-<script id="report-data" type="application/json">{{ chart_data|safe }}</script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-(function () {
-    var el = document.getElementById("report-data");
-    if (!el || typeof Chart === "undefined") return;
-    var DATA;
-    try { DATA = JSON.parse(el.textContent); } catch (e) { return; }
-
-    if (window.Chart) {
-        Chart.defaults.color = "#94a3b8";
-        Chart.defaults.borderColor = "rgba(148,163,184,.14)";
-        Chart.defaults.font.family = "inherit";
-    }
-    var PALETTE = ["#6366f1", "#22d3ee", "#f5b942", "#22c55e", "#f59e0b", "#a78bfa", "#ef4444", "#8ea0bd"];
-
-    function bar(id, labels, values, horizontal) {
-        var c = document.getElementById(id);
-        if (!c || !labels.length) return;
-        new Chart(c, {
-            type: "bar",
-            data: { labels: labels, datasets: [{ data: values, backgroundColor: PALETTE, borderRadius: 6, maxBarThickness: 26 }] },
-            options: {
-                indexAxis: horizontal ? "y" : "x",
-                plugins: { legend: { display: false } },
-                scales: {
-                    x: { grid: { display: horizontal }, ticks: { precision: 0 } },
-                    y: { grid: { display: !horizontal }, ticks: { precision: 0 } }
-                }
-            }
-        });
-    }
-
-    bar("trendChart", DATA.trend.labels, DATA.trend.values, false);
-    bar("interestChart", DATA.interests.labels, DATA.interests.values, true);
-    bar("sourceChart", DATA.sources.labels, DATA.sources.values, true);
-
-    var fmt = document.getElementById("formatChart");
-    if (fmt && DATA.formats.labels.length) {
-        new Chart(fmt, {
-            type: "doughnut",
-            data: {
-                labels: DATA.formats.labels,
-                datasets: [{ data: DATA.formats.values, backgroundColor: PALETTE, borderWidth: 0 }]
-            },
-            options: {
-                plugins: { legend: { position: "bottom", labels: { boxWidth: 10, padding: 10 } } },
-                cutout: "58%"
-            }
-        });
-    }
-})();
-</script>
 {% endblock %}

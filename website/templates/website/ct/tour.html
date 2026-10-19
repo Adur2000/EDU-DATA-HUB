@@ -1,0 +1,53 @@
+{% extends "results/base.html" %}
+
+{% block title %}Tour — Control Tower · EduData Hub{% endblock %}
+
+{% block content %}
+<div class="ct-body">
+    <div class="ct-topbar">
+        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
+            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
+            <span aria-hidden="true">/</span>
+            <span class="ct-breadcrumb-current">Tour</span>
+        </nav>
+    </div>
+
+    <div class="ct-main">
+        <div class="ct-panel">
+            <h3>Control Tower — website tour</h3>
+            <p class="p-sub">
+                A short walkthrough of everything you can manage for the public website
+                and marketing programme from the Control Tower.
+            </p>
+        </div>
+
+        <div class="ct-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;">
+            <div class="ct-card">
+                <h4>1. Overview</h4>
+                <p>Dashboard of live visits, booked demos and conversions for your public site.</p>
+            </div>
+            <div class="ct-card">
+                <h4>2. Demo requests</h4>
+                <p>Capture, schedule and convert prospect demo requests made through the site.</p>
+            </div>
+            <div class="ct-card">
+                <h4>3. Content sections</h4>
+                <p>Author and publish the sections that make up your public pages.</p>
+            </div>
+            <div class="ct-card">
+                <h4>4. FAQs &amp; testimonials</h4>
+                <p>Keep the FAQ catalogue in sync and review customer testimonials before they go live.</p>
+            </div>
+            <div class="ct-card">
+                <h4>5. Media library</h4>
+                <p>Upload and organise the images and files your public pages reference.</p>
+            </div>
+        </div>
+
+        <div class="ct-grid" style="margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;">
+            <a class="ct-btn gold" href="{% url 'website:ct_home' %}">← Take me to Overview</a>
+            <a class="ct-btn" href="{% url 'website:book_demo' %}">Book a product walkthrough</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
