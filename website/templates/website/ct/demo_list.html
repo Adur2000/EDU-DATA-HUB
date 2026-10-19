@@ -3,7 +3,7 @@
 {% block title %}Demo Requests{% endblock %}
 
 {% block ct_content %}
-<div class="ct-topbar">
+<div class="wm-topbar">
     <div>
         <h1>🎯 Demo Requests</h1>
         <p class="sub">Public demo bookings — visible only to platform operators</p>
@@ -11,28 +11,28 @@
 </div>
 
 <!-- ============ METRICS ============ -->
-<div class="ct-kpi-grid">
-    <div class="ct-kpi" style="--ct-accent:#6366f1;">
+<div class="wm-kpi-grid">
+    <div class="wm-kpi blue">
         <div class="k-label">Total requests</div>
         <div class="k-value">{{ metrics.total }}</div>
     </div>
-    <div class="ct-kpi" style="--ct-accent:#22d3ee;">
+    <div class="wm-kpi">
         <div class="k-label">New</div>
         <div class="k-value">{{ metrics.new }}</div>
     </div>
-    <div class="ct-kpi" style="--ct-accent:#f5b942;">
+    <div class="wm-kpi amber">
         <div class="k-label">Scheduled</div>
         <div class="k-value">{{ metrics.scheduled }}</div>
     </div>
-    <div class="ct-kpi" style="--ct-accent:#22c55e;">
+    <div class="wm-kpi green">
         <div class="k-label">Completed</div>
         <div class="k-value">{{ metrics.completed }}</div>
     </div>
-    <div class="ct-kpi" style="--ct-accent:#f59e0b;">
+    <div class="wm-kpi amber">
         <div class="k-label">Follow-ups due</div>
         <div class="k-value">{{ metrics.follow_ups_due }}</div>
     </div>
-    <div class="ct-kpi" style="--ct-accent:#22c55e;">
+    <div class="wm-kpi green">
         <div class="k-label">Converted</div>
         <div class="k-value">{{ metrics.converted }}</div>
         <div><span class="k-delta flat">{{ metrics.conversion_rate }}% conversion</span></div>
@@ -40,44 +40,45 @@
 </div>
 
 <!-- ============ FILTERS ============ -->
-<div class="ct-panel" style="margin-bottom:16px;">
+<div class="wm-card">
     <form method="get" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
-        <div>
-            <label style="font-size:.75rem;color:var(--ct-muted);">Search</label><br>
-            <input name="q" value="{{ filters.q }}" placeholder="Name, email, school, phone…"
-                   class="ct-select" style="min-width:200px;">
+        <div class="w-pull" style="flex:1 1 200px;">
+            <label for="q">Search</label>
+            <input id="q" name="q" value="{{ filters.q }}" placeholder="Name, email, school, phone…">
         </div>
-        <div>
-            <label style="font-size:.75rem;color:var(--ct-muted);">Status</label><br>
-            <select name="status" class="ct-select">
+        <div class="w-pull" style="flex:1 1 150px;">
+            <label for="status">Status</label>
+            <select id="status" name="status">
                 <option value="">All statuses</option>
                 {% for value, label in status_choices %}
                 <option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
             </select>
         </div>
-        <div>
-            <label style="font-size:.75rem;color:var(--ct-muted);">School contains</label><br>
-            <input name="school" value="{{ filters.school }}" class="ct-select" style="min-width:150px;">
+        <div class="w-pull" style="flex:1 1 150px;">
+            <label for="school">School contains</label>
+            <input id="school" name="school" value="{{ filters.school }}">
         </div>
-        <div>
-            <label style="font-size:.75rem;color:var(--ct-muted);">From</label><br>
-            <input type="date" name="from" value="{{ filters.from }}" class="ct-select">
+        <div class="w-pull" style="flex:1 1 140px;">
+            <label for="from">From</label>
+            <input id="from" type="date" name="from" value="{{ filters.from }}">
         </div>
-        <div>
-            <label style="font-size:.75rem;color:var(--ct-muted);">To</label><br>
-            <input type="date" name="to" value="{{ filters.to }}" class="ct-select">
+        <div class="w-pull" style="flex:1 1 140px;">
+            <label for="to">To</label>
+            <input id="to" type="date" name="to" value="{{ filters.to }}">
         </div>
-        <button class="ct-btn" type="submit">Filter</button>
-        {% if filters.q or filters.status or filters.school or filters.from or filters.to %}
-        <a class="ct-btn ghost" href="{% url 'website:ct_demo_list' %}">Clear</a>
-        {% endif %}
+        <div style="flex:1 1 auto;display:flex;gap:8px;align-items:center;">
+            <button class="wm-btn primary" type="submit">Filter</button>
+            {% if filters.q or filters.status or filters.school or filters.from or filters.to %}
+            <a class="wm-btn ghost sm" href="{% url 'website:ct_demo_list' %}">Clear</a>
+            {% endif %}
+        </div>
     </form>
 </div>
 
 <!-- ============ LIST ============ -->
-<div class="ct-panel">
-    <table class="ct-table" style="width:100%;">
+<div class="wm-card">
+    <table class="wm-table" style="width:100%;">
         <thead>
             <tr>
                 <th>Contact</th>
@@ -110,7 +111,7 @@
                 </td>
                 <td>{% if d.assigned_to %}{{ d.assigned_to.get_full_name|default:d.assigned_to.username }}{% else %}—{% endif %}</td>
                 <td><small>{{ d.created_at|date:"d M Y" }}</small></td>
-                <td><a class="ct-btn ghost" href="{% url 'website:ct_demo_detail' d.pk %}">Open →</a></td>
+                <td><a class="wm-btn ghost sm" href="{% url 'website:ct_demo_detail' d.pk %}">Open →</a></td>
             </tr>
             {% empty %}
             <tr><td colspan="9" style="text-align:center;color:var(--ct-muted);padding:28px;">

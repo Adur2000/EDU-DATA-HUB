@@ -3,9 +3,9 @@
 {% block title %}Demo request — {{ demo.full_name }}{% endblock %}
 
 {% block ct_content %}
-<div class="ct-topbar">
+<div class="wm-topbar">
     <div>
-        <p style="margin:0;"><a href="{% url 'website:ct_demo_list' %}" style="color:var(--ct-muted);">← Demo Requests</a></p>
+        <p style="margin:0;"><a href="{% url 'website:ct_demo_list' %}" style="color:var(--wm-muted);">← Demo Requests</a></p>
         <h1>🎯 {{ demo.full_name }} — {{ demo.school_name }}</h1>
         <p class="sub">Received {{ demo.created_at|date:"D, d M Y H:i" }}
             {% if demo.submitted_ip %} · IP {{ demo.submitted_ip }}{% endif %}
@@ -17,9 +17,9 @@
 
     <!-- ============ DETAILS + HISTORY ============ -->
     <div>
-        <div class="ct-panel" style="margin-bottom:16px;">
+        <div class="wm-card">
             <h3 style="margin-top:0;">Request details</h3>
-            <table class="ct-table" style="width:100%;">
+            <table class="wm-table" style="width:100%;">
                 <tr><th style="width:38%;">Email</th><td>{{ demo.work_email }}</td></tr>
                 <tr><th>Phone</th><td>{{ demo.phone }}</td></tr>
                 <tr><th>Role</th><td>{{ demo.professional_role }}</td></tr>
@@ -39,9 +39,9 @@
             </table>
         </div>
 
-        <div class="ct-panel">
+        <div class="wm-card">
             <h3 style="margin-top:0;">Contact history &amp; internal notes</h3>
-            <p style="color:var(--ct-muted);font-size:.8rem;">Visible only to Control Tower operators — never shown to schools or the public.</p>
+            <p class="card-sub">Visible only to Control Tower operators — never shown to schools or the public.</p>
 
             <form method="post" action="{% url 'website:ct_demo_note' demo.pk %}" style="margin-bottom:18px;">
                 {% csrf_token %}
@@ -49,8 +49,8 @@
                     {{ note_form.kind }}
                     <textarea name="body" rows="2" maxlength="2000" required
                               placeholder="Log a call, email, meeting or internal note…"
-                              style="flex:1;min-width:220px;background:var(--ct-panel-2);color:var(--ct-text);border:1px solid var(--ct-border);border-radius:8px;padding:10px;"></textarea>
-                    <button class="ct-btn" type="submit">Add</button>
+                              style="flex:1;min-width:220px;background:var(--wm-panel-2);color:var(--wm-text);border:1px solid var(--wm-border);border-radius:8px;padding:10px;"></textarea>
+                    <button class="wm-btn primary" type="submit">Add note</button>
                 </div>
             </form>
 
@@ -70,33 +70,38 @@
 
     <!-- ============ WORKFLOW ============ -->
     <div>
-        <div class="ct-panel" style="margin-bottom:16px;">
+        <div class="wm-card" style="margin-bottom:16px;">
             <h3 style="margin-top:0;">Workflow</h3>
             <form method="post" action="{% url 'website:ct_demo_update' demo.pk %}">
                 {% csrf_token %}
-                <label style="font-size:.75rem;color:var(--ct-muted);">Status</label>
-                {{ workflow_form.status }}<br><br>
-                <label style="font-size:.75rem;color:var(--ct-muted);">Assigned to</label>
-                {{ workflow_form.assigned_to }}<br><br>
-                <label style="font-size:.75rem;color:var(--ct-muted);">Confirmed demo time</label>
-                {{ workflow_form.scheduled_at }}<br><br>
+                <label for="{{ workflow_form.status.id_for_label }}">Status</label>
+                {{ workflow_form.status }}
+                <br><br>
+                <label for="{{ workflow_form.assigned_to.id_for_label }}">Assigned to</label>
+                {{ workflow_form.assigned_to }}
+                <br><br>
+                <label for="{{ workflow_form.scheduled_at.id_for_label }}">Confirmed demo time</label>
+                {{ workflow_form.scheduled_at }}
+                <br><br>
                 {% for field in workflow_form %}
-                    {% for e in field.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
+                    {% for e in field.errors %}<div class="wm-form error">{{ e }}</div>{% endfor %}
                 {% endfor %}
-                <button class="ct-btn" type="submit" style="width:100%;">Save workflow</button>
+                <button class="wm-btn primary block" type="submit">Save workflow</button>
             </form>
         </div>
 
-        <div class="ct-panel">
+        <div class="wm-card">
             <h3 style="margin-top:0;">Record conversion</h3>
-            <p style="color:var(--ct-muted);font-size:.8rem;">When this prospect's school is onboarded,
+            <p class="card-sub">When this prospect's school is onboarded,
             link the <b>existing</b> school record created through the normal flow — this avoids
             duplicate school records.</p>
             <form method="post" action="{% url 'website:ct_demo_convert' demo.pk %}">
                 {% csrf_token %}
-                {{ convert_form.school }}<br><br>
-                {% for e in convert_form.school.errors %}<div style="color:#fca5a5;font-size:.8rem;">{{ e }}</div>{% endfor %}
-                <button class="ct-btn gold" type="submit" style="width:100%;">Mark as converted</button>
+                <label for="{{ convert_form.school.id_for_label }}">Convert to school</label>
+                {{ convert_form.school }}
+                <br><br>
+                {% for e in convert_form.school.errors %}<div class="wm-form error">{{ e }}</div>{% endfor %}
+                <button class="wm-btn gold block" type="submit">Mark as converted</button>
             </form>
         </div>
     </div>
