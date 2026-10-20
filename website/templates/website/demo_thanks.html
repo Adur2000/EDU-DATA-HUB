@@ -1,0 +1,24 @@
+{% extends "website/base_public.html" %}
+
+{% block title %}Demo request received — EduData Hub{% endblock %}
+{% block meta_description %}Your EduData Hub demo request has been received. Our team will confirm a time with you.{% endblock %}
+
+{% block content %}
+<section style="padding:64px 0">
+    <div class="wrap" style="max-width:620px;margin:0 auto">
+        <div class="form-card" style="text-align:center">
+            <div class="success-badge">✓ Demo request received</div>
+            <h1 style="font-size:1.4rem;margin-bottom:10px">Thank you — we've logged your request.</h1>
+            <p style="color:var(--ink-soft);margin-bottom:18px">
+                A member of our team reviews it and contacts you to confirm a
+                time. Nothing is scheduled yet — a confirmed slot is set once
+                we've spoken.
+            </p>
+            <div class="cta-row" style="justify-content:center">
+                <a class="btn btn-ghost" href="/">Back to home</a>
+                <a class="btn btn-purple" href="/tour/">Explore the product tour</a>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

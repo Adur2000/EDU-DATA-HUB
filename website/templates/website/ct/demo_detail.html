@@ -1,52 +1,199 @@
-{% extends "results/base.html" %}
+{% extends "website/ct/wm_base.html" %}
 
-{% block title %}{{ demo.name }} — Demo request — Control Tower · EduData Hub{% endblock %}
+{% block title %}{{ demo.name }} — Demo Request{% endblock %}
+{% block page_title %}{{ demo.name }}{% endblock %}
+{% block page_sub %}{{ demo.organization|default:"School not given" }} · requested {{ demo.requested_at|date:"d M Y, H:i" }}{% endblock %}
 
-{% block content %}
-<div class="ct-body">
-    <div class="ct-topbar">
-        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
-            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
-            <span aria-hidden="true">/</span>
-            <span class="ct-breadcrumb-current">{{ demo.name }} — Demo request</span>
-        </nav>
+{% block wm_content %}
+<div class="wm-actions" style="margin-bottom:14px;">
+    <a class="ct-btn" href="{% url 'website:ct_demo_list' %}">← Back to pipeline</a>
+</div>
+
+<!-- ================= PROSPECT HEAD CARD ================= -->
+<div class="wm-headcard">
+    <span class="wm-avatar lg">{{ demo.name|first|upper }}</span>
+    <div class="wm-who meta">
+        <div>
+            <b style="font-size:17px;">{{ demo.name }}</b>
+            <small>{{ demo.role|default:"Prospect" }}{% if demo.organization %} · {{ demo.organization }}{% endif %} · {{ demo.email }}</small>
+        </div>
     </div>
+    <div class="chips">
+        <span class="st st-{{ demo.status }}">{{ demo.get_status_display }}</span>
+        {% if demo.demo_date %}<span class="st st-scheduled">🗓 {{ demo.demo_date|date:"d M Y" }}</span>{% endif %}
+        {% if demo.assigned_to %}<span class="st st-contacted">👤 {{ demo.assigned_to.get_full_name|default:demo.assigned_to.username }}</span>{% else %}<span class="st st-pending">Unassigned</span>{% endif %}
+        {% if demo.access_user and demo.access_user.is_active %}<span class="st st-converted">🔑 Access granted {{ demo.access_granted_at|date:"d M" }}</span>{% endif %}
+    </div>
+</div>
 
-    <div class="ct-main">
-        <div class="ct-panel">
-            <h3>{{ demo.name }}</h3>
-            <p class="p-sub">Status: <b>{{ demo.get_status_display }}</b> · booked: {{ demo.demo_date|default:"TBD" }}</p>
+<!-- ================= STAGE STEPPER ================= -->
+<div class="wm-card" style="margin-bottom:14px;">
+    <div class="wm-card-head">
+        <div>
+            <h4>Pipeline progress</h4>
+            <p class="p-sub" style="margin:2px 0 0;">Stage {{ stage_reached|add:1 }} of {{ stage_total }} · updated {{ demo.updated_at|date:"d M Y, H:i"|default:demo.requested_at|date:"d M Y" }}</p>
+        </div>
+        <div class="wm-bar-actions">
+            {% if demo.status == "closed" %}<span class="st st-closed">Lead closed</span>{% endif %}
+        </div>
+    </div>
+    <div class="wm-stepper">
+        {% for code, label, state in stages %}
+        <div class="wm-step {{ state }}">
+            <span class="n">{% if state == "done" %}✓{% elif state == "closed" %}—{% else %}{{ forloop.counter0|add:1 }}{% endif %}</span>
+            <span class="t">{{ label }}</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-                <div class="ct-card">
-                    <b>Email</b><br>{{ demo.email }}
+<div class="wm-grid-2">
+    <!-- ================= LEFT: PROSPECT + HISTORY ================= -->
+    <div style="display:grid;gap:14px;align-content:start;">
+        <div class="wm-card">
+            <div class="wm-card-head">
+                <div>
+                    <h4>Prospect details</h4>
+                    <p class="p-sub" style="margin:2px 0 0;">Everything they shared on the public booking form.</p>
                 </div>
-                <div class="ct-card">
-                    <b>Company</b><br>{{ demo.company|default:"—" }}
-                </div>
-                <div class="ct-card">
-                    <b>Location</b><br>{{ demo.location|default:"—" }}
-                </div>
-                <div class="ct-card">
-                    <b>Requested at</b><br>{{ demo.requested_at }}
+                <div class="wm-bar-actions">
+                    <a class="ct-btn" href="mailto:{{ demo.email }}">✉ Email</a>
+                    {% if demo.phone %}<a class="ct-btn" href="tel:{{ demo.phone }}">📞 Call</a>{% endif %}
                 </div>
             </div>
-
-            <div class="ct-form-group" style="margin-top:14px;">
-                <label for="note">Internal note</label>
-                <textarea id="note" rows="3" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--ct-border-2);border-radius:8px;background:var(--ct-panel);color:var(--ct-text);font-size:13px;">{{ demo.notes }}</textarea>
+            <dl class="wm-kv">
+                <dt>Name</dt><dd><b>{{ demo.name }}</b></dd>
+                <dt>Email</dt><dd><a href="mailto:{{ demo.email }}">{{ demo.email }}</a></dd>
+                <dt>Phone</dt><dd>{{ demo.phone|default:"—" }}</dd>
+                <dt>School</dt><dd>{{ demo.organization|default:"—" }}</dd>
+                <dt>Role</dt><dd>{{ demo.role|default:"—" }}</dd>
+                <dt>Students</dt><dd>{{ demo.get_student_range_display|default:"—" }}</dd>
+                <dt>Interests</dt><dd>{% for i in demo.interest_labels %}<span class="st st-new">{{ i }}</span> {% empty %}—{% endfor %}</dd>
+                <dt>Format</dt><dd>{{ demo.get_demo_format_display }}</dd>
+                <dt>Preferred date</dt><dd>{{ demo.preferred_date|date:"d M Y"|default:"Contact to arrange" }}</dd>
+                <dt>Marketing opt-in</dt><dd>{% if demo.marketing_optin %}Yes{% else %}No{% endif %}</dd>
+            </dl>
+            {% if demo.message %}
+            <div class="wm-cred" style="background:rgba(99,102,241,.08);border-color:rgba(99,102,241,.35);">
+                <b>Their message:</b><br>{{ demo.message|linebreaksbr }}
             </div>
-            <form method="post" action="{% url 'website:ct_demo_note' demo.pk %}" style="margin-top:8px;display:flex;gap:8px;align-items:center;">
-                {% csrf_token %}
-                <input type="hidden" name="note" value="{{ demo.notes }}">
-                <button class="ct-btn ghost" type="submit">Save note</button>
-            </form>
+            {% endif %}
+        </div>
 
-            <form method="post" action="{% url 'website:ct_demo_convert' demo.pk %}" style="margin-top:12px;display:inline;">
+        <div class="wm-card">
+            <div class="wm-card-head">
+                <div>
+                    <h4>Contact history</h4>
+                    <p class="p-sub" style="margin:2px 0 0;">Every touchpoint with this prospect, timestamped.</p>
+                </div>
+                <div class="wm-bar-actions"><span class="st st-contacted">{{ history|length }} logged</span></div>
+            </div>
+            <ul class="wm-timeline">
+                {% for note in history %}
+                <li>
+                    <div class="when">{{ note.created_at|date:"d M Y, H:i" }}</div>
+                    <div class="what">{{ note.body }}</div>
+                    <div class="who">— {% if note.author %}{{ note.author.get_full_name|default:note.author.username }}{% else %}System{% endif %}</div>
+                </li>
+                {% empty %}
+                <li class="wm-empty">No contact recorded yet — log your first call or email below.</li>
+                {% endfor %}
+            </ul>
+            <form method="post" action="{% url 'website:ct_demo_note' demo.pk %}" style="margin-top:16px;">
                 {% csrf_token %}
-                <button class="ct-btn emerald" type="submit">Convert to lead</button>
+                <textarea class="wm-input" name="note" rows="3" placeholder="Log a call, email or meeting note…" required></textarea>
+                <div class="wm-actions" style="margin-top:10px;">
+                    <button class="ct-btn gold" type="submit">＋ Add contact note</button>
+                </div>
             </form>
         </div>
+    </div>
+
+    <!-- ================= RIGHT: WORKFLOW + ACCESS ================= -->
+    <div style="display:grid;gap:14px;align-content:start;">
+        <div class="wm-card">
+            <h4>Pipeline workflow</h4>
+            <p class="p-sub">Move this lead through the pipeline.</p>
+            <form method="post" action="{% url 'website:ct_demo_update' demo.pk %}">
+                {% csrf_token %}
+                <div class="fg" style="margin-bottom:12px;">
+                    <label style="display:block;font-size:12px;font-weight:700;color:var(--ct-muted);margin-bottom:4px;">Status</label>
+                    <select class="wm-select" name="status" style="width:100%;">
+                        {% for code, label in status_choices %}
+                        <option value="{{ code }}" {% if demo.status == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="fg" style="margin-bottom:12px;">
+                    <label style="display:block;font-size:12px;font-weight:700;color:var(--ct-muted);margin-bottom:4px;">Demo date</label>
+                    <input class="wm-input" type="date" name="demo_date" value="{{ demo.demo_date|date:'Y-m-d'|default:'' }}" style="width:100%;">
+                </div>
+                <div class="fg" style="margin-bottom:12px;">
+                    <label style="display:block;font-size:12px;font-weight:700;color:var(--ct-muted);margin-bottom:4px;">Follow-up date</label>
+                    <input class="wm-input" type="date" name="follow_up_date" value="{{ demo.follow_up_date|date:'Y-m-d'|default:'' }}" style="width:100%;">
+                </div>
+                <div class="fg" style="margin-bottom:12px;">
+                    <label style="display:block;font-size:12px;font-weight:700;color:var(--ct-muted);margin-bottom:4px;">Assigned to</label>
+                    <select class="wm-select" name="assigned_to" style="width:100%;">
+                        <option value="">— Unassigned —</option>
+                        {% for u in tower_users %}
+                        <option value="{{ u.pk }}" {% if demo.assigned_to_id == u.pk %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button class="ct-btn gold" type="submit" style="width:100%;">💾 Save workflow</button>
+            </form>
+        </div>
+
+        <div class="wm-card">
+            <div class="wm-card-head">
+                <div>
+                    <h4>Platform access</h4>
+                    <p class="p-sub" style="margin:2px 0 0;">Grant this prospect a live account so they can explore EduData Hub themselves.</p>
+                </div>
+                {% if demo.access_user and demo.access_user.is_active %}<span class="st st-converted">Active</span>{% endif %}
+            </div>
+            {% if demo.access_user %}
+                <dl class="wm-kv" style="grid-template-columns:110px 1fr;">
+                    <dt>Username</dt><dd><code style="color:#4ade80;">{{ demo.access_user.username }}</code></dd>
+                    <dt>Account</dt><dd>{% if demo.access_user.get_full_name %}{{ demo.access_user.get_full_name }}{% else %}{{ demo.access_user.username }}{% endif %} (School Admin{% if demo.access_user.school %} · {{ demo.access_user.school.name }} [{{ demo.access_user.school.code }}]{% endif %})</dd>
+                    <dt>Status</dt><dd>{% if demo.access_user.is_active %}<span class="st st-approved">Active</span>{% if demo.access_user.must_change_password %} <small style="color:var(--ct-muted);">(must change password at first login)</small>{% endif %}{% else %}<span class="st st-closed">Revoked</span>{% endif %}</dd>
+                    <dt>Granted</dt><dd>{{ demo.access_granted_at|date:"d M Y, H:i"|default:"—" }}</dd>
+                </dl>
+                {% if demo.access_user.is_active %}
+                <form method="post" action="{% url 'website:ct_demo_revoke' demo.pk %}" style="margin-top:12px;" onsubmit="return confirm('Revoke access for {{ demo.access_user.username }}? They will no longer be able to sign in.');">
+                    {% csrf_token %}
+                    <button class="ct-btn" type="submit" style="color:#f87171;">🚫 Revoke access</button>
+                </form>
+                {% else %}
+                <form method="post" action="{% url 'website:ct_demo_grant' demo.pk %}" style="margin-top:12px;">
+                    {% csrf_token %}
+                    <button class="ct-btn gold" type="submit">🔑 Re-grant access</button>
+                </form>
+                {% endif %}
+            {% else %}
+                <p style="font-size:12.5px;color:var(--ct-muted);margin:0 0 10px;">
+                    Creates a School Admin account with its own demo school and a
+                    30-day trial, and records the conversion. The temporary
+                    password is shown once — share it securely.
+                </p>
+                <form method="post" action="{% url 'website:ct_demo_grant' demo.pk %}">
+                    {% csrf_token %}
+                    <button class="ct-btn gold" type="submit" style="width:100%;">🔑 Grant platform access</button>
+                </form>
+            {% endif %}
+        </div>
+
+        {% if demo.status != "converted" %}
+        <div class="wm-card">
+            <h4>Won this school?</h4>
+            <p class="p-sub">Mark the lead converted once they sign up or commit.</p>
+            <form method="post" action="{% url 'website:ct_demo_convert' demo.pk %}">
+                {% csrf_token %}
+                <button class="ct-btn" type="submit" style="color:#4ade80;">✔ Mark as converted</button>
+            </form>
+        </div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

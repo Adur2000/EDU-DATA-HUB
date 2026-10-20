@@ -126,6 +126,8 @@ INSTALLED_APPS = [
     'modules.accommodation.apps.AccommodationConfig',
     'modules.discipline.apps.DisciplineConfig',
     'modules.documentation.apps.DocumentationConfig',
+    # Public marketing website + Control Tower website-management module
+    'website.apps.WebsiteConfig',
 ]
 
 MIDDLEWARE = [

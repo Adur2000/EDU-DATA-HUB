@@ -1,0 +1,41 @@
+{% extends "website/base_public.html" %}
+
+{% block title %}Terms of service — EduData Hub{% endblock %}
+{% block meta_description %}The terms governing the EduData Hub public website, demo requests and platform accounts.{% endblock %}
+
+{% block content %}
+<section style="padding:52px 0">
+    <div class="wrap" style="max-width:760px;margin:0 auto">
+        <p class="kicker">Terms of service</p>
+        <h1 style="font-size:1.7rem;margin:10px 0 24px">Terms of service</h1>
+
+        <div class="card" style="margin-bottom:14px"><h3>The public website</h3>
+            <p>Content on these marketing pages describes the EduData Hub
+            product. Screenshots and testimonials shown here are curated by
+            our team; testimonials are published only with the author's
+            consent and after review.</p></div>
+
+        <div class="card" style="margin-bottom:14px"><h3>Demo requests</h3>
+            <p>Submitting a demo request books our attention — not a meeting
+            slot. A session is confirmed when our team contacts you to agree
+            on a time. Please provide accurate contact details; we use them
+            only to arrange the demo.</p></div>
+
+        <div class="card" style="margin-bottom:14px"><h3>Accounts</h3>
+            <p>Use of the EduData Hub application is governed by your school's
+            agreement with us. Accounts are issued to named users, protected
+            by role-based permissions and may be delegated to demo or trial
+            staff by a school's administrators. Do not share credentials.</p></div>
+
+        <div class="card" style="margin-bottom:14px"><h3>Acceptable use</h3>
+            <p>Do not submit false information, spam or content that isn't
+            yours to share. Submissions on the public site must not include
+            links or scripts, and may be held or removed at our discretion.</p></div>
+
+        <div class="card"><h3>Contact</h3>
+            <p>Questions about these terms?
+            {% if contact.support_email %}Email <a href="mailto:{{ contact.support_email }}">{{ contact.support_email }}</a>{% else %}Reach our support desk{% endif %}
+            {% if contact.phone_number %} or call {{ contact.phone_number }}{% endif %}.</p></div>
+    </div>
+</section>
+{% endblock %}

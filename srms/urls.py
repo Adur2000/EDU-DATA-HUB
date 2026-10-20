@@ -4,13 +4,15 @@ from django.contrib.auth import views as auth_views
 from django.conf import settings
 from django.conf.urls.static import static
 from django.http import HttpResponse
-from django.views.generic import RedirectView
 from django.views.static import serve as static_serve
 from results import views as results_views
+from website import views as website_views
 
 urlpatterns = [
-    # Root redirect
-    path("", RedirectView.as_view(url="/login/"), name="root"),
+    # Public marketing website served at the root: visitors land on the
+    # EduData Hub site first, then use "Proceed to Your Account" to reach
+    # the existing login flow. School routes are untouched.
+    path("", include("website.urls")),
 
     # Platform health check (Railway / Cloudflare monitors)
     path("healthz", lambda request: HttpResponse("ok"), name="healthz"),
@@ -22,6 +24,10 @@ urlpatterns = [
     # Auth (project login view: role-based redirects + SaaS trial creation)
     path("login/", results_views.login_view, name="login"),
     path("logout/", auth_views.LogoutView.as_view(next_page="login"), name="logout"),
+
+    # Backwards compatibility: anything that used to expect /home/ to be the
+    # marketing site now reaches it there (the real home is "/").
+    path("home/", website_views.home, name="home_redirect"),
 
     # App routes (ALL views handled inside results/urls.py)
     path("", include("results.urls")),

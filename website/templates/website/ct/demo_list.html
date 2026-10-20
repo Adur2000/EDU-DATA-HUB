@@ -1,57 +1,103 @@
-{% extends "results/base.html" %}
+{% extends "website/ct/wm_base.html" %}
 
-{% block title %}Demo requests — Control Tower · EduData Hub{% endblock %}
+{% block title %}Demo Requests{% endblock %}
+{% block page_title %}Demo Request Pipeline{% endblock %}
+{% block page_sub %}Every prospect who asked for a walkthrough — search, assign, schedule and convert{% endblock %}
 
-{% block content %}
-<div class="ct-body">
-    <div class="ct-topbar">
-        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
-            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
-            <span aria-hidden="true">/</span>
-            <span class="ct-breadcrumb-current">Demo requests</span>
-        </nav>
+{% block wm_content %}
+<!-- ================= PIPELINE SUMMARY STRIP ================= -->
+<section class="wm-kpis" aria-label="Pipeline summary" style="margin-bottom:16px;">
+    <div class="wm-kpi" style="--ac:#6366f1;">
+        <div class="row1"><span class="k-label">In this view</span><span class="ic-chip">🎯</span></div>
+        <div class="k-value">{{ summary.shown }}<small>of {{ all_count }} total requests</small></div>
     </div>
+    <div class="wm-kpi" style="--ac:#f5b942;">
+        <div class="row1"><span class="k-label">Awaiting owner</span><span class="ic-chip">👤</span></div>
+        <div class="k-value">{{ summary.unassigned }}<small>new &amp; unassigned — claim them</small></div>
+    </div>
+    <div class="wm-kpi" style="--ac:#22d3ee;">
+        <div class="row1"><span class="k-label">Upcoming demos</span><span class="ic-chip">🗓</span></div>
+        <div class="k-value">{{ summary.upcoming }}<small>scheduled or contacted, dated ahead</small></div>
+    </div>
+    <div class="wm-kpi" style="--ac:#22c55e;">
+        <div class="row1"><span class="k-label">Won · conversion</span><span class="ic-chip">🏆</span></div>
+        <div class="k-value">{{ summary.converted }}<small>{{ summary.conversion_pct }}% of all requests · {{ summary.access_live }} with live access</small></div>
+    </div>
+</section>
 
-    <div class="ct-main">
-        <div class="ct-panel">
-            <h3>Demo requests</h3>
-            <p class="p-sub">Prospects who have requested a walkthrough of <b>EduData Hub</b>.</p>
+<!-- ================= STATUS FILTER PILLS ================= -->
+<nav class="wm-pills" aria-label="Filter by status">
+    <a href="?{% if q %}q={{ q }}&{% endif %}{% if area %}area={{ area }}&{% endif %}" class="wm-pill{% if not status %} active{% endif %}">All <span class="n">{{ all_count }}</span></a>
+    {% for code, label, count in status_tabs %}
+    <a href="?status={{ code }}{% if q %}&q={{ q }}{% endif %}{% if area %}&area={{ area }}{% endif %}" class="wm-pill{% if status == code %} active{% endif %}">{{ label }} <span class="n">{{ count }}</span></a>
+    {% endfor %}
+</nav>
+
+<!-- ================= SEARCH TOOLBAR ================= -->
+<form method="get" class="wm-toolbar">
+    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    <input class="wm-input" type="search" name="q" value="{{ q }}" placeholder="Search name, email, school or phone…" style="min-width:260px;">
+    <select class="wm-select" name="area">
+        <option value="">All interest areas</option>
+        {% for code, label in area_choices %}
+        <option value="{{ code }}" {% if area == code %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+    <button class="ct-btn" type="submit">🔎 Search</button>
+    {% if q or area or status %}
+    <a class="ct-btn" href="{% url 'website:ct_demo_list' %}">✕ Clear</a>
+    {% endif %}
+    <span style="flex:1"></span>
+    <a class="ct-btn gold" href="{% url 'website:ct_reports_export' %}">⬇ Export CSV</a>
+</form>
+
+<!-- ================= PIPELINE TABLE ================= -->
+<div class="wm-card">
+    <div class="wm-card-head">
+        <div>
+            <h4>Pipeline <small style="color:var(--ct-muted);font-weight:600;">— {{ demo_requests|length }} shown</small></h4>
+            <p class="p-sub" style="margin:2px 0 0;">Newest first. Click a prospect to open the full record, contact history and access controls.</p>
         </div>
-
-        <div class="ct-table-wrap">
-            <table class="ct-table">
-                <thead>
+    </div>
+    <div class="ct-table-wrap">
+        <table class="ct-table">
+            <thead>
                 <tr>
-                    <th>Name</th>
-                    <th>Contact</th>
-                    <th>Requested</th>
+                    <th>Prospect</th>
+                    <th>School / role</th>
+                    <th>Interests</th>
+                    <th>Preferred</th>
+                    <th>Demo date</th>
+                    <th>Assigned</th>
                     <th>Status</th>
-                    <th>Action</th>
+                    <th></th>
                 </tr>
-                </thead>
-                <tbody>
+            </thead>
+            <tbody>
                 {% for req in demo_requests %}
                 <tr>
-                    <td>{{ req.name }}</td>
-                    <td><a href="mailto:{{ req.email }}">{{ req.email }}</a>{% if req.company %} · {{ req.company }}{% endif %}</td>
-                    <td>{{ req.demo_date|default:"TBD" }}</td>
-                    <td><span class="ct-badge {% if req.status == "new" %}neutral{% elif req.status == "converted" %}paid{% else %}active{% endif %}">{{ req.get_status_display }}</span></td>
                     <td>
-                        <a class="ct-btn ghost" href="{% url 'website:ct_demo_detail' req.pk %}">View</a>
+                        <div class="wm-who">
+                            <span class="wm-avatar">{{ req.name|first|upper }}</span>
+                            <span class="meta">
+                                <b>{{ req.name }}</b>
+                                <small>{{ req.email }}{% if req.phone %} · {{ req.phone }}{% endif %}</small>
+                            </span>
+                        </div>
                     </td>
+                    <td>{{ req.organization|default:"—" }}{% if req.role %}<br><small style="color:var(--ct-muted);">{{ req.role }}</small>{% endif %}</td>
+                    <td>{% for i in req.interest_labels|slice:":2" %}<span class="st st-new">{{ i }}</span> {% empty %}—{% endfor %}{% if req.interest_labels|length > 2 %}<small style="color:var(--ct-muted);">+{{ req.interest_labels|length|add:"-2" }}</small>{% endif %}</td>
+                    <td>{{ req.preferred_date|date:"d M"|default:"—" }}</td>
+                    <td>{{ req.demo_date|date:"d M"|default:"—" }}</td>
+                    <td>{% if req.assigned_to %}{{ req.assigned_to.get_full_name|default:req.assigned_to.username }}{% else %}<span class="st st-pending">Unassigned</span>{% endif %}</td>
+                    <td><span class="st st-{{ req.status }}">{{ req.get_status_display }}</span>{% if req.access_user and req.access_user.is_active %}<br><small style="color:#4ade80;font-weight:700;">🔑 access granted</small>{% endif %}</td>
+                    <td><a class="ct-btn" href="{% url 'website:ct_demo_detail' req.pk %}">Open</a></td>
                 </tr>
                 {% empty %}
-                <tr>
-                    <td colspan="5" class="muted" style="text-align:center;padding:24px;">No demo requests yet. You'll find them here once prospects book a walkthrough.</td>
-                </tr>
+                <tr><td colspan="8" class="wm-empty">No demo requests match this view — <a href="{% url 'website:book_demo' %}" target="_blank" rel="noopener">the public booking page</a> feeds this pipeline.</td></tr>
                 {% endfor %}
-                </tbody>
-            </table>
-        </div>
-
-        <div class="ct-grid" style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;">
-            <a class="ct-btn gold" href="{% url 'website:book_demo' %}">+ Book a demo</a>
-        </div>
+            </tbody>
+        </table>
     </div>
 </div>
 {% endblock %}

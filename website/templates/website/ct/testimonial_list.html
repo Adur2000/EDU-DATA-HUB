@@ -1,42 +1,69 @@
-{% extends "results/base.html" %}
+{% extends "website/ct/wm_base.html" %}
 
-{% block title %}Testimonials — Control Tower · EduData Hub{% endblock %}
+{% block title %}Testimonials{% endblock %}
+{% block page_title %}Testimonial Moderation{% endblock %}
+{% block page_sub %}Customer quotes submitted on the public site — nothing publishes until you approve it{% endblock %}
 
-{% block content %}
-<div class="ct-body">
-    <div class="ct-topbar">
-        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
-            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
-            <span aria-hidden="true">/</span>
-            <span class="ct-breadcrumb-current">Testimonials</span>
-        </nav>
+{% block wm_content %}
+<!-- ================= MODERATION SUMMARY ================= -->
+<section class="wm-kpis" aria-label="Moderation summary" style="margin-bottom:16px;">
+    <div class="wm-kpi" style="--ac:#f5b942;">
+        <div class="row1"><span class="k-label">Awaiting review</span><span class="ic-chip">⏳</span></div>
+        <div class="k-value">{{ counts.pending }}<small>pending your decision</small></div>
+        <div class="k-foot">Approving puts the quote straight on the homepage</div>
     </div>
-
-    <div class="ct-main">
-        <div class="ct-panel">
-            <h3>Customer testimonials</h3>
-            <p class="p-sub">Collected from your users. Approve them to show on the public site.</p>
-            <a class="ct-btn gold" href="{% url 'website:ct_testimonials' %}">Review all testimonials</a>
-        </div>
-
-        <div class="ct-card" style="max-width:860px;">
-            <ul class="ct-list" style="list-style:none;padding:0;margin:0;">
-                {% for t in testimonials %}
-                <li>
-                    <div style="display:flex;gap:14px;align-items:flex-start;">
-                        <div style="flex:0 0 auto;font-size:2rem;">“</div>
-                        <div style="flex:1;">
-                            <b style="display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em;font-size:12px;color:var(--ct-muted);">{{ t.author }}{% if t.role %} · {{ t.role }}{% endif %}</b>
-                            <p style="margin:0;color:#e2e8f0;">{{ t.content|truncatechars:240 }}</p>
-                            <span class="ct-badge active" style="font-size:10px;">{{ t.get_status_display }}</span>
-                        </div>
-                    </div>
-                </li>
-                {% empty %}
-                <li class="muted">No approved testimonials yet.</li>
-                {% endfor %}
-            </ul>
-        </div>
+    <div class="wm-kpi" style="--ac:#22c55e;">
+        <div class="row1"><span class="k-label">Approved</span><span class="ic-chip">✅</span></div>
+        <div class="k-value">{{ counts.approved }}<small>published social proof</small></div>
     </div>
+    <div class="wm-kpi" style="--ac:#f87171;">
+        <div class="row1"><span class="k-label">Rejected</span><span class="ic-chip">✕</span></div>
+        <div class="k-value">{{ counts.rejected }}<small>kept off the public site</small></div>
+    </div>
+</section>
+
+<nav class="wm-pills" aria-label="Filter by state">
+    <a href="?filter=pending" class="wm-pill{% if filter == 'pending' %} active{% endif %}">Pending <span class="n">{{ counts.pending }}</span></a>
+    <a href="?filter=approved" class="wm-pill{% if filter == 'approved' %} active{% endif %}">Approved <span class="n">{{ counts.approved }}</span></a>
+    <a href="?filter=rejected" class="wm-pill{% if filter == 'rejected' %} active{% endif %}">Rejected <span class="n">{{ counts.rejected }}</span></a>
+</nav>
+
+<div class="wm-grid">
+    {% for t in testimonials %}
+    <div class="wm-card">
+        <div class="wm-card-head">
+            <div class="wm-who">
+                <span class="wm-avatar">{{ t.author|first|upper }}</span>
+                <span class="meta">
+                    <b>{{ t.author }}</b>
+                    <small>{{ t.role|default:"—" }} · {{ t.created_at|date:"d M Y, H:i" }}</small>
+                </span>
+            </div>
+            <span class="st st-{{ t.status }}">{{ t.get_status_display }}</span>
+        </div>
+        <p class="p-sub" style="margin-bottom:10px;">“{{ t.content }}”</p>
+        {% if not t.consent %}
+        <div class="wm-cred" style="background:rgba(245,185,66,.1);border-color:rgba(245,185,66,.4);color:#f5b942;">
+            ⚠️ The author did not tick the publication-consent box — get written consent before publishing.
+        </div>
+        {% endif %}
+        {% if t.status == "pending" %}
+        <div class="wm-actions" style="margin-top:12px;">
+            <form method="post" action="{% url 'website:ct_testimonial_decide' t.pk %}" style="display:inline;">
+                {% csrf_token %}<input type="hidden" name="action" value="approve">
+                <button class="ct-btn" type="submit" style="color:#4ade80;">✔ Approve</button>
+            </form>
+            <form method="post" action="{% url 'website:ct_testimonial_decide' t.pk %}" style="display:inline;">
+                {% csrf_token %}<input type="hidden" name="action" value="reject">
+                <button class="ct-btn" type="submit" style="color:#f87171;">✘ Reject</button>
+            </form>
+        </div>
+        {% elif t.reviewed_by %}
+        <p class="p-sub" style="margin:10px 0 0;">Reviewed by {{ t.reviewed_by.get_full_name|default:t.reviewed_by.username|default:"staff" }}</p>
+        {% endif %}
+    </div>
+    {% empty %}
+    <div class="wm-card"><p class="wm-empty" style="padding:6px;">Nothing in this queue — {% if filter == 'pending' %}all submitted testimonials have been reviewed.{% else %}no testimonials in this state.{% endif %}</p></div>
+    {% endfor %}
 </div>
 {% endblock %}

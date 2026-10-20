@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /
+Allow: /tour/
+Allow: /book-demo/
+Allow: /privacy/
+Allow: /terms/
+Disallow: /login/
+Disallow: /dashboard/
+Disallow: /control-tower/
+Disallow: /teacher/
+Disallow: /parent/
+Disallow: /student/
+Disallow: /staff/
+Disallow: /api/
+Disallow: /media/
+Disallow: /admin/
+
+Sitemap: {{ base }}/sitemap.xml

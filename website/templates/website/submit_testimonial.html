@@ -1,0 +1,51 @@
+{% extends "website/base_public.html" %}
+
+{% block title %}Share a testimonial — EduData Hub{% endblock %}
+{% block meta_description %}Share your experience with EduData Hub. Every testimonial is reviewed by our team before publication.{% endblock %}
+
+{% block content %}
+<section style="padding:52px 0">
+    <div class="wrap">
+        <p class="kicker">Testimonials</p>
+        <div class="form-card" style="margin-top:16px">
+            <h1 style="font-size:1.4rem;margin-bottom:8px">Share your experience</h1>
+            <p class="fine" style="margin-bottom:22px">
+                Tell other schools how EduData Hub works for you. Every
+                submission is reviewed by our team before anything is
+                published — nothing goes live unmoderated.
+            </p>
+
+            {% if form.non_field_errors %}
+                <div class="form-err" role="alert">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            <form method="post" action="/testimonial/">
+                {% csrf_token %}
+                <div class="fg">
+                    <label for="id_author">Your name *</label>
+                    {{ form.author }}
+                    {% for e in form.author.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                </div>
+                <div class="fg">
+                    <label for="id_role">Your role / school (optional)</label>
+                    {{ form.role }}
+                    {% for e in form.role.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                </div>
+                <div class="fg">
+                    <label for="id_content">Your testimonial *</label>
+                    {{ form.content }}
+                    {% for e in form.content.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                </div>
+                <div class="fg" style="margin-bottom:20px">
+                    <label style="font-weight:500;display:flex;gap:8px;align-items:flex-start">
+                        {{ form.consent }}
+                        <span>I confirm the testimonial is my own experience and I agree to it being published with my name and role after review.</span>
+                    </label>
+                    {% for e in form.consent.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                </div>
+                <button class="btn btn-purple" type="submit" style="width:100%">Submit for review</button>
+            </form>
+        </div>
+    </div>
+</section>
+{% endblock %}

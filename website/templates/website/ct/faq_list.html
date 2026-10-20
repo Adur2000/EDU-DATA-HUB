@@ -1,48 +1,59 @@
-{% extends "results/base.html" %}
+{% extends "website/ct/wm_base.html" %}
 
-{% block title %}FAQs — Control Tower · EduData Hub{% endblock %}
+{% block title %}FAQs{% endblock %}
+{% block page_title %}Frequently Asked Questions{% endblock %}
+{% block page_sub %}Questions and answers shown in the FAQ accordion on the public site{% endblock %}
 
-{% block content %}
-<div class="ct-body">
-    <div class="ct-topbar">
-        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
-            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
-            <span aria-hidden="true">/</span>
-            <span class="ct-breadcrumb-current">FAQs</span>
-        </nav>
+{% block wm_content %}
+<!-- ================= FAQ SUMMARY ================= -->
+<section class="wm-kpis" aria-label="FAQ library summary" style="margin-bottom:16px;">
+    <div class="wm-kpi" style="--ac:#22c55e;">
+        <div class="row1"><span class="k-label">Live</span><span class="ic-chip">✅</span></div>
+        <div class="k-value">{{ counts.live }}<small>visible in the public accordion</small></div>
     </div>
+    <div class="wm-kpi" style="--ac:#94a3b8;">
+        <div class="row1"><span class="k-label">Hidden</span><span class="ic-chip">🙈</span></div>
+        <div class="k-value">{{ counts.hidden }}<small>saved but off the site</small></div>
+    </div>
+    <div class="wm-kpi" style="--ac:#f5b942;">
+        <div class="row1"><span class="k-label">Categories</span><span class="ic-chip">🗂</span></div>
+        <div class="k-value">{{ counts.categories }}<small>groupings in use · {{ counts.total }} total</small></div>
+    </div>
+    <div class="wm-kpi" style="--ac:#6366f1;">
+        <div class="row1"><span class="k-label">New FAQ</span><span class="ic-chip">＋</span></div>
+        <div class="k-value" style="font-size:16px;padding-top:10px;"><a class="ct-btn gold" href="{% url 'website:ct_faq_new' %}">＋ Add a question</a></div>
+    </div>
+</section>
 
-    <div class="ct-main">
-        <div class="ct-panel">
-            <h3>Frequently asked questions</h3>
-            <p class="p-sub">Questions customers ask about <b>EduData Hub</b>. Approved ones appear on the public site.</p>
-            <a class="ct-btn gold" href="{% url 'website:ct_faq_new' %}">+ Add FAQ</a>
+<div class="wm-card">
+    <div class="wm-card-head">
+        <div>
+            <h4>All FAQs</h4>
+            <p class="p-sub" style="margin:2px 0 0;">Toggle visibility any time — hidden FAQs stay saved but leave the public site.</p>
         </div>
-
-        <div class="ct-table-wrap">
-            <table class="ct-table">
-                <thead>
+        <div class="wm-bar-actions">
+            <span class="st st-published">{{ counts.live }} live</span>
+            <span class="st st-archived">{{ counts.hidden }} hidden</span>
+        </div>
+    </div>
+    <div class="ct-table-wrap">
+        <table class="ct-table">
+            <thead>
+                <tr><th>Question</th><th>Category</th><th>Visibility</th><th></th></tr>
+            </thead>
+            <tbody>
+                {% for f in faqs %}
                 <tr>
-                    <th>Question</th>
-                    <th>Category</th>
-                    <th>Action</th>
-                </tr>
-                </thead>
-                <tbody>
-                {% for faq in faqs %}
-                <tr>
-                    <td>{{ faq.question|truncatechars:90 }}</td>
-                    <td>{{ faq.category|default:"—" }}</td>
-                    <td><a class="ct-btn ghost" href="{% url 'website:ct_faq_edit' faq.pk %}">Edit</a></td>
+                    <td><b>{{ f.question }}</b><br><small style="color:var(--ct-muted);">{{ f.answer|truncatechars:100 }}</small></td>
+                    <td>{{ f.category|default:"General" }}</td>
+                    <td><span class="st st-{{ f.is_published|yesno:'published,archived' }}">{% if f.is_published %}Live{% else %}Hidden{% endif %}</span></td>
+                    <td><a class="ct-btn" href="{% url 'website:ct_faq_edit' f.pk %}">Edit</a></td>
                 </tr>
                 {% empty %}
-                <tr>
-                    <td colspan="3" class="muted" style="text-align:center;padding:24px;">No FAQs yet.</td>
-                </tr>
+                <tr><td colspan="4" class="wm-empty">No FAQs yet — <a href="{% url 'website:ct_faq_new' %}">add the first one</a>.</td></tr>
                 {% endfor %}
-                </tbody>
-            </table>
-        </div>
+            </tbody>
+        </table>
     </div>
 </div>
 {% endblock %}

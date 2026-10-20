@@ -1,267 +1,823 @@
 """Control Tower views for the Website & Marketing module.
 
-These render the CMS pages (overview, demo management, reports, content
-sections, FAQs, testimonials, media) inside the shared control-tower shell.
+Every view is gated by ``control_tower_required`` (CEO / Super Admin only) so
+school users can never reach demo leads, internal notes or content drafts.
 """
 
-from django.contrib.auth.decorators import login_required
+from urllib.parse import unquote
+
+import csv
+import secrets
+import string
+
+from django.contrib import messages
+from django.db import transaction
+from django.db.models import Count, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import condition, require_GET, require_POST
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from results.decorators import control_tower_required
 
 from .models import (
     ContactSection,
+    DemoNote,
     DemoRequest,
     FAQ,
     MediaItem,
+    SectionRevision,
     Testimonial,
 )
 
-# ── Public marketing pages ───────────────────────────────────────────────
+# Media rules: public-site material only (images + pdf), 5 MB max.
+MEDIA_MIME_WHITELIST = {
+    "image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf",
+}
+MEDIA_MAX_BYTES = 5 * 1024 * 1024
+
+# Pipeline stage accents used by the funnel charts.
+STAGE_COLORS = {
+    "new": "#818cf8",
+    "contacted": "#22d3ee",
+    "scheduled": "#f5b942",
+    "completed": "#38bdf8",
+    "follow_up": "#fb923c",
+    "converted": "#22c55e",
+    "closed": "#94a3b8",
+}
 
 
-@login_required
-def home(request):
-    return redirect("website:ct_home")
-
-
-@login_required
-def tour(request):
-    return redirect("website:ct_home")
-
-
-@login_required
-def book_demo(request):
-    return redirect("website:ct_home")
-
-
-@login_required
-def demo_thanks(request):
-    return redirect("website:ct_home")
-
-
-@login_required
-def privacy(request):
-    return redirect("website:ct_home")
-
-
-@login_required
-def terms(request):
-    return redirect("website:ct_home")
-
-
-@login_required
-def submit_testimonial(request):
-    return redirect("website:ct_home")
-
-
-@login_required
-def sitemap_xml(request):
-    return redirect("website:ct_home")
-
-
-@login_required
-def robots_txt(request):
-    return redirect("website:ct_home")
-
-
-# ── Control Tower CMS pages ──────────────────────────────────────────────
-
-
-@login_required
+@control_tower_required
 def website_home(request):
-    """Overview dashboard for the Website & Marketing module."""
+    """Overview with KPI cards computed from real rows — no fixed numbers."""
+    today = timezone.localdate()
+    month_start = today.replace(day=1)
+
+    total = DemoRequest.objects.count()
+    by_status = dict(
+        DemoRequest.objects.values_list("status")
+        .annotate(c=Count("id")).values_list("status", "c")
+    )
+    new = by_status.get("new", 0)
+    scheduled = by_status.get("scheduled", 0)
+    completed = by_status.get("completed", 0)
+    converted = by_status.get("converted", 0)
+    follow_up = by_status.get("follow_up", 0)
+
+    kpis = {
+        "total_requests": total,
+        "new_requests": new,
+        "scheduled": scheduled,
+        "completed": completed,
+        "converted": converted,
+        "conversion_rate": f"{(converted / total * 100) if total else 0:.1f}%",
+        "this_month": DemoRequest.objects.filter(
+            requested_at__date__gte=month_start
+        ).count(),
+        "upcoming": DemoRequest.objects.filter(
+            demo_date__gte=today,
+            status__in=["scheduled", "contacted"],
+        ).count(),
+        "pending_testimonials": Testimonial.objects.filter(
+            status="pending"
+        ).count(),
+        "approved_testimonials": Testimonial.objects.filter(
+            status="approved"
+        ).count(),
+        "published_sections": ContactSection.objects.filter(
+            status="published"
+        ).count(),
+        "draft_sections": ContactSection.objects.filter(status="draft").count(),
+        "media_count": MediaItem.objects.count(),
+        "published_faqs": FAQ.objects.filter(is_published=True).count(),
+        "follow_up": follow_up,
+    }
+
+    kpis["access_granted"] = DemoRequest.objects.filter(
+        access_user__isnull=False, access_user__is_active=True
+    ).count()
+    kpis["unassigned_new"] = DemoRequest.objects.filter(
+        status="new", assigned_to__isnull=True
+    ).count()
+    kpis["conversion_pct"] = round(converted / total * 100, 1) if total else 0
+    kpis["pipeline_open"] = total - converted
+
+    ctx = {
+        "nav_section": "overview",
+        "kpis": kpis,
+        # Badge counts shown on the module tab bar.
+        "nav_badges": {
+            "demos": new,
+            "testimonials": kpis["pending_testimonials"],
+        },
+        "funnel": [
+            (
+                label,
+                by_status.get(code, 0),
+                int(by_status.get(code, 0) / total * 100) if total else 0,
+                code,
+                STAGE_COLORS.get(code, "#6366f1"),
+            )
+            for code, label in DemoRequest.STATUS_CHOICES
+        ],
+        "funnel_total": total,
+        "recent_demos": DemoRequest.objects.select_related("assigned_to").order_by(
+            "-requested_at"
+        )[:8],
+        "sections": ContactSection.objects.all()[:8],
+        "faqs": FAQ.objects.filter(is_published=True)[:8],
+        "pending_testimonials": Testimonial.objects.filter(
+            status="pending"
+        )[:6],
+        "recent_media": MediaItem.objects.order_by("-created_at")[:4],
+    }
+    return render(request, "website/ct/marketing_home.html", ctx)
+
+
+# ── Demo Management ──────────────────────────────────────────────────────
+
+@control_tower_required
+def demo_list(request):
+    """Searchable, filterable demo pipeline (all statuses)."""
+    qs = DemoRequest.objects.all().select_related("assigned_to")
+    status = request.GET.get("status", "")
+    q = request.GET.get("q", "").strip()
+    area = request.GET.get("area", "")
+
+    if status:
+        qs = qs.filter(status=status)
+    if area:
+        qs = qs.filter(interests__icontains=area)
+    if q:
+        qs = qs.filter(
+            Q(name__icontains=q) | Q(email__icontains=q)
+            | Q(organization__icontains=q) | Q(phone__icontains=q)
+        )
+
+    # Hottest leads first: brand-new unassigned rows, then newest requests.
+    demo_requests = qs.order_by(
+        "-requested_at"
+    ).select_related("assigned_to", "access_user")
+
+    total_all = DemoRequest.objects.count()
+    converted_all = DemoRequest.objects.filter(status="converted").count()
+    ctx = {
+        "nav_section": "demos",
+        "demo_requests": demo_requests,
+        "status": status,
+        "q": q,
+        "area": area,
+        "status_choices": DemoRequest.STATUS_CHOICES,
+        "area_choices": DemoRequest.AREA_CHOICES,
+        "all_count": total_all,
+        "status_tabs": [
+            (code, label, DemoRequest.objects.filter(status=code).count())
+            for code, label in DemoRequest.STATUS_CHOICES
+        ],
+        "counts": {
+            key: DemoRequest.objects.filter(status=key).count()
+            for key, _label in DemoRequest.STATUS_CHOICES
+        },
+        # Summary strip above the table.
+        "summary": {
+            "shown": demo_requests.count(),
+            "unassigned": DemoRequest.objects.filter(
+                status="new", assigned_to__isnull=True
+            ).count(),
+            "upcoming": DemoRequest.objects.filter(
+                demo_date__gte=timezone.localdate(),
+                status__in=["scheduled", "contacted"],
+            ).count(),
+            "access_live": DemoRequest.objects.filter(
+                access_user__isnull=False, access_user__is_active=True
+            ).count(),
+            "converted": converted_all,
+            "conversion_pct": (
+                round(converted_all / total_all * 100, 1) if total_all else 0
+            ),
+        },
+    }
+    return render(request, "website/ct/demo_list.html", ctx)
+
+
+@control_tower_required
+def demo_detail(request, pk):
+    demo = get_object_or_404(
+        DemoRequest.objects.select_related("assigned_to", "access_user"),
+        pk=pk,
+    )
+    tower_users = _tower_user_queryset()
+    stages = _stage_stepper(demo.status)
+    ctx = {
+        "nav_section": "demos",
+        "demo": demo,
+        "history": demo.contact_history.all(),
+        "status_choices": DemoRequest.STATUS_CHOICES,
+        "tower_users": tower_users,
+        "stages": stages,
+        "stage_reached": max(
+            (i for i, s in enumerate(stages) if s[2] in {"done", "now"}),
+            default=-1,
+        ),
+        "stage_total": len(stages),
+    }
+    return render(request, "website/ct/demo_detail.html", ctx)
+
+
+# Linear pipeline shown as a stepper on the prospect detail page.
+DEMO_STAGES = [
+    ("new", "New lead"),
+    ("contacted", "Contacted"),
+    ("scheduled", "Demo booked"),
+    ("completed", "Demo held"),
+    ("follow_up", "Follow-up"),
+    ("converted", "Converted"),
+]
+
+
+def _stage_stepper(status):
+    """Return [(code, label, state)] with state in done / now / todo."""
+    if status == "closed":
+        # Closed is terminal — mark every stage done-but-greyed in the view.
+        return [(code, label, "closed") for code, label in DEMO_STAGES]
+    try:
+        idx = [c for c, _ in DEMO_STAGES].index(status)
+    except ValueError:
+        idx = 0
+    return [
+        (code, label, "done" if i < idx else "now" if i == idx else "todo")
+        for i, (code, label) in enumerate(DEMO_STAGES)
+    ]
+
+
+def _tower_user_queryset():
+    from results.models import User
+
+    return User.objects.filter(
+        Q(role__in=["ceo", "super_admin"]) | Q(is_superuser=True),
+        is_active=True,
+    ).order_by("first_name", "username")
+
+
+@control_tower_required
+def demo_update(request, pk):
+    """Schedule / reschedule, assign a staff member and set status."""
+    if request.method == "POST":
+        demo = get_object_or_404(DemoRequest, pk=pk)
+        new_status = request.POST.get("status", "")
+        demo_date = request.POST.get("demo_date", "").strip()
+        assigned = request.POST.get("assigned_to", "").strip()
+        follow_up_date = request.POST.get("follow_up_date", "").strip()
+
+        valid_statuses = [code for code, _ in DemoRequest.STATUS_CHOICES]
+        if new_status in valid_statuses:
+            demo.status = new_status
+        if demo_date:
+            demo.demo_date = demo_date
+        if assigned:
+            user = _tower_user_queryset().filter(pk=assigned).first()
+            if user:
+                demo.assigned_to = user
+        elif assigned == "":
+            demo.assigned_to = None
+        if follow_up_date:
+            demo.follow_up_date = follow_up_date
+        demo.save()
+        messages.success(request, "Demo request updated.")
+    return redirect("website:ct_demo_detail", pk=pk)
+
+
+@control_tower_required
+@require_POST
+def demo_add_note(request, pk):
+    """Append a timestamped contact-history entry (kept out of reach of
+    school users because the route is Control-Tower gated)."""
+    demo = get_object_or_404(DemoRequest, pk=pk)
+    body = request.POST.get("note", "").strip()[:2000]
+    if body:
+        DemoNote.objects.create(demo=demo, author=request.user, body=body)
+        messages.success(request, "Contact history recorded.")
+    return redirect("website:ct_demo_detail", pk=pk)
+
+
+@control_tower_required
+@require_POST
+def demo_convert(request, pk):
+    """Mark a request converted when a real onboarding event occurs."""
+    demo = get_object_or_404(DemoRequest, pk=pk)
+    if demo.status != "converted":
+        demo.status = "converted"
+        demo.save()
+        DemoNote.objects.create(
+            demo=demo,
+            author=request.user,
+            body=f"Status set to {demo.get_status_display()} — school "
+                 f"onboarding recorded.",
+        )
+        messages.success(request, "Request marked as converted.")
+    return redirect("website:ct_demo_detail", pk=pk)
+
+
+# ── Granting prospects access to the platform ────────────────────────────
+
+def _next_school_code():
+    """Next free SCH#### code, matching the project's school convention."""
+    from results.models import School
+
+    existing = set(
+        School.objects.exclude(code__isnull=True)
+        .values_list("code", flat=True)
+    )
+    candidate = School.objects.count() + 1
+    while candidate <= 999999:
+        code = f"SCH{candidate:04d}"
+        if code not in existing:
+            return code
+        candidate += 1
+    return f"SCH{secrets.randbelow(900000) + 100000}"
+
+
+@control_tower_required
+@require_POST
+def demo_grant_access(request, pk):
+    """Provision a School Admin account (own demo school + 30-day trial) for
+    a demo prospect so they can explore the platform. Mirrors the public
+    signup flow so every module is reachable immediately; the temporary
+    password is shown once and the user must change it at first login."""
+    from datetime import date, timedelta
+
+    from results.models import School, SchoolSubscription, User
+
+    demo = get_object_or_404(DemoRequest, pk=pk)
+
+    if demo.access_user and demo.access_user.is_active:
+        messages.info(
+            request,
+            f"{demo.access_user.username} already has active access — "
+            "revoke it first if you need to re-issue credentials.",
+        )
+        return redirect("website:ct_demo_detail", pk=pk)
+
+    # Username derived from the work email, made unique.
+    base = (demo.email.split("@")[0] or "demo.user").lower()
+    base = "".join(
+        ch if ch.isalnum() or ch in ".-_" else "." for ch in base
+    ).strip(".") or "demo.user"
+    username = base
+    suffix = 1
+    while User.objects.filter(username__iexact=username).exists():
+        suffix += 1
+        username = f"{base}{suffix}"
+
+    password = "".join(
+        secrets.choice(string.ascii_letters + string.digits) for _ in range(12)
+    )
+    parts = (demo.name or "").split(" ", 1)
+    school_name = (demo.organization or "").strip() or (
+        f"{demo.name.strip()} (demo)" if demo.name else f"{username} (demo)"
+    )
+
+    with transaction.atomic():
+        school = School.objects.create(name=school_name, code=_next_school_code())
+        user = User.objects.create_user(
+            username=username,
+            email=demo.email or None,
+            password=password,
+            first_name=parts[0],
+            last_name=parts[1] if len(parts) > 1 else "",
+            role="admin",
+            school=school,
+        )
+        user.must_change_password = True
+        user.save()
+        # A post_save signal may already have created the subscription row —
+        # update it rather than colliding (same as public signup).
+        SchoolSubscription.objects.update_or_create(
+            school=school,
+            defaults={
+                "plan_type": "trial",
+                "start_date": date.today(),
+                "end_date": date.today() + timedelta(days=30),
+                "is_active": True,
+            },
+        )
+        demo.access_user = user
+        demo.access_granted_at = timezone.now()
+        if demo.status != "converted":
+            demo.status = "converted"
+        demo.save()
+
+    DemoNote.objects.create(
+        demo=demo,
+        author=request.user,
+        body=(
+            f"Access granted — account '{username}' provisioned as School "
+            f"Admin of {school.name} (code {school.code}) with a 30-day "
+            f"trial. Temporary password shown once; the prospect must "
+            f"change it at first login."
+        ),
+    )
+    messages.success(
+        request,
+        f"Access granted. Username: {username} · Temporary password: "
+        f"{password} — shown once only, share it securely. The prospect "
+        f"must change it at first login.",
+    )
+    return redirect("website:ct_demo_detail", pk=pk)
+
+
+@control_tower_required
+@require_POST
+def demo_revoke_access(request, pk):
+    """Deactivate a prospect's granted account (kept for the audit trail)."""
+    demo = get_object_or_404(
+        DemoRequest.objects.select_related("access_user"), pk=pk
+    )
+    user = demo.access_user
+    if user and user.is_active:
+        user.is_active = False
+        user.save()
+        DemoNote.objects.create(
+            demo=demo,
+            author=request.user,
+            body=f"Access revoked — account '{user.username}' deactivated.",
+        )
+        messages.success(
+            request, f"Access revoked — {user.username} can no longer sign in."
+        )
+    else:
+        messages.info(request, "This request has no active account to revoke.")
+    return redirect("website:ct_demo_detail", pk=pk)
+
+
+@control_tower_required
+def reports(request):
+    """Lead funnel + follow-up metrics from live rows."""
+    by_status_list = [
+        (code, label, DemoRequest.objects.filter(status=code).count())
+        for code, label in DemoRequest.STATUS_CHOICES
+    ]
+    total = DemoRequest.objects.count()
+    converted = DemoRequest.objects.filter(status="converted").count()
+    month_start = timezone.localdate().replace(day=1)
+    ctx = {
+        "nav_section": "reports",
+        "by_status": by_status_list,
+        "by_status_bars": [
+            (code, label, count, int(count / total * 100) if total else 0)
+            for code, label, count in by_status_list
+        ],
+        "converted_count": converted,
+        "total": total,
+        "open_count": total - converted,
+        "conversion_rate": f"{(converted / total * 100) if total else 0:.1f}%",
+        "conversion_pct": round(converted / total * 100, 1) if total else 0,
+        "this_month": DemoRequest.objects.filter(
+            requested_at__date__gte=month_start
+        ).count(),
+        "need_follow_up": DemoRequest.objects.filter(
+            Q(status="follow_up") | Q(status="completed"),
+        ).count(),
+        "assigned_demos": DemoRequest.objects.filter(
+            assigned_to__isnull=False
+        ).count(),
+        "unassigned_demos": DemoRequest.objects.filter(
+            assigned_to__isnull=True
+        ).count(),
+        "monthly": _monthly_requests(),
+        "top_areas": _top_areas(),
+        "top_areas_bars": _top_areas_bars(),
+    }
+    return render(request, "website/ct/reports.html", ctx)
+
+
+def _monthly_requests(months=6):
+    """Requests per month for the last *months* months, oldest first."""
+    from datetime import date
+
+    today = timezone.localdate()
+    y, m = today.year, today.month
+    ym = []
+    for _ in range(months):
+        ym.append((y, m))
+        m -= 1
+        if m == 0:
+            m, y = 12, y - 1
+    ym.reverse()
+
+    rows = []
+    for year, month in ym:
+        start = date(year, month, 1)
+        end = date(year + (1 if month == 12 else 0), (month % 12) + 1, 1)
+        rows.append((
+            start.strftime("%b"),
+            DemoRequest.objects.filter(
+                requested_at__date__gte=start,
+                requested_at__date__lt=end,
+            ).count(),
+        ))
+    peak = max((n for _l, n in rows), default=0)
+    return [
+        (label, n, max(int(n / peak * 100), 4) if peak and n else (4 if n else 0))
+        for label, n in rows
+    ]
+
+
+def _top_areas():
+    counts = {}
+    qs = DemoRequest.objects.values_list("interests", flat=True)
+    for raw in qs:
+        for code in (raw or "").split(","):
+            code = code.strip()
+            if code:
+                counts[code] = counts.get(code, 0) + 1
+    labels = dict(DemoRequest.AREA_CHOICES)
+    return sorted(
+        ((labels.get(c, c), n) for c, n in counts.items()),
+        key=lambda x: -x[1],
+    )
+
+
+def _top_areas_bars():
+    """Interest areas with a bar percentage relative to the top area."""
+    rows = _top_areas()
+    top = rows[0][1] if rows else 0
+    return [
+        (label, count, int(count / top * 100) if top else 0)
+        for label, count in rows
+    ]
+
+
+@control_tower_required
+def reports_export(request):
+    """CSV export of the demo pipeline."""
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = (
+        "attachment; filename=edu_demo_pipeline.csv"
+    )
+    writer = csv.writer(response)
+    writer.writerow([
+        "_requested", "name", "email", "phone", "school", "role", "status",
+        "students", "interests", "format", "preferred_date", "demo_date",
+        "assigned_to", "message",
+    ])
+    lookup_format = dict(DemoRequest.FORMAT_CHOICES)
+    lookup_students = dict(DemoRequest.STUDENT_RANGE_CHOICES)
+    for demo in DemoRequest.objects.all():
+        writer.writerow([
+            demo.requested_at.strftime("%Y-%m-%d %H:%M"),
+            demo.name, demo.email, demo.phone, demo.organization, demo.role,
+            demo.get_status_display(),
+            lookup_students.get(demo.student_range, demo.student_range),
+            demo.interests,
+            lookup_format.get(demo.demo_format, demo.demo_format),
+            demo.preferred_date or "", demo.demo_date or "",
+            demo.assigned_to.get_full_name() if demo.assigned_to else "",
+            demo.message.replace("\n", " ")[:500],
+        ])
+    return response
+
+
+# ── Content sections (draft / publish / archive + revisions) ─────────────
+
+@control_tower_required
+def section_list(request):
+    sections = ContactSection.objects.all()
+    ctx = {
+        "nav_section": "sections",
+        "sections": sections,
+        "counts": {
+            key: sections.filter(status=key).count()
+            for key in ("draft", "published", "archived")
+        },
+    }
+    return render(request, "website/ct/section_list.html", ctx)
+
+
+@control_tower_required
+def section_edit(request, pk=None):
+    section = get_object_or_404(ContactSection, pk=pk) if pk else None
+    if request.method == "POST":
+        title = request.POST.get("title", "").strip()
+        body = request.POST.get("body", "").strip()
+        status = request.POST.get("status", "draft")
+        sort_order = request.POST.get("sort_order") or "0"
+        if status not in {"draft", "published", "archived"}:
+            status = "draft"
+        if title:
+            if section is None:
+                section = ContactSection.objects.create(
+                    title=title, body=body, status=status,
+                    updated_by=request.user,
+                )
+            else:
+                SectionRevision.objects.create(
+                    section=section, title=section.title, body=section.body,
+                    status=section.status, saved_by=request.user,
+                )
+                section.title, section.body = title, body
+                section.status, section.sort_order = status, int(sort_order)
+                section.updated_by = request.user
+                section.save()
+            messages.success(request, f"Section saved ({section.status}).")
+            return redirect("website:ct_section_list")
+        messages.error(request, "A title is required.")
     return render(
         request,
-        "website/ct/marketing_home.html",
+        "website/ct/section_edit.html",
         {
-            "nav_section": "overview",
-            "ticker": {"enabled": True, "text": "EDU-DATA HUB | Control Tower CMS"},
+            "nav_section": "sections",
+            "section": section,
+            "status_choices": ContactSection.STATUS_CHOICES,
+            "revisions": section.revisions.all()[:10] if section else [],
         },
     )
 
 
-@login_required
-def demo_list(request):
-    """List of captured demo requests."""
-    queryset = DemoRequest.objects.filter(status__in=["new", "scheduled", "confirmed"])
-    return render(
-        request,
-        "website/ct/demo_list.html",
-        {"nav_section": "demos", "demo_requests": queryset},
-    )
-
-
-@login_required
-def demo_detail(request, pk):
-    demo = get_object_or_404(DemoRequest, pk=pk)
-    return render(
-        request,
-        "website/ct/demo_detail.html",
-        {"nav_section": "demos", "demo": demo},
-    )
-
-
-@login_required
+@control_tower_required
 @require_POST
-def demo_update(request, pk):
-    demo = get_object_or_404(DemoRequest, pk=pk)
-    demo.status = "confirmed"
-    demo.save()
-    return redirect("website:ct_demo_list")
-
-
-@login_required
-@require_POST
-def demo_add_note(request, pk):
-    demo = get_object_or_404(DemoRequest, pk=pk)
-    note = request.POST.get("note", "").strip()
-    if note:
-        demo.notes = (demo.notes + "\n" + note) if demo.notes else note
-        demo.save()
-    return redirect("website:ct_demo_detail", pk=pk)
-
-
-@login_required
-@require_POST
-def demo_convert(request, pk):
-    demo = get_object_or_404(DemoRequest, pk=pk)
-    demo.status = "converted"
-    demo.save()
-    return redirect("website:ct_demo_list")
-
-
-@login_required
-def reports(request):
-    """Funnel / report listing for the marketing module."""
-    return render(
-        request,
-        "website/ct/reports.html",
-        {"nav_section": "reports"},
-    )
-
-
-@login_required
-def reports_export(request):
-    """Trigger an export of the reports data."""
-    return redirect("website:ct_reports")
-
-
-@login_required
-def section_list(request):
-    """List of content sections 관리되는 by the CMS."""
-    sections = ContactSection.objects.filter(published=True)
-    return render(
-        request,
-        "website/ct/section_list.html",
-        {"nav_section": "sections", "sections": sections},
-    )
-
-
-@login_required
-def section_edit(request, pk=None):
-    """Create or edit a contact section (CMS content editor)."""
-    if pk:
-        section = get_object_or_404(ContactSection, pk=pk)
-    else:
-        section = None
-    if request.method == "POST":
-        title = request.POST.get("title", "").strip()
-        body = request.POST.get("body", "").strip()
-        published = bool(request.POST.get("published"))
-        if title:
-            ContactSection.objects.update_or_create(
-                pk=pk,
-                defaults={"title": title, "body": body, "published": published},
-            )
-            return redirect("website:ct_section_list")
-    return render(
-        request,
-        "website/ct/section_edit.html",
-        {"nav_section": "sections", "section": section},
-    )
-
-
-@login_required
 def section_restore(request, pk, revision_pk):
-    """Roll a section back to a previous revision."""
+    """Roll a section back to a previous revision (current state is snapshotted
+    first, so restoring is itself undoable)."""
     section = get_object_or_404(ContactSection, pk=pk)
-    return render(
-        request,
-        "website/ct/section_restore.html",
-        {"nav_section": "sections", "section": section},
+    revision = get_object_or_404(
+        SectionRevision, pk=revision_pk, section=section
     )
+    SectionRevision.objects.create(
+        section=section, title=section.title, body=section.body,
+        status=section.status, saved_by=request.user,
+    )
+    section.title = revision.title
+    section.body = revision.body
+    section.status = revision.status
+    section.updated_by = request.user
+    section.save()
+    messages.success(request, "Section restored from the selected revision.")
+    return redirect("website:ct_section_edit", pk=pk)
 
 
-@login_required
+# ── FAQs ─────────────────────────────────────────────────────────────────
+
+@control_tower_required
 def faq_manage(request, pk=None):
-    """Manage the FAQ catalogue (list + edit)."""
     if pk:
         faq = get_object_or_404(FAQ, pk=pk)
         if request.method == "POST":
-            question = request.POST.get("question", "").strip()
-            answer = request.POST.get("answer", "").strip()
-            if question:
-                faq.question = question
-                faq.answer = answer
-                faq.save()
+            _save_faq(faq, request)
+            messages.success(request, "FAQ saved.")
             return redirect("website:ct_faq")
         return render(
             request,
             "website/ct/faq_edit.html",
             {"nav_section": "faqs", "faq": faq},
         )
+    if request.method == "POST":
+        faq = FAQ()
+        if _save_faq(faq, request):
+            messages.success(request, "FAQ published.")
+            return redirect("website:ct_faq")
+        messages.error(request, "A question and answer are required.")
     faqs = FAQ.objects.all()
+    live = faqs.filter(is_published=True).count()
     return render(
         request,
         "website/ct/faq_list.html",
-        {"nav_section": "faqs", "faqs": faqs},
+        {
+            "nav_section": "faqs",
+            "faqs": faqs,
+            "counts": {
+                "total": faqs.count(),
+                "live": live,
+                "hidden": faqs.count() - live,
+                "categories": len(
+                    {c for c in faqs.values_list("category", flat=True) if c}
+                ),
+            },
+        },
     )
 
 
-@login_required
-def testimonial_review(request, pk=None):
-    """Review submitted testimonials (list + approve)."""
-    if pk:
-        testimonial = get_object_or_404(Testimonial, pk=pk)
-        if request.method == "POST":
-            testimonial.status = "approved" if testimonial.status == "pending" else "pending"
-            testimonial.save()
-        return render(
-            request,
-            "website/ct/testimonial_edit.html",
-            {"nav_section": "testimonials", "testimonial": testimonial},
-        )
-    testimonials = Testimonial.objects.filter(status="approved")
+def _save_faq(faq, request):
+    question = request.POST.get("question", "").strip()
+    answer = request.POST.get("answer", "").strip()
+    category = request.POST.get("category", "").strip()
+    published = bool(request.POST.get("is_published"))
+    if not question or not answer:
+        return False
+    faq.question, faq.answer = question, answer
+    faq.category = category
+    faq.is_published = published
+    faq.save()
+    return True
+
+
+# ── Testimonials moderation ──────────────────────────────────────────────
+
+@control_tower_required
+def testimonial_review(request):
+    """Review queue — everything, with the pending items first."""
+    shows = request.GET.get("filter", "pending")
+    qs = Testimonial.objects.all()
+    if shows in {"pending", "approved", "rejected"}:
+        qs = qs.filter(status=shows)
     return render(
         request,
         "website/ct/testimonial_list.html",
-        {"nav_section": "testimonials", "testimonials": testimonials},
+        {
+            "nav_section": "testimonials",
+            "testimonials": qs,
+            "filter": shows,
+            "counts": {
+                key: Testimonial.objects.filter(status=key).count()
+                for key in ("pending", "approved", "rejected")
+            },
+        },
     )
 
 
-@login_required
+@control_tower_required
 @require_POST
 def testimonial_decide(request, pk):
+    """Approve or reject a pending testimonial. Nothing publishes until this
+    is done by an authorized Control Tower user."""
     testimonial = get_object_or_404(Testimonial, pk=pk)
-    testimonial.status = "approved" if testimonial.status == "pending" else "pending"
-    testimonial.save()
+    action = request.POST.get("action", "")
+    if action == "approve":
+        testimonial.status = "approved"
+    elif action == "reject":
+        testimonial.status = "rejected"
+    if action in {"approve", "reject"}:
+        testimonial.reviewed_by = request.user
+        testimonial.save()
+        messages.success(
+            request,
+            f"Testimonial {testimonial.get_status_display().lower()}.",
+        )
     return redirect("website:ct_testimonials")
 
 
-@login_required
+# ── Media library ────────────────────────────────────────────────────────
+
+@control_tower_required
 def media_library(request):
-    """Media asset library."""
     items = MediaItem.objects.all()
+    images = sum(1 for m in items if (m.mime_type or "").startswith("image/"))
     return render(
         request,
         "website/ct/media_library.html",
-        {"nav_section": "media", "media_items": items},
+        {
+            "nav_section": "media",
+            "media_items": items,
+            "next_order": items.count() + 1,
+            "counts": {
+                "total": items.count(),
+                "images": images,
+                "docs": items.count() - images,
+            },
+        },
     )
 
 
-@login_required
+@control_tower_required
+@require_POST
+def media_upload(request):
+    """Upload with content-type + size validation and safe naming."""
+    upload = request.FILES.get("file")
+    name = request.POST.get("name", "").strip()
+    alt_text = request.POST.get("alt_text", "").strip()
+
+    if not upload:
+        messages.error(request, "Choose a file to upload.")
+        return redirect("website:ct_media")
+    if upload.size > MEDIA_MAX_BYTES:
+        messages.error(
+            request, "File is over the 5 MB limit."
+        )
+        return redirect("website:ct_media")
+    if upload.content_type not in MEDIA_MIME_WHITELIST:
+        messages.error(
+            request, "Only PNG, JPEG, WebP, GIF or PDF files are allowed."
+        )
+        return redirect("website:ct_media")
+
+    MediaItem.objects.create(
+        name=name or unquote(upload.name)[:255],
+        alt_text=alt_text,
+        file=upload,
+        mime_type=upload.content_type,
+        uploaded_by=request.user,
+    )
+    messages.success(request, "Media uploaded.")
+    return redirect("website:ct_media")
+
+
+@control_tower_required
 @require_POST
 def media_delete(request, pk):
     media = get_object_or_404(MediaItem, pk=pk)
+    if media.file:
+        media.file.delete(save=False)
     media.delete()
+    messages.success(request, "Media removed.")
     return redirect("website:ct_media")

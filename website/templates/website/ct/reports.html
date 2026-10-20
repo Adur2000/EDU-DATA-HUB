@@ -1,49 +1,128 @@
-{% extends "results/base.html" %}
+{% extends "website/ct/wm_base.html" %}
 
-{% block title %}Reports & funnels — Control Tower · EduData Hub{% endblock %}
+{% block title %}Reports &amp; Funnels{% endblock %}
+{% block page_title %}Website Reports &amp; Funnels{% endblock %}
+{% block page_sub %}How the public site performs: leads, funnel, follow-ups and conversions{% endblock %}
 
-{% block content %}
-<div class="ct-body">
-    <div class="ct-topbar">
-        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
-            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
-            <span aria-hidden="true">/</span>
-            <span class="ct-breadcrumb-current">Reports &amp; funnels</span>
-        </nav>
+{% block wm_content %}
+<div class="wm-actions" style="margin-bottom:14px;">
+    <a class="ct-btn gold" href="{% url 'website:ct_reports_export' %}">⬇ Export pipeline CSV</a>
+    <a class="ct-btn" href="{% url 'website:ct_demo_list' %}">Open pipeline</a>
+    <a class="ct-btn" href="{% url 'website:home' %}" target="_blank" rel="noopener">👁 View live site</a>
+</div>
+
+<!-- ================= PRIMARY KPI ROW ================= -->
+<section class="wm-kpis" aria-label="Website performance indicators">
+    <div class="wm-kpi" style="--ac:#6366f1;">
+        <div class="row1"><span class="k-label">Total leads</span><span class="ic-chip">📥</span></div>
+        <div class="k-value">{{ total }}<small>captured by the public booking form</small></div>
+        <div class="k-foot"><b>{{ assigned_demos }}</b> assigned · {{ unassigned_demos }} unassigned</div>
+    </div>
+    <div class="wm-kpi" style="--ac:#38bdf8;">
+        <div class="row1"><span class="k-label">This month</span><span class="ic-chip">🗓</span></div>
+        <div class="k-value">{{ this_month }}<small>new requests since month start</small></div>
+        <div class="k-foot">Lifetime average <b>{{ total }}</b> leads</div>
+    </div>
+    <div class="wm-kpi" style="--ac:#22c55e;">
+        <div class="row1"><span class="k-label">Conversion rate</span><span class="ic-chip">🏆</span></div>
+        <div class="k-value">{{ conversion_rate }}<small>{{ converted_count }} converted to accounts</small></div>
+        <div class="k-foot">Of every <b>100</b> requests → {{ conversion_pct }} wins</div>
+    </div>
+    <div class="wm-kpi" style="--ac:#fb923c;">
+        <div class="row1"><span class="k-label">Needs follow-up</span><span class="ic-chip">☎</span></div>
+        <div class="k-value">{{ need_follow_up }}<small>completed demos awaiting a reply</small></div>
+        <div class="k-foot">Work these before chasing new leads</div>
+    </div>
+</section>
+
+<div class="wm-grid-2 even" style="margin-top:14px;">
+    <!-- ================= FUNNEL ================= -->
+    <div class="wm-card">
+        <div class="wm-card-head">
+            <div>
+                <h4>Lead funnel by stage</h4>
+                <p class="p-sub" style="margin:2px 0 0;">Share of all requests at each pipeline stage.</p>
+            </div>
+            <div class="wm-bar-actions"><span class="st st-new">{{ total }} total</span></div>
+        </div>
+        <div class="wm-funnel">
+            {% for code, label, count, pct in by_status_bars %}
+            <div class="row">
+                <span>{{ label }}</span>
+                <span class="bar"><i style="width:{{ pct }}%;background:linear-gradient(90deg,var(--c1,#6366f1),var(--c2,#818cf8));"></i></span>
+                <span class="num">{{ count }}</span>
+            </div>
+            {% endfor %}
+        </div>
     </div>
 
-    <div class="ct-main">
-        <div class="ct-panel">
-            <h3>Reports &amp; funnels</h3>
-            <p class="p-sub">Export the marketing funnel metrics for your website, bookings and conversions.</p>
-            <a class="ct-btn gold" href="{% url 'website:ct_reports_export' %}">Export report</a>
+    <!-- ================= CONVERSION DONUT + COVERAGE ================= -->
+    <div class="wm-card">
+        <div class="wm-card-head">
+            <div>
+                <h4>Conversion &amp; coverage</h4>
+                <p class="p-sub" style="margin:2px 0 0;">How much of the pipeline turns into customers.</p>
+            </div>
         </div>
+        <div class="wm-donut-wrap">
+            <div class="wm-donut" style="--p:{{ conversion_pct }};--c:#22c55e;">
+                <div class="inner"><b>{{ conversion_rate }}</b><small>converted</small></div>
+            </div>
+            <div class="wm-donut-legend">
+                <span><span class="dot" style="background:#22c55e;"></span><b>{{ converted_count }}</b> converted</span>
+                <span><span class="dot" style="background:rgba(148,163,184,.4);"></span><b>{{ open_count }}</b> still open or closed</span>
+                <span><span class="dot" style="background:#f5b942;"></span><b>{{ need_follow_up }}</b> awaiting follow-up</span>
+                <span><span class="dot" style="background:#6366f1;"></span><b>{{ assigned_demos }}</b> with an owner</span>
+            </div>
+        </div>
+        <div class="wm-strip" style="margin-top:16px;">
+            <span><b>{{ total }}</b> leads</span><span class="sep"></span>
+            <span><b>{{ this_month }}</b> this month</span><span class="sep"></span>
+            <span><b>{{ unassigned_demos }}</b> unassigned</span>
+        </div>
+    </div>
+</div>
 
-        <div class="ct-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;">
-            <div class="ct-card">
-                <h4>Website traffic</h4>
-                <ul class="ct-list" style="list-style:none;padding:0;margin:0;">
-                    <li class="muted">Sessions, page views, users</li>
-                    <li class="muted">Bounce rate &amp; avg. session</li>
-                    <li class="muted">Top pages &amp; sources</li>
-                </ul>
+<div class="wm-grid-2 even" style="margin-top:14px;">
+    <!-- ================= MONTHLY TREND ================= -->
+    <div class="wm-card">
+        <div class="wm-card-head">
+            <div>
+                <h4>Requests per month</h4>
+                <p class="p-sub" style="margin:2px 0 0;">Last six months of inbound demand from the public site.</p>
             </div>
-            <div class="ct-card">
-                <h4>Marketing funnel</h4>
-                <ul class="ct-list" style="list-style:none;padding:0;margin:0;">
-                    <li class="muted">Visited site</li>
-                    <li class="muted">Booked a demo</li>
-                    <li class="muted">Converted</li>
-                </ul>
+        </div>
+        <div class="wm-trend">
+            {% for label, count, pct in monthly %}
+            <div class="col" title="{{ label }}: {{ count }} requests">
+                <b>{{ count }}</b>
+                <i style="height:{% if count %}{{ pct }}%{% else %}4px{% endif %};"></i>
+                <small>{{ label }}</small>
             </div>
-            <div class="ct-card">
-                <h4>Leads</h4>
-                <ul class="ct-list" style="list-style:none;padding:0;margin:0;">
-                    <li class="muted">MQLs created</li>
-                    <li class="muted">Demo requests</li>
-                    <li class="muted">Conversion rate</li>
-                </ul>
+            {% empty %}
+            <p class="wm-empty">Not enough history yet.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- ================= TOP INTEREST AREAS ================= -->
+    <div class="wm-card">
+        <div class="wm-card-head">
+            <div>
+                <h4>What prospects care about</h4>
+                <p class="p-sub" style="margin:2px 0 0;">Interest areas chosen on the booking form (a request may list several).</p>
             </div>
+        </div>
+        <div class="wm-funnel">
+            {% for label, count, pct in top_areas_bars %}
+            <div class="row">
+                <span>{{ label }}</span>
+                <span class="bar"><i style="width:{{ pct }}%;background:linear-gradient(90deg,#f5b942,#fb923c);"></i></span>
+                <span class="num">{{ count }}</span>
+            </div>
+            {% empty %}
+            <p class="wm-empty">No interest data yet.</p>
+            {% endfor %}
         </div>
     </div>
 </div>

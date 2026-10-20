@@ -1,47 +1,37 @@
-{% extends "results/base.html" %}
+{% extends "website/ct/wm_base.html" %}
 
-{% block title %}Edit FAQ — Control Tower · EduData Hub{% endblock %}
+{% block title %}{% if faq %}Edit FAQ{% else %}New FAQ{% endif %}{% endblock %}
+{% block page_title %}{% if faq %}Edit FAQ{% else %}New FAQ{% endif %}{% endblock %}
+{% block page_sub %}Answers shown in the FAQ accordion on the public homepage{% endblock %}
 
-{% block content %}
-<div class="ct-body">
-    <div class="ct-topbar">
-        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
-            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
-            <span aria-hidden="true">/</span>
-            <span class="ct-breadcrumb-current">Edit FAQ</span>
-        </nav>
-    </div>
-
-    <div class="ct-main">
-        <div class="ct-panel" style="max-width:760px;">
-            <h3>Edit FAQ</h3>
-            <p class="p-sub">Update the question and answer that will appear on the public site.</p>
-
-            <form method="post">
-                {% csrf_token %}
-                <div class="ct-form-group" style="margin-bottom:14px;">
-                    <label for="question">Question</label>
-                    <input id="question" name="question" type="text" required
-                           value="{{ faq.question|default:"" }}"
-                           style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--ct-border-2);border-radius:8px;background:var(--ct-panel);color:var(--ct-text);font-size:13px;">
-                </div>
-                <div class="ct-form-group" style="margin-bottom:14px;">
-                    <label for="answer">Answer</label>
-                    <textarea id="answer" name="answer" rows="8" required
-                              style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--ct-border-2);border-radius:8px;background:var(--ct-panel);color:var(--ct-text);font-size:13px;">{{ faq.answer|default:"" }}</textarea>
-                </div>
-                <div class="ct-form-group" style="margin-bottom:14px;">
-                    <label for="category">Category</label>
-                    <input id="category" name="category" type="text"
-                           value="{{ faq.category|default:"" }}"
-                           style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--ct-border-2);border-radius:8px;background:var(--ct-panel);color:var(--ct-text);font-size:13px;">
-                </div>
-                <div style="display:flex;gap:10px;align-items:center;">
-                    <button class="ct-btn gold" type="submit">Save FAQ</button>
-                    <a class="ct-btn ghost" href="{% url 'website:ct_faq' %}">Cancel</a>
-                </div>
-            </form>
+{% block wm_content %}
+<div class="wm-card" style="max-width:760px;">
+    <h4>FAQ content</h4>
+    <p class="p-sub">Keep answers short — visitors expand a question to read them.</p>
+    <form method="post">
+        {% csrf_token %}
+        <div class="fg" style="margin-bottom:12px;">
+            <label style="display:block;font-size:12px;font-weight:700;color:var(--ct-muted);margin-bottom:4px;">Question</label>
+            <input class="wm-input" type="text" name="question" value="{{ faq.question|default:'' }}" required style="width:100%;">
         </div>
-    </div>
+        <div class="fg" style="margin-bottom:12px;">
+            <label style="display:block;font-size:12px;font-weight:700;color:var(--ct-muted);margin-bottom:4px;">Answer</label>
+            <textarea class="wm-input" name="answer" rows="6" required>{{ faq.answer|default:'' }}</textarea>
+        </div>
+        <div class="fg" style="margin-bottom:12px;display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;">
+            <div>
+                <label style="display:block;font-size:12px;font-weight:700;color:var(--ct-muted);margin-bottom:4px;">Category</label>
+                <input class="wm-input" type="text" name="category" value="{{ faq.category|default:'' }}" placeholder="e.g. Pricing, Onboarding…">
+            </div>
+            <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:700;">
+                <input type="checkbox" name="is_published" {% if faq.is_published or not faq %}checked{% endif %}>
+                Visible on the public site
+            </label>
+        </div>
+        <div class="wm-actions">
+            <button class="ct-btn gold" type="submit">💾 Save FAQ</button>
+            <a class="ct-btn" href="{% url 'website:ct_faq' %}">Cancel</a>
+        </div>
+    </form>
 </div>
 {% endblock %}

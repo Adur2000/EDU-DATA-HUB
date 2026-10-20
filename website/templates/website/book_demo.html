@@ -1,0 +1,106 @@
+{% extends "website/base_public.html" %}
+
+{% block title %}Book a demo — EduData Hub{% endblock %}
+{% block meta_description %}Request a guided demo of EduData Hub — curriculum intelligence, results, fees, attendance and analytics for your school.{% endblock %}
+
+{% block content %}
+<section style="padding:52px 0">
+    <div class="wrap">
+        <p class="kicker">Book a demo</p>
+        <div class="form-card" style="margin-top:16px">
+            <h1 style="font-size:1.45rem;margin-bottom:8px">Request a product walkthrough</h1>
+            <p class="fine" style="margin-bottom:22px">
+                Tell us about your school and when you'd like to see EduData
+                Hub. Our team confirms a time with you — the form below books
+                the request; a Calendar-type confirmation is mailed only
+                once we've spoken.
+            </p>
+
+            {% if form.non_field_errors %}
+                <div class="form-err" role="alert">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            <form method="post" action="/book-demo/" novalidate>
+                {% csrf_token %}
+                <input type="text" name="content_ref" id="id_content_ref" value="" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none">
+                <div class="g2" style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px">
+                    <div class="fg">
+                        <label for="id_name">Full name *</label>
+                        {{ form.name }}
+                        {% for e in form.name.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                    </div>
+                    <div class="fg">
+                        <label for="id_email">Work email *</label>
+                        {{ form.email }}
+                        {% for e in form.email.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                    </div>
+                    <div class="fg">
+                        <label for="id_phone">Phone number</label>
+                        {{ form.phone }}
+                        {% for e in form.phone.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                    </div>
+                    <div class="fg">
+                        <label for="id_organization">School or organization</label>
+                        {{ form.organization }}
+                        {% for e in form.organization.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                    </div>
+                    <div class="fg">
+                        <label for="id_role">Your role</label>
+                        {{ form.role }}
+                        {% for e in form.role.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                    </div>
+                    <div class="fg">
+                        <label for="id_student_range">Approximate student population</label>
+                        {{ form.student_range }}
+                        {% for e in form.student_range.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                    </div>
+                </div>
+
+                <div class="fg">
+                    <span id="interests-label" style="display:block;font-weight:700;font-size:.9rem;margin-bottom:6px">Areas of product interest</span>
+                    <div class="choice-list" role="group" aria-labelledby="interests-label">
+                        {{ form.interests }}
+                    </div>
+                </div>
+
+                <div class="g2" style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px">
+                    <div class="fg">
+                        <label for="id_demo_format">Preferred demo format</label>
+                        {{ form.demo_format }}
+                    </div>
+                    <div class="fg">
+                        <label for="id_preferred_date">Preferred date</label>
+                        {{ form.preferred_date }}
+                        {% for e in form.preferred_date.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                    </div>
+                </div>
+
+                <div class="fg">
+                    <label for="id_message">Message (optional)</label>
+                    {{ form.message }}
+                    {% for e in form.message.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                </div>
+
+                <div class="fg">
+                    <label style="font-weight:500;display:flex;gap:8px;align-items:flex-start">
+                        <input type="checkbox" name="privacy_ack" value="1">
+                        <span>I have read the <a href="/privacy/">privacy policy</a> and consent to EduData Hub contacting me about this request. *</span>
+                    </label>
+                    {% for e in form.privacy_ack.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                </div>
+
+                <div class="fg" style="margin-bottom:20px">
+                    <label style="font-weight:500;display:flex;gap:8px;align-items:flex-start">
+                        <input type="checkbox" name="marketing_optin" value="1">
+                        <span>Optional: send me occasional product updates and tips.</span>
+                    </label>
+                </div>
+
+                <button class="btn btn-purple" type="submit" style="width:100%">Request a demo</button>
+                <p class="fine" style="margin-top:12px">Already a customer?
+                    <a href="{% url 'login' %}">Proceed to Your Account</a>.</p>
+            </form>
+        </div>
+    </div>
+</section>
+{% endblock %}

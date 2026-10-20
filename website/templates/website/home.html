@@ -1,0 +1,339 @@
+{% extends "website/base_public.html" %}
+{% load static %}
+
+{% block title %}EduData Hub — School Management, Curriculum Intelligence &amp; Analytics{% endblock %}
+{% block meta_description %}EduData Hub gives schools curriculum intelligence, academic results and report cards, fees and accounting, attendance, staff management and analytics in one secure platform.{% endblock %}
+{% block social %}
+<meta property="og:title" content="EduData Hub — School Management Platform">
+<meta property="og:description" content="Curriculum intelligence, results, fees, attendance and analytics for schools — in one platform.">
+<meta property="og:type" content="website">
+{% endblock %}
+
+{% block content %}
+<!-- ============================ HERO ============================ -->
+<section class="hero">
+    <div class="wrap">
+        <div>
+            <span class="eyebrow">For schools that run on data</span>
+            <h1>Your school, finally on <em>one page</em>.</h1>
+            <p class="lead">
+                EduData Hub replaces the paperwork of running a school: build
+                schemes and lesson plans from your official curriculum, capture
+                results and report cards, bill and collect fees, take registers
+                and watch it all through live analytics — one secure record,
+                every term, every classroom.
+            </p>
+            <div class="cta-row">
+                <a class="btn btn-gold btn-lg" href="/book-demo/">Book a Demo</a>
+                <a class="btn btn-line-light btn-lg" href="/tour/">Take the product tour</a>
+            </div>
+            <div class="trust">
+                <span>No installation — it runs in any browser</span>
+                <span>Role-based access for every user</span>
+                <span>Set up with your own curriculum &amp; calendar</span>
+            </div>
+        </div>
+
+        <!-- Live screenshot when the team has uploaded one, otherwise a built-in product mock -->
+        <div class="hero-shot">
+            {% for m in media|slice:":1" %}
+                <img src="{{ m.file.url }}" alt="{{ m.alt_text|default:m.name }}" width="640">
+            {% empty %}
+            <div class="mock" role="img" aria-label="Preview of the EduData Hub dashboard: term metrics, coverage chart and pipeline status">
+                <div class="mock-bar"><i></i><i></i><i></i><span>Control Tower · Term 2</span></div>
+                <div class="mock-body">
+                    <div class="mock-title">School at a glance</div>
+                    <div class="mock-sub">Live figures across teaching, results and finance</div>
+                    <div class="mock-stats">
+                        <div class="mock-stat"><b>92%</b><small>Curriculum covered</small></div>
+                        <div class="mock-stat"><b>1,284</b><small>Learners on roll</small></div>
+                        <div class="mock-stat"><b>87%</b><small>Fees collected</small></div>
+                    </div>
+                    <div class="mock-chart" aria-hidden="true">
+                        <i style="height:46%"></i><i style="height:68%"></i><i style="height:55%"></i>
+                        <i style="height:82%"></i><i style="height:71%"></i><i style="height:94%"></i>
+                    </div>
+                    <div class="mock-rows">
+                        <div class="mock-line"><span class="pill ok">Published</span> Grade 8 report cards <span class="bar"><u style="width:100%"></u></span></div>
+                        <div class="mock-line"><span class="pill">Building</span> Schemes of work — Week 6 <span class="bar"><u style="width:64%"></u></span></div>
+                        <div class="mock-line"><span class="pill">Draft</span> Term 2 invoices <span class="bar"><u style="width:38%"></u></span></div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<!-- ============================ METRICS ============================ -->
+<section aria-label="Platform facts" style="padding-top:44px;padding-bottom:44px;">
+    <div class="wrap">
+        <div class="metrics">
+            <div class="metric reveal"><b>15+</b><span>Connected modules</span></div>
+            <div class="metric reveal"><b>1</b><span>Record per learner</span></div>
+            <div class="metric reveal"><b>100%</b><span>Web-based, any device</span></div>
+            <div class="metric reveal"><b>24/7</b><span>Staff &amp; portal access</span></div>
+        </div>
+    </div>
+</section>
+
+<!-- ==================== FROM → TO (THE SHIFT) ==================== -->
+<section class="dark" id="transform">
+    <div class="wrap">
+        <div class="sec-head reveal">
+            <p class="kicker">The shift</p>
+            <h2>What changes when everything runs in one hub</h2>
+            <p>The same school week, run twice: once the old way, once on EduData Hub.</p>
+        </div>
+        <div class="xf">
+            <div class="xf-row reveal">
+                <span class="from">Registers, marks and fees in separate spreadsheets</span>
+                <span class="arrow" aria-hidden="true">→</span>
+                <span class="to">One live record every department shares</span>
+            </div>
+            <div class="xf-row reveal">
+                <span class="from">Schemes of work written from scratch each term</span>
+                <span class="arrow" aria-hidden="true">→</span>
+                <span class="to">Plans generated from your official curriculum</span>
+            </div>
+            <div class="xf-row reveal">
+                <span class="from">Term-end marathon of manual report cards</span>
+                <span class="arrow" aria-hidden="true">→</span>
+                <span class="to">Marks entered once, report cards published</span>
+            </div>
+            <div class="xf-row reveal">
+                <span class="from">Chasing balances you can only guess at</span>
+                <span class="arrow" aria-hidden="true">→</span>
+                <span class="to">Invoices, receipts and reconciliation, daily</span>
+            </div>
+            <div class="xf-row reveal">
+                <span class="from">Decisions made on last term's paper</span>
+                <span class="arrow" aria-hidden="true">→</span>
+                <span class="to">Leaders watching coverage, payments and trends live</span>
+            </div>
+        </div>
+        <p style="margin-top:26px">
+            <a class="btn btn-gold" href="/book-demo/">Book a Demo</a>
+        </p>
+    </div>
+</section>
+
+<!-- ============================ PLATFORM ============================ -->
+<section id="platform">
+    <div id="features" aria-hidden="true"></div>
+    <div class="wrap">
+        <div class="sec-head reveal">
+            <p class="kicker">The platform</p>
+            <h2>Everything a school runs on — connected by design</h2>
+            <p>Each module works on its own and gets sharper together, because they all write to the same record.</p>
+        </div>
+        <div class="grid g3">
+            <div class="card reveal">
+                <div class="icon-chip">🧠</div>
+                <h3>Curriculum Intelligence</h3>
+                <p>Upload your official curriculum and academic calendar; the builder produces schemes of work and lesson plans, tracks coverage and feeds daily teaching.</p>
+                <a class="explore" href="/tour/">Explore <span>→</span></a>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">🎓</div>
+                <h3>Results &amp; report cards</h3>
+                <p>Capture marks once, apply your grading rules and publish branded report cards and transcripts across terms and years.</p>
+                <a class="explore" href="/tour/">Explore <span>→</span></a>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">💰</div>
+                <h3>Fees, billing &amp; payments</h3>
+                <p>Per-term invoices, receipts, balances and reconciliation so parents and bursars always see the same truth about what's owed.</p>
+                <a class="explore" href="/tour/">Explore <span>→</span></a>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">📋</div>
+                <h3>Attendance &amp; staff</h3>
+                <p>Daily registers, staff records and timetables tied to the very timetables lesson plans follow — one source of truth for who, what and when.</p>
+                <a class="explore" href="/tour/">Explore <span>→</span></a>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">📊</div>
+                <h3>Analytics &amp; Control Tower</h3>
+                <p>Live dashboards for teachers, school admins and platform staff: coverage, payments, compliance and performance trends across schools.</p>
+                <a class="explore" href="/tour/">Explore <span>→</span></a>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">💬</div>
+                <h3>Communication &amp; SMS</h3>
+                <p>Reach families and staff from inside the platform — announcements, WhatsApp and SMS threads that stay attached to the school record.</p>
+                <a class="explore" href="/tour/">Explore <span>→</span></a>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">🏥</div>
+                <h3>Health &amp; wellbeing</h3>
+                <p>Health passports, clinic visits and follow-ups kept private, permissioned and one click away from the learner's profile.</p>
+                <a class="explore" href="/tour/">Explore <span>→</span></a>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">🚌</div>
+                <h3>Transport &amp; logistics</h3>
+                <p>Routes, riders and learner pick-up records managed alongside attendance so movements are never off the books.</p>
+                <a class="explore" href="/tour/">Explore <span>→</span></a>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">🛡️</div>
+                <h3>Role-based security</h3>
+                <p>Every screen is gated by role — teachers, school admins, platform staff and portals each see only the data they own.</p>
+                <a class="explore" href="/tour/">Explore <span>→</span></a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============================ HOW IT WORKS ============================ -->
+<section class="alt">
+    <div class="wrap" style="max-width:900px">
+        <div class="sec-head reveal">
+            <p class="kicker">How it works</p>
+            <h2>From first login to term report — four moves</h2>
+        </div>
+        <div class="steps">
+            <div class="step reveal">
+                <div>
+                    <h3>Set up your school</h3>
+                    <p>Load term dates from the academic calendar, enrol learners into grades and streams, and invite staff with the right roles.</p>
+                </div>
+            </div>
+            <div class="step reveal">
+                <div>
+                    <h3>Plan the curriculum</h3>
+                    <p>Upload the official curriculum once — schemes of work and lesson plans are generated from it, with coverage tracked as teaching happens.</p>
+                </div>
+            </div>
+            <div class="step reveal">
+                <div>
+                    <h3>Teach, capture, assess</h3>
+                    <p>Registers, delivered lessons and reflections feed straight into marks, analytics and publish-ready report cards.</p>
+                </div>
+            </div>
+            <div class="step reveal">
+                <div>
+                    <h3>Balance and watch</h3>
+                    <p>Invoices and payments reconcile in one finance hub while the Control Tower shows the health of the school in real time.</p>
+                </div>
+            </div>
+        </div>
+        <p style="margin-top:26px">
+            <a class="btn btn-purple" href="/tour/">Take the full product tour</a>
+            <a class="btn btn-ghost" href="/book-demo/">Book a Demo</a>
+        </p>
+    </div>
+</section>
+
+<!-- ============================ SCREENS ============================ -->
+<section id="screens">
+    <div class="wrap">
+        <div class="sec-head reveal">
+            <p class="kicker">Inside the product</p>
+            <h2>See the screens</h2>
+            <p>Curated screenshots from the live system — refreshed by our team.</p>
+        </div>
+        <div class="screens">
+            {% for m in media|slice:"1:" %}
+                <figure class="reveal">
+                    <img src="{{ m.file.url }}" alt="{{ m.alt_text|default:m.name }}" loading="lazy" width="420">
+                    <figcaption>{{ m.alt_text|default:m.name }}</figcaption>
+                </figure>
+            {% empty %}
+                <p class="fine">Screenshots are being refreshed — <a href="/book-demo/">book a demo</a> and we'll walk you through the real thing.</p>
+            {% endfor %}
+        </div>
+        <p style="margin-top:26px"><a class="btn btn-ghost" href="/tour/">Take the full product tour</a></p>
+    </div>
+</section>
+
+{% if sections %}
+<!-- ============================ NOTICEBOARD ============================ -->
+<section class="alt" id="announcements">
+    <div class="wrap">
+        <div class="sec-head reveal">
+            <p class="kicker">Noticeboard</p>
+            <h2>Latest from EduData Hub</h2>
+        </div>
+        <div class="grid g2">
+            {% for s in sections %}
+            <div class="card notice reveal">
+                <span class="tag">Update</span>
+                <h3>{{ s.title }}</h3>
+                <p>{{ s.body }}</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<!-- ============================ TESTIMONIALS ============================ -->
+<section id="testimonials">
+    <div class="wrap">
+        <div class="sec-head reveal">
+            <p class="kicker">Testimonials</p>
+            <h2>What schools say</h2>
+        </div>
+        <p class="proof-note">Every quote below was submitted by a real user and approved by our team before publication.</p>
+        <div class="quote-lead">
+            {% for t in testimonials %}
+                {% if forloop.first %}
+                <blockquote class="t featured reveal">
+                    <p>&ldquo;{{ t.content }}&rdquo;</p>
+                    <footer><span class="ava">{{ t.author|first|upper }}</span><span>{{ t.author }}{% if t.role %}<small>{{ t.role }}</small>{% endif %}</span></footer>
+                </blockquote>
+                {% endif %}
+            {% endfor %}
+            <div class="card reveal" style="display:flex;flex-direction:column;justify-content:center;gap:12px;">
+                <h3>Running a school on EduData Hub?</h3>
+                <p>Tell other heads and bursars what changed for your team — approved quotes appear right here.</p>
+                <a class="btn btn-purple" href="/testimonial/" style="align-self:flex-start;">Share your experience</a>
+            </div>
+        </div>
+        <div class="grid g2">
+            {% for t in testimonials %}
+                {% if not forloop.first %}
+                <blockquote class="t reveal">
+                    <p>&ldquo;{{ t.content }}&rdquo;</p>
+                    <footer><span class="ava">{{ t.author|first|upper }}</span><span>{{ t.author }}{% if t.role %}<small>{{ t.role }}</small>{% endif %}</span></footer>
+                </blockquote>
+                {% endif %}
+            {% empty %}
+                <p class="fine">We publish testimonials only after review — none have been approved yet. <a href="/testimonial/">Be the first to share yours.</a></p>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<!-- ============================ FAQ ============================ -->
+<section class="alt" id="faq">
+    <div class="wrap" style="max-width:800px">
+        <div class="sec-head center reveal">
+            <p class="kicker">FAQ</p>
+            <h2>Frequently asked questions</h2>
+        </div>
+        {% for f in faqs %}
+            <details class="faq reveal">
+                <summary>{{ f.question }}</summary>
+                <p>{{ f.answer }}</p>
+            </details>
+        {% empty %}
+            <p class="fine" style="text-align:center">Have a question that isn't listed? <a href="/book-demo/">Book a demo</a> and ask us directly.</p>
+        {% endfor %}
+    </div>
+</section>
+
+<!-- ============================ CLOSING CTA ============================ -->
+<section class="cta-band">
+    <div class="wrap">
+        <h2>See EduData Hub with your school's own data</h2>
+        <p>Book a demo and our team walks you through curriculum, results, fees and analytics live — or go straight to your account if you're already onboard.</p>
+        <div class="cta-row">
+            <a class="btn btn-gold btn-lg" href="/book-demo/">Book a Demo</a>
+            <a class="btn btn-line-light btn-lg" href="{% url 'login' %}">Proceed to Your Account</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

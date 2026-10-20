@@ -1,54 +1,62 @@
-{% extends "results/base.html" %}
+{% extends "website/ct/wm_base.html" %}
 
-{% block title %}Content sections — Control Tower · EduData Hub{% endblock %}
+{% block title %}Contents{% endblock %}
+{% block page_title %}Website Content Sections{% endblock %}
+{% block page_sub %}Announcements and content blocks published on the public homepage{% endblock %}
 
-{% block content %}
-<div class="ct-body">
-    <div class="ct-topbar">
-        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
-            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
-            <span aria-hidden="true">/</span>
-            <span class="ct-breadcrumb-current">Contents</span>
-        </nav>
+{% block wm_content %}
+<!-- ================= CONTENT SUMMARY ================= -->
+<section class="wm-kpis" aria-label="Content library summary" style="margin-bottom:16px;">
+    <div class="wm-kpi" style="--ac:#22c55e;">
+        <div class="row1"><span class="k-label">Live on site</span><span class="ic-chip">🌐</span></div>
+        <div class="k-value">{{ counts.published }}<small>published homepage sections</small></div>
     </div>
+    <div class="wm-kpi" style="--ac:#94a3b8;">
+        <div class="row1"><span class="k-label">Drafts</span><span class="ic-chip">✎</span></div>
+        <div class="k-value">{{ counts.draft }}<small>written but not visible yet</small></div>
+    </div>
+    <div class="wm-kpi" style="--ac:#6366f1;">
+        <div class="row1"><span class="k-label">Archived</span><span class="ic-chip">🗄</span></div>
+        <div class="k-value">{{ counts.archived }}<small>kept with full revision history</small></div>
+    </div>
+    <div class="wm-kpi" style="--ac:#f5b942;">
+        <div class="row1"><span class="k-label">New section</span><span class="ic-chip">＋</span></div>
+        <div class="k-value" style="font-size:16px;padding-top:10px;"><a class="ct-btn gold" href="{% url 'website:ct_section_new' %}">＋ Create &amp; publish</a></div>
+    </div>
+</section>
 
-    <div class="ct-main">
-        <div class="ct-panel">
-            <h3>Content sections</h3>
-            <p class="p-sub">Manage the blocks that make up your public pages.</p>
-            <a class="ct-btn gold" href="{% url 'website:ct_section_new' %}">+ New section</a>
+<div class="wm-card">
+    <div class="wm-card-head">
+        <div>
+            <h4>All sections</h4>
+            <p class="p-sub" style="margin:2px 0 0;">Only published sections appear on the public site. Every save keeps a restorable revision.</p>
         </div>
-
-        <div class="ct-table-wrap">
-            <table class="ct-table">
-                <thead>
-                <tr>
-                    <th>Title</th>
-                    <th>Status</th>
-                    <th>Updated</th>
-                    <th>Action</th>
-                </tr>
-                </thead>
-                <tbody>
+        <div class="wm-bar-actions">
+            <span class="st st-published">{{ counts.published }} published</span>
+            <span class="st st-draft">{{ counts.draft }} drafts</span>
+            <span class="st st-archived">{{ counts.archived }} archived</span>
+        </div>
+    </div>
+    <div class="ct-table-wrap">
+        <table class="ct-table">
+            <thead>
+                <tr><th>Title</th><th>Status</th><th>Order</th><th>Updated</th><th>By</th><th></th></tr>
+            </thead>
+            <tbody>
                 {% for sec in sections %}
                 <tr>
-                    <td>{{ sec.title }}</td>
-                    <td>
-                        <span class="ct-badge {% if sec.published %}active{% else %}neutral{% endif %}">
-                            {{ sec.get_published_display|default:"published" }}
-                        </span>
-                    </td>
-                    <td>{{ sec.updated_at|date:"M d, Y" }}</td>
-                    <td><a class="ct-btn ghost" href="{% url 'website:ct_section_edit' sec.pk %}">Edit</a></td>
+                    <td><b>{{ sec.title }}</b><br><small style="color:var(--ct-muted);">{{ sec.body|truncatechars:90 }}</small></td>
+                    <td><span class="st st-{{ sec.status }}">{{ sec.get_status_display }}</span></td>
+                    <td>{{ sec.sort_order }}</td>
+                    <td>{{ sec.updated_at|date:"d M Y, H:i" }}</td>
+                    <td>{% if sec.updated_by %}{{ sec.updated_by.get_full_name|default:sec.updated_by.username }}{% else %}—{% endif %}</td>
+                    <td><a class="ct-btn" href="{% url 'website:ct_section_edit' sec.pk %}">Edit</a></td>
                 </tr>
                 {% empty %}
-                <tr>
-                    <td colspan="4" class="muted" style="text-align:center;padding:24px;">No content sections yet.</td>
-                </tr>
+                <tr><td colspan="6" class="wm-empty">No content sections yet — <a href="{% url 'website:ct_section_new' %}">create the first one</a> to publish an announcement on the homepage.</td></tr>
                 {% endfor %}
-                </tbody>
-            </table>
-        </div>
+            </tbody>
+        </table>
     </div>
 </div>
 {% endblock %}

@@ -1,56 +1,67 @@
-{% extends "results/base.html" %}
+{% extends "website/ct/wm_base.html" %}
 
-{% block title %}Media library — Control Tower · EduData Hub{% endblock %}
+{% block title %}Media Library{% endblock %}
+{% block page_title %}Media Library{% endblock %}
+{% block page_sub %}Images and documents used on the public site — screenshots, logos and product shots{% endblock %}
 
-{% block content %}
-<div class="ct-body">
-    <div class="ct-topbar">
-        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
-            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
-            <span aria-hidden="true">/</span>
-            <span class="ct-breadcrumb-current">Media</span>
-        </nav>
+{% block wm_content %}
+<!-- ================= LIBRARY SUMMARY ================= -->
+<section class="wm-kpis" aria-label="Media library summary" style="margin-bottom:16px;">
+    <div class="wm-kpi" style="--ac:#6366f1;">
+        <div class="row1"><span class="k-label">Assets</span><span class="ic-chip">🗂</span></div>
+        <div class="k-value">{{ counts.total }}<small>files in the library</small></div>
     </div>
+    <div class="wm-kpi" style="--ac:#22d3ee;">
+        <div class="row1"><span class="k-label">Images</span><span class="ic-chip">🖼</span></div>
+        <div class="k-value">{{ counts.images }}<small>screenshots, logos &amp; product shots</small></div>
+    </div>
+    <div class="wm-kpi" style="--ac:#f5b942;">
+        <div class="row1"><span class="k-label">Documents</span><span class="ic-chip">📄</span></div>
+        <div class="k-value">{{ counts.docs }}<small>PDFs and other files</small></div>
+    </div>
+    <div class="wm-kpi" style="--ac:#22c55e;">
+        <div class="row1"><span class="k-label">Limit</span><span class="ic-chip">⚖</span></div>
+        <div class="k-value">5<small>MB per file · PNG, JPEG, WebP, GIF, PDF</small></div>
+    </div>
+</section>
 
-    <div class="ct-main">
-        <div class="ct-panel">
-            <h3>Media library</h3>
-            <p class="p-sub">Upload and manage images and files used by your public pages.</p>
-        </div>
-
-        <div class="ct-table-wrap">
-            <table class="ct-table">
-                <thead>
-                <tr>
-                    <th>Name</th>
-                    <th>Type</th>
-                    <th>Dimensions</th>
-                    <th>Uploaded</th>
-                    <th>Action</th>
-                </tr>
-                </thead>
-                <tbody>
-                {% for item in media_items %}
-                <tr>
-                    <td>{{ item.name }}</td>
-                    <td>{{ item.mime_type|default:"—" }}</td>
-                    <td>{{ item.width|default:""— }}×{{ item.height|default:""—" }}</td>
-                    <td>{{ item.created_at|date:"M d, Y" }}</td>
-                    <td>
-                        <form method="post" action="{% url 'website:ct_media_delete' item.pk %}" style="display:inline;" onsubmit="return confirm('Delete this media item?');">
-                            {% csrf_token %}
-                            <button class="ct-btn ghost" style="color:#f87171;border-color:rgba(239,68,68,.45);">Delete</button>
-                        </form>
-                    </td>
-                </tr>
-                {% empty %}
-                <tr>
-                    <td colspan="5" class="muted" style="text-align:center;padding:24px;">No media yet. Upload from the toolbar.</td>
-                </tr>
-                {% endfor %}
-                </tbody>
-            </table>
+<div class="wm-card" style="margin-bottom:14px;">
+    <div class="wm-card-head">
+        <div>
+            <h4>Upload asset</h4>
+            <p class="p-sub" style="margin:2px 0 0;">Alt text keeps the site accessible to screen readers.</p>
         </div>
     </div>
+    <form method="post" action="{% url 'website:ct_media_upload' %}" enctype="multipart/form-data" class="wm-toolbar" style="margin-bottom:0;">
+        {% csrf_token %}
+        <input class="wm-input" type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" required>
+        <input class="wm-input" type="text" name="name" placeholder="Display name (optional)">
+        <input class="wm-input" type="text" name="alt_text" placeholder="Alt text (accessibility)">
+        <button class="ct-btn gold" type="submit">⬆ Upload</button>
+    </form>
+</div>
+
+<div class="wm-grid">
+    {% for m in media_items %}
+    <div class="wm-card">
+        {% if m.mime_type|slice:":6" == "image/" %}
+        <img src="{{ m.file.url }}" alt="{{ m.alt_text|default:m.name }}" style="width:100%;height:150px;object-fit:cover;border-radius:10px;margin-bottom:10px;">
+        {% else %}
+        <div style="width:100%;height:96px;border-radius:10px;margin-bottom:10px;display:flex;align-items:center;justify-content:center;font-size:30px;background:rgba(245,185,66,.1);border:1px solid rgba(245,185,66,.3);">📄</div>
+        {% endif %}
+        <h4>{{ m.name }}</h4>
+        <p class="p-sub">{{ m.mime_type|default:"asset" }} · uploaded {{ m.created_at|date:"d M Y" }}{% if m.uploaded_by %} by {{ m.uploaded_by.get_full_name|default:m.uploaded_by.username }}{% endif %}</p>
+        {% if m.alt_text %}<p style="font-size:12px;color:var(--ct-muted);margin:0 0 10px;">Alt: {{ m.alt_text }}</p>{% endif %}
+        <div class="wm-actions">
+            <a class="ct-btn" href="{{ m.file.url }}" target="_blank" rel="noopener">👁 Open</a>
+            <form method="post" action="{% url 'website:ct_media_delete' m.pk %}" style="display:inline;" onsubmit="return confirm('Delete {{ m.name }}? This cannot be undone.');">
+                {% csrf_token %}
+                <button class="ct-btn" type="submit" style="color:#f87171;">🗑 Delete</button>
+            </form>
+        </div>
+    </div>
+    {% empty %}
+    <div class="wm-card"><p class="wm-empty" style="padding:6px;">No media yet — product screenshots uploaded here are featured on the homepage and the tour page.</p></div>
+    {% endfor %}
 </div>
 {% endblock %}

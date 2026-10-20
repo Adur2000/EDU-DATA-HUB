@@ -19,7 +19,10 @@ urlpatterns = [
     path("book-demo/thanks/", views.demo_thanks, name="demo_thanks"),
     path("privacy/", views.privacy, name="privacy"),
     path("terms/", views.terms, name="terms"),
-    path("testimonial/", views.submit_testimonial, name="submit_testimonial"),
+    path("testimonial/", views.submit_testimonial,
+         name="submit_testimonial"),
+    path("testimonial/thanks/", views.testimonial_thanks,
+         name="testimonial_thanks"),
     path("sitemap.xml", views.sitemap_xml, name="sitemap_xml"),
     path("robots.txt", views.robots_txt, name="robots_txt"),
 
@@ -44,6 +47,16 @@ urlpatterns = [
         "control-tower/demos/<int:pk>/convert/",
         ct_views.demo_convert,
         name="ct_demo_convert",
+    ),
+    path(
+        "control-tower/demos/<int:pk>/grant/",
+        ct_views.demo_grant_access,
+        name="ct_demo_grant",
+    ),
+    path(
+        "control-tower/demos/<int:pk>/revoke/",
+        ct_views.demo_revoke_access,
+        name="ct_demo_revoke",
     ),
 
     # ── Control Tower: Website Management (hub + reports + CMS) ──────────
@@ -110,6 +123,11 @@ urlpatterns = [
         name="ct_testimonial_decide",
     ),
     path("control-tower/website/media/", ct_views.media_library, name="ct_media"),
+    path(
+        "control-tower/website/media/upload/",
+        ct_views.media_upload,
+        name="ct_media_upload",
+    ),
     path(
         "control-tower/website/media/<int:pk>/delete/",
         ct_views.media_delete,

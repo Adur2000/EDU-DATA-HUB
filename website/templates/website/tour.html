@@ -1,0 +1,51 @@
+{% extends "website/base_public.html" %}
+
+{% block title %}Product tour — EduData Hub{% endblock %}
+{% block meta_description %}A guided walkthrough of EduData Hub: enrolment, curriculum building, attendance, results, fees and analytics.{% endblock %}
+
+{% block content %}
+<section style="padding:52px 0 30px">
+    <div class="wrap">
+        <p class="kicker">Product tour</p>
+        <div class="sec-head">
+            <h2>How a school runs on EduData Hub</h2>
+            <p>These are curated screenshots of the live product — never live
+            school data. Book a demo to see it end-to-end with your own data.</p>
+        </div>
+    </div>
+</section>
+
+<section class="alt" style="padding:40px 0">
+    <div class="wrap" style="max-width:820px;margin:0 auto">
+        <div class="steps" aria-label="Product walkthrough steps">
+            {% for title, text in walkthrough %}
+                <div class="step">
+                    <div>
+                        <h3>{{ title }}</h3>
+                        <p>{{ text }}</p>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section style="padding:44px 0">
+    <div class="wrap">
+        <div class="screens">
+            {% for m in screenshots %}
+                <figure>
+                    <img src="{{ m.file.url }}" alt="{{ m.alt_text|default:m.name }}" loading="lazy" width="420">
+                    <figcaption>{{ m.alt_text|default:m.name }}</figcaption>
+                </figure>
+            {% empty %}
+                <p class="fine">Screenshots are being refreshed — <a href="/book-demo/">book a demo</a> to see the platform live.</p>
+            {% endfor %}
+        </div>
+        <div class="cta-row" style="margin-top:28px">
+            <a class="btn btn-purple" href="/book-demo/">Book a Demo</a>
+            <a class="btn btn-ghost" href="{% url 'login' %}">Proceed to Your Account</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,48 +1,70 @@
-{% extends "results/base.html" %}
+{% extends "website/ct/wm_base.html" %}
 
-{% block title %}{% if section %}Edit section{% else %}New section{% endif %} — Control Tower · EduData Hub{% endblock %}
+{% block title %}{% if section %}Edit section{% else %}New section{% endif %}{% endblock %}
+{% block page_title %}{% if section %}Edit: {{ section.title }}{% else %}New content section{% endif %}{% endblock %}
+{% block page_sub %}Draft it, preview it live, publish it — with a full revision history{% endblock %}
 
-{% block content %}
-<div class="ct-body">
-    <div class="ct-topbar">
-        <nav class="ct-breadcrumb" aria-label="Control Tower breadcrumb">
-            <a href="{% url 'website:ct_home' %}">Website &amp; Marketing</a>
-            <span aria-hidden="true">/</span>
-            <span class="ct-breadcrumb-current">{% if section %}Edit section{% else %}New section{% endif %}</span>
-        </nav>
+{% block wm_content %}
+<div class="wm-grid-2">
+    <div class="wm-card">
+        <h4>Section content</h4>
+        <p class="p-sub">Published sections render as cards on the public homepage.</p>
+        <form method="post">
+            {% csrf_token %}
+            <div class="fg" style="margin-bottom:12px;">
+                <label style="display:block;font-size:12px;font-weight:700;color:var(--ct-muted);margin-bottom:4px;">Title</label>
+                <input class="wm-input" type="text" name="title" value="{{ section.title|default:'' }}" required style="width:100%;">
+            </div>
+            <div class="fg" style="margin-bottom:12px;">
+                <label style="display:block;font-size:12px;font-weight:700;color:var(--ct-muted);margin-bottom:4px;">Body</label>
+                <textarea class="wm-input" name="body" rows="8">{{ section.body|default:'' }}</textarea>
+            </div>
+            <div class="fg" style="margin-bottom:12px;display:flex;gap:12px;flex-wrap:wrap;">
+                <div>
+                    <label style="display:block;font-size:12px;font-weight:700;color:var(--ct-muted);margin-bottom:4px;">Status</label>
+                    <select class="wm-select" name="status">
+                        {% for code, label in status_choices %}
+                        <option value="{{ code }}" {% if section.status == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label style="display:block;font-size:12px;font-weight:700;color:var(--ct-muted);margin-bottom:4px;">Sort order</label>
+                    <input class="wm-input" type="number" name="sort_order" value="{{ section.sort_order|default:0 }}">
+                </div>
+            </div>
+            <div class="wm-actions">
+                <button class="ct-btn gold" type="submit">💾 Save section</button>
+                <a class="ct-btn" href="{% url 'website:ct_section_list' %}">Cancel</a>
+                {% if section and section.status == "published" %}
+                <a class="ct-btn" href="{% url 'website:home' %}" target="_blank" rel="noopener">👁 View on live site</a>
+                {% endif %}
+            </div>
+        </form>
     </div>
 
-    <div class="ct-main">
-        <div class="ct-panel" style="max-width:820px;">
-            <h3>{% if section %}Edit content section{% else %}Create a content section{% endif %}</h3>
-            <p class="p-sub">Sections appear on your public pages. Unpublish to hide a block without deleting it.</p>
-
-            <form method="post">
-                {% csrf_token %}
-                <div class="ct-form-group" style="margin-bottom:14px;">
-                    <label for="title">Title</label>
-                    <input id="title" name="title" type="text" required
-                           value="{{ section.title|default:"" }}"
-                           style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--ct-border-2);border-radius:8px;background:var(--ct-panel);color:var(--ct-text);font-size:13px;">
+    <div class="wm-card">
+        <h4>Revision history</h4>
+        <p class="p-sub">Every save snapshots the previous version — restore any of them.</p>
+        <ul class="wm-timeline">
+            {% for rev in revisions %}
+            <li>
+                <div class="when">{{ rev.created_at|date:"d M Y, H:i" }} · {{ rev.get_status_display|default:rev.status }}</div>
+                <div class="what">“{{ rev.title }}” — {{ rev.body|truncatechars:70 }}</div>
+                <div class="who">
+                    {% if rev.saved_by %}by {{ rev.saved_by.get_full_name|default:rev.saved_by.username }}{% endif %}
+                    {% if section %}
+                    <form method="post" action="{% url 'website:ct_section_restore' section.pk rev.pk %}" style="display:inline;margin-left:8px;" onsubmit="return confirm('Restore this revision? The current version is snapshotted first.');">
+                        {% csrf_token %}
+                        <button type="submit" style="background:none;border:none;color:#a5b4fc;font-size:11.5px;font-weight:700;cursor:pointer;padding:0;text-decoration:underline;">Restore</button>
+                    </form>
+                    {% endif %}
                 </div>
-                <div class="ct-form-group" style="margin-bottom:14px;">
-                    <label for="body">Body (support HTML)</label>
-                    <textarea id="body" name="body" rows="10" required
-                              style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--ct-border-2);border-radius:8px;background:var(--ct-panel);color:var(--ct-text);font-size:13px;">{{ section.body|default:"" }}</textarea>
-                </div>
-                <div class="ct-form-group" style="margin-bottom:14px;display:flex;gap:10px;align-items:center;">
-                    <label style="display:flex;align-items:center;gap:6px;">
-                        <input name="published" type="checkbox" {% if section and section.published %}checked{% endif %}
-                               style="width:auto;">
-                        Published
-                    </label>
-                </div>
-                <div style="display:flex;gap:10px;align-items:center;">
-                    <button class="ct-btn gold" type="submit">Save section</button>
-                    <a class="ct-btn ghost" href="{% url 'website:ct_section_list' %}">Cancel</a>
-                </div>
-            </form>
-        </div>
+            </li>
+            {% empty %}
+            <li class="wm-empty">No previous revisions yet — one is created on every save of an existing section.</li>
+            {% endfor %}
+        </ul>
     </div>
 </div>
 {% endblock %}

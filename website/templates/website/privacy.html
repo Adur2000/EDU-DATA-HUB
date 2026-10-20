@@ -1,0 +1,42 @@
+{% extends "website/base_public.html" %}
+
+{% block title %}Privacy policy — EduData Hub{% endblock %}
+{% block meta_description %}How EduData Hub collects, uses and protects school and visitor data.{% endblock %}
+
+{% block content %}
+<section style="padding:52px 0">
+    <div class="wrap" style="max-width:760px;margin:0 auto">
+        <p class="kicker">Privacy policy</p>
+        <h1 style="font-size:1.7rem;margin:10px 0 24px">How we handle your data</h1>
+
+        <div class="card" style="margin-bottom:14px"><h3>What visitors submit</h3>
+            <p>When you book a demo or submit a testimonial we collect only
+            what you enter: name, work email, phone (optional), school
+            details and your message. Demo form submissions also record your
+            IP address solely to prevent spam and duplicate submissions.</p></div>
+
+        <div class="card" style="margin-bottom:14px"><h3>How it's used</h3>
+            <p>Demo requests are used to arrange and follow up on product
+            demonstrations by our team. Testimonials are reviewed before
+            publication and only approved entries appear on the site.
+            Marketing emails are sent only if you opt in — you can decline
+            and still book a demo.</p></div>
+
+        <div class="card" style="margin-bottom:14px"><h3>School data</h3>
+            <p>Accounts inside the platform belong to their school. Student
+            records, results and finances are visible only to authorized
+            users of that school; platform staff access is role-gated and
+            audited. Marketing pages are never given access to school data.</p></div>
+
+        <div class="card" style="margin-bottom:14px"><h3>Access and removal</h3>
+            <p>To review or remove the details you submitted through the
+            public site, email
+            {% if contact.support_email %}<a href="mailto:{{ contact.support_email }}">{{ contact.support_email }}</a>{% else %}our support desk{% endif %}
+            from the address you used, and we'll action it.</p></div>
+
+        <div class="card"><h3>Changes</h3>
+            <p>This policy is maintained by our team and updated as the
+            product changes. The published version on this page is current.</p></div>
+    </div>
+</section>
+{% endblock %}
