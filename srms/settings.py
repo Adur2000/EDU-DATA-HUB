@@ -136,8 +136,14 @@ MIDDLEWARE = [
     'srms.middleware.CloudflareRealIPMiddleware',
     # Serves collected static files with compression + far-future cache headers.
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    # Compresses HTML/CSS/JS on the fly (typically 70-80% smaller responses),
+    # the single biggest perceived-speed win on slow/mobile connections.
+    'django.middleware.gzip.GZipMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',   # required
     'django.middleware.common.CommonMiddleware',
+    # ETag / Last-Modified support: repeat visits and static assets are
+    # served as 304 Not Modified instead of re-downloading full responses.
+    'django.middleware.http.ConditionalGetMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',  # required
     'results.middleware.AuditMiddleware',

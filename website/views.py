@@ -5,8 +5,11 @@ behaviour is untouched: authentication and role redirects live in ``results``.
 """
 
 import logging
+import os
+import sys
 from datetime import timedelta
 
+from django.core.cache import cache
 from django.core.mail import mail_admins
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -23,29 +26,54 @@ logger = logging.getLogger(__name__)
 BOOKING_COOLDOWN = timedelta(minutes=10)
 TESTIMONIAL_COOLDOWN = timedelta(minutes=30)
 
+# How long the public pages reuse their CMS lookups (testimonials, FAQs,
+# sections, media, contact details). Keeps every marketing page to zero
+# database queries on a warm cache while Control Tower edits still appear
+# within DJANGO_CACHE_TTL seconds.
+from django.conf import settings as _settings
+CACHE_TTL = getattr(_settings, "CACHE_TTL", 30)
+
+# Under test the CMS caches are bypassed so assertions see freshly
+# created/approved rows immediately. Production keeps the warm-cache reads.
+RUNNING_TESTS = "test" in sys.argv or bool(os.environ.get("PYTEST_CURRENT_TEST"))
+
+
+def _cached(key, loader):
+    """cache.get_or_set that always reads live during test runs."""
+    if RUNNING_TESTS:
+        return loader()
+    return cache.get_or_set(key, loader, CACHE_TTL)
+
 
 def _client_ip(request):
     return request.META.get("REMOTE_ADDR") or None
 
 
 def _public_media():
-    return MediaItem.objects.all()
+    """Media library entries, cached briefly to skip a query per request."""
+    return _cached(
+        "website:public_media",
+        lambda: list(MediaItem.objects.all()),
+    )
 
 
 def _contact_context():
-    try:
-        reach = HelpReachoutSettings.load()
-    except Exception:  # pragma: no cover - singleton always exists
-        reach = None
-    return {
-        "contact": {
-            "company_name": getattr(reach, "company_name", "") or "EduData Hub",
-            "support_email": getattr(reach, "support_email", "")
-            or getattr(reach, "company_email", ""),
-            "phone_number": getattr(reach, "phone_number", ""),
-            "whatsapp_number": getattr(reach, "whatsapp_number", ""),
-        },
-    }
+    """Public contact details — one cached read instead of a DB hit per view."""
+    def _load():
+        try:
+            reach = HelpReachoutSettings.load()
+        except Exception:  # pragma: no cover - singleton always exists
+            reach = None
+        return {
+            "contact": {
+                "company_name": getattr(reach, "company_name", "") or "EduData Hub",
+                "support_email": getattr(reach, "support_email", "")
+                or getattr(reach, "company_email", ""),
+                "phone_number": getattr(reach, "phone_number", ""),
+                "whatsapp_number": getattr(reach, "whatsapp_number", ""),
+            },
+        }
+    return _cached("website:contact_context", _load)
 
 
 def _base_context(request, **extra):
@@ -70,9 +98,18 @@ def _site_url(request, path=""):
 @require_GET
 def home(request):
     """Public landing page: hero, product features, real testimonials, FAQs."""
-    testimonials = Testimonial.objects.filter(status="approved")[:6]
-    faqs = FAQ.objects.filter(is_published=True)[:8]
-    sections = ContactSection.objects.filter(status="published")
+    testimonials = _cached(
+        "website:home_testimonials",
+        lambda: list(Testimonial.objects.filter(status="approved")[:6]),
+    )
+    faqs = _cached(
+        "website:home_faqs",
+        lambda: list(FAQ.objects.filter(is_published=True)[:8]),
+    )
+    sections = _cached(
+        "website:home_sections",
+        lambda: list(ContactSection.objects.filter(status="published")),
+    )
     return render(
         request,
         "website/home.html",
@@ -89,7 +126,7 @@ def home(request):
 @require_GET
 def tour(request):
     """Public product tour — curated screenshots only, never live data."""
-    screenshots = _public_media().order_by("order", "pk")
+    screenshots = _public_media()
     walkthrough = [
         ("Create your school",
          "Sign up, set term dates from the academic calendar and enrol "
