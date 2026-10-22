@@ -21,6 +21,12 @@ from .models import HelpReachoutSettings
 CACHE_KEY = "results.help_reachout_settings"
 CACHE_TTL = 300
 
+#: Fallback customer-care WhatsApp line shown until the Control Tower sets
+#: its own number in Help & Reachout / Communication settings. This is the
+#: number behind the floating "Customer Care" widget on the public website
+#: and inside the system.
+DEFAULT_CUSTOMER_CARE_WHATSAPP = "+254745300566"
+
 #: Every editable field, in the order the settings form groups them.
 COMPANY_FIELDS = ("company_name", "physical_address", "website_url")
 CONTACT_FIELDS = (
@@ -69,6 +75,19 @@ def get_help_reachout():
 def clear_help_reachout_cache():
     _MEMO.clear()
     cache.delete(_alias_key())
+
+
+def customer_care_whatsapp():
+    """Effective customer-care WhatsApp number: the Control Tower's setting
+    when configured, otherwise the platform default."""
+    num = (get_help_reachout().whatsapp_number or "").strip()
+    return num or DEFAULT_CUSTOMER_CARE_WHATSAPP
+
+
+def customer_care_wa_link():
+    """wa.me deep link for the customer-care number (digits only)."""
+    digits = "".join(ch for ch in customer_care_whatsapp() if ch.isdigit())
+    return f"https://wa.me/{digits}" if digits else ""
 
 
 @login_required

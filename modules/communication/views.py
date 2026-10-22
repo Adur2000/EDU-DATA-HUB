@@ -34,7 +34,7 @@ from .models import (
 from .whatsapp import admin_inbox, unread_count_for  # noqa: F401
 from .whatsapp_views import (  # noqa: F401
     wa_send, wa_inbox, wa_tower_inbox, wa_tower_compose, wa_reply, wa_mark_read,
-    wa_webhook, wa_webhook_verify,
+    wa_webhook, wa_webhook_verify, wa_customer_care_settings,
 )
 
 

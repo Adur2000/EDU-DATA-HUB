@@ -33,6 +33,7 @@ urlpatterns = [
 
     # ── WhatsApp intake (portal → school admin → Control Tower) ──────────
     path("whatsapp/school-settings/", views.wa_school_settings, name="wa_school_settings"),
+    path("whatsapp/customer-care/", views.wa_customer_care_settings, name="wa_customer_care_settings"),
     path("whatsapp/compose/", views.wa_tower_compose, name="wa_tower_compose"),
     path("whatsapp/send/", views.wa_send, name="wa_send"),
     path("whatsapp/inbox/", views.wa_inbox, name="wa_inbox"),

@@ -26,14 +26,16 @@ def system_banners(request):
 
 
 def whatsapp_widget(request):
-    """Floating WhatsApp intake widget config, available on every template.
+    """Floating Customer Care / WhatsApp widget config, available on every
+    template (public website + system).
 
-    Keeps the widget cheap: one boolean, one optional number and the POST url;
-    nothing is queried unless the user is an authenticated admin. The
-    configured-token check (DB row + Fernet decrypt) is cached for 60s.
+    Keeps the widget cheap: one boolean, the effective customer-care number
+    (Control Tower setting, falling back to the platform default), its wa.me
+    link and the POST url. The configured-token check (DB row + Fernet
+    decrypt) is cached for 60s; the number is a memoised singleton read.
     """
-    ctx = {"wa_live": False, "wa_support_number": "", "wa_post_url": "",
-           "wa_unread": 0}
+    ctx = {"wa_live": False, "wa_support_number": "", "wa_support_link": "",
+           "wa_post_url": "", "wa_unread": 0}
     try:
         from django.core.cache import cache
         wa_live = cache.get("wa_live_flag")
@@ -46,14 +48,19 @@ def whatsapp_widget(request):
     except Exception:
         pass
     try:
+        # Customer-care number is shown on the website widget and used by the
+        # signed-out system widget — resolve it for everyone, not just admins.
+        from .help_reachout import customer_care_wa_link, customer_care_whatsapp
+        ctx["wa_support_number"] = customer_care_whatsapp()
+        ctx["wa_support_link"] = customer_care_wa_link()
+    except Exception:
+        pass
+    try:
         user = request.user
         if user.is_authenticated:
             from modules.communication.whatsapp import unread_count_for
             ctx["wa_unread"] = unread_count_for(user)
             ctx["wa_post_url"] = reverse("module_communication:wa_send")
-            if getattr(user, "role", "") in {"admin", "super_admin", "ceo"}:
-                from .models import HelpReachoutSettings
-                ctx["wa_support_number"] = HelpReachoutSettings.load().whatsapp_number
     except Exception:
         pass
     return ctx

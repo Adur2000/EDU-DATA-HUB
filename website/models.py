@@ -110,6 +110,13 @@ class DemoRequest(models.Model):
         verbose_name="Provisioned account",
     )
     access_granted_at = models.DateTimeField(null=True, blank=True)
+    # Plaintext copy of the temporary password issued at grant time, kept so
+    # the Control Tower can re-display the full credentials in the access
+    # card (password hashes are one-way). Cleared on revoke; the prospect
+    # replaces it at first login via must_change_password.
+    access_temp_password = models.CharField(
+        "Temporary password", max_length=128, blank=True, default=""
+    )
 
     class Meta:
         ordering = ["-requested_at"]

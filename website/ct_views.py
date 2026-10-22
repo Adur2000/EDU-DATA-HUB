@@ -344,7 +344,8 @@ def demo_grant_access(request, pk):
     """Provision a School Admin account (own demo school + 30-day trial) for
     a demo prospect so they can explore the platform. Mirrors the public
     signup flow so every module is reachable immediately; the temporary
-    password is shown once and the user must change it at first login."""
+    password is kept on the demo record so the access card can always
+    re-display the credentials, and the user must change it at first login."""
     from datetime import date, timedelta
 
     from results.models import School, SchoolSubscription, User
@@ -404,6 +405,7 @@ def demo_grant_access(request, pk):
         )
         demo.access_user = user
         demo.access_granted_at = timezone.now()
+        demo.access_temp_password = password
         if demo.status != "converted":
             demo.status = "converted"
         demo.save()
@@ -414,15 +416,17 @@ def demo_grant_access(request, pk):
         body=(
             f"Access granted — account '{username}' provisioned as School "
             f"Admin of {school.name} (code {school.code}) with a 30-day "
-            f"trial. Temporary password shown once; the prospect must "
-            f"change it at first login."
+            f"trial. Temporary credentials are visible in the Platform "
+            f"access card; the prospect must change the password at first "
+            f"login."
         ),
     )
     messages.success(
         request,
         f"Access granted. Username: {username} · Temporary password: "
-        f"{password} — shown once only, share it securely. The prospect "
-        f"must change it at first login.",
+        f"{password} — both are now visible in the Platform access card "
+        f"below; share them securely. The prospect must change the "
+        f"password at first login.",
     )
     return redirect("website:ct_demo_detail", pk=pk)
 
@@ -438,6 +442,8 @@ def demo_revoke_access(request, pk):
     if user and user.is_active:
         user.is_active = False
         user.save()
+        demo.access_temp_password = ""
+        demo.save(update_fields=["access_temp_password"])
         DemoNote.objects.create(
             demo=demo,
             author=request.user,

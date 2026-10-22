@@ -155,7 +155,17 @@
             </div>
             {% if demo.access_user %}
                 <dl class="wm-kv" style="grid-template-columns:110px 1fr;">
-                    <dt>Username</dt><dd><code style="color:#4ade80;">{{ demo.access_user.username }}</code></dd>
+                    <dt>Username</dt><dd><code style="color:#4ade80;" id="ctDemoUser">{{ demo.access_user.username }}</code> <button type="button" class="ct-btn" style="padding:2px 8px;font-size:11px;" onclick="ctCopy('ctDemoUser', this)">📋 Copy</button></dd>
+                    <dt>Password</dt><dd>
+                        {% if demo.access_user.is_active and demo.access_temp_password and demo.access_user.must_change_password %}
+                        <code style="color:#4ade80;" id="ctDemoPass">{{ demo.access_temp_password }}</code> <button type="button" class="ct-btn" style="padding:2px 8px;font-size:11px;" onclick="ctCopy('ctDemoPass', this)">📋 Copy</button>
+                        <small style="color:var(--ct-muted);">temporary — they must change it at first login</small>
+                        {% elif demo.access_user.is_active %}
+                        <span style="color:var(--ct-muted);">Changed by the prospect — use Re-grant to issue new credentials.</span>
+                        {% else %}
+                        <span style="color:var(--ct-muted);">Not available — use Re-grant to issue new credentials.</span>
+                        {% endif %}
+                    </dd>
                     <dt>Account</dt><dd>{% if demo.access_user.get_full_name %}{{ demo.access_user.get_full_name }}{% else %}{{ demo.access_user.username }}{% endif %} (School Admin{% if demo.access_user.school %} · {{ demo.access_user.school.name }} [{{ demo.access_user.school.code }}]{% endif %})</dd>
                     <dt>Status</dt><dd>{% if demo.access_user.is_active %}<span class="st st-approved">Active</span>{% if demo.access_user.must_change_password %} <small style="color:var(--ct-muted);">(must change password at first login)</small>{% endif %}{% else %}<span class="st st-closed">Revoked</span>{% endif %}</dd>
                     <dt>Granted</dt><dd>{{ demo.access_granted_at|date:"d M Y, H:i"|default:"—" }}</dd>
@@ -174,8 +184,9 @@
             {% else %}
                 <p style="font-size:12.5px;color:var(--ct-muted);margin:0 0 10px;">
                     Creates a School Admin account with its own demo school and a
-                    30-day trial, and records the conversion. The temporary
-                    password is shown once — share it securely.
+                    30-day trial, and records the conversion. The username and
+                    temporary password stay visible in this card so you can
+                    share the login details with the prospect.
                 </p>
                 <form method="post" action="{% url 'website:ct_demo_grant' demo.pk %}">
                     {% csrf_token %}
@@ -196,4 +207,24 @@
         {% endif %}
     </div>
 </div>
+<script>
+function ctCopy(id, btn) {
+    var el = document.getElementById(id);
+    var text = el ? (el.textContent || '').trim() : '';
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text);
+    } else {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+    }
+    var old = btn.textContent;
+    btn.textContent = '✓ Copied';
+    setTimeout(function () { btn.textContent = old; }, 1500);
+}
+</script>
 {% endblock %}

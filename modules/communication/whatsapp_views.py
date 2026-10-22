@@ -97,6 +97,56 @@ def _store_in_conversation(msg):
 
 @login_required
 @require_POST
+def wa_customer_care_settings(request):
+    """Control Tower: update the customer-care WhatsApp number behind the
+    floating Customer Care widget (public website + system) on the Communication
+    dashboard. Writes the same ``HelpReachoutSettings`` singleton every other
+    surface reads, so the change is live everywhere at once."""
+    user = request.user
+    if not (user.is_superuser or getattr(user, "role", "") in ("ceo", "super_admin")):
+        messages.warning(request, "Customer care settings are managed by the Control Tower.")
+        return redirect("module_communication:ceo_dashboard")
+
+    from results.help_reachout import clear_help_reachout_cache
+    from results.models import HelpReachoutSettings
+
+    raw = (request.POST.get("whatsapp_number") or "").strip()
+    obj = HelpReachoutSettings.load()
+    before = obj.whatsapp_number
+    digits = wa_normalize_e164(raw) if raw else ""
+    # Keep the "+" so the number renders the same everywhere it is shown.
+    obj.whatsapp_number = f"+{digits}" if digits else ""
+    obj.save(update_fields=["whatsapp_number"])
+    clear_help_reachout_cache()
+
+    try:
+        from results.audit import log_event
+
+        log_event(
+            user,
+            None,
+            "Updated customer care WhatsApp number "
+            f"({before or 'unset'} → {obj.whatsapp_number or 'cleared'})",
+            module="communication",
+            model_name="HelpReachoutSettings",
+            object_id=str(obj.pk),
+        )
+    except Exception:  # pragma: no cover - audit must never block the save
+        logger.exception("Customer care WhatsApp audit log failed")
+
+    messages.success(
+        request,
+        "Customer care WhatsApp number saved — the website and system widget "
+        "now open a chat with it."
+        if obj.whatsapp_number
+        else "Customer care WhatsApp number cleared — the widget falls back to "
+        "the platform default.",
+    )
+    return redirect("module_communication:ceo_dashboard")
+
+
+@login_required
+@require_POST
 def wa_send(request):
     user = request.user
     body = (request.POST.get("body") or "").strip()

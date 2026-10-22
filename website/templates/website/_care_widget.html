@@ -1,0 +1,112 @@
+{% load static %}
+{% comment %}
+Floating Customer Care widget (public marketing site).
+Bottom-right FAB + panel. The WhatsApp Chat card opens a wa.me chat with
+the platform customer-care number (Control Tower maintained; falls back to
+the platform default +254745300566). Context: wa_support_number /
+wa_support_link from results.context_processors.whatsapp_widget.
+{% endcomment %}
+<div id="ccWidget" style="position:fixed;right:18px;bottom:18px;z-index:9990;font-family:var(--sans);">
+    <div id="ccPanel" style="display:none;width:320px;max-width:calc(100vw - 32px);background:#fff;border-radius:18px;
+         box-shadow:0 24px 70px rgba(4,17,45,.35);overflow:hidden;margin-bottom:12px;border:1px solid var(--line);">
+        <div style="display:flex;align-items:center;gap:11px;padding:16px 18px 12px;">
+            <span style="width:40px;height:40px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;
+                  font-size:19px;background:linear-gradient(160deg,var(--brand-tint),#e6f7f0);border:1px solid #cfe3fb;">🎧</span>
+            <span style="flex:1;min-width:0;">
+                <b style="display:block;font-family:var(--serif);font-size:1.02rem;color:var(--ink);line-height:1.2;">Customer Care</b>
+                <small style="display:flex;align-items:center;gap:6px;font-size:.76rem;color:var(--ok);font-weight:700;margin-top:2px;">
+                    <span style="width:7px;height:7px;border-radius:50%;background:var(--gold-bright);box-shadow:0 0 8px var(--gold-bright);"></span>
+                    Online 24/7 Support
+                </small>
+            </span>
+            <button type="button" id="ccClose" aria-label="Close customer care"
+                style="width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink-soft);
+                cursor:pointer;font-size:15px;line-height:1;flex:none;">×</button>
+        </div>
+        <p style="margin:0;padding:0 18px 14px;font-size:.88rem;color:var(--ink-soft);">
+            Need help getting set up, or have a question about the platform?
+            Reach out directly — we reply fast:
+        </p>
+        <div style="padding:0 14px 14px;display:grid;gap:10px;">
+            {% if wa_support_number %}
+            <a href="{{ wa_support_link }}" target="_blank" rel="noopener"
+               style="display:flex;align-items:center;gap:11px;border-radius:13px;padding:12px 13px;text-decoration:none;
+                      background:linear-gradient(135deg,#e9f8ee,#dcf8c6);border:1px solid #b9e6a8;transition:transform .15s ease,box-shadow .15s ease;"
+               onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 8px 20px rgba(12,166,120,.18)'"
+               onmouseout="this.style.transform='';this.style.boxShadow=''">
+                <span style="width:38px;height:38px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;
+                      font-size:18px;background:#25d366;color:#fff;">💬</span>
+                <span style="flex:1;min-width:0;">
+                    <b style="display:block;font-size:.92rem;color:#0b3d21;">WhatsApp Chat</b>
+                    <small style="font-size:.8rem;color:#2b6a45;">{{ wa_support_number }}</small>
+                </span>
+                <span style="font-size:.85rem;color:#2b6a45;">↗</span>
+            </a>
+            {% endif %}
+            {% if contact.phone_number %}
+            <a href="tel:{{ contact.phone_number|cut:' '|cut:'+' }}"
+               style="display:flex;align-items:center;gap:11px;border-radius:13px;padding:12px 13px;text-decoration:none;
+                      background:linear-gradient(135deg,#fef6e0,#fdeecb);border:1px solid #f2d9a0;transition:transform .15s ease,box-shadow .15s ease;"
+               onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 8px 20px rgba(217,119,6,.15)'"
+               onmouseout="this.style.transform='';this.style.boxShadow=''">
+                <span style="width:38px;height:38px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;
+                      font-size:18px;background:linear-gradient(160deg,#f5b942,#d97706);color:#fff;">📞</span>
+                <span style="flex:1;min-width:0;">
+                    <b style="display:block;font-size:.92rem;color:#7a4a06;">Direct Customer Care</b>
+                    <small style="font-size:.8rem;color:#8a6320;">{{ contact.phone_number }}</small>
+                </span>
+                <span style="font-size:.85rem;color:#8a6320;">↗</span>
+            </a>
+            {% endif %}
+            <a href="/book-demo/"
+               style="display:block;text-align:center;border-radius:12px;padding:11px 14px;font-weight:800;font-size:.9rem;
+                      background:linear-gradient(180deg,var(--brand),var(--brand-deep));color:#fff;text-decoration:none;
+                      box-shadow:0 8px 20px rgba(17,87,211,.28);transition:transform .15s ease,box-shadow .15s ease;"
+               onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 12px 26px rgba(17,87,211,.36)'"
+               onmouseout="this.style.transform='';this.style.boxShadow=''">
+                ✨ Send Us a Message
+            </a>
+        </div>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:center;justify-content:flex-end;">
+        <button id="ccFab" type="button" aria-label="Open customer care chat"
+            style="width:54px;height:54px;border-radius:50%;border:0;background:linear-gradient(160deg,#3ee07a,#25d366);color:#fff;
+            font-size:25px;cursor:pointer;box-shadow:0 10px 28px rgba(37,211,102,.45);display:flex;align-items:center;justify-content:center;
+            transition:transform .18s ease;">
+            💬
+        </button>
+        <button id="ccPill" type="button" aria-label="Customer care"
+            style="display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;cursor:pointer;
+            background:linear-gradient(135deg,var(--brand),var(--brand-deep));color:#fff;font-weight:800;font-size:.8rem;
+            letter-spacing:.08em;text-transform:uppercase;padding:12px 18px;box-shadow:0 10px 26px rgba(17,87,211,.35);
+            font-family:var(--sans);transition:transform .18s ease;">
+            🎧 <span>Customer Care</span>
+        </button>
+    </div>
+</div>
+
+<script>
+(function () {
+    var fab = document.getElementById('ccFab');
+    var pill = document.getElementById('ccPill');
+    var panel = document.getElementById('ccPanel');
+    var close = document.getElementById('ccClose');
+    if (!fab || !panel) return;
+
+    function open() { panel.style.display = 'block'; }
+    function toggle() { panel.style.display = panel.style.display === 'none' ? 'block' : 'none'; }
+    function shut() { panel.style.display = 'none'; }
+    function bounce(el) {
+        el.style.transform = 'scale(.92)';
+        setTimeout(function () { el.style.transform = ''; }, 160);
+    }
+
+    fab.addEventListener('click', function () { bounce(fab); toggle(); });
+    pill.addEventListener('click', function () { bounce(pill); toggle(); });
+    if (close) close.addEventListener('click', shut);
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') shut();
+    });
+})();
+</script>

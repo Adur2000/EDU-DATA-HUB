@@ -481,6 +481,36 @@ class GrantAccessTests(TestCase):
         self.demo.refresh_from_db()
         self.assertEqual(self.demo.access_user_id, first_user_id)
 
+    def test_access_card_shows_username_and_password(self):
+        self.client.force_login(self.ceo)
+        self.client.post(reverse("website:ct_demo_grant", args=[self.demo.pk]))
+        self.demo.refresh_from_db()
+        user = self.demo.access_user
+        # The temporary password is persisted so the card can re-show it.
+        self.assertTrue(self.demo.access_temp_password)
+        self.assertTrue(user.check_password(self.demo.access_temp_password))
+        res = self.client.get(
+            reverse("website:ct_demo_detail", args=[self.demo.pk])
+        )
+        body = res.content.decode()
+        self.assertContains(res, 'id="ctDemoUser"')
+        self.assertContains(res, 'id="ctDemoPass"')
+        self.assertIn(self.demo.access_temp_password, body)
+        self.assertIn(user.username, body)
+
+    def test_revoke_clears_stored_password(self):
+        self.client.force_login(self.ceo)
+        self.client.post(reverse("website:ct_demo_grant", args=[self.demo.pk]))
+        self.demo.refresh_from_db()
+        self.client.post(reverse("website:ct_demo_revoke", args=[self.demo.pk]))
+        self.demo.refresh_from_db()
+        self.assertEqual(self.demo.access_temp_password, "")
+        res = self.client.get(
+            reverse("website:ct_demo_detail", args=[self.demo.pk])
+        )
+        self.assertNotContains(res, 'id="ctDemoPass"')
+        self.assertContains(res, "Not available")
+
     def test_revoke_deactivates_account(self):
         self.client.force_login(self.ceo)
         self.client.post(reverse("website:ct_demo_grant", args=[self.demo.pk]))
