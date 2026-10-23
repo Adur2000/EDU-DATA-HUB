@@ -86,6 +86,19 @@ class PaymentOrchestrator:
             cls._fail(attempt, str(exc))
             return {"success": False, "message": str(exc),
                     "attempt_id": str(attempt.pk), "provider_reference": ""}
+        except Exception as exc:  # noqa: BLE001 — provider/config failures must
+            # never surface as a raw traceback or a generic "try later" to the
+            # school: record the technical cause on the attempt and return a
+            # readable, actionable message.
+            logger.exception("Payment initiation failed for attempt %s", attempt.pk)
+            cls._fail(attempt, f"{type(exc).__name__}: {exc}"[:255])
+            return {
+                "success": False,
+                "message": ("This payment method is unavailable right now. "
+                            "Please choose the other payment option or contact "
+                            "support."),
+                "attempt_id": str(attempt.pk), "provider_reference": "",
+            }
 
         attempt.provider_reference = result.get("provider_reference", "")
         attempt.provider_response = result.get("raw", {})

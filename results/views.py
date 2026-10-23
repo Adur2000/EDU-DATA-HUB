@@ -7117,24 +7117,837 @@ def download_school_report(request, school_id):
 
     return FileResponse(open(file_path, "rb"), content_type="application/pdf")
 
+from .decorators import control_tower_required
+
+#: Section order shared by the Executive Report page and its PDF twin.
+_EXEC_SECTIONS = [
+    ("platform", "🏫 Platform Overview"),
+    ("revenue", "💰 Revenue & Collections"),
+    ("funnel", "🧭 Growth Funnel"),
+    ("website", "🌐 Website & Marketing"),
+    ("academics", "🎓 Academic & Engagement"),
+    ("assessment", "📝 Exams, Marks & Report Cards"),
+    ("operations", "🔒 Operations & Risk"),
+]
+
+#: Shared context is recomputed at most this often (seconds) so repeated
+#: Executive Report / PDF loads stay instant on large datasets.
+EXEC_CTX_CACHE_KEY = "exec_report_ctx_v2"
+EXEC_CTX_CACHE_TTL = 90
+
+#: Every school-facing service module and the model whose rows count as its
+#: "records" — surfaced in the Executive Report so the CEO sees every
+#: service the platform sells, not just the academics core.
+_EXEC_SERVICE_RECORDS = [
+    ("admissions", "Students", lambda: Student.objects.count()),
+    ("staff", "Teachers & Staff", lambda: Teacher.objects.count()),
+    ("academic_hub", "Academic Hub", lambda: Exam.objects.count()),
+    ("attendance", "Attendance", lambda: Attendance.objects.count()),
+    ("documents", "Upload Documents", lambda: _exec_upload_events()),
+    ("curriculum", "Curriculum & Planning", lambda: _exec_rec(
+        "modules.curriculum.models", "SchemeOfWork")),
+    ("library", "Library", lambda: _exec_rec("modules.library.models", "Book")),
+    ("tuition", "Tuition", lambda: _exec_rec("results.models", "TuitionProgram")),
+    ("assets", "Asset Management", lambda: _exec_rec("results.models", "Asset")),
+    ("hr", "Payroll & HR", lambda: _exec_rec("results.models", "PayrollRecord")),
+    ("accountant", "Accountant / Payments", lambda: _exec_rec(
+        "modules.payments.models", "PaymentTransaction")),
+    ("transport", "Transport & Fleet", lambda: _exec_rec(
+        "modules.transport.models", "Vehicle")),
+    ("accommodation", "Accommodation", lambda: _exec_rec(
+        "modules.accommodation.models", "BedAllocation")),
+    ("discipline", "Discipline & Behavior", lambda: _exec_rec(
+        "modules.discipline.models", "BehaviorRecord")),
+    ("health", "Health & Medical", lambda: _exec_rec(
+        "modules.health.models", "HealthPassport")),
+    ("communication", "Communication & Alerts", lambda: _exec_rec(
+        "modules.communication.models", "Message")),
+    ("boardroom", "Boardroom & Meetings", lambda: _exec_rec(
+        "modules.boardroom.models", "BoardroomMeeting")),
+    ("erp", "ERP & Operations", lambda: _exec_rec(
+        "modules.erp.models", "PurchaseOrder")),
+    ("sports", "Sports & Clubs", lambda: _exec_rec(
+        "modules.sports.models", "SportTeam")),
+    ("alumni", "Alumni & Fundraising", lambda: _exec_rec(
+        "modules.alumni.models", "Alumni")),
+    ("calendar", "Calendar & Events", lambda: _exec_rec(
+        "modules.sports.models", "CoCurricularEvent")),
+    ("elections", "Elections", lambda: _exec_rec("results.models", "Election")),
+]
 
 
+def _exec_rec(module_path, model_name):
+    """Count rows of a cross-app model; missing app/table -> None (never crash)."""
+    try:
+        import importlib
+        model = getattr(importlib.import_module(module_path), model_name)
+        return model.objects.count()
+    except Exception:  # pragma: no cover - defensive: optional apps
+        return None
+
+
+def _exec_upload_events():
+    """All-time document upload events (audit-backed)."""
+    return AuditLog.objects.filter(action_type="upload").count()
+
+#: Module-availability matrix shown in the Executive Report deep dive
+#: (field name on SchoolFeatureAccess, executive-facing label).
+_EXEC_MODULE_MATRIX = [
+    ("students", "Students"), ("teachers", "Teachers"), ("staff", "Staff"),
+    ("attendance", "Attendance"), ("teacher_attendance", "Teacher Attendance"),
+    ("exams", "Exams"), ("results", "Results"), ("export_results", "Export Results"),
+    ("classes", "Classes"), ("timetable", "Timetable"), ("analytics", "Analytics"),
+    ("documents", "Documents"), ("library", "Library"), ("curriculum", "Curriculum"),
+    ("events", "Events"), ("alumni", "Alumni"), ("finance", "Finance"),
+    ("fees", "Fees"), ("accounting", "Accounting"), ("accounts", "Accounts"),
+    ("tuition", "Tuition"), ("assets", "Assets"), ("hr", "HR & Payroll"),
+    ("transport", "Transport"), ("health", "Health"), ("sports", "Sports"),
+    ("communication", "Communication"), ("erp", "ERP"),
+    ("accommodation", "Accommodation"), ("discipline", "Discipline"),
+    ("elections", "Elections"), ("approvals", "Approvals"),
+]
+
+
+def _executive_summary():
+    """Aggregate cross-system numbers for the confidential Executive Report.
+
+    One source of truth shared by the HTML page and the PDF; returns
+    display-ready (label, value) pairs per section so both render identically.
+    """
+    from modules.billing.models import (
+        LedgerEntry, PaymentAttempt, PendingActivation, SubscriptionInvoice,
+    )
+    from modules.communication.whatsapp import WhatsAppInboundMessage
+    from website.models import (
+        ContactSection, DemoNote, DemoRequest, FAQ, MediaItem, Testimonial,
+    )
+
+    today = timezone.now().date()
+    month_start = today.replace(day=1)
+
+    def money(x):
+        return f"KES {float(x or 0):,.0f}"
+
+    def pct(part, whole):
+        return f"{(part / whole * 100):.1f}%" if whole else "—"
+
+    # ---- Platform ----
+    total_schools = School.objects.count()
+    suspended = SchoolControl.objects.filter(is_suspended=True).count()
+    total_students = Student.objects.count()
+    new_students = Student.objects.filter(
+        created_at__date__gte=month_start).count()
+    total_teachers = Teacher.objects.count()
+    total_users = User.objects.count()
+    subs = SchoolSubscription.objects.all()
+    active_subs = subs.filter(is_active=True).count()
+    expiring_subs = subs.filter(
+        is_active=True, end_date__isnull=False,
+        end_date__gte=today, end_date__lte=today + timedelta(days=30),
+    ).count()
+
+    # ---- Revenue & collections ----
+    fees = Fee.objects.all()
+    fees_month = fees.filter(date_paid__date__gte=month_start)
+    prev_month = (month_start - timedelta(days=1)).replace(day=1)
+    fees_prev = fees.filter(date_paid__date__gte=prev_month,
+                            date_paid__date__lt=month_start)
+    fee_m = float(fees_month.aggregate(t=Sum("amount"))["t"] or 0)
+    fee_p = float(fees_prev.aggregate(t=Sum("amount"))["t"] or 0)
+    fee_all = float(fees.aggregate(t=Sum("amount"))["t"] or 0)
+    cash_m = float(LedgerEntry.objects.filter(
+        account__startswith="cash_", debit_amount__gt=0,
+        posted_at__date__gte=month_start,
+    ).aggregate(t=Sum("debit_amount"))["t"] or 0)
+    unpaid_qs = SubscriptionInvoice.objects.filter(status__in=("sent", "overdue"))
+    unpaid_count = unpaid_qs.count()
+    unpaid_value = float(unpaid_qs.aggregate(t=Sum("amount"))["t"] or 0)
+    attempts = PaymentAttempt.objects.filter(initiated_at__date__gte=month_start)
+    att_ok = attempts.filter(status="succeeded").count()
+    att_fail = attempts.filter(status="failed").count()
+    pending_acts = PendingActivation.objects.filter(status="pending").count()
+
+    # ---- Growth funnel ----
+    demos = DemoRequest.objects.all()
+    demo_total = demos.count()
+    demo_new = demos.filter(status="new").count()
+    demo_won = demos.filter(status="converted").count()
+    access_live = demos.filter(
+        access_user__isnull=False, access_user__is_active=True).count()
+
+    # ---- Academics & engagement ----
+    att = Attendance.objects.all()
+    pres = att.filter(status="Present").count()
+    abse = att.filter(status="Absent").count()
+    att_rate = round(pres / (pres + abse) * 100, 1) if (pres + abse) else 0
+    res = Result.objects.all()
+    res_count = res.count()
+    avg_marks = float(res.aggregate(avg=Avg("marks"))["avg"] or 0)
+    pass_rate = round(res.filter(marks__gte=50).count() / res_count * 100, 1) \
+        if res_count else 0
+
+    # ---- Operations & risk ----
+    wa_unread = WhatsAppInboundMessage.objects.filter(is_read=False).count()
+    audit_month = AuditLog.objects.filter(
+        timestamp__date__gte=month_start).count()
+
+    return {
+        "platform": [
+            ("Schools on the platform", f"{total_schools} ({suspended} suspended)"),
+            ("Students", f"{total_students} (+{new_students} this month)"),
+            ("Teachers", str(total_teachers)),
+            ("User accounts", str(total_users)),
+            ("Active subscriptions", str(active_subs)),
+            ("Expiring in 30 days", str(expiring_subs)),
+        ],
+        "revenue": [
+            ("School fees collected — this month", money(fee_m)),
+            ("School fees collected — last month", money(fee_p)),
+            ("School fees collected — all time", money(fee_all)),
+            ("Platform subscriptions collected — this month", money(cash_m)),
+            ("Unpaid subscription invoices",
+             f"{unpaid_count} worth {money(unpaid_value)}"),
+            ("Payment attempts this month",
+             f"{att_ok} succeeded · {att_fail} failed"),
+            ("Awaiting your activation decision", f"{pending_acts} unmatched payments"),
+        ],
+        "funnel": [
+            ("Demo requests received", str(demo_total)),
+            ("New / unworked leads", str(demo_new)),
+            ("Converted to customers", str(demo_won)),
+            ("Demo → customer conversion", pct(demo_won, demo_total)),
+            ("Live accounts provisioned for prospects", str(access_live)),
+        ],
+        "website": [
+            ("Demo requests this month", str(demos.filter(
+                requested_at__date__gte=month_start).count())),
+            ("Leads waiting on follow-up", str(demos.filter(
+                status__in=("follow_up", "completed")).count())),
+            ("Unassigned leads (nobody working them)",
+             str(demos.filter(assigned_to__isnull=True).count())),
+            ("Published content sections",
+             f"{ContactSection.objects.filter(status='published').count()} "
+             f"of {ContactSection.objects.count()}"),
+            ("FAQs live on the public site",
+             f"{FAQ.objects.filter(is_published=True).count()} "
+             f"of {FAQ.objects.count()}"),
+            ("Testimonials approved / awaiting review",
+             f"{Testimonial.objects.filter(status='approved').count()} / "
+             f"{Testimonial.objects.filter(status='pending').count()}"),
+            ("Media assets uploaded", str(MediaItem.objects.count())),
+            ("Demo contact-history notes logged", str(DemoNote.objects.count())),
+        ],
+        "academics": [
+            ("Attendance rate (present vs absent)", f"{att_rate}%"),
+            ("Pass rate (marks ≥ 50)", f"{pass_rate}%"),
+            ("Average marks", f"{avg_marks:.1f}"),
+            ("Results recorded", str(res_count)),
+        ],
+        "operations": [
+            ("Unread WhatsApp messages (platform inbox)", str(wa_unread)),
+            ("Audit events this month", str(audit_month)),
+        ],
+    }
+
+
+def _executive_deep_dive():
+    """Deep cross-school drill-downs behind the Executive Report.
+
+    Everything the CEO asked to see in one place: per-school operations
+    (students/teachers/exams/marks/attendance/report cards/module coverage),
+    exam & marks forensics (per-school tables plus who uploaded the most),
+    report-card generation counts per school and per user, the module
+    availability + real-usage state across all schools, simple 6-month
+    trends for every major signal, and the live activity feed.
+    """
+    import re
+
+    from django.db.models import Max, Q
+    from django.db.models.functions import TruncMonth
+
+    from modules.billing.models import LedgerEntry
+    from .audit import MODULE_LABELS
+    from website.models import DemoRequest
+
+    today = timezone.now().date()
+    d30 = today - timedelta(days=30)
+
+    # Six month buckets, oldest first (… , last month, current month).
+    month_starts = []
+    y, mth = today.year, today.month
+    for _ in range(6):
+        month_starts.append(date(y, mth, 1))
+        mth -= 1
+        if mth == 0:
+            mth, y = 12, y - 1
+    month_starts.reverse()
+
+    def _bucket(key):
+        key = key.date() if hasattr(key, "date") else key
+        return date(key.year, key.month, 1)
+
+    def _bound(field):
+        """Pick the correct __gte form for the given model field name."""
+        probe = {
+            "created_at": Student._meta.get_field("created_at"),
+            "date": Attendance._meta.get_field("date"),
+            "timestamp": AuditLog._meta.get_field("timestamp"),
+            "date_paid": Fee._meta.get_field("date_paid"),
+            "posted_at": LedgerEntry._meta.get_field("posted_at"),
+            "requested_at": DemoRequest._meta.get_field("requested_at"),
+        }.get(field)
+        if probe is not None and probe.get_internal_type() == "DateField":
+            return f"{field}__gte"
+        return f"{field}__date__gte"
+
+    def monthly_count(qs, field):
+        """{month_start: count} over the six-month window."""
+        out = {m: 0 for m in month_starts}
+        # __date__ keeps DateTimeField filters warning-free (USE_TZ).
+        rows = (qs.filter(**{_bound(field): month_starts[0]})
+                .annotate(mo=TruncMonth(field)).values("mo")
+                .annotate(c=Count("id")))
+        for row in rows:
+            if row["mo"] is None:
+                continue
+            k = _bucket(row["mo"])
+            if k in out:
+                out[k] = row["c"]
+        return out
+
+    def monthly_sum(qs, field, value_field):
+        out = {m: 0.0 for m in month_starts}
+        rows = (qs.filter(**{_bound(field): month_starts[0]})
+                .annotate(mo=TruncMonth(field)).values("mo")
+                .annotate(t=Sum(value_field)))
+        for row in rows:
+            if row["mo"] is None:
+                continue
+            k = _bucket(row["mo"])
+            if k in out:
+                out[k] = float(row["t"] or 0)
+        return out
+
+    def by_school(qs, field="school"):
+        return {r[field]: r["c"] for r in qs.values(field).annotate(c=Count("id"))}
+
+    schools = list(School.objects.all().order_by("name"))
+    school_names = {s.pk: s.name for s in schools}
+    total_schools = len(schools)
+
+    # ---------------------------------------------------- per-school ops
+    subs = {s.school_id: s for s in SchoolSubscription.objects.select_related("plan")}
+    modules_on = {fa.school_id: len(fa.enabled_modules())
+                  for fa in SchoolFeatureAccess.objects.all()}
+
+    students_by = by_school(Student.objects.all())
+    teachers_by = by_school(Teacher.objects.filter(school__isnull=False))
+    exams_by = by_school(Exam.objects.all())
+    marks_by = by_school(Result.objects.all())
+    marks30_by = by_school(Result.objects.filter(created_at__date__gte=d30))
+    att30_by = by_school(Attendance.objects.filter(date__gte=d30), "student__school")
+    last_act = {r["school"]: r["m"] for r in
+                AuditLog.objects.filter(school__isnull=False)
+                .values("school").annotate(m=Max("timestamp"))}
+
+    # Report cards: one audit event per generation run; bulk runs log
+    # "N student(s)" in the details, so cards (not just runs) are counted.
+    rc_events, rc_cards, rc_by_user = {}, {}, {}
+    for school_id, user_id, details in AuditLog.objects.filter(
+            action_type="report_card").values_list(
+            "school_id", "user_id", "action_details"):
+        rc_events[school_id] = rc_events.get(school_id, 0) + 1
+        match = re.search(r"(\d+)\s+student", details or "")
+        cards = int(match.group(1)) if match else 1
+        rc_cards[school_id] = rc_cards.get(school_id, 0) + cards
+        if user_id:
+            rc_by_user[user_id] = rc_by_user.get(user_id, 0) + 1
+    total_rc_runs = sum(rc_events.values())
+    total_rc_cards = sum(rc_cards.values())
+
+    def _status(sub):
+        if sub is None:
+            return "None"
+        return "Active" if sub.is_valid() else "Inactive"
+
+    ops_rows = []
+    for s in schools:
+        sub = subs.get(s.pk)
+        plan = (sub.plan.name if sub and sub.plan_id
+                else (sub.get_plan_type_display() if sub else "—"))
+        ops_rows.append((
+            s.name, plan or "—", _status(sub),
+            students_by.get(s.pk, 0), teachers_by.get(s.pk, 0),
+            exams_by.get(s.pk, 0), marks_by.get(s.pk, 0),
+            marks30_by.get(s.pk, 0), att30_by.get(s.pk, 0),
+            rc_cards.get(s.pk, 0),
+            f"{modules_on.get(s.pk, 0)}/{len(_EXEC_MODULE_MATRIX)}",
+            (timezone.localtime(last_act[s.pk]).strftime("%d %b %Y")
+             if s.pk in last_act else "No activity"),
+        ))
+    ops_rows.sort(key=lambda r: (-r[6], -r[3]))
+
+    # ------------------------------------------- exams / marks / cards
+    marks_stats = list(
+        Result.objects.values("school__name")
+        .annotate(total=Count("id"), avg=Avg("marks"),
+                  passed=Count("id", filter=Q(marks__gte=50)))
+        .order_by("-total")[:12]
+    )
+    marks_rows = [(r["school__name"] or "Platform", r["total"],
+                   f"{(r['avg'] or 0):.1f}",
+                   f"{(r['passed'] / r['total'] * 100):.0f}%" if r["total"] else "—")
+                  for r in marks_stats]
+
+    uploader_rows = [((f"{r['submitted_by__first_name']} {r['submitted_by__last_name']}".strip()
+                       or r["submitted_by__username"]), r["c"])
+                     for r in (Result.objects.filter(submitted_by__isnull=False)
+                               .values("submitted_by__username",
+                                       "submitted_by__first_name",
+                                       "submitted_by__last_name")
+                               .annotate(c=Count("id")).order_by("-c")[:5])]
+
+    rc_school_rows = sorted(
+        ((school_names.get(sid, "Removed school"), events, rc_cards[sid])
+         for sid, events in rc_events.items()),
+        key=lambda r: (-r[2], -r[1]))[:12]
+
+    user_names = {u.pk: (u.get_full_name() or u.username)
+                  for u in User.objects.filter(pk__in=rc_by_user)}
+    generator_rows = sorted(
+        ((user_names.get(uid, f"User #{uid}"), n) for uid, n in rc_by_user.items()),
+        key=lambda r: -r[1])[:5]
+
+    rc_month = monthly_count(
+        AuditLog.objects.filter(action_type="report_card"), "timestamp")
+    marks_this_month = Result.objects.filter(
+        created_at__date__gte=month_starts[-1]).count()
+
+    assessment = [
+        ("Exams on record",
+         f"{Exam.objects.count()} ({Exam.objects.filter(is_active=True).count()} active)"),
+        ("Marks uploaded — this month", f"{marks_this_month:,}"),
+        ("Marks uploaded — all time", f"{Result.objects.count():,}"),
+        ("Report cards generated — this month", str(rc_month[month_starts[-1]])),
+        ("Report cards generated — all time",
+         f"{total_rc_cards:,} cards from {total_rc_runs} runs"),
+        ("Busiest school for report cards",
+         f"{rc_school_rows[0][0]} — {rc_school_rows[0][2]} cards" if rc_school_rows else "—"),
+        ("Top report-card generator",
+         f"{generator_rows[0][0]} ({generator_rows[0][1]} runs)" if generator_rows else "—"),
+        ("Most active marks uploader", uploader_rows[0][0] if uploader_rows else "—"),
+    ]
+
+    # -------------------------------------------------- module state
+    enabled_counts = {f: 0 for f, _ in _EXEC_MODULE_MATRIX}
+    for fa in SchoolFeatureAccess.objects.all():
+        for f, _lbl in _EXEC_MODULE_MATRIX:
+            if getattr(fa, f, False):
+                enabled_counts[f] += 1
+    module_avail_rows = [
+        (lbl, enabled_counts[f], total_schools,
+         round(enabled_counts[f] / total_schools * 100) if total_schools else 0)
+        for f, lbl in _EXEC_MODULE_MATRIX
+    ]
+
+    act30 = {r["module"]: r["c"] for r in
+             AuditLog.objects.filter(timestamp__date__gte=d30)
+             .exclude(module="").values("module").annotate(c=Count("id"))}
+    act_all = {r["module"]: r["c"] for r in
+               AuditLog.objects.exclude(module="")
+               .values("module").annotate(c=Count("id"))}
+    schools_using = {r["module"]: r["s"] for r in
+                     AuditLog.objects.filter(timestamp__date__gte=d30,
+                                             school__isnull=False)
+                     .exclude(module="")
+                     .values("module").annotate(s=Count("school", distinct=True))}
+    # Service records: how many rows every school-facing module holds,
+    # side by side with real usage — the full catalogue of services.
+    service_labels = {k: lbl for k, lbl, _g in _EXEC_SERVICE_RECORDS}
+    service_rows = []
+    for key, lbl, getter in _EXEC_SERVICE_RECORDS:
+        service_rows.append((
+            lbl, getter(), act30.get(key, 0), act_all.get(key, 0),
+            schools_using.get(key, 0),
+        ))
+    # Any other audited bucket (portals, settings, control tower…) shows usage
+    # without a records count, so nothing happening in the system is hidden.
+    for key in sorted((set(act30) | set(act_all)) - set(service_labels)):
+        service_rows.append((
+            MODULE_LABELS.get(key, key.title()), None,
+            act30.get(key, 0), act_all.get(key, 0), schools_using.get(key, 0),
+        ))
+    service_rows.sort(key=lambda r: (-r[2], -(r[1] or -1)))
+
+    # ---------------------------------------------------- website & marketing
+    from website.models import (
+        ContactSection, DemoNote, FAQ, MediaItem, SectionRevision,
+        Testimonial,
+    )
+
+    pipeline_rows = [(label, DemoRequest.objects.filter(status=code).count())
+                     for code, label in DemoRequest.STATUS_CHOICES]
+    interest_counts = {}
+    for raw in DemoRequest.objects.values_list("interests", flat=True):
+        for code in (raw or "").split(","):
+            code = code.strip()
+            if code:
+                interest_counts[code] = interest_counts.get(code, 0) + 1
+    area_labels = dict(DemoRequest.AREA_CHOICES)
+    area_rows = sorted(((area_labels.get(c, c), n)
+                        for c, n in interest_counts.items()),
+                       key=lambda r: -r[1])
+    website_content_rows = [
+        ("Content sections published / total",
+         f"{ContactSection.objects.filter(status='published').count()} / "
+         f"{ContactSection.objects.count()}"),
+        ("Content revisions saved", str(SectionRevision.objects.count())),
+        ("FAQs live / total",
+         f"{FAQ.objects.filter(is_published=True).count()} / {FAQ.objects.count()}"),
+        ("Testimonials approved / pending / rejected",
+         f"{Testimonial.objects.filter(status='approved').count()} / "
+         f"{Testimonial.objects.filter(status='pending').count()} / "
+         f"{Testimonial.objects.filter(status='rejected').count()}"),
+        ("Media assets uploaded", str(MediaItem.objects.count())),
+        ("Demo contact-history notes", str(DemoNote.objects.count())),
+    ]
+    recent_lead_rows = [
+        (d.requested_at.strftime("%d %b %Y"), d.name, d.organization or "—",
+         d.get_status_display())
+        for d in DemoRequest.objects.order_by("-requested_at")[:8]
+    ]
+
+    # -------------------------------------------------------- trends
+    def series(d):
+        return [d[m] for m in month_starts]
+
+    trend_defs = [
+        ("Students added", monthly_count(Student.objects.all(), "created_at"), False),
+        ("Marks uploaded", monthly_count(Result.objects.all(), "created_at"), False),
+        ("Attendance records", monthly_count(Attendance.objects.all(), "date"), False),
+        ("Report cards generated", rc_month, False),
+        ("Fees collected (KES)", monthly_sum(
+            Fee.objects.exclude(date_paid__isnull=True), "date_paid", "amount"), True),
+        ("Platform collections (KES)", monthly_sum(
+            LedgerEntry.objects.filter(account__startswith="cash_",
+                                       debit_amount__gt=0),
+            "posted_at", "debit_amount"), True),
+        ("Actions logged (all modules)",
+         monthly_count(AuditLog.objects.all(), "timestamp"), False),
+        ("Demo requests", monthly_count(DemoRequest.objects.all(), "requested_at"), False),
+    ]
+    trend_labels = [m.strftime("%b %Y") for m in month_starts]
+    trend_rows = []
+    for label, data, is_money in trend_defs:
+        values = series(data)
+        if is_money:
+            values = [int(v) for v in values]
+        peak = max(values) if values else 0
+        # (display string, bar %) per month — ready for the template/PDF.
+        cells = [(f"{v:,}", round(v / peak * 100) if peak else 0) for v in values]
+        trend_rows.append((label, cells))
+
+    # -------------------------------------------------- activity feed
+    feed_rows = []
+    for ev in AuditLog.objects.select_related("user", "school").order_by("-timestamp")[:12]:
+        feed_rows.append((
+            timezone.localtime(ev.timestamp).strftime("%d %b, %H:%M"),
+            ev.school.name if ev.school_id else "Platform-wide",
+            (ev.user.get_full_name() or ev.user.username) if ev.user else "System",
+            (ev.action or "")[:90],
+            MODULE_LABELS.get(ev.module, (ev.module or "—").title()),
+        ))
+
+    return {
+        "assessment": assessment,
+        "ops_rows": ops_rows,
+        "marks_rows": marks_rows,
+        "uploader_rows": uploader_rows,
+        "rc_school_rows": rc_school_rows,
+        "generator_rows": generator_rows,
+        "module_avail_rows": module_avail_rows,
+        "service_rows": service_rows,
+        "website_pipeline_rows": pipeline_rows,
+        "website_area_rows": area_rows,
+        "website_content_rows": website_content_rows,
+        "website_lead_rows": recent_lead_rows,
+        "trend_labels": trend_labels,
+        "trend_rows": trend_rows,
+        "feed_rows": feed_rows,
+    }
+
+
+def _exec_ctx():
+    """One source of truth for the Executive Report page AND its PDF.
+
+    Cached briefly so the deep dive's many aggregate queries never slow
+    repeat loads (the CEO refreshing, or page + PDF opened back to back).
+    """
+    from django.core.cache import cache
+
+    ctx = None
+    try:
+        ctx = cache.get(EXEC_CTX_CACHE_KEY)
+    except Exception:  # pragma: no cover - cache backend best effort
+        pass
+    if ctx is None:
+        ctx = {**_executive_summary(), **_executive_deep_dive()}
+        try:
+            cache.set(EXEC_CTX_CACHE_KEY, ctx, EXEC_CTX_CACHE_TTL)
+        except Exception:  # pragma: no cover - cache backend best effort
+            pass
+    return ctx
+
+
+def _exec_pdf_table(story, styles, title, headers, rows, first_col=110):
+    """Append a titled, grid-styled table to the executive PDF story."""
+    if not rows:
+        return
+    story.append(Paragraph(title, styles["Heading3"]))
+    n = len(headers)
+    width = (505 - first_col) / (n - 1) if n > 1 else 505
+    table = Table(
+        [list(headers)] + [[("" if c is None else str(c)) for c in row] for row in rows],
+        hAlign="LEFT", colWidths=[first_col] + [width] * (n - 1), repeatRows=1,
+    )
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#15223c")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
+        ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1),
+         [colors.white, colors.HexColor("#f1f5f9")]),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ]    ))
+    story.append(table)
+    story.append(Spacer(1, 14))
+
+
+#: Platform logo bytes for PDF branding, read from staticfiles once per
+#: process so page callbacks never touch disk twice.
+_EXEC_PDF_LOGO = {"loaded": False, "reader": None}
+
+
+def _exec_pdf_logo():
+    """reportlab ImageReader for the EduData Hub logo (or None if missing)."""
+    if not _EXEC_PDF_LOGO["loaded"]:
+        _EXEC_PDF_LOGO["loaded"] = True
+        try:
+            from django.contrib.staticfiles import finders
+            from reportlab.lib.utils import ImageReader
+
+            path = finders.find("images/EduData Hub logo design.png")
+            if path:
+                with open(path, "rb") as fh:
+                    _EXEC_PDF_LOGO["reader"] = ImageReader(BytesIO(fh.read()))
+        except Exception:  # pragma: no cover - branding is best effort
+            pass
+    return _EXEC_PDF_LOGO["reader"]
+
+
+def _exec_pdf_page(canvas, doc):
+    """on-page branding for the Executive PDF: header (logo + system name,
+    gold rule), diagonal CONFIDENTIAL watermark with the company logo
+    ghosted behind it, and a footer with timestamp + page number."""
+    canvas.saveState()
+    w, h = A4
+    img = _exec_pdf_logo()
+
+    # ---- watermark: company logo ghost + diagonal CONFIDENTIAL ----------
+    try:
+        canvas.setFillAlpha(0.07)
+    except Exception:  # pragma: no cover - older reportlab
+        pass
+    if img:
+        try:
+            canvas.drawImage(img, w / 2 - 115, h / 2 - 115, 230, 230,
+                             mask="auto")
+        except Exception:  # pragma: no cover
+            pass
+    try:
+        canvas.setFillAlpha(0.06)
+    except Exception:  # pragma: no cover
+        pass
+    canvas.setFillColor(colors.HexColor("#0f172a"))
+    canvas.saveState()
+    canvas.translate(w / 2, h / 2)
+    canvas.rotate(45)
+    canvas.setFont("Helvetica-Bold", 56)
+    canvas.drawCentredString(0, -16, "CONFIDENTIAL")
+    canvas.restoreState()
+    try:
+        canvas.setFillAlpha(1.0)
+    except Exception:  # pragma: no cover
+        pass
+
+    # ---- header: logo + system name + confidentiality line + rule -------
+    if img:
+        try:
+            canvas.drawImage(img, 42, h - 58, 34, 34, mask="auto")
+        except Exception:  # pragma: no cover
+            pass
+    canvas.setFillColor(colors.HexColor("#15223c"))
+    canvas.setFont("Helvetica-Bold", 14)
+    canvas.drawString(84, h - 38, "EduData Hub")
+    canvas.setFont("Helvetica", 8.5)
+    canvas.setFillColor(colors.HexColor("#64748b"))
+    canvas.drawString(84, h - 50,
+                      "Executive Report — Confidential · CEO / Super Admin only")
+    canvas.setStrokeColor(colors.HexColor("#f5b942"))
+    canvas.setLineWidth(1.2)
+    canvas.line(42, h - 64, w - 42, h - 64)
+
+    # ---- footer: generation stamp + page number -------------------------
+    canvas.setFont("Helvetica", 8)
+    canvas.setFillColor(colors.HexColor("#94a3b8"))
+    canvas.drawString(
+        42, 30,
+        f"Generated {timezone.localtime().strftime('%d %b %Y, %H:%M')} — "
+        "do not forward outside the executive office.")
+    canvas.drawRightString(w - 42, 30, f"Page {canvas.getPageNumber()}")
+    canvas.restoreState()
+
+
+@control_tower_required
 def ceo_pdf_report(request):
+    """Confidential Executive Report (HTML) — CEO / Super Admin only.
+
+    Cross-system reporting: platform, revenue, funnel, website & marketing,
+    academics, exam & marks forensics, report-card generation, every school
+    service's records & activity, module state, 6-month trends and the live
+    activity feed — with a branded (logo + confidential watermark) PDF twin
+    at ``ceo_executive_pdf``. Never linked from school-facing pages.
+    """
+    ctx = _exec_ctx()
+    ctx["generated_at"] = timezone.localtime()
+    ctx["generated_by"] = request.user.get_full_name() or request.user.username
+    ctx["sections"] = [(title, ctx[key]) for key, title in _EXEC_SECTIONS]
+    response = render(request, "results/ceo_executive_report.html", ctx)
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@control_tower_required
+def ceo_executive_pdf(request):
+    """Board-ready PDF of the Executive Report — same data, CEO only.
+
+    Branded on every page: platform logo + system name header, a diagonal
+    CONFIDENTIAL watermark with the company logo ghosted behind it, and a
+    footer with generation time and page numbers.
+    """
+    ctx = _exec_ctx()
     buffer = BytesIO()
-
-    doc = SimpleDocTemplate(buffer)
+    doc = SimpleDocTemplate(buffer, pagesize=A4,
+                            topMargin=78, bottomMargin=52)
     styles = getSampleStyleSheet()
+    story = [
+        Paragraph("CONFIDENTIAL — CEO ONLY", styles["Title"]),
+        Paragraph("EduData Hub Executive Report", styles["Heading2"]),
+        Paragraph(
+            f"Generated {timezone.localtime().strftime('%d %b %Y, %H:%M')} "
+            f"for {request.user.get_full_name() or request.user.username} "
+            "— do not forward outside the executive office.",
+            styles["Normal"],
+        ),
+        Spacer(1, 14),
+    ]
+    for key, title in _EXEC_SECTIONS:
+        story.append(Paragraph(title, styles["Heading3"]))
+        rows = [["Indicator", "Value"]] + [[k, v] for k, v in ctx[key]]
+        table = Table(rows, hAlign="LEFT", colWidths=[330, 175])
+        table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#15223c")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, -1), 9),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1),
+             [colors.white, colors.HexColor("#f1f5f9")]),
+            ("TOPPADDING", (0, 0), (-1, -1), 5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ]        ))
+        story.append(table)
+        story.append(Spacer(1, 14))
 
-    content = []
+    # ---- Deep dive tables (school operations, forensics, modules, trends)
+    _exec_pdf_table(
+        story, styles, "Report Cards — per School (cards / runs)",
+        ["School", "Cards", "Runs"],
+        [(r[0], r[2], r[1]) for r in ctx.get("rc_school_rows", [])], first_col=180)
+    _exec_pdf_table(
+        story, styles, "Top Report-Card Generators",
+        ["User", "Generation runs"], ctx.get("generator_rows", []), first_col=280)
+    _exec_pdf_table(
+        story, styles, "Marks Uploaded — per School",
+        ["School", "Marks", "Average", "Pass rate"],
+        ctx.get("marks_rows", []), first_col=180)
+    _exec_pdf_table(
+        story, styles, "Most Active Marks Uploaders",
+        ["User", "Marks uploaded"], ctx.get("uploader_rows", []), first_col=280)
+    _exec_pdf_table(
+        story, styles, "School Operations — All Schools",
+        ["School", "Plan", "Status", "Students", "Teachers", "Exams",
+         "Marks", "Marks 30d", "Attendance 30d", "Report cards",
+         "Modules on", "Last activity"],
+        ctx.get("ops_rows", []), first_col=110)
+    _exec_pdf_table(
+        story, styles, "Website Marketing — Demo Pipeline",
+        ["Stage", "Leads"], ctx.get("website_pipeline_rows", []),
+        first_col=280)
+    _exec_pdf_table(
+        story, styles, "Website Marketing — Interest Areas",
+        ["Area of interest", "Requests"], ctx.get("website_area_rows", []),
+        first_col=280)
+    _exec_pdf_table(
+        story, styles, "Website Content — CMS State",
+        ["Item", "Value"], ctx.get("website_content_rows", []),
+        first_col=280)
+    _exec_pdf_table(
+        story, styles, "Website Marketing — Recent Leads",
+        ["Requested", "Name", "Organisation", "Stage"],
+        ctx.get("website_lead_rows", []), first_col=110)
+    _exec_pdf_table(
+        story, styles, "Services Across All Schools — Records & Activity",
+        ["Service", "Records", "Actions (30d)", "Actions (all time)",
+         "Schools active (30d)"],
+        ctx.get("service_rows", []), first_col=170)
+    _exec_pdf_table(
+        story, styles, "Module Availability Across Schools",
+        ["Module", "Schools with access", "Coverage"],
+        [(r[0], f"{r[1]} of {r[2]}", f"{r[3]}%")
+         for r in ctx.get("module_avail_rows", [])], first_col=180)
+    _exec_pdf_table(
+        story, styles, "6-Month Trends",
+        ["Metric"] + ctx.get("trend_labels", []),
+        [(r[0], *[c[0] for c in r[1]]) for r in ctx.get("trend_rows", [])],
+        first_col=150)
+    _exec_pdf_table(
+        story, styles, "Live Activity Feed",
+        ["When", "School", "User", "Action", "Module"],
+        ctx.get("feed_rows", []), first_col=80)
+    doc.build(story, onFirstPage=_exec_pdf_page, onLaterPages=_exec_pdf_page)
 
-    content.append(Paragraph("CEO SaaS Report", styles["Title"]))
-    content.append(Paragraph("Revenue, Growth, and Subscription Overview", styles["Normal"]))
-
-    doc.build(content)
+    # Leak-traceable: every PDF pull is written to the audit trail.
+    try:
+        AuditLog.objects.create(
+            user=request.user, school=None,
+            action="Generated confidential Executive Report (PDF)",
+            action_type="report", module="control_tower",
+            model_name="ExecutiveReport",
+        )
+    except Exception:  # pragma: no cover - audit must never break the export
+        import logging as _logging
+        _logging.getLogger(__name__).exception(
+            "Executive report audit log failed")
 
     buffer.seek(0)
-
-    return HttpResponse(buffer, content_type="application/pdf")
+    response = HttpResponse(buffer.getvalue(), content_type="application/pdf")
+    response["Content-Disposition"] = \
+        'attachment; filename="EduData_Executive_Report.pdf"'
+    response["Cache-Control"] = "no-store"
+    return response
 @login_required
 def suspend_school(request, school_id):
 
@@ -8307,6 +9120,46 @@ def settings(request):
             messages.success(request, "WhatsApp Cloud API settings saved.")
             return redirect("settings")
 
+        # ---- KCB Buni collection configuration (Integrations tab) ----
+        if action == "save_kcb_config":
+            from modules.billing.models import KcbBuniSettings
+
+            kcb_row = KcbBuniSettings.load()
+            kcb_row.enabled = request.POST.get("kcb_enabled") == "on"
+            kcb_row.environment = (
+                request.POST.get("kcb_environment")
+                if request.POST.get("kcb_environment") in ("uat", "production")
+                else "uat"
+            )
+            kcb_row.account_kind = (
+                request.POST.get("account_kind")
+                if request.POST.get("account_kind") in ("bank_account", "paybill", "till")
+                else "bank_account"
+            )
+            kcb_row.account_number = request.POST.get("account_number", "").strip()
+            kcb_row.bank_name = request.POST.get("bank_name", "").strip()
+            kcb_row.merchant_code = request.POST.get("merchant_code", "").strip()
+            # Secrets: blank input keeps the stored value (masked placeholders).
+            if request.POST.get("kcb_consumer_key"):
+                kcb_row.set_consumer_key(request.POST.get("kcb_consumer_key").strip())
+            if request.POST.get("kcb_consumer_secret"):
+                kcb_row.set_consumer_secret(request.POST.get("kcb_consumer_secret").strip())
+            if request.POST.get("kcb_api_key"):
+                kcb_row.set_api_key(request.POST.get("kcb_api_key").strip())
+            kcb_row.api_base = request.POST.get("api_base", "").strip()
+            kcb_row.stk_path = request.POST.get("stk_path", "").strip()
+            kcb_row.callback_url = request.POST.get("kcb_callback_url", "").strip()
+            kcb_row.updated_by = request.user
+            kcb_row.save()
+            AuditLog.objects.create(
+                user=request.user, school=None,
+                action="Updated KCB Buni integration settings",
+                action_type="settings", module="settings",
+                model_name="KcbBuniSettings", object_id=str(kcb_row.pk),
+            )
+            messages.success(request, "KCB Buni settings saved.")
+            return redirect("settings")
+
         # ---- Email provider configuration (Integrations tab) ------
         if action == "save_email_config":
             from modules.email.models import EmailSettings
@@ -8469,6 +9322,10 @@ def settings(request):
 
     wa_row = _WASettings.load()
 
+    from modules.billing.models import KcbBuniSettings as _KcbSettings
+
+    _kcb_row = _KcbSettings.load()
+
     def _wa_mask(value):
         return (value[:6] + "..." + value[-4:]) if len(value or "") > 12 else ("set" if value else "")
 
@@ -8519,6 +9376,13 @@ def settings(request):
         },
         "wa_webhook_url": request.build_absolute_uri("/modules/communication/whatsapp/webhook/"),
         "wa_webhook_verify_url": request.build_absolute_uri("/modules/communication/whatsapp/webhook/verify/"),
+        "kcb_settings": _kcb_row,
+        "kcb_masked": {
+            "consumer_key": _wa_mask(_kcb_row.consumer_key),
+            "consumer_secret": _wa_mask(_kcb_row.consumer_secret),
+            "api_key": _wa_mask(_kcb_row.api_key),
+        },
+        "kcb_callback_url": request.build_absolute_uri("/modules/payments/callback/kcb/"),
         "email_settings": email_row,
         "email_masked": {
             "smtp_username": _email_mask(email_row.smtp_username),

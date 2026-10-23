@@ -461,3 +461,161 @@ class UpgradeDowngrade(models.Model):
     @classmethod
     def record(cls, **kwargs):
         return cls.objects.create(**kwargs)
+
+
+class KcbBuniSettings(models.Model):
+    """KCB Buni collection settings (Control Tower singleton).
+
+    Where the platform owner receives school subscription payments: the
+    settlement account (bank account / paybill / till) plus the Buni API
+    credentials entered in Control Tower → System Settings → Integrations.
+    Secrets are encrypted at rest (same Fernet scheme as WhatsAppSettings);
+    the billing adapter resolves them as a fallback after config JSON and
+    environment variables, so values entered in the UI go live immediately.
+    """
+
+    ENVIRONMENT_CHOICES = [
+        ("uat", "UAT (testing)"),
+        ("production", "Production"),
+    ]
+    ACCOUNT_CHOICES = [
+        ("bank_account", "Bank account"),
+        ("paybill", "Paybill"),
+        ("till", "Till / Poshi"),
+    ]
+
+    enabled = models.BooleanField(
+        default=False,
+        help_text="Offer KCB Buni STK push as a payment option for schools.",
+    )
+    environment = models.CharField(
+        max_length=20, choices=ENVIRONMENT_CHOICES, default="uat"
+    )
+
+    # Settlement — where the collected school payments land.
+    account_kind = models.CharField(
+        max_length=20, choices=ACCOUNT_CHOICES, default="bank_account"
+    )
+    account_number = models.CharField(
+        max_length=40, blank=True,
+        help_text="Bank account / paybill / till number receiving the funds.",
+    )
+    bank_name = models.CharField(
+        max_length=120, blank=True, help_text="e.g. KCB Bank Kenya"
+    )
+
+    merchant_code = models.CharField(
+        max_length=60, blank=True,
+        help_text="KCB Buni merchant code (carried on every STK push).",
+    )
+
+    # Buni API credentials — encrypted at rest via set_/get_ helpers.
+    consumer_key_encrypted = models.TextField(blank=True)
+    consumer_secret_encrypted = models.TextField(blank=True)
+    api_key_encrypted = models.TextField(blank=True)
+
+    # Optional endpoint overrides (defaults come from the adapter by env).
+    api_base = models.URLField(max_length=200, blank=True)
+    stk_path = models.CharField(max_length=200, blank=True)
+    callback_url = models.URLField(max_length=300, blank=True)
+
+    updated_by = models.ForeignKey(
+        "results.User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="kcb_settings_updated",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "KCB Buni settings"
+
+    def __str__(self):
+        return "KCB Buni Settings"
+
+    @classmethod
+    def load(cls):
+        """Return the singleton row, creating it on first access."""
+        obj = cls.objects.first()
+        return obj or cls.objects.create()
+
+    # -- encrypted secrets -------------------------------------------------
+    def _set_secret(self, field, raw):
+        from modules.sms.crypto import encrypt_secret
+        setattr(self, field, encrypt_secret(raw) if raw else "")
+
+    def _get_secret(self, field):
+        from modules.sms.crypto import decrypt_secret
+        return decrypt_secret(getattr(self, field)) if getattr(self, field) else ""
+
+    def set_consumer_key(self, raw):
+        self._set_secret("consumer_key_encrypted", raw)
+
+    def set_consumer_secret(self, raw):
+        self._set_secret("consumer_secret_encrypted", raw)
+
+    def set_api_key(self, raw):
+        self._set_secret("api_key_encrypted", raw)
+
+    @property
+    def consumer_key(self):
+        return self._get_secret("consumer_key_encrypted")
+
+    @property
+    def consumer_secret(self):
+        return self._get_secret("consumer_secret_encrypted")
+
+    @property
+    def api_key(self):
+        return self._get_secret("api_key_encrypted")
+
+    @property
+    def is_configured(self):
+        """Enough to attempt a collection: merchant code + at least one auth.
+
+        Falls back to KCB_* environment variables (deployment-level secrets)
+        so a panel that only fills the merchant code still counts as
+        configured when the keys live in the environment.
+        """
+        import os
+
+        merchant = self.merchant_code or os.environ.get("KCB_MERCHANT_CODE", "")
+        auth = (
+            self.api_key or os.environ.get("KCB_API_KEY", "")
+            or (
+                (self.consumer_key and self.consumer_secret)
+                or (
+                    os.environ.get("KCB_CONSUMER_KEY", "")
+                    and os.environ.get("KCB_CONSUMER_SECRET", "")
+                )
+            )
+        )
+        return bool(merchant and auth)
+
+    def effective_config(self):
+        """Config-dict shape consumed by the KCB adapter.
+
+        Environment picks sensible endpoint defaults (UAT uses Buni's
+        documented MpesaExpress path); explicit overrides win.
+        """
+        if self.environment == "uat":
+            defaults = {
+                "api_base": "https://uat.buni.kcbgroup.com",
+                # WSO2 gateway resource (probed live): version context alone
+                # returns 404 — the STK resource is /stkpush.
+                "stk_path": "/mm/api/request/1.0.0/stkpush",
+            }
+        else:
+            defaults = {}
+        cfg = {
+            "environment": "production" if self.environment == "production" else "uat",
+            "merchant_code": self.merchant_code,
+            "consumer_key": self.consumer_key,
+            "consumer_secret": self.consumer_secret,
+            "api_key": self.api_key,
+            "callback_url": self.callback_url,
+        }
+        cfg.update({k: v for k, v in defaults.items() if v})
+        if self.api_base:
+            cfg["api_base"] = self.api_base
+        if self.stk_path:
+            cfg["stk_path"] = self.stk_path
+        return {k: v for k, v in cfg.items() if v}

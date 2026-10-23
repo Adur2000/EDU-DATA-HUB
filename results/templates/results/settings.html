@@ -599,6 +599,79 @@
                 </form>
             </div>
 
+            <!-- ── KCB Buni Collections ── -->
+            <div class="ct-panel">
+                <h3>🏦 KCB Buni — Bank / Paybill Collections</h3>
+                <p style="font-size:12px;color:#8ea0bd;margin:6px 0 12px;">
+                    Receive school subscription payments straight to your KCB bank
+                    account, paybill or till. Schools choose <b>KCB Buni</b> on their
+                    Payment Settings page and approve an STK prompt — funds settle to
+                    the account below. Credentials are encrypted at rest.
+                </p>
+                {% if kcb_settings.is_configured %}
+                    {% if kcb_settings.enabled %}
+                        <div class="pay-notice">Connected — schools can pay via KCB Buni ({{ kcb_settings.get_environment_display }}).</div>
+                    {% else %}
+                        <div class="pay-notice pay-notice--warn">Configured but disabled — enable it to show KCB Buni to schools.</div>
+                    {% endif %}
+                {% else %}
+                    <div class="pay-notice pay-notice--warn">Not configured yet — only M-Pesa is offered to schools.</div>
+                {% endif %}
+                <form method="post" style="margin-top:12px;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="save_kcb_config">
+                    <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:10px;">
+                        <input type="checkbox" name="kcb_enabled" {% if kcb_settings.enabled %}checked{% endif %}> KCB Buni enabled (offer it to schools)
+                    </label>
+                    <div class="f-row"><label>Environment</label>
+                        <select name="kcb_environment" class="mini-input" style="width:100%;">
+                            <option value="uat" {% if kcb_settings.environment == 'uat' %}selected{% endif %}>UAT / testing (uat.buni.kcbgroup.com)</option>
+                            <option value="production" {% if kcb_settings.environment == 'production' %}selected{% endif %}>Production (live collections)</option>
+                        </select>
+                    </div>
+                    <div class="f-row" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                        <div><label>Where you receive the money</label>
+                            <select name="account_kind" class="mini-input" style="width:100%;">
+                                <option value="bank_account" {% if kcb_settings.account_kind == 'bank_account' %}selected{% endif %}>Bank account</option>
+                                <option value="paybill" {% if kcb_settings.account_kind == 'paybill' %}selected{% endif %}>Paybill</option>
+                                <option value="till" {% if kcb_settings.account_kind == 'till' %}selected{% endif %}>Till / Poshi</option>
+                            </select>
+                        </div>
+                        <div><label>Account / paybill / till number</label>
+                            <input name="account_number" value="{{ kcb_settings.account_number|default:'' }}" placeholder="e.g. 1234567890" class="mini-input" style="width:100%;">
+                        </div>
+                    </div>
+                    <div class="f-row"><label>Bank</label>
+                        <input name="bank_name" value="{{ kcb_settings.bank_name|default:'' }}" placeholder="e.g. KCB Bank Kenya" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>KCB Buni merchant code</label>
+                        <input name="merchant_code" value="{{ kcb_settings.merchant_code|default:'' }}" placeholder="From your KCB / Buni onboarding" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>Consumer Key (OAuth2)</label>
+                        <input type="password" name="kcb_consumer_key" autocomplete="off" placeholder="{{ kcb_masked.consumer_key|default:'Not set' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>Consumer Secret (OAuth2)</label>
+                        <input type="password" name="kcb_consumer_secret" autocomplete="off" placeholder="{{ kcb_masked.consumer_secret|default:'Not set' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>API Key (self-contained JWT — fallback when OAuth is blocked)</label>
+                        <input type="password" name="kcb_api_key" autocomplete="off" placeholder="{{ kcb_masked.api_key|default:'Not set' }}" class="mini-input" style="width:100%;">
+                    </div>
+                    <div class="f-row"><label>Buni callback URL (register it under InstantPaymentNotification)</label>
+                        <input readonly value="{{ kcb_callback_url }}" class="mini-input" style="width:100%;opacity:.85;" onclick="this.select()">
+                    </div>
+                    <details style="margin-top:6px;">
+                        <summary style="cursor:pointer;font-size:12px;color:#8ea0bd;">Advanced endpoint overrides (leave empty for defaults)</summary>
+                        <div class="f-row"><label>API base URL</label>
+                            <input name="api_base" value="{{ kcb_settings.api_base|default:'' }}" placeholder="Default by environment" class="mini-input" style="width:100%;">
+                        </div>
+                        <div class="f-row"><label>STK push path</label>
+                            <input name="stk_path" value="{{ kcb_settings.stk_path|default:'' }}" placeholder="Default by environment" class="mini-input" style="width:100%;">
+                        </div>
+                    </details>
+                    <button type="submit" class="ct-btn gold" style="margin-top:10px;">💾 Save KCB Buni Config</button>
+                </form>
+            </div>
+
             <!-- ── Email Configuration ── -->
             <div class="ct-panel">
                 <h3>📧 Email Config — SMTP / Mailgun</h3>

@@ -160,6 +160,7 @@ urlpatterns = [
     path("saas/paid/<int:school_id>/", views.activate_paid_plan, name="activate_paid_plan"),
     path("report/school/<int:school_id>/pdf/", views.download_school_report, name="school_pdf_report"),
     path("ceo-report/", views.ceo_pdf_report, name="ceo_pdf_report"),
+    path("ceo-report/pdf/", views.ceo_executive_pdf, name="ceo_executive_pdf"),
     path("ceo/suspend/<int:school_id>/", views.suspend_school, name="suspend_school"),
     path("ceo/activate/<int:school_id>/", views.activate_school, name="activate_school"),
     path("ceo/logout-all/<int:school_id>/", views.force_logout_all, name="force_logout_all"),

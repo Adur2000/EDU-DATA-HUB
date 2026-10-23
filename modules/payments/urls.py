@@ -17,6 +17,9 @@ urlpatterns = [
     # Safaricom Daraja callback (provider calls this; keep stable)
     path("callback/mpesa/", views.daraja_callback, name="daraja_callback"),
 
+    # KCB Buni callback (provider calls this; keep stable)
+    path("callback/kcb/", views.kcb_callback, name="kcb_callback"),
+
     # Control Tower
     path("platform-config/", views.platform_config, name="platform_config"),
     path("platform-config/test/", views.test_platform_connection, name="test_platform_connection"),

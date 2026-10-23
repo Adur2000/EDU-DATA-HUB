@@ -87,12 +87,23 @@ class PlanDetector:
                 return {
                     "school": None, "plan": None, "invoice": None,
                     "confidence": "ambiguous",
-                    "reason": f"{len(matches)} active plans share price {amount} {currency}",
+                    "reason": f"{len(matches)} active plans share price {amount} {currency} — pick one in Pending Activations",
                 }
+            # No exact match — say precisely why, so Control Tower and the
+            # school-facing notice read professionally.
+            prices = [p.price for p in active_plans() if p.price is not None]
+            cheapest = min(prices) if prices else None
+            if cheapest is not None and amount < cheapest:
+                reason = (f"No plan for this amount — KES {amount} paid is below the "
+                          f"cheapest plan (KES {cheapest}).")
+            elif prices:
+                reason = (f"No plan for this amount — KES {amount} does not match "
+                          f"any active plan price.")
+            else:
+                reason = "No active plans exist to match this payment."
             return {
                 "school": None, "plan": None, "invoice": None,
-                "confidence": "none",
-                "reason": f"no active plan priced at {amount} {currency}",
+                "confidence": "none", "reason": reason,
             }
 
         return {"school": None, "plan": None, "invoice": None,

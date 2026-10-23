@@ -36,6 +36,33 @@ def payment_settings(request):
     subscription = SchoolSubscription.objects.filter(school=school).select_related("plan").first()
     history = SubscriptionPayment.objects.filter(school=school).order_by("-created_at")[:20]
 
+    # Which payment rails are actually usable right now — the form only
+    # offers what is configured, and stale/default submissions fall back to
+    # a rail that works instead of crashing on an incomplete one.
+    kcb_available, kcb_label = False, "KCB Buni"
+    try:
+        from modules.billing.models import KcbBuniSettings
+
+        _kcb = KcbBuniSettings.objects.first()
+        kcb_available = bool(_kcb and _kcb.enabled and _kcb.is_configured)
+        if kcb_available:
+            kcb_label = (
+                "KCB Buni" if _kcb.account_kind == "bank_account"
+                else _kcb.get_account_kind_display()
+            )
+    except Exception:  # pragma: no cover - never block the settings page
+        kcb_available = False
+
+    daraja_available = False
+    try:
+        from modules.payments.models import PlatformPaymentConfiguration
+
+        _dp = PlatformPaymentConfiguration.objects.filter(
+            is_active=True, provider="mpesa_daraja").first()
+        daraja_available = bool(_dp and _dp.is_complete)
+    except Exception:  # pragma: no cover - never block the settings page
+        daraja_available = False
+
     if request.method == "POST":
         action = request.POST.get("action")
         if action == "toggle_auto_renew":
@@ -87,8 +114,18 @@ def payment_settings(request):
                     school=school, plan=plan, amount=amount,
                     description=f"Subscription renewal — {school.name}",
                 )
+                method = request.POST.get("payment_method", "mpesa_stk")
+                if method not in ("mpesa_stk", "kcb_stk"):
+                    method = "mpesa_stk"
+                # Stale form or default selection: fall back to a rail that is
+                # actually configured instead of failing on an incomplete one.
+                if method == "mpesa_stk" and not daraja_available and kcb_available:
+                    method = "kcb_stk"
+                elif method == "kcb_stk" and not kcb_available and daraja_available:
+                    method = "mpesa_stk"
                 result = PaymentOrchestrator.initiate_payment(
                     school=school, invoice=invoice, phone=phone, user=request.user,
+                    method=method,
                 )
             except ValueError as exc:
                 messages.error(request, str(exc))
@@ -100,9 +137,10 @@ def payment_settings(request):
                 )
             else:
                 if result.get("success"):
+                    channel = "KCB prompt" if method == "kcb_stk" else "M-Pesa prompt"
                     messages.success(
                         request,
-                        f"An M-Pesa prompt was sent to {phone}. Approve it to renew "
+                        f"A {channel} was sent to {phone}. Approve it to renew "
                         f"(invoice {invoice.invoice_number}).",
                     )
                 else:
@@ -121,6 +159,19 @@ def payment_settings(request):
             status_badge = "Inactive"
 
     renewal_settings, _ = SubscriptionRenewalSettings.objects.get_or_create(school=school)
+
+    # Payments that arrived but matched no plan — surfaced as a professional
+    # "no plan for that amount" popup + banner so the school knows their
+    # money is recorded while the Control Tower resolves the activation.
+    from django.db.models import Q as _Q
+    from modules.billing.models import PendingActivation
+
+    pending_notices = list(
+        PendingActivation.objects.filter(status="pending")
+        .filter(_Q(school=school) | _Q(invoice__school=school))
+        .select_related("invoice")[:3]
+    )
+
     return render(request, "documentation/payment_settings.html", {
         "school": school,
         "subscription": subscription,
@@ -128,4 +179,8 @@ def payment_settings(request):
         "history": history,
         "renewal_settings": renewal_settings,
         "default_amount": getattr(getattr(subscription, "plan", None), "price", None) or "",
+        "kcb_available": kcb_available,
+        "kcb_label": kcb_label or "KCB Buni",
+        "daraja_available": daraja_available,
+        "pending_notices": pending_notices,
     })

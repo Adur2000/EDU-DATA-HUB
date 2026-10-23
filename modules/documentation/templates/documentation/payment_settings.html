@@ -38,6 +38,38 @@
 <main class="wrap">
   {% if messages %}{% for message in messages %}<div class="card" style="padding:11px 15px;border-left:4px solid var(--blue)">{{ message }}</div>{% endfor %}{% endif %}
 
+  {% if pending_notices %}
+  <!-- Professional notice: payment recorded, no plan matched the amount -->
+  <div class="card" style="border-left:4px solid var(--warn);background:#fffaf0;">
+    <h2 style="font-size:15px;margin-bottom:6px;">⏳ Payment received — no plan matches this amount</h2>
+    {% for n in pending_notices %}
+    <p style="margin:6px 0;font-size:13.5px;">
+      <b>KES {{ n.amount }}</b>{% if n.invoice %} · invoice {{ n.invoice.invoice_number }}{% endif %}
+      — {{ n.notes|default:"Your payment does not match any subscription plan." }}
+    </p>
+    {% endfor %}
+    <div class="hint">Your payment is recorded and safe. The Control Tower activates the matching plan for you (or contacts you to confirm) — no action needed from you.</div>
+  </div>
+
+  <!-- Popup shown on load until dismissed -->
+  <div id="noPlanModal" style="position:fixed;inset:0;background:rgba(15,39,73,.55);display:flex;align-items:center;justify-content:center;z-index:60;padding:16px;">
+    <div style="background:#fff;border-radius:16px;max-width:440px;width:100%;padding:26px;box-shadow:0 24px 70px rgba(4,17,45,.35);text-align:center;">
+      <div style="width:56px;height:56px;border-radius:50%;background:#fff3dc;display:flex;align-items:center;justify-content:center;font-size:26px;margin:0 auto 12px;">⏳</div>
+      <h3 style="margin:0 0 8px;font-size:19px;">No plan for that amount</h3>
+      <p style="color:var(--muted);font-size:13.5px;margin:0 0 16px;">
+        We received your payment{% for n in pending_notices|slice:":1" %} of <b style="color:var(--ink);">KES {{ n.amount }}</b>{% endfor %},
+        but no subscription plan matches this amount yet.
+        Your money is safe and fully recorded — the Control Tower will
+        activate the right plan for you, or reach out to confirm the details.
+      </p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <a class="btn ghost" href="{% url 'help_support' %}">Contact support</a>
+        <button class="btn" type="button" onclick="document.getElementById('noPlanModal').style.display='none'">Got it</button>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
   <div class="card">
     <h2>Current Subscription</h2>
     <div class="subcard">
@@ -61,11 +93,18 @@
     <form method="post">
       {% csrf_token %}
       <input type="hidden" name="action" value="renew">
-      <label>Phone number for M-Pesa prompt</label>
+      {% if daraja_available or kcb_available %}
+      <label>Pay with</label>
+      <select name="payment_method">
+        {% if daraja_available %}<option value="mpesa_stk" selected>M-Pesa STK push</option>{% endif %}
+        {% if kcb_available %}<option value="kcb_stk" {% if not daraja_available %}selected{% endif %}>{{ kcb_label }} STK push</option>{% endif %}
+      </select>
+      {% endif %}
+      <label>Phone number for the payment prompt</label>
       <input type="text" name="phone_number" value="{{ renewal_settings.phone_number }}" placeholder="07XX XXX XXX" required>
       <label>Amount (KES)</label>
       <input type="text" name="amount" value="{{ default_amount }}" placeholder="Plan price">
-      <div class="hint">You'll receive an M-Pesa (STK push) prompt on the number above — approve it with your PIN. The renewal is applied automatically once the payment confirms.</div>
+      <div class="hint">You'll receive a payment prompt (STK push) on the number above — approve it with your PIN. The renewal is applied automatically once the payment confirms.</div>
       <button class="btn" style="margin-top:12px">Pay Now / Renew Subscription</button>
     </form>
     <form method="post" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">

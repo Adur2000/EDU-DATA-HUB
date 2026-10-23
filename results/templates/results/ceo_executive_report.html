@@ -1,0 +1,324 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Executive Report — EduData Hub</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<style>
+  .ex-banner{display:flex;align-items:center;gap:10px;background:rgba(245,185,66,.12);
+    border:1px solid rgba(245,185,66,.45);color:#f5d68a;border-radius:12px;
+    padding:12px 16px;font-size:13px;margin-top:6px;line-height:1.5;}
+  .ex-banner b{color:#ffe1a1;}
+  .ex-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-top:16px;}
+  .ex-sec{background:linear-gradient(180deg,#15223c,#101a30);border:1px solid #1e2a44;
+    border-radius:14px;padding:18px;}
+  .ex-sec h3{margin:0 0 10px;font-size:15px;color:#f5b942;letter-spacing:.02em;}
+  .ex-tbl{width:100%;border-collapse:collapse;}
+  .ex-tbl td{padding:8px 4px;border-bottom:1px solid #1e2a44;font-size:13px;color:#9fb0cb;}
+  .ex-tbl tr:last-child td{border-bottom:0;}
+  .ex-tbl td:last-child{text-align:right;font-weight:700;color:#e8eefb;}
+  /* Deep-dive wide sections */
+  .ex-wide{background:linear-gradient(180deg,#15223c,#101a30);border:1px solid #1e2a44;
+    border-radius:14px;padding:18px;margin-top:16px;}
+  .ex-wide h3{margin:0 0 4px;font-size:15px;color:#f5b942;letter-spacing:.02em;}
+  .ex-wide .ex-note{font-size:12px;color:#64748b;margin:0 0 12px;}
+  .ex-scroll{overflow-x:auto;}
+  .ex-data{width:100%;border-collapse:collapse;min-width:680px;}
+  .ex-data th{color:#8ea0bd;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;
+    padding:8px 10px;border-bottom:1px solid #2b3a5c;text-align:left;white-space:nowrap;}
+  .ex-data td{padding:8px 10px;border-bottom:1px solid #1e2a44;font-size:12.5px;
+    color:#c3cfe4;white-space:nowrap;}
+  .ex-data tr:last-child td{border-bottom:0;}
+  .ex-data td:first-child{color:#e8eefb;font-weight:600;}
+  .ex-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .ex-bar{height:6px;border-radius:6px;background:#1e2a44;overflow:hidden;min-width:70px;margin-top:4px;}
+  .ex-bar i{display:block;height:100%;background:linear-gradient(90deg,#f5b942,#fbbf24);}
+  .ex-now{color:#4ade80;font-weight:800;}
+  .ex-feed{display:grid;grid-template-columns:110px 170px 140px 1fr 170px;gap:10px;
+    padding:9px 6px;border-bottom:1px solid #1e2a44;font-size:12.5px;color:#c3cfe4;align-items:start;}
+  .ex-feed:last-child{border-bottom:0;}
+  .ex-feed .ef-when{color:#8ea0bd;}
+  .ex-feed .ef-action{color:#e8eefb;white-space:normal;}
+  .ex-tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:10.5px;
+    font-weight:700;background:#0f172a;border:1px solid #2b3a5c;color:#9fb0cb;}
+  @media(max-width:900px){.ex-cols{grid-template-columns:1fr;}
+    .ex-feed{grid-template-columns:1fr;gap:2px;}}
+</style>
+</head>
+<body>
+{% include "partials/ct_sidebar.html" %}
+
+<main class="ct-main">
+  <div class="ct-topbar">
+    <div>
+      <h1>📄 Executive Report</h1>
+      <p class="sub">Confidential cross-system summary — CEO / Super Admin only</p>
+    </div>
+    <div class="ct-tools">
+      <a class="ct-btn" href="{% url 'reports' %}">← Reports &amp; Analytics</a>
+      <a class="ct-btn gold" href="{% url 'ceo_executive_pdf' %}">⬇ Download PDF</a>
+    </div>
+  </div>
+
+  {% if messages %}
+    {% for m in messages %}<div class="ct-msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+  {% endif %}
+
+  <div class="ex-banner">
+    <span style="font-size:17px;">🔒</span>
+    <span><b>CONFIDENTIAL — CEO ONLY.</b>
+      Generated {{ generated_at|date:"D, d M Y \a\t H:i" }} by {{ generated_by }}.
+      Do not forward, screenshot or share outside the executive office — every
+      PDF download is recorded in the Activity Log.</span>
+  </div>
+
+  <div class="ex-grid">
+    {% for title, rows in sections %}
+    <div class="ex-sec">
+      <h3>{{ title }}</h3>
+      <table class="ex-tbl">
+        {% for label, value in rows %}
+        <tr><td>{{ label }}</td><td>{{ value }}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if ops_rows %}
+  <!-- ══ School operations deep dive ══ -->
+  <div class="ex-wide">
+    <h3>🏫 School Operations — Deep Dive (every school)</h3>
+    <p class="ex-note">Live per-school state: people, assessment activity, report cards, module coverage and last recorded action.</p>
+    <div class="ex-scroll">
+    <table class="ex-data">
+      <thead><tr>
+        <th>School</th><th>Plan</th><th>Status</th><th>Students</th><th>Teachers</th>
+        <th>Exams</th><th>Marks</th><th>Marks 30d</th><th>Attendance 30d</th>
+        <th>Report cards</th><th>Modules on</th><th>Last activity</th>
+      </tr></thead>
+      <tbody>
+      {% for r in ops_rows %}
+        <tr>
+          <td>{{ r.0 }}</td><td>{{ r.1 }}</td>
+          <td>{% if r.2 == 'Active' %}<span style="color:#4ade80;">{{ r.2 }}</span>{% else %}<span style="color:#f87171;">{{ r.2 }}</span>{% endif %}</td>
+          <td>{{ r.3 }}</td><td>{{ r.4 }}</td><td>{{ r.5 }}</td><td>{{ r.6 }}</td>
+          <td>{{ r.7 }}</td><td>{{ r.8 }}</td><td>{{ r.9 }}</td><td>{{ r.10 }}</td>
+          <td>{{ r.11 }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="ex-cols">
+    {% if marks_rows %}
+    <!-- ══ Marks uploaded ══ -->
+    <div class="ex-wide" style="margin-top:0;">
+      <h3>📤 Marks Uploaded — per School</h3>
+      <p class="ex-note">Top schools by marks recorded, with average and pass rate.</p>
+      <div class="ex-scroll">
+      <table class="ex-data" style="min-width:0;">
+        <thead><tr><th>School</th><th>Marks</th><th>Average</th><th>Pass rate</th></tr></thead>
+        <tbody>
+        {% for r in marks_rows %}
+          <tr><td>{{ r.0 }}</td><td>{{ r.1 }}</td><td>{{ r.2 }}</td><td>{{ r.3 }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% if uploader_rows %}
+      <p class="ex-note" style="margin:12px 0 6px;"><b style="color:#8ea0bd;">TOP UPLOADERS</b></p>
+      <table class="ex-data" style="min-width:0;">
+        {% for name, count in uploader_rows %}
+        <tr><td>{{ forloop.counter }}. {{ name }}</td><td>{{ count }} marks</td></tr>
+        {% endfor %}
+      </table>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if rc_school_rows %}
+    <!-- ══ Report cards ══ -->
+    <div class="ex-wide" style="margin-top:0;">
+      <h3>📄 Report Cards Generated</h3>
+      <p class="ex-note">Per-school totals (bulk runs counted by cards) and who generates the most.</p>
+      <div class="ex-scroll">
+      <table class="ex-data" style="min-width:0;">
+        <thead><tr><th>School</th><th>Cards</th><th>Runs</th></tr></thead>
+        <tbody>
+        {% for r in rc_school_rows %}
+          <tr><td>{{ r.0 }}</td><td>{{ r.2 }}</td><td>{{ r.1 }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% if generator_rows %}
+      <p class="ex-note" style="margin:12px 0 6px;"><b style="color:#8ea0bd;">WHO GENERATED THE MOST</b></p>
+      <table class="ex-data" style="min-width:0;">
+        {% for name, count in generator_rows %}
+        <tr><td>{{ forloop.counter }}. {{ name }}</td><td>{{ count }} runs</td></tr>
+        {% endfor %}
+      </table>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  {% if module_avail_rows %}
+  <!-- ══ Module state across all schools ══ -->
+  <div class="ex-wide">
+    <h3>🧩 Module State Across All Schools</h3>
+    <p class="ex-note">Availability — how many schools currently have each module switched on in the CEO feature matrix.</p>
+    <div class="ex-scroll">
+    <table class="ex-data">
+      <thead><tr><th>Module</th><th>Schools with access</th><th>Coverage</th><th style="width:34%;"> </th></tr></thead>
+      <tbody>
+      {% for label, on, total, pct in module_avail_rows %}
+        <tr>
+          <td>{{ label }}</td><td>{{ on }} of {{ total }}</td><td>{{ pct }}%</td>
+          <td><div class="ex-bar"><i style="width:{{ pct }}%;"></i></div></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if service_rows %}
+  <!-- ══ Every school service — records & real usage ══ -->
+  <div class="ex-wide">
+    <h3>🧩 Services Across All Schools — Records &amp; Activity</h3>
+    <p class="ex-note">Every service the platform offers to schools: how many records each module holds, real user actions (last 30 days and all time), and how many schools are actively using it.</p>
+    <div class="ex-scroll">
+    <table class="ex-data">
+      <thead><tr><th>Service</th><th>Records</th><th>Actions (30d)</th><th>Actions (all time)</th><th>Schools active (30d)</th></tr></thead>
+      <tbody>
+      {% for label, records, a30, aall, sc in service_rows %}
+        <tr><td>{{ label }}</td><td>{{ records|default_if_none:"—" }}</td><td>{{ a30 }}</td><td>{{ aall }}</td><td>{{ sc }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if website_pipeline_rows %}
+  <!-- ══ Website & marketing deep dive ══ -->
+  <div class="ex-wide">
+    <h3>🌐 Website &amp; Marketing — Deep Dive</h3>
+    <p class="ex-note">The public website as a lead machine: demo pipeline, what prospects care about, and the CMS content state.</p>
+    <div class="ex-cols">
+      <div>
+        <p class="ex-note"><b style="color:#8ea0bd;">DEMO PIPELINE</b></p>
+        <table class="ex-data" style="min-width:0;">
+          <thead><tr><th>Stage</th><th>Leads</th></tr></thead>
+          <tbody>
+          {% for label, count in website_pipeline_rows %}
+            <tr><td>{{ label }}</td><td>{{ count }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <p class="ex-note"><b style="color:#8ea0bd;">WHAT PROSPECTS ASK FOR</b></p>
+        {% if website_area_rows %}
+        <table class="ex-data" style="min-width:0;">
+          <thead><tr><th>Area of interest</th><th>Requests</th></tr></thead>
+          <tbody>
+          {% for label, count in website_area_rows %}
+            <tr><td>{{ label }}</td><td>{{ count }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}<p class="ex-note">No demo requests yet.</p>{% endif %}
+      </div>
+    </div>
+    <div class="ex-cols" style="margin-top:14px;">
+      <div>
+        <p class="ex-note"><b style="color:#8ea0bd;">WEBSITE CONTENT (CMS)</b></p>
+        <table class="ex-data" style="min-width:0;">
+          {% for label, value in website_content_rows %}
+            <tr><td>{{ label }}</td><td>{{ value }}</td></tr>
+          {% endfor %}
+        </table>
+      </div>
+      <div>
+        <p class="ex-note"><b style="color:#8ea0bd;">RECENT LEADS</b></p>
+        {% if website_lead_rows %}
+        <table class="ex-data" style="min-width:0;">
+          <thead><tr><th>Requested</th><th>Name</th><th>Organisation</th><th>Stage</th></tr></thead>
+          <tbody>
+          {% for when, name, org, stage in website_lead_rows %}
+            <tr><td>{{ when }}</td><td>{{ name }}</td><td>{{ org }}</td><td>{{ stage }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}<p class="ex-note">No leads yet.</p>{% endif %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if trend_rows %}
+  <!-- ══ Simple 6-month trends ══ -->
+  <div class="ex-wide">
+    <h3>📈 6-Month Trends — State &amp; History</h3>
+    <p class="ex-note">Month-by-month history for every major signal (bars scaled per row; the current month is highlighted).</p>
+    <div class="ex-scroll">
+    <table class="ex-data">
+      <thead><tr><th style="min-width:180px;">Metric</th>
+        {% for m in trend_labels %}<th>{{ m }}</th>{% endfor %}
+      </tr></thead>
+      <tbody>
+      {% for label, cells in trend_rows %}
+        <tr>
+          <td>{{ label }}</td>
+          {% for disp, p in cells %}
+          <td{% if forloop.last %} class="ex-now"{% endif %}>
+            {{ disp }}
+            <div class="ex-bar"><i style="width:{{ p }}%;"></i></div>
+          </td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if feed_rows %}
+  <!-- ══ Live activity feed ══ -->
+  <div class="ex-wide">
+    <h3>🕒 Live Activity Feed — Everything Happening Right Now</h3>
+    <p class="ex-note">The most recent recorded actions across every school and every module.</p>
+    {% for when, school, user, action, module in feed_rows %}
+    <div class="ex-feed">
+      <span class="ef-when">{{ when }}</span>
+      <span>{{ school }}</span>
+      <span>{{ user }}</span>
+      <span class="ef-action">{{ action }}</span>
+      <span><span class="ex-tag">{{ module }}</span></span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <p style="margin-top:16px;font-size:12px;color:#64748b;">
+    This report aggregates live figures across every school in the system;
+    figures refresh automatically every couple of minutes.
+    Regular (non-confidential) analytics remain on the
+    <a href="{% url 'reports' %}" style="color:#f5b942;">Reports &amp; Analytics</a> page,
+    and the website pipeline lives in
+    <a href="{% url 'website:ct_home' %}" style="color:#f5b942;">Website Management</a>.
+  </p>
+</main>
+</body>
+</html>

@@ -309,6 +309,34 @@ def daraja_callback(request):
     return _ack()
 
 
+# ---------------------------------------------------------------------------
+# KCB Buni callback (unauthenticated; validated + audited)
+# ---------------------------------------------------------------------------
+
+@csrf_exempt
+@require_POST
+def kcb_callback(request):
+    """Receives KCB Buni STK push result notifications (always ACK 200).
+
+    Buni posts the outcome of an express-price (STK) push here. Settlement
+    runs through the billing orchestrator, which matches the notification to
+    a PaymentAttempt by provider reference and is idempotent under retries.
+    """
+    try:
+        body = json.loads(request.body or b"{}")
+    except json.JSONDecodeError:
+        logger.warning("KCB callback with invalid JSON")
+        return _ack()
+
+    try:
+        from modules.billing.services.payment_orchestrator import PaymentOrchestrator
+
+        PaymentOrchestrator.handle_callback("kcb_buni", body)
+    except Exception:
+        logger.exception("KCB callback settlement failed: %s", body)
+    return _ack()
+
+
 def _ack():
     return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
 

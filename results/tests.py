@@ -2434,6 +2434,293 @@ class ExecutiveReportsTests(TestCase):
         self.assertNotIn("Report Academy B", body)
         self.assertNotIn("All schools", body)  # no cross-school filter for admins
 
+    def test_executive_report_page_ceo_only_and_confidential(self):
+        """The Executive Report is a real, CEO-only page — confidential banner,
+        live sections, never cached."""
+        resp = self.client.get(reverse("ceo_pdf_report"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Cache-Control"], "no-store")
+        body = resp.content.decode()
+        self.assertIn("CONFIDENTIAL — CEO ONLY", body)
+        self.assertIn("Platform Overview", body)
+        self.assertIn("Revenue", body)
+        self.assertIn("Growth Funnel", body)
+        self.assertIn("Schools on the platform", body)
+        self.assertIn("Download PDF", body)
+
+    def test_executive_report_denied_for_school_admin(self):
+        admin = User.objects.create_user(
+            username="exec_admin", email="ea@s.test", password="x", role="admin")
+        admin.school = self.school_a
+        admin.save()
+        c2 = Client()
+        c2.force_login(admin)
+        for name in ("ceo_pdf_report", "ceo_executive_pdf"):
+            resp = c2.get(reverse(name))
+            self.assertEqual(resp.status_code, 302, name)
+            self.assertEqual(resp["Location"], reverse("dashboard"), name)
+
+    def test_executive_pdf_renders_for_ceo(self):
+        resp = self.client.get(reverse("ceo_executive_pdf"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp["Content-Type"].startswith("application/pdf"))
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+        self.assertEqual(resp["Cache-Control"], "no-store")
+        self.assertIn("attachment", resp["Content-Disposition"])
+
+
+class ExecutiveDeepReportTests(TestCase):
+    """The Executive Report digs deep: per-school operations, exam/marks/
+    report-card forensics (per school and who generated the most), module
+    state across all schools, 6-month trends and the live activity feed."""
+
+    def setUp(self):
+        from django.core.cache import cache
+
+        from .models import AuditLog, SchoolFeatureAccess
+
+        cache.clear()  # executive context is cached; start each test fresh
+        self.ceo = User.objects.create_superuser(
+            username="deep_ceo", email="dc@c.test", password="x")
+        self.school = School.objects.create(name="Deep Dive Academy")
+        self.shadow = School.objects.create(name="Shadow Academy")
+        SchoolFeatureAccess.objects.create(school=self.school)
+        SchoolFeatureAccess.objects.create(school=self.shadow)
+
+        subject = Subject.objects.create(name="Mathematics", school=self.school)
+        exam = Exam.objects.create(name="Termly", year=2026, school=self.school)
+        self.uploader = User.objects.create_user(
+            username="uploader_jane", email="uj@c.test", password="x",
+            role="teacher", school=self.school)
+        for i in range(3):
+            student = Student.objects.create(
+                school=self.school, student_id=f"DDA{i}",
+                name=f"Deep Student {i}")
+            Result.objects.create(
+                student=student, subject=subject, exam=exam,
+                marks=60 + i * 10, school=self.school,
+                submitted_by=self.uploader)
+        shadow_kid = Student.objects.create(
+            school=self.shadow, student_id="S0", name="Shadow Kid")
+        Attendance.objects.create(
+            student=student, date=date.today(), status="Present")
+
+        # Report-card generation runs — bulk runs log "N student(s)".
+        AuditLog.objects.create(
+            user=self.uploader, school=self.school,
+            action="Generated report cards (print view)",
+            action_type="report_card", module="academic_hub",
+            model_name="ReportCard", action_details="30 student(s), exam Termly")
+        self.prolific = User.objects.create_user(
+            username="card_queen", email="cq@c.test", password="x",
+            role="teacher", school=self.shadow)
+        AuditLog.objects.create(
+            user=self.prolific, school=self.shadow,
+            action=f"Generated report card (PDF): {shadow_kid.name}",
+            action_type="report_card", module="academic_hub",
+            model_name="ReportCard", object_id=str(shadow_kid.pk))
+        AuditLog.objects.create(
+            user=self.prolific, school=self.shadow,
+            action="Generated report card (PDF): Another Kid",
+            action_type="report_card", module="academic_hub",
+            model_name="ReportCard")
+        self.client.force_login(self.ceo)
+
+    def test_deep_sections_render_for_ceo(self):
+        resp = self.client.get(reverse("ceo_pdf_report"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        for marker in (
+            "School Operations — Deep Dive",
+            "Marks Uploaded — per School",
+            "Report Cards Generated",
+            "Module State Across All Schools",
+            "Services Across All Schools",
+            "6-Month Trends",
+            "Live Activity Feed",
+            "Deep Dive Academy",
+            "Shadow Academy",
+        ):
+            self.assertIn(marker, body, marker)
+
+    def test_report_card_counts_parsed_and_top_generator_named(self):
+        resp = self.client.get(reverse("ceo_pdf_report"))
+        rc = {row[0]: row for row in resp.context["rc_school_rows"]}
+        # Bulk run of 30 students counts as 30 cards from a single run.
+        self.assertEqual(rc["Deep Dive Academy"][1], 1)   # runs
+        self.assertEqual(rc["Deep Dive Academy"][2], 30)  # cards
+        self.assertEqual(rc["Shadow Academy"][1], 2)      # two single runs
+        self.assertEqual(rc["Shadow Academy"][2], 2)
+        gens = dict(resp.context["generator_rows"])
+        self.assertEqual(gens["card_queen"], 2)
+        self.assertEqual(gens["uploader_jane"], 1)
+        # The assessment summary panel names the top generator too.
+        assessment = dict(resp.context["assessment"])
+        self.assertIn("card_queen", assessment["Top report-card generator"])
+        self.assertIn("32 cards", assessment["Report cards generated — all time"])
+
+    def test_marks_uploaded_per_school_and_top_uploader(self):
+        resp = self.client.get(reverse("ceo_pdf_report"))
+        marks = {row[0]: row for row in resp.context["marks_rows"]}
+        self.assertEqual(marks["Deep Dive Academy"][1], 3)
+        self.assertEqual(resp.context["uploader_rows"][0], ("uploader_jane", 3))
+
+    def test_ops_table_covers_every_school(self):
+        from .models import SchoolFeatureAccess
+
+        resp = self.client.get(reverse("ceo_pdf_report"))
+        names = [row[0] for row in resp.context["ops_rows"]]
+        self.assertIn("Deep Dive Academy", names)
+        self.assertIn("Shadow Academy", names)
+        row = next(r for r in resp.context["ops_rows"]
+                   if r[0] == "Deep Dive Academy")
+        self.assertEqual(row[3], 3)   # students
+        self.assertEqual(row[6], 3)   # marks, all time
+        self.assertEqual(row[8], 1)   # attendance records, last 30 days
+        self.assertEqual(row[9], 30)  # report cards
+        expected_on = len(
+            SchoolFeatureAccess.objects.get(school=self.school).enabled_modules())
+        self.assertEqual(row[10], f"{expected_on}/32")  # modules on
+
+    def test_module_state_availability_and_usage(self):
+        resp = self.client.get(reverse("ceo_pdf_report"))
+        avail = {r[0]: r for r in resp.context["module_avail_rows"]}
+        self.assertEqual(avail["Students"][1], 2)  # both schools
+        self.assertEqual(avail["Students"][2], 2)  # of two schools total
+        acts = {r[0]: r for r in resp.context["service_rows"]}
+        self.assertIn("Academic Hub", acts)
+        # (label, records, actions-30d, actions-all, schools-active-30d)
+        self.assertEqual(acts["Academic Hub"][2], 3)  # 3 report-card events in 30d
+        self.assertEqual(acts["Academic Hub"][1], 1)  # one exam on record
+        self.assertEqual(acts["Students"][1], 4)      # 3 + 1 students on record
+
+    def test_trends_cover_six_months_with_history(self):
+        resp = self.client.get(reverse("ceo_pdf_report"))
+        labels = resp.context["trend_labels"]
+        self.assertEqual(len(labels), 6)
+        rows = resp.context["trend_rows"]
+        names = [r[0] for r in rows]
+        for expected in ("Students added", "Marks uploaded",
+                         "Report cards generated", "Actions logged (all modules)"):
+            self.assertIn(expected, names)
+        for label, cells in rows:
+            self.assertEqual(len(cells), 6, label)
+        marks_row = next(r for r in rows if r[0] == "Marks uploaded")
+        self.assertEqual(marks_row[1][-1][0], "3")  # this month's uploads
+        self.assertTrue(resp.context["feed_rows"])
+        self.assertEqual(len(resp.context["feed_rows"][0]), 5)
+
+    def test_pdf_renders_with_deep_tables(self):
+        resp = self.client.get(reverse("ceo_executive_pdf"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+        self.assertEqual(resp["Cache-Control"], "no-store")
+
+    def test_deep_report_denied_for_school_admin(self):
+        admin = User.objects.create_user(
+            username="deep_admin", email="da@s.test", password="x",
+            role="admin")
+        admin.school = self.school
+        admin.save()
+        c2 = Client()
+        c2.force_login(admin)
+        self.assertEqual(c2.get(reverse("ceo_pdf_report")).status_code, 302)
+        self.assertEqual(c2.get(reverse("ceo_executive_pdf")).status_code, 302)
+
+
+class ExecutiveWebsiteServicesTests(TestCase):
+    """The Executive Report also covers Website Management (demo pipeline,
+    CMS content) and every school-facing service module; the context is
+    cached for speed and the PDF is CEO-only."""
+
+    def setUp(self):
+        from django.core.cache import cache
+
+        from website.models import ContactSection, DemoRequest, FAQ, Testimonial
+
+        from .models import AuditLog
+
+        cache.clear()
+        self.ceo = User.objects.create_superuser(
+            username="web_ceo", email="wc@c.test", password="x")
+        self.school = School.objects.create(name="Web Services Academy")
+        DemoRequest.objects.create(
+            name="Lead One", email="l1@x.test", phone="0711111111",
+            status="new", interests="curriculum,results")
+        DemoRequest.objects.create(
+            name="Lead Two", email="l2@x.test", phone="0722222222",
+            status="converted", interests="finance")
+        ContactSection.objects.create(title="Hero", body="x", status="published")
+        ContactSection.objects.create(title="Draft", body="x", status="draft")
+        FAQ.objects.create(question="Q?", answer="A", is_published=True)
+        Testimonial.objects.create(author="Jane", content="Great", status="pending")
+        AuditLog.objects.create(
+            user=self.ceo, school=self.school,
+            action="Teacher viewed results", action_type="view",
+            module="teacher_portal")
+        self.client.force_login(self.ceo)
+
+    def test_website_section_and_deep_tables_render(self):
+        resp = self.client.get(reverse("ceo_pdf_report"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("Website &amp; Marketing", body)
+        self.assertIn("DEMO PIPELINE", body)
+        website = dict(resp.context["website"])
+        self.assertEqual(website["Demo requests this month"], "2")
+        self.assertEqual(website["Published content sections"], "1 of 2")
+        pipeline = dict(resp.context["website_pipeline_rows"])
+        self.assertEqual(pipeline["New"], 1)
+        self.assertEqual(pipeline["Converted"], 1)
+        areas = dict(resp.context["website_area_rows"])
+        self.assertEqual(areas["Curriculum Intelligence"], 1)
+        content = dict(resp.context["website_content_rows"])
+        self.assertIn("1 / 2", content["Content sections published / total"])
+        self.assertIn("Lead One", [r[1] for r in resp.context["website_lead_rows"]])
+
+    def test_services_table_covers_school_modules(self):
+        resp = self.client.get(reverse("ceo_pdf_report"))
+        rows = {r[0]: r for r in resp.context["service_rows"]}
+        # Modules the executive report never covered before now appear with
+        # their records count …
+        for label in ("Students", "Teachers & Staff", "Library",
+                      "Health & Medical", "Discipline & Behavior",
+                      "Transport & Fleet", "Accommodation", "Curriculum & Planning",
+                      "Sports & Clubs", "Alumni & Fundraising", "Boardroom & Meetings",
+                      "ERP & Operations", "Payroll & HR", "Asset Management",
+                      "Tuition", "Calendar & Events", "Elections"):
+            self.assertIn(label, rows, label)
+            self.assertEqual(len(rows[label]), 5, label)
+        self.assertEqual(rows["Students"][1], 0)  # no students yet
+        # … and system-only buckets (portals etc.) still show their usage.
+        self.assertIn("Teacher Portal", rows)
+        self.assertIsNone(rows["Teacher Portal"][1])
+
+    def test_website_reports_page_offers_pdf_export(self):
+        resp = self.client.get(reverse("website:ct_reports"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, reverse("ceo_executive_pdf"))
+
+    def test_exec_context_is_cached_for_speed(self):
+        from django.core.cache import cache
+
+        self.client.get(reverse("ceo_pdf_report"))
+        self.assertIsNotNone(cache.get("exec_report_ctx_v2"))
+        # Second load (HTML or PDF) is served from the shared cached context.
+        resp = self.client.get(reverse("ceo_executive_pdf"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+
+    def test_website_reports_denied_for_school_admin(self):
+        admin = User.objects.create_user(
+            username="web_admin", email="wa@s.test", password="x",
+            role="admin")
+        admin.school = self.school
+        admin.save()
+        c2 = Client()
+        c2.force_login(admin)
+        self.assertEqual(c2.get(reverse("ceo_pdf_report")).status_code, 302)
+
 
 class SubscriptionPlansTests(TestCase):
     """CEO System Settings: the plan catalog is assigned per school and the
