@@ -17,6 +17,11 @@ urlpatterns = [
     path("tour/", views.tour, name="tour"),
     path("book-demo/", views.book_demo, name="book_demo"),
     path("book-demo/thanks/", views.demo_thanks, name="demo_thanks"),
+    path("book-consultation/", views.book_consultation,
+         name="book_consultation"),
+    path("book-consultation/thanks/", views.consultation_thanks,
+         name="consultation_thanks"),
+    path("pricing/", views.pricing, name="pricing"),
     path("privacy/", views.privacy, name="privacy"),
     path("terms/", views.terms, name="terms"),
     path("testimonial/", views.submit_testimonial,
@@ -65,6 +70,23 @@ urlpatterns = [
         ct_views.website_home,
         name="ct_home",
     ),
+
+    # ── Control Tower: Consultation pipeline ───────────────────────────
+    path(
+        "control-tower/website/consultations/",
+        ct_views.consultation_list,
+        name="ct_consultations",
+    ),
+    path(
+        "control-tower/website/consultations/<int:pk>/",
+        ct_views.consultation_detail,
+        name="ct_consultation_detail",
+    ),
+    path(
+        "control-tower/website/consultations/<int:pk>/update/",
+        ct_views.consultation_update,
+        name="ct_consultation_update",
+    ),
     # Backwards-compatible alias — older links/tests use ct_marketing.
     path(
         "control-tower/website/",
@@ -100,6 +122,23 @@ urlpatterns = [
         "control-tower/website/sections/<int:pk>/restore/<int:revision_pk>/",
         ct_views.section_restore,
         name="ct_section_restore",
+    ),
+
+    # ── Control Tower: Pages (WordPress-style editor) ─────────────────────
+    path(
+        "control-tower/website/pages/<slug:key>/edit/",
+        ct_views.page_edit,
+        name="ct_page_edit",
+    ),
+    path(
+        "control-tower/website/pages/<slug:key>/publish/",
+        ct_views.page_publish,
+        name="ct_page_publish",
+    ),
+    path(
+        "control-tower/website/pages/<slug:key>/unpublish/",
+        ct_views.page_unpublish,
+        name="ct_page_unpublish",
     ),
     path("control-tower/website/faqs/", ct_views.faq_manage, name="ct_faq"),
     path(

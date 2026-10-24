@@ -282,6 +282,7 @@
     <nav class="wm-tabs" aria-label="Website Management sections">
         <a href="{% url 'website:ct_home' %}" class="wm-tab blue{% if nav_section == 'overview' %} active{% endif %}"><span class="ic">🏠</span> Overview</a>
         <a href="{% url 'website:ct_demo_list' %}" class="wm-tab blue{% if nav_section == 'demos' %} active{% endif %}"><span class="ic">🎯</span> Demo Requests{% if nav_badges.demos %} <span class="wm-tab-n">{{ nav_badges.demos }}</span>{% endif %}</a>
+        <a href="{% url 'website:ct_consultations' %}" class="wm-tab blue{% if nav_section == 'consultations' %} active{% endif %}"><span class="ic">🗓</span> Consultations{% if nav_badges.consultations %} <span class="wm-tab-n">{{ nav_badges.consultations }}</span>{% endif %}</a>
         <a href="{% url 'website:ct_reports' %}" class="wm-tab gold{% if nav_section == 'reports' %} active{% endif %}"><span class="ic">📊</span> Reports &amp; Funnels</a>
         <a href="{% url 'website:ct_section_list' %}" class="wm-tab green{% if nav_section == 'sections' %} active{% endif %}"><span class="ic">📝</span> Contents</a>
         <a href="{% url 'website:ct_faq' %}" class="wm-tab amber{% if nav_section == 'faqs' %} active{% endif %}"><span class="ic">❓</span> FAQs</a>

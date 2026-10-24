@@ -22,10 +22,12 @@ from results.models import HelpReachoutSettings
 
 from .models import (
     ContactSection,
+    ConsultationRequest,
     DemoRequest,
     FAQ,
     MediaItem,
     SectionRevision,
+    SitePage,
     Testimonial,
 )
 
@@ -563,3 +565,344 @@ class CTDesignTests(TestCase):
         res = self.client.get(reverse("website:ct_demo_detail", args=[demo.pk]))
         self.assertContains(res, "Platform access")
         self.assertContains(res, "Grant platform access")
+
+
+class ConsultationBookingTests(TestCase):
+    """Book a Consultation runs as its own pipeline with the same security
+    posture as demos (CSRF, honeypot, IP cooldown, server-side validation)."""
+
+    CONSENTED = {
+        "name": "Mary Njeri",
+        "email": "mary@stmarys.example",
+        "phone": "+254700998877",
+        "organization": "St Mary's Secondary",
+        "role": "Principal",
+        "student_range": "500-1000",
+        "topic": "pricing",
+        "consult_format": "online",
+        "preferred_date": "",
+        "message": "We want a quote for two campuses.",
+        "privacy_ack": "1",
+    }
+
+    def setUp(self):
+        HelpReachoutSettings.load()
+
+    def test_full_flow_persisted_separately_from_demos(self):
+        res = self.client.post("/book-consultation/", self.CONSENTED)
+        self.assertRedirects(res, reverse("website:consultation_thanks"))
+        row = ConsultationRequest.objects.get(email="mary@stmarys.example")
+        self.assertEqual(row.status, "new")
+        self.assertEqual(row.topic, "pricing")
+        self.assertEqual(row.source, "website")
+        # The demo pipeline is never polluted by consultations.
+        self.assertFalse(
+            DemoRequest.objects.filter(email="mary@stmarys.example").exists()
+        )
+
+    def test_privacy_ack_required(self):
+        res = self.client.post(
+            "/book-consultation/", {**self.CONSENTED, "privacy_ack": ""}
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "privacy policy", status_code=200)
+        self.assertFalse(ConsultationRequest.objects.exists())
+
+    def test_topic_required(self):
+        res = self.client.post("/book-consultation/", {**self.CONSENTED, "topic": ""})
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(ConsultationRequest.objects.exists())
+
+    def test_honeypot_blocks_bots(self):
+        self.client.post(
+            "/book-consultation/", {**self.CONSENTED, "content_ref": "spam-bot"}
+        )
+        self.assertFalse(ConsultationRequest.objects.exists())
+
+    def test_rate_limit_blocks_repeat_from_same_ip(self):
+        self.client.post("/book-consultation/", self.CONSENTED)
+        self.client.post(
+            "/book-consultation/",
+            {**self.CONSENTED, "email": "other@stmarys.example"},
+        )
+        self.assertEqual(ConsultationRequest.objects.count(), 1)
+
+    def test_past_date_rejected(self):
+        self.client.post(
+            "/book-consultation/", {**self.CONSENTED, "preferred_date": "2020-01-01"}
+        )
+        self.assertFalse(ConsultationRequest.objects.exists())
+
+    def test_html_injection_safe(self):
+        self.client.post(
+            "/book-consultation/",
+            {**self.CONSENTED, "name": "<script>alert(1)</script>x"},
+        )
+        self.assertFalse(ConsultationRequest.objects.exists())
+
+    def test_quote_flow_prefills_pricing_topic(self):
+        res = self.client.get("/book-consultation/?topic=pricing")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.context["form"].initial.get("topic"), "pricing")
+        # Bogus topics are ignored rather than trusted.
+        res = self.client.get("/book-consultation/?topic=bogus")
+        self.assertNotEqual(res.context["form"].initial.get("topic"), "bogus")
+
+
+class ConsultationControlTowerTests(TestCase):
+    """Consultations live in Control Tower → Website Management, CEO-only."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ceo = User.objects.create_user(
+            username="ceo_cons", password="pw12345!", role="ceo", school=None
+        )
+        cls.school_admin = User.objects.create_user(
+            username="admin_cons", password="pw12345!", role="admin", school=None
+        )
+        cls.c = ConsultationRequest.objects.create(
+            name="Principal Joe", email="joe@light.example",
+            organization="Light Academy", topic="pricing", ip_address=None,
+        )
+
+    def test_anonymous_redirected_to_login(self):
+        res = self.client.get(reverse("website:ct_consultations"))
+        self.assertEqual(res.status_code, 302)
+        self.assertIn("/login/", res["Location"])
+
+    def test_school_user_blocked(self):
+        self.client.force_login(self.school_admin)
+        for url in (
+            reverse("website:ct_consultations"),
+            reverse("website:ct_consultation_detail", args=[self.c.pk]),
+        ):
+            res = self.client.get(url)
+            self.assertEqual(res.status_code, 302, url)
+            self.assertEqual(res["Location"], reverse("dashboard"), url)
+
+    def test_ceo_sees_pipeline_detail_and_updates(self):
+        self.client.force_login(self.ceo)
+        res = self.client.get(reverse("website:ct_consultations"))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "joe@light.example")
+        self.assertContains(res, "wm-pill")
+        self.assertContains(res, 'type="search"')
+
+        res = self.client.get(
+            reverse("website:ct_consultation_detail", args=[self.c.pk])
+        )
+        self.assertContains(res, "Light Academy")
+        self.assertContains(res, "wm-stepper")
+
+        self.client.post(
+            reverse("website:ct_consultation_update", args=[self.c.pk]),
+            {
+                "status": "scheduled",
+                "scheduled_date": "2026-11-03",
+                "assigned_to": str(self.ceo.pk),
+                "outcome_notes": "Quote sent.",
+                "notes": "Internal only.",
+            },
+        )
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.status, "scheduled")
+        self.assertEqual(self.c.assigned_to, self.ceo)
+        self.assertEqual(str(self.c.scheduled_date), "2026-11-03")
+        self.assertEqual(self.c.outcome_notes, "Quote sent.")
+
+    def test_overview_carries_consultation_badge_count(self):
+        self.client.force_login(self.ceo)
+        res = self.client.get(reverse("website:ct_home"))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.context["nav_badges"]["consultations"], 1)
+
+    def test_reports_page_includes_consultation_funnel(self):
+        self.client.force_login(self.ceo)
+        res = self.client.get(reverse("website:ct_reports"))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "Consultation funnel by stage")
+        self.assertEqual(res.context["consultation_total"], 1)
+        self.assertEqual(res.context["consultation_new"], 1)
+
+
+class PricingAndNavTests(TestCase):
+    """Phase 6: Request-a-Quote pricing (no published prices) + new nav."""
+
+    def test_pricing_page_is_quote_only(self):
+        res = self.client.get("/pricing/")
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "Request a School Quote")
+        self.assertContains(res, "/book-consultation/?topic=pricing")
+        # No prices leak onto the public site.
+        self.assertNotContains(res, "KES")
+        self.assertNotContains(res, "5,000")
+        self.assertNotContains(res, "12,000")
+        self.assertNotContains(res, "30,000")
+
+    def test_home_nav_links_to_new_sections(self):
+        res = self.client.get("/")
+        body = res.content.decode()
+        for href in ("/pricing/", "/book-consultation/", "/#curriculum",
+                     "/#solutions", "/#about"):
+            self.assertIn(href, body, href)
+        # The login route and demo CTA remain untouched.
+        self.assertIn(reverse("login"), body)
+        self.assertIn("/book-demo/", body)
+
+    def test_home_shows_curriculum_feature_and_categories(self):
+        res = self.client.get("/")
+        self.assertContains(res, 'id="curriculum"')
+        self.assertContains(res, "From curriculum planning to classroom progress")
+        self.assertContains(res, 'id="solutions"')
+        self.assertContains(res, "Bring your academic operations together.")
+        self.assertContains(res, "Support student welfare and school oversight.")
+        # Approved-only testimonials stay wired to the same section.
+        self.assertContains(res, 'id="testimonials"')
+
+    def test_pricing_and_consultation_pages_public(self):
+        for url in ("/pricing/", "/book-consultation/",
+                    "/book-consultation/thanks/"):
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+
+    def test_sitemap_and_robots_cover_new_pages(self):
+        sitemap = self.client.get("/sitemap.xml").content
+        self.assertIn(b"/pricing/", sitemap)
+        self.assertIn(b"/book-consultation/", sitemap)
+        robots = self.client.get("/robots.txt").content
+        self.assertIn(b"Allow: /pricing/", robots)
+        self.assertIn(b"Allow: /book-consultation/", robots)
+        self.assertIn(b"Disallow: /control-tower/", robots)
+
+    def test_home_positioning_is_global_multicurriculum_webmobile(self):
+        res = self.client.get("/")
+        # Whitespace-normalised so source line-wraps can't split phrases.
+        flat = " ".join(res.content.decode().split())
+        # Not Kenya-only anymore …
+        self.assertNotIn("Kenyan schools", flat)
+        self.assertIn("schools everywhere", flat)
+        self.assertIn("across regions", flat)
+        # … different curricula are supported …
+        self.assertIn("Different curricula", flat)
+        self.assertIn("different curricula are supported", flat)
+        # … web AND mobile app …
+        self.assertIn("mobile app", flat)
+        self.assertIn("Web & mobile access", flat)
+        # … and Elections is advertised as a real service.
+        self.assertIn("live results and visuals", flat)
+        self.assertIn("Elections — live results", flat)
+
+
+class SitePageCMSTests(TestCase):
+    """WordPress-style page editor in Content: list, staged edits,
+    publish/unpublish — public pages keep their built-in copy until then."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ceo = User.objects.create_user(
+            username="ceo_pages", password="pw12345!", role="ceo", school=None
+        )
+        cls.school_admin = User.objects.create_user(
+            username="admin_pages", password="pw12345!", role="admin", school=None
+        )
+        SitePage.ensure_all()
+
+    def test_all_site_pages_listed_in_content_tab(self):
+        self.client.force_login(self.ceo)
+        res = self.client.get(reverse("website:ct_section_list"))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "Website pages")
+        self.assertEqual(res.context["pages"].count(), len(SitePage.REGISTRY))
+        for _key, name, path in SitePage.REGISTRY:
+            self.assertContains(res, name)
+            self.assertContains(res, path)
+        self.assertContains(res, reverse("website:ct_page_edit", args=["home"]))
+
+    def test_gated_like_the_rest_of_the_ct(self):
+        res = self.client.get(reverse("website:ct_page_edit", args=["home"]))
+        self.assertEqual(res.status_code, 302)
+        self.assertIn("/login/", res["Location"])
+        self.client.force_login(self.school_admin)
+        for url in (
+            reverse("website:ct_page_edit", args=["home"]),
+            reverse("website:ct_section_list"),
+        ):
+            res = self.client.get(url)
+            self.assertEqual(res.status_code, 302, url)
+            self.assertEqual(res["Location"], reverse("dashboard"), url)
+
+    def test_draft_edits_stay_hidden_until_published_then_unpublish(self):
+        self.client.force_login(self.ceo)
+        # 1) Save a draft — public page keeps the built-in copy.
+        self.client.post(reverse("website:ct_page_edit", args=["home"]), {
+            "hero_heading": "CMS headline live now",
+            "hero_text": "Edited intro paragraph from the Content tab.",
+            "seo_title": "CMS SEO title",
+            "seo_description": "CMS SEO description",
+        })
+        page = SitePage.objects.get(key="home")
+        self.assertEqual(page.status, "draft")
+        self.assertEqual(page.content, {})
+        self.assertTrue(page.pending_changes)
+        public = self.client.get("/")
+        self.assertContains(public, "Your school, finally on")
+        self.assertNotContains(public, "CMS headline live now")
+
+        # 2) Publish — live on the site.
+        self.client.post(reverse("website:ct_page_publish", args=["home"]))
+        page.refresh_from_db()
+        self.assertEqual(page.status, "published")
+        self.assertEqual(page.content["hero_heading"], "CMS headline live now")
+        self.assertFalse(page.pending_changes)
+        public = self.client.get("/")
+        self.assertContains(public, "CMS headline live now")
+        self.assertContains(public, "Edited intro paragraph from the Content tab.")
+        self.assertContains(public, "<title>CMS SEO title</title>")
+        self.assertNotContains(public, "Your school, finally on")
+
+        # 3) Unpublish — built-in copy returns, staged copy kept in CT.
+        self.client.post(reverse("website:ct_page_unpublish", args=["home"]))
+        page.refresh_from_db()
+        self.assertEqual(page.status, "draft")
+        self.assertTrue(page.content)  # kept for re-publish
+        public = self.client.get("/")
+        self.assertContains(public, "Your school, finally on")
+        self.assertNotContains(public, "CMS headline live now")
+
+    def test_save_and_publish_in_one_step(self):
+        self.client.force_login(self.ceo)
+        self.client.post(reverse("website:ct_page_edit", args=["pricing"]), {
+            "hero_heading": "Wholesale terms for every school",
+            "hero_text": "A lead paragraph written in the Content tab.",
+            "seo_title": "Pricing — tailored quotes",
+            "seo_description": "Request a school quote.",
+            "publish": "1",
+        })
+        page = SitePage.objects.get(key="pricing")
+        self.assertEqual(page.status, "published")
+        res = self.client.get("/pricing/")
+        self.assertContains(res, "Wholesale terms for every school")
+        self.assertContains(res, "A lead paragraph written in the Content tab.")
+
+    def test_editor_shows_staged_values_and_pending_flag(self):
+        self.client.force_login(self.ceo)
+        self.client.post(reverse("website:ct_page_edit", args=["tour"]), {
+            "hero_heading": "Tour heading v2",
+            "hero_text": "", "seo_title": "", "seo_description": "",
+        })
+        res = self.client.get(reverse("website:ct_page_edit", args=["tour"]))
+        self.assertContains(res, "Unpublished edits")
+        self.assertContains(res, "Tour heading v2")
+        self.assertContains(res, "Save draft")
+        self.assertContains(res, "Save & publish")
+
+    def test_field_limits_enforced(self):
+        self.client.force_login(self.ceo)
+        self.client.post(reverse("website:ct_page_edit", args=["home"]), {
+            "hero_heading": "H" * 500, "hero_text": "T" * 3000,
+            "seo_title": "S" * 200, "seo_description": "D" * 400,
+        })
+        page = SitePage.objects.get(key="home")
+        self.assertEqual(len(page.draft["hero_heading"]), 200)
+        self.assertEqual(len(page.draft["hero_text"]), 2000)
+        self.assertEqual(len(page.draft["seo_title"]), 70)
+        self.assertEqual(len(page.draft["seo_description"]), 200)

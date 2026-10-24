@@ -1,10 +1,70 @@
 {% extends "website/ct/wm_base.html" %}
 
 {% block title %}Contents{% endblock %}
-{% block page_title %}Website Content Sections{% endblock %}
-{% block page_sub %}Announcements and content blocks published on the public homepage{% endblock %}
+{% block page_title %}Content — Pages & Sections{% endblock %}
+{% block page_sub %}Design, edit and publish the live website's pages, plus announcement blocks for the homepage{% endblock %}
 
 {% block wm_content %}
+<!-- ================= WEBSITE PAGES (WORDPRESS-STYLE) ================= -->
+<div class="wm-card" style="margin-bottom:14px;">
+    <div class="wm-card-head">
+        <div>
+            <h4>🌐 Website pages</h4>
+            <p class="p-sub" style="margin:2px 0 0;">Every page of the public site. Open one to edit its headline, intro text and SEO — changes stay hidden until you publish.</p>
+        </div>
+        <div class="wm-bar-actions">
+            <span class="st st-published">{{ pages|length }} pages</span>
+        </div>
+    </div>
+    <div class="ct-table-wrap">
+        <table class="ct-table">
+            <thead>
+                <tr><th>Page</th><th>Path</th><th>Status</th><th>Content</th><th>Updated</th><th></th></tr>
+            </thead>
+            <tbody>
+                {% for p in pages %}
+                <tr>
+                    <td><b>{{ p.name }}</b></td>
+                    <td><code>{{ p.path }}</code></td>
+                    <td>
+                        {% if p.status == "published" %}
+                        <span class="st st-published">Live</span>
+                        {% else %}
+                        <span class="st st-draft">Default</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if p.pending_changes %}
+                        <span class="st st-pending">Edits pending</span>
+                        {% elif p.content %}
+                        <small style="color:var(--ct-muted);">Custom copy</small>
+                        {% else %}
+                        <small style="color:var(--ct-muted);">Built-in copy</small>
+                        {% endif %}
+                    </td>
+                    <td>{{ p.updated_at|date:"d M Y, H:i" }}</td>
+                    <td class="wm-bar-actions">
+                        <a class="ct-btn" href="{% url 'website:ct_page_edit' p.key %}">✎ Edit</a>
+                        <a class="ct-btn" href="{{ p.path }}" target="_blank" rel="noopener">👁 View</a>
+                        {% if p.status == "published" %}
+                        <form method="post" action="{% url 'website:ct_page_unpublish' p.key %}" style="display:inline;">
+                            {% csrf_token %}
+                            <button class="ct-btn" type="submit">Unpublish</button>
+                        </form>
+                        {% elif p.pending_changes or p.content %}
+                        <form method="post" action="{% url 'website:ct_page_publish' p.key %}" style="display:inline;">
+                            {% csrf_token %}
+                            <button class="ct-btn gold" type="submit">🚀 Publish</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
 <!-- ================= CONTENT SUMMARY ================= -->
 <section class="wm-kpis" aria-label="Content library summary" style="margin-bottom:16px;">
     <div class="wm-kpi" style="--ac:#22c55e;">

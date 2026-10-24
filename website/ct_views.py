@@ -22,11 +22,13 @@ from results.decorators import control_tower_required
 
 from .models import (
     ContactSection,
+    ConsultationRequest,
     DemoNote,
     DemoRequest,
     FAQ,
     MediaItem,
     SectionRevision,
+    SitePage,
     Testimonial,
 )
 
@@ -110,6 +112,9 @@ def website_home(request):
         "nav_badges": {
             "demos": new,
             "testimonials": kpis["pending_testimonials"],
+            "consultations": ConsultationRequest.objects.filter(
+                status="new"
+            ).count(),
         },
         "funnel": [
             (
@@ -466,6 +471,11 @@ def reports(request):
     ]
     total = DemoRequest.objects.count()
     converted = DemoRequest.objects.filter(status="converted").count()
+    consult_total = ConsultationRequest.objects.count()
+    consult_by_status = [
+        (code, label, ConsultationRequest.objects.filter(status=code).count())
+        for code, label in ConsultationRequest.STATUS_CHOICES
+    ]
     month_start = timezone.localdate().replace(day=1)
     ctx = {
         "nav_section": "reports",
@@ -474,6 +484,19 @@ def reports(request):
             (code, label, count, int(count / total * 100) if total else 0)
             for code, label, count in by_status_list
         ],
+        # Consultation pipeline reported beside the demo funnel.
+        "consultation_total": consult_total,
+        "consultation_status_bars": [
+            (code, label, count,
+             int(count / consult_total * 100) if consult_total else 0)
+            for code, label, count in consult_by_status
+        ],
+        "consultation_new": ConsultationRequest.objects.filter(
+            status="new"
+        ).count(),
+        "consultation_month": ConsultationRequest.objects.filter(
+            requested_at__date__gte=month_start
+        ).count(),
         "converted_count": converted,
         "total": total,
         "open_count": total - converted,
@@ -585,6 +608,147 @@ def reports_export(request):
     return response
 
 
+# ── Consultation pipeline ─────────────────────────────────────────────────────
+#
+# Kept side-by-side with demos in Website Management, but entirely separate:
+# consultations are advisory conversations, demos are walkthroughs.
+
+# Linear consultation stages shown as a stepper on the detail page.
+CONSULT_STAGES = [
+    ("new", "New enquiry"),
+    ("contacted", "Contacted"),
+    ("scheduled", "Booked"),
+    ("completed", "Held"),
+    ("follow_up", "Follow-up"),
+    ("closed", "Closed"),
+]
+
+
+def _consult_stepper(status):
+    """[(code, label, state)] with state in done / now / todo / closed."""
+    try:
+        idx = [c for c, _ in CONSULT_STAGES].index(status)
+    except ValueError:
+        idx = 0
+    return [
+        (code, label, "done" if i < idx else "now" if i == idx else "todo")
+        for i, (code, label) in enumerate(CONSULT_STAGES)
+    ]
+
+
+@control_tower_required
+def consultation_list(request):
+    """Searchable, filterable consultation pipeline (all statuses)."""
+    qs = ConsultationRequest.objects.all().select_related("assigned_to")
+    status = request.GET.get("status", "")
+    topic = request.GET.get("topic", "")
+    q = request.GET.get("q", "").strip()
+
+    if status:
+        qs = qs.filter(status=status)
+    if topic:
+        qs = qs.filter(topic=topic)
+    if q:
+        qs = qs.filter(
+            Q(name__icontains=q) | Q(email__icontains=q)
+            | Q(organization__icontains=q) | Q(phone__icontains=q)
+        )
+
+    consultations = qs.order_by("-requested_at")
+    total_all = ConsultationRequest.objects.count()
+    today = timezone.localdate()
+    ctx = {
+        "nav_section": "consultations",
+        "consultations": consultations,
+        "status": status,
+        "topic": topic,
+        "q": q,
+        "status_choices": ConsultationRequest.STATUS_CHOICES,
+        "topic_choices": ConsultationRequest.TOPIC_CHOICES,
+        "all_count": total_all,
+        "status_tabs": [
+            (code, label, ConsultationRequest.objects.filter(status=code).count())
+            for code, label in ConsultationRequest.STATUS_CHOICES
+        ],
+        "summary": {
+            "shown": consultations.count(),
+            "unassigned": ConsultationRequest.objects.filter(
+                status="new", assigned_to__isnull=True
+            ).count(),
+            "upcoming": ConsultationRequest.objects.filter(
+                scheduled_date__gte=today,
+                status__in=["scheduled", "contacted"],
+            ).count(),
+            "this_month": ConsultationRequest.objects.filter(
+                requested_at__month=today.month,
+                requested_at__year=today.year,
+            ).count(),
+            "held": ConsultationRequest.objects.filter(
+                status="completed"
+            ).count(),
+        },
+    }
+    return render(request, "website/ct/consultation_list.html", ctx)
+
+
+@control_tower_required
+def consultation_detail(request, pk):
+    consultation = get_object_or_404(
+        ConsultationRequest.objects.select_related("assigned_to"), pk=pk
+    )
+    ctx = {
+        "nav_section": "consultations",
+        "c": consultation,
+        "status_choices": ConsultationRequest.STATUS_CHOICES,
+        "tower_users": _tower_user_queryset(),
+        "stages": _consult_stepper(consultation.status),
+        "stage_reached": max(
+            (i for i, s in enumerate(_consult_stepper(consultation.status))
+             if s[2] in {"done", "now"}),
+            default=-1,
+        ),
+        "stage_total": len(CONSULT_STAGES),
+    }
+    return render(request, "website/ct/consultation_detail.html", ctx)
+
+
+@control_tower_required
+@require_POST
+def consultation_update(request, pk):
+    """Set status, assignee, date and internal notes on a consultation."""
+    consultation = get_object_or_404(ConsultationRequest, pk=pk)
+    new_status = request.POST.get("status", "")
+    if new_status in dict(ConsultationRequest.STATUS_CHOICES):
+        consultation.status = new_status
+
+    scheduled = request.POST.get("scheduled_date", "").strip()
+    if scheduled:
+        try:
+            consultation.scheduled_date = timezone.datetime.strptime(
+                scheduled, "%Y-%m-%d"
+            ).date()
+        except ValueError:
+            messages.error(request, "Consultation date must be YYYY-MM-DD.")
+    else:
+        consultation.scheduled_date = None
+
+    assigned = request.POST.get("assigned_to", "").strip()
+    if assigned:
+        consultation.assigned_to_id = int(assigned)
+    else:
+        consultation.assigned_to = None
+
+    consultation.outcome_notes = request.POST.get(
+        "outcome_notes", consultation.outcome_notes
+    ).strip()[:2000]
+    consultation.notes = request.POST.get(
+        "notes", consultation.notes
+    ).strip()[:5000]
+    consultation.save()
+    messages.success(request, "Consultation updated.")
+    return redirect("website:ct_consultation_detail", pk=consultation.pk)
+
+
 # ── Content sections (draft / publish / archive + revisions) ─────────────
 
 @control_tower_required
@@ -593,12 +757,111 @@ def section_list(request):
     ctx = {
         "nav_section": "sections",
         "sections": sections,
+        # Every real page of the public site, with its publish state.
+        "pages": SitePage.ensure_all(),
         "counts": {
             key: sections.filter(status=key).count()
             for key in ("draft", "published", "archived")
         },
     }
     return render(request, "website/ct/section_list.html", ctx)
+
+
+# ── Pages (WordPress-style editor inside the Content tab) ──────────────
+
+def _page_or_404(key):
+    SitePage.ensure_all()
+    return get_object_or_404(SitePage, key=key)
+
+
+def _forget_published_pages_cache():
+    """Publish/unpublish takes effect immediately for visitors."""
+    try:
+        from django.core.cache import cache
+
+        cache.delete("website:published_pages")
+    except Exception:  # pragma: no cover - cache backend best effort
+        pass
+
+
+def _stage_page(page, request):
+    """Copy the posted fields into the staged draft — never straight live."""
+    staged = {}
+    for field in SitePage.FIELDS:
+        value = (request.POST.get(field) or "").strip()
+        staged[field] = value[:SitePage.MAX_LEN[field]]
+    page.draft = staged
+    page.updated_by = request.user
+    page.save(update_fields=["draft", "updated_by", "updated_at"])
+    return staged
+
+
+def _publish_page(page, request=None):
+    """Push staged edits live and mark the page published."""
+    page.content = page.staged
+    page.draft = {}
+    page.status = "published"
+    page.published_at = timezone.now()
+    if request is not None:
+        page.updated_by = request.user
+    page.save()
+    _forget_published_pages_cache()
+
+
+@control_tower_required
+def page_edit(request, key):
+    """Edit a public page: staged draft + Save / Save & publish buttons."""
+    page = _page_or_404(key)
+    if request.method == "POST":
+        _stage_page(page, request)
+        if request.POST.get("publish"):
+            _publish_page(page, request)
+            messages.success(request, f"{page.name} published — live on the site.")
+        else:
+            messages.success(
+                request,
+                "Draft saved — visitors still see the current version until "
+                "you publish.",
+            )
+        return redirect("website:ct_page_edit", key=key)
+    return render(
+        request,
+        "website/ct/page_edit.html",
+        {
+            "nav_section": "sections",
+            "page": page,
+            "initial": page.staged,
+            "field_limits": SitePage.MAX_LEN,
+            "pending": page.pending_changes,
+            "has_pending": bool(page.pending_changes),
+            "is_live": page.status == "published",
+        },
+    )
+
+
+@control_tower_required
+@require_POST
+def page_publish(request, key):
+    page = _page_or_404(key)
+    _publish_page(page, request)
+    messages.success(request, f"{page.name} published — live on the site.")
+    return redirect("website:ct_section_list")
+
+
+@control_tower_required
+@require_POST
+def page_unpublish(request, key):
+    """Take a page off CMS control — visitors revert to the built-in copy."""
+    page = _page_or_404(key)
+    page.status = "draft"
+    page.updated_by = request.user
+    page.save(update_fields=["status", "updated_by", "updated_at"])
+    _forget_published_pages_cache()
+    messages.success(
+        request,
+        f"{page.name} unpublished — visitors see the default content again.",
+    )
+    return redirect("website:ct_section_list")
 
 
 @control_tower_required

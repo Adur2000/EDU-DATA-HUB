@@ -1,0 +1,107 @@
+{% extends "website/base_public.html" %}
+
+{% block title %}{{ site_pages.book_consultation.seo_title|default:"Book a consultation — EduData Hub" }}{% endblock %}
+{% block meta_description %}{{ site_pages.book_consultation.seo_description|default:"Book a consultation with the EduData Hub team — pricing, curriculum planning, results, finance or moving your school onto one connected platform." }}{% endblock %}
+
+{% block content %}
+<section style="padding:52px 0">
+    <div class="wrap">
+        <p class="kicker">Book a consultation</p>
+        <div class="form-card" style="margin-top:16px">
+            <h1 style="font-size:1.45rem;margin-bottom:8px">{% if site_pages.book_consultation.hero_heading %}{{ site_pages.book_consultation.hero_heading }}{% else %}Talk to our team about your school{% endif %}</h1>
+            {% if site_pages.book_consultation.hero_text %}
+            <p class="fine" style="margin-bottom:22px">{{ site_pages.book_consultation.hero_text }}</p>
+            {% else %}
+            <p class="fine" style="margin-bottom:22px">
+                A consultation is a focused conversation — pricing and a
+                tailored school quote, curriculum planning, results, finance,
+                or moving over from another system. Tell us what you'd like
+                to cover and we'll get back to you to confirm a time.
+            </p>
+            {% endif %}
+
+            {% if form.non_field_errors %}
+                <div class="form-err" role="alert">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            <form method="post" action="/book-consultation/" novalidate>
+                {% csrf_token %}
+                <input type="text" name="content_ref" id="id_content_ref" value="" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none">
+                <div class="g2" style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px">
+                    <div class="fg">
+                        <label for="id_name">Full name *</label>
+                        {{ form.name }}
+                        {% for e in form.name.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                    </div>
+                    <div class="fg">
+                        <label for="id_email">Work email *</label>
+                        {{ form.email }}
+                        {% for e in form.email.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                    </div>
+                    <div class="fg">
+                        <label for="id_phone">Phone number</label>
+                        {{ form.phone }}
+                    </div>
+                    <div class="fg">
+                        <label for="id_organization">School or organization</label>
+                        {{ form.organization }}
+                    </div>
+                    <div class="fg">
+                        <label for="id_role">Your role</label>
+                        {{ form.role }}
+                    </div>
+                    <div class="fg">
+                        <label for="id_student_range">Approximate student population</label>
+                        {{ form.student_range }}
+                    </div>
+                </div>
+
+                <div class="fg">
+                    <label for="id_topic">What would you like to discuss? *</label>
+                    {{ form.topic }}
+                    {% for e in form.topic.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                </div>
+
+                <div class="g2" style="display:grid;grid-template-columns:1fr 1fr;gap:0 14px">
+                    <div class="fg">
+                        <label for="id_consult_format">Preferred session format</label>
+                        {{ form.consult_format }}
+                    </div>
+                    <div class="fg">
+                        <label for="id_preferred_date">Preferred date</label>
+                        {{ form.preferred_date }}
+                        {% for e in form.preferred_date.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                    </div>
+                </div>
+
+                <div class="fg">
+                    <label for="id_message">What should we cover? (optional)</label>
+                    {{ form.message }}
+                    {% for e in form.message.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                </div>
+
+                <div class="fg">
+                    <label style="font-weight:500;display:flex;gap:8px;align-items:flex-start">
+                        <input type="checkbox" name="privacy_ack" value="1">
+                        <span>I have read the <a href="/privacy/">privacy policy</a> and consent to EduData Hub contacting me about this request. *</span>
+                    </label>
+                    {% for e in form.privacy_ack.errors %}<p class="err">{{ e }}</p>{% endfor %}
+                </div>
+
+                <div class="fg" style="margin-bottom:20px">
+                    <label style="font-weight:500;display:flex;gap:8px;align-items:flex-start">
+                        <input type="checkbox" name="marketing_optin" value="1">
+                        <span>Optional: send me occasional product updates and tips.</span>
+                    </label>
+                </div>
+
+                <button class="btn btn-purple" type="submit" style="width:100%">Request a consultation</button>
+                <p class="fine" style="margin-top:12px">
+                    Prefer a walkthrough instead? <a href="/book-demo/">Book a demo</a>.
+                    Already a customer? <a href="{% url 'login' %}">Proceed to Your Account</a>.
+                </p>
+            </form>
+        </div>
+    </div>
+</section>
+{% endblock %}

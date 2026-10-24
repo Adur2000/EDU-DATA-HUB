@@ -1,0 +1,101 @@
+{% extends "website/ct/wm_base.html" %}
+
+{% block title %}Consultations{% endblock %}
+{% block page_title %}Consultation Pipeline{% endblock %}
+{% block page_sub %}Every prospect who booked a consultation — advisory conversations tracked separately from demos{% endblock %}
+
+{% block wm_content %}
+<!-- ================= SUMMARY STRIP ================= -->
+<section class="wm-kpis" aria-label="Consultation summary" style="margin-bottom:16px;">
+    <div class="wm-kpi" style="--ac:#6366f1;">
+        <div class="row1"><span class="k-label">In this view</span><span class="ic-chip">🗓</span></div>
+        <div class="k-value">{{ summary.shown }}<small>of {{ all_count }} total consultations</small></div>
+    </div>
+    <div class="wm-kpi" style="--ac:#f5b942;">
+        <div class="row1"><span class="k-label">Awaiting owner</span><span class="ic-chip">👤</span></div>
+        <div class="k-value">{{ summary.unassigned }}<small>new & unassigned — claim them</small></div>
+    </div>
+    <div class="wm-kpi" style="--ac:#22d3ee;">
+        <div class="row1"><span class="k-label">Upcoming sessions</span><span class="ic-chip">🗓</span></div>
+        <div class="k-value">{{ summary.upcoming }}<small>scheduled or contacted, dated ahead</small></div>
+    </div>
+    <div class="wm-kpi" style="--ac:#22c55e;">
+        <div class="row1"><span class="k-label">Held · this month</span><span class="ic-chip">✅</span></div>
+        <div class="k-value">{{ summary.held }}<small>{{ summary.this_month }} received this month</small></div>
+    </div>
+</section>
+
+<!-- ================= STATUS FILTER PILLS ================= -->
+<nav class="wm-pills" aria-label="Filter by status">
+    <a href="?" class="wm-pill{% if not status %} active{% endif %}">All <span class="n">{{ all_count }}</span></a>
+    {% for code, label, count in status_tabs %}
+    <a href="?status={{ code }}{% if topic %}&topic={{ topic }}{% endif %}{% if q %}&q={{ q }}{% endif %}" class="wm-pill{% if status == code %} active{% endif %}">{{ label }} <span class="n">{{ count }}</span></a>
+    {% endfor %}
+</nav>
+
+<!-- ================= SEARCH TOOLBAR ================= -->
+<form method="get" class="wm-toolbar">
+    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    <input class="wm-input" type="search" name="q" value="{{ q }}" placeholder="Search name, email, school or phone…" style="min-width:260px;">
+    <select class="wm-select" name="topic">
+        <option value="">All topics</option>
+        {% for code, label in topic_choices %}
+        <option value="{{ code }}" {% if topic == code %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+    <button class="ct-btn" type="submit">🔎 Search</button>
+    {% if q or topic or status %}
+    <a class="ct-btn" href="{% url 'website:ct_consultations' %}">✕ Clear</a>
+    {% endif %}
+</form>
+
+<!-- ================= PIPELINE TABLE ================= -->
+<div class="wm-card">
+    <div class="wm-card-head">
+        <div>
+            <h4>Consultations <small style="color:var(--ct-muted);font-weight:600;">— {{ consultations|length }} shown</small></h4>
+            <p class="p-sub" style="margin:2px 0 0;">Newest first. Click a request to open the full record, set the status and log notes.</p>
+        </div>
+    </div>
+    <div class="ct-table-wrap">
+        <table class="ct-table">
+            <thead>
+                <tr>
+                    <th>Prospect</th>
+                    <th>School / role</th>
+                    <th>Topic</th>
+                    <th>Preferred</th>
+                    <th>Session date</th>
+                    <th>Assigned</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for req in consultations %}
+                <tr>
+                    <td>
+                        <div class="wm-who">
+                            <span class="wm-avatar">{{ req.name|first|upper }}</span>
+                            <span class="meta">
+                                <b>{{ req.name }}</b>
+                                <small>{{ req.email }}{% if req.phone %} · {{ req.phone }}{% endif %}</small>
+                            </span>
+                        </div>
+                    </td>
+                    <td>{{ req.organization|default:"—" }}{% if req.role %}<br><small style="color:var(--ct-muted);">{{ req.role }}</small>{% endif %}</td>
+                    <td><span class="st st-new">{{ req.get_topic_display }}</span></td>
+                    <td>{{ req.preferred_date|date:"d M"|default:"—" }}</td>
+                    <td>{{ req.scheduled_date|date:"d M"|default:"—" }}</td>
+                    <td>{% if req.assigned_to %}{{ req.assigned_to.get_full_name|default:req.assigned_to.username }}{% else %}<span class="st st-pending">Unassigned</span>{% endif %}</td>
+                    <td><span class="st st-{{ req.status }}">{{ req.get_status_display }}</span></td>
+                    <td><a class="ct-btn" href="{% url 'website:ct_consultation_detail' req.pk %}">Open</a></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="8" class="wm-empty">No consultation requests match this view — <a href="{% url 'website:book_consultation' %}" target="_blank" rel="noopener">the public booking page</a> feeds this pipeline.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "website/ct/wm_base.html" %}
+
+{% block title %}Edit — {{ page.name }}{% endblock %}
+{% block page_title %}Edit page — {{ page.name }}{% endblock %}
+{% block page_sub %}{{ page.path }} · changes go live only when you publish{% endblock %}
+
+{% block wm_content %}
+<p style="margin:0 0 12px;">
+    <a class="ct-btn" href="{% url 'website:ct_section_list' %}">← Content</a>
+    <a class="ct-btn" href="{{ page.path }}" target="_blank" rel="noopener">👁 View live page</a>
+</p>
+
+<div class="wm-headcard">
+    <span class="wm-avatar lg">🌐</span>
+    <div style="min-width:0;">
+        <b style="font-size:17px;">{{ page.name }}</b>
+        <div style="font-size:13px;color:var(--ct-muted);">{{ page.path }}</div>
+    </div>
+    <div class="chips">
+        {% if is_live %}<span class="st st-published">Live</span>{% else %}<span class="st st-draft">Default copy</span>{% endif %}
+        {% if has_pending %}<span class="st st-pending">Unpublished edits</span>{% endif %}
+    </div>
+</div>
+
+<div class="wm-grid-2">
+    <!-- ============ EDITOR ============ -->
+    <div class="wm-card">
+        <div class="wm-card-head">
+            <div>
+                <h4>Page content</h4>
+                <p class="p-sub" style="margin:2px 0 0;">Plain text — the site's design handles the presentation, and everything is escaped on render.</p>
+            </div>
+        </div>
+        <form method="post">
+            {% csrf_token %}
+            <div class="fg" style="margin-bottom:12px;">
+                <label style="display:block;font-size:12px;font-weight:700;color:var(--ct-muted);margin-bottom:5px;">Page headline (hero heading)</label>
+                <input class="wm-input" type="text" name="hero_heading" maxlength="{{ field_limits.hero_heading }}"
+                       value="{{ initial.hero_heading|default:'' }}" placeholder="The big line at the top of the page" style="width:100%;">
+            </div>
+            <div class="fg" style="margin-bottom:12px;">
+                <label style="display:block;font-size:12px;font-weight:700;color:var(--ct-muted);margin-bottom:5px;">Intro paragraph under the headline</label>
+                <textarea class="wm-input" name="hero_text" rows="4" maxlength="{{ field_limits.hero_text }}"
+                          placeholder="The supporting copy visitors read first">{{ initial.hero_text|default:'' }}</textarea>
+            </div>
+            <div class="wm-grid-2 even" style="gap:12px;">
+                <div class="fg" style="margin-bottom:12px;">
+                    <label style="display:block;font-size:12px;font-weight:700;color:var(--ct-muted);margin-bottom:5px;">SEO title (browser tab / search result)</label>
+                    <input class="wm-input" type="text" name="seo_title" maxlength="{{ field_limits.seo_title }}"
+                           value="{{ initial.seo_title|default:'' }}" style="width:100%;">
+                </div>
+                <div class="fg" style="margin-bottom:12px;">
+                    <label style="display:block;font-size:12px;font-weight:700;color:var(--ct-muted);margin-bottom:5px;">SEO description</label>
+                    <input class="wm-input" type="text" name="seo_description" maxlength="{{ field_limits.seo_description }}"
+                           value="{{ initial.seo_description|default:'' }}" style="width:100%;">
+                </div>
+            </div>
+            <div class="wm-actions">
+                <button class="ct-btn gold" type="submit" name="publish" value="1">🚀 Save & publish</button>
+                <button class="ct-btn" type="submit">💾 Save draft</button>
+            </div>
+            <p style="font-size:12px;color:var(--ct-muted);margin:10px 0 0;">
+                <b>Save draft</b> keeps your edits hidden until you publish.
+                <b>Save & publish</b> pushes them live immediately.
+            </p>
+        </form>
+    </div>
+
+    <!-- ============ STATUS SIDEBAR ============ -->
+    <div class="wm-card">
+        <div class="wm-card-head"><h4>Status</h4></div>
+        <dl class="wm-kv">
+            <dt>Visibility</dt>
+            <dd>{% if is_live %}<span class="st st-published">Published — serving your copy</span>{% else %}<span class="st st-draft">Default — built-in copy</span>{% endif %}</dd>
+            <dt>Staged edits</dt>
+            <dd>{% if has_pending %}<span class="st st-pending">{{ pending|length }} change{{ pending|length|pluralize }} waiting</span>{% else %}None — editor matches the live page{% endif %}</dd>
+            <dt>Last updated</dt>
+            <dd>{{ page.updated_at|date:"d M Y, H:i" }}{% if page.updated_by %} by {{ page.updated_by.get_full_name|default:page.updated_by.username }}{% endif %}</dd>
+            {% if page.published_at %}
+            <dt>Published</dt>
+            <dd>{{ page.published_at|date:"d M Y, H:i" }}</dd>
+            {% endif %}
+        </dl>
+
+        {% if is_live %}
+        <form method="post" action="{% url 'website:ct_page_unpublish' page.key %}" style="margin-top:14px;">
+            {% csrf_token %}
+            <button class="ct-btn" type="submit">Take page off CMS control</button>
+        </form>
+        <p style="font-size:12px;color:var(--ct-muted);margin:8px 0 0;">
+            Unpublishing keeps your copy here but visitors revert to the built-in content.
+        </p>
+        {% else %}
+        <p style="font-size:12px;color:var(--ct-muted);margin-top:14px;">
+            This page is showing its built-in copy. Publish to serve your own.
+        </p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

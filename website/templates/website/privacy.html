@@ -1,13 +1,13 @@
 {% extends "website/base_public.html" %}
 
-{% block title %}Privacy policy — EduData Hub{% endblock %}
-{% block meta_description %}How EduData Hub collects, uses and protects school and visitor data.{% endblock %}
+{% block title %}{{ site_pages.privacy.seo_title|default:"Privacy policy — EduData Hub" }}{% endblock %}
+{% block meta_description %}{{ site_pages.privacy.seo_description|default:"How EduData Hub collects, uses and protects school and visitor data." }}{% endblock %}
 
 {% block content %}
 <section style="padding:52px 0">
     <div class="wrap" style="max-width:760px;margin:0 auto">
         <p class="kicker">Privacy policy</p>
-        <h1 style="font-size:1.7rem;margin:10px 0 24px">How we handle your data</h1>
+        <h1 style="font-size:1.7rem;margin:10px 0 24px">{% if site_pages.privacy.hero_heading %}{{ site_pages.privacy.hero_heading }}{% else %}How we handle your data{% endif %}</h1>
 
         <div class="card" style="margin-bottom:14px"><h3>What visitors submit</h3>
             <p>When you book a demo or submit a testimonial we collect only

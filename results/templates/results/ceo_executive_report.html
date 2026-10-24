@@ -263,6 +263,45 @@
         {% else %}<p class="ex-note">No leads yet.</p>{% endif %}
       </div>
     </div>
+    <div class="ex-cols" style="margin-top:14px;">
+      <div>
+        <p class="ex-note"><b style="color:#8ea0bd;">CONSULTATION PIPELINE</b></p>
+        {% if website_consultation_rows %}
+        <table class="ex-data" style="min-width:0;">
+          <thead><tr><th>Stage</th><th>Requests</th></tr></thead>
+          <tbody>
+          {% for label, count in website_consultation_rows %}
+            <tr><td>{{ label }}</td><td>{{ count }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% endif %}
+        {% if website_consultation_topic_rows %}
+        <p class="ex-note" style="margin-top:10px;"><b style="color:#8ea0bd;">CONSULTATION TOPICS</b></p>
+        <table class="ex-data" style="min-width:0;">
+          <thead><tr><th>Topic</th><th>Requests</th></tr></thead>
+          <tbody>
+          {% for label, count in website_consultation_topic_rows %}
+            <tr><td>{{ label }}</td><td>{{ count }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% endif %}
+      </div>
+      <div>
+        <p class="ex-note"><b style="color:#8ea0bd;">RECENT CONSULTATIONS</b></p>
+        {% if website_recent_consultation_rows %}
+        <table class="ex-data" style="min-width:0;">
+          <thead><tr><th>Requested</th><th>Name</th><th>Organisation</th><th>Topic</th><th>Stage</th></tr></thead>
+          <tbody>
+          {% for when, name, org, topic_label, stage in website_recent_consultation_rows %}
+            <tr><td>{{ when }}</td><td>{{ name }}</td><td>{{ org }}</td><td>{{ topic_label }}</td><td>{{ stage }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}<p class="ex-note">No consultation requests yet.</p>{% endif %}
+      </div>
+    </div>
   </div>
   {% endif %}
 

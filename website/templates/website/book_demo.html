@@ -1,20 +1,24 @@
 {% extends "website/base_public.html" %}
 
-{% block title %}Book a demo — EduData Hub{% endblock %}
-{% block meta_description %}Request a guided demo of EduData Hub — curriculum intelligence, results, fees, attendance and analytics for your school.{% endblock %}
+{% block title %}{{ site_pages.book_demo.seo_title|default:"Book a demo — EduData Hub" }}{% endblock %}
+{% block meta_description %}{{ site_pages.book_demo.seo_description|default:"Request a guided demo of EduData Hub — curriculum intelligence, results, fees, attendance and analytics for your school." }}{% endblock %}
 
 {% block content %}
 <section style="padding:52px 0">
     <div class="wrap">
         <p class="kicker">Book a demo</p>
         <div class="form-card" style="margin-top:16px">
-            <h1 style="font-size:1.45rem;margin-bottom:8px">Request a product walkthrough</h1>
+            <h1 style="font-size:1.45rem;margin-bottom:8px">{% if site_pages.book_demo.hero_heading %}{{ site_pages.book_demo.hero_heading }}{% else %}Request a product walkthrough{% endif %}</h1>
+            {% if site_pages.book_demo.hero_text %}
+            <p class="fine" style="margin-bottom:22px">{{ site_pages.book_demo.hero_text }}</p>
+            {% else %}
             <p class="fine" style="margin-bottom:22px">
                 Tell us about your school and when you'd like to see EduData
                 Hub. Our team confirms a time with you — the form below books
                 the request; a Calendar-type confirmation is mailed only
                 once we've spoken.
             </p>
+            {% endif %}
 
             {% if form.non_field_errors %}
                 <div class="form-err" role="alert">{{ form.non_field_errors }}</div>

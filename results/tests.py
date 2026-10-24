@@ -2678,6 +2678,45 @@ class ExecutiveWebsiteServicesTests(TestCase):
         self.assertIn("1 / 2", content["Content sections published / total"])
         self.assertIn("Lead One", [r[1] for r in resp.context["website_lead_rows"]])
 
+    def test_consultation_pipeline_reported_for_executives(self):
+        from django.core.cache import cache
+
+        from website.models import ConsultationRequest
+
+        cache.clear()
+        ConsultationRequest.objects.create(
+            name="Consult One", email="c1@x.test", organization="Hill School",
+            topic="pricing", status="new")
+        ConsultationRequest.objects.create(
+            name="Consult Two", email="c2@x.test", organization="Valley Academy",
+            topic="curriculum", status="scheduled")
+
+        resp = self.client.get(reverse("ceo_pdf_report"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("CONSULTATION PIPELINE", body)
+        self.assertIn("RECENT CONSULTATIONS", body)
+
+        pipeline = dict(resp.context["website_consultation_rows"])
+        self.assertEqual(pipeline["New"], 1)
+        self.assertEqual(pipeline["Scheduled"], 1)
+        topics = dict(resp.context["website_consultation_topic_rows"])
+        self.assertEqual(topics["Pricing & school quote"], 1)
+        self.assertEqual(topics["Curriculum planning"], 1)
+        recent = resp.context["website_recent_consultation_rows"]
+        self.assertIn("Consult One", [r[1] for r in recent])
+        self.assertIn("Consult Two", [r[1] for r in recent])
+
+        # Summary rows + the 6-month trend carry consultations too.
+        website = dict(resp.context["website"])
+        self.assertEqual(website["Consultation requests this month"], "2")
+        trend_names = [r[0] for r in resp.context["trend_rows"]]
+        self.assertIn("Consultation requests", trend_names)
+
+        # The confidential PDF includes the consultation tables.
+        pdf = self.client.get(reverse("ceo_executive_pdf"))
+        self.assertTrue(pdf.content.startswith(b"%PDF"))
+
     def test_services_table_covers_school_modules(self):
         resp = self.client.get(reverse("ceo_pdf_report"))
         rows = {r[0]: r for r in resp.context["service_rows"]}

@@ -127,4 +127,46 @@
         </div>
     </div>
 </div>
+
+<!-- ================= CONSULTATIONS ================= -->
+<div class="wm-grid-2 even" style="margin-top:14px;">
+    <div class="wm-card">
+        <div class="wm-card-head">
+            <div>
+                <h4>Consultation funnel by stage</h4>
+                <p class="p-sub" style="margin:2px 0 0;">Book-a-Consultation requests — tracked separately from demos.</p>
+            </div>
+            <div class="wm-bar-actions"><span class="st st-new">{{ consultation_total }} total</span></div>
+        </div>
+        <div class="wm-funnel">
+            {% for code, label, count, pct in consultation_status_bars %}
+            <div class="row">
+                <span>{{ label }}</span>
+                <span class="bar"><i style="width:{{ pct }}%;background:linear-gradient(90deg,#22d3ee,#38bdf8);"></i></span>
+                <span class="num">{{ count }}</span>
+            </div>
+            {% empty %}
+            <p class="wm-empty">No consultation requests yet.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="wm-card">
+        <div class="wm-card-head">
+            <div>
+                <h4>Consultations at a glance</h4>
+                <p class="p-sub" style="margin:2px 0 0;">Advisory conversations: quotes, curriculum, migration and set-up.</p>
+            </div>
+        </div>
+        <div class="wm-strip">
+            <span><b>{{ consultation_total }}</b> total requests</span><span class="sep"></span>
+            <span><b>{{ consultation_new }}</b> awaiting first contact</span><span class="sep"></span>
+            <span><b>{{ consultation_month }}</b> this month</span>
+        </div>
+        <div class="wm-actions" style="margin-top:14px;">
+            <a class="ct-btn gold" href="{% url 'website:ct_consultations' %}">🗓 Open consultation queue</a>
+            <a class="ct-btn" href="{% url 'website:book_consultation' %}" target="_blank" rel="noopener">View public booking page</a>
+        </div>
+    </div>
+</div>
 {% endblock %}

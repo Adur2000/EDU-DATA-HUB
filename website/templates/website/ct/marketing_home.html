@@ -43,6 +43,8 @@
 
 <!-- ================= SECONDARY METRIC STRIP ================= -->
 <div class="wm-strip" style="margin-top:12px;" aria-label="Secondary metrics">
+    <span>🗓 <b>{{ nav_badges.consultations|default:0 }}</b> new consultations</span>
+    <span class="sep" aria-hidden="true"></span>
     <span>⭐ <b>{{ kpis.approved_testimonials }}</b> testimonials live</span>
     <span class="sep" aria-hidden="true"></span>
     <span>⏳ <b>{{ kpis.pending_testimonials }}</b> awaiting moderation</span>

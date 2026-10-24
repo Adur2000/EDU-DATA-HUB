@@ -1,19 +1,23 @@
 {% extends "website/base_public.html" %}
 
-{% block title %}Share a testimonial — EduData Hub{% endblock %}
-{% block meta_description %}Share your experience with EduData Hub. Every testimonial is reviewed by our team before publication.{% endblock %}
+{% block title %}{{ site_pages.testimonial.seo_title|default:"Share a testimonial — EduData Hub" }}{% endblock %}
+{% block meta_description %}{{ site_pages.testimonial.seo_description|default:"Share your experience with EduData Hub. Every testimonial is reviewed by our team before publication." }}{% endblock %}
 
 {% block content %}
 <section style="padding:52px 0">
     <div class="wrap">
         <p class="kicker">Testimonials</p>
         <div class="form-card" style="margin-top:16px">
-            <h1 style="font-size:1.4rem;margin-bottom:8px">Share your experience</h1>
+            <h1 style="font-size:1.4rem;margin-bottom:8px">{% if site_pages.testimonial.hero_heading %}{{ site_pages.testimonial.hero_heading }}{% else %}Share your experience{% endif %}</h1>
+            {% if site_pages.testimonial.hero_text %}
+            <p class="fine" style="margin-bottom:22px">{{ site_pages.testimonial.hero_text }}</p>
+            {% else %}
             <p class="fine" style="margin-bottom:22px">
                 Tell other schools how EduData Hub works for you. Every
                 submission is reviewed by our team before anything is
                 published — nothing goes live unmoderated.
             </p>
+            {% endif %}
 
             {% if form.non_field_errors %}
                 <div class="form-err" role="alert">{{ form.non_field_errors }}</div>

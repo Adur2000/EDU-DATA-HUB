@@ -2,6 +2,8 @@ User-agent: *
 Allow: /
 Allow: /tour/
 Allow: /book-demo/
+Allow: /book-consultation/
+Allow: /pricing/
 Allow: /privacy/
 Allow: /terms/
 Disallow: /login/

@@ -1,0 +1,126 @@
+{% extends "website/base_public.html" %}
+
+{% block title %}{{ site_pages.pricing.seo_title|default:"Pricing — request a school quote — EduData Hub" }}{% endblock %}
+{% block meta_description %}{{ site_pages.pricing.seo_description|default:"EduData Hub pricing is tailored to your school. Request a school quote and our team will put together a plan around your learners, modules and support needs." }}{% endblock %}
+
+{% block content %}
+<!-- ============================ HERO ============================ -->
+<section class="hero" style="padding-bottom:clamp(48px,6vw,72px)">
+    <div class="wrap" style="grid-template-columns:1fr;text-align:center">
+        <div style="max-width:720px;margin:0 auto">
+            <span class="eyebrow">Pricing</span>
+            <h1 style="font-size:clamp(2rem,4vw,3rem)">{% if site_pages.pricing.hero_heading %}{{ site_pages.pricing.hero_heading }}{% else %}A plan shaped around <em>your school</em>.{% endif %}</h1>
+            {% if site_pages.pricing.hero_text %}
+            <p class="lead" style="margin-inline:auto">{{ site_pages.pricing.hero_text }}</p>
+            {% else %}
+            <p class="lead" style="margin-inline:auto">
+                No two schools run the same way — so we don't publish
+                one-size-fits-all prices. Tell us about your school and
+                we'll put together a tailored quote: the modules you need,
+                the number of learners and staff, and the level of support
+                that fits.
+            </p>
+            {% endif %}
+            <div class="cta-row" style="justify-content:center;margin-top:28px">
+                <a class="btn btn-gold btn-lg" href="/book-consultation/?topic=pricing">Request a School Quote</a>
+                <a class="btn btn-line-light btn-lg" href="/book-demo/">Book a Demo</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============================ WHAT SHAPES THE QUOTE ============================ -->
+<section id="how">
+    <div class="wrap">
+        <div class="sec-head reveal">
+            <p class="kicker">How pricing works</p>
+            <h2>What goes into your quote</h2>
+            <p>Every school gets a conversation first — the quote follows what we learn about how your school works.</p>
+        </div>
+        <div class="grid g3">
+            <div class="card reveal">
+                <div class="icon-chip">👨‍👩‍👧‍👦</div>
+                <h3>Your school's size</h3>
+                <p>The number of learners and staff on the platform shapes capacity — from a single primary school to a multi-campus group.</p>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">🧩</div>
+                <h3>The modules you need</h3>
+                <p>From curriculum intelligence and results to fees, transport and alumni — you pay for the services your school actually uses.</p>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">🔁</div>
+                <h3>Billing cycle</h3>
+                <p>Choose the rhythm that suits your school's budgeting — monthly, per term or yearly, with a free trial before you commit.</p>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">🛠️</div>
+                <h3>Support level</h3>
+                <p>Standard support is included with every plan; schools that want a faster lane can arrange priority support.</p>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">📄</div>
+                <h3>Exports & documents</h3>
+                <p>Report cards, transcripts and data exports are part of the conversation — we confirm what your team needs day to day.</p>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">🚀</div>
+                <h3>Set-up & onboarding</h3>
+                <p>We help you load your calendar, classes and curriculum so your team starts from a working system, not a blank screen.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============================ WHAT YOU GET ============================ -->
+<section class="alt">
+    <div class="wrap" style="max-width:900px">
+        <div class="sec-head reveal">
+            <p class="kicker">Included with every school</p>
+            <h2>Whatever the quote says, these come standard</h2>
+        </div>
+        <div class="steps">
+            <div class="step reveal">
+                <div>
+                    <h3>A free trial before you pay</h3>
+                    <p>Try the platform with your own team first. Nothing is charged until you decide to continue.</p>
+                </div>
+            </div>
+            <div class="step reveal">
+                <div>
+                    <h3>Role-based access for every user</h3>
+                    <p>Teachers, bursars, school admins and portals each see only their own part of the system — included, not extra.</p>
+                </div>
+            </div>
+            <div class="step reveal">
+                <div>
+                    <h3>Every update, at no extra cost</h3>
+                    <p>The platform runs on the web and on the mobile app and is maintained by us — new improvements reach your school automatically.</p>
+                </div>
+            </div>
+            <div class="step reveal">
+                <div>
+                    <h3>Your data stays yours</h3>
+                    <p>Export your records when you need them, and read exactly how we handle your school's data in our <a href="/privacy/">privacy policy</a>.</p>
+                </div>
+            </div>
+        </div>
+        <p style="margin-top:26px">
+            <a class="btn btn-purple" href="/book-consultation/?topic=pricing">Request a School Quote</a>
+            <a class="btn btn-ghost" href="/book-demo/">Book a Demo</a>
+        </p>
+    </div>
+</section>
+
+<!-- ============================ CLOSING CTA ============================ -->
+<section class="cta-band">
+    <div class="wrap">
+        <h2>Let's talk numbers for your school</h2>
+        <p>Send us the basics and we'll come back with a tailored quote — no obligation, no generic price list.</p>
+        <div class="cta-row">
+            <a class="btn btn-gold btn-lg" href="/book-consultation/?topic=pricing">Request a School Quote</a>
+            <a class="btn btn-line-light btn-lg" href="/book-consultation/">Book a Consultation</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

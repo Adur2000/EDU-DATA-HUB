@@ -1,16 +1,20 @@
 {% extends "website/base_public.html" %}
 
-{% block title %}Product tour — EduData Hub{% endblock %}
-{% block meta_description %}A guided walkthrough of EduData Hub: enrolment, curriculum building, attendance, results, fees and analytics.{% endblock %}
+{% block title %}{{ site_pages.tour.seo_title|default:"Product tour — EduData Hub" }}{% endblock %}
+{% block meta_description %}{{ site_pages.tour.seo_description|default:"A guided walkthrough of EduData Hub: enrolment, curriculum building, attendance, results, fees and analytics." }}{% endblock %}
 
 {% block content %}
 <section style="padding:52px 0 30px">
     <div class="wrap">
         <p class="kicker">Product tour</p>
         <div class="sec-head">
-            <h2>How a school runs on EduData Hub</h2>
+            <h2>{% if site_pages.tour.hero_heading %}{{ site_pages.tour.hero_heading }}{% else %}How a school runs on EduData Hub{% endif %}</h2>
+            {% if site_pages.tour.hero_text %}
+            <p>{{ site_pages.tour.hero_text }}</p>
+            {% else %}
             <p>These are curated screenshots of the live product — never live
             school data. Book a demo to see it end-to-end with your own data.</p>
+            {% endif %}
         </div>
     </div>
 </section>

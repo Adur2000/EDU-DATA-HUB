@@ -1,4 +1,5 @@
-"""Public marketing website views (home, tour, demo booking, legal, SEO).
+"""Public marketing website views (home, tour, demo booking, consultations,
+legal, SEO).
 
 Everything here is public — no authentication required. Shop-management
 behaviour is untouched: authentication and role redirects live in ``results``.
@@ -17,14 +18,25 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from results.models import HelpReachoutSettings
 
-from .forms import DemoRequestForm, TestimonialForm
-from .models import ContactSection, DemoRequest, FAQ, MediaItem, Testimonial
+from .forms import ConsultationForm, DemoRequestForm, TestimonialForm
+from .models import (
+    ContactSection,
+    ConsultationRequest,
+    DemoRequest,
+    FAQ,
+    MediaItem,
+    SitePage,
+    Testimonial,
+)
 
 logger = logging.getLogger(__name__)
 
 # Anti-abuse: same IP may submit at most one demo request per window.
 BOOKING_COOLDOWN = timedelta(minutes=10)
 TESTIMONIAL_COOLDOWN = timedelta(minutes=30)
+# Consultations have their own window so a demo + a consultation from the
+# same office in one sitting are both accepted, but repeats are not.
+CONSULTATION_COOLDOWN = timedelta(minutes=10)
 
 # How long the public pages reuse their CMS lookups (testimonials, FAQs,
 # sections, media, contact details). Keeps every marketing page to zero
@@ -76,12 +88,29 @@ def _contact_context():
     return _cached("website:contact_context", _load)
 
 
+def _published_pages():
+    """{page_key: live content} for pages published from the Content tab.
+
+    Unpublished / never-edited pages are absent, so templates fall back to
+    their built-in defaults. Invalidated on publish/unpublish; cached briefly
+    otherwise (same TTL as the rest of the marketing CMS).
+    """
+    def _load():
+        return {
+            p.key: p.content
+            for p in SitePage.objects.filter(status="published")
+            if p.content
+        }
+    return _cached("website:published_pages", _load)
+
+
 def _base_context(request, **extra):
     ctx = _contact_context()
     ctx.update(
         {
             "year": timezone.now().year,
             "media": _public_media(),
+            "site_pages": _published_pages(),
         }
     )
     ctx.update(extra)
@@ -143,6 +172,10 @@ def tour(request):
         ("Balance the fees",
          "Issue invoices, record payments and reconcile accounts from "
          "one finance hub."),
+        ("Run school elections",
+         "Set up elections from teachers to students and follow live "
+         "results as they come in, with clear visuals for everyone "
+         "taking part."),
         ("Watch the Control Tower",
          "School admins and platform staff monitor health, usage and "
          "compliance across everything."),
@@ -224,6 +257,77 @@ def demo_thanks(request):
 
 
 @require_http_methods(["GET", "POST"])
+def book_consultation(request):
+    """Public consultation form — its own pipeline, never merged into demos."""
+    initial = {}
+    if request.GET.get("topic") in dict(ConsultationRequest.TOPIC_CHOICES):
+        # e.g. the pricing page's "Request a School Quote" preselects the
+        # pricing topic — same workflow, nothing else changes.
+        initial["topic"] = request.GET["topic"]
+
+    if request.method == "POST":
+        form = ConsultationForm(request.POST)
+        ip = _client_ip(request)
+        recent = ConsultationRequest.objects.filter(
+            requested_at__gte=timezone.now() - CONSULTATION_COOLDOWN
+        )
+        if ip and recent.filter(ip_address=ip).exists():
+            form.add_error(
+                None,
+                "You've recently requested a consultation — our team has it "
+                "and will be in touch. Please don't resubmit.",
+            )
+        elif form.is_valid():
+            consultation = form.save(commit=False)
+            consultation.ip_address = ip
+            consultation.source = "website"
+            consultation.status = "new"
+            consultation.save()
+
+            # Staff notification (best-effort, honours email config).
+            subject = (
+                f"New consultation request — "
+                f"{consultation.organization or consultation.name}"
+            )
+            body = (
+                f"{consultation.name} ({consultation.role or 'role not given'}, "
+                f"{consultation.organization or 'organization not given'}) "
+                f"requested a consultation.\n"
+                f"Topic: {consultation.get_topic_display()}\n"
+                f"Format: {consultation.get_consult_format_display()}\n"
+                f"Preferred date: "
+                f"{consultation.preferred_date or 'contact to arrange'}\n"
+                f"Message: {consultation.message or '-'}\n"
+                f"Manage: Consultations in Control Tower → Website Management"
+            )
+            if dj_settings_email_configured():
+                try:
+                    mail_admins(subject, body)
+                except Exception:  # pragma: no cover - notification only
+                    logger.exception("Consultation-lead admin email failed")
+
+            return redirect("website:consultation_thanks")
+    else:
+        form = ConsultationForm(initial=initial)
+
+    return render(
+        request,
+        "website/book_consultation.html",
+        _base_context(request, form=form),
+    )
+
+
+@require_GET
+def consultation_thanks(request):
+    """Confirmation page after a valid consultation submission."""
+    return render(
+        request,
+        "website/consultation_thanks.html",
+        _base_context(request),
+    )
+
+
+@require_http_methods(["GET", "POST"])
 def submit_testimonial(request):
     """Public testimonial submission — always held for moderation."""
     if request.method == "POST":
@@ -273,9 +377,17 @@ def terms(request):
 
 
 @require_GET
+def pricing(request):
+    """Request-a-Quote journey — no published prices. The CEO's plan
+    catalog stays private; every school gets a tailored quote."""
+    return render(request, "website/pricing.html", _base_context(request))
+
+
+@require_GET
 def sitemap_xml(request):
     """Sitemap generated from the request host — public pages only."""
-    pages = ["/", "/tour/", "/book-demo/", "/privacy/", "/terms/"]
+    pages = ["/", "/tour/", "/book-demo/", "/book-consultation/",
+             "/pricing/", "/privacy/", "/terms/"]
     now = timezone.now().strftime("%Y-%m-%d")
     body = "\n".join(
         "    <url><loc>%s</loc><lastmod>%s</lastmod>"

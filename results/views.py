@@ -7219,7 +7219,8 @@ def _executive_summary():
     )
     from modules.communication.whatsapp import WhatsAppInboundMessage
     from website.models import (
-        ContactSection, DemoNote, DemoRequest, FAQ, MediaItem, Testimonial,
+        ContactSection, ConsultationRequest, DemoNote, DemoRequest, FAQ,
+        MediaItem, Testimonial,
     )
 
     today = timezone.now().date()
@@ -7325,6 +7326,14 @@ def _executive_summary():
                 status__in=("follow_up", "completed")).count())),
             ("Unassigned leads (nobody working them)",
              str(demos.filter(assigned_to__isnull=True).count())),
+            ("Consultation requests this month", str(
+                ConsultationRequest.objects.filter(
+                    requested_at__date__gte=month_start).count())),
+            ("Consultations awaiting first contact",
+             str(ConsultationRequest.objects.filter(status="new").count())),
+            ("Consultations booked / held",
+             f"{ConsultationRequest.objects.filter(status='scheduled').count()} "
+             f"/ {ConsultationRequest.objects.filter(status='completed').count()}"),
             ("Published content sections",
              f"{ContactSection.objects.filter(status='published').count()} "
              f"of {ContactSection.objects.count()}"),
@@ -7367,7 +7376,7 @@ def _executive_deep_dive():
 
     from modules.billing.models import LedgerEntry
     from .audit import MODULE_LABELS
-    from website.models import DemoRequest
+    from website.models import ConsultationRequest, DemoRequest
 
     today = timezone.now().date()
     d30 = today - timedelta(days=30)
@@ -7617,6 +7626,23 @@ def _executive_deep_dive():
         for d in DemoRequest.objects.order_by("-requested_at")[:8]
     ]
 
+    # Consultation pipeline — its own workflow, reported beside demos so
+    # the CEO sees advisory conversations as well as walkthrough requests.
+    consultation_pipeline_rows = [
+        (label, ConsultationRequest.objects.filter(status=code).count())
+        for code, label in ConsultationRequest.STATUS_CHOICES
+    ]
+    consultation_topic_rows = sorted(
+        ((label, ConsultationRequest.objects.filter(topic=c).count())
+         for c, label in ConsultationRequest.TOPIC_CHOICES),
+        key=lambda r: -r[1],
+    )
+    recent_consultation_rows = [
+        (c.requested_at.strftime("%d %b %Y"), c.name, c.organization or "—",
+         c.get_topic_display(), c.get_status_display())
+        for c in ConsultationRequest.objects.order_by("-requested_at")[:8]
+    ]
+
     # -------------------------------------------------------- trends
     def series(d):
         return [d[m] for m in month_starts]
@@ -7635,6 +7661,8 @@ def _executive_deep_dive():
         ("Actions logged (all modules)",
          monthly_count(AuditLog.objects.all(), "timestamp"), False),
         ("Demo requests", monthly_count(DemoRequest.objects.all(), "requested_at"), False),
+        ("Consultation requests", monthly_count(
+            ConsultationRequest.objects.all(), "requested_at"), False),
     ]
     trend_labels = [m.strftime("%b %Y") for m in month_starts]
     trend_rows = []
@@ -7671,6 +7699,9 @@ def _executive_deep_dive():
         "website_area_rows": area_rows,
         "website_content_rows": website_content_rows,
         "website_lead_rows": recent_lead_rows,
+        "website_consultation_rows": consultation_pipeline_rows,
+        "website_consultation_topic_rows": consultation_topic_rows,
+        "website_recent_consultation_rows": recent_consultation_rows,
         "trend_labels": trend_labels,
         "trend_rows": trend_rows,
         "feed_rows": feed_rows,
@@ -7908,6 +7939,18 @@ def ceo_executive_pdf(request):
         story, styles, "Website Marketing — Recent Leads",
         ["Requested", "Name", "Organisation", "Stage"],
         ctx.get("website_lead_rows", []), first_col=110)
+    _exec_pdf_table(
+        story, styles, "Website Marketing — Consultation Pipeline",
+        ["Stage", "Requests"], ctx.get("website_consultation_rows", []),
+        first_col=280)
+    _exec_pdf_table(
+        story, styles, "Website Marketing — Consultation Topics",
+        ["Topic", "Requests"], ctx.get("website_consultation_topic_rows", []),
+        first_col=280)
+    _exec_pdf_table(
+        story, styles, "Website Marketing — Recent Consultations",
+        ["Requested", "Name", "Organisation", "Topic", "Stage"],
+        ctx.get("website_recent_consultation_rows", []), first_col=110)
     _exec_pdf_table(
         story, styles, "Services Across All Schools — Records & Activity",
         ["Service", "Records", "Actions (30d)", "Actions (all time)",

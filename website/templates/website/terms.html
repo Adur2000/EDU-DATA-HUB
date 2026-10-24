@@ -1,13 +1,13 @@
 {% extends "website/base_public.html" %}
 
-{% block title %}Terms of service — EduData Hub{% endblock %}
-{% block meta_description %}The terms governing the EduData Hub public website, demo requests and platform accounts.{% endblock %}
+{% block title %}{{ site_pages.terms.seo_title|default:"Terms of service — EduData Hub" }}{% endblock %}
+{% block meta_description %}{{ site_pages.terms.seo_description|default:"The terms governing the EduData Hub public website, demo requests and platform accounts." }}{% endblock %}
 
 {% block content %}
 <section style="padding:52px 0">
     <div class="wrap" style="max-width:760px;margin:0 auto">
         <p class="kicker">Terms of service</p>
-        <h1 style="font-size:1.7rem;margin:10px 0 24px">Terms of service</h1>
+        <h1 style="font-size:1.7rem;margin:10px 0 24px">{% if site_pages.terms.hero_heading %}{{ site_pages.terms.hero_heading }}{% else %}Terms of service{% endif %}</h1>
 
         <div class="card" style="margin-bottom:14px"><h3>The public website</h3>
             <p>Content on these marketing pages describes the EduData Hub

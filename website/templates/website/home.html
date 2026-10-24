@@ -1,12 +1,96 @@
 {% extends "website/base_public.html" %}
 {% load static %}
 
-{% block title %}EduData Hub — School Management, Curriculum Intelligence &amp; Analytics{% endblock %}
-{% block meta_description %}EduData Hub gives schools curriculum intelligence, academic results and report cards, fees and accounting, attendance, staff management and analytics in one secure platform.{% endblock %}
+{% block title %}{{ site_pages.home.seo_title|default:"EduData Hub — School Management, Curriculum Intelligence & Analytics" }}{% endblock %}
+{% block meta_description %}{{ site_pages.home.seo_description|default:"EduData Hub gives schools curriculum intelligence, academic results and report cards, fees and accounting, attendance, staff management and analytics in one secure platform." }}{% endblock %}
 {% block social %}
 <meta property="og:title" content="EduData Hub — School Management Platform">
 <meta property="og:description" content="Curriculum intelligence, results, fees, attendance and analytics for schools — in one platform.">
 <meta property="og:type" content="website">
+{% endblock %}
+
+{% block extra_css %}
+/* ── Homepage-only components ─────────────────────────────── */
+.benefit .icon-chip{background:linear-gradient(160deg,var(--brand-tint),#eef4ff);border-color:#cfe3fb}
+.price-teaser{
+    background:linear-gradient(150deg,#08183a,#0d3b8f);border-radius:20px;
+    padding:clamp(28px,4vw,44px);color:#fff;display:grid;
+    grid-template-columns:1.4fr 1fr;gap:26px;align-items:center;
+    border:1px solid rgba(255,255,255,.14);box-shadow:var(--shadow-m);overflow:hidden;position:relative;
+}
+.price-teaser::after{
+    content:"";position:absolute;right:-70px;top:-70px;width:260px;height:260px;border-radius:50%;
+    background:radial-gradient(circle,rgba(56,211,159,.35),transparent 70%);
+}
+.price-teaser h2{color:#fff;font-size:clamp(1.5rem,2.6vw,2rem);position:relative}
+.price-teaser p{color:#cfe0f7;margin-top:10px;position:relative}
+.price-teaser .cta-row{justify-content:flex-end;position:relative}
+@media (max-width:860px){.price-teaser{grid-template-columns:1fr}.price-teaser .cta-row{justify-content:flex-start}}
+
+/* ── Curriculum Intelligence feature ── */
+.curr-feat{
+    display:grid;grid-template-columns:1fr 1fr;gap:clamp(26px,4vw,54px);align-items:center;
+}
+@media (max-width:900px){.curr-feat{grid-template-columns:1fr}}
+.curr-points{display:grid;gap:12px;margin-top:22px}
+.curr-point{
+    display:flex;gap:13px;align-items:flex-start;background:rgba(255,255,255,.05);
+    border:1px solid rgba(255,255,255,.13);border-radius:13px;padding:13px 16px;
+    transition:border-color .18s ease,transform .18s ease;
+}
+.curr-point:hover{border-color:rgba(56,211,159,.5);transform:translateX(3px)}
+.curr-point .n{
+    width:30px;height:30px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(160deg,var(--gold-bright),var(--gold));color:#04301f;font-weight:900;font-size:.85rem;
+}
+.curr-point b{display:block;color:#fff;font-size:.97rem}
+.curr-point small{color:#a9c4e8;font-size:.86rem;line-height:1.5}
+
+/* Curriculum workflow preview (illustrative panel) */
+.curr-panel{
+    background:rgba(255,255,255,.97);border-radius:18px;overflow:hidden;color:var(--ink);
+    box-shadow:var(--shadow-l);border:1px solid rgba(255,255,255,.4);
+    transform:perspective(1400px) rotateY(3deg) rotateX(1deg);transition:transform .35s ease;
+}
+.curr-panel:hover{transform:perspective(1400px) rotateY(0)}
+.curr-panel .bar{display:flex;align-items:center;gap:7px;padding:11px 15px;background:#eef3fa;border-bottom:1px solid var(--line)}
+.curr-panel .bar i{width:10px;height:10px;border-radius:50%;background:#cfdded;display:block}
+.curr-panel .bar i:first-child{background:#f2837f}.curr-panel .bar i:nth-child(2){background:#f5c56b}.curr-panel .bar i:nth-child(3){background:#7fd6a1}
+.curr-panel .bar span{margin-left:8px;font-size:.72rem;font-weight:700;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+.curr-panel .body{padding:18px}
+.coverage{display:flex;align-items:center;gap:16px;margin-bottom:14px}
+.coverage .ring{
+    width:86px;height:86px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
+    background:conic-gradient(var(--gold) calc(var(--p,82) * 1%), #e6eef8 0);position:relative;
+}
+.coverage .ring::before{content:"";position:absolute;inset:9px;border-radius:50%;background:#fff}
+.coverage .ring b{position:relative;font-family:var(--serif);font-size:1.25rem;color:var(--brand-deep)}
+.coverage .txt b{display:block;font-family:var(--serif);font-size:1rem}
+.coverage .txt small{font-size:.76rem;color:var(--ink-soft);font-weight:650}
+.plan-rows{display:grid;gap:8px}
+.plan-row{display:flex;align-items:center;gap:10px;font-size:.78rem;color:var(--ink-soft);border-top:1px dashed var(--line);padding-top:8px}
+.plan-row .pill{padding:2px 9px;border-radius:999px;font-size:.66rem;font-weight:800;background:var(--brand-tint);color:var(--brand-deep);flex:none}
+.plan-row .pill.ok{background:#e6f6ee;color:var(--ok)}
+.plan-row .pill.warn{background:#fef6e0;color:#7a4a06}
+
+/* ── Solutions category cards with service chips ── */
+.cat-card .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+.cat-card .chips span{
+    font-size:.76rem;font-weight:700;padding:5px 11px;border-radius:999px;
+    background:var(--brand-tint);color:var(--brand-deep);border:1px solid #cfe3fb;
+}
+.cat-card .chips span.alt{background:#e6f7f0;color:#0a5c40;border-color:#bfe6d4}
+
+/* About section */
+.about-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:clamp(24px,4vw,48px);align-items:start}
+@media (max-width:860px){.about-grid{grid-template-columns:1fr}}
+.about-fit{display:grid;gap:10px}
+.about-fit li{
+    list-style:none;display:flex;gap:11px;align-items:flex-start;background:#fff;
+    border:1px solid var(--line);border-radius:12px;padding:13px 15px;font-size:.93rem;color:var(--ink-soft);
+}
+.about-fit li b{color:var(--ink)}
+.about-fit li::before{content:"✓";color:var(--gold);font-weight:900;flex:none}
 {% endblock %}
 
 {% block content %}
@@ -15,22 +99,25 @@
     <div class="wrap">
         <div>
             <span class="eyebrow">For schools that run on data</span>
-            <h1>Your school, finally on <em>one page</em>.</h1>
+            <h1>{% if site_pages.home.hero_heading %}{{ site_pages.home.hero_heading }}{% else %}Your school, finally on <em>one page</em>.{% endif %}</h1>
+            {% if site_pages.home.hero_text %}
+            <p class="lead">{{ site_pages.home.hero_text }}</p>
+            {% else %}
             <p class="lead">
-                EduData Hub replaces the paperwork of running a school: build
-                schemes and lesson plans from your official curriculum, capture
-                results and report cards, bill and collect fees, take registers
-                and watch it all through live analytics — one secure record,
-                every term, every classroom.
+                Connect curriculum planning, academic results, attendance,
+                school finances, and school operations through one connected
+                platform designed to help your school work with greater
+                clarity and control.
             </p>
+            {% endif %}
             <div class="cta-row">
                 <a class="btn btn-gold btn-lg" href="/book-demo/">Book a Demo</a>
-                <a class="btn btn-line-light btn-lg" href="/tour/">Take the product tour</a>
+                <a class="btn btn-line-light btn-lg" href="/#platform">Explore the Platform</a>
             </div>
             <div class="trust">
-                <span>No installation — it runs in any browser</span>
+                <span>Runs on web & mobile — no installation</span>
                 <span>Role-based access for every user</span>
-                <span>Set up with your own curriculum &amp; calendar</span>
+                <span>Set up with your own curriculum & calendar</span>
             </div>
         </div>
 
@@ -69,10 +156,63 @@
 <section aria-label="Platform facts" style="padding-top:44px;padding-bottom:44px;">
     <div class="wrap">
         <div class="metrics">
-            <div class="metric reveal"><b>15+</b><span>Connected modules</span></div>
+            <div class="metric reveal"><b>20+</b><span>Connected services</span></div>
             <div class="metric reveal"><b>1</b><span>Record per learner</span></div>
-            <div class="metric reveal"><b>100%</b><span>Web-based, any device</span></div>
-            <div class="metric reveal"><b>24/7</b><span>Staff &amp; portal access</span></div>
+            <div class="metric reveal"><b>100%</b><span>Web & mobile access</span></div>
+            <div class="metric reveal"><b>24/7</b><span>Staff & portal access</span></div>
+        </div>
+    </div>
+</section>
+
+<!-- ============================ BENEFITS ============================ -->
+<section id="why">
+    <div class="wrap">
+        <div class="sec-head reveal">
+            <p class="kicker">Why schools choose EduData Hub</p>
+            <h2>Practical gains for the people running the school</h2>
+            <p>Every benefit below maps to a working part of the platform — no promises we can't show you in a demo.</p>
+        </div>
+        <div class="grid g3">
+            <div class="card benefit reveal">
+                <div class="icon-chip">🔗</div>
+                <h3>Connect the workflows you already run</h3>
+                <p>Teaching, assessment, fees and operations write to one shared record, so departments stop reconciling separate spreadsheets.</p>
+            </div>
+            <div class="card benefit reveal">
+                <div class="icon-chip">🗂️</div>
+                <h3>Organised academic & administrative information</h3>
+                <p>Learners, staff, classes, documents and calendars live in one place — findable in seconds, from any device.</p>
+            </div>
+            <div class="card benefit reveal">
+                <div class="icon-chip">🎓</div>
+                <h3>Simpler results and report-card workflows</h3>
+                <p>Enter marks once, apply your grading rules, then generate branded report cards and transcripts across terms and years.</p>
+            </div>
+            <div class="card benefit reveal">
+                <div class="icon-chip">🧠</div>
+                <h3>Curriculum coverage you can actually see</h3>
+                <p>Track what has been taught against the curriculum you uploaded — coverage, schemes and delivered lessons side by side.</p>
+            </div>
+            <div class="card benefit reveal">
+                <div class="icon-chip">💰</div>
+                <h3>Fee records and balances in plain view</h3>
+                <p>Invoices, receipts and balances stay current so bursars, parents and leadership work from the same numbers.</p>
+            </div>
+            <div class="card benefit reveal">
+                <div class="icon-chip">📊</div>
+                <h3>Performance reviewed through analytics</h3>
+                <p>Dashboards for teachers, school admins and platform staff surface trends in marks, attendance, payments and coverage.</p>
+            </div>
+            <div class="card benefit reveal">
+                <div class="icon-chip">🛡️</div>
+                <h3>Access that fits each role</h3>
+                <p>Teachers, bursars, admins and portals each see only the functions and records they are authorised to use.</p>
+            </div>
+            <div class="card benefit reveal">
+                <div class="icon-chip">📚</div>
+                <h3>Help built into the product</h3>
+                <p>In-platform documentation and onboarding guides sit alongside the tools, so new staff are never left guessing.</p>
+            </div>
         </div>
     </div>
 </section>
@@ -118,62 +258,44 @@
     </div>
 </section>
 
-<!-- ============================ PLATFORM ============================ -->
+<!-- ============================ PLATFORM (CORE) ============================ -->
 <section id="platform">
     <div id="features" aria-hidden="true"></div>
     <div class="wrap">
         <div class="sec-head reveal">
             <p class="kicker">The platform</p>
             <h2>Everything a school runs on — connected by design</h2>
-            <p>Each module works on its own and gets sharper together, because they all write to the same record.</p>
+            <p>The core works on its own and gets sharper together, because every module writes to the same record. The full service catalogue sits in <a href="/#solutions">Solutions</a> below.</p>
         </div>
         <div class="grid g3">
             <div class="card reveal">
                 <div class="icon-chip">🧠</div>
                 <h3>Curriculum Intelligence</h3>
                 <p>Upload your official curriculum and academic calendar; the builder produces schemes of work and lesson plans, tracks coverage and feeds daily teaching.</p>
-                <a class="explore" href="/tour/">Explore <span>→</span></a>
+                <a class="explore" href="/#curriculum">Explore <span>→</span></a>
             </div>
             <div class="card reveal">
                 <div class="icon-chip">🎓</div>
-                <h3>Results &amp; report cards</h3>
+                <h3>Results & report cards</h3>
                 <p>Capture marks once, apply your grading rules and publish branded report cards and transcripts across terms and years.</p>
                 <a class="explore" href="/tour/">Explore <span>→</span></a>
             </div>
             <div class="card reveal">
                 <div class="icon-chip">💰</div>
-                <h3>Fees, billing &amp; payments</h3>
+                <h3>Fees, billing & payments</h3>
                 <p>Per-term invoices, receipts, balances and reconciliation so parents and bursars always see the same truth about what's owed.</p>
                 <a class="explore" href="/tour/">Explore <span>→</span></a>
             </div>
             <div class="card reveal">
                 <div class="icon-chip">📋</div>
-                <h3>Attendance &amp; staff</h3>
+                <h3>Attendance & staff</h3>
                 <p>Daily registers, staff records and timetables tied to the very timetables lesson plans follow — one source of truth for who, what and when.</p>
                 <a class="explore" href="/tour/">Explore <span>→</span></a>
             </div>
             <div class="card reveal">
                 <div class="icon-chip">📊</div>
-                <h3>Analytics &amp; Control Tower</h3>
+                <h3>Analytics & dashboards</h3>
                 <p>Live dashboards for teachers, school admins and platform staff: coverage, payments, compliance and performance trends across schools.</p>
-                <a class="explore" href="/tour/">Explore <span>→</span></a>
-            </div>
-            <div class="card reveal">
-                <div class="icon-chip">💬</div>
-                <h3>Communication &amp; SMS</h3>
-                <p>Reach families and staff from inside the platform — announcements, WhatsApp and SMS threads that stay attached to the school record.</p>
-                <a class="explore" href="/tour/">Explore <span>→</span></a>
-            </div>
-            <div class="card reveal">
-                <div class="icon-chip">🏥</div>
-                <h3>Health &amp; wellbeing</h3>
-                <p>Health passports, clinic visits and follow-ups kept private, permissioned and one click away from the learner's profile.</p>
-                <a class="explore" href="/tour/">Explore <span>→</span></a>
-            </div>
-            <div class="card reveal">
-                <div class="icon-chip">🚌</div>
-                <h3>Transport &amp; logistics</h3>
-                <p>Routes, riders and learner pick-up records managed alongside attendance so movements are never off the books.</p>
                 <a class="explore" href="/tour/">Explore <span>→</span></a>
             </div>
             <div class="card reveal">
@@ -183,6 +305,142 @@
                 <a class="explore" href="/tour/">Explore <span>→</span></a>
             </div>
         </div>
+    </div>
+</section>
+
+<!-- ==================== CURRICULUM INTELLIGENCE (FEATURED) ==================== -->
+<section class="dark" id="curriculum">
+    <div class="wrap">
+        <div class="sec-head reveal">
+            <p class="kicker">Curriculum Intelligence</p>
+            <h2>From curriculum planning to classroom progress</h2>
+            <p>The heart of EduData Hub: your official curriculum, turned into plans your teachers actually use — with coverage tracked as teaching happens.</p>
+        </div>
+        <div class="curr-feat">
+            <div class="reveal">
+                <div class="curr-points">
+                    <div class="curr-point">
+                        <span class="n">1</span>
+                        <span><b>Start from the official curriculum</b>
+                        <small>Different curricula and calendars are supported — upload the framework your school follows once, and every plan is grounded in what you uploaded.</small></span>
+                    </div>
+                    <div class="curr-point">
+                        <span class="n">2</span>
+                        <span><b>Build schemes of work & lesson plans</b>
+                        <small>Strands, substrands, outcomes, resources and assessments structured into weekly schemes and per-lesson plans.</small></span>
+                    </div>
+                    <div class="curr-point">
+                        <span class="n">3</span>
+                        <span><b>Track coverage while teaching happens</b>
+                        <small>Delivered lessons and reflections update coverage, so leaders see exactly where each class is — not last term's guess.</small></span>
+                    </div>
+                    <div class="curr-point">
+                        <span class="n">4</span>
+                        <span><b>Review before anything reaches teachers</b>
+                        <small>Schemes and lessons move through draft and review, so heads of department approve content before it is adopted.</small></span>
+                    </div>
+                </div>
+                <div class="cta-row" style="margin-top:26px">
+                    <a class="btn btn-gold" href="/book-demo/">See it in a demo</a>
+                    <a class="btn btn-line-light" href="/tour/">Take the product tour</a>
+                </div>
+            </div>
+
+            <!-- Illustrative workflow preview (clearly a mock, not a real screenshot) -->
+            <div class="curr-panel reveal" role="img" aria-label="Illustrative preview of the curriculum workspace: coverage ring, scheme rows and review states">
+                <div class="bar"><i></i><i></i><i></i><span>Curriculum & Planning · Grade 8</span></div>
+                <div class="body">
+                    <div class="coverage">
+                        <div class="ring" style="--p:82"><b>82%</b></div>
+                        <div class="txt">
+                            <b>Term 2 coverage</b>
+                            <small>Mathematics · updated from delivered lessons</small>
+                        </div>
+                    </div>
+                    <div class="plan-rows">
+                        <div class="plan-row"><span class="pill ok">Approved</span> Scheme of work — Weeks 1–6 <span style="margin-left:auto;">Head of dept</span></div>
+                        <div class="plan-row"><span class="pill ok">Taught</span> Lesson 14 · Linear equations <span style="margin-left:auto;">Reflection logged</span></div>
+                        <div class="plan-row"><span class="pill">Building</span> Lesson 15 · Simultaneous equations <span style="margin-left:auto;">Draft</span></div>
+                        <div class="plan-row"><span class="pill warn">In review</span> Scheme of work — Weeks 7–12 <span style="margin-left:auto;">Awaiting approval</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============================ SOLUTIONS (ALL SERVICES) ============================ -->
+<section id="solutions">
+    <div class="wrap">
+        <div class="sec-head reveal">
+            <p class="kicker">Solutions</p>
+            <h2>The full range of services, organised for your school</h2>
+            <p>Curriculum Intelligence has its own <a href="/#curriculum">feature section</a> above — here is every other service the platform offers, grouped the way schools think about them.</p>
+        </div>
+        <div class="grid g3">
+            <div class="card cat-card reveal">
+                <div class="icon-chip">🎓</div>
+                <h3>Bring your academic operations together.</h3>
+                <p>Admissions through to exams and report cards — one academic spine for the whole school.</p>
+                <div class="chips">
+                    <span>Students & admissions</span><span>Academic Hub</span>
+                    <span>Results & report cards</span><span>Timetable</span>
+                    <span>Calendar & events</span><span>Attendance</span>
+                </div>
+            </div>
+            <div class="card cat-card reveal">
+                <div class="icon-chip">💰</div>
+                <h3>Greater visibility into your school's finances and administration.</h3>
+                <p>Know what is owed, what arrived and what leaves — without waiting for term-end paperwork.</p>
+                <div class="chips">
+                    <span>Tuition & fees</span><span>Invoices & receipts</span>
+                    <span>Accountant dashboard</span><span>Payroll & HR</span>
+                    <span>Asset management</span><span>ERP & operations</span>
+                </div>
+            </div>
+            <div class="card cat-card reveal">
+                <div class="icon-chip">👥</div>
+                <h3>Connect the people who keep your school moving.</h3>
+                <p>Staff administration, school-wide communication and community engagement in one place — including school elections from teachers to students, with live results and visuals.</p>
+                <div class="chips">
+                    <span>Teachers & staff</span><span>Communication & alerts</span>
+                    <span>Boardroom & meetings</span><span>Alumni & fundraising</span>
+                    <span>Elections — live results</span>
+                </div>
+            </div>
+            <div class="card cat-card reveal">
+                <div class="icon-chip">🏗️</div>
+                <h3>Manage the wider operations of your school.</h3>
+                <p>The resources behind the classroom — catalogued, assigned and accounted for.</p>
+                <div class="chips">
+                    <span>Library management</span><span>Asset management</span>
+                    <span>ERP & purchase orders</span><span>Documents & records</span>
+                    <span>Help & documentation</span>
+                </div>
+            </div>
+            <div class="card cat-card reveal">
+                <div class="icon-chip">🛡️</div>
+                <h3>Support student welfare and school oversight.</h3>
+                <p>Keep day-to-day welfare records private, permissioned and attached to the learner's profile.</p>
+                <div class="chips">
+                    <span>Attendance overview</span><span>Discipline & behaviour</span>
+                    <span>Health passports</span><span>Accommodation</span>
+                </div>
+            </div>
+            <div class="card cat-card reveal">
+                <div class="icon-chip">🚌</div>
+                <h3>Support transport, activities, and wider school life.</h3>
+                <p>From the school run to the field — movement, teams and clubs managed alongside the school record.</p>
+                <div class="chips">
+                    <span>Transport & fleet</span><span>Sports & clubs</span>
+                    <span>Pick-up records</span><span>Co-curricular events</span>
+                </div>
+            </div>
+        </div>
+        <p style="margin-top:26px" class="cta-row">
+            <a class="btn btn-purple" href="/tour/">Explore every service on the tour</a>
+            <a class="btn btn-ghost" href="/book-demo/">Book a Demo</a>
+        </p>
     </div>
 </section>
 
@@ -215,7 +473,7 @@
             <div class="step reveal">
                 <div>
                     <h3>Balance and watch</h3>
-                    <p>Invoices and payments reconcile in one finance hub while the Control Tower shows the health of the school in real time.</p>
+                    <p>Invoices and payments reconcile in one finance hub while dashboards show the health of the school in real time.</p>
                 </div>
             </div>
         </div>
@@ -245,6 +503,64 @@
             {% endfor %}
         </div>
         <p style="margin-top:26px"><a class="btn btn-ghost" href="/tour/">Take the full product tour</a></p>
+    </div>
+</section>
+
+<!-- ============================ ABOUT ============================ -->
+<section class="alt" id="about">
+    <div class="wrap">
+        <div class="about-grid">
+            <div class="reveal">
+                <div class="sec-head" style="margin-bottom:18px;">
+                    <p class="kicker">About us</p>
+                    <h2>A connected platform built for schools everywhere</h2>
+                </div>
+                <p style="color:var(--ink-soft);font-size:1.02rem;max-width:58ch;">
+                    EduData Hub is a connected school-management platform that
+                    brings curriculum planning, academic performance, and
+                    school operations together. We build it for private
+                    primary, junior and secondary schools in Kenya and across
+                    regions — and the people who lead them: owners and
+                    directors, principals and headteachers, administrators and
+                    bursars.
+                </p>
+                <p style="color:var(--ink-soft);font-size:1.02rem;max-width:58ch;margin-top:14px;">
+                    It runs on the web and on the mobile app, works with the
+                    curriculum framework your school follows — different
+                    curricula are supported — and is maintained by us, so it
+                    grows with your school: from a single campus to a school
+                    group.
+                </p>
+                <div class="cta-row" style="margin-top:24px">
+                    <a class="btn btn-purple" href="/book-demo/">Book a Demo</a>
+                    <a class="btn btn-ghost" href="/book-consultation/">Book a Consultation</a>
+                </div>
+            </div>
+            <ul class="about-fit reveal">
+                <li><span><b>Private primary & junior schools</b><br>Admissions, curriculum and results without the paperwork pile.</span></li>
+                <li><span><b>Private secondary schools</b><br>Exams, analytics and fee visibility for bigger cohorts.</span></li>
+                <li><span><b>School groups & networks</b><br>Consistent records and oversight across campuses.</span></li>
+                <li><span><b>Owners, principals & heads</b><br>Live dashboards instead of term-end paper reports.</span></li>
+                <li><span><b>Administrators & bursars</b><br>Fees, payroll and attendance in one daily view.</span></li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<!-- ============================ PRICING TEASER ============================ -->
+<section>
+    <div class="wrap">
+        <div class="price-teaser reveal">
+            <div>
+                <p class="kicker" style="color:var(--gold-bright)">Pricing</p>
+                <h2>A plan shaped around your school — not a generic price list</h2>
+                <p>Tell us about your learners, the modules you need and the support that fits, and we'll put together a tailored quote. Every school starts with a free trial.</p>
+            </div>
+            <div class="cta-row">
+                <a class="btn btn-gold" href="/pricing/">See how pricing works</a>
+                <a class="btn btn-line-light" href="/book-consultation/?topic=pricing">Request a Quote</a>
+            </div>
+        </div>
     </div>
 </section>
 
@@ -281,7 +597,7 @@
             {% for t in testimonials %}
                 {% if forloop.first %}
                 <blockquote class="t featured reveal">
-                    <p>&ldquo;{{ t.content }}&rdquo;</p>
+                    <p>“{{ t.content }}”</p>
                     <footer><span class="ava">{{ t.author|first|upper }}</span><span>{{ t.author }}{% if t.role %}<small>{{ t.role }}</small>{% endif %}</span></footer>
                 </blockquote>
                 {% endif %}
@@ -296,7 +612,7 @@
             {% for t in testimonials %}
                 {% if not forloop.first %}
                 <blockquote class="t reveal">
-                    <p>&ldquo;{{ t.content }}&rdquo;</p>
+                    <p>“{{ t.content }}”</p>
                     <footer><span class="ava">{{ t.author|first|upper }}</span><span>{{ t.author }}{% if t.role %}<small>{{ t.role }}</small>{% endif %}</span></footer>
                 </blockquote>
                 {% endif %}
@@ -329,9 +645,10 @@
 <section class="cta-band">
     <div class="wrap">
         <h2>See EduData Hub with your school's own data</h2>
-        <p>Book a demo and our team walks you through curriculum, results, fees and analytics live — or go straight to your account if you're already onboard.</p>
+        <p>Book a demo and our team walks you through curriculum, results, fees and analytics live — or talk to us first about how it would fit your school.</p>
         <div class="cta-row">
             <a class="btn btn-gold btn-lg" href="/book-demo/">Book a Demo</a>
+            <a class="btn btn-line-light btn-lg" href="/book-consultation/">Book a Consultation</a>
             <a class="btn btn-line-light btn-lg" href="{% url 'login' %}">Proceed to Your Account</a>
         </div>
     </div>
