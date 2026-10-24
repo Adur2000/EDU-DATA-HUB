@@ -52,50 +52,7 @@
 </head>
 <body class="ct-body">
 
-<!-- ================= SIDEBAR (matches Control Tower shell) ================= -->
-<aside class="ct-sidebar">
-    <div class="ct-brand">
-        <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
-        <div>
-            <h2>EduData Hub</h2>
-            <small>Control Tower</small>
-        </div>
-    </div>
-    <div class="ct-nav-label">Command Center</div>
-    <nav class="ct-nav">
-        <a href="{% url 'ceo_dashboard' %}"><span class="ic">🌍</span><span>Control Tower</span></a>
-        <a href="{% url 'ceo_school_control' %}"><span class="ic">🛡️</span><span>School Governance</span></a>
-        <a href="{% url 'schools' %}"><span class="ic">🏫</span><span>Schools</span></a>
-        <a href="{% url 'finance' %}"><span class="ic">💰</span><span>Finance</span></a>
-        <a href="{% url 'reports' %}"><span class="ic">📈</span><span>Reports &amp; Analytics</span></a>
-        <a href="{% url 'module_communication:ceo_dashboard' %}"><span class="ic">💬</span><span>Communication</span></a>
-        <a href="{% url 'module_communication:communication_report' %}" class="active"><span class="ic">📊</span><span>Communication Report</span></a>
-        <a href="{% url 'activity_log' %}"><span class="ic">📜</span><span>Activity Log</span></a>
-        <a href="{% url 'module_documentation:manager_home' %}"><span class="ic">📚</span><span>Docs</span></a>
-        <a href="{% url 'settings' %}"><span class="ic">⚙️</span><span>System Settings</span></a>
-    </nav>
-    <div class="ct-nav-label">Quick Actions</div>
-    <nav class="ct-nav">
-        <a href="{% url 'add_school' %}"><span class="ic">➕</span><span>Add School</span></a>
-        <a href="{% url 'add_user' %}"><span class="ic">👤</span><span>Add User</span></a>
-        <a href="{% url 'ceo_pdf_report' %}"><span class="ic">📄</span><span>Executive Report</span></a>
-        <a href="{% url 'module_sms:compose' %}"><span class="ic">📩</span><span>Bulk SMS</span></a>
-        <a href="{% url 'module_communication:communication_report' %}"><span class="ic">📊</span><span>Communication Report</span></a>
-    </nav>
-    <div class="ct-side-foot">
-        <div class="ct-who">
-            <span class="ct-avatar">{{ user.username|first|upper }}</span>
-            <div>
-                <b>{{ user.get_full_name|default:user.username }}</b>
-                <small>{% if user.role %}{{ user.role|title }}{% else %}Signed in{% endif %}</small>
-            </div>
-        </div>
-        <form method="post" action="{% url 'logout' %}">
-            {% csrf_token %}
-            <button type="submit" class="ct-logout"><span class="ic">🚪</span><span>Logout</span></button>
-        </form>
-    </div>
-</aside>
+{% include "partials/ct_sidebar.html" with active="communication_report" %}
 
 <!-- ================= MAIN ================= -->
 <main class="ct-main">

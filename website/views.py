@@ -111,6 +111,9 @@ def _base_context(request, **extra):
             "year": timezone.now().year,
             "media": _public_media(),
             "site_pages": _published_pages(),
+            # Self-referencing canonical URL (production domain) on every
+            # public page — rendered by base_public.html.
+            "canonical": _site_url(request, request.path),
         }
     )
     ctx.update(extra)
@@ -118,10 +121,14 @@ def _base_context(request, **extra):
 
 
 def _site_url(request, path=""):
-    """Absolute base URL for the sitemap — no hardcoded domain."""
-    scheme = request.headers.get("X-Forwarded-Proto", request.scheme)
-    host = request.get_host()
-    return f"{scheme}://{host}{path}"
+    """Absolute URL on the FINAL production domain.
+
+    Canonical URLs, Open Graph tags and the sitemap must always point at the
+    public production site — never at a temporary development/preview host,
+    which would leak the preview domain as the indexed one.
+    """
+    from django.conf import settings
+    return f"{settings.PUBLIC_SITE_URL}{path}"
 
 
 @require_GET
@@ -385,9 +392,14 @@ def pricing(request):
 
 @require_GET
 def sitemap_xml(request):
-    """Sitemap generated from the request host — public pages only."""
+    """Sitemap on the production domain — public marketing pages only.
+
+    Private application routes (login, dashboards, Control Tower, student or
+    staff records) must never appear here; they are protected by
+    authentication and permissions, not by absence from this list.
+    """
     pages = ["/", "/tour/", "/book-demo/", "/book-consultation/",
-             "/pricing/", "/privacy/", "/terms/"]
+             "/pricing/", "/privacy/", "/terms/", "/testimonial/"]
     now = timezone.now().strftime("%Y-%m-%d")
     body = "\n".join(
         "    <url><loc>%s</loc><lastmod>%s</lastmod>"

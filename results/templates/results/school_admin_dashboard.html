@@ -593,6 +593,7 @@ a.locked-link:hover { opacity: 1; }
                 data-label="{{ r.label }}"
                 data-icon="{{ r.icon }}"
                 {% if r.needs_exam %}data-exam="1"{% endif %}
+                {% if r.dated %}data-dated="1"{% endif %}
                 {% if r.granted %}
                 data-excel="{% url 'report_export' r.key 'excel' %}"
                 data-pdf="{% url 'report_export' r.key 'pdf' %}"
@@ -659,6 +660,34 @@ a.locked-link:hover { opacity: 1; }
                 {% endfor %}
             </select>
         </div>
+        <!-- Optional From/To range for date-bearing reports (set by the JS below) -->
+        <div class="report-exam-row" id="reportDateRow" hidden>
+            <label for="reportDateStart">📅 From date (optional)</label>
+            <input type="date" id="reportDateStart"
+                   style="width:100%;padding:9px 12px;border:1.5px solid #d7e1ef;border-radius:9px;font-size:14px;margin-top:6px;">
+            <label for="reportDateEnd" style="margin-top:10px;">📅 To date (optional)</label>
+            <input type="date" id="reportDateEnd"
+                   style="width:100%;padding:9px 12px;border:1.5px solid #d7e1ef;border-radius:9px;font-size:14px;margin-top:6px;">
+            <p style="font-size:12px;color:#64748b;margin:10px 0 0;">
+                Limit the <b id="reportDateFor">export</b> to this range — leave both
+                empty to download the full report.
+            </p>
+            <div class="report-dialog-actions" style="margin-top:12px;">
+                <a href="#" class="report-format-btn excel" id="reportDateGo">
+                    <span class="report-format-icon">⬇️</span>
+                    <span class="report-format-text">
+                        <b id="reportDateGoLabel">Download full report</b>
+                        <small>.xlsx / .pdf · date range optional</small>
+                    </span>
+                </a>
+            </div>
+            <button type="button" id="reportDateBack"
+                    style="display:block;width:100%;margin-top:10px;background:none;
+                           border:none;color:#64748b;font-size:12.5px;cursor:pointer;
+                           text-decoration:underline;">
+                ← Choose a different format
+            </button>
+        </div>
         <div class="report-exam-row" id="reportAnalyticsRow" hidden>
             <label for="reportTermSelect">🗓 Term (optional)</label>
             <select id="reportTermSelect">
@@ -687,7 +716,7 @@ a.locked-link:hover { opacity: 1; }
                 respecting the term, exam and class filters above.
             </p>
         </div>
-        <div class="report-dialog-actions">
+        <div class="report-dialog-actions" id="reportDialogActions">
             <a href="#" class="report-format-btn excel hide-when-disabled" id="reportExcelBtn">
                 <span class="report-format-icon">📗</span>
                 <span class="report-format-text">
@@ -1699,6 +1728,68 @@ body.dark-mode .ana-legend b { color: #f1f5f9; }
     var analyticsClassSelect = document.getElementById('reportAnalyticsClassSelect');
     var analyticsExamSelect = document.getElementById('reportAnalyticsExamSelect');
     var examBase = { excel: '', pdf: '' };
+    var dateRow = document.getElementById('reportDateRow');
+    var dateStart = document.getElementById('reportDateStart');
+    var dateEnd = document.getElementById('reportDateEnd');
+    var dateBase = { excel: '', pdf: '' };
+    var dateGo = document.getElementById('reportDateGo');
+    var dateGoLabel = document.getElementById('reportDateGoLabel');
+    var dateFor = document.getElementById('reportDateFor');
+    var dateBack = document.getElementById('reportDateBack');
+    var fmtActions = document.getElementById('reportDialogActions');
+    var currentItemDated = false;
+    var pendingFormat = 'excel';
+
+    // Step 2 for date-bearing reports: pick an optional range, then download.
+    function dateStepLabel() {
+        var fmtName = pendingFormat === 'excel' ? 'Excel' : 'PDF';
+        if (dateFor) dateFor.textContent = fmtName;
+        if (!dateGoLabel) return;
+        var s = dateStart && dateStart.value;
+        var e = dateEnd && dateEnd.value;
+        dateGoLabel.textContent = (s || e)
+            ? 'Download ' + fmtName + ' (' + (s || '…') + ' → ' + (e || '…') + ')'
+            : 'Download full ' + fmtName + ' report';
+    }
+    function openDateStep(fmt) {
+        pendingFormat = fmt;
+        if (fmtActions) fmtActions.hidden = true;
+        if (dateRow) dateRow.hidden = false;
+        if (dateStart) dateStart.value = '';
+        if (dateEnd) dateEnd.value = '';
+        dateStepLabel();
+    }
+    function closeDateStep() {
+        if (dateRow) dateRow.hidden = true;
+        if (fmtActions) fmtActions.hidden = false;
+    }
+    if (dateStart) dateStart.addEventListener('change', dateStepLabel);
+    if (dateEnd) dateEnd.addEventListener('change', dateStepLabel);
+    if (dateBack) dateBack.addEventListener('click', closeDateStep);
+
+    // For date-bearing reports the format buttons no longer download
+    // immediately: they open the optional date-range step first. Exam,
+    // analytics and static reports keep the one-click download.
+    excelBtn.addEventListener('click', function (e) {
+        if (!currentItemDated) return;
+        e.preventDefault();
+        openDateStep('excel');
+    });
+    pdfBtn.addEventListener('click', function (e) {
+        if (!currentItemDated) return;
+        e.preventDefault();
+        openDateStep('pdf');
+    });
+    if (dateGo) dateGo.addEventListener('click', function (e) {
+        e.preventDefault();
+        var url = pendingFormat === 'excel' ? dateBase.excel : dateBase.pdf;
+        var q = [];
+        if (dateStart && dateStart.value) q.push('start=' + encodeURIComponent(dateStart.value));
+        if (dateEnd && dateEnd.value) q.push('end=' + encodeURIComponent(dateEnd.value));
+        if (q.length) url += (url.indexOf('?') === -1 ? '?' : '&') + q.join('&');
+        closeDialog();
+        window.location.href = url;
+    });
 
     function buildAnalyticsUrl() {
         var q = [];
@@ -1778,10 +1869,22 @@ body.dark-mode .ana-legend b { color: #f1f5f9; }
                     if (analyticsExamSelect) analyticsExamSelect.value = '';
                 }
                 if (examRow) examRow.hidden = true;
+                if (dateRow) dateRow.hidden = true;
+                if (fmtActions) fmtActions.hidden = false;
+                currentItemDated = false;
             } else {
                 excelBtn.href = item.getAttribute('data-excel');
                 pdfBtn.href = item.getAttribute('data-pdf');
                 if (analyticsRow) analyticsRow.hidden = true;
+                // Date-bearing reports: opening the dialog shows the format
+                // buttons only — the optional date range appears after a
+                // format is chosen (see the excel/pdf click intercepts).
+                currentItemDated = item.getAttribute('data-dated') === '1'
+                               && item.getAttribute('data-exam') !== '1';
+                if (dateRow) dateRow.hidden = true;
+                if (fmtActions) fmtActions.hidden = false;
+                dateBase.excel = item.getAttribute('data-excel');
+                dateBase.pdf = item.getAttribute('data-pdf');
             }
             excelBtn.classList.remove('disabled');
             pdfBtn.classList.remove('disabled');

@@ -226,8 +226,19 @@ class TeacherDashboardTests(TestCase):
         Attendance.objects.create(student=self.s2, status="Absent",
                                   date=timezone.localdate())
 
+    def _finish_first_login(self):
+        """Freshly provisioned teachers are held on the forced password-
+        change page (ForcePasswordChangeMiddleware) — complete it exactly
+        like a real teacher would before loading any portal page."""
+        resp = self.client.post("/change-password/", {
+            "new_password": "Zew9-Kipl-7742-Tam",
+            "confirm_password": "Zew9-Kipl-7742-Tam",
+        })
+        self.assertIn(resp.status_code, (200, 302))
+
     def test_teacher_dashboard_renders_live_data(self):
         self.client.login(username="otieno", password="teachpass1")
+        self._finish_first_login()
         resp = self.client.get(reverse("teacher_dashboard"))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Mr Otieno")
@@ -245,5 +256,6 @@ class TeacherDashboardTests(TestCase):
 
     def test_timetable_links_teacher_classes(self):
         self.client.login(username="otieno", password="teachpass1")
+        self._finish_first_login()
         resp = self.client.get(reverse("teacher_dashboard"))
         self.assertContains(resp, "Grade 9 East")

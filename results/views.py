@@ -7842,6 +7842,17 @@ def _exec_pdf_page(canvas, doc):
 
 
 @control_tower_required
+def ct_templates(request):
+    """Control Tower → Templates: every onboarding Excel template in one
+    place. Files are generated on download from IMPORT_FORMATS — the exact
+    definition ``import_workbook`` validates uploads against — so nothing is
+    stored on disk and headers can never drift from the importer."""
+    from .importers import IMPORT_FORMATS
+    return render(request, "results/ct_templates.html",
+                  {"formats": IMPORT_FORMATS})
+
+
+@control_tower_required
 def ceo_pdf_report(request):
     """Confidential Executive Report (HTML) — CEO / Super Admin only.
 
@@ -9487,35 +9498,44 @@ def help_support(request):
 
 from django.http import HttpResponse
 
+@login_required
 def export_pdf(request):
     # your PDF generation logic here
     return HttpResponse("PDF export coming soon")
 
+@login_required
 def export_excel(request):
     # your Excel generation logic here
     return HttpResponse("Excel export coming soon")
 
+@login_required
 def ai_summary(request):
     # your AI summary logic here
     return HttpResponse("AI summary coming soon")
 from django.shortcuts import render
 
+@login_required
 def academic_reports(request):
     # Later you can query exam results, performance data, etc.
-    return render(request, "academic_reports.html")
+    # Template lives in results/templates/results/ — the bare name 500'd
+    # with TemplateDoesNotExist for every user.
+    return render(request, "results/academic_reports.html")
 from django.shortcuts import render
 
+
+@login_required
 def report_forms(request):
     # Later you can query student report forms from the DB
     return render(request, "results/report_forms.html")
 
 
-
+@login_required
 def finance_reports(request):
     # Later you can query fee payments, balances, revenue analytics
     return render(request, "results/finance_reports.html")
 
 # in results/views.py
+@login_required
 def attendance_reports(request):
     return render(request, "results/attendance_reports.html")
 

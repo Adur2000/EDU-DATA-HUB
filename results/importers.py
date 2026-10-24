@@ -258,7 +258,10 @@ def make_template(data_type):
     fmt = IMPORT_FORMATS[data_type]
     wb = Workbook()
     ws = wb.active
-    ws.title = fmt["label"]
+    # Excel forbids / \ ? * [ ] : in sheet titles — labels like
+    # "Fees / Payments" and "Results / Marks" raised ValueError on save.
+    ws.title = "".join(
+        "-" if ch in ":\\/?*[]" else ch for ch in fmt["label"])
 
     header_fill = PatternFill("solid", fgColor="1E3A5F")
     header_font = Font(bold=True, color="FFFFFF")

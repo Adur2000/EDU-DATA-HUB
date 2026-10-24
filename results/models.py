@@ -3777,7 +3777,7 @@ def resolve_staff_user(staff):
     parts = (staff.name or "").strip().split(" ", 1)
     first = parts[0] if parts else ""
     last = parts[1] if len(parts) > 1 else ""
-    return User.objects.create_user(
+    user = User.objects.create_user(
         username=candidate,
         password=None,
         email=staff.email or "",
@@ -3785,6 +3785,14 @@ def resolve_staff_user(staff):
         last_name=last or "",
         is_staff=True,
     )
+    # Keep the provisioned account inside the staff member's school so
+    # tenant guards recognise the relationship (e.g. a school admin
+    # starting a chat with their own staff record) instead of blocking a
+    # legitimate same-school recipient.
+    if staff.school_id:
+        user.school_id = staff.school_id
+        user.save(update_fields=["school"])
+    return user
 
 
 class StaffPermission(models.Model):

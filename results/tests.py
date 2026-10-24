@@ -286,8 +286,11 @@ class QuickReportExportTests(TestCase):
         # Every registered report is listed with an export link
         from .report_exports import REPORTS
         self.assertGreaterEqual(len(REPORTS), 8)
+        from html import escape
         for r in REPORTS:
-            self.assertContains(resp, r["label"])
+            # Dropdown labels are HTML-escaped in the source
+            # (e.g. "Discipline & Merits").
+            self.assertContains(resp, escape(r["label"]))
             self.assertContains(resp, reverse("report_export", args=[r["key"], "excel"]))
             self.assertContains(resp, reverse("report_export", args=[r["key"], "pdf"]))
 
@@ -2064,10 +2067,16 @@ class ControlTowerGovernanceTests(TestCase):
 
         self.client.force_login(self.admin)
         body = self.client.get(reverse("school_admin_dashboard")).content.decode()
-        self.assertNotIn('data-key="library_borrowings"', body)
-        self.assertNotIn('data-key="library_overdue"', body)
-        self.assertIn('data-key="academic"', body)
-        self.assertIn('data-key="sports_participation"', body)
+        # Ungranted reports stay visible but locked (clicks route to the
+        # Access-Denied page) — so no export URL may be rendered for them.
+        self.assertNotIn('/reports/export/library_borrowings/', body)
+        self.assertNotIn('/reports/export/library_overdue/', body)
+        self.assertIn('data-key="library_borrowings"', body)
+        self.assertIn('data-key="library_overdue"', body)
+        self.assertIn('data-locked="1"', body)
+        # Enabled modules keep their export links.
+        self.assertIn('/reports/export/academic/', body)
+        self.assertIn('/reports/export/sports_participation/', body)
 
     def test_analytics_filter_and_report_cards_gated_by_module(self):
         from results.models import SchoolFeatureAccess

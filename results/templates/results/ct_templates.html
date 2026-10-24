@@ -1,0 +1,91 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Templates — Control Tower · EduData Hub</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<style>
+  .tpl-banner{display:flex;align-items:flex-start;gap:10px;background:rgba(245,185,66,.12);
+    border:1px solid rgba(245,185,66,.45);color:#f5d68a;border-radius:12px;
+    padding:12px 16px;font-size:13px;margin-top:6px;line-height:1.5;}
+  .tpl-banner b{color:#ffe1a1;}
+  .tpl-banner code{background:rgba(0,0,0,.25);padding:1px 6px;border-radius:6px;font-size:12px;}
+  .tpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;margin-top:16px;}
+  .tpl-card{background:linear-gradient(180deg,#15223c,#101a30);border:1px solid #1e2a44;
+    border-radius:14px;padding:18px;display:flex;flex-direction:column;}
+  .tpl-card h3{margin:0 0 2px;font-size:15px;color:#f5b942;letter-spacing:.02em;}
+  .tpl-key{font-size:11px;color:#64748b;letter-spacing:.06em;text-transform:uppercase;font-weight:700;}
+  .tpl-tbl{width:100%;border-collapse:collapse;margin:10px 0 10px;}
+  .tpl-tbl th{color:#8ea0bd;font-size:10px;text-transform:uppercase;letter-spacing:.4px;
+    text-align:left;padding:6px 8px;border-bottom:1px solid #2b3a5c;}
+  .tpl-tbl td{padding:6px 8px;border-bottom:1px solid #1e2a44;font-size:12px;
+    color:#c3cfe4;vertical-align:top;}
+  .tpl-tbl tr:last-child td{border-bottom:0;}
+  .tpl-req{color:#4ade80;font-weight:700;}
+  .tpl-opt{color:#8ea0bd;}
+  .tpl-notes{font-size:11.5px;color:#8ea0bd;margin:0 0 12px;line-height:1.5;}
+  .tpl-dl{margin-top:auto;}
+</style>
+</head>
+<body>
+{% include "partials/ct_sidebar.html" with active="templates" %}
+
+<main class="ct-main">
+  <div class="ct-topbar">
+    <div>
+      <h1>🗂️ Templates</h1>
+      <p class="sub">Onboarding Excel templates — the exact columns every import expects</p>
+    </div>
+    <div class="ct-tools">
+      <a class="ct-btn" href="{% url 'ceo_dashboard' %}">← Control Tower</a>
+    </div>
+  </div>
+
+  {% if messages %}
+    {% for m in messages %}<div class="ct-msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+  {% endif %}
+
+  <div class="tpl-banner">
+    <span style="font-size:17px;">⚡</span>
+    <span><b>Generated on demand — nothing stored on disk.</b>
+      Each file is built at download time from the same definition the importer
+      validates against (<code>IMPORT_FORMATS</code>), so the headers can never
+      drift from what <b>School Admin → Upload Data</b> accepts. Give these to
+      schools during onboarding instead of creating new ones — zero storage
+      cost, always in sync with the system.</span>
+  </div>
+
+  <div class="tpl-grid">
+    {% for key, fmt in formats.items %}
+    <div class="tpl-card">
+      <h3>{{ fmt.icon }} {{ fmt.label }}</h3>
+      <span class="tpl-key">{{ key }} · {{ fmt.columns|length }} columns</span>
+      <table class="tpl-tbl">
+        <thead>
+          <tr><th>Column</th><th>Required</th><th>Guidance</th></tr>
+        </thead>
+        <tbody>
+          {% for c in fmt.columns %}
+          <tr>
+            <td>{{ c.name }}</td>
+            <td>{% if c.required %}<span class="tpl-req">Yes</span>{% else %}<span class="tpl-opt">No</span>{% endif %}</td>
+            <td>{{ c.desc|default:"" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if fmt.notes %}<p class="tpl-notes">{{ fmt.notes }}</p>{% endif %}
+      <div class="tpl-dl">
+        <a class="ct-btn gold" href="{% url 'data_import_template' key %}">⬇ Download {{ fmt.label }} template</a>
+      </div>
+    </div>
+    {% empty %}
+    <p>No template definitions found.</p>
+    {% endfor %}
+  </div>
+</main>
+</body>
+</html>

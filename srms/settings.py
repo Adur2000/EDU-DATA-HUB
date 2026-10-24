@@ -56,6 +56,12 @@ if DEBUG:
     ALLOWED_HOSTS.append('*')  # local / preview development only
 ALLOWED_HOSTS = list(dict.fromkeys(ALLOWED_HOSTS))
 
+# Final production domain used for canonical URLs, Open Graph tags and the
+# sitemap — always the public site, never a temporary development/preview
+# host. Override with PUBLIC_SITE_URL if the domain ever changes.
+PUBLIC_SITE_URL = os.environ.get(
+    'PUBLIC_SITE_URL', 'https://edudatahub.app').rstrip('/')
+
 # The app runs behind TLS-terminating proxies (Cloudflare -> Railway), so trust
 # the forwarded protocol header to detect HTTPS correctly and avoid redirect
 # loops caused by Django believing the request is plain HTTP.

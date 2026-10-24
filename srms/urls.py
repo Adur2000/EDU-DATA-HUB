@@ -5,6 +5,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.http import HttpResponse
 from django.views.static import serve as static_serve
+from django.views.generic import RedirectView
 from results import views as results_views
 from website import views as website_views
 
@@ -25,9 +26,11 @@ urlpatterns = [
     path("login/", results_views.login_view, name="login"),
     path("logout/", auth_views.LogoutView.as_view(next_page="login"), name="logout"),
 
-    # Backwards compatibility: anything that used to expect /home/ to be the
-    # marketing site now reaches it there (the real home is "/").
-    path("home/", website_views.home, name="home_redirect"),
+    # Back-compat: /home/ used to render the marketing homepage at a second
+    # URL (duplicate content). 301 it to the canonical "/" so search engines
+    # index only one address; the URL name is kept for reverse() callers.
+    path("home/", RedirectView.as_view(pattern_name="website:home", permanent=True),
+         name="home_redirect"),
 
     # App routes (ALL views handled inside results/urls.py)
     path("", include("results.urls")),

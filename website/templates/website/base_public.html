@@ -6,6 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}EduData Hub — School Management, Curriculum Intelligence &amp; Analytics{% endblock %}</title>
     <meta name="description" content="{% block meta_description %}EduData Hub gives schools curriculum intelligence, academic results, fees management, attendance and analytics in one secure platform.{% endblock %}">
+    {% if canonical %}
+    <link rel="canonical" href="{{ canonical }}">
+    <meta property="og:url" content="{{ canonical }}">
+    {% endif %}
     {% block social %}{% endblock %}
     <link rel="icon" href="{% static 'images/EduData Hub logo design.png' %}">
     <style>
@@ -455,6 +459,8 @@
         }
         {% block extra_css %}{% endblock %}
     </style>
+    {# Page content is server-rendered; this noscript rule un-hides scroll animations for visitors without JavaScript. #}
+    <noscript><style>.reveal{opacity:1;transform:none}</style></noscript>
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>

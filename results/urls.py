@@ -468,6 +468,9 @@ urlpatterns = [
 
     path("import/data/", views.data_import, name="data_import"),
     path("import/template/<str:data_type>/", views.data_import_template, name="data_import_template"),
+    # Control Tower → Templates (onboarding .xlsx files, generated on download
+    # from IMPORT_FORMATS so nothing is stored and headers stay in sync).
+    path("control-tower/templates/", views.ct_templates, name="ct_templates"),
 
     # ── GRADING ENGINE (configurable, multi-school) ──────────────
     path("grading/",                              grading_views.grading_home,             name="grading_home"),

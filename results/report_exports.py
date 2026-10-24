@@ -51,12 +51,37 @@ REPORTS = [
     {"key": "payroll", "label": "Payroll Register", "icon": "🧾", "module": "hr"},
 ]
 
+# Reports whose rows carry a date dimension — the dashboard dialog offers an
+# optional From/To range for these, and ``report_export`` honours
+# ``?start=YYYY-MM-DD&end=YYYY-MM-DD``. Static directories (students, fee
+# aggregates, rosters…) stay full-export only.
+DATED_REPORTS = {
+    "attendance", "teacher_attendance", "library_borrowings",
+    "library_overdue", "discipline", "health_visits", "boarding",
+    "staff_directory",
+}
+for _r in REPORTS:
+    _r["dated"] = _r["key"] in DATED_REPORTS
+
 REPORT_KEYS = {r["key"] for r in REPORTS}
 
 
 # ---------------------------------------------------------------------------
 # Data collectors — each returns (title, headers, rows)
 # ---------------------------------------------------------------------------
+def _apply_date_range(qs, field, start, end, is_datetime=False):
+    """Optional From/To narrowing for dated reports — inclusive of both
+    ends (a DateTime field on the end side runs through that whole day)."""
+    if start:
+        qs = qs.filter(**{f"{field}__gte": start})
+    if end:
+        if is_datetime:
+            qs = qs.filter(**{f"{field}__lt": end + datetime.timedelta(days=1)})
+        else:
+            qs = qs.filter(**{f"{field}__lte": end})
+    return qs
+
+
 def _collect_academic(school, exam=None, class_id=None, stream_id=None):
     """CBC-style per-exam report matching the sidebar 'Export Results (As Excel)'
     button: S/No, Student Name, then every subject with its performance level,
@@ -176,10 +201,11 @@ def _collect_fee(school):
     return "Fee Report", headers, rows
 
 
-def _collect_attendance(school):
+def _collect_attendance(school, start=None, end=None):
     qs = Attendance.objects.select_related("student")
     if school is not None:
         qs = qs.filter(student__school=school)
+    qs = _apply_date_range(qs, "date", start, end)
     qs = qs.order_by("-date", "student__name")[:2000]
     headers = ["Student ID", "Student Name", "Date", "Status"]
     rows = [
@@ -190,10 +216,11 @@ def _collect_attendance(school):
     return "Attendance Report", headers, rows
 
 
-def _collect_teacher_attendance(school):
+def _collect_teacher_attendance(school, start=None, end=None):
     qs = TeacherAttendance.objects.select_related("teacher")
     if school is not None:
         qs = qs.filter(teacher__school=school)
+    qs = _apply_date_range(qs, "date", start, end)
     qs = qs.order_by("-date")[:2000]
     headers = ["Teacher", "Date", "Status", "Login Time", "Logout Time"]
     rows = [
@@ -206,11 +233,12 @@ def _collect_teacher_attendance(school):
     return "Teacher Attendance Report", headers, rows
 
 
-def _collect_library_borrowings(school):
+def _collect_library_borrowings(school, start=None, end=None):
     from modules.library.models import BookLoan
     qs = BookLoan.objects.select_related("copy__book", "student", "borrower_user")
     if school is not None:
         qs = qs.filter(school=school)
+    qs = _apply_date_range(qs, "borrowed_at", start, end, is_datetime=True)
     qs = qs.order_by("-borrowed_at")[:2000]
     headers = ["Book", "Barcode", "Borrower", "Type", "Borrowed", "Due", "Returned", "Status", "Renewals"]
     rows = [
@@ -228,12 +256,13 @@ def _collect_library_borrowings(school):
     return "Library Borrowings Report", headers, rows
 
 
-def _collect_library_overdue(school):
+def _collect_library_overdue(school, start=None, end=None):
     from modules.library.models import BookLoan
     today = datetime.date.today()
     qs = BookLoan.objects.filter(status="borrowed", due_date__lt=today).select_related("copy__book", "student")
     if school is not None:
         qs = qs.filter(school=school)
+    qs = _apply_date_range(qs, "due_date", start, end)
     qs = qs.order_by("due_date")[:2000]
     headers = ["Book", "Barcode", "Borrower", "Due Date", "Days Overdue"]
     rows = [
@@ -282,13 +311,14 @@ def _collect_students(school):
     return "Student Directory Report", headers, rows
 
 
-def _collect_discipline(school):
+def _collect_discipline(school, start=None, end=None):
     """Merit / demerit ledger across the school's behavior records."""
     from modules.discipline.models import BehaviorRecord
 
     qs = BehaviorRecord.objects.select_related("student", "category")
     if school is not None:
         qs = qs.filter(school=school)
+    qs = _apply_date_range(qs, "timestamp", start, end, is_datetime=True)
     qs = qs.order_by("-timestamp")[:2000]
     headers = ["Date", "Student ID", "Student Name", "Category", "Type",
                "Points", "Description", "Status"]
@@ -333,13 +363,14 @@ def _collect_transport(school):
     return "Transport Roster Report", headers, rows
 
 
-def _collect_health_visits(school):
+def _collect_health_visits(school, start=None, end=None):
     """Clinic visit log with vitals, diagnosis and follow-ups."""
     from modules.health.models import ClinicVisit
 
     qs = ClinicVisit.objects.select_related("student")
     if school is not None:
         qs = qs.filter(school=school)
+    qs = _apply_date_range(qs, "visit_datetime", start, end, is_datetime=True)
     qs = qs.order_by("-visit_datetime")[:2000]
     headers = ["Date", "Student ID", "Student Name", "Urgency", "Symptoms",
                "Temp (°C)", "Diagnosis", "Treatment", "Follow-up"]
@@ -359,7 +390,7 @@ def _collect_health_visits(school):
     return "Clinic Visits Report", headers, rows
 
 
-def _collect_boarding(school):
+def _collect_boarding(school, start=None, end=None):
     """Live boarding occupancy: student -> dorm/room/bed."""
     from modules.accommodation.models import BedAllocation
 
@@ -368,6 +399,7 @@ def _collect_boarding(school):
     )
     if school is not None:
         qs = qs.filter(school=school)
+    qs = _apply_date_range(qs, "allocated_date", start, end)
     qs = qs.order_by("bed__room__dormitory__name", "bed__room__room_number",
                      "bed__bed_number")[:2000]
     headers = ["Student ID", "Student Name", "Dormitory", "Room", "Bed",
@@ -386,13 +418,14 @@ def _collect_boarding(school):
     return "Boarding Allocation Report", headers, rows
 
 
-def _collect_staff_directory(school):
+def _collect_staff_directory(school, start=None, end=None):
     """Full staff registry with role, contacts, IDs and payroll number."""
     from .models import StaffRecord
 
     qs = StaffRecord.objects.select_related("teacher")
     if school is not None:
         qs = qs.filter(school=school)
+    qs = _apply_date_range(qs, "created_at", start, end, is_datetime=True)
     qs = qs.order_by("name")[:2000]
     headers = ["Name", "Role", "TSC No.", "Payroll No.", "Email", "Phone",
                "National ID", "Added"]
@@ -470,7 +503,11 @@ _COLLECTORS = {
 def _excel_response(title, headers, rows, filename, school=None, subtitle=""):
     wb = Workbook()
     ws = wb.active
-    ws.title = (title or "Report")[:31]
+    # Sheet titles may be built from school/exam names — Excel forbids
+    # / \ ? * [ ] : so sanitise before save (ValueError otherwise).
+    ws.title = "".join(
+        "-" if ch in ":\\/?*[]" else ch
+        for ch in (title or "Report"))[:31]
 
     start_row = 1
     last_col = chr(64 + min(max(len(headers), 1), 26))
@@ -658,7 +695,27 @@ def report_export(request, report_key, fmt):
         # give it only the class/stream scope; Excel shows the full label.
         subtitle = exam_label if fmt == "excel" else " · ".join(extra.get("scope_bits", []))
     else:
-        title, headers, rows = _COLLECTORS[report_key](school)
+        # Optional date range (?start=&end=, ISO dates) for dated reports —
+        # invalid values are ignored so a plain full-report export still works.
+        def _iso(v):
+            try:
+                return datetime.date.fromisoformat(v) if v else None
+            except (TypeError, ValueError):
+                return None
+
+        start = _iso(request.GET.get("start", ""))
+        end = _iso(request.GET.get("end", ""))
+        if start and end and end < start:
+            start, end = end, start  # tolerate reversed picks
+        if report_key in DATED_REPORTS and (start or end):
+            title, headers, rows = _COLLECTORS[report_key](
+                school, start=start, end=end)
+            subtitle = (
+                f"{start} to {end}" if start and end
+                else f"from {start}" if start else f"until {end}"
+            )
+        else:
+            title, headers, rows = _COLLECTORS[report_key](school)
 
     if fmt == "excel":
         return _excel_response(title, headers, rows, f"{report_key}_report", school=school, subtitle=subtitle)
