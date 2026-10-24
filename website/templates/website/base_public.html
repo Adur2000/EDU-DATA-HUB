@@ -410,6 +410,15 @@
             background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);
             color:#cfe0f7;padding:5px 11px;border-radius:999px;
         }
+        .foot-addr{margin:8px 0 0;font-size:.9rem;color:#9db4d8;display:flex;gap:7px;align-items:flex-start}
+        .foot-social{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+        .foot-social a{
+            display:inline-flex;align-items:center;justify-content:center;
+            width:36px;height:36px;border-radius:10px;font-size:15px;
+            background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);
+            transition:background .15s ease,transform .15s ease;
+        }
+        .foot-social a:hover{background:#16306b;transform:translateY(-2px);text-decoration:none}
         .foot-base{
             border-top:1px solid rgba(255,255,255,.12);margin-top:34px;padding-top:18px;font-size:.85rem;
             display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#7f96bd;
@@ -499,7 +508,7 @@
             <div>
                 <a class="foot-brand" href="/">
                     <img src="{% static 'images/EduData Hub logo design.png' %}" alt="">
-                    <b>EduData Hub</b>
+                    <b>{{ help_contact.company_name|default:"EduData Hub" }}</b>
                 </a>
                 <p>
                     One secure platform for curriculum intelligence, academic
@@ -509,6 +518,21 @@
                 <div class="foot-badges">
                     <span>100% web-based</span><span>Role-based access</span><span>Any device</span>
                 </div>
+                {% if help_contact.physical_address %}
+                <p class="foot-addr">📍 {{ help_contact.physical_address }}</p>
+                {% endif %}
+                {% if help_contact.support_hours %}
+                <p class="foot-addr">🕘 {{ help_contact.support_hours }}</p>
+                {% endif %}
+                {% if help_contact.facebook_url or help_contact.twitter_url or help_contact.instagram_url or help_contact.linkedin_url or help_contact.youtube_url %}
+                <div class="foot-social" aria-label="Social media">
+                    {% if help_contact.facebook_url %}<a href="{{ help_contact.facebook_url }}" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook">📘</a>{% endif %}
+                    {% if help_contact.twitter_url %}<a href="{{ help_contact.twitter_url }}" target="_blank" rel="noopener" aria-label="Twitter / X" title="Twitter / X">🐦</a>{% endif %}
+                    {% if help_contact.instagram_url %}<a href="{{ help_contact.instagram_url }}" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram">📸</a>{% endif %}
+                    {% if help_contact.linkedin_url %}<a href="{{ help_contact.linkedin_url }}" target="_blank" rel="noopener" aria-label="LinkedIn" title="LinkedIn">💼</a>{% endif %}
+                    {% if help_contact.youtube_url %}<a href="{{ help_contact.youtube_url }}" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube">▶️</a>{% endif %}
+                </div>
+                {% endif %}
             </div>
             <div>
                 <h4>Product</h4>
@@ -536,15 +560,18 @@
             <div>
                 <h4>Get in touch</h4>
                 <ul>
-                    {% if contact.support_email %}<li><a href="mailto:{{ contact.support_email }}">{{ contact.support_email }}</a></li>{% endif %}
-                    {% if contact.phone_number %}<li>{{ contact.phone_number }}</li>{% endif %}
-                    {% if contact.whatsapp_number %}<li>WhatsApp: {{ contact.whatsapp_number }}</li>{% endif %}
+                    {% if help_contact.company_email %}<li><a href="mailto:{{ help_contact.company_email }}">✉️ Company email: {{ help_contact.company_email }}</a></li>{% endif %}
+                    {% if help_contact.support_email %}<li><a href="mailto:{{ help_contact.support_email }}">🛟 Support email: {{ help_contact.support_email }}</a></li>{% endif %}
+                    {% if help_contact.emergency_email %}<li><a href="mailto:{{ help_contact.emergency_email }}">🚨 Emergency email: {{ help_contact.emergency_email }}</a></li>{% endif %}
+                    {% if help_contact.phone_number %}<li><a href="tel:{{ help_contact.phone_number }}">📱 Phone: {{ help_contact.phone_number }}</a></li>{% endif %}
+                    {% if help_contact.whatsapp_number %}<li><a href="https://wa.me/{{ help_contact.whatsapp_number|cut:'+'|cut:' '|cut:'-' }}">💬 WhatsApp: {{ help_contact.whatsapp_number }}</a></li>{% endif %}
+                    {% if help_contact.website_url %}<li><a href="{{ help_contact.website_url }}" target="_blank" rel="noopener">🌐 Visit our website</a></li>{% endif %}
                     <li><a href="/terms/">Terms of service</a></li>
                 </ul>
             </div>
         </div>
         <div class="foot-base">
-            <span>&copy; {{ year }} {{ contact.company_name }}</span>
+            <span>&copy; {{ year }} {{ help_contact.company_name|default:"EduData Hub" }}</span>
             <span>Curriculum · Results · Fees · Attendance · Analytics</span>
         </div>
     </div>
