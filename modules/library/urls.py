@@ -65,6 +65,8 @@ urlpatterns = [
     path("lookup/copy/", views.copy_lookup, name="copy_lookup"),
 
     # Revision Centre (school-facing; published materials only)
+    path("revision/upload/", revision_views.revision_upload,
+         name="revision_upload"),
     path("revision/", revision_views.revision_centre, name="revision_centre"),
     path("revision/<int:material_id>/", revision_views.revision_detail,
          name="revision_detail"),

@@ -67,6 +67,21 @@ def _is_ct(user):
         user.is_superuser or getattr(user, "role", None) in ("ceo", "super_admin"))
 
 
+#: Students and parents consume materials; they never add to school records.
+_UPLOAD_BLOCKED_ROLES = {"student", "parent"}
+
+
+def _may_upload(user):
+    """School-side upload right: staff of an actual school (school admins,
+    teachers, staff). Students/parents are blocked, and Control Tower users
+    — who have no school of their own — keep using the CT workflow."""
+    if not user or not user.is_authenticated:
+        return False
+    if getattr(user, "school", None) is None:
+        return False
+    return (getattr(user, "role", None) or "") not in _UPLOAD_BLOCKED_ROLES
+
+
 def revision_gate(view_func):
     """School-side gate: login + active subscription (library_gate — the rest
     of Library Management uses exactly this) plus the existing per-staff
@@ -105,14 +120,17 @@ def _visible_materials(school):
     """Published materials this school is entitled to see.
 
     Blank availability scope = global (default). Targeted materials only
-    match their own schools. Drafts/unpublished/archived never get in.
+    match their own schools, and a material uploaded BY a school is never
+    shown to any other school. Drafts/unpublished/archived never get in.
     """
     qs = RevisionMaterial.objects.all()
     if school is None:
         # No school context (superuser/CT) — only globally scoped material.
-        return qs.filter(status="published", schools__isnull=True)
+        return qs.filter(status="published", schools__isnull=True,
+                         school__isnull=True)
     return (qs.filter(status="published")
               .filter(Q(schools__isnull=True) | Q(schools=school))
+              .filter(Q(school__isnull=True) | Q(school=school))
               .distinct())
 
 
@@ -226,7 +244,103 @@ def revision_centre(request):
         "recently_added": recently_added,
         "filter_qs": _filter_qs(request),
         "material_types": RevisionMaterial.MATERIAL_TYPES,
+        "can_upload": _may_upload(request.user),
     })
+
+
+def _school_upload_context(school, base=None):
+    """Form context for the school-side upload page. Same academic
+    suggestions as the CT form, but class/grade choices come from the
+    school's OWN classes — falling back to the system-wide list when the
+    school has not registered any classes yet, so uploading never blocks."""
+    def distinct(qs):
+        return list(qs.order_by().values_list("name", flat=True).distinct())
+
+    own_classes = list(
+        SchoolClass.objects.filter(school=school).exclude(name="")
+        .order_by("name").values_list("name", flat=True).distinct())
+    ctx = _ct_filter_values()
+    ctx.update({
+        "class_options": own_classes or ctx["class_options"],
+        "subject_options": distinct(Subject.objects.filter(school=school)),
+        "errors": {},
+        "values": {},
+        "material": None,
+        "school": school,
+    })
+    if base:
+        ctx.update(base)
+    return ctx
+
+
+@revision_gate
+def revision_upload(request):
+    """School staff upload their OWN revision material for their school's
+    records. The row is owned by their school (``school`` FK) and scoped to
+    it, so it only ever appears in that school's Revision Centre — never in
+    another school's, and never as a platform-wide resource.
+
+    Control Tower users keep using the CT Revision Materials workflow.
+    """
+    user = request.user
+    if not _may_upload(user):
+        messages.error(
+            request,
+            "Only school staff can upload revision materials for a school. "
+            "Control Tower resources are uploaded from the Control Tower.")
+        return redirect("module_library:revision_centre")
+    school = user.school
+
+    if request.method == "POST":
+        cleaned, errors = _validate_submission(request)
+        if errors:
+            return render(request, "library/revision_upload.html",
+                          _school_upload_context(school, {
+                              "errors": errors,
+                              "values": _values_from_post(request.POST),
+                          }), status=400)
+        now = timezone.now()
+        material = RevisionMaterial(
+            title=cleaned["title"],
+            description=cleaned["description"],
+            material_type=cleaned["material_type"],
+            class_name=cleaned["class_name"],
+            subject_name=cleaned["subject_name"],
+            examination_name=cleaned["examination_name"],
+            examination_year=cleaned["examination_year"],
+            academic_year_name=cleaned["academic_year_name"],
+            term_name=cleaned["term_name"],
+            source=cleaned["source"],
+            original_filename=_clean_original_name(cleaned["file"].name),
+            file=cleaned["file"],
+            created_by=user,
+            school=school,
+            # School uploads go live in the school's own centre immediately.
+            status="published",
+            published_at=now,
+            published_by=user,
+        )
+        material.save()
+        # Availability scope: this school only — never leaks to others.
+        material.schools.set([school])
+        log_event(
+            user, school,
+            f"School revision material uploaded: {material.title}",
+            action_type=EVENT_TYPE_UPLOAD, module="library",
+            model_name="RevisionMaterial", object_id=material.pk,
+            details=f"{material.get_material_type_display()} | "
+                    f"{material.class_name} | {material.subject_name} | "
+                    f"{material.original_filename}",
+            request=request,
+        )
+        messages.success(
+            request,
+            f"'{material.title}' uploaded — it is now in your school's "
+            "Revision Centre.")
+        return redirect("module_library:revision_centre")
+
+    return render(request, "library/revision_upload.html",
+                  _school_upload_context(school))
 
 
 @revision_gate
@@ -301,13 +415,17 @@ def revision_download(request, material_id):
 # ═════════════════════════════════════════════════════════════════════════
 def _ct_filter_values():
     """Dropdown suggestions come from the existing academic structure —
-    no second class/subject system is invented."""
+    no second class/subject system is invented. Class/grade choices are
+    collected across **every** school in the system, deduplicated and
+    sorted, so the picker only offers classes that actually exist."""
 
     def distinct(qs):
         return list(qs.order_by().values_list("name", flat=True).distinct())
 
     return {
-        "class_options": distinct(SchoolClass.objects.all()),
+        "class_options": list(
+            SchoolClass.objects.exclude(name="")
+            .order_by("name").values_list("name", flat=True).distinct()),
         "subject_options": distinct(Subject.objects.all()),
         "academic_year_options": distinct(AcademicYear.objects.all()),
         "term_options": distinct(Term.objects.all()),

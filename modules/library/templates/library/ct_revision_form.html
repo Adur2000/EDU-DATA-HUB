@@ -41,12 +41,18 @@
 
             <div>
                 <label>Class / Grade *</label>
-                <input class="ct-input" style="width:100%;" type="text" name="class_name"
-                       list="class-options" maxlength="100" required
-                       value="{{ values.class_name }}" placeholder="e.g. Form 3">
-                <datalist id="class-options">
-                    {% for c in class_options %}<option value="{{ c }}">{% endfor %}
-                </datalist>
+                <select class="ct-select" style="width:100%;" name="class_name" required>
+                    <option value="">— Select class / grade —</option>
+                    {% for c in class_options %}
+                    <option value="{{ c }}" {% if values.class_name == c %}selected{% endif %}>{{ c }}</option>
+                    {% endfor %}
+                    {% if values.class_name and values.class_name not in class_options %}
+                    <option value="{{ values.class_name }}" selected>{{ values.class_name }}</option>
+                    {% endif %}
+                </select>
+                <small style="color:var(--ct-muted);">
+                    Classes and grades registered across all schools in the system.
+                </small>
                 {% if errors.class_name %}<small style="color:#f87171;">{{ errors.class_name }}</small>{% endif %}
             </div>
 

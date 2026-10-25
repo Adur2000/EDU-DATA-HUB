@@ -99,14 +99,17 @@ class NavigationTests(RevisionTestBase):
         self.assertContains(res, reverse("module_library:ct_revision_materials"))
         self.assertContains(res, "Revision Materials")
 
-    def test_revision_centre_in_school_admin_library_navigation(self):
+    def test_revision_centre_reachable_through_library_management(self):
         self.login(self.admin_a)
         res = self.client.get(reverse("school_admin_dashboard"))
         self.assertEqual(res.status_code, 200)
-        # Revision Centre sits inside the Library Management submenu…
-        self.assertContains(res, reverse("module_library:revision_centre"))
-        # …and the existing Library Management link is still there.
+        # The sidebar keeps a single Library Management link — no dropdown.
         self.assertContains(res, reverse("module_library:dashboard"))
+        self.assertNotContains(res, "librarySubmenu")
+        # Revision Centre is a tab inside Library Management itself.
+        lib = self.client.get(reverse("module_library:dashboard"))
+        self.assertEqual(lib.status_code, 200)
+        self.assertContains(lib, reverse("module_library:revision_centre"))
 
     def test_library_pages_still_render(self):
         self.login(self.admin_a)
@@ -203,6 +206,25 @@ class UploadAndManagementTests(RevisionTestBase):
         }
         data.update(overrides)
         return data
+
+    def test_upload_form_class_picker_lists_system_classes_only(self):
+        self.login(self.ceo)
+        # A class registered by ANOTHER school must be offered as well.
+        SchoolClass.objects.create(name="Grade 9", school=self.school_b)
+        res = self.client.get(reverse("module_library:ct_revision_upload"))
+        self.assertEqual(res.status_code, 200)
+        # Strict <select> — the free-text input + datalist are gone.
+        self.assertContains(res, 'name="class_name"')
+        self.assertNotContains(res, 'list="class-options"')
+        # Choices come from the classes/grades of every school, deduplicated.
+        self.assertContains(res, 'value="Form 3"')   # school A
+        self.assertContains(res, 'value="Grade 9"')  # school B
+        # A material whose class is no longer registered stays selectable
+        # when editing, so legacy records remain saveable.
+        res = self.client.get(
+            reverse("module_library:ct_revision_edit", args=[self.draft.pk]))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'value="Form 1" selected')
 
     def test_authorized_upload_creates_draft(self):
         self.login(self.ceo)
@@ -539,3 +561,103 @@ class DownloadAndStorageTests(RevisionTestBase):
         self.assertRedirects(
             res, reverse("module_library:revision_detail",
                          args=[material.pk]))
+
+
+class SchoolUploadTests(RevisionTestBase):
+    """Schools upload their OWN materials for their records — owned by and
+    visible only to that school, never leaking to other schools."""
+
+    URL = reverse("module_library:revision_upload")
+
+    def _payload(self, **overrides):
+        data = {
+            "title": "School A Local Worksheet",
+            "class_name": "Form 3",
+            "subject_name": "History",
+            "material_type": "worksheet",
+            "examination_name": "Class-test",
+            "examination_year": "2025",
+            "academic_year_name": "2026",
+            "term_name": "Term 2",
+            "source": "School-internal",
+            "description": "For our learners.",
+        }
+        data.update(overrides)
+        return data
+
+    def test_school_staff_can_upload_for_their_records(self):
+        self.login(self.admin_a)
+        res = self.client.post(
+            self.URL, {**self._payload(), "file": pdf_file("worksheet.pdf")})
+        self.assertEqual(res.status_code, 302)
+        material = RevisionMaterial.objects.get(
+            title="School A Local Worksheet")
+        self.assertEqual(material.school, self.school_a)   # owned by school A
+        self.assertEqual(material.status, "published")     # live in their centre
+        self.assertEqual(list(material.schools.all()),
+                         [self.school_a])                  # scoped: A only
+        self.assertEqual(material.created_by, self.admin_a)
+
+    def test_school_material_visible_only_to_own_school(self):
+        self.login(self.admin_a)
+        res = self.client.post(
+            self.URL, {**self._payload(), "file": pdf_file("ws.pdf")})
+        self.assertEqual(res.status_code, 302)
+        # Own school sees it in its Revision Centre…
+        res = self.client.get(CENTRE_URL)
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "School A Local Worksheet")
+        # …and staff see the Upload Material button there.
+        self.assertContains(res, reverse("module_library:revision_upload"))
+        # …the other school does not, but still sees the platform material.
+        self.login(self.admin_b)
+        res = self.client.get(CENTRE_URL)
+        self.assertEqual(res.status_code, 200)
+        self.assertNotContains(res, "School A Local Worksheet")
+        self.assertContains(res, self.published.title)
+
+    def test_upload_form_lists_own_school_classes_only(self):
+        SchoolClass.objects.create(name="Form 2", school=self.school_b)
+        self.login(self.admin_a)
+        res = self.client.get(self.URL)
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'name="class_name"')
+        self.assertContains(res, 'value="Form 3"')      # own class offered
+        self.assertNotContains(res, 'value="Form 2"')   # other school's not
+        # No platform availability-scope picker on the school side.
+        self.assertNotContains(res, 'name="schools"')
+
+    def test_students_and_parents_cannot_upload(self):
+        for role in ("student", "parent"):
+            user = User.objects.create_user(
+                username=f"{role}_x", email=f"{role}@x.test", password="x",
+                role=role, school=self.school_a)
+            self.login(user)
+            res = self.client.get(self.URL)
+            self.assertEqual(res.status_code, 302)
+            res = self.client.post(
+                self.URL,
+                {**self._payload(title=f"Nope {role}"), "file": pdf_file()})
+            self.assertEqual(res.status_code, 302)
+        self.assertFalse(
+            RevisionMaterial.objects.filter(title__startswith="Nope").exists())
+
+    def test_ct_user_without_school_redirected(self):
+        self.login(self.ceo)
+        res = self.client.get(self.URL)
+        self.assertEqual(res.status_code, 302)
+        self.assertEqual(RevisionMaterial.objects.count(), 2)  # setUp only
+
+    def test_uploads_appear_in_ct_management(self):
+        self.login(self.admin_a)
+        self.client.post(
+            self.URL, {**self._payload(), "file": pdf_file("ws.pdf")})
+        self.login(self.ceo)
+        res = self.client.get(CT_URL + "?tab=all")
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "School A Local Worksheet")
+
+    def test_anonymous_redirected_to_login(self):
+        res = self.client.get(self.URL)
+        self.assertEqual(res.status_code, 302)
+        self.assertIn("login", res["Location"])

@@ -1,0 +1,161 @@
+{% extends "library/base_library.html" %}
+{% block library_actions %}
+<a class="library-btn ghost" href="{% url 'module_library:revision_centre' %}">← Revision Centre</a>
+<a class="library-btn ghost" href="{% url 'module_library:dashboard' %}">Library Dashboard</a>
+{% endblock %}
+
+{% block library_content %}
+<style>
+.up-card{background:#fff;border:1px solid #e5eaf2;border-radius:13px;padding:18px;box-shadow:0 2px 10px #0f172a0d}
+.up-card h2{margin:0 0 4px;color:#163a5f;font-size:1.15rem}
+.up-card .rc-sub{margin:0 0 14px;font-size:.83rem;color:#6b7280}
+.up-note{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:9px;padding:10px 12px;font-size:.8rem;margin-bottom:14px}
+.up-note.error{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+.up-note ul{margin:5px 0 0 18px;padding:0}
+.up-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:11px}
+.up-grid label{font-size:.76rem;font-weight:700;color:#4b5563;display:block;margin-bottom:4px}
+.up-grid .full{grid-column:1/-1}
+.up-grid input,.up-grid select,.up-grid textarea{width:100%;box-sizing:border-box;padding:9px 10px;
+    border:1px solid #d5dbe5;border-radius:8px;font:inherit;font-size:.86rem;background:#fbfcfe}
+.up-grid textarea{min-height:90px;resize:vertical}
+.up-grid input:focus,.up-grid select:focus,.up-grid textarea:focus{outline:2px solid #2575fc33;border-color:#2575fc}
+.up-err{color:#b91c1c;font-size:.75rem;display:block;margin-top:3px}
+.up-hint{color:#6b7280;font-size:.74rem;display:block;margin-top:4px}
+.up-actions{display:flex;gap:9px;margin-top:15px;flex-wrap:wrap;align-items:center}
+</style>
+
+<div class="up-card">
+    <h2>⬆️ Upload material for {{ school.name }}</h2>
+    <p class="rc-sub">Add your school's own revision resources — past papers, notes,
+        worksheets, marking schemes — to your school's records.</p>
+
+    <div class="up-note">
+        📚 This material is published to <b>{{ school.name }}</b> only. Platform-wide
+        resources from the Control Tower stay managed there, separately.
+    </div>
+
+    {% if errors %}
+    <div class="up-note error">
+        <b>Please fix the following:</b>
+        <ul>{% for field, msg in errors.items %}<li>{{ msg }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        <div class="up-grid">
+
+            <div class="full">
+                <label>Material Title *</label>
+                <input type="text" name="title" maxlength="255" required
+                       value="{{ values.title }}"
+                       placeholder="e.g. Form 2 History Worksheet — Term 2">
+                {% if errors.title %}<span class="up-err">{{ errors.title }}</span>{% endif %}
+            </div>
+
+            <div>
+                <label>Class / Grade *</label>
+                <select name="class_name" required>
+                    <option value="">— Select class / grade —</option>
+                    {% for c in class_options %}
+                    <option value="{{ c }}" {% if values.class_name == c %}selected{% endif %}>{{ c }}</option>
+                    {% endfor %}
+                    {% if values.class_name and values.class_name not in class_options %}
+                    <option value="{{ values.class_name }}" selected>{{ values.class_name }}</option>
+                    {% endif %}
+                </select>
+                <span class="up-hint">Your school's registered classes and grades.</span>
+                {% if errors.class_name %}<span class="up-err">{{ errors.class_name }}</span>{% endif %}
+            </div>
+
+            <div>
+                <label>Subject *</label>
+                <input type="text" name="subject_name" list="subject-options"
+                       maxlength="100" required value="{{ values.subject_name }}"
+                       placeholder="e.g. History">
+                <datalist id="subject-options">
+                    {% for s in subject_options %}<option value="{{ s }}">{% endfor %}
+                </datalist>
+                {% if errors.subject_name %}<span class="up-err">{{ errors.subject_name }}</span>{% endif %}
+            </div>
+
+            <div>
+                <label>Material Type *</label>
+                <select name="material_type" required>
+                    {% for value, label in material_types %}
+                    <option value="{{ value }}" {% if values.material_type == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                {% if errors.material_type %}<span class="up-err">{{ errors.material_type }}</span>{% endif %}
+            </div>
+
+            <div>
+                <label>Examination Name</label>
+                <input type="text" name="examination_name" list="exam-options"
+                       maxlength="150" value="{{ values.examination_name }}"
+                       placeholder="e.g. KCSE / Mock / Cat 1">
+                <datalist id="exam-options">
+                    {% for e in exam_options %}<option value="{{ e }}">{% endfor %}
+                </datalist>
+                {% if errors.examination_name %}<span class="up-err">{{ errors.examination_name }}</span>{% endif %}
+            </div>
+
+            <div>
+                <label>Examination Year</label>
+                <input type="number" name="examination_year" min="1900" max="2100"
+                       value="{{ values.examination_year }}" placeholder="e.g. 2023">
+                {% if errors.examination_year %}<span class="up-err">{{ errors.examination_year }}</span>{% endif %}
+            </div>
+
+            <div>
+                <label>Academic Year</label>
+                <input type="text" name="academic_year_name" list="ay-options"
+                       maxlength="20" value="{{ values.academic_year_name }}"
+                       placeholder="e.g. 2026">
+                <datalist id="ay-options">
+                    {% for y in academic_year_options %}<option value="{{ y }}">{% endfor %}
+                </datalist>
+            </div>
+
+            <div>
+                <label>Term</label>
+                <input type="text" name="term_name" list="term-options" maxlength="20"
+                       value="{{ values.term_name }}" placeholder="e.g. Term 2">
+                <datalist id="term-options">
+                    {% for t in term_options %}<option value="{{ t }}">{% endfor %}
+                </datalist>
+            </div>
+
+            <div>
+                <label>Source / Examination Board</label>
+                <input type="text" name="source" maxlength="150"
+                       value="{{ values.source }}"
+                       placeholder="e.g. KNEC, School-internal">
+            </div>
+
+            <div class="full">
+                <label>Description / Instructions</label>
+                <textarea name="description"
+                          placeholder="Anything learners should know before opening this material…">{{ values.description }}</textarea>
+            </div>
+
+            <div class="full">
+                <label>File *</label>
+                <input type="file" name="file" required
+                       accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.png,.jpg,.jpeg,.webp,.zip">
+                <span class="up-hint">
+                    PDF, Word, PowerPoint, Excel, images, text/CSV or ZIP — max 25 MB.
+                    Content is verified against the file extension.
+                </span>
+                {% if errors.file %}<span class="up-err">{{ errors.file }}</span>{% endif %}
+            </div>
+        </div>
+
+        <div class="up-actions">
+            <button class="library-btn success" type="submit">⬆️ Upload to my school</button>
+            <a class="library-btn ghost" href="{% url 'module_library:revision_centre' %}">✖️ Cancel</a>
+            <span class="hint">Goes live in your Revision Centre immediately.</span>
+        </div>
+    </form>
+</div>
+{% endblock %}

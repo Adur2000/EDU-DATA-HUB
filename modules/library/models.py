@@ -528,6 +528,15 @@ class RevisionMaterial(models.Model):
         help_text="Leave empty to make the material available to all schools.")
     download_count = models.PositiveIntegerField(default=0)
 
+    #: Owning school when a school uploaded the material itself for its own
+    #: records (school-side Revision Centre upload). NULL = platform material
+    #: managed by the Control Tower. A school-owned row is only ever shown to
+    #: that school, regardless of the availability scope above.
+    school = models.ForeignKey(
+        "results.School", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="revision_materials_owned",
+        verbose_name="Uploaded by school")
+
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
         null=True, blank=True, related_name="revision_materials_created")
@@ -566,14 +575,19 @@ class RevisionMaterial(models.Model):
         return self.file_extension in self.PREVIEW_EXTENSIONS
 
     def available_to(self, school):
-        """School-isolation rule: only published, in-scope materials."""
+        """School-isolation rule: only published, in-scope materials.
+        A school-owned material is never available to another school, even
+        if its availability scope were somehow empty."""
         if self.status != "published":
+            return False
+        if school is None:
+            return self.school_id is None and not self.schools.exists()
+        school_pk = getattr(school, "pk", school)
+        if self.school_id is not None and self.school_id != school_pk:
             return False
         if not self.schools.exists():
             return True  # global scope (default)
-        if school is None:
-            return False
-        return self.schools.filter(pk=getattr(school, "pk", school)).exists()
+        return self.schools.filter(pk=school_pk).exists()
 
     @property
     def scope_label(self):

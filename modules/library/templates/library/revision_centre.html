@@ -1,6 +1,7 @@
 {% extends "library/base_library.html" %}
 {% block library_actions %}
 <a class="library-btn ghost" href="{% url 'module_library:dashboard' %}">← Library Dashboard</a>
+{% if can_upload %}<a class="library-btn success" href="{% url 'module_library:revision_upload' %}">⬆️ Upload Material</a>{% endif %}
 {% endblock %}
 
 {% block library_content %}
