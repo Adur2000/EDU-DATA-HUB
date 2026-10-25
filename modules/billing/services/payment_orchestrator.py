@@ -188,6 +188,12 @@ class PaymentOrchestrator:
         double-count income for the same KES.
         """
         invoice = attempt.invoice
+        if invoice is not None:
+            # Lock the invoice too: the PaymentAttempt row alone does not
+            # protect a shared invoice during racing callbacks, and settling
+            # must happen exactly once even while a plan edit is in flight.
+            invoice = SubscriptionInvoice.objects.select_for_update().get(
+                pk=invoice.pk)
 
         method = attempt.payment_method
         cash_account = {

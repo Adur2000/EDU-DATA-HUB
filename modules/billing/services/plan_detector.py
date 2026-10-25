@@ -89,6 +89,35 @@ class PlanDetector:
                     "confidence": "ambiguous",
                     "reason": f"{len(matches)} active plans share price {amount} {currency} — pick one in Pending Activations",
                 }
+
+            # ---- Layer 2b: exact unpaid-invoice match (mid-cycle price edits)
+            # An invoice keeps the amount it was issued at. If the admin
+            # changed a plan's price after an invoice went out, the payment
+            # still resolves to that invoice's school + plan instead of
+            # failing closed. Only unpaid invoices qualify, so this can never
+            # double-settle a paid one (paid ones hit Layer 1 by reference).
+            inv_qs = SubscriptionInvoice.objects.filter(
+                amount=amount, status__in=("sent", "overdue"),
+                plan__isnull=False, school__isnull=False,
+            )
+            inv_count = inv_qs.count()
+            if inv_count == 1:
+                inv = inv_qs.select_related("school", "plan").get()
+                return {
+                    "school": inv.school, "plan": inv.plan, "invoice": inv,
+                    "confidence": "medium",
+                    "reason": (f"unpaid invoice {inv.invoice_number} matched "
+                               f"by amount {amount} {currency}"),
+                }
+            if inv_count > 1:
+                return {
+                    "school": None, "plan": None, "invoice": None,
+                    "confidence": "ambiguous",
+                    "reason": (f"{inv_count} unpaid invoices share amount "
+                               f"{amount} {currency} — pick one in Pending "
+                               "Activations"),
+                }
+
             # No exact match — say precisely why, so Control Tower and the
             # school-facing notice read professionally.
             prices = [p.price for p in active_plans() if p.price is not None]

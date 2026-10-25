@@ -762,7 +762,7 @@
 <div class="modal-overlay" id="planModal">
   <div class="modal-box">
     <div class="modal-title">➕ Create Subscription Plan</div>
-    <form method="post">
+    <form method="post" data-plan-edit data-plan-id="new">
       {% csrf_token %}
       <input type="hidden" name="action" value="save_plan">
       <div class="f-row"><label>Plan Type (key)</label>
@@ -806,6 +806,8 @@
       <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:14px;">
         <input type="checkbox" name="excel_enabled" checked> Excel Export
       </label>
+      <div id="planEditErr-new" style="display:none;background:#7f1d1d;color:#fecaca;border:1px solid #b91c1c;border-radius:8px;padding:9px 11px;font-size:12.5px;margin-bottom:10px;"></div>
+      <input type="hidden" name="ack_warnings" value="">
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button type="button" class="ct-btn ghost" onclick="closeModal('planModal')">Cancel</button>
         <button type="submit" class="ct-btn gold">Save Plan</button>
@@ -819,7 +821,7 @@
 <div class="modal-overlay" id="planEdit-{{ p.id }}">
   <div class="modal-box">
     <div class="modal-title">✏️ Edit {{ p.name }}</div>
-    <form method="post">
+    <form method="post" id="planEditForm-{{ p.id }}" data-plan-edit data-plan-id="{{ p.id }}">
       {% csrf_token %}
       <input type="hidden" name="action" value="save_plan">
       <input type="hidden" name="plan_type" value="{{ p.plan_type }}">
@@ -858,6 +860,8 @@
       <label style="display:flex;gap:8px;align-items:center;color:#c3cfe4;font-size:13px;margin-bottom:14px;">
         <input type="checkbox" name="is_active" {% if p.is_active %}checked{% endif %}> Plan Enabled
       </label>
+      <div id="planEditErr-{{ p.id }}" style="display:none;background:#7f1d1d;color:#fecaca;border:1px solid #b91c1c;border-radius:8px;padding:9px 11px;font-size:12.5px;margin-bottom:10px;"></div>
+      <input type="hidden" name="ack_warnings" value="">
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button type="button" class="ct-btn ghost" onclick="closeModal('planEdit-{{ p.id }}')">Cancel</button>
         <button type="submit" class="ct-btn gold">Save Plan</button>
@@ -893,6 +897,18 @@
   </div>
 </div>
 
+<!-- ════════════════ MODAL: PLAN SAVE WARNINGS ════════════════ -->
+<div class="modal-overlay" id="planWarnModal">
+  <div class="modal-box">
+    <div class="modal-title">⚠️ Confirm plan change</div>
+    <div id="planWarnBody" style="color:#c3cfe4;font-size:13.5px;line-height:1.55;"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
+      <button type="button" class="ct-btn ghost" onclick="closeModal('planWarnModal')">Cancel</button>
+      <button type="button" class="ct-btn gold" id="planWarnProceed">Proceed</button>
+    </div>
+  </div>
+</div>
+
 <script>
 function stTab(name, btn){
   document.querySelectorAll('.ct-tab').forEach(function(t){t.classList.remove('active');});
@@ -910,6 +926,79 @@ function openAssign(id, name){
 }
 document.querySelectorAll('.modal-overlay').forEach(function(o){
   o.addEventListener('click', function(e){ if(e.target === o) o.classList.remove('open'); });
+});
+
+// ── Plan editor safety rails ────────────────────────────────────────────
+// PLAN_RISK = {planId: {others:[{name,price,cycle}], schools:[{name,students,teachers}], modules:[...]}}
+const PLAN_RISK = {{ plan_risk_json|safe }};
+let _planWarnForm = null;
+
+function _planSaveCheck(form){
+  const pid = form.dataset.planId;
+  const info = PLAN_RISK[pid] || {others: [], schools: [], modules: []};
+  const errBox = document.getElementById('planEditErr-' + pid);
+  if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+
+  // 1) Price uniqueness (PlanDetector Layer 2 depends on it) — hard block.
+  const price = parseFloat(form.querySelector('[name=price]').value);
+  const cycle = form.querySelector('[name=billing_cycle]').value;
+  const clash = (info.others || []).find(function(o){
+    return parseFloat(o.price) === price && o.cycle === cycle;
+  });
+  if (clash) {
+    if (errBox) {
+      errBox.textContent = 'Save blocked: KES ' + price + ' per ' + cycle +
+        ' is already used by "' + clash.name + '". PlanDetector matches payments by unique price — choose a different amount or billing cycle.';
+      errBox.style.display = 'block';
+      errBox.scrollIntoView({block: 'nearest'});
+    }
+    return {blocked: true, warnings: []};
+  }
+
+  const warnings = [];
+  // 2) Cap downgrade — count active schools that would fall above the new cap.
+  const ms = parseInt(form.querySelector('[name=max_students]').value || '0', 10) || 0;
+  const mt = parseInt(form.querySelector('[name=max_teachers]').value || '0', 10) || 0;
+  const over = (info.schools || []).filter(function(s){
+    return (ms > 0 && s.students > ms) || (mt > 0 && s.teachers > mt);
+  }).length;
+  if (over > 0) {
+    warnings.push(over + ' schools currently exceed this new limit. They will be unable to add new students, but existing records will not be deleted. Proceed?');
+  }
+  // 3) Module removal — schools on this plan lose it immediately.
+  const checked = new Set(Array.from(form.querySelectorAll('[name=modules]:checked')).map(function(c){ return c.value; }));
+  const removed = (info.modules || []).filter(function(m){ return !checked.has(m); });
+  if (removed.length > 0) {
+    warnings.push('Schools on this plan will immediately lose access to this module (' + removed.join(', ') + '). Proceed?');
+  }
+  return {blocked: false, warnings: warnings};
+}
+
+document.querySelectorAll('form[data-plan-edit]').forEach(function(form){
+  form.addEventListener('submit', function(e){
+    const ack = form.querySelector('[name=ack_warnings]');
+    if (ack && ack.value === '1') return true;  // warnings already confirmed
+    const res = _planSaveCheck(form);
+    if (res.blocked) { e.preventDefault(); return false; }
+    if (res.warnings.length > 0) {
+      e.preventDefault();
+      _planWarnForm = form;
+      document.getElementById('planWarnBody').innerHTML = res.warnings
+        .map(function(w){ return '<p style="margin:0 0 10px;">' + w + '</p>'; }).join('');
+      openModal('planWarnModal');
+      return false;
+    }
+    return true;
+  });
+});
+
+document.getElementById('planWarnProceed').addEventListener('click', function(){
+  if (!_planWarnForm) return;
+  const ack = _planWarnForm.querySelector('[name=ack_warnings]');
+  if (ack) ack.value = '1';
+  closeModal('planWarnModal');
+  _planWarnForm.requestSubmit();
+  _planWarnForm = null;
 });
 </script>
 </body>

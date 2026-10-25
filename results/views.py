@@ -9250,37 +9250,132 @@ def settings(request):
 
         # ---- Create / update a plan -----------------------------
         if action == "save_plan":
+            from decimal import Decimal as _Dec
+
+            from django.db import transaction as _tx
+
+            from modules.billing.services.plan_detector import clear_plan_cache
+            from modules.billing.services.plan_sync import PlanSyncService
+
+            def _plan_fail(msg):
+                # Fail closed: nothing is written when validation refuses.
+                messages.error(request, msg)
+                return redirect("settings")
+
             plan_type = (request.POST.get("plan_type") or "").strip().lower()
             plan = SubscriptionPlan.objects.filter(plan_type=plan_type).first()
             if plan is None:
                 plan = SubscriptionPlan(plan_type=plan_type or "custom")
-            plan.name = request.POST.get("name") or plan.name or (plan_type or "Custom").title()
-            plan.description = request.POST.get("description", "") or ""
+
+            # ---- parse incoming values (fail closed) -----------------
             try:
-                plan.price = request.POST.get("price") or 0
+                new_price = _Dec(str(request.POST.get("price") or 0)).quantize(_Dec("0.01"))
+                if new_price < 0:
+                    raise ValueError
             except Exception:
-                plan.price = 0
-            plan.billing_cycle = request.POST.get("billing_cycle") or "term"
+                return _plan_fail("Price must be a non-negative number.")
+            new_cycle = request.POST.get("billing_cycle") or "term"
+            if new_cycle not in {c for c, _ in SubscriptionPlan.BILLING_CYCLES}:
+                return _plan_fail("Unknown billing cycle.")
             try:
-                plan.trial_days = int(request.POST.get("trial_days") or 0)
+                new_students = int(request.POST.get("max_students") or 0)
+                new_teachers = int(request.POST.get("max_teachers") or 0)
+                new_trial = int(request.POST.get("trial_days") or 0)
+                new_sort = int(request.POST.get("sort_order") or 0)
+                if min(new_students, new_teachers, new_trial, new_sort) < 0:
+                    raise ValueError
             except Exception:
-                plan.trial_days = 0
-            try:
-                plan.max_students = int(request.POST.get("max_students") or 0)
-            except Exception:
-                plan.max_students = 0
-            try:
-                plan.max_teachers = int(request.POST.get("max_teachers") or 0)
-            except Exception:
-                plan.max_teachers = 0
-            plan.support_level = request.POST.get("support_level") or "basic"
-            plan.pdf_enabled = "pdf_enabled" in request.POST
-            plan.excel_enabled = "excel_enabled" in request.POST
-            plan.is_active = "is_active" in request.POST
-            plan.modules = request.POST.getlist("modules") or plan.modules or []
-            plan.sort_order = int(request.POST.get("sort_order") or 0)
-            plan.save()
-            messages.success(request, f"Plan '{plan.name}' saved.")
+                return _plan_fail(
+                    "Capacity, trial days and sort order must be whole "
+                    "numbers (0 = unlimited).")
+            new_modules = (request.POST.getlist("modules")
+                           or (list(plan.modules) if plan.pk else []))
+            acked = request.POST.get("ack_warnings") == "1"
+
+            # ---- VALIDATION 1: unique price per cycle ----------------
+            # PlanDetector Layer 2 matches payments by price, so two active
+            # plans sharing price+billing_cycle would be ambiguous.
+            clashes = SubscriptionPlan.objects.filter(
+                is_active=True, price=new_price, billing_cycle=new_cycle)
+            if plan.pk:
+                clashes = clashes.exclude(pk=plan.pk)
+            clash = clashes.first()
+            if clash is not None:
+                return _plan_fail(
+                    f"Save blocked: KES {new_price} per {new_cycle} is already "
+                    f"used by the '{clash.name}' plan. PlanDetector matches "
+                    "payments by unique price — choose a different amount "
+                    "or billing cycle.")
+
+            # ---- VALIDATION 2 & 3: cap / module warnings -------------
+            today = date.today()
+            active_subs = (
+                SchoolSubscription.objects.select_related("school")
+                .filter(plan=plan, is_active=True, end_date__gte=today)
+                if plan.pk else SchoolSubscription.objects.none())
+            over_cap = []
+            for _sub in active_subs:
+                s_count = Student.objects.filter(school=_sub.school).count()
+                t_count = Teacher.objects.filter(school=_sub.school).count()
+                if ((new_students and s_count > new_students)
+                        or (new_teachers and t_count > new_teachers)):
+                    over_cap.append(_sub.school.name)
+            removed_modules = ([m for m in plan.modules if m not in new_modules]
+                               if plan.pk else [])
+
+            warnings = []
+            if over_cap:
+                warnings.append(
+                    f"{len(over_cap)} schools currently exceed this new "
+                    "limit. They will be unable to add new students, but "
+                    "existing records will not be deleted. Proceed?")
+            if removed_modules:
+                warnings.append(
+                    "Schools on this plan will immediately lose access to "
+                    f"this module ({', '.join(removed_modules)}). Proceed?")
+            if warnings and not acked:
+                return _plan_fail(
+                    "Save blocked — confirm the warnings first. "
+                    + " ".join(warnings))
+
+            # ---- save + safe sync in one transaction ----------------
+            with _tx.atomic():
+                plan.name = request.POST.get("name") or plan.name or (plan_type or "Custom").title()
+                plan.description = request.POST.get("description", "") or ""
+                plan.price = new_price
+                plan.billing_cycle = new_cycle
+                plan.trial_days = new_trial
+                plan.max_students = new_students
+                plan.max_teachers = new_teachers
+                plan.support_level = request.POST.get("support_level") or "basic"
+                plan.pdf_enabled = "pdf_enabled" in request.POST
+                plan.excel_enabled = "excel_enabled" in request.POST
+                plan.is_active = "is_active" in request.POST
+                plan.modules = new_modules
+                plan.sort_order = new_sort
+                plan.save()
+                # PlanDetector's 5-minute price cache must see the new price
+                # immediately — historical invoices are never altered.
+                clear_plan_cache()
+                synced = PlanSyncService.sync_active_subscriptions(
+                    plan, edited_by=request.user)
+
+            AuditLog.objects.create(
+                user=request.user, school=None,
+                action=f"Plan '{plan.name}' edited",
+                action_type="plan_edit", module="billing",
+                model_name="SubscriptionPlan", object_id=str(plan.pk),
+                action_details=(
+                    f"price={new_price} cycle={new_cycle}; "
+                    f"students<={new_students}; teachers<={new_teachers}; "
+                    f"modules={len(new_modules)}; "
+                    f"warnings={' | '.join(warnings) if warnings else 'none'}; "
+                    f"risk_acknowledged={acked}; synced_schools={synced}"),
+            )
+            messages.success(
+                request,
+                f"Plan '{plan.name}' saved and synced to {synced} active "
+                f"school{'s' if synced != 1 else ''}.")
             return redirect("settings")
 
         # ---- Toggle a plan's availability -----------------------
@@ -9405,6 +9500,33 @@ def settings(request):
             "schools_using": tpl.derived_systems.filter(school__isnull=False).count(),
         })
 
+    # Plan-editor risk data — powers the client-side guardrails: unique
+    # price checks (vs other active plans) and the per-plan list of active
+    # schools with live usage for the cap/module warning modals.
+    import json as _json
+
+    plan_risk = {"new": {
+        "others": [{"name": p.name, "price": str(p.price), "cycle": p.billing_cycle}
+                   for p in all_plans if p.is_active],
+        "schools": [], "modules": [],
+    }}
+    for _p in all_plans:
+        _others = [{"name": o.name, "price": str(o.price), "cycle": o.billing_cycle}
+                   for o in all_plans if o.is_active and o.pk != _p.pk]
+        _schools = []
+        for _sub in SchoolSubscription.objects.select_related("school").filter(
+                plan=_p, is_active=True, end_date__gte=today):
+            _schools.append({
+                "name": _sub.school.name,
+                "students": Student.objects.filter(school=_sub.school).count(),
+                "teachers": Teacher.objects.filter(school=_sub.school).count(),
+            })
+        plan_risk[str(_p.pk)] = {
+            "others": _others, "schools": _schools,
+            "modules": list(_p.modules),
+        }
+    plan_risk_json = _json.dumps(plan_risk).replace("<", "\\u003c")
+
     banner_ctx = SystemSetting.banner_context()
     return render(request, "results/settings.html", {
         "config": config,
@@ -9414,6 +9536,7 @@ def settings(request):
         "school_rows": school_rows,
         "module_choices": MODULE_CHOICES,
         "default_plans": DEFAULT_PLANS,
+        "plan_risk_json": plan_risk_json,
         "pay_config": pay_config,
         "pay_masked": pay_masked,
         "sms_settings": sms_row,

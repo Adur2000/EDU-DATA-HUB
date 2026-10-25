@@ -904,3 +904,163 @@ class PaymentRailFallbackTests(BillingTestBase):
             reverse("module_documentation:payment_settings"))
         self.assertContains(res, 'value="kcb_stk"')
         self.assertNotContains(res, 'value="mpesa_stk"')
+
+
+class PlanEditorSyncTests(BillingTestBase):
+    """Control Tower plan editor: fail-closed validation plus safe sync of
+    plan edits to active schools — dates and historical invoices untouched."""
+
+    def setUp(self):
+        super().setUp()
+        from modules.billing.services.plan_activator import PlanActivator
+
+        self.ceo = make_user("ct_plan_editor", role="ceo")
+        self.client.force_login(self.ceo)
+        PlanActivator.activate(school=self.school, plan=self.plan,
+                               amount_paid=0)
+
+    def _post(self, **overrides):
+        data = {
+            "action": "save_plan",
+            "plan_type": self.plan.plan_type,
+            "name": self.plan.name,
+            "description": "desc",
+            "price": str(self.plan.price),
+            "billing_cycle": self.plan.billing_cycle,
+            "max_students": str(self.plan.max_students),
+            "max_teachers": str(self.plan.max_teachers),
+            "trial_days": "0",
+            "support_level": self.plan.support_level,
+            "sort_order": "0",
+            "modules": ["students", "results"],
+            "pdf_enabled": "on",
+            "excel_enabled": "on",
+            "is_active": "on",
+        }
+        data.update(overrides)
+        return self.client.post(reverse("settings"), data)
+
+    def test_settings_page_renders_with_plan_risk_data(self):
+        """The editor page renders the client-side guardrail data."""
+        res = self.client.get(reverse("settings"))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "PLAN_RISK")
+
+    def test_price_edit_keeps_pending_invoice_and_detector_working(self):
+        """Changing a plan's price never rewrites an issued invoice, and
+        detection still resolves payments by reference (Layer 1) or by the
+        invoice's original amount (Layer 2b)."""
+        from modules.billing.services.plan_detector import PlanDetector
+
+        invoice = self.make_invoice()  # issued at KES 15000, status 'sent'
+        resp = self._post(price="18000")
+        self.assertEqual(resp.status_code, 302)
+
+        self.plan.refresh_from_db()
+        self.assertEqual(self.plan.price, Decimal("18000"))
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.status, "sent")  # history untouched
+        self.assertEqual(invoice.amount, Decimal("15000"))
+
+        high = PlanDetector.detect_plan({
+            "payment_reference": invoice.payment_reference,
+            "amount": invoice.amount,
+        })
+        self.assertEqual(high["confidence"], "high")
+        self.assertEqual(high["school"].pk, self.school.pk)
+
+        mid = PlanDetector.detect_plan({"amount": Decimal("15000")})
+        self.assertEqual(mid["confidence"], "medium",
+                         "old-amount payment must resolve via the invoice")
+        self.assertEqual(mid["school"].pk, self.school.pk)
+        self.assertEqual(mid["invoice"].pk, invoice.pk)
+
+    def test_duplicate_price_same_cycle_fails_closed(self):
+        """Two active plans sharing price+billing_cycle would make PlanDetector
+        Layer 2 ambiguous — the save must be refused."""
+        resp = self._post(plan_type="scaleup", name="Scale Up",
+                          price="15000")  # same as the active custom plan
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(
+            SubscriptionPlan.objects.filter(plan_type="scaleup").exists(),
+            "duplicate price+cycle save must not create the plan")
+
+        # Positive control: the same save with a unique price succeeds, so
+        # the block above was specifically the price-uniqueness guard.
+        ok = self._post(plan_type="scaleup", name="Scale Up", price="17000")
+        self.assertEqual(ok.status_code, 302)
+        created = SubscriptionPlan.objects.get(plan_type="scaleup")
+        self.assertEqual(created.price, Decimal("17000"))
+
+    def test_cap_reduction_requires_ack_then_syncs_instantly(self):
+        """Reducing a cap below current usage is blocked until the admin
+        confirms the warning; once confirmed the new limit is live at once,
+        but the subscription's end_date never moves."""
+        from results.models import SchoolBillingConfig, Student
+
+        Student.objects.bulk_create([
+            Student(school=self.school, name=f"S{i}", student_id=f"B{i:05d}",
+                    student_class=None)
+            for i in range(5)
+        ])
+        end_before = SchoolSubscription.objects.get(school=self.school).end_date
+
+        blocked = self._post(max_students="3")  # 5 students > new cap of 3
+        self.assertEqual(blocked.status_code, 302)
+        self.plan.refresh_from_db()
+        self.assertEqual(self.plan.max_students, 500,
+                         "unacknowledged cap reduction must not be saved")
+
+        resp = self._post(max_students="3", ack_warnings="1")
+        self.assertEqual(resp.status_code, 302)
+        self.plan.refresh_from_db()
+        self.assertEqual(self.plan.max_students, 3)
+        sub_after = SchoolSubscription.objects.get(school=self.school)
+        self.assertEqual(sub_after.end_date, end_before,
+                         "plan edits must never move a school's end_date")
+        billing = SchoolBillingConfig.objects.get(school=self.school)
+        self.assertEqual(billing.max_students, 3,
+                         "billing cap cache must sync instantly")
+
+    def test_module_removal_requires_ack_then_syncs_feature_matrix(self):
+        """Removing a module is blocked until confirmed; after the save the
+        feature-access matrix of active schools flips immediately."""
+        from results.models import SchoolFeatureAccess
+
+        access = SchoolFeatureAccess.objects.get(school=self.school)
+        self.assertTrue(access.results)
+
+        blocked = self._post(modules=["students"])  # drop 'results'
+        self.assertEqual(blocked.status_code, 302)
+        self.plan.refresh_from_db()
+        self.assertIn("results", self.plan.modules,
+                      "unacknowledged module removal must not be saved")
+
+        resp = self._post(modules=["students"], ack_warnings="1")
+        self.assertEqual(resp.status_code, 302)
+        self.plan.refresh_from_db()
+        self.assertNotIn("results", self.plan.modules)
+        access.refresh_from_db()
+        self.assertTrue(access.students)
+        self.assertFalse(access.results, "module access must be revoked instantly")
+
+    def test_cycle_change_never_moves_current_end_date(self):
+        """A billing-cycle edit applies at the next renewal only."""
+        end_before = SchoolSubscription.objects.get(school=self.school).end_date
+        resp = self._post(billing_cycle="yearly")
+        self.assertEqual(resp.status_code, 302)
+        self.plan.refresh_from_db()
+        self.assertEqual(self.plan.billing_cycle, "yearly")
+        sub = SchoolSubscription.objects.get(school=self.school)
+        self.assertEqual(sub.end_date, end_before)
+
+    def test_plan_edit_writes_edit_and_sync_audit_logs(self):
+        """Both the edit and the sync are audit-logged."""
+        from results.models import AuditLog
+
+        resp = self._post(price="16000")
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(AuditLog.objects.filter(
+            action="Plan 'Ledger Test Plan' edited").exists())
+        self.assertTrue(AuditLog.objects.filter(
+            action__icontains="Synced to 1 active schools").exists())
