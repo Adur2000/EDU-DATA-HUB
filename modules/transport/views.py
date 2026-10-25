@@ -3,13 +3,16 @@ Module 3: School Transport & Fleet Management — Views
 All views are function-based, school-scoped, and gated with
 @login_required + @subscription_required following the existing convention.
 """
-import json
+import hmac
 import io
+import json
+import logging
 import os
 import qrcode
 from decimal import Decimal
 from datetime import date, timedelta
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from results.views import require_perm
 from django.contrib import messages
@@ -694,6 +697,37 @@ def announcement_add(request):
 
 # ─── GPS / LIVE TRACKING API ──────────────────────────────────────────────────
 
+_GPS_TOKEN_WARNED = False
+
+
+def _gps_token_ok(request):
+    """Shared-secret gate for device pings (no session, no CSRF).
+
+    Devices send the token as an ``X-Device-Token`` header or a ``token``
+    field in the JSON body. Enforcement only activates once GPS_DEVICE_TOKEN
+    is configured — until then the endpoint keeps its legacy open behaviour
+    (warning logged once) so already-deployed trackers do not break.
+    """
+    expected = str(getattr(settings, "GPS_DEVICE_TOKEN", "") or "")
+    if not expected:
+        global _GPS_TOKEN_WARNED
+        if not _GPS_TOKEN_WARNED:
+            _GPS_TOKEN_WARNED = True
+            logging.getLogger(__name__).warning(
+                "GPS_DEVICE_TOKEN is not set — the GPS ingest endpoint "
+                "accepts unauthenticated pings. Set GPS_DEVICE_TOKEN to "
+                "require the X-Device-Token header.")
+        return True
+    given = request.META.get("HTTP_X_DEVICE_TOKEN", "")
+    if not given:
+        try:
+            given = str(
+                (json.loads(request.body or b"{}") or {}).get("token") or "")
+        except (ValueError, TypeError):
+            given = ""
+    return hmac.compare_digest(given, expected)
+
+
 @csrf_exempt
 def api_update_location(request):
     """
@@ -712,6 +746,8 @@ def api_update_location(request):
     """
     if request.method != "POST":
         return JsonResponse({"error": "POST only"}, status=405)
+    if not _gps_token_ok(request):
+        return JsonResponse({"error": "invalid device token"}, status=403)
     try:
         data = json.loads(request.body)
         vehicle = Vehicle.objects.select_related("assigned_route").get(

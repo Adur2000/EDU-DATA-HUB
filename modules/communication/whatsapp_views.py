@@ -14,9 +14,12 @@ Inboxes
 Meta Cloud API webhook (public, CSRF-exempt, token-verified)
   * GET/POST /modules/communication/whatsapp/webhook/
 """
+import hashlib
+import hmac
 import json
 import logging
 
+from django.conf import settings
 from django.contrib import messages
 from django.db import models as db_models
 from django.contrib.auth.decorators import login_required
@@ -406,10 +409,42 @@ def wa_webhook_verify(request):
     return HttpResponse("forbidden", status=403)
 
 
+_WEBHOOK_SIG_WARNED = False
+
+
+def _webhook_signature_ok(request):
+    """Verify Meta's X-Hub-Signature-256 (HMAC-SHA256 of the raw request
+    body keyed with the Meta app secret).
+
+    Enforcement activates once WHATSAPP_APP_SECRET is configured; without it
+    the webhook keeps its legacy open behaviour (warning logged once) so the
+    integration never breaks before the key is set.
+    """
+    secret = str(getattr(settings, "WHATSAPP_APP_SECRET", "") or "")
+    if not secret:
+        global _WEBHOOK_SIG_WARNED
+        if not _WEBHOOK_SIG_WARNED:
+            _WEBHOOK_SIG_WARNED = True
+            logger.warning(
+                "WHATSAPP_APP_SECRET is not set — the WhatsApp webhook "
+                "accepts unsigned payloads. Set WHATSAPP_APP_SECRET to "
+                "enforce Meta's X-Hub-Signature-256.")
+        return True
+    header = request.META.get("HTTP_X_HUB_SIGNATURE_256", "")
+    if not header.startswith("sha256="):
+        return False
+    expected = hmac.new(secret.encode("utf-8"), request.body,
+                        hashlib.sha256).hexdigest()
+    return hmac.compare_digest(header[len("sha256="):], expected)
+
+
 @csrf_exempt
 @require_POST
 def wa_webhook(request):
     """Inbound message callback from Meta."""
+    if not _webhook_signature_ok(request):
+        return JsonResponse({"ok": False, "error": "invalid signature"},
+                            status=403)
     try:
         payload = json.loads(request.body or b"{}")
     except json.JSONDecodeError:

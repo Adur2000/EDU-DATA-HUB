@@ -2,12 +2,42 @@ from django.contrib import admin
 from django.urls import path, include, re_path
 from django.contrib.auth import views as auth_views
 from django.conf import settings
-from django.conf.urls.static import static
 from django.http import HttpResponse
 from django.views.static import serve as static_serve
 from django.views.generic import RedirectView
 from results import views as results_views
 from website import views as website_views
+
+# Uploaded files can contain sensitive records (national IDs, student & staff
+# photos, learning materials, message attachments). Media is served only via
+# ``protected_media`` below:
+#   * revision-material files are NEVER served directly (only the permission-
+#     checked module_library:revision_preview / revision_download views),
+#   * a small allow-list stays public (marketing/branding images, school
+#     logos used on public pages & generated PDFs, outbound-email branding,
+#     bus QR codes scanned without a session),
+#   * everything else requires a signed-in session; anything else 404s so
+#     the existence of a file is never revealed.
+PUBLIC_MEDIA_PREFIXES = (
+    "website_media/",    # public marketing images
+    "branding/",         # site logo / favicon
+    "school_logos/",     # school identity on public pages and PDFs
+    "email_branding/",   # logos fetched anonymously by mail clients
+    "transport/qr/",     # bus QR codes scanned by parents (no session)
+)
+
+
+def protected_media(request, path):
+    if path.startswith("revision_materials/"):
+        return HttpResponse(status=404)
+    if not (settings.DEBUG or settings.SERVE_MEDIA_FILES):
+        return HttpResponse(status=404)
+    if not path.startswith(PUBLIC_MEDIA_PREFIXES):
+        user = getattr(request, "user", None)
+        if user is None or not user.is_authenticated:
+            return HttpResponse(status=404)
+    return static_serve(request, path, document_root=settings.MEDIA_ROOT)
+
 
 urlpatterns = [
     # Public marketing website served at the root: visitors land on the
@@ -34,15 +64,10 @@ urlpatterns = [
 
     # App routes (ALL views handled inside results/urls.py)
     #
-    # Revision-material files are served ONLY through the permission-checked
-    # views (module_library:revision_preview / revision_download). Block the
-    # direct /media/ path first so a draft or unpublished file can never be
-    # fetched by URL guessing. Every other media URL keeps working exactly as
-    # before (DEBUG static() and the SERVE_MEDIA_FILES pattern below).
-    re_path(
-        r"^media/revision_materials/",
-        lambda request, path="": HttpResponse(status=404),
-    ),
+    # All media goes through protected_media (defined above). This rule MUST
+    # stay before the results include so results/urls.py's legacy static()
+    # append can never match a media path again.
+    re_path(r"^media/(?P<path>.*)$", protected_media),
     path("", include("results.urls")),
 
     # Feature modules (each module owns its own urls.py)
@@ -64,15 +89,5 @@ urlpatterns = [
     path("documentation/", include("modules.documentation.urls")),
     
 ]
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-elif settings.SERVE_MEDIA_FILES:
-    # Uploaded files live on the local filesystem (a Railway volume) until the
-    # project moves to object storage, so Django has to serve /media/ itself.
-    urlpatterns += [
-        re_path(
-            r"^media/(?P<path>.*)$",
-            static_serve,
-            {"document_root": settings.MEDIA_ROOT},
-        ),
-    ]
+# Media serving moved UP into urlpatterns (protected_media) so the access
+# rules apply in every mode — debug, preview and production alike.

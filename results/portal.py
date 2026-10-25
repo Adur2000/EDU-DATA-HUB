@@ -267,7 +267,11 @@ def provision_student_account(student, raw_password=None):
         )
         if created:
             user.set_password(raw_password or student.student_id)
-            user.save(update_fields=["password"])
+            # The default password IS the student ID — predictable, so the
+            # first login must replace it (ForcePasswordChangeMiddleware
+            # holds the user on the change-password page until then).
+            user.must_change_password = True
+            user.save(update_fields=["password", "must_change_password"])
         student.user = user
         student.save(update_fields=["user"])
     if raw_password:
@@ -299,11 +303,14 @@ def provision_parent_account(student, phone=None, raw_password=None):
         return user
     user = User.objects.filter(username__iexact=username).first()
     if not user:
+        # The default password IS the parent's phone number — predictable,
+        # so the first login must replace it.
         user = User.objects.create_user(
             username=username,
             password=raw_password or phone,
             role="parent",
             school=student.school,
+            must_change_password=True,
         )
     else:
         if user.role != "parent":

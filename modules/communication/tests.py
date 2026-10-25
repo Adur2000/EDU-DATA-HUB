@@ -7,9 +7,12 @@ Communication dashboard card) and every surface — public site widget,
 system widget, help page — reads the same row, falling back to the
 platform default (+254745300566) when it has never been set.
 """
+import hashlib
+import hmac
+
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from results.help_reachout import (
@@ -275,3 +278,47 @@ class VisitWebsiteButtonTests(TestCase):
         self.client.force_login(User.objects.get(username="vw_ceo"))
         body = self.client.get(reverse("help_support")).content.decode()
         self.assertIn('id="waVisitSite" href="/ct/" target="_blank" rel="noopener"', body)
+
+
+class WaWebhookSignatureTests(TestCase):
+    """Meta signs every webhook POST with the app secret
+    (X-Hub-Signature-256 = HMAC-SHA256 of the raw body). With
+    WHATSAPP_APP_SECRET configured, unsigned/forged payloads are rejected;
+    without it the legacy open behaviour is preserved so the integration
+    never breaks before the key is set."""
+
+    def setUp(self):
+        self.url = reverse("module_communication:wa_webhook")
+        self.body = b'{"entry": []}'
+
+    @staticmethod
+    def _sign(body, secret):
+        digest = hmac.new(secret.encode("utf-8"), body,
+                          hashlib.sha256).hexdigest()
+        return f"sha256={digest}"
+
+    def _post(self, body=None, signature=None):
+        body = self.body if body is None else body
+        headers = {"HTTP_X_HUB_SIGNATURE_256": signature} if signature else {}
+        return self.client.post(self.url, body,
+                                content_type="application/json", **headers)
+
+    def test_unsigned_accepted_when_secret_is_not_configured(self):
+        resp = self._post()
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json(), {"ok": True})
+
+    @override_settings(WHATSAPP_APP_SECRET="meta-app-secret")
+    def test_missing_signature_rejected_when_secret_configured(self):
+        self.assertEqual(self._post().status_code, 403)
+
+    @override_settings(WHATSAPP_APP_SECRET="meta-app-secret")
+    def test_wrong_signature_rejected(self):
+        self.assertEqual(
+            self._post(signature="sha256=" + "0" * 64).status_code, 403)
+
+    @override_settings(WHATSAPP_APP_SECRET="meta-app-secret")
+    def test_valid_signature_accepted(self):
+        resp = self._post(signature=self._sign(self.body, "meta-app-secret"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json(), {"ok": True})

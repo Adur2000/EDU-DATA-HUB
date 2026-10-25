@@ -495,7 +495,10 @@ urlpatterns = [
     path("portal/forgot-password/", password_reset_views.PortalPasswordResetView.as_view(), name="password_reset"),
     path("portal/forgot-password/sent/", password_reset_views.PortalPasswordResetDoneView.as_view(), name="password_reset_done"),
     path("portal/reset-password/<uidb64>/<token>/", password_reset_views.PortalPasswordResetConfirmView.as_view(), name="password_reset_confirm"),
-    path("portal/reset-password/done/", password_reset_views.PortalPasswordResetCompleteView.as_view(), name="password_reset_complete"),]+ static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    path("portal/reset-password/done/", password_reset_views.PortalPasswordResetCompleteView.as_view(), name="password_reset_complete"),
+]
+# NOTE: media is served exclusively by srms.urls.protected_media (access-
+# controlled); the old open "+ static(MEDIA_URL, …)" append is gone.
 
 
 

@@ -1,12 +1,13 @@
 """
 Module 3: School Transport & Fleet Management — Tests
 """
+import json
 import os
 from datetime import date, timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from modules.sms.models import SmsLog
@@ -341,3 +342,36 @@ class TrackingFeedTests(TestCase):
         self.assertIn("id=\"geofence-body\"", body)
         self.assertIn("api_tracking_feed", body)
         self.assertIn("tripAction", body)
+
+
+class GpsEndpointTokenTests(TestCase):
+    """With GPS_DEVICE_TOKEN configured the ingest endpoint requires the
+    X-Device-Token header; without it the legacy open behaviour remains so
+    already-deployed trackers keep working until the token is set."""
+
+    def setUp(self):
+        self.url = reverse("module_transport:api_update_location")
+        self.payload = {"vehicle_id": 999999, "lat": -1.0, "lng": 36.0}
+
+    def _post(self, token=None):
+        headers = {"HTTP_X_DEVICE_TOKEN": token} if token else {}
+        return self.client.post(
+            self.url, json.dumps(self.payload),
+            content_type="application/json", **headers)
+
+    def test_open_when_token_not_configured(self):
+        # Legacy behaviour: auth passes, then the unknown vehicle 404s.
+        self.assertEqual(self._post().status_code, 404)
+
+    @override_settings(GPS_DEVICE_TOKEN="bus-gps-secret")
+    def test_missing_token_rejected(self):
+        self.assertEqual(self._post().status_code, 403)
+
+    @override_settings(GPS_DEVICE_TOKEN="bus-gps-secret")
+    def test_wrong_token_rejected(self):
+        self.assertEqual(self._post(token="nope").status_code, 403)
+
+    @override_settings(GPS_DEVICE_TOKEN="bus-gps-secret")
+    def test_correct_token_passes_auth(self):
+        # Auth OK → request proceeds to the vehicle lookup (404 = unknown id).
+        self.assertEqual(self._post(token="bus-gps-secret").status_code, 404)

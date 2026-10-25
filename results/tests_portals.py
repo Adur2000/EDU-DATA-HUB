@@ -160,8 +160,20 @@ class IsolationTests(TestCase):
         provision_student_account(self.sA1)
         provision_student_account(self.sB1)
 
+    def _finish_first_login(self):
+        """Provisioned accounts are flagged for a forced first-login
+        password change — complete it exactly like a real user before
+        loading any dashboard (the flag itself is covered by
+        ProvisionedPortalPasswordChangeTests)."""
+        resp = self.client.post("/change-password/", {
+            "new_password": "Iso-Pass-7742",
+            "confirm_password": "Iso-Pass-7742",
+        })
+        self.assertIn(resp.status_code, (200, 302))
+
     def test_student_sees_only_own_results(self):
         self.client.login(username="ISOA:A001", password="A001")
+        self._finish_first_login()
         resp = self.client.get(reverse("student_dashboard"))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Alice Own")
@@ -169,12 +181,14 @@ class IsolationTests(TestCase):
 
     def test_student_cannot_open_foreign_dashboard_role(self):
         self.client.login(username="ISOA:A001", password="A001")
+        self._finish_first_login()
         resp = self.client.get(reverse("parent_dashboard"))
         self.assertEqual(resp.status_code, 302)  # role guard bounces
 
     def test_parent_sees_only_linked_child(self):
         provision_parent_account(self.sA1)
         self.client.login(username="ISOA:0712345678", password="0712345678")
+        self._finish_first_login()
         resp = self.client.get(reverse("parent_dashboard"))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Alice Own")
@@ -191,6 +205,7 @@ class IsolationTests(TestCase):
 
     def test_cross_school_isolation(self):
         self.client.login(username="ISOB:B001", password="B001")
+        self._finish_first_login()
         resp = self.client.get(reverse("student_dashboard"))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Bob Foreign")
@@ -259,3 +274,33 @@ class TeacherDashboardTests(TestCase):
         self._finish_first_login()
         resp = self.client.get(reverse("teacher_dashboard"))
         self.assertContains(resp, "Grade 9 East")
+
+
+class ProvisionedPortalPasswordChangeTests(TestCase):
+    """Predictable default credentials (student ID / parent phone) must be
+    replaced at first login: provisioning flags the account and
+    ForcePasswordChangeMiddleware holds the user on /change-password/."""
+
+    def test_student_default_password_is_forced_to_change(self):
+        school = _mk_school(code="FORCE1", name="Force Change School 1")
+        cls = _mk_class(school)
+        student = _mk_student(school, cls, "F100", "Amani Noor")
+        user = provision_student_account(student)
+        self.assertTrue(user.must_change_password)
+
+    def test_parent_default_password_is_forced_to_change(self):
+        school = _mk_school(code="FORCE2", name="Force Change School 2")
+        cls = _mk_class(school)
+        student = _mk_student(school, cls, "F101", "Baraka Noor")
+        user = provision_parent_account(student)
+        self.assertTrue(user.must_change_password)
+
+    def test_flagged_student_is_held_on_change_password_page(self):
+        school = _mk_school(code="FORCE3", name="Force Change School 3")
+        cls = _mk_class(school)
+        student = _mk_student(school, cls, "F102", "Zuri Noor")
+        user = provision_student_account(student)
+        self.client.force_login(user)
+        resp = self.client.get(reverse("student_dashboard"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(resp["Location"].startswith("/change-password/"))

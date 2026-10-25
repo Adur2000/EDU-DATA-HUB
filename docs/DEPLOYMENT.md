@@ -61,6 +61,8 @@ Optional / tuning:
 | `DJANGO_SERVE_MEDIA_FILES` | `True` | set `False` after moving media to object storage |
 | `DJANGO_TRUSTED_PROXY_IPS` | – | extra CIDRs allowed to set `CF-Connecting-IP` |
 | `RESEND_API_KEY`, `DEFAULT_FROM_EMAIL` | – | real email delivery (otherwise console backend) |
+| `WHATSAPP_APP_SECRET` | – | Meta app secret — **enforces webhook signatures** (X-Hub-Signature-256) when set |
+| `GPS_DEVICE_TOKEN` | – | shared secret for GPS trackers (**enforced** when set: `X-Device-Token` header) |
 
 `SESSION_SECRET` is still accepted as an alias for `DJANGO_SECRET_KEY`
 (backwards compatibility with the Replit deployment).

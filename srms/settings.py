@@ -307,6 +307,19 @@ PAYMENT_ENCRYPTION_KEY = os.environ.get('PAYMENT_ENCRYPTION_KEY', '')
 # keyword retrieval - everything keeps working.
 OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY')
 
+# ── Inbound webhook security ─────────────────────────────────────────────────
+# WhatsApp Cloud API: Meta signs every webhook POST with the Meta app secret
+# (X-Hub-Signature-256 = HMAC-SHA256 of the raw body). When set, missing or
+# invalid signatures are rejected; when unset the webhook keeps working
+# (legacy) but logs a warning so the key gets configured.
+WHATSAPP_APP_SECRET = os.environ.get('WHATSAPP_APP_SECRET', '')
+
+# Transport GPS ingest: tracking devices authenticate with a shared token
+# (X-Device-Token header, or a "token" field in the JSON body). When set,
+# unauthenticated pings are rejected; when unset the endpoint keeps its
+# legacy open behaviour and logs a warning — configure it before launch.
+GPS_DEVICE_TOKEN = os.environ.get('GPS_DEVICE_TOKEN', '')
+
 # ------------------------------------------------------------------
 # Live video conferencing — self-hosted La Suite Meet
 # (replaces the public Jitsi service). Set LA_SUITE_MEET_URL to the
