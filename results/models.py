@@ -1133,6 +1133,13 @@ class Attendance(models.Model):
     status = models.CharField(max_length=10, choices=[("Present", "Present"), ("Absent", "Absent"), ("Late", "Late")])
     updated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
 
+    class Meta:
+        # Analytics + chronic-absenteeism queries are date-window scans
+        # (30/90/365 days) grouped by learner — index the window column.
+        indexes = [
+            models.Index(fields=["date"], name="attendance_date_idx"),
+        ]
+
 
 class TeacherPermission(models.Model):
     teacher = models.OneToOneField(Teacher, on_delete=models.CASCADE)
