@@ -1,0 +1,333 @@
+{% extends "library/base_library.html" %}
+{% block library_actions %}
+<a class="library-btn ghost" href="{% url 'module_library:dashboard' %}">← Library Dashboard</a>
+{% endblock %}
+
+{% block library_content %}
+<style>
+/* ── Revision Centre hero ─────────────────────────────────── */
+.rc-hero{background:linear-gradient(125deg,#0f2c5c 0%,#163a5f 45%,#2575fc 100%);
+    border-radius:16px;padding:26px 24px;color:#fff;margin-bottom:16px;
+    box-shadow:0 10px 30px #16345a22;position:relative;overflow:hidden}
+.rc-hero::after{content:"🎓";position:absolute;right:-12px;bottom:-26px;
+    font-size:110px;opacity:.10;transform:rotate(-12deg)}
+.rc-hero h2{margin:0;font-size:clamp(1.35rem,3vw,1.9rem);letter-spacing:-.4px}
+.rc-hero p{margin:7px 0 0;color:#dbeafe;font-size:.9rem;max-width:760px;line-height:1.55}
+.rc-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:11px;margin-top:18px;position:relative;z-index:1}
+.rc-stat{background:#ffffff14;border:1px solid #ffffff2e;border-radius:11px;
+    padding:11px 13px;backdrop-filter:blur(3px)}
+.rc-stat b{display:block;font-size:1.45rem;line-height:1.15}
+.rc-stat span{font-size:.72rem;color:#cfe0ff;text-transform:uppercase;
+    letter-spacing:.6px}
+/* ── Filter bar ───────────────────────────────────────────── */
+.rc-card{background:#fff;border:1px solid #e5eaf2;border-radius:13px;
+    padding:16px;box-shadow:0 2px 10px #0f172a0d;margin-bottom:16px}
+.rc-card h3{margin:0 0 4px;font-size:1rem;color:#163a5f}
+.rc-card .rc-sub{margin:0 0 12px;font-size:.8rem;color:#6b7280}
+.rc-filters{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:8px}
+.rc-filters input,.rc-filters select{width:100%;box-sizing:border-box;padding:9px 10px;
+    border:1px solid #d5dbe5;border-radius:8px;font:inherit;font-size:.85rem;background:#fbfcfe}
+.rc-filters input:focus,.rc-filters select:focus{outline:2px solid #2575fc33;border-color:#2575fc}
+.rc-filters .rc-row2{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.rc-actions-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+/* ── Browse chips ─────────────────────────────────────────── */
+.rc-chips{display:flex;flex-wrap:wrap;gap:8px}
+.rc-chip{display:inline-flex;align-items:center;gap:7px;text-decoration:none;
+    border:1px solid #dbe4f0;background:#f8faff;color:#28406b;border-radius:99px;
+    padding:7px 13px;font-size:.8rem;font-weight:600;transition:all .15s}
+.rc-chip:hover{border-color:#2575fc;color:#2575fc;transform:translateY(-1px)}
+.rc-chip.on{background:#163a5f;color:#fff;border-color:#163a5f}
+.rc-chip .n{background:#e8eef8;color:#163a5f;border-radius:99px;padding:1px 8px;font-size:.72rem}
+.rc-chip.on .n{background:#ffffff2e;color:#fff}
+/* ── Resource cards ───────────────────────────────────────── */
+.rc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:14px}
+.rc-item{background:#fff;border:1px solid #e5eaf2;border-radius:13px;padding:15px;
+    display:flex;flex-direction:column;gap:9px;box-shadow:0 2px 9px #0f172a0a;
+    transition:transform .15s,box-shadow .15s;position:relative;overflow:hidden}
+.rc-item:hover{transform:translateY(-3px);box-shadow:0 10px 24px #0f172a1a}
+.rc-item::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:#2575fc}
+.rc-item.t-marking_scheme::before,.rc-item.t-answer_guide::before{background:#16a34a}
+.rc-item.t-past_paper::before,.rc-item.t-mock_paper::before{background:#7c3aed}
+.rc-item.t-worksheet::before{background:#f0ad00}
+.rc-top{display:flex;gap:10px;align-items:flex-start}
+.rc-ic{font-size:1.6rem;line-height:1;filter:drop-shadow(0 1px 1px #0000001a)}
+.rc-type{display:inline-block;font-size:.66rem;font-weight:800;letter-spacing:.5px;
+    text-transform:uppercase;border-radius:99px;padding:2px 9px;background:#eef2f9;color:#374151}
+.rc-type.answers{background:#d1e7dd;color:#0f5132}
+.rc-type.paper{background:#ede9fe;color:#5b21b6}
+.rc-title{margin:0;font-size:.95rem;color:#14243d;line-height:1.35}
+.rc-title a{color:inherit;text-decoration:none}
+.rc-title a:hover{color:#2575fc}
+.rc-meta{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:.76rem;color:#6b7280}
+.rc-meta li{display:flex;gap:6px}
+.rc-meta b{color:#374151;font-weight:600}
+.rc-file{display:inline-flex;gap:6px;align-items:center;font-size:.72rem;
+    background:#f1f5fb;border:1px solid #e2e8f0;border-radius:7px;padding:3px 8px;color:#374151;
+    font-weight:700;text-transform:uppercase;letter-spacing:.4px;width:fit-content}
+.rc-btns{display:flex;gap:7px;margin-top:auto;padding-top:4px;flex-wrap:wrap}
+.rc-btn{flex:1;text-align:center;text-decoration:none;border-radius:8px;padding:8px 6px;
+    font-size:.78rem;font-weight:700;transition:filter .15s;white-space:nowrap}
+.rc-btn.view{background:#163a5f;color:#fff}
+.rc-btn.dl{background:#e8eef8;color:#163a5f;border:1px solid #d5dbe5}
+.rc-btn.more{background:#f8faff;color:#2563eb;border:1px solid #dbe4f0}
+.rc-btn:hover{filter:brightness(1.1)}
+.rc-empty{border:1.5px dashed #cdd8e8;border-radius:13px;padding:34px 18px;text-align:center;
+    background:#fbfcff}
+.rc-empty .big{font-size:2rem}
+.rc-empty h4{margin:8px 0 4px;color:#163a5f}
+.rc-empty p{margin:0 0 13px;color:#6b7280;font-size:.87rem}
+.rc-pager{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.rc-pager a{background:#fff;border:1px solid #d5dbe5;border-radius:8px;padding:7px 13px;
+    text-decoration:none;font-size:.8rem;font-weight:700;color:#163a5f}
+.rc-pager a:hover{border-color:#2575fc;color:#2575fc}
+.rc-pager .cur{font-size:.8rem;color:#6b7280}
+.rc-sec-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+    margin:20px 0 10px;flex-wrap:wrap}
+.rc-sec-head h3{margin:0;font-size:1.05rem;color:#163a5f}
+.rc-sec-head span{font-size:.78rem;color:#6b7280}
+@media(max-width:980px){.rc-filters{grid-template-columns:1fr 1fr}
+    .rc-filters .rc-row2{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.rc-filters,.rc-filters .rc-row2{grid-template-columns:1fr}
+    .rc-grid{grid-template-columns:1fr}}
+</style>
+
+<!-- ══════════ PAGE HEADER ══════════ -->
+<header class="rc-hero">
+    <h2>Revision Centre</h2>
+    <p>Access past examination papers, revision notes, practice questions and
+       learning resources to support effective teaching and learning.</p>
+    <div class="rc-stats">
+        <div class="rc-stat"><b>{{ stats.available }}</b><span>Available Materials</span></div>
+        <div class="rc-stat"><b>{{ stats.subjects }}</b><span>Subjects Covered</span></div>
+        <div class="rc-stat"><b>{{ stats.classes }}</b><span>Classes Covered</span></div>
+        <div class="rc-stat"><b>{{ stats.recent }}</b><span>Recently Published</span></div>
+    </div>
+</header>
+
+<!-- ══════════ SEARCH & FILTERS ══════════ -->
+<section class="rc-card">
+    <h3>🔎 Search & filter resources</h3>
+    <p class="rc-sub">Search titles and metadata, then combine filters — results come
+       straight from the resource library.</p>
+    <form method="get" action="{% url 'module_library:revision_centre' %}">
+        <div class="rc-filters">
+            <input type="search" name="q" value="{{ filters.q }}"
+                   placeholder="Search title, subject, exam name, description…"
+                   aria-label="Search revision materials">
+            <select name="class" aria-label="Class or grade">
+                <option value="">All classes</option>
+                {% for c in class_chips %}
+                <option value="{{ c.class_name }}" {% if filters.class == c.class_name %}selected{% endif %}>
+                    {{ c.class_name }} ({{ c.n }})
+                </option>
+                {% endfor %}
+            </select>
+            <select name="subject" aria-label="Subject">
+                <option value="">All subjects</option>
+                {% for s in subject_chips %}
+                <option value="{{ s.subject_name }}" {% if filters.subject == s.subject_name %}selected{% endif %}>
+                    {{ s.subject_name }} ({{ s.n }})
+                </option>
+                {% endfor %}
+            </select>
+            <select name="type" aria-label="Material type">
+                <option value="">All material types</option>
+                {% for value, label in material_types %}
+                <option value="{{ value }}" {% if filters.type == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <select name="exam" aria-label="Examination name">
+                <option value="">All examinations</option>
+                {% for e in exam_chips %}
+                <option value="{{ e }}" {% if filters.exam == e %}selected{% endif %}>{{ e }}</option>
+                {% endfor %}
+            </select>
+            <div class="rc-row2">
+                <select name="year" aria-label="Examination year">
+                    <option value="">Any exam year</option>
+                    {% for y in year_chips %}
+                    <option value="{{ y }}" {% if filters.year == y|stringformat:"s" %}selected{% endif %}>{{ y }}</option>
+                    {% endfor %}
+                </select>
+                <select name="ay" aria-label="Academic year">
+                    <option value="">Any academic year</option>
+                    {% for a in ay_chips %}
+                    <option value="{{ a }}" {% if filters.ay == a %}selected{% endif %}>{{ a }}</option>
+                    {% endfor %}
+                </select>
+                <select name="term" aria-label="Term">
+                    <option value="">Any term</option>
+                    {% for t in term_chips %}
+                    <option value="{{ t }}" {% if filters.term == t %}selected{% endif %}>{{ t }}</option>
+                    {% endfor %}
+                </select>
+                <select name="order" aria-label="Sort">
+                    <option value="-published_at" {% if filters.order == '-published_at' or not filters.order %}selected{% endif %}>Newest first</option>
+                    <option value="published_at" {% if filters.order == 'published_at' %}selected{% endif %}>Oldest first</option>
+                    <option value="title" {% if filters.order == 'title' %}selected{% endif %}>Title A–Z</option>
+                </select>
+            </div>
+        </div>
+        <div class="rc-actions-row">
+            <button class="library-btn primary" type="submit">Apply Filters</button>
+            <a class="library-btn ghost" href="{% url 'module_library:revision_centre' %}">↺ Clear / Reset Filters</a>
+            {% if has_filters %}
+            <span class="hint">Filters are active — reset to see everything available to you.</span>
+            {% endif %}
+        </div>
+    </form>
+</section>
+
+<!-- ══════════ BROWSE BY CLASS ══════════ -->
+{% if class_chips %}
+<section class="rc-card">
+    <h3>🏫 Browse by Class</h3>
+    <p class="rc-sub">Pick a class to see every published resource for it — then narrow
+       down with the filters above.</p>
+    <div class="rc-chips">
+        {% for c in class_chips %}
+        <a class="rc-chip {% if filters.class == c.class_name %}on{% endif %}"
+           href="?{% if filter_qs %}{{ filter_qs }}&{% endif %}class={{ c.class_name|urlencode }}">
+            🏫 {{ c.class_name }} <span class="n">{{ c.n }}</span>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<!-- ══════════ BROWSE BY SUBJECT ══════════ -->
+{% if subject_chips %}
+<section class="rc-card">
+    <h3>📖 Browse by Subject</h3>
+    <p class="rc-sub">Only subjects with available materials are listed.</p>
+    <div class="rc-chips">
+        {% for s in subject_chips %}
+        <a class="rc-chip {% if filters.subject == s.subject_name %}on{% endif %}"
+           href="?{% if filter_qs %}{{ filter_qs }}&{% endif %}subject={{ s.subject_name|urlencode }}">
+            📖 {{ s.subject_name }} <span class="n">{{ s.n }}</span>
+        </a>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<!-- ══════════ RESULTS ══════════ -->
+<div class="rc-sec-head">
+    <h3>{% if has_filters %}Filtered Resources{% else %}All Available Resources{% endif %}</h3>
+    <span>{{ page_obj.paginator.count }} material{{ page_obj.paginator.count|pluralize }} available to you</span>
+</div>
+
+{% if results %}
+<div class="rc-grid">
+    {% for m in results %}
+    <article class="rc-item t-{{ m.material_type }}">
+        <div class="rc-top">
+            <span class="rc-ic">
+                {% if m.file_extension == '.pdf' %}📕
+                {% elif m.file_extension == '.doc' or m.file_extension == '.docx' %}📘
+                {% elif m.file_extension == '.xls' or m.file_extension == '.xlsx' %}📊
+                {% elif m.file_extension == '.ppt' or m.file_extension == '.pptx' %}📽️
+                {% elif m.file_extension == '.png' or m.file_extension == '.jpg' or m.file_extension == '.jpeg' or m.file_extension == '.webp' %}🖼️
+                {% elif m.file_extension == '.zip' %}📦
+                {% else %}📄{% endif %}
+            </span>
+            <div>
+                {% if m.material_type == 'marking_scheme' or m.material_type == 'answer_guide' %}
+                <span class="rc-type answers">✔ Answers — {{ m.get_material_type_display }}</span>
+                {% elif m.material_type == 'past_paper' or m.material_type == 'mock_paper' %}
+                <span class="rc-type paper">✍ {{ m.get_material_type_display }}</span>
+                {% else %}
+                <span class="rc-type">{{ m.get_material_type_display }}</span>
+                {% endif %}
+                <h4 class="rc-title">
+                    <a href="{% url 'module_library:revision_detail' m.pk %}">{{ m.title }}</a>
+                </h4>
+            </div>
+        </div>
+        <ul class="rc-meta">
+            <li><b>🏫</b> {{ m.class_name }} · {{ m.subject_name }}</li>
+            {% if m.examination_name or m.examination_year %}
+            <li><b>📝</b> {{ m.examination_name|default:"Examination" }}{{ m.examination_year|default_if_none:"" }}</li>
+            {% endif %}
+            {% if m.academic_year_name or m.term_name %}
+            <li><b>📆</b> {{ m.academic_year_name|default:"—" }}{% if m.term_name %} · {{ m.term_name }}{% endif %}</li>
+            {% endif %}
+            {% if m.published_at %}<li><b>Published</b> {{ m.published_at|date:"d M Y" }}</li>{% endif %}
+        </ul>
+        <span class="rc-file">
+            {{ m.file_extension|default:"file"|slice:"1:"|upper }} ·
+            {% if m.file_size > 1048576 %}{{ m.file_size|floatformat:0 }} MB
+            {% elif m.file_size > 0 %}{{ m.file_size|filesizeformat }}
+            {% else %}—{% endif %}
+        </span>
+        <div class="rc-btns">
+            <a class="rc-btn view" href="{% url 'module_library:revision_preview' m.pk %}"
+               target="_blank" rel="noopener">👁 Preview</a>
+            <a class="rc-btn dl" href="{% url 'module_library:revision_download' m.pk %}">⬇ Download</a>
+            <a class="rc-btn more" href="{% url 'module_library:revision_detail' m.pk %}">Details</a>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="rc-pager" aria-label="Pagination">
+    {% if page_obj.has_previous %}
+    <a href="?{% if filter_qs %}{{ filter_qs }}&{% endif %}page={{ page_obj.previous_page_number }}">← Previous</a>
+    {% endif %}
+    <span class="cur">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+    <a href="?{% if filter_qs %}{{ filter_qs }}&{% endif %}page={{ page_obj.next_page_number }}">Next →</a>
+    {% endif %}
+</nav>
+{% endif %}
+
+{% else %}
+<!-- ══════════ EMPTY STATE ══════════ -->
+<div class="rc-empty">
+    <div class="big">🗂️</div>
+    <h4>No revision materials are available for these filters yet.</h4>
+    <p>Try a different class or subject — or clear the filters to browse
+       everything published to your school.</p>
+    <a class="library-btn primary" href="{% url 'module_library:revision_centre' %}">↺ Clear Filters</a>
+</div>
+{% endif %}
+
+<!-- ══════════ RECENTLY ADDED ══════════ -->
+{% if recently_added and not has_filters %}
+<div class="rc-sec-head">
+    <h3>✨ Recently Added</h3>
+    <span>Freshly published resources</span>
+</div>
+<div class="rc-grid">
+    {% for m in recently_added %}
+    <article class="rc-item t-{{ m.material_type }}">
+        <div class="rc-top">
+            <span class="rc-ic">📄</span>
+            <div>
+                {% if m.material_type == 'marking_scheme' or m.material_type == 'answer_guide' %}
+                <span class="rc-type answers">✔ {{ m.get_material_type_display }}</span>
+                {% else %}
+                <span class="rc-type">{{ m.get_material_type_display }}</span>
+                {% endif %}
+                <h4 class="rc-title">
+                    <a href="{% url 'module_library:revision_detail' m.pk %}">{{ m.title }}</a>
+                </h4>
+            </div>
+        </div>
+        <ul class="rc-meta">
+            <li><b>🏫</b> {{ m.class_name }} · {{ m.subject_name }}</li>
+            {% if m.published_at %}<li><b>Published</b> {{ m.published_at|date:"d M Y" }}</li>{% endif %}
+        </ul>
+        <div class="rc-btns">
+            <a class="rc-btn view" href="{% url 'module_library:revision_preview' m.pk %}"
+               target="_blank" rel="noopener">👁 Preview</a>
+            <a class="rc-btn more" href="{% url 'module_library:revision_detail' m.pk %}">Details</a>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% endblock %}

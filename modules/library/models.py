@@ -440,3 +440,147 @@ class ReadingAssignment(models.Model):
 
     def __str__(self):
         return f"{self.book.title} assignment for {self.student_class.name}"
+
+
+# =========================================================
+# REVISION CENTRE — Control Tower published revision resources
+# =========================================================
+# The Control Tower uploads ONE record per material and publishes it; every
+# eligible school reads the same row from its Revision Centre. Schools never
+# get copies of a record, and draft/unpublished/archived rows never appear in
+# school-facing queries.
+import os
+import re
+from uuid import uuid4
+
+
+def revision_material_path(instance, filename):
+    """Storage key the client cannot choose: uuid4 + whitelisted extension
+    under a dated folder. A hostile filename can never traverse out of the
+    media root, collide with another material, or leak its original name."""
+    ext = os.path.splitext(filename or "")[1].lower()
+    if not re.fullmatch(r"\.[a-z0-9]{1,8}", ext or ""):
+        ext = ".bin"
+    return "revision_materials/%s/%s%s" % (
+        timezone.now().strftime("%Y/%m"), uuid4().hex, ext)
+
+
+class RevisionMaterial(models.Model):
+    """A revision resource managed centrally by the Control Tower and served
+    to schools through the school-facing Revision Centre."""
+
+    MATERIAL_TYPES = [
+        ("past_paper", "Past Examination Paper"),
+        ("mock_paper", "Mock Examination Paper"),
+        ("revision_notes", "Revision Notes"),
+        ("practice_questions", "Practice Questions"),
+        ("worksheet", "Worksheet"),
+        ("marking_scheme", "Marking Scheme"),
+        ("answer_guide", "Answer Guide"),
+        ("study_guide", "Study Guide"),
+        ("other", "Other"),
+    ]
+    STATUS_CHOICES = [
+        ("draft", "Draft"),
+        ("published", "Published"),
+        ("archived", "Archived"),
+    ]
+    #: Extensions the in-page document viewer can render inline; everything
+    #: else falls back to an explicit download prompt.
+    PREVIEW_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp"}
+
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True, default="")
+    material_type = models.CharField(
+        max_length=30, choices=MATERIAL_TYPES, default="other")
+
+    # Class/grade, subject, academic year and term are LABELS sourced from the
+    # existing school academic structure (the CT form suggests values from
+    # SchoolClass / Subject / AcademicYear / Term). Platform-wide materials
+    # cannot FK to school-scoped rows, so no second class/subject system is
+    # introduced — only the shared display label.
+    class_name = models.CharField("Class/Grade", max_length=100, db_index=True)
+    subject_name = models.CharField("Subject", max_length=100, db_index=True)
+
+    # Examination year is deliberately separate from the academic year: a
+    # 2023 past paper can be uploaded during the 2026 academic year.
+    examination_name = models.CharField(max_length=150, blank=True, default="")
+    examination_year = models.PositiveIntegerField(
+        null=True, blank=True, db_index=True)
+    academic_year_name = models.CharField(
+        "Academic year", max_length=20, blank=True, default="")
+    term_name = models.CharField(
+        max_length=20, blank=True, default="")
+    source = models.CharField(
+        max_length=150, blank=True, default="",
+        help_text="Source or examination board (e.g. KNEC, school-internal).")
+
+    file = models.FileField(upload_to=revision_material_path)
+    original_filename = models.CharField(max_length=255, blank=True, default="")
+
+    status = models.CharField(
+        max_length=12, choices=STATUS_CHOICES, default="draft", db_index=True)
+    #: Empty scope = available to every school; otherwise only the selected
+    #: schools see the published material.
+    schools = models.ManyToManyField(
+        "results.School", blank=True,
+        related_name="revision_materials_available",
+        help_text="Leave empty to make the material available to all schools.")
+    download_count = models.PositiveIntegerField(default=0)
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="revision_materials_created")
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="revision_materials_published")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        indexes = [
+            models.Index(fields=["status", "published_at"],
+                         name="revmat_status_published"),
+            models.Index(fields=["status", "class_name"],
+                         name="revmat_status_class"),
+        ]
+
+    def __str__(self):
+        return f"{self.title} ({self.get_status_display()})"
+
+    @property
+    def file_extension(self):
+        return os.path.splitext(self.original_filename or self.file.name or "")[1].lower()
+
+    @property
+    def file_size(self):
+        try:
+            return self.file.size
+        except (OSError, ValueError):
+            return 0
+
+    @property
+    def preview_supported(self):
+        return self.file_extension in self.PREVIEW_EXTENSIONS
+
+    def available_to(self, school):
+        """School-isolation rule: only published, in-scope materials."""
+        if self.status != "published":
+            return False
+        if not self.schools.exists():
+            return True  # global scope (default)
+        if school is None:
+            return False
+        return self.schools.filter(pk=getattr(school, "pk", school)).exists()
+
+    @property
+    def scope_label(self):
+        schools = list(self.schools.all()[:5])
+        if not schools:
+            return "All schools"
+        names = ", ".join(s.name for s in schools)
+        if self.schools.count() > 5:
+            names += ", …"
+        return names

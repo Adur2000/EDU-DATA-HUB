@@ -33,6 +33,16 @@ urlpatterns = [
          name="home_redirect"),
 
     # App routes (ALL views handled inside results/urls.py)
+    #
+    # Revision-material files are served ONLY through the permission-checked
+    # views (module_library:revision_preview / revision_download). Block the
+    # direct /media/ path first so a draft or unpublished file can never be
+    # fetched by URL guessing. Every other media URL keeps working exactly as
+    # before (DEBUG static() and the SERVE_MEDIA_FILES pattern below).
+    re_path(
+        r"^media/revision_materials/",
+        lambda request, path="": HttpResponse(status=404),
+    ),
     path("", include("results.urls")),
 
     # Feature modules (each module owns its own urls.py)

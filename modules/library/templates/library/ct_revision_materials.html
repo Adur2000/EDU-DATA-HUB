@@ -1,0 +1,235 @@
+{% extends "library/ct_base.html" %}
+{% block content %}
+
+<!-- ============ TABS ============ -->
+<div class="ct-tabs">
+    <a class="ct-tab {% if tab == 'overview' %}active{% endif %}"
+       href="?tab=overview">🗂️ Overview</a>
+    <a class="ct-tab {% if tab == 'all' %}active{% endif %}"
+       href="?tab=all">📚 All Materials</a>
+    <a class="ct-tab {% if request.resolver_match.url_name == 'ct_revision_upload' %}active{% endif %}"
+       href="{% url 'module_library:ct_revision_upload' %}">⬆️ Upload Material</a>
+    <a class="ct-tab {% if tab == 'drafts' %}active{% endif %}"
+       href="?tab=drafts">📝 Drafts</a>
+    <a class="ct-tab {% if tab == 'published' %}active{% endif %}"
+       href="?tab=published">✅ Published</a>
+    <a class="ct-tab {% if tab == 'archived' %}active{% endif %}"
+       href="?tab=archived">🗄️ Archived</a>
+</div>
+
+{% if tab == 'overview' %}
+<!-- ============ OVERVIEW ============ -->
+<div class="ct-kpi-grid">
+    <div class="ct-kpi"><span class="k-label">Total Materials</span>
+        <span class="k-value">{{ stats.total }}</span></div>
+    <div class="ct-kpi"><span class="k-label">Published Materials</span>
+        <span class="k-value">{{ stats.published }}</span>
+        <span class="k-delta">live in school Revision Centres</span></div>
+    <div class="ct-kpi"><span class="k-label">Draft Materials</span>
+        <span class="k-value">{{ stats.draft }}</span>
+        <span class="k-delta">awaiting review</span></div>
+    <div class="ct-kpi"><span class="k-label">Archived Materials</span>
+        <span class="k-value">{{ stats.archived }}</span>
+        <span class="k-delta">kept for history</span></div>
+    <div class="ct-kpi"><span class="k-label">Total Downloads</span>
+        <span class="k-value">{{ stats.downloads }}</span>
+        <span class="k-delta">across all materials</span></div>
+    <div class="ct-kpi"><span class="k-label">Classes Covered</span>
+        <span class="k-value">{{ stats.classes }}</span>
+        <span class="k-delta">distinct class/grade levels</span></div>
+</div>
+
+<div class="ct-panel">
+    <h3>⬆️ Publish a revision resource</h3>
+    <p class="p-sub">Control Tower is the single publishing point: upload a
+        draft, review it, then publish it — eligible schools see it in their
+        Revision Centre immediately, with no per-school upload.</p>
+    <a class="ct-btn gold" href="{% url 'module_library:ct_revision_upload' %}">Upload Material</a>
+</div>
+
+<div class="ct-panel">
+    <h3>🕒 Recently uploaded</h3>
+    <div class="ct-table-wrap">
+        <table class="ct-table">
+            <thead><tr>
+                <th>Title</th><th>Class</th><th>Subject</th><th>Type</th>
+                <th>Status</th><th>Uploaded</th><th>By</th>
+            </tr></thead>
+            <tbody>
+                {% for m in recent %}
+                <tr>
+                    <td><b>{{ m.title }}</b></td>
+                    <td>{{ m.class_name }}</td>
+                    <td>{{ m.subject_name }}</td>
+                    <td>{{ m.get_material_type_display }}</td>
+                    <td>
+                        {% if m.status == 'published' %}<span class="ct-badge active">Published</span>
+                        {% elif m.status == 'archived' %}<span class="ct-badge expired">Archived</span>
+                        {% else %}<span class="ct-badge neutral">Draft</span>{% endif %}
+                    </td>
+                    <td>{{ m.created_at|date:"d M Y" }}</td>
+                    <td>{% if m.created_by %}{{ m.created_by.get_full_name|default:m.created_by.username }}{% else %}—{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" style="padding:22px;color:var(--ct-muted);">
+                    No materials yet — upload the first revision resource.
+                </td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% else %}
+<!-- ============ LIST TABS (All / Drafts / Published / Archived) ============ -->
+<div class="ct-panel">
+    <h3>
+        {% if tab == 'drafts' %}📝 Drafts
+        {% elif tab == 'published' %}✅ Published
+        {% elif tab == 'archived' %}🗄️ Archived
+        {% else %}📚 All Materials{% endif %}
+        <span style="color:var(--ct-muted);font-size:12px;"> — {{ total_rows }} found</span>
+    </h3>
+    <p class="p-sub">Search, filter and manage every revision resource. Actions
+        respect each material's current status and Control Tower permissions.</p>
+
+    <form method="get" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+        <input type="hidden" name="tab" value="{{ tab }}">
+        <input class="ct-input" type="search" name="q" value="{{ filters.q }}"
+               placeholder="Search title, subject, class, exam…"
+               style="min-width:230px;">
+        <select class="ct-select" name="class">
+            <option value="">All classes</option>
+            {% for c in class_options %}
+            <option value="{{ c }}" {% if filters.class == c %}selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+        </select>
+        <select class="ct-select" name="subject">
+            <option value="">All subjects</option>
+            {% for s in subject_options %}
+            <option value="{{ s }}" {% if filters.subject == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+        </select>
+        <select class="ct-select" name="type">
+            <option value="">All types</option>
+            {% for value, label in material_types %}
+            <option value="{{ value }}" {% if filters.type == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <input class="ct-input" type="number" name="year" min="1900" max="2100"
+               value="{{ filters.year }}" placeholder="Exam year" style="width:110px;">
+        <select class="ct-select" name="order">
+            <option value="-updated_at" {% if filters.order == '-updated_at' or not filters.order %}selected{% endif %}>Newest update</option>
+            <option value="-created_at" {% if filters.order == '-created_at' %}selected{% endif %}>Newest upload</option>
+            <option value="title" {% if filters.order == 'title' %}selected{% endif %}>Title A–Z</option>
+            <option value="examination_year" {% if filters.order == 'examination_year' %}selected{% endif %}>Exam year ↑</option>
+        </select>
+        <button class="ct-btn" type="submit">🔎 Filter</button>
+        <a class="ct-btn ghost" href="?tab={{ tab }}">Reset</a>
+    </form>
+
+    <div class="ct-table-wrap">
+        <table class="ct-table">
+            <thead><tr>
+                <th>Title</th><th>Class / Grade</th><th>Subject</th><th>Type</th>
+                <th>Exam Name</th><th>Exam Year</th><th>Academic Year</th><th>Term</th>
+                <th>Status</th><th>Uploaded</th><th>Last Updated</th>
+                <th>Uploaded By</th><th>Published By</th><th>Actions</th>
+            </tr></thead>
+            <tbody>
+                {% for m in rows %}
+                <tr>
+                    <td><b>{{ m.title }}</b>{% if m.schools.exists %}
+                        <br><small style="color:var(--ct-muted);">→ {{ m.scope_label }}</small>{% endif %}</td>
+                    <td>{{ m.class_name }}</td>
+                    <td>{{ m.subject_name }}</td>
+                    <td>{{ m.get_material_type_display }}</td>
+                    <td>{{ m.examination_name|default:"—" }}</td>
+                    <td>{{ m.examination_year|default:"—" }}</td>
+                    <td>{{ m.academic_year_name|default:"—" }}</td>
+                    <td>{{ m.term_name|default:"—" }}</td>
+                    <td>
+                        {% if m.status == 'published' %}<span class="ct-badge active">Published</span>
+                        {% elif m.status == 'archived' %}<span class="ct-badge expired">Archived</span>
+                        {% else %}<span class="ct-badge neutral">Draft</span>{% endif %}
+                    </td>
+                    <td>{{ m.created_at|date:"d M Y" }}</td>
+                    <td>{{ m.updated_at|date:"d M Y" }}</td>
+                    <td>{% if m.created_by %}{{ m.created_by.get_full_name|default:m.created_by.username }}{% else %}—{% endif %}</td>
+                    <td>{% if m.published_by %}{{ m.published_by.get_full_name|default:m.published_by.username }}{% else %}—{% endif %}</td>
+                    <td style="white-space:nowrap;">
+                        <a class="ct-btn ghost" href="{% url 'module_library:ct_revision_edit' m.pk %}">✏️ Edit</a>
+                        {% if m.status != 'published' %}
+                        <form method="post" action="{% url 'module_library:ct_revision_action' m.pk %}" class="inline-ct-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="publish">
+                            <input type="hidden" name="next_tab" value="{{ tab }}">
+                            <button class="ct-btn emerald" type="submit"
+                                    onclick="return confirm('Publish \'{{ m.title }}\'? It becomes visible to eligible schools immediately.');">🚀 Publish</button>
+                        </form>
+                        {% else %}
+                        <form method="post" action="{% url 'module_library:ct_revision_action' m.pk %}" class="inline-ct-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="unpublish">
+                            <input type="hidden" name="next_tab" value="{{ tab }}">
+                            <button class="ct-btn red" type="submit"
+                                    onclick="return confirm('Unpublish \'{{ m.title }}\'? It is removed from school Revision Centres (kept as a draft).');">⏏️ Unpublish</button>
+                        </form>
+                        {% endif %}
+                        {% if m.status != 'archived' %}
+                        <form method="post" action="{% url 'module_library:ct_revision_action' m.pk %}" class="inline-ct-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="archive">
+                            <input type="hidden" name="next_tab" value="{{ tab }}">
+                            <button class="ct-btn ghost" type="submit"
+                                    onclick="return confirm('Archive \'{{ m.title }}\'? It leaves normal browsing but is kept for history.');">🗄️ Archive</button>
+                        </form>
+                        {% else %}
+                        <form method="post" action="{% url 'module_library:ct_revision_action' m.pk %}" class="inline-ct-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="restore">
+                            <input type="hidden" name="next_tab" value="{{ tab }}">
+                            <button class="ct-btn" type="submit">♻️ Restore</button>
+                        </form>
+                        {% endif %}
+                        <a class="ct-btn ghost" href="{% url 'module_library:revision_preview' m.pk %}" target="_blank" rel="noopener">👁️ Preview</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="14" style="padding:26px;color:var(--ct-muted);text-align:center;">
+                    {% if tab == 'drafts' %}No draft materials.
+                    {% elif tab == 'published' %}No published materials yet.
+                    {% elif tab == 'archived' %}No archived materials.
+                    {% else %}No revision materials match these filters. {% endif %}
+                    <a href="?tab={{ tab }}">Clear filters</a>
+                </td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:12px;">
+        {% if page_obj.has_previous %}
+        <a class="ct-btn ghost" href="?{% if filter_qs %}{{ filter_qs }}&{% endif %}page={{ page_obj.previous_page_number }}">← Previous</a>
+        {% endif %}
+        <span style="color:var(--ct-muted);font-size:12px;">
+            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+        </span>
+        {% if page_obj.has_next %}
+        <a class="ct-btn ghost" href="?{% if filter_qs %}{{ filter_qs }}&{% endif %}page={{ page_obj.next_page_number }}">Next →</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+<style>
+.inline-ct-form{display:inline-block;margin-left:4px;vertical-align:middle}
+@media(max-width:900px){
+    .ct-table{min-width:1200px}
+    .inline-ct-form{margin:2px 3px 2px 0}
+}
+</style>
+
+{% endblock %}

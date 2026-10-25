@@ -1,0 +1,187 @@
+{% extends "library/ct_base.html" %}
+{% block content %}
+
+<div class="ct-tabs">
+    <a class="ct-tab" href="{% url 'module_library:ct_revision_materials' %}?tab=overview">🗂️ Overview</a>
+    <a class="ct-tab" href="{% url 'module_library:ct_revision_materials' %}?tab=all">📚 All Materials</a>
+    <a class="ct-tab {% if tab == 'upload' %}active{% endif %}"
+       href="{% url 'module_library:ct_revision_upload' %}">⬆️ Upload Material</a>
+    <a class="ct-tab" href="{% url 'module_library:ct_revision_materials' %}?tab=drafts">📝 Drafts</a>
+    <a class="ct-tab" href="{% url 'module_library:ct_revision_materials' %}?tab=published">✅ Published</a>
+    <a class="ct-tab" href="{% url 'module_library:ct_revision_materials' %}?tab=archived">🗄️ Archived</a>
+</div>
+
+<div class="ct-panel">
+    <h3>{% if material %}✏️ Edit “{{ material.title }}”{% else %}⬆️ Upload revision material{% endif %}</h3>
+    <p class="p-sub">Required fields are marked with *. Server-side validation
+        is enforced — the browser is never trusted. Examination Year is
+        independent of Academic Year (a 2023 past paper can be published in the
+        2026 academic year).</p>
+
+    {% if errors %}
+    <div class="ct-msg error" style="margin-bottom:12px;">
+        <b>Please fix the following:</b>
+        <ul style="margin:6px 0 0 18px;padding:0;">
+            {% for field, msg in errors.items %}<li>{{ msg }}</li>{% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        <div class="ct-gov-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;">
+
+            <div class="full" style="grid-column:1/-1;">
+                <label>Material Title *</label>
+                <input class="ct-input" style="width:100%;" type="text" name="title"
+                       maxlength="255" required value="{{ values.title }}"
+                       placeholder="e.g. Mathematics Paper 1 — KCSE 2023">
+                {% if errors.title %}<small style="color:#f87171;">{{ errors.title }}</small>{% endif %}
+            </div>
+
+            <div>
+                <label>Class / Grade *</label>
+                <input class="ct-input" style="width:100%;" type="text" name="class_name"
+                       list="class-options" maxlength="100" required
+                       value="{{ values.class_name }}" placeholder="e.g. Form 3">
+                <datalist id="class-options">
+                    {% for c in class_options %}<option value="{{ c }}">{% endfor %}
+                </datalist>
+                {% if errors.class_name %}<small style="color:#f87171;">{{ errors.class_name }}</small>{% endif %}
+            </div>
+
+            <div>
+                <label>Subject *</label>
+                <input class="ct-input" style="width:100%;" type="text" name="subject_name"
+                       list="subject-options" maxlength="100" required
+                       value="{{ values.subject_name }}" placeholder="e.g. Mathematics">
+                <datalist id="subject-options">
+                    {% for s in subject_options %}<option value="{{ s }}">{% endfor %}
+                </datalist>
+                {% if errors.subject_name %}<small style="color:#f87171;">{{ errors.subject_name }}</small>{% endif %}
+            </div>
+
+            <div>
+                <label>Material Type *</label>
+                <select class="ct-select" style="width:100%;" name="material_type" required>
+                    {% for value, label in material_types %}
+                    <option value="{{ value }}" {% if values.material_type == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                {% if errors.material_type %}<small style="color:#f87171;">{{ errors.material_type }}</small>{% endif %}
+            </div>
+
+            <div>
+                <label>Examination Name</label>
+                <input class="ct-input" style="width:100%;" type="text" name="examination_name"
+                       list="exam-options" maxlength="150"
+                       value="{{ values.examination_name }}" placeholder="e.g. KCSE / Mock / Cat 1">
+                <datalist id="exam-options">
+                    {% for e in exam_options %}<option value="{{ e }}">{% endfor %}
+                </datalist>
+                {% if errors.examination_name %}<small style="color:#f87171;">{{ errors.examination_name }}</small>{% endif %}
+            </div>
+
+            <div>
+                <label>Examination Year</label>
+                <input class="ct-input" style="width:100%;" type="number" name="examination_year"
+                       min="1900" max="2100" value="{{ values.examination_year }}"
+                       placeholder="e.g. 2023">
+                {% if errors.examination_year %}<small style="color:#f87171;">{{ errors.examination_year }}</small>{% endif %}
+            </div>
+
+            <div>
+                <label>Academic Year</label>
+                <input class="ct-input" style="width:100%;" type="text" name="academic_year_name"
+                       list="ay-options" maxlength="20"
+                       value="{{ values.academic_year_name }}" placeholder="e.g. 2026">
+                <datalist id="ay-options">
+                    {% for y in academic_year_options %}<option value="{{ y }}">{% endfor %}
+                </datalist>
+            </div>
+
+            <div>
+                <label>Term</label>
+                <input class="ct-input" style="width:100%;" type="text" name="term_name"
+                       list="term-options" maxlength="20"
+                       value="{{ values.term_name }}" placeholder="e.g. Term 2">
+                <datalist id="term-options">
+                    {% for t in term_options %}<option value="{{ t }}">{% endfor %}
+                </datalist>
+            </div>
+
+            <div>
+                <label>Source / Examination Board</label>
+                <input class="ct-input" style="width:100%;" type="text" name="source"
+                       maxlength="150" value="{{ values.source }}"
+                       placeholder="e.g. KNEC, School-internal">
+            </div>
+
+            <div class="full" style="grid-column:1/-1;">
+                <label>Description / Instructions</label>
+                <textarea class="ct-input" style="width:100%;min-height:90px;" name="description"
+                          placeholder="Anything learners should know before opening this material…">{{ values.description }}</textarea>
+            </div>
+
+            <div class="full" style="grid-column:1/-1;">
+                <label>File {% if not material %}*{% endif %}</label>
+                <input class="ct-input" style="width:100%;" type="file" name="file"
+                       {% if not material %}required{% endif %}
+                       accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.csv,.png,.jpg,.jpeg,.webp,.zip">
+                <small style="color:var(--ct-muted);">
+                    PDF, Word, PowerPoint, Excel, images, text/CSV or ZIP — max 25 MB.
+                    Content is verified against the file extension.
+                    {% if material %}Current file: <b>{{ material.original_filename|default:material.file.name }}</b> —
+                    choose a new file only to replace it.{% endif %}
+                </small>
+                {% if errors.file %}<small style="color:#f87171;display:block;">{{ errors.file }}</small>{% endif %}
+            </div>
+
+            <div style="grid-column:1/-1;">
+                <label>Availability Scope</label>
+                <select class="ct-select" name="schools" multiple size="5" style="width:100%;">
+                    {% for s in schools %}
+                    <option value="{{ s.pk }}" {% if s.pk in values.schools %}selected{% endif %}>
+                        {{ s.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+                <small style="color:var(--ct-muted);">
+                    Leave empty to make the material available to <b>all schools</b> (default).
+                    Hold Ctrl/Cmd to select specific schools.
+                </small>
+            </div>
+
+            <div>
+                <label>Publication Status</label>
+                <select class="ct-select" style="width:100%;" name="status_display" disabled>
+                    <option>{% if material %}{{ material.get_status_display }}{% else %}Draft{% endif %}</option>
+                </select>
+                <small style="color:var(--ct-muted);">Set by the buttons below.</small>
+            </div>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;align-items:center;">
+            <button class="ct-btn" type="submit" name="status" value="draft"
+                    formnovalidate>💾 Save as Draft</button>
+            <button class="ct-btn gold" type="submit" name="status" value="published">🚀 Publish</button>
+            {% if material %}
+            <a class="ct-btn ghost" href="{% url 'module_library:revision_preview' material.pk %}"
+               target="_blank" rel="noopener">👁️ Preview</a>
+            {% else %}
+            <span class="ct-btn ghost" style="cursor:default;opacity:.7;"
+                  title="Save the material first, then use Preview from the list.">👁️ Preview</span>
+            {% endif %}
+            <a class="ct-btn ghost" href="{% url 'module_library:ct_revision_materials' %}?tab={{ tab|default:'all' }}">✖️ Cancel</a>
+            {% if material %}
+            <span style="margin-left:auto;color:var(--ct-muted);font-size:11px;">
+                Uploaded {{ material.created_at|date:"d M Y" }} ·
+                {{ material.download_count }} downloads ·
+                {{ material.get_status_display }}
+            </span>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+{% endblock %}

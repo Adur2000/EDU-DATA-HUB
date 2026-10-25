@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import views, revision_views
 
 app_name = "module_library"
 
@@ -63,4 +63,23 @@ urlpatterns = [
     path("student/<int:student_id>/qr/", views.student_qr, name="student_qr"),
     path("lookup/student/", views.student_lookup, name="student_lookup"),
     path("lookup/copy/", views.copy_lookup, name="copy_lookup"),
+
+    # Revision Centre (school-facing; published materials only)
+    path("revision/", revision_views.revision_centre, name="revision_centre"),
+    path("revision/<int:material_id>/", revision_views.revision_detail,
+         name="revision_detail"),
+    path("revision/<int:material_id>/preview/", revision_views.revision_preview,
+         name="revision_preview"),
+    path("revision/<int:material_id>/download/", revision_views.revision_download,
+         name="revision_download"),
+
+    # Control Tower — Revision Materials (central publishing authority)
+    path("control-tower/revision-materials/", revision_views.ct_revision_materials,
+         name="ct_revision_materials"),
+    path("control-tower/revision-materials/upload/", revision_views.ct_revision_upload,
+         name="ct_revision_upload"),
+    path("control-tower/revision-materials/<int:material_id>/edit/",
+         revision_views.ct_revision_edit, name="ct_revision_edit"),
+    path("control-tower/revision-materials/<int:material_id>/action/",
+         revision_views.ct_revision_action, name="ct_revision_action"),
 ]

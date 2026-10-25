@@ -77,6 +77,7 @@
     <a href="{% url 'module_library:reservations' %}" class="{% if request.resolver_match.url_name == 'reservations' %}active{% endif %}">⏳ Reservations</a>
     <a href="{% url 'module_library:fines' %}" class="{% if request.resolver_match.url_name == 'fines' %}active{% endif %}">💳 Fines</a>
     <a href="{% url 'module_library:digital_library' %}" class="{% if request.resolver_match.url_name == 'digital_library' %}active{% endif %}">💻 Digital library</a>
+    <a href="{% url 'module_library:revision_centre' %}" class="{% if request.resolver_match.url_name == 'revision_centre' or request.resolver_match.url_name == 'revision_detail' %}active{% endif %}">🎓 Revision Centre</a>
     <a href="{% url 'module_library:kiosk' %}" class="{% if request.resolver_match.url_name == 'kiosk' %}active{% endif %}">🖥️ Kiosk</a>
     <a href="{% url 'module_library:analytics' %}" class="{% if request.resolver_match.url_name == 'analytics' %}active{% endif %}">📈 Analytics</a>
     <a href="{% url 'module_library:reports' %}" class="{% if request.resolver_match.url_name == 'reports' %}active{% endif %}">🗂️ Reports</a>

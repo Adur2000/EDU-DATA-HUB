@@ -1,0 +1,102 @@
+{% extends "library/base_library.html" %}
+{% block library_actions %}
+<a class="library-btn ghost" href="{% url 'module_library:revision_centre' %}">← Revision Centre</a>
+{% endblock %}
+
+{% block library_content %}
+<style>
+.rd-wrap{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}
+.rd-card{background:#fff;border:1px solid #e5eaf2;border-radius:13px;padding:18px;
+    box-shadow:0 2px 10px #0f172a0d}
+.rd-card h3{margin:0 0 3px;font-size:1.05rem;color:#163a5f}
+.rd-card .rd-sub{margin:0 0 13px;font-size:.8rem;color:#6b7280}
+.rd-type{display:inline-block;font-size:.68rem;font-weight:800;letter-spacing:.5px;
+    text-transform:uppercase;border-radius:99px;padding:3px 10px;background:#eef2f9;
+    color:#374151;margin-bottom:9px}
+.rd-type.answers{background:#d1e7dd;color:#0f5132}
+.rd-type.paper{background:#ede9fe;color:#5b21b6}
+.rd-spec{width:100%;border-collapse:collapse;font-size:.86rem}
+.rd-spec th,.rd-spec td{text-align:left;padding:9px 6px;border-bottom:1px solid #eef1f6;
+    vertical-align:top}
+.rd-spec th{color:#6b7280;font-weight:600;width:42%}
+.rd-spec td{color:#1f2937;font-weight:600}
+.rd-btns{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.rd-frame{width:100%;min-height:560px;border:1px solid #e2e8f0;border-radius:10px;
+    background:#f8fafc}
+.rd-fallback{border:1.5px dashed #cdd8e8;border-radius:11px;padding:26px;text-align:center;
+    background:#fbfcff;color:#6b7280}
+.rd-fallback .big{font-size:2.2rem}
+@media(max-width:850px){.rd-wrap{grid-template-columns:1fr}.rd-frame{min-height:420px}}
+</style>
+
+<div class="rd-wrap">
+    <div class="rd-card">
+        <span class="rd-type {% if material.material_type == 'marking_scheme' or material.material_type == 'answer_guide' %}answers{% elif material.material_type == 'past_paper' or material.material_type == 'mock_paper' %}paper{% endif %}">
+            {{ material.get_material_type_display }}
+        </span>
+        <h3>{{ material.title }}</h3>
+        <p class="rd-sub">
+            Published {{ material.published_at|date:"d M Y"|default:"—" }} ·
+            {{ material.download_count }} download{{ material.download_count|pluralize }}
+        </p>
+
+        {% if material.preview_supported %}
+        <iframe class="rd-frame" src="{% url 'module_library:revision_preview' material.pk %}"
+                title="Preview: {{ material.title }}" loading="lazy"></iframe>
+        {% else %}
+        <div class="rd-fallback">
+            <div class="big">📦</div>
+            <p><b>Inline preview is not available for
+                {{ material.file_extension|slice:"1:"|upper }} files.</b><br>
+                Download the file to open it in your device's apps.</p>
+            <a class="library-btn primary" href="{% url 'module_library:revision_download' material.pk %}">⬇ Download file</a>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="rd-card">
+        <h3>ℹ️ Resource details</h3>
+        <p class="rd-sub">Complete metadata for this resource.</p>
+        <table class="rd-spec">
+            <tr><th>Class / Grade</th><td>{{ material.class_name }}</td></tr>
+            <tr><th>Subject</th><td>{{ material.subject_name }}</td></tr>
+            <tr><th>Material type</th><td>{{ material.get_material_type_display }}</td></tr>
+            {% if material.examination_name %}
+            <tr><th>Examination</th><td>{{ material.examination_name }}</td></tr>
+            {% endif %}
+            {% if material.examination_year %}
+            <tr><th>Examination year</th><td>{{ material.examination_year }}</td></tr>
+            {% endif %}
+            {% if material.academic_year_name %}
+            <tr><th>Academic year</th><td>{{ material.academic_year_name }}</td></tr>
+            {% endif %}
+            {% if material.term_name %}
+            <tr><th>Term</th><td>{{ material.term_name }}</td></tr>
+            {% endif %}
+            {% if material.source %}
+            <tr><th>Source / board</th><td>{{ material.source }}</td></tr>
+            {% endif %}
+            <tr><th>File</th>
+                <td>{{ material.file_extension|slice:"1:"|upper }}
+                    {% if material.file_size %}· {{ material.file_size|filesizeformat }}{% endif %}
+                </td></tr>
+            <tr><th>Published on</th>
+                <td>{{ material.published_at|date:"d M Y"|default:"—" }}</td></tr>
+        </table>
+
+        {% if material.description %}
+        <h3 style="margin-top:16px;">📝 Description / Instructions</h3>
+        <p style="font-size:.87rem;color:#374151;white-space:pre-line;">{{ material.description }}</p>
+        {% endif %}
+
+        <div class="rd-btns">
+            <a class="library-btn primary" href="{% url 'module_library:revision_download' material.pk %}">⬇ Download</a>
+            {% if material.preview_supported %}
+            <a class="library-btn secondary" href="{% url 'module_library:revision_preview' material.pk %}"
+               target="_blank" rel="noopener">👁 Open preview</a>
+            {% endif %}
+            <a class="library-btn ghost" href="{% url 'module_library:revision_centre' %}">← Back to Revision Centre</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
