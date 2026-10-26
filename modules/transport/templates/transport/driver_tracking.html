@@ -1,0 +1,422 @@
+{# Driver Tracking Mode — mobile-first page opened by the driver on their phone. #}
+{% extends shell_base|default:"base.html" %}
+{% load static %}
+{% block portal_content %}{% block content %}
+<style>
+body{background:#f0f2f5;}
+.dt-wrap{max-width:560px;margin:0 auto;padding:14px 14px 48px;}
+.dt-hdr{background:linear-gradient(135deg,#1a3c5e,#1565c0);color:#fff;border-radius:14px;padding:18px 18px;margin-bottom:14px;}
+.dt-hdr h2{margin:0;font-size:17pt;}
+.dt-hdr .sub{opacity:.85;font-size:9.5pt;margin-top:4px;}
+.dt-card{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:16px;margin-bottom:12px;}
+.dt-card h3{margin:0 0 10px;font-size:11pt;color:#1a3c5e;text-transform:uppercase;letter-spacing:.4px;}
+.dt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.dt-stat{background:#f6f9fc;border:1px solid #e3eaf2;border-radius:10px;padding:10px 12px;}
+.dt-stat .k{font-size:8.5pt;color:#7b8aa0;text-transform:uppercase;letter-spacing:.5px;}
+.dt-stat .v{font-size:13pt;font-weight:700;color:#1a3c5e;word-break:break-all;}
+.dt-stat .v.sm{font-size:11pt;}
+.dt-pill{display:inline-block;border-radius:20px;padding:3px 11px;font-size:9pt;font-weight:700;}
+.p-idle{background:#e9ecef;color:#495057;}
+.p-ok{background:#d4edda;color:#155724;}
+.p-warn{background:#fff3cd;color:#856404;}
+.p-bad{background:#f8d7da;color:#721c24;}
+.dt-btn{display:block;width:100%;border:none;border-radius:12px;padding:18px;font-size:15pt;font-weight:700;cursor:pointer;margin-bottom:10px;color:#fff;}
+.dt-start{background:#22863a;}
+.dt-start:hover{background:#1a6b2e;}
+.dt-end{background:#dc3545;}
+.dt-end:hover{background:#b02a37;}
+.dt-btn:disabled{background:#adb5bd;cursor:not-allowed;}
+.dt-note{background:#fff3cd;border:1px solid #ffc107;color:#856404;border-radius:10px;padding:11px 13px;font-size:9.5pt;margin-bottom:12px;}
+.dt-info{background:#d1ecf1;border:1px solid #bee5eb;color:#0c5460;border-radius:10px;padding:11px 13px;font-size:9.5pt;margin-bottom:12px;}
+.dt-err{background:#f8d7da;border:1px solid #f5c6cb;color:#721c24;border-radius:10px;padding:11px 13px;font-size:9.5pt;margin-bottom:12px;display:none;}
+.dt-log{font-size:9.5pt;color:#555;max-height:132px;overflow-y:auto;}
+.dt-log div{padding:3px 0;border-bottom:1px dashed #e9ecef;}
+.dt-ck{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+.dt-ck label{display:flex;align-items:center;gap:8px;background:#f6f9fc;border:1px solid #e3eaf2;border-radius:8px;padding:11px 10px;font-size:10pt;cursor:pointer;}
+.dt-ck input{width:20px;height:20px;cursor:pointer;}
+.flash-msg{padding:10px 14px;border-radius:8px;margin-bottom:10px;font-size:10pt;font-weight:600;}
+.flash-msg.success{background:#d4edda;color:#155724;}
+.flash-msg.error{background:#f8d7da;color:#721c24;}
+.dt-denied{text-align:center;padding:30px 10px;}
+.dt-denied .ic{font-size:40pt;}
+@media(max-width:420px){.dt-grid{grid-template-columns:1fr;}}
+</style>
+
+<div class="dt-wrap">
+
+{% if access_denied %}
+<div class="dt-card dt-denied">
+  <div class="ic">🚍</div>
+  <h3>Driver Tracking Mode</h3>
+  <p style="color:#555;font-size:10.5pt;">This account is not linked to an active driver record.</p>
+  <div class="dt-note">Ask your school administrator to create a Driver profile and link it to your account (Drivers → edit → linked user), then reopen this page.</div>
+</div>
+{% else %}
+
+<div class="dt-hdr">
+  <h2>🚍 Driver Tracking Mode</h2>
+  <div class="sub">Real GPS tracking from this phone — no extra device needed</div>
+</div>
+
+<div id="dt-error" class="dt-err"></div>
+
+{% for message in messages %}
+<div class="flash-msg {% if message.tags == 'error' %}error{% else %}success{% endif %}">{{ message }}</div>
+{% endfor %}
+
+<!-- Identity / trip -->
+<div class="dt-card">
+  <h3>My Assignment</h3>
+  <div class="dt-grid">
+    <div class="dt-stat"><div class="k">Vehicle</div><div class="v">{{ vehicle.registration_number|default:"—" }}</div></div>
+    <div class="dt-stat"><div class="k">Driver</div><div class="v sm">{{ driver.name }}</div></div>
+    <div class="dt-stat"><div class="k">Route</div><div class="v sm">{{ route.route_name|default:"No route assigned" }}</div></div>
+    <div class="dt-stat"><div class="k">Trip type</div><div class="v sm">{% if trip %}{{ trip.get_trip_type_display }}{% else %}Not started{% endif %}</div></div>
+    <div class="dt-stat"><div class="k">Trip started</div><div class="v sm" id="dt-started">{% if trip %}{{ trip.started_at|date:"H:i" }}{% else %}—{% endif %}</div></div>
+    <div class="dt-stat"><div class="k">Pre-trip check</div><div class="v sm">
+      {% if checklist %}
+        <span class="dt-pill {% if checklist.is_passed %}p-ok{% else %}p-warn{% endif %}">{{ checklist.pass_count }}/{{ checklist.total_checks }} checks</span>
+      {% else %}
+        <span class="dt-pill p-warn">Not done today</span>
+      {% endif %}
+    </div></div>
+  </div>
+  {% if not vehicle %}
+  <div class="dt-note" style="margin-top:12px;">No vehicle is assigned to you yet — the office must assign one before tracking can start.</div>
+  {% elif not route %}
+  <div class="dt-note" style="margin-top:12px;">Your vehicle has no route assigned. Trips can still start, but stop alerts and ETAs need a route.</div>
+  {% endif %}
+</div>
+
+<!-- Pre-trip safety check (existing SafetyChecklist workflow) -->
+{% if vehicle and not checklist %}
+<div class="dt-card">
+  <h3>Pre-Trip Safety Check</h3>
+  <div class="dt-note" style="margin-bottom:10px;">Tick every item before you start — this is saved against your vehicle for today.</div>
+  <form method="post" action="{% url 'module_transport:safety_add' %}">
+    {% csrf_token %}
+    <input type="hidden" name="vehicle_id" value="{{ vehicle.id }}">
+    <input type="hidden" name="driver_id" value="{{ driver.id }}">
+    <input type="hidden" name="next" value="{% url 'module_transport:driver_tracking' %}">
+    <div class="dt-ck">
+      <label><input type="checkbox" name="tires_ok"> Tyres</label>
+      <label><input type="checkbox" name="brakes_ok"> Brakes</label>
+      <label><input type="checkbox" name="lights_ok"> Lights</label>
+      <label><input type="checkbox" name="horn_ok"> Horn</label>
+      <label><input type="checkbox" name="mirrors_ok"> Mirrors</label>
+      <label><input type="checkbox" name="fuel_level_ok"> Fuel level</label>
+      <label><input type="checkbox" name="fire_extinguisher_ok"> Fire extinguisher</label>
+      <label><input type="checkbox" name="first_aid_ok"> First aid kit</label>
+    </div>
+    <button type="submit" class="dt-btn" style="background:#1565c0;font-size:12pt;padding:14px;">✅ Save safety check</button>
+  </form>
+</div>
+{% endif %}
+
+<!-- Controls -->
+<div class="dt-card">
+  <h3>Trip Control</h3>
+  <button id="dt-start" class="dt-btn dt-start" {% if not vehicle %}disabled{% endif %}>▶ Start Trip</button>
+  <button id="dt-end" class="dt-btn dt-end" style="display:none;">⏹ End Trip</button>
+  <div id="dt-trip-msg" class="dt-info" style="display:none;"></div>
+  <div class="dt-note">
+    <strong>Safety first:</strong> set the phone in its mount and do not touch the screen while driving.
+    Tracking runs by itself once the trip starts.
+  </div>
+</div>
+
+<!-- GPS status -->
+<div class="dt-card">
+  <h3>GPS &amp; Connection</h3>
+  <div class="dt-grid">
+    <div class="dt-stat"><div class="k">GPS permission</div><div class="v sm"><span id="dt-perm" class="dt-pill p-idle">Checking…</span></div></div>
+    <div class="dt-stat"><div class="k">Tracking</div><div class="v sm"><span id="dt-track" class="dt-pill p-idle">Idle</span></div></div>
+    <div class="dt-stat"><div class="k">Network</div><div class="v sm"><span id="dt-net" class="dt-pill p-idle">—</span></div></div>
+    <div class="dt-stat"><div class="k">Accuracy</div><div class="v sm" id="dt-acc">—</div></div>
+    <div class="dt-stat"><div class="k">Latitude</div><div class="v sm" id="dt-lat">—</div></div>
+    <div class="dt-stat"><div class="k">Longitude</div><div class="v sm" id="dt-lng">—</div></div>
+    <div class="dt-stat"><div class="k">Speed</div><div class="v sm" id="dt-spd">—</div></div>
+    <div class="dt-stat"><div class="k">Last server update</div><div class="v sm" id="dt-ack">Not sent yet</div></div>
+  </div>
+  <div style="margin-top:12px;">
+    <div class="k" style="font-size:8.5pt;color:#7b8aa0;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;">Activity log</div>
+    <div class="dt-log" id="dt-log"><div>Waiting for trip start…</div></div>
+  </div>
+</div>
+
+<div class="dt-note">
+  <strong>About background tracking:</strong> this first version uses this phone's browser GPS.
+  Updates continue while this page stays open and the screen is on. If the phone is locked,
+  the browser is closed or the operating system suspends the page, updates may pause until
+  you return to this page. Keep the screen on during the run — or open this page again if updates stop.
+</div>
+
+{% endif %}
+</div>
+
+<script>
+(function () {
+  const URLS = {
+    location: "{% url 'module_transport:api_driver_location' %}",
+    tripStart: "{% if vehicle %}{% url 'module_transport:api_trip_start' vehicle.id %}{% endif %}",
+    tripEnd: "{% if vehicle %}{% url 'module_transport:api_trip_end' vehicle.id %}{% endif %}"
+  };
+  const TARGET_INTERVAL = 12000; // ~12s target between successful uploads
+  const DEDUPE_MS = 8000;
+  const MAX_BACKOFF = 60000;
+
+  const el = (id) => document.getElementById(id);
+  let watchId = null, tracking = false, tripActive = {% if trip %}true{% else %}false{% endif %};
+  let lastSentAt = 0, lastSentPos = null, failStreak = 0, retryTimer = null;
+  let lastFixAt = 0;
+
+  function getCookie(name) {
+    const m = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
+    return m ? decodeURIComponent(m[2]) : null;
+  }
+  const CSRF = getCookie('csrftoken');
+
+  function log(msg) {
+    const box = el('dt-log');
+    if (!box) return;
+    const line = document.createElement('div');
+    line.textContent = new Date().toLocaleTimeString() + ' · ' + msg;
+    box.prepend(line);
+    while (box.children.length > 25) box.removeChild(box.lastChild);
+  }
+  function showError(msg) {
+    const box = el('dt-error');
+    if (!box) return;
+    if (!msg) { box.style.display = 'none'; box.textContent = ''; return; }
+    box.style.display = 'block';
+    box.textContent = msg;
+  }
+  function pill(id, text, cls) {
+    const n = el(id); if (!n) return;
+    n.textContent = text; n.className = 'dt-pill ' + cls;
+  }
+  function setNetwork() {
+    const on = navigator.onLine;
+    pill('dt-net', on ? 'Online' : 'Offline', on ? 'p-ok' : 'p-bad');
+    return on;
+  }
+
+  // ── Permission state ────────────────────────────────────────────────
+  function refreshPermission() {
+    if (!navigator.permissions || !navigator.permissions.query) {
+      pill('dt-perm', watchId ? 'Granted' : 'Not requested', watchId ? 'p-ok' : 'p-idle');
+      return;
+    }
+    navigator.permissions.query({ name: 'geolocation' }).then((st) => {
+      pill('dt-perm', st.state === 'granted' ? 'Granted' : (st.state === 'denied' ? 'Denied' : 'Ask on start'),
+           st.state === 'granted' ? 'p-ok' : (st.state === 'denied' ? 'p-bad' : 'p-warn'));
+      st.onchange = refreshPermission;
+    }).catch(() => {});
+  }
+
+  // ── Watcher ─────────────────────────────────────────────────────────
+  function startWatch() {
+    if (watchId !== null) return;
+    if (!('geolocation' in navigator)) {
+      showError('This browser cannot provide GPS. Use the phone browser (Chrome) over HTTPS.');
+      pill('dt-track', 'No GPS', 'p-bad');
+      return;
+    }
+    pill('dt-track', 'Starting…', 'p-warn');
+    log('Requesting GPS permission…');
+    watchId = navigator.geolocation.watchPosition(onFix, onGeoError, {
+      enableHighAccuracy: true,
+      maximumAge: 0,
+      timeout: 20000
+    });
+    tracking = true;
+    refreshPermission();
+  }
+
+  function stopWatch(reason) {
+    if (watchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(watchId);
+    watchId = null; tracking = false;
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+    pill('dt-track', reason || 'Stopped', reason === 'Ended' ? 'p-idle' : 'p-warn');
+    refreshPermission();
+  }
+
+  function onGeoError(err) {
+    if (err.code === 1) {
+      showError('Location permission denied. Tap the padlock in the address bar → Allow location → reload this page.');
+      pill('dt-perm', 'Denied', 'p-bad');
+      pill('dt-track', 'Blocked', 'p-bad');
+    } else if (err.code === 2) {
+      showError('GPS position unavailable. Move outdoors or check that Location services are on for the browser.');
+      pill('dt-track', 'No fix', 'p-bad');
+    } else if (err.code === 3) {
+      showError('GPS timed out. Keep the page open and wait for a fix.');
+      pill('dt-track', 'Waiting', 'p-warn');
+    }
+    log('GPS error: ' + (err.message || ('code ' + err.code)));
+  }
+
+  function onFix(pos) {
+    showError('');
+    lastFixAt = Date.now();
+    const c = pos.coords;
+    el('dt-lat').textContent = c.latitude.toFixed(6);
+    el('dt-lng').textContent = c.longitude.toFixed(6);
+    el('dt-acc').textContent = (c.accuracy != null ? Math.round(c.accuracy) + ' m' : '—');
+    el('dt-spd').textContent = (c.speed != null && isFinite(c.speed) && c.speed >= 0)
+      ? Math.round(c.speed * 3.6) + ' km/h' : 'not reported';
+    refreshPermission();
+
+    if (!tracking) return;
+    const now = Date.now();
+    if (now - lastSentAt < TARGET_INTERVAL) return;          // target cadence
+    if (lastSentPos && now - lastSentAt < DEDUPE_MS &&
+        lastSentPos.lat === c.latitude && lastSentPos.lng === c.longitude) return; // no duplicate upload
+
+    send(c, pos.timestamp);
+  }
+
+  // ── Upload ──────────────────────────────────────────────────────────
+  function send(coords, fixTime) {
+    const payload = {
+      lat: coords.latitude,
+      lng: coords.longitude,
+      timestamp: new Date(fixTime).toISOString()
+    };
+    if (coords.speed != null && isFinite(coords.speed) && coords.speed >= 0) payload.speed_kmh = coords.speed * 3.6;
+    if (coords.heading != null && isFinite(coords.heading) && coords.heading >= 0 && coords.heading <= 360) payload.heading = coords.heading;
+    if (coords.accuracy != null && isFinite(coords.accuracy)) payload.accuracy = coords.accuracy;
+
+    lastSentAt = Date.now();
+    fetch(URLS.location, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF || '' },
+      body: JSON.stringify(payload)
+    })
+      .then((r) => r.json().then((d) => ({ status: r.status, d })))
+      .then(({ status, d }) => {
+        if (status === 200 && d.ok) {
+          failStreak = 0;
+          lastSentPos = { lat: coords.latitude, lng: coords.longitude };
+          const when = new Date().toLocaleTimeString();
+          if (d.duplicate) {
+            el('dt-ack').textContent = when + ' (unchanged)';
+          } else {
+            el('dt-ack').textContent = when + ' ✓';
+            log('Server accepted position' + (d.geofence_events && d.geofence_events.length
+              ? ' — geofence: ' + d.geofence_events.map((e) => e.stop + ' ' + e.type).join(', ') : ''));
+          }
+          pill('dt-track', 'Tracking', 'p-ok');
+          showError('');
+        } else if (status === 409) {
+          showError('No active trip. Tap Start Trip before tracking.');
+          stopWatch('No trip');
+        } else if (status === 429) {
+          log('Server asked us to slow down — backing off.');
+          scheduleRetry(15000);
+        } else {
+          log('Update rejected: ' + ((d && d.error) || ('HTTP ' + status)));
+          showError('The server rejected the last update: ' + ((d && d.error) || status));
+          scheduleRetry();
+        }
+      })
+      .catch(() => {
+        failStreak++;
+        pill('dt-net', 'Offline', 'p-bad');
+        pill('dt-track', 'Reconnecting', 'p-warn');
+        log('Upload failed — position not confirmed by server.');
+        showError('Connection problem: the last position was NOT accepted. It will retry automatically.');
+        scheduleRetry();
+      });
+  }
+
+  function scheduleRetry(forceMs) {
+    if (!tracking) return;
+    if (retryTimer) clearTimeout(retryTimer);
+    const backoff = Math.min(MAX_BACKOFF, forceMs || (5000 * Math.pow(2, Math.min(failStreak, 4))));
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      if (!tracking) return;
+      if (navigator.geolocation && watchId !== null) {
+        navigator.geolocation.getCurrentPosition((p) => onFix(p), () => {}, {
+          enableHighAccuracy: true, timeout: 15000, maximumAge: 0
+        });
+      }
+    }, backoff);
+  }
+
+  // ── Trip control ────────────────────────────────────────────────────
+  function tripPost(url) {
+    return fetch(url, { method: 'POST', credentials: 'same-origin',
+                        headers: { 'X-CSRFToken': CSRF || '' } })
+      .then((r) => r.json().then((d) => ({ status: r.status, d })));
+  }
+
+  function setTripUI(active, note) {
+    tripActive = active;
+    el('dt-start').style.display = active ? 'none' : 'block';
+    el('dt-end').style.display = active ? 'block' : 'none';
+    const msg = el('dt-trip-msg');
+    if (note) { msg.style.display = 'block'; msg.textContent = note; }
+  }
+
+  el('dt-start').addEventListener('click', () => {
+    if (!URLS.tripStart) { showError('No vehicle assigned.'); return; }
+    el('dt-start').disabled = true;
+    tripPost(URLS.tripStart).then(({ status, d }) => {
+      el('dt-start').disabled = false;
+      if (status === 200 && d.ok) {
+        setTripUI(true, 'Trip started (' + (d.trip_type || '') + '). GPS is now being shared with the school.');
+        pill('dt-track', 'Tracking', 'p-ok');
+        log('Trip started.');
+        startWatch();
+      } else {
+        showError('Could not start trip: ' + ((d && d.error) || ('HTTP ' + status)));
+      }
+    }).catch(() => {
+      el('dt-start').disabled = false;
+      showError('Network error — trip was not started. Try again.');
+    });
+  });
+
+  el('dt-end').addEventListener('click', () => {
+    if (!URLS.tripEnd) return;
+    el('dt-end').disabled = true;
+    stopWatch('Ended');
+    tripPost(URLS.tripEnd).then(({ status, d }) => {
+      el('dt-end').disabled = false;
+      if (status === 200) {
+        setTripUI(false, d.ended ? 'Trip ended. Tracking stopped.' : 'No active trip to end.');
+        pill('dt-track', 'Stopped', 'p-idle');
+        showError('');
+        log('Trip ended — location watcher stopped.');
+      } else {
+        showError('Could not end trip: ' + ((d && d.error) || ('HTTP ' + status)));
+      }
+    }).catch(() => {
+      el('dt-end').disabled = false;
+      showError('Network error — trip not ended yet. Try again.');
+    });
+  });
+
+  // ── Lifecycle ───────────────────────────────────────────────────────
+  window.addEventListener('online', () => { setNetwork(); log('Back online.'); });
+  window.addEventListener('offline', () => { pill('dt-net', 'Offline', 'p-bad'); log('Connection lost.'); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) log('Page in background — the browser may pause GPS until you return.');
+  });
+  // Stop collecting location the moment the page is closed or signed out of.
+  window.addEventListener('pagehide', () => { stopWatch('Ended'); });
+
+  setNetwork();
+  refreshPermission();
+  if (tripActive) {
+    setTripUI(true, 'Trip already active — GPS tracking is running.');
+    pill('dt-track', 'Tracking', 'p-ok');
+    log('Resuming an active trip.');
+    startWatch();
+  }
+})();
+</script>
+{% endblock %}{% endblock %}

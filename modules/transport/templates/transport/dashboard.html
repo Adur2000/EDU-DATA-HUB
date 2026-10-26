@@ -90,6 +90,9 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
     <div style="opacity:.8;font-size:9.5pt;margin-top:4px;">Vehicle tracking, routes, student boarding &amp; compliance</div>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    {% if driver_profile %}
+    <a class="btn btn-info" href="{% url 'module_transport:driver_tracking' %}">📍 Track My Bus</a>
+    {% endif %}
     <button class="btn btn-success" onclick="openModal('addVehicleModal')">+ Add Vehicle</button>
     <button class="btn btn-warning" onclick="openModal('addAnnouncementModal')">📢 Announce</button>
   </div>
@@ -131,6 +134,15 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
   <div class="kpi blue"><div class="n">{{ total_assigned_students }}</div><div class="l">Assigned Students</div></div>
   <div class="kpi red"><div class="n">{{ open_incidents }}</div><div class="l">Open Incidents</div></div>
   <div class="kpi green"><div class="n">KES {{ maint_total_cost|floatformat:0 }}</div><div class="l">Maintenance Cost</div></div>
+</div>
+
+<!-- Operational tracking summary (GPS freshness + trips + compliance) -->
+<div class="kpi-row">
+  <div class="kpi blue"><div class="n">{{ vehicles_on_trip }}</div><div class="l">On Active Trip</div></div>
+  <div class="kpi green"><div class="n">{{ gps_fresh_count }}</div><div class="l">Fresh GPS (≤{{ fresh_seconds }}s)</div></div>
+  <div class="kpi orange"><div class="n">{{ gps_stale_count }}</div><div class="l">Stale GPS</div></div>
+  <div class="kpi red"><div class="n">{{ gps_offline_count }}</div><div class="l">Not Reporting</div></div>
+  <div class="kpi purple"><div class="n">{{ compliance_expiries }}</div><div class="l">Compliance Expiries (30d)</div></div>
 </div>
 
 <!-- TABS -->
@@ -631,28 +643,33 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
   </div>
   {% endif %}
 
-  <!-- Active vehicles table -->
+  <!-- Fleet tracking table: position, freshness, next stop, ETA -->
   <div style="margin-top:18px;">
-    <strong style="color:#1a3c5e;">Active Vehicle Locations</strong>
-    <div class="tbl-wrap" style="margin-top:10px;">
+    <div class="toolbar" style="margin-bottom:6px;">
+      <strong style="color:#1a3c5e;">Vehicle Tracking</strong>
+      <span style="font-size:9pt;color:#888;">Fresh ≤{{ fresh_seconds }}s · Stale ≤{{ stale_seconds }}s · click a row to centre the map</span>
+    </div>
+    <div class="tbl-wrap">
     <table id="locationTable">
       <thead><tr>
-        <th>Vehicle</th><th>Make/Model</th><th>Speed (km/h)</th><th>Last Update</th><th>Status</th>
+        <th>Registration</th><th>Driver</th><th>Route</th><th>Trip</th>
+        <th>GPS</th><th>Last Update</th><th>Next Stop</th><th>ETA</th>
       </tr></thead>
       <tbody id="locationBody">
-        {% if locations %}
-          {% for loc in locations %}
-          <tr>
-            <td><strong>{{ loc.vehicle.registration_number }}</strong></td>
-            <td>{{ loc.vehicle.make }} {{ loc.vehicle.model }}</td>
-            <td>{{ loc.speed_kmh }}</td>
-            <td>{{ loc.timestamp|date:"H:i:s" }}</td>
-            <td><span class="badge b-active">Live</span></td>
-          </tr>
-          {% endfor %}
-        {% else %}
-          <tr><td colspan="5" style="color:#888;">No live GPS data. Vehicles update their location via the API endpoint.</td></tr>
-        {% endif %}
+        {% for row in tracking_rows %}
+        <tr data-vehicle="{{ row.vehicle.id }}" onclick="selectVehicle({{ row.vehicle.id }})" style="cursor:pointer;">
+          <td><strong>{{ row.vehicle.registration_number }}</strong></td>
+          <td>{{ row.driver_name|default:"—" }}</td>
+          <td>{{ row.route.route_name|default:"—" }}</td>
+          <td>{% if row.trip %}<span class="badge b-active">{{ row.trip.trip_type }}</span>{% else %}<span class="badge b-inactive">Idle</span>{% endif %}</td>
+          <td>{% if row.status == 'fresh' %}<span class="badge b-active">Live</span>{% elif row.status == 'stale' %}<span class="badge b-maintenance">Stale</span>{% elif row.status == 'offline' %}<span class="badge b-retired">Not reporting</span>{% else %}<span class="badge b-grounded">No signal</span>{% endif %}</td>
+          <td>{% if row.last_update %}{{ row.last_update|date:"H:i:s" }}{% else %}—{% endif %}</td>
+          <td>{{ row.next_stop.stop_name|default:"—" }}</td>
+          <td>{% if row.eta_min %}{{ row.eta_min }} min{% else %}—{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" style="color:#888;">No vehicles yet — add a vehicle to start tracking.</td></tr>
+        {% endfor %}
       </tbody>
     </table>
     </div>
@@ -1498,7 +1515,12 @@ function renderEtaPanel(vehicle) {
   let html = `<div style="margin-bottom:6px;"><strong>${vehicle.reg}</strong>`
     + (vehicle.route ? ` — route ${vehicle.route.name}` : '')
     + (vehicle.trip ? ` <span class="badge b-active">${vehicle.trip.type} trip</span>` : '')
-    + `</div><table style="width:100%;font-size:9.5pt;"><thead><tr><th>#</th><th>Stop</th><th>Distance</th><th>ETA</th></tr></thead><tbody>`;
+    + `</div>`;
+  if (vehicle.gps_status && vehicle.gps_status !== 'fresh') {
+    html += `<div style="color:#856404;background:#fff3cd;border:1px solid #ffc107;border-radius:6px;padding:6px 8px;margin-bottom:6px;font-size:9.5pt;">⚠ Last position is ${vehicle.gps_status} — ETAs are unavailable until this bus reports again. Straight-line distance, not road distance.</div>`;
+  }
+  html += `<div style="font-size:9pt;color:#6c757d;margin-bottom:6px;">⏱ Straight-line estimates from the last accepted position — not road-routing or traffic-aware ETAs.</div>`;
+  html += `<table style="width:100%;font-size:9.5pt;"><thead><tr><th>#</th><th>Stop</th><th>Distance</th><th>ETA</th></tr></thead><tbody>`;
   vehicle.stops.forEach(s => {
     html += `<tr><td>${s.stop_order}</td><td>${s.stop_name}</td>`
       + `<td>${s.distance_km !== null && s.distance_km !== undefined ? s.distance_km + ' km' : '—'}</td>`
@@ -1533,6 +1555,57 @@ function drawStopsAndRoutes(feed) {
   });
 }
 
+function gpsBadge(v) {
+  const s = v.gps_status;
+  if (s === 'fresh') return '<span class="badge b-active">Live</span>';
+  if (s === 'stale') return '<span class="badge b-maintenance">Stale</span>';
+  if (s === 'offline') return '<span class="badge b-retired">Not reporting</span>';
+  return '<span class="badge b-grounded">No signal</span>';
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
+  ));
+}
+
+function vehiclePopup(v) {
+  const fresh = v.gps_status === 'fresh';
+  let html = '<strong>' + esc(v.reg) + '</strong><br>' + esc(v.make) + ' ' + esc(v.model)
+    + '<br>GPS: ' + (v.gps_status === 'fresh' ? 'Live' : (v.gps_status === 'stale' ? 'Stale' : 'Not reporting'))
+    + (v.age_seconds != null ? ' (' + v.age_seconds + 's ago)' : '');
+  if (v.lat == null) return html + '<br>No position reported yet.';
+  if (fresh) html += '<br>Speed: ' + esc(v.speed) + ' km/h';
+  html += '<br>Updated: ' + esc(v.timestamp || '—');
+  if (v.driver) html += '<br>Driver: ' + esc(v.driver);
+  if (v.trip) html += '<br>Trip: ' + esc(v.trip.type) + ' (started ' + esc(v.trip.started) + ')';
+  if (v.next_stop && v.eta_min != null) html += '<br>Next stop: <strong>' + esc(v.next_stop) + '</strong> in ~' + v.eta_min + ' min';
+  else if (v.next_stop) html += '<br>Next stop: ' + esc(v.next_stop) + ' (ETA unavailable — stale position)';
+  html += '<br><a href="#" onclick="renderEtaPanel(trackingFeed.vehicles.find(x=>x.id===' + v.id + '));return false;">⏱ Show stop ETAs</a>';
+  return html;
+}
+
+// Row click → open the tracking tab, centre the map on that vehicle.
+function selectVehicle(id) {
+  const btn = Array.from(document.querySelectorAll('.tab-btn'))
+    .find(b => (b.getAttribute('onclick') || '').includes("'tracking'"));
+  if (btn && !document.getElementById('tab-tracking').classList.contains('active')) {
+    showTab('tracking', btn);
+  }
+  const v = trackingFeed ? (trackingFeed.vehicles || []).find(x => x.id === id) : null;
+  if (!v) return;
+  renderEtaPanel(v);
+  if (!map || v.lat == null || v.lng == null) return;
+  if (map instanceof L.Map) {
+    map.setView([v.lat, v.lng], Math.max(map.getZoom() || 12, 13));
+    if (markers[id]) markers[id].openPopup();
+  } else if (window.google && window.google.maps && markers[id]) {
+    map.setCenter({ lat: Number(v.lat), lng: Number(v.lng) });
+    infoWindow.setContent(vehiclePopup(v));
+    infoWindow.open(map, markers[id]);
+  }
+}
+
 function refreshMap() {
   fetch("{% url 'module_transport:api_tracking_feed' %}")
     .then(r => r.json())
@@ -1541,21 +1614,15 @@ function refreshMap() {
       const vehicles = data.vehicles || [];
       const tbody = document.getElementById('locationBody');
       tbody.innerHTML = vehicles.length === 0
-        ? '<tr><td colspan="5" style="color:#888;">No live GPS data. Vehicles update their location via the API endpoint.</td></tr>'
+        ? '<tr><td colspan="8" style="color:#888;">No vehicles yet — add a vehicle to start tracking.</td></tr>'
         : '';
 
-      // Clear old table rows
-      tbody.innerHTML = '';
       const bounds = [];
+      let rowsHtml = '';
       vehicles.forEach(v => {
-        const tripNote = v.trip ? `<br>Trip: ${v.trip.type} (started ${v.trip.started})` : '';
-        const etaNote = (v.stops && v.stops[0] && v.stops[0].eta_min != null)
-          ? `<br>Next stop: <strong>${v.stops[0].stop_name}</strong> in ~${v.stops[0].eta_min} min`
-          : '';
-        const popup = `<strong>${v.reg}</strong><br>${v.make} ${v.model}<br>Speed: ${v.speed} km/h<br>Updated: ${v.timestamp}`
-          + tripNote + etaNote
-          + `<br><a href="#" onclick="renderEtaPanel(trackingFeed.vehicles.find(x=>x.id===${v.id}));return false;">⏱ Show stop ETAs</a>`;
-        if (window.google && window.google.maps && map instanceof google.maps.Map) {
+        const popup = vehiclePopup(v);
+        const located = v.lat != null && v.lng != null;
+        if (located && window.google && window.google.maps && map instanceof google.maps.Map) {
           // Google marker (rotating bus arrow, click for details)
           if (markers[v.id]) {
             markers[v.id].setPosition({ lat: Number(v.lat), lng: Number(v.lng) });
@@ -1573,30 +1640,40 @@ function refreshMap() {
             });
           }
           bounds.push({ lat: Number(v.lat), lng: Number(v.lng) });
-        } else {
-          // Leaflet marker
+        } else if (located && window.L) {
+          // Leaflet marker — stale/no-signal positions are drawn grey so an
+          // old fix is never presented as a live moving bus.
+          const fresh = v.gps_status === 'fresh';
           const icon = L.divIcon({
-            html: `<div style="background:#1565c0;color:#fff;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:14px;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);">🚌</div>`,
+            html: `<div style="background:${fresh ? '#1565c0' : '#9aa5b1'};color:#fff;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:14px;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);">🚌</div>`,
             iconSize: [36, 36], iconAnchor: [18, 18], className: ''
           });
           if (markers[v.id]) {
             markers[v.id].setLatLng([v.lat, v.lng]);
+            markers[v.id].setIcon(icon);
             markers[v.id].setPopupContent(popup);
           } else {
             markers[v.id] = L.marker([v.lat, v.lng], {icon})
               .addTo(map)
               .bindPopup(popup);
           }
+          bounds.push({ lat: Number(v.lat), lng: Number(v.lng) });
         }
-        // Table row (common to both providers)
-        tbody.innerHTML += `<tr>
-          <td><strong>${v.reg}</strong></td>
-          <td>${v.make} ${v.model}</td>
-          <td>${v.speed}</td>
-          <td>${v.timestamp}</td>
-          <td><span class="badge b-active">Live</span>${v.trip ? ` · ${v.trip.type}` : ''}</td>
-        </tr>`;
+
+        const etaCell = (v.eta_min != null && v.gps_status === 'fresh')
+          ? v.eta_min + ' min' : '—';
+        rowsHtml += `<tr data-vehicle="${v.id}" onclick="selectVehicle(${v.id})" style="cursor:pointer;">`
+          + `<td><strong>${esc(v.reg)}</strong></td>`
+          + `<td>${esc(v.driver || '—')}</td>`
+          + `<td>${esc(v.route ? v.route.name : '—')}</td>`
+          + `<td>${v.trip ? `<span class="badge b-active">${esc(v.trip.type)}</span>` : '<span class="badge b-inactive">Idle</span>'}</td>`
+          + `<td>${gpsBadge(v)}</td>`
+          + `<td>${esc(v.timestamp || '—')}${v.age_seconds != null ? ` <small>(${v.age_seconds}s)</small>` : ''}</td>`
+          + `<td>${esc(v.next_stop || '—')}</td>`
+          + `<td>${etaCell}</td>`
+          + '</tr>';
       });
+      tbody.innerHTML = rowsHtml;
       drawStopsAndRoutes(data);
       // Refresh the geofence activity table from the feed
       const gbody = document.getElementById('geofence-body');
@@ -1604,18 +1681,21 @@ function refreshMap() {
         gbody.innerHTML = data.events.length === 0
           ? '<tr><td colspan="5" style="color:#999;">No geofence activity yet.</td></tr>'
           : data.events.map(e => `<tr>
-              <td>${e.at}</td><td>${e.vehicle}</td><td>${e.stop}</td>
+              <td>${e.at}</td><td>${esc(e.vehicle)}</td><td>${esc(e.stop)}</td>
               <td>${e.type === 'entered' ? '<span class="badge b-active">Entered</span>' : '<span class="badge b-inactive">Exited</span>'}</td>
               <td>${e.notified ? '<span class="badge b-active">Sent</span>' : '<span class="badge b-inactive">—</span>'}</td>
             </tr>`).join('');
       }
       // If exactly one vehicle is live, auto-show its ETAs
-      if (vehicles.length === 1) renderEtaPanel(vehicles[0]);
-      // Keep every active vehicle in view on Google Maps
+      const live = vehicles.filter(v => v.lat != null);
+      if (live.length === 1) renderEtaPanel(live[0]);
+      // Keep every located vehicle in view on Google Maps
       if (window.google && window.google.maps && map instanceof google.maps.Map && bounds.length > 1) {
         map.fitBounds(bounds);
       }
-      document.getElementById('tracking-status').textContent = `Last updated: ${new Date().toLocaleTimeString()}`;
+      const freshCount = vehicles.filter(v => v.gps_status === 'fresh').length;
+      document.getElementById('tracking-status').textContent =
+        `Last updated: ${new Date().toLocaleTimeString()} · ${freshCount}/${vehicles.length} reporting live`;
     })
     .catch(() => {
       document.getElementById('tracking-status').textContent = 'GPS data unavailable';

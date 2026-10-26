@@ -7,18 +7,21 @@ import hmac
 import io
 import json
 import logging
+import math
 import os
 import qrcode
+import time
 from decimal import Decimal
-from datetime import date, timedelta
+from datetime import date, timedelta, timezone as dt_timezone
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from results.views import require_perm
+from results.views import require_perm, has_perm_flag
 from django.contrib import messages
 from django.shortcuts import render, get_object_or_404, redirect
-from django.http import JsonResponse, HttpResponse
+from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django.core.files.base import ContentFile
@@ -32,9 +35,11 @@ from .models import (
     Vehicle, Driver, TransportRoute, RouteStop,
     StudentBusAssignment, BoardingRecord,
     MaintenanceRecord, FuelRecord, SafetyChecklist,
-    TripSession, VehicleLocation,
-    IncidentReport, VehicleLocation, TransportAnnouncement,
+    TripSession, VehicleLocation, VehiclePosition, NotificationLog,
+    IncidentReport, TransportAnnouncement, GeofenceEvent,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def get_school(request):
@@ -42,6 +47,26 @@ def get_school(request):
     if request.user.role in ("super_admin", "ceo"):
         return None
     return getattr(request.user, "school", None)
+
+
+def active_driver_for(user):
+    """The Driver record linked to this account (Driver Tracking Mode's
+    identity — there is no separate driver login)."""
+    if not getattr(user, "is_authenticated", False):
+        return None
+    return (
+        Driver.objects.select_related(
+            "school", "assigned_vehicle", "assigned_vehicle__assigned_route"
+        )
+        .filter(user=user, status="active")
+        .first()
+    )
+
+
+def is_school_admin(user):
+    return bool(getattr(user, "is_authenticated", False)) and (
+        user.is_superuser or user.role in ("ceo", "super_admin", "admin")
+    )
 
 
 # ─── DASHBOARD ───────────────────────────────────────────────────────────────
@@ -111,9 +136,70 @@ def dashboard(request):
     # Open incidents
     open_incidents = incidents.filter(status__in=["open", "investigating"]).count()
 
+    # --- Live tracking operational summary (Part 9) ---
+    vehicle_ids = list(vehicles.values_list("id", flat=True))
+    loc_map = {l.vehicle_id: l for l in locations.select_related("vehicle")}
+    trip_map = {
+        t.vehicle_id: t
+        for t in TripSession.objects.filter(
+            vehicle_id__in=vehicle_ids, is_active=True
+        ).select_related("route", "driver")
+    }
+    driver_map = {}
+    for d in Driver.objects.filter(
+        assigned_vehicle_id__in=vehicle_ids, status="active"
+    ).order_by("name"):
+        driver_map.setdefault(d.assigned_vehicle_id, d.name)
+
+    gps_fresh_count = gps_stale_count = gps_offline_count = 0
+    tracking_rows = []
+    vehicle_list = list(vehicles.select_related("assigned_route"))
+    for v in vehicle_list:
+        loc = loc_map.get(v.id)
+        status = tracking.freshness_status(loc.timestamp if loc else None)
+        if status == "fresh":
+            gps_fresh_count += 1
+        elif status == "stale":
+            gps_stale_count += 1
+        else:
+            gps_offline_count += 1
+        trip = trip_map.get(v.id)
+        route = (trip.route if trip and trip.route else v.assigned_route)
+        stops = (
+            tracking.stop_eta_list(
+                v,
+                lat=loc.latitude,
+                lng=loc.longitude,
+                speed_kmh=loc.speed_kmh,
+                timestamp=loc.timestamp,
+            )
+            if loc and route
+            else []
+        )
+        next_stop = stops[0] if stops else None
+        tracking_rows.append({
+            "vehicle": v,
+            "driver_name": driver_map.get(v.id) or (trip.driver.name if trip and trip.driver else None),
+            "route": route,
+            "trip": trip,
+            "status": status,
+            "location": loc,
+            "last_update": loc.timestamp if loc else None,
+            "next_stop": next_stop,
+            "eta_min": next_stop.get("eta_min") if next_stop else None,
+        })
+
+    vehicles_on_trip = len(trip_map)
+    compliance_expiries = (
+        insurance_alerts.count()
+        + inspection_alerts.count()
+        + license_alerts.count()
+    )
+    driver_profile = active_driver_for(request.user)
+
     context = {
         # Core data
-        "vehicles": vehicles.select_related("assigned_route"),
+        "vehicles": vehicle_list,
         "drivers": drivers.select_related("assigned_vehicle"),
         "routes": routes,
         "assignments": assignments,
@@ -140,6 +226,16 @@ def dashboard(request):
         "total_routes": total_routes,
         "total_assigned_students": total_assigned_students,
         "open_incidents": open_incidents,
+        # Live tracking operational summary
+        "vehicles_on_trip": vehicles_on_trip,
+        "gps_fresh_count": gps_fresh_count,
+        "gps_stale_count": gps_stale_count,
+        "gps_offline_count": gps_offline_count,
+        "compliance_expiries": compliance_expiries,
+        "tracking_rows": tracking_rows,
+        "fresh_seconds": tracking.freshness_thresholds()[0],
+        "stale_seconds": tracking.freshness_thresholds()[1],
+        "driver_profile": driver_profile,
         # Alerts
         "insurance_alerts": insurance_alerts,
         "inspection_alerts": inspection_alerts,
@@ -631,6 +727,11 @@ def safety_add(request):
         messages.success(request, "Safety checklist saved.")
     except Exception as e:
         messages.error(request, f"Error: {e}")
+    # Optional same-page return (Driver Tracking Mode posts ``next``).
+    # Only local paths are honoured so this cannot redirect off-site.
+    next_url = request.POST.get("next", "")
+    if next_url.startswith("/") and not next_url.startswith("//"):
+        return redirect(next_url)
     return redirect("module_transport:dashboard")
 
 
@@ -695,6 +796,291 @@ def announcement_add(request):
     return redirect("module_transport:dashboard")
 
 
+# ─── DRIVER TRACKING MODE ─────────────────────────────────────────────────────
+#
+# Mobile-first page driven by the driver's own Android phone GPS
+# (navigator.geolocation.watchPosition). No paid tracking API, no second
+# GPS history model — pings go through the same tracking engine as device
+# trackers, but on a session-authenticated, CSRF-protected endpoint that is
+# locked to the driver's own assigned vehicle.
+
+#: Sliding window rate limit for browser pings (per vehicle).
+DRIVER_PING_WINDOW_S = 60
+DRIVER_PING_MAX = 24
+#: Two identical pings within this many seconds are treated as a duplicate.
+DRIVER_PING_DEDUPE_S = 8
+_driver_ping_hits = {}   # vehicle_id -> [monotonic seconds]
+
+
+def _driver_ping_allowed(vehicle_id):
+    """Simple in-process sliding-window limiter (no new dependency)."""
+    now = time.monotonic()
+    hits = _driver_ping_hits.setdefault(vehicle_id, [])
+    hits[:] = [t for t in hits if now - t < DRIVER_PING_WINDOW_S]
+    if len(hits) >= DRIVER_PING_MAX:
+        return False
+    hits.append(now)
+    if len(_driver_ping_hits) > 500:
+        for key in [k for k, v in _driver_ping_hits.items() if not v]:
+            _driver_ping_hits.pop(key, None)
+    return True
+
+
+def _validate_gps_payload(data, check_time=True):
+    """Validate a browser ping. Returns (payload, error).
+
+    payload = {"lat", "lng", "speed", "heading", "client_time"} where
+    speed/heading/client_time stay None when the device did not report them
+    (a missing value is never treated as a confirmed zero).
+    """
+    lat = data.get("latitude", data.get("lat"))
+    lng = data.get("longitude", data.get("lng"))
+    if lat is None or lng is None:
+        return None, "latitude/longitude required"
+    try:
+        lat, lng = float(lat), float(lng)
+    except (TypeError, ValueError):
+        return None, "coordinates must be numbers"
+    if not (math.isfinite(lat) and math.isfinite(lng)):
+        return None, "coordinates must be finite numbers"
+    if not (-90.0 <= lat <= 90.0) or not (-180.0 <= lng <= 180.0):
+        return None, "coordinates out of range"
+    if lat == 0.0 and lng == 0.0:
+        return None, "implausible coordinates (0,0)"
+
+    speed = data.get("speed_kmh", data.get("speed"))
+    if speed in (None, ""):
+        speed = None
+    else:
+        try:
+            speed = float(speed)
+        except (TypeError, ValueError):
+            return None, "speed must be a number"
+        if not math.isfinite(speed) or not (0.0 <= speed <= 400.0):
+            return None, "speed out of range"
+
+    heading = data.get("heading")
+    if heading in (None, ""):
+        heading = None
+    else:
+        try:
+            heading = float(heading)
+        except (TypeError, ValueError):
+            return None, "heading must be a number"
+        if not math.isfinite(heading) or not (0.0 <= heading <= 360.0):
+            return None, "heading out of range"
+
+    client_time = data.get("timestamp")
+    if client_time in (None, "") or not check_time:
+        # Device trackers supply their own (often stale) clocks and the
+        # server has never stored them — only browser pings are checked.
+        client_time = None
+    else:
+        parsed = parse_datetime(str(client_time))
+        if parsed is None:
+            return None, "invalid timestamp"
+        if timezone.is_naive(parsed):
+            parsed = parsed.replace(tzinfo=dt_timezone.utc)
+        now = timezone.now()
+        if parsed > now + timedelta(minutes=5):
+            return None, "timestamp is in the future"
+        if parsed < now - timedelta(hours=24):
+            return None, "timestamp is too old"
+        client_time = parsed
+
+    return {"lat": lat, "lng": lng, "speed": speed,
+            "heading": heading, "client_time": client_time}, None
+
+
+def _duplicate_ping(vehicle, lat, lng):
+    """True when this exact position was already accepted moments ago —
+    keeps history rows and geofence work from piling up."""
+    last = (
+        VehiclePosition.objects.filter(vehicle=vehicle)
+        .order_by("-timestamp")
+        .first()
+    )
+    if not last:
+        return False
+    if abs(float(last.latitude) - lat) > 1e-6 or abs(float(last.longitude) - lng) > 1e-6:
+        return False
+    age = tracking.age_seconds(last.timestamp) or 0
+    return age <= DRIVER_PING_DEDUPE_S
+
+
+def _vehicle_control_error(user, vehicle):
+    """None when this user may start/end trips for the vehicle.
+
+    School admins keep their existing school-scoped access; teachers/staff
+    keep it when the school granted can_access_transport; a driver may only
+    ever touch the vehicle assigned to them.
+    """
+    if not getattr(user, "is_authenticated", False):
+        return "Login required"
+    if is_school_admin(user):
+        if user.role in ("ceo", "super_admin") or user.is_superuser:
+            return None
+        school = getattr(user, "school", None)
+        if school and vehicle.school_id == school.id:
+            return None
+        return "Not your vehicle"
+    driver = active_driver_for(user)
+    if driver:
+        if driver.assigned_vehicle_id == vehicle.id and vehicle.school_id == driver.school_id:
+            return None
+        return "Not your vehicle"
+    if has_perm_flag(user, "can_access_transport"):
+        school = getattr(user, "school", None)
+        if school and vehicle.school_id == school.id:
+            return None
+    return "Not authorized to control trips for this vehicle"
+
+
+@login_required
+@subscription_required
+def driver_tracking(request):
+    """Driver Tracking Mode — the mobile page a driver opens on their phone."""
+    driver = active_driver_for(request.user)
+    vehicle = driver.assigned_vehicle if driver else None
+    route = vehicle.assigned_route if vehicle else None
+    trip = (
+        TripSession.objects.filter(vehicle=vehicle, is_active=True)
+        .select_related("route", "driver")
+        .first()
+        if vehicle
+        else None
+    )
+    location = VehicleLocation.objects.filter(vehicle=vehicle).first() if vehicle else None
+    checklist = (
+        SafetyChecklist.objects.filter(
+            vehicle=vehicle, date=timezone.now().date()
+        )
+        .order_by("-created_at")
+        .first()
+        if vehicle
+        else None
+    )
+    fresh, stale = tracking.freshness_thresholds()
+    context = {
+        "driver": driver,
+        "vehicle": vehicle,
+        "route": route,
+        "trip": trip,
+        "location": location,
+        "checklist": checklist,
+        "gps_status": tracking.freshness_status(location.timestamp if location else None),
+        "fresh_seconds": fresh,
+        "stale_seconds": stale,
+        "stops": (
+            tracking.stop_eta_list(vehicle)
+            if vehicle and location and route
+            else []
+        ),
+        "access_denied": driver is None,
+    }
+    # 403 for accounts with no active Driver record (no admin bypass: this
+    # page reports real positions, so it stays limited to assigned drivers.
+    return render(request, "transport/driver_tracking.html", context,
+                  status=403 if driver is None else 200)
+
+
+@login_required
+@subscription_required
+@require_POST
+def api_driver_location(request):
+    """Session-authenticated GPS ingest for Driver Tracking Mode.
+
+    Deliberately NOT csrf_exempt (browser requests carry the Django CSRF
+    token) and deliberately not usable for arbitrary vehicles: the vehicle
+    is taken from the driver's own assignment, never from the payload.
+    Device trackers keep using /api/location/update/ untouched.
+    """
+    driver = active_driver_for(request.user)
+    if driver is None:
+        logger.warning(
+            "driver ping rejected: user=%s is not an authorized driver",
+            request.user.pk,
+        )
+        return JsonResponse({"error": "Not an authorized driver"}, status=403)
+
+    vehicle = driver.assigned_vehicle
+    if vehicle is None:
+        return JsonResponse({"error": "No vehicle is assigned to you"}, status=400)
+    if vehicle.school_id != driver.school_id:
+        logger.warning(
+            "driver ping rejected: driver=%s vehicle=%s school mismatch",
+            driver.pk, vehicle.pk,
+        )
+        return JsonResponse({"error": "Vehicle does not belong to your school"}, status=403)
+
+    try:
+        data = json.loads(request.body or b"{}")
+    except (ValueError, TypeError):
+        return JsonResponse({"error": "Invalid JSON body"}, status=400)
+    if not isinstance(data, dict):
+        return JsonResponse({"error": "JSON object expected"}, status=400)
+
+    supplied = data.get("vehicle_id")
+    if supplied not in (None, "", vehicle.id):
+        logger.warning(
+            "driver ping rejected: driver=%s tried to report for vehicle=%s "
+            "(assigned=%s)", driver.pk, supplied, vehicle.pk,
+        )
+        return JsonResponse(
+            {"error": "You may only report locations for your assigned vehicle"},
+            status=403,
+        )
+
+    payload, error = _validate_gps_payload(data)
+    if error:
+        logger.warning("driver ping rejected: driver=%s — %s", driver.pk, error)
+        return JsonResponse({"error": error}, status=400)
+
+    trip = (
+        TripSession.objects.filter(vehicle=vehicle, is_active=True)
+        .select_related("route")
+        .first()
+    )
+    if trip is None:
+        return JsonResponse(
+            {"error": "no_active_trip", "detail": "Start your trip before tracking."},
+            status=409,
+        )
+
+    if not _driver_ping_allowed(vehicle.id):
+        logger.warning("driver ping rate-limited: vehicle=%s", vehicle.pk)
+        return JsonResponse({"error": "Too many updates — slow down."}, status=429)
+
+    if _duplicate_ping(vehicle, payload["lat"], payload["lng"]):
+        return JsonResponse({
+            "ok": True,
+            "duplicate": True,
+            "vehicle_id": vehicle.id,
+            "trip_id": trip.id,
+            "server_time": timezone.now().isoformat(),
+        })
+
+    result = tracking.process_location(
+        vehicle,
+        lat=payload["lat"],
+        lng=payload["lng"],
+        speed_kmh=payload["speed"],
+        heading=payload["heading"],
+    )
+    return JsonResponse({
+        "ok": True,
+        "duplicate": False,
+        "vehicle_id": vehicle.id,
+        "trip_id": result["trip"].id if result["trip"] else trip.id,
+        "trip_type": (result["trip"] or trip).trip_type,
+        "server_time": timezone.now().isoformat(),
+        "geofence_events": [
+            {"stop": e.route_stop.stop_name, "type": e.event_type}
+            for e in result["events"]
+        ],
+    })
+
+
 # ─── GPS / LIVE TRACKING API ──────────────────────────────────────────────────
 
 _GPS_TOKEN_WARNED = False
@@ -757,15 +1143,19 @@ def api_update_location(request):
         lng = data.get("longitude", data.get("lng"))
         if lat is None or lng is None:
             return JsonResponse({"error": "latitude/longitude required"}, status=400)
-        speed = data.get("speed_kmh", data.get("speed"))
-        heading = data.get("heading")
+        payload, error = _validate_gps_payload(data, check_time=False)
+        if error:
+            logger.warning(
+                "gps ping rejected: vehicle=%s — %s", data.get("vehicle_id"), error
+            )
+            return JsonResponse({"error": error}, status=400)
 
         result = tracking.process_location(
             vehicle,
-            lat=float(lat),
-            lng=float(lng),
-            speed_kmh=float(speed) if speed is not None else None,
-            heading=float(heading) if heading is not None else None,
+            lat=payload["lat"],
+            lng=payload["lng"],
+            speed_kmh=payload["speed"],
+            heading=payload["heading"],
         )
         return JsonResponse({
             "ok": True,
@@ -811,40 +1201,105 @@ def api_vehicle_locations(request):
     return JsonResponse({"vehicles": data})
 
 
+def _parent_vehicle_scope(user):
+    """Vehicle ids a parent account may see: strictly the vehicles their
+    own linked children are assigned to. Empty set when nothing links."""
+    from results.portal import parent_children
+
+    children = parent_children(user)
+    if not children:
+        return set()
+    return set(
+        StudentBusAssignment.objects.filter(
+            student_id__in=[c.id for c in children],
+            is_active=True,
+            vehicle__isnull=False,
+        ).values_list("vehicle_id", flat=True)
+    )
+
+
 @login_required
 def api_tracking_feed(request):
-    """Everything the intelligent live map needs in one poll: vehicles
-    (same fields as api_vehicle_locations plus trip/route/stop ETAs),
-    route polylines, stop geofences and recent geofence activity."""
-    school = get_school(request)
-    locations = (
-        VehicleLocation.objects.filter(vehicle__school=school, is_active=True)
-        if school
-        else VehicleLocation.objects.filter(is_active=True)
-    ).select_related("vehicle", "vehicle__assigned_route")
+    """Everything the intelligent live map needs in one poll: the fleet
+    (position, GPS freshness, driver, trip, route, next stop + ETA), route
+    polylines, stop geofences and recent geofence activity.
 
-    vehicles, route_ids = [], set()
-    for loc in locations:
-        v = loc.vehicle
-        trip = (
-            TripSession.objects.filter(vehicle=v, is_active=True)
-            .select_related("route", "driver")
-            .first()
+    Vehicles are never dropped for having no position — they report
+    gps_status=\"no_signal\" so the dashboard can say \"not reporting\"
+    instead of silently hiding them. Parents only ever receive the
+    vehicles assigned to their own children.
+    """
+    school = get_school(request)
+    vehicles_qs = Vehicle.objects.all() if not school else Vehicle.objects.filter(school=school)
+
+    if getattr(request.user, "role", None) == "parent":
+        vehicles_qs = vehicles_qs.filter(id__in=_parent_vehicle_scope(request.user))
+
+    vehicle_list = list(
+        vehicles_qs.select_related("assigned_route").order_by("registration_number")
+    )
+    vehicle_ids = [v.id for v in vehicle_list]
+
+    # Batched lookups — one query each instead of per-vehicle (no N+1).
+    loc_map = {
+        l.vehicle_id: l
+        for l in VehicleLocation.objects.filter(
+            vehicle_id__in=vehicle_ids, is_active=True
         )
-        route = trip.route if trip else v.assigned_route
+    }
+    trip_map = {
+        t.vehicle_id: t
+        for t in TripSession.objects.filter(
+            vehicle_id__in=vehicle_ids, is_active=True
+        ).select_related("route", "driver")
+    }
+    driver_map = {}
+    for d in Driver.objects.filter(
+        assigned_vehicle_id__in=vehicle_ids, status="active"
+    ).order_by("name"):
+        driver_map.setdefault(d.assigned_vehicle_id, d.name)
+
+    fresh_s, stale_s = tracking.freshness_thresholds()
+    vehicles, route_ids = [], set()
+    for v in vehicle_list:
+        loc = loc_map.get(v.id)
+        trip = trip_map.get(v.id)
+        route = trip.route if trip and trip.route else v.assigned_route
         if route:
             route_ids.add(route.id)
+        status = tracking.freshness_status(loc.timestamp if loc else None)
+        stops = (
+            tracking.stop_eta_list(
+                v,
+                lat=loc.latitude,
+                lng=loc.longitude,
+                speed_kmh=loc.speed_kmh,
+                timestamp=loc.timestamp,
+            )
+            if loc and route
+            else []
+        )
+        next_stop = stops[0] if stops else None
         vehicles.append({
             "id": v.id,
             "reg": v.registration_number,
             "make": v.make,
             "model": v.model,
             "status": v.status,
-            "lat": float(loc.latitude),
-            "lng": float(loc.longitude),
-            "speed": float(loc.speed_kmh),
-            "heading": float(loc.heading),
-            "timestamp": loc.timestamp.strftime("%H:%M:%S"),
+            "has_location": loc is not None,
+            "lat": float(loc.latitude) if loc else None,
+            "lng": float(loc.longitude) if loc else None,
+            "speed": float(loc.speed_kmh) if loc else None,
+            "heading": float(loc.heading) if loc else None,
+            "timestamp": loc.timestamp.strftime("%H:%M:%S") if loc else None,
+            "age_seconds": (
+                int(tracking.age_seconds(loc.timestamp) or 0) if loc else None
+            ),
+            "gps_status": status,
+            "driver": driver_map.get(v.id)
+            or (trip.driver.name if trip and trip.driver else None),
+            "next_stop": next_stop["stop_name"] if next_stop else None,
+            "eta_min": next_stop["eta_min"] if next_stop else None,
             "trip": (
                 {
                     "id": trip.id,
@@ -856,7 +1311,7 @@ def api_tracking_feed(request):
                 else None
             ),
             "route": {"id": route.id, "name": route.route_name} if route else None,
-            "stops": tracking.stop_eta_list(v),
+            "stops": stops,
         })
 
     routes = []
@@ -885,8 +1340,12 @@ def api_tracking_feed(request):
         })
 
     events = []
-    if school:
-        for ev in tracking.recent_geofence_events(school):
+    if vehicle_ids:
+        for ev in (
+            GeofenceEvent.objects.filter(vehicle_id__in=vehicle_ids)
+            .select_related("vehicle", "route_stop", "route_stop__route")
+            .order_by("-timestamp")[:10]
+        ):
             events.append({
                 "vehicle": ev.vehicle.registration_number,
                 "stop": ev.route_stop.stop_name,
@@ -901,6 +1360,8 @@ def api_tracking_feed(request):
         "routes": routes,
         "geofence_radius_m": tracking.GEOFENCE_RADIUS_M,
         "events": events,
+        "fresh_seconds": fresh_s,
+        "stale_seconds": stale_s,
         "server_time": timezone.now().strftime("%H:%M:%S"),
     })
 
@@ -908,11 +1369,11 @@ def api_tracking_feed(request):
 @login_required
 @require_POST
 def api_trip_start(request, pk):
-    """Manually start a trip for a vehicle (driver PWA / dashboard)."""
+    """Start a trip for a vehicle (Driver Tracking Mode / dashboard)."""
     vehicle = get_object_or_404(Vehicle, pk=pk)
-    school = get_school(request)
-    if school and vehicle.school_id != school.id:
-        return JsonResponse({"error": "Not your vehicle"}, status=403)
+    error = _vehicle_control_error(request.user, vehicle)
+    if error:
+        return JsonResponse({"error": error}, status=403)
     trip = tracking.get_or_start_trip(vehicle)
     return JsonResponse({"ok": True, "trip_id": trip.id, "trip_type": trip.trip_type})
 
@@ -922,12 +1383,153 @@ def api_trip_start(request, pk):
 def api_trip_end(request, pk):
     """Close the vehicle's active trip."""
     vehicle = get_object_or_404(Vehicle, pk=pk)
-    school = get_school(request)
-    if school and vehicle.school_id != school.id:
-        return JsonResponse({"error": "Not your vehicle"}, status=403)
+    error = _vehicle_control_error(request.user, vehicle)
+    if error:
+        return JsonResponse({"error": error}, status=403)
     trip = tracking.end_trip(vehicle)
     return JsonResponse({
         "ok": True,
         "ended": trip is not None,
         "ended_at": trip.ended_at.isoformat() if trip else None,
     })
+
+
+# ─── PARENT READ-ONLY TRACKING ─────────────────────────────────────────────────
+
+def _parent_children(user):
+    """Linked children via the portal's own resolver (link table, then phone).
+    Nothing here may assume a relationship the models do not record."""
+    from results.portal import parent_children
+
+    return parent_children(user)
+
+
+@login_required
+def parent_tracking(request):
+    """Read-only bus tracking for parents.
+
+    Strictly scoped to the parent's own linked children: vehicle, route,
+    assigned stop, live position (when fresh), trip status and ETA at their
+    stop. No fleet controls, no other students, no other schools.
+    """
+    user = request.user
+    if getattr(user, "role", None) != "parent":
+        return redirect("module_transport:dashboard")
+
+    children = _parent_children(user)
+    child_ids = [c.id for c in children]
+    rows, notifications = [], []
+    fresh_s, stale_s = tracking.freshness_thresholds()
+
+    if child_ids:
+        assignments = (
+            StudentBusAssignment.objects.filter(
+                student_id__in=child_ids, is_active=True
+            )
+            .select_related(
+                "student", "vehicle", "vehicle__assigned_route",
+                "route", "stop", "stop__route",
+            )
+            .order_by("student__name")
+        )
+        for assignment in assignments:
+            vehicle = assignment.vehicle
+            row = {
+                "assignment": assignment,
+                "student": assignment.student,
+                "vehicle": vehicle,
+                "route": assignment.route or (vehicle.assigned_route if vehicle else None),
+                "stop": assignment.stop,
+                "location": None,
+                "trip": None,
+                "status": "no_signal",
+                "last_update": None,
+                "age_seconds": None,
+                "lat": None,
+                "lng": None,
+                "distance_km": None,
+                "eta_min": None,
+                "eta_time": None,
+            }
+            if vehicle:
+                location = VehicleLocation.objects.filter(
+                    vehicle=vehicle, is_active=True
+                ).first()
+                trip = (
+                    TripSession.objects.filter(vehicle=vehicle, is_active=True)
+                    .select_related("route")
+                    .first()
+                )
+                row["trip"] = trip
+                row["status"] = tracking.freshness_status(
+                    location.timestamp if location else None
+                )
+                if location:
+                    row["location"] = location
+                    row["lat"] = float(location.latitude)
+                    row["lng"] = float(location.longitude)
+                    row["last_update"] = location.timestamp
+                    row["age_seconds"] = int(
+                        tracking.age_seconds(location.timestamp) or 0
+                    )
+                    stop = assignment.stop
+                    if (
+                        row["status"] == "fresh"
+                        and stop
+                        and stop.latitude is not None
+                        and stop.longitude is not None
+                    ):
+                        dist_m = tracking.haversine_m(
+                            location.latitude, location.longitude,
+                            stop.latitude, stop.longitude,
+                        )
+                        if dist_m is not None:
+                            row["distance_km"] = round(dist_m / 1000.0, 2)
+                            eta = tracking.eta_minutes_km(
+                                row["distance_km"], location.speed_kmh
+                            )
+                            row["eta_min"] = eta
+                            row["eta_time"] = (
+                                (timezone.now() + timedelta(minutes=eta)).strftime("%H:%M")
+                                if eta is not None
+                                else None
+                            )
+            rows.append(row)
+
+        notifications = list(
+            NotificationLog.objects.filter(student_id__in=child_ids)
+            .select_related("related_geofence_event")
+            .order_by("-timestamp")[:10]
+        )
+
+    context = {
+        "children": children,
+        "rows": rows,
+        "notifications": notifications,
+        "fresh_seconds": fresh_s,
+        "stale_seconds": stale_s,
+        "has_children": bool(child_ids),
+        "map_payload": json.dumps([
+            {
+                "id": r["vehicle"].id,
+                "reg": r["vehicle"].registration_number,
+                "lat": r["lat"],
+                "lng": r["lng"],
+                "status": r["status"],
+                "stop": (
+                    {
+                        "name": r["stop"].stop_name,
+                        "lat": float(r["stop"].latitude)
+                        if r["stop"].latitude is not None else None,
+                        "lng": float(r["stop"].longitude)
+                        if r["stop"].longitude is not None else None,
+                    }
+                    if r["stop"]
+                    else None
+                ),
+            }
+            for r in rows
+            if r["vehicle"]
+        ]),
+    }
+    return render(request, "transport/parent_tracking.html", context)

@@ -27,6 +27,55 @@ APPROACH_RADIUS_M = 800
 # Minimum speed used in ETA maths so we never divide by zero.
 MIN_SPEED_KMH = 5
 
+# GPS freshness thresholds (seconds). Operational guidance, configurable
+# per deployment — they describe how old the last ACCEPTED update is, they
+# do not claim anything about GPS satellite connectivity.
+FRESH_SECONDS = 30
+STALE_SECONDS = 180
+
+
+def freshness_thresholds():
+    """(fresh, stale) window in seconds — settings-overridable."""
+    from django.conf import settings
+
+    fresh = getattr(settings, "TRACKING_FRESH_SECONDS", FRESH_SECONDS)
+    stale = getattr(settings, "TRACKING_STALE_SECONDS", STALE_SECONDS)
+    try:
+        fresh = int(fresh)
+    except (TypeError, ValueError):
+        fresh = FRESH_SECONDS
+    try:
+        stale = int(stale)
+    except (TypeError, ValueError):
+        stale = STALE_SECONDS
+    return fresh, max(stale, fresh)
+
+
+def age_seconds(timestamp, now=None):
+    """Seconds since ``timestamp`` (None when there is no timestamp)."""
+    if timestamp is None:
+        return None
+    now = now or timezone.now()
+    try:
+        delta = (now - timestamp).total_seconds()
+    except TypeError:
+        # Naive timestamp (tests / legacy rows) — treat as UTC.
+        delta = (now.replace(tzinfo=None) - timestamp.replace(tzinfo=None)).total_seconds()
+    return max(0.0, delta)
+
+
+def freshness_status(timestamp, now=None):
+    """fresh | stale | offline | no_signal for a last-accepted update."""
+    if timestamp is None:
+        return "no_signal"
+    age = age_seconds(timestamp, now)
+    fresh, stale = freshness_thresholds()
+    if age <= fresh:
+        return "fresh"
+    if age <= stale:
+        return "stale"
+    return "offline"
+
 
 def haversine_m(lat1, lng1, lat2, lng2):
     """Great-circle distance between two points in metres."""
@@ -224,23 +273,43 @@ def process_location(vehicle, lat, lng, speed_kmh=None, heading=None):
     return result
 
 
-def stop_eta_list(vehicle, lat=None, lng=None, speed_kmh=None):
+def stop_eta_list(vehicle, lat=None, lng=None, speed_kmh=None, timestamp=None):
     """ETA from the vehicle's current position to every stop on its route,
-    in stop order. Stops without coordinates get eta=None."""
-    location = VehicleLocation.objects.filter(vehicle=vehicle).first()
-    lat = lat if lat is not None else (location.latitude if location else None)
-    lng = lng if lng is not None else (location.longitude if location else None)
-    speed_kmh = speed_kmh or (location.speed_kmh if location else None)
+    in stop order. Stops without coordinates get eta=None.
+
+    Pass ``lat``/``lng`` (and optionally ``timestamp``) when the caller
+    already holds the position — that skips the extra VehicleLocation
+    query. ETAs are suppressed unless the position is fresh: a stale bus
+    must never be shown with a confident arrival time.
+    """
+    location = None
+    if lat is None or lng is None:
+        location = VehicleLocation.objects.filter(vehicle=vehicle).first()
+        if not location:
+            return []
+        lat, lng = location.latitude, location.longitude
+        speed_kmh = speed_kmh or location.speed_kmh
+        timestamp = location.timestamp
+    elif timestamp is None:
+        # Caller supplied a live position with no age — treat as current.
+        timestamp = None
 
     route = vehicle.assigned_route
     if not route or lat is None or lng is None:
         return []
 
+    status = freshness_status(timestamp) if timestamp is not None else "fresh"
+    eta_allowed = status == "fresh"
+
     etas = []
     for stop in route.stops.all():
         dist_m = haversine_m(lat, lng, stop.latitude, stop.longitude)
         dist_km = round(dist_m / 1000.0, 2) if dist_m is not None else None
-        eta = eta_minutes_km(dist_km, speed_kmh) if dist_m is not None else None
+        eta = (
+            eta_minutes_km(dist_km, speed_kmh)
+            if (dist_m is not None and eta_allowed)
+            else None
+        )
         etas.append({
             "stop_id": stop.id,
             "stop_name": stop.stop_name,
@@ -254,6 +323,7 @@ def stop_eta_list(vehicle, lat=None, lng=None, speed_kmh=None):
                 if eta is not None
                 else None
             ),
+            "eta_status": status if dist_m is not None else "unknown",
         })
     return etas
 

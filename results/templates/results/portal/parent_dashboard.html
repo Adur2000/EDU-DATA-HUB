@@ -362,7 +362,7 @@
           <div class="pp-row"><div class="av">🚏</div>
             <div class="grow"><b>{{ d.snap.transport.stop.stop_name }}</b><small>Pick-up point</small></div></div>
           {% endif %}
-          <a class="pill pill-primary" style="display:block;text-align:center;margin-top:10px;" href="{% url 'module_transport:dashboard' %}">🛰 Track Bus</a>
+          <a class="pill pill-primary" style="display:block;text-align:center;margin-top:10px;" href="{% url 'module_transport:parent_tracking' %}">🛰 Track Bus</a>
         {% else %}
           {% include "results/portal/partials/empty_state.html" with icon="🚌" title="No transport route assigned" sub="Contact the school office to enrol in the bus service." %}
         {% endif %}

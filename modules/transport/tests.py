@@ -7,13 +7,16 @@ from datetime import date, timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.core.management import call_command
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from modules.sms.models import SmsLog
 from results.models import School, SchoolSubscription, Student
 
 from .models import (
+    Driver,
     GeofenceEvent,
     NotificationLog,
     RouteStop,
@@ -375,3 +378,531 @@ class GpsEndpointTokenTests(TestCase):
     def test_correct_token_passes_auth(self):
         # Auth OK → request proceeds to the vehicle lookup (404 = unknown id).
         self.assertEqual(self._post(token="bus-gps-secret").status_code, 404)
+
+    def test_out_of_range_coordinates_rejected(self):
+        # Server-side validation: junk never reaches the Decimal columns.
+        school = School.objects.create(name="Validator Academy")
+        vehicle = Vehicle.objects.create(
+            school=school, registration_number="KVA 901Z", make="T", model="C"
+        )
+        resp = self.client.post(
+            self.url,
+            json.dumps({"vehicle_id": vehicle.id, "lat": 91.0, "lng": 36.0}),
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(VehiclePosition.objects.filter(vehicle=vehicle).exists())
+
+
+class _DriverFixture(TestCase):
+    """Shared setup: a school with a route/vehicle and a linked driver."""
+
+    def setUp(self):
+        # The rate limiter is module-level state — isolate it per test.
+        from . import views as transport_views
+        transport_views._driver_ping_hits.clear()
+
+        self.school = School.objects.create(name="Fleet Academy")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={
+                "plan_type": "trial",
+                "start_date": date.today(),
+                "end_date": date.today() + timedelta(days=30),
+                "is_active": True,
+            },
+        )
+        self.route = TransportRoute.objects.create(
+            school=self.school, route_name="Umoja Loop",
+            start_location="Gate", end_location="Gate",
+        )
+        self.vehicle = Vehicle.objects.create(
+            school=self.school, registration_number="KDR 771X",
+            make="Toyota", model="Coaster", assigned_route=self.route,
+        )
+        RouteStop.objects.create(
+            route=self.route, stop_name="Corner", stop_order=1,
+            latitude=-1.292100, longitude=36.821900,
+        )
+        self.other_vehicle = Vehicle.objects.create(
+            school=self.school, registration_number="KDR 772X",
+            make="Isuzu", model="Bus",
+        )
+
+        self.driver_user = User.objects.create_user(
+            username="driver_one", email="driver@t.test", password="x", role="staff"
+        )
+        self.driver_user.school = self.school
+        self.driver_user.save()
+        self.driver = Driver.objects.create(
+            school=self.school, user=self.driver_user, name="Mike Otieno",
+            license_number="DL-1", license_expiry=date.today() + timedelta(days=300),
+            contact="0700000001", assigned_vehicle=self.vehicle, status="active",
+        )
+
+        self.staff_user = User.objects.create_user(
+            username="plain_staff", email="staff@t.test", password="x", role="staff"
+        )
+        self.staff_user.school = self.school
+        self.staff_user.save()
+
+        self.admin_user = User.objects.create_user(
+            username="fleet_admin", email="admin@t.test", password="x", role="admin"
+        )
+        self.admin_user.school = self.school
+        self.admin_user.save()
+
+        self.page_url = reverse("module_transport:driver_tracking")
+        self.ping_url = reverse("module_transport:api_driver_location")
+
+    def _ping(self, payload, client=None):
+        client = client or self.client
+        return client.post(
+            self.ping_url, json.dumps(payload), content_type="application/json"
+        )
+
+    def _start_trip(self, vehicle=None, client=None):
+        client = client or self.client
+        vehicle = vehicle or self.vehicle
+        return client.post(
+            reverse("module_transport:api_trip_start", kwargs={"pk": vehicle.id})
+        )
+
+
+class DriverTrackingAccessTests(_DriverFixture):
+    """Driver Tracking Mode is reachable only by linked, active drivers."""
+
+    def test_active_driver_can_open_page(self):
+        self.client.force_login(self.driver_user)
+        resp = self.client.get(self.page_url)
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("KDR 771X", body)
+        self.assertIn("Mike Otieno", body)
+        self.assertIn("Umoja Loop", body)
+        self.assertIn("Start Trip", body)
+
+    def test_unauthorized_user_cannot_open_page(self):
+        self.client.force_login(self.staff_user)
+        self.assertEqual(self.client.get(self.page_url).status_code, 403)
+
+    def test_admin_without_driver_profile_cannot_open_page(self):
+        # No admin bypass: the page reports real positions, so it stays
+        # limited to accounts with an assigned Driver record.
+        self.client.force_login(self.admin_user)
+        self.assertEqual(self.client.get(self.page_url).status_code, 403)
+
+    def test_anonymous_redirected_to_login(self):
+        self.assertEqual(self.client.get(self.page_url).status_code, 302)
+
+    def test_inactive_driver_profile_is_denied(self):
+        self.driver.status = "inactive"
+        self.driver.save()
+        self.client.force_login(self.driver_user)
+        self.assertEqual(self.client.get(self.page_url).status_code, 403)
+
+    def test_dashboard_shows_driver_entry_point(self):
+        self.client.force_login(self.driver_user)
+        # The dashboard itself stays permission-gated; the driver entry
+        # point is exposed through the portal sidebar instead.
+        from results.portal import portal_nav
+        labels = [i["label"] for i in portal_nav("staff", self.driver_user) if i]
+        self.assertIn("Track My Bus", labels)
+
+    def test_staff_without_driver_profile_has_no_entry_point(self):
+        from results.portal import portal_nav
+        labels = [i["label"] for i in portal_nav("staff", self.staff_user) if i]
+        self.assertNotIn("Track My Bus", labels)
+
+    def test_driver_can_complete_pre_trip_checklist(self):
+        # Reuses the existing SafetyChecklist workflow, then returns to the
+        # driver's own page instead of the admin dashboard.
+        self.client.force_login(self.driver_user)
+        resp = self.client.post(reverse("module_transport:safety_add"), {
+            "vehicle_id": self.vehicle.id,
+            "driver_id": self.driver.id,
+            "tires_ok": "on", "brakes_ok": "on", "lights_ok": "on",
+            "horn_ok": "on", "mirrors_ok": "on", "fuel_level_ok": "on",
+            "fire_extinguisher_ok": "on", "first_aid_ok": "on",
+            "next": self.page_url,
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.url, self.page_url)
+        body = self.client.get(self.page_url).content.decode()
+        self.assertIn("8/8 checks", body)
+        self.assertIn("Pre-trip check", body)
+
+    def test_checklist_next_must_be_a_local_path(self):
+        self.client.force_login(self.driver_user)
+        resp = self.client.post(reverse("module_transport:safety_add"), {
+            "vehicle_id": self.vehicle.id,
+            "tires_ok": "on",
+            "next": "https://evil.example/steal",
+        })
+        self.assertEqual(resp.url, reverse("module_transport:dashboard"))
+
+
+class DriverLocationEndpointTests(_DriverFixture):
+    """The driver ping endpoint: driver-authenticated, vehicle-locked,
+    validated, rate-limited and trip-gated."""
+
+    def test_non_driver_cannot_post(self):
+        self.client.force_login(self.staff_user)
+        resp = self._ping({"lat": -1.2925, "lng": 36.8219})
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(VehiclePosition.objects.count(), 0)
+
+    def test_requires_active_trip(self):
+        self.client.force_login(self.driver_user)
+        resp = self._ping({"lat": -1.2925, "lng": 36.8219})
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(VehiclePosition.objects.count(), 0)
+
+    def test_driver_ping_updates_position_and_history(self):
+        self.client.force_login(self.driver_user)
+        self.assertEqual(self._start_trip().status_code, 200)
+        resp = self._ping({
+            "lat": -1.292500, "lng": 36.821900,
+            "speed_kmh": 28.5, "heading": 180.0,
+            "timestamp": timezone.now().isoformat(),
+        })
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertTrue(body["ok"])
+        self.assertFalse(body["duplicate"])
+        self.assertEqual(VehiclePosition.objects.filter(vehicle=self.vehicle).count(), 1)
+        loc = VehicleLocation.objects.get(vehicle=self.vehicle)
+        self.assertAlmostEqual(float(loc.latitude), -1.2925, places=5)
+        # Live feed picks the accepted position up for authorized users
+        self.client.force_login(self.admin_user)
+        feed = self.client.get(reverse("module_transport:api_tracking_feed")).json()
+        mine = [v for v in feed["vehicles"] if v["id"] == self.vehicle.id][0]
+        self.assertTrue(mine["has_location"])
+        self.assertEqual(mine["gps_status"], "fresh")
+        self.assertEqual(mine["driver"], "Mike Otieno")
+
+    def test_client_cannot_choose_another_vehicle(self):
+        self.client.force_login(self.driver_user)
+        self._start_trip()
+        resp = self._ping({"vehicle_id": self.other_vehicle.id,
+                           "lat": -1.2925, "lng": 36.8219})
+        self.assertEqual(resp.status_code, 403)
+        self.assertFalse(VehicleLocation.objects.filter(vehicle=self.other_vehicle).exists())
+
+    def test_driver_cannot_track_another_schools_vehicle(self):
+        other_school = School.objects.create(name="Rival Academy")
+        rival = Vehicle.objects.create(
+            school=other_school, registration_number="KZZ 999Z",
+            make="X", model="Y",
+        )
+        self.client.force_login(self.driver_user)
+        resp = self._ping({"vehicle_id": rival.id, "lat": -1.0, "lng": 36.0})
+        self.assertEqual(resp.status_code, 403)
+        self.assertFalse(VehicleLocation.objects.filter(vehicle=rival).exists())
+
+    def test_missing_coordinates_rejected(self):
+        self.client.force_login(self.driver_user)
+        self._start_trip()
+        self.assertEqual(self._ping({}).status_code, 400)
+
+    def test_invalid_latitude_rejected(self):
+        self.client.force_login(self.driver_user)
+        self._start_trip()
+        resp = self._ping({"lat": 123.0, "lng": 36.0})
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(VehiclePosition.objects.count(), 0)
+
+    def test_implausible_null_island_rejected(self):
+        self.client.force_login(self.driver_user)
+        self._start_trip()
+        self.assertEqual(self._ping({"lat": 0, "lng": 0}).status_code, 400)
+
+    def test_invalid_speed_rejected(self):
+        self.client.force_login(self.driver_user)
+        self._start_trip()
+        self.assertEqual(
+            self._ping({"lat": -1.29, "lng": 36.82, "speed_kmh": -5}).status_code,
+            400,
+        )
+        self.assertEqual(
+            self._ping({"lat": -1.29, "lng": 36.82, "speed_kmh": 999}).status_code,
+            400,
+        )
+
+    def test_future_timestamp_rejected(self):
+        self.client.force_login(self.driver_user)
+        self._start_trip()
+        resp = self._ping({
+            "lat": -1.29, "lng": 36.82,
+            "timestamp": (timezone.now() + timedelta(hours=3)).isoformat(),
+        })
+        self.assertEqual(resp.status_code, 400)
+
+    def test_garbage_timestamp_rejected(self):
+        self.client.force_login(self.driver_user)
+        self._start_trip()
+        resp = self._ping({"lat": -1.29, "lng": 36.82,
+                           "timestamp": "not-a-date"})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_duplicate_ping_is_not_stored_twice(self):
+        self.client.force_login(self.driver_user)
+        self._start_trip()
+        payload = {"lat": -1.292500, "lng": 36.821900}
+        first = self._ping(payload)
+        second = self._ping(payload)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertFalse(first.json()["duplicate"])
+        self.assertTrue(second.json()["duplicate"])
+        self.assertEqual(VehiclePosition.objects.count(), 1)
+
+    def test_repeated_requests_are_rate_limited(self):
+        self.client.force_login(self.driver_user)
+        self._start_trip()
+        codes = []
+        for _ in range(26):
+            codes.append(self._ping({"lat": -1.2925, "lng": 36.8219}).status_code)
+        self.assertIn(429, codes)
+        self.assertEqual(codes.count(429), 2)  # 24 allowed, 2 blocked
+
+    def test_csrf_is_required(self):
+        # Same payload as a normal ping: without the CSRF token the request
+        # never reaches the view (403 CSRF failure). If the endpoint were
+        # csrf_exempt like the device one, this would instead be 409.
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.driver_user)
+        resp = csrf_client.post(
+            self.ping_url, json.dumps({"lat": -1.2925, "lng": 36.8219}),
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(VehiclePosition.objects.count(), 0)
+
+    def test_trip_controls_are_vehicle_scoped_for_drivers(self):
+        self.client.force_login(self.driver_user)
+        own = self._start_trip()
+        self.assertEqual(own.status_code, 200)
+        other = self._start_trip(vehicle=self.other_vehicle)
+        self.assertEqual(other.status_code, 403)
+        end_other = self.client.post(
+            reverse("module_transport:api_trip_end", kwargs={"pk": self.other_vehicle.id})
+        )
+        self.assertEqual(end_other.status_code, 403)
+        # Ending their own trip works and closes the session
+        end_own = self.client.post(
+            reverse("module_transport:api_trip_end", kwargs={"pk": self.vehicle.id})
+        )
+        self.assertEqual(end_own.status_code, 200)
+        self.assertTrue(end_own.json()["ended"])
+        self.assertFalse(TripSession.objects.filter(vehicle=self.vehicle, is_active=True).exists())
+
+    def test_pings_after_trip_end_are_rejected(self):
+        self.client.force_login(self.driver_user)
+        self._start_trip()
+        self.client.post(
+            reverse("module_transport:api_trip_end", kwargs={"pk": self.vehicle.id})
+        )
+        resp = self._ping({"lat": -1.2925, "lng": 36.8219})
+        self.assertEqual(resp.status_code, 409)
+
+
+class TrackingFreshnessTests(TestCase):
+    """GPS freshness labelling + feed rows for vehicles with no position."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Fresh Academy")
+        self.user = User.objects.create_user(
+            username="fresh_admin", email="f2@s.test", password="x", role="admin"
+        )
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+        self.vehicle = Vehicle.objects.create(
+            school=self.school, registration_number="KFR 111A",
+            make="Toyota", model="Coaster",
+        )
+        self.ghost = Vehicle.objects.create(
+            school=self.school, registration_number="KGH 222B",
+            make="Isuzu", model="Bus",
+        )
+        self.feed_url = reverse("module_transport:api_tracking_feed")
+
+    def _set_age(self, seconds):
+        VehicleLocation.objects.update_or_create(
+            vehicle=self.vehicle,
+            defaults={"latitude": -1.29, "longitude": 36.82,
+                      "timestamp": timezone.now() - timedelta(seconds=seconds)},
+        )
+
+    def _status(self):
+        data = self.client.get(self.feed_url).json()
+        return [v for v in data["vehicles"] if v["id"] == self.vehicle.id][0]["gps_status"]
+
+    def test_fresh_within_threshold(self):
+        self._set_age(5)
+        self.assertEqual(self._status(), "fresh")
+
+    def test_stale_past_fresh_window(self):
+        self._set_age(60)
+        self.assertEqual(self._status(), "stale")
+
+    def test_offline_after_minutes(self):
+        self._set_age(900)
+        self.assertEqual(self._status(), "offline")
+
+    def test_vehicle_without_position_still_reported(self):
+        data = self.client.get(self.feed_url).json()
+        ghost = [v for v in data["vehicles"] if v["id"] == self.ghost.id][0]
+        self.assertFalse(ghost["has_location"])
+        self.assertIsNone(ghost["lat"])
+        self.assertIsNone(ghost["lng"])
+        self.assertEqual(ghost["gps_status"], "no_signal")
+
+    def test_stale_position_has_no_eta(self):
+        route = TransportRoute.objects.create(
+            school=self.school, route_name="Late Loop",
+            start_location="A", end_location="B",
+        )
+        self.vehicle.assigned_route = route
+        self.vehicle.save()
+        RouteStop.objects.create(
+            route=route, stop_name="Corner", stop_order=1,
+            latitude=-1.292100, longitude=36.821900,
+        )
+        self._set_age(600)
+        data = self.client.get(self.feed_url).json()
+        mine = [v for v in data["vehicles"] if v["id"] == self.vehicle.id][0]
+        self.assertEqual(mine["gps_status"], "offline")
+        self.assertIsNone(mine["eta_min"])
+        self.assertIsNone(mine["stops"][0]["eta_min"])
+
+
+class ParentTrackingTests(TestCase):
+    """Parents get a dedicated read-only page, scoped to their own children."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Parent Academy")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={
+                "plan_type": "trial",
+                "start_date": date.today(),
+                "end_date": date.today() + timedelta(days=30),
+                "is_active": True,
+            },
+        )
+        self.route = TransportRoute.objects.create(
+            school=self.school, route_name="Home Loop",
+            start_location="Home", end_location="School",
+        )
+        self.vehicle = Vehicle.objects.create(
+            school=self.school, registration_number="KPA 333C",
+            make="Toyota", model="Coaster", assigned_route=self.route,
+        )
+        self.stop = RouteStop.objects.create(
+            route=self.route, stop_name="Stage", stop_order=1,
+            latitude=-1.292100, longitude=36.821900,
+        )
+        self.child = Student.objects.create(
+            school=self.school, student_id="P001", name="Amina Wasike",
+            gender="F", parent_phone="+254700111333",
+        )
+        StudentBusAssignment.objects.create(
+            school=self.school, student=self.child, vehicle=self.vehicle,
+            route=self.route, stop=self.stop,
+        )
+
+        from results.portal import provision_parent_account
+        self.parent = provision_parent_account(self.child)
+        self.parent.must_change_password = False
+        self.parent.save()
+
+        self.url = reverse("module_transport:parent_tracking")
+        self.feed_url = reverse("module_transport:api_tracking_feed")
+
+    def test_parent_can_see_child_transport(self):
+        self.client.force_login(self.parent)
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("KPA 333C", body)
+        self.assertIn("Amina Wasike", body)
+        self.assertIn("Home Loop", body)
+        self.assertIn("Stage", body)
+
+    def test_parent_feed_is_scoped_to_their_child(self):
+        other_school = School.objects.create(name="Elsewhere Academy")
+        other_vehicle = Vehicle.objects.create(
+            school=other_school, registration_number="KOZ 444D",
+            make="X", model="Y",
+        )
+        VehicleLocation.objects.create(
+            vehicle=other_vehicle, latitude=-1.0, longitude=36.0
+        )
+        VehicleLocation.objects.create(
+            vehicle=self.vehicle, latitude=-1.2925, longitude=36.8219
+        )
+        self.client.force_login(self.parent)
+        regs = [v["reg"] for v in self.client.get(self.feed_url).json()["vehicles"]]
+        self.assertEqual(regs, ["KPA 333C"])
+
+    def test_anonymous_cannot_access_tracking(self):
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+        self.assertEqual(self.client.get(self.feed_url).status_code, 302)
+
+    def test_parent_cannot_reach_admin_dashboard(self):
+        # The read-only page must not hand out administrative access.
+        self.client.force_login(self.parent)
+        resp = self.client.get(reverse("module_transport:dashboard"))
+        self.assertNotEqual(resp.status_code, 200)
+
+    def test_non_parent_is_redirected_away(self):
+        admin = User.objects.create_user(
+            username="padmin", email="pa@s.test", password="x", role="admin"
+        )
+        admin.school = self.school
+        admin.save()
+        self.client.force_login(admin)
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+
+    def test_unlinked_parent_sees_empty_state(self):
+        stranger = User.objects.create_user(
+            username="lonely_parent", email="lp@s.test",
+            password="x", role="parent",
+        )
+        stranger.school = self.school
+        stranger.save()
+        self.client.force_login(stranger)
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotIn("KPA 333C", resp.content.decode())
+
+
+class PositionRetentionTests(TestCase):
+    """The documented retention command prunes only old GPS history."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Archive Academy")
+        self.vehicle = Vehicle.objects.create(
+            school=self.school, registration_number="KAR 555E",
+            make="Toyota", model="Coaster",
+        )
+        self.old = VehiclePosition.objects.create(
+            vehicle=self.vehicle, latitude=-1.2, longitude=36.2
+        )
+        self.recent = VehiclePosition.objects.create(
+            vehicle=self.vehicle, latitude=-1.3, longitude=36.3
+        )
+        VehiclePosition.objects.filter(pk=self.old.pk).update(
+            timestamp=timezone.now() - timedelta(days=120)
+        )
+
+    def test_prune_removes_only_expired_rows(self):
+        call_command("prune_vehicle_positions", "--days", "90")
+        self.assertFalse(VehiclePosition.objects.filter(pk=self.old.pk).exists())
+        self.assertTrue(VehiclePosition.objects.filter(pk=self.recent.pk).exists())
+
+    def test_dry_run_deletes_nothing(self):
+        call_command("prune_vehicle_positions", "--days", "90", "--dry-run")
+        self.assertEqual(VehiclePosition.objects.count(), 2)

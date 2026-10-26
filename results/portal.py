@@ -497,6 +497,7 @@ def portal_nav(role, user=None):
             {"label": "Make Payment", "icon": "📲", "url": pay, "group": "Finance"},
             {"label": "Receipts", "icon": "🧾", "url": _r("parent_fee_statement") or (pay or "#"), "group": "Finance"},
             {"label": "Transport", "icon": "🚌", "url": _r("parent_dashboard") + "#transport", "group": "School Life"},
+            {"label": "Track Bus", "icon": "🛰", "url": _r("module_transport:parent_tracking"), "group": "School Life"},
             {"label": "Notifications", "icon": "🔔", "url": _r("notifications"), "group": "School Life"},
             {"label": "Help Centre", "icon": "❓", "url": _r("module_documentation:help_home"), "group": "School Life"},
         ]
@@ -513,6 +514,21 @@ def portal_nav(role, user=None):
             {"label": "Notifications", "icon": "🔔", "url": _r("notifications")},
             {"label": "My Account", "icon": "👤", "url": _r("student_dashboard") + "#account"},
         ]
+
+    # Driver Tracking Mode entry point — only shown to accounts linked to an
+    # active Driver record (one cheap existence query for staff/teachers).
+    if role in ("teacher", "staff") and user is not None:
+        try:
+            from modules.transport.models import Driver
+
+            if Driver.objects.filter(user=user, status="active").exists():
+                nav.append({
+                    "label": "Track My Bus",
+                    "icon": "🚍",
+                    "url": _r("module_transport:driver_tracking"),
+                })
+        except Exception:
+            pass
     return _items(nav)
 
 

@@ -51,6 +51,13 @@ urlpatterns = [
     # Announcements
     path("announcements/add/", views.announcement_add, name="announcement_add"),
 
+    # Driver Tracking Mode (driver's Android phone GPS)
+    path("driver/", views.driver_tracking, name="driver_tracking"),
+    path("api/driver/location/", views.api_driver_location, name="api_driver_location"),
+
+    # Parent read-only tracking (scoped to linked children)
+    path("parent/tracking/", views.parent_tracking, name="parent_tracking"),
+
     # GPS / live tracking API
     path("api/location/update/", views.api_update_location, name="api_update_location"),
     path("api/locations/", views.api_vehicle_locations, name="api_locations"),

@@ -320,6 +320,19 @@ WHATSAPP_APP_SECRET = os.environ.get('WHATSAPP_APP_SECRET', '')
 # legacy open behaviour and logs a warning — configure it before launch.
 GPS_DEVICE_TOKEN = os.environ.get('GPS_DEVICE_TOKEN', '')
 
+# GPS freshness thresholds (seconds) used by Driver Tracking Mode, the live
+# map and the parent tracking page. "fresh" = confidently live, "stale" =
+# delayed, anything older = not reporting. Operational settings, not claims
+# about satellite connectivity.
+TRACKING_FRESH_SECONDS = int(os.environ.get('TRACKING_FRESH_SECONDS', '30'))
+TRACKING_STALE_SECONDS = int(os.environ.get('TRACKING_STALE_SECONDS', '180'))
+
+# VehiclePosition is append-only history; keep this many days of pings.
+# A cron/scheduler is deliberately NOT assumed — run the maintenance
+# command below when the table grows:
+#   python manage.py prune_vehicle_positions --days 90
+VEHICLE_POSITION_RETENTION_DAYS = int(os.environ.get('VEHICLE_POSITION_RETENTION_DAYS', '90'))
+
 # ------------------------------------------------------------------
 # Live video conferencing — self-hosted La Suite Meet
 # (replaces the public Jitsi service). Set LA_SUITE_MEET_URL to the
