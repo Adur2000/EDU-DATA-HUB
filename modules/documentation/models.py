@@ -24,6 +24,7 @@ class DocumentationArticle(models.Model):
         ("grading", "Grading System"),
         ("curriculum", "Curriculum & Planning"),
         ("finance", "Finance & Fees"),
+        ("tuition", "Tuition Management"),
         ("payroll", "Payroll & HR"),
         ("communication", "Communication (SMS, Email, Chat)"),
         ("accommodation", "Accommodation"),

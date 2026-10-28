@@ -59,7 +59,7 @@
           <td>{{ a.date }}</td>
           <td style="font-size:.82rem;">{{ a.start_time }}</td>
           <td style="font-size:.82rem;">{{ a.end_time }}</td>
-          <td><span class="badge bg-secondary bg-opacity-10 text-secondary" style="font-size:.8rem;">{{ a.assigned_students.count }}</span></td>
+          <td><span class="badge bg-secondary bg-opacity-10 text-secondary" style="font-size:.8rem;">{{ a.n_assigned }}</span></td>
           <td>
             <a href="{% url 'tuition_assessment_detail' a.pk %}" class="btn btn-sm btn-outline-primary me-1" title="View questions">
               <i class="bi bi-eye"></i>

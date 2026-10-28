@@ -1953,3 +1953,231 @@ def teacher_analytics(request):
             school=school, status="pending").count(),
     }
     return render(request, "results/portal/teacher_analytics.html", ctx)
+
+
+# ==========================================================================
+# PART — HR & STAFF SERVICES  (Teacher / Staff portal)
+# ==========================================================================
+# Both portal boxes below write the SAME SuggestionFeedback rows that the HR
+# inbox reads (see results/hr_feedback.py): one record, one reference, no
+# copies. Nothing HR-internal is ever added to these contexts.
+
+_FB_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".doc", ".docx", ".txt", ".xlsx"}
+_FB_MAX_BYTES = 10 * 1024 * 1024
+_STAFF_REQUEST_KINDS = {
+    "service_request", "attendance_correction", "missed_checkin", "duty_change",
+}
+
+
+def _fb_school(user):
+    """School behind a portal login — user.school, else their Teacher row."""
+    school = _school_of(user)
+    if school is None:
+        school = getattr(_teacher_of(user), "school", None)
+    return school
+
+
+def _clean_attachment(upload):
+    """Server-side attachment validation: extension + size."""
+    import os as _os
+    if upload is None or not getattr(upload, "name", ""):
+        return None, None
+    ext = _os.path.splitext(upload.name)[1].lower()
+    if ext not in _FB_EXT:
+        return None, (
+            "Unsupported file type. Allowed: "
+            + ", ".join(sorted(e.lstrip(".") for e in _FB_EXT)) + "."
+        )
+    if upload.size and upload.size > _FB_MAX_BYTES:
+        return None, "Attachment is too large (maximum 10 MB)."
+    return upload, None
+
+
+def _handle_feedback_post(request, user, school, *, source_portal,
+                           submitter_type):
+    """Shared submission handler for the teacher and parent feedback boxes.
+
+    Returns the redirect name when the request was a POST (success or error),
+    or None when the caller should fall through to rendering the page.
+    """
+    from . import hr_feedback
+    from .models import StaffDepartment
+
+    title = (request.POST.get("title") or "").strip()
+    description = (request.POST.get("description") or "").strip()
+    category = (request.POST.get("category") or "").strip()
+    kind = (request.POST.get("kind") or "suggestion").strip()
+
+    allowed_kinds = {"suggestion"}
+    if submitter_type in ("teacher", "staff"):
+        allowed_kinds |= _STAFF_REQUEST_KINDS
+    if kind not in allowed_kinds:
+        kind = "suggestion"
+
+    if not title or not description:
+        messages.error(request, "Please add both a title and a description.")
+        return "teacher_hr_services" if source_portal == "teacher_portal" else "parent_feedback"
+
+    attachment, error = _clean_attachment(request.FILES.get("attachment"))
+    if error:
+        messages.error(request, error)
+        return "teacher_hr_services" if source_portal == "teacher_portal" else "parent_feedback"
+
+    related_child = related_class = related_department = None
+    if submitter_type == "parent":
+        child_id = request.POST.get("child")
+        children = list(_students_for_parent(user))
+        related_child = None
+        if child_id:
+            # Authorised relationship only: a parent may reference their own
+            # linked child/children and nothing else.
+            related_child = next(
+                (c for c in children if str(c.pk) == str(child_id)), None
+            )
+            if related_child is None:
+                messages.error(
+                    request,
+                    "You can only reference a child linked to your own account.",
+                )
+                return "parent_feedback"
+        related_class = related_child.student_class if related_child else None
+    else:
+        dep_id = request.POST.get("department")
+        if dep_id:
+            related_department = StaffDepartment.objects.filter(
+                pk=dep_id, school=school, is_active=True
+            ).first()
+
+    try:
+        submission = hr_feedback.create_submission(
+            school=school,
+            submitter_type=submitter_type,
+            source_portal=source_portal,
+            kind=kind,
+            title=title,
+            description=description,
+            category=category,
+            submitted_by=user,
+            attachment=attachment,
+            related_child=related_child,
+            related_class=related_class,
+            related_department=related_department,
+            wants_confidential=request.POST.get("confidential") in ("1", "on", "true"),
+            request=request,
+        )
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return "teacher_hr_services" if source_portal == "teacher_portal" else "parent_feedback"
+
+    messages.success(
+        request,
+        f"Submitted ✓ — your reference is {submission.reference}. "
+        "Track it below; HR will respond here.",
+    )
+    return "teacher_hr_services" if source_portal == "teacher_portal" else "parent_feedback"
+
+
+@login_required
+def teacher_hr_services(request):
+    """HR & Staff Services: leave requests, balances, and the suggestion /
+    feedback box for teachers and non-teaching staff."""
+    user = request.user
+    role = getattr(user, "role", None)
+    if role not in ("teacher", "staff"):
+        return redirect("teacher_dashboard")
+    school = _fb_school(user)
+
+    if request.method == "POST":
+        if school is None:
+            messages.error(
+                request,
+                "Your account is not linked to a school, so this cannot be "
+                "routed to HR yet.",
+            )
+            return redirect("teacher_hr_services")
+        target = _handle_feedback_post(
+            request, user, school,
+            source_portal="teacher_portal",
+            submitter_type="teacher" if role == "teacher" else "staff",
+        )
+        if target:
+            return redirect(target)
+
+    from . import hr_feedback, hr_leave
+    from .models import LeaveRequest, StaffDepartment, SuggestionFeedback
+    from .portal_views import _portal_ctx
+
+    _kind_choices = SuggestionFeedback._meta.get_field("kind").choices
+    cfg = hr_feedback.settings_for(school)
+    summary = hr_feedback.status_summary(
+        school, submitted_by=user, source_portal="teacher_portal"
+    )
+    ctx = _portal_ctx(user, {})
+    ctx.update({
+        "page_title": "HR & Staff Services",
+        "page_subtitle": "Leave • Requests • Suggestions & Feedback",
+        "school": school,
+        "summary": summary,
+        "rows": hr_feedback.portal_rows(user, source_portal="teacher_portal"),
+        "leaves": LeaveRequest.objects.filter(user=user).select_related(
+            "approved_by"
+        )[:25],
+        "balances": hr_leave.balances(user),
+        "request_types": hr_leave.request_types_for(user),
+        "departments": StaffDepartment.objects.filter(
+            school=school, is_active=True
+        ).order_by("name") if school else StaffDepartment.objects.none(),
+        "categories": (cfg.teacher_category_list if cfg else []),
+        "service_kinds": [
+            (key, label) for key, label in _kind_choices
+            if key in ("service_request", "attendance_correction",
+                       "missed_checkin", "duty_change")
+        ],
+        "attachment_error": None,
+    })
+    return render(request, "results/portal/teacher_hr_services.html", ctx)
+
+
+@login_required
+def parent_feedback(request):
+    """Parent suggestion box: one authoritative record routed to the HR inbox.
+    Parents see only their own submissions and only what the school lets
+    them see back — never HR notes, never another family's rows."""
+    user = request.user
+    if getattr(user, "role", None) != "parent":
+        return redirect("parent_dashboard")
+    children = list(_students_for_parent(user))
+    school = children[0].school if children else getattr(user, "school", None)
+
+    if request.method == "POST":
+        target = _handle_feedback_post(
+            request, user, school,
+            source_portal="parent_portal",
+            submitter_type="parent",
+        )
+        if target:
+            return redirect(target)
+
+    from . import hr_feedback
+    from .portal_views import _grouped_nav, _portal_ctx
+
+    cfg = hr_feedback.settings_for(school)
+    rows = hr_feedback.portal_rows(user, source_portal="parent_portal")
+    summary = hr_feedback.status_summary(
+        school, submitted_by=user, source_portal="parent_portal"
+    )
+    hr_feedback.mark_seen(user)  # opening the page clears the unread badge
+
+    ctx = _portal_ctx(user, {})
+    ctx.update({
+        "page_title": "Suggestions & Feedback",
+        "page_subtitle": "Share an idea, a concern or a compliment",
+        "children": children,
+        "school": school,
+        "summary": summary,
+        "rows": rows,
+        "categories": (cfg.parent_category_list if cfg else []),
+        "parent_see_progress": (cfg.parent_see_progress if cfg else True),
+    })
+    ctx["nav_grouped"] = _grouped_nav(ctx["nav"])
+    return render(request, "results/portal/parent_feedback.html", ctx)

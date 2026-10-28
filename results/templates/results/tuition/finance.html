@@ -29,7 +29,7 @@
       <div class="tr-card-header" style="cursor:pointer;" data-bs-toggle="collapse" data-bs-target="#sess-{{ session.pk }}">
         <span class="flex-grow-1">
           <i class="bi bi-calendar-event me-2"></i>{{ session }}
-          <span class="badge bg-white text-primary ms-2" style="font-size:.78rem;">{{ session.fee_structures.count }} items</span>
+          <span class="badge bg-white text-primary ms-2" style="font-size:.78rem;">{{ session.n_fees }} items</span>
         </span>
         <i class="bi bi-chevron-down ms-auto"></i>
       </div>
@@ -186,6 +186,15 @@
           </tbody>
         </table>
       </div>
+      {% if all_payments.has_other_pages %}
+      <div class="d-flex justify-content-between align-items-center p-3">
+        <span class="text-muted" style="font-size:.85rem;">Page {{ all_payments.number }} of {{ all_payments.paginator.num_pages }} · {{ all_payments.paginator.count }} transactions</span>
+        <div class="d-flex gap-2">
+          {% if all_payments.has_previous %}<a class="btn btn-light btn-sm" href="?student={{ filter_student }}&date={{ filter_date }}&pay_page={{ all_payments.previous_page_number }}">← Previous</a>{% endif %}
+          {% if all_payments.has_next %}<a class="btn btn-light btn-sm" href="?student={{ filter_student }}&date={{ filter_date }}&pay_page={{ all_payments.next_page_number }}">Next →</a>{% endif %}
+        </div>
+      </div>
+      {% endif %}
     </div>
   </div>
 
@@ -199,7 +208,7 @@
         <h5 class="modal-title"><i class="bi bi-cash-stack me-2"></i>Record Payment</h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
-      <form method="post">
+      <form method="post" onsubmit="return confirm('Record this payment permanently to the tuition ledger?');">
         {% csrf_token %}
         <input type="hidden" name="action" value="add_payment">
         <div class="modal-body">

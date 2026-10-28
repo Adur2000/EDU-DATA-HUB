@@ -1,0 +1,395 @@
+"""Tuition Management authorization — the single source of truth.
+
+Every tuition route composes its decorators like this::
+
+    @login_required
+    @tuition_guard("finance")
+    def tuition_finance(request): ...
+
+``tuition_guard`` checks, in order, independently of the template layer:
+
+1. Authenticated (``login_required`` above it).
+2. Role — students/parents are bounced out of management surfaces entirely.
+3. Tenant context resolved SERVER-SIDE from the user's own record — never
+   from a school id, querystring or POST field.
+4. Entitlement — :class:`results.models.TuitionEntitlement` when present,
+   otherwise the documented legacy rule (see ``entitlement_for``).
+5. School-level permission ``can_manage_tuition`` (admins pass inside
+   ``has_perm_flag``, exactly like ``require_perm`` does today).
+6. The per-tutor ``TuitionTeacherAccess`` section flag — only for a login
+   user who is linked to a ``TuitionRoomTeacher`` (explicit ``user`` FK or an
+   exact email match inside the same school). Admins are managers and are not
+   subject to the flags; unlinked teachers keep whatever their school-level
+   ``can_manage_tuition`` grant gives them.
+
+Policy decisions (explicit, per spec §5C.5):
+* **No grace period.** Suspended/expired/not-enabled blocks ALL tuition
+  surfaces — pages, POST actions, exports, portals and background reminders.
+  Only the Control Tower keeps access, for administrative recovery.
+* Missing ``TuitionTeacherAccess`` row for a linked tutor = every section
+  denied (least privilege); the Admin Room creates the row and grants flags.
+"""
+
+from datetime import date
+from functools import wraps
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import redirect, render
+from django.urls import reverse
+
+from .models import (
+    SchoolControl,
+    SchoolFeatureAccess,
+    SchoolSubscription,
+    TuitionEntitlement,
+    TuitionRoomTeacher,
+)
+
+#: Section key -> TuitionTeacherAccess flag guarding it.
+SECTION_FLAGS = {
+    "subjects": "can_subjects",
+    "teachers": "can_teachers",
+    "sessions": "can_sessions",
+    "live": "can_sessions",
+    "students": "can_students",
+    "assessment": "can_assessment",
+    "timetable": "can_timetable",
+    "attendance": "can_attendance",
+    "finance": "can_finance",
+    "admin": "can_admin",
+    "analytics": "can_analytics",
+}
+
+#: Roles that run the management surfaces of the product.
+_MANAGER_ROLES = ("admin", "teacher", "staff")
+
+
+def resolve_school(user):
+    """Server-side tenant context for a tuition user (never from the request)."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return None
+    return getattr(user, "school", None)
+
+
+def entitlement_for(school):
+    """Effective Tuition Management entitlement for one school.
+
+    Thin wrapper over :func:`entitlement_map` (same policy, single row).
+    """
+    if school is None:
+        return _DENIED_NO_WORKSPACE
+    return entitlement_map([school]).get(school.pk) or _DENIED_NO_WORKSPACE
+
+
+_DENIED_NO_WORKSPACE = {
+    "allowed": False,
+    "status": "disabled",
+    "label": "No workspace",
+    "reason": "No tuition workspace is linked to this account.",
+}
+
+
+def entitlement_map(schools):
+    """``{school.pk: entitlement dict}`` with exactly four queries total,
+    regardless of how many schools are passed (used by the Control Tower
+    customer table and the bulk policy checks).
+
+    Resolution order per school:
+      1. Platform suspension (``SchoolControl.is_suspended``) always wins.
+      2. An explicit :class:`TuitionEntitlement` row is authoritative
+         (including expiry derived from ``end_date``).
+      3. Legacy rule (no row — grandfathered customers, never backfilled):
+         tuition-only tenants are allowed (they bought only this product);
+         full-school tenants are allowed while the ``SchoolFeatureAccess``
+         module flag is on and their platform subscription is not explicitly
+         expired/inactive.
+    """
+    schools = [s for s in schools if s is not None]
+    if not schools:
+        return {}
+    ids = [s.pk for s in schools]
+
+    from .models import SchoolControl, SchoolFeatureAccess, SchoolSubscription
+
+    controls = {c.school_id: c.is_suspended for c in
+                SchoolControl.objects.filter(school_id__in=ids).only(
+                    "school_id", "is_suspended")}
+    ents = {e.school_id: e for e in
+            TuitionEntitlement.objects.filter(school_id__in=ids).select_related(
+                "updated_by")}
+    access = {a.school_id: a.tuition for a in
+              SchoolFeatureAccess.objects.filter(school_id__in=ids).only(
+                  "school_id", "tuition")}
+    subs = {s.school_id: s for s in
+            SchoolSubscription.objects.filter(school_id__in=ids).only(
+                "school_id", "plan_type", "is_active")}
+
+    out = {}
+    for school in schools:
+        out[school.pk] = _entitlement_one(
+            school,
+            suspended=controls.get(school.pk, False),
+            ent=ents.get(school.pk),
+            feature_on=access.get(school.pk),
+            sub=subs.get(school.pk),
+        )
+    return out
+
+
+def _entitlement_one(school, *, suspended, ent, feature_on, sub):
+    if suspended:
+        return {
+            "allowed": False,
+            "status": "suspended",
+            "label": "Suspended",
+            "reason": "This school account is suspended by the platform operator.",
+        }
+
+    if ent is not None:
+        status = ent.effective_status()
+        labels = dict(ent.STATUS_CHOICES)
+        reason = ""
+        if status == "expired":
+            reason = (f"Tuition Management expired on {ent.end_date:%d %b %Y}."
+                      if ent.end_date else "Tuition Management has expired.")
+        elif status == "suspended":
+            reason = "Tuition Management has been suspended by the platform operator."
+        elif status == "disabled":
+            reason = "Tuition Management is not enabled for this school yet."
+        return {
+            "allowed": ent.allows_access(),
+            "status": status,
+            "label": labels.get(status, status.title()),
+            "reason": reason,
+        }
+
+    # ── Legacy rule (no explicit record — see module docstring) ──────────
+    if getattr(school, "tenant_mode", "full_school") == "tuition_only":
+        return {
+            "allowed": True,
+            "status": "legacy",
+            "label": "Standalone customer",
+            "reason": "",
+        }
+
+    if feature_on is False:
+        return {
+            "allowed": False,
+            "status": "disabled",
+            "label": "Not enabled",
+            "reason": "Tuition Management is switched off for this school.",
+        }
+
+    if sub is not None and (sub.plan_type == "expired" or not sub.is_active):
+        return {
+            "allowed": False,
+            "status": "expired",
+            "label": "Expired",
+            "reason": "The school's platform subscription has expired.",
+        }
+
+    return {
+        "allowed": True,
+        "status": "legacy",
+        "label": "Active",
+        "reason": "",
+    }
+
+
+def linked_tutor(user, school):
+    """The ``TuitionRoomTeacher`` this login user operates as, or ``None``.
+
+    Match order: the explicit ``user`` FK first, then an exact email match
+    inside the same school (legacy rows created before the FK existed).
+    """
+    if school is None:
+        return None
+    tutor = TuitionRoomTeacher.objects.filter(school=school, user=user).first()
+    if tutor is not None:
+        return tutor
+    email = (getattr(user, "email", "") or "").strip().lower()
+    if not email:
+        return None
+    return TuitionRoomTeacher.objects.filter(
+        school=school, email__iexact=email).first()
+
+
+def allowed_sections(user, school):
+    """Set of section keys this user may use — drives quick actions in UI.
+
+    Managers (platform operators / school admins) get every section; a linked
+    tutor gets exactly the sections their ``TuitionTeacherAccess`` flags allow.
+    """
+    role = getattr(user, "role", "")
+    if getattr(user, "is_superuser", False) or role in ("ceo", "super_admin", "admin"):
+        return set(SECTION_FLAGS)
+    tutor = linked_tutor(user, school)
+    if tutor is None:
+        # Unlinked teacher/staff with can_manage_tuition: treated as a
+        # delegated manager (the school-level grant is the explicit decision).
+        return set(SECTION_FLAGS)
+    access = getattr(tutor, "access", None) if tutor else None
+    if access is None:
+        return set()
+    return {sec for sec, flag in SECTION_FLAGS.items() if getattr(access, flag, False)}
+
+
+def _deny_entitlement(request):
+    messages.error(
+        request,
+        "Tuition Management is unavailable for this workspace. "
+        "Contact your institution administrator or the platform operator.",
+    )
+    return redirect("tuition_access_denied")
+
+
+def tuition_guard(section=""):
+    """See module docstring. Compose UNDER ``@login_required``."""
+    flag = SECTION_FLAGS.get(section)
+
+    def decorator(view_func):
+        @wraps(view_func)
+        def wrapper(request, *args, **kwargs):
+            user = request.user
+            role = getattr(user, "role", "") or ""
+
+            if not user.is_authenticated:
+                from django.contrib.auth.views import redirect_to_login
+                return redirect_to_login(request.get_full_path())
+
+            # Platform operators administer the product from the Control Tower
+            # and may also open a school's tuition room directly.
+            if user.is_superuser or role in ("ceo", "super_admin"):
+                return view_func(request, *args, **kwargs)
+
+            # 2. Role gate — portals and management surfaces never mix.
+            if role in ("student", "parent"):
+                messages.error(
+                    request,
+                    "This area is for tuition administrators and tutors.",
+                )
+                return redirect(
+                    "parent_dashboard" if role == "parent" else "student_dashboard")
+            if role not in _MANAGER_ROLES:
+                messages.error(request, "You do not have access to Tuition Management.")
+                return redirect("login")
+
+            # 3. Tenant context, server-side.
+            school = resolve_school(user)
+            if school is None:
+                messages.error(
+                    request, "No tuition workspace is linked to this account.")
+                return redirect("login")
+
+            # 4. Entitlement (pages, POSTs, exports and portals alike).
+            if not entitlement_for(school)["allowed"]:
+                return _deny_entitlement(request)
+
+            # 5. School-level permission.
+            from .views import has_perm_flag
+            if not has_perm_flag(user, "can_manage_tuition"):
+                messages.error(
+                    request,
+                    "You do not have permission to access Tuition Management. "
+                    "Ask your school admin to enable it for you.",
+                )
+                if role == "teacher":
+                    return redirect("teacher_dashboard")
+                if role == "staff":
+                    return redirect("staff_dashboard")
+                return redirect("login")
+
+            # 6. Per-tutor section flag (linked tutors only).
+            if section and role in ("teacher", "staff"):
+                tutor = linked_tutor(user, school)
+                if tutor is not None:
+                    access = getattr(tutor, "access", None)
+                    if access is None or not getattr(access, flag, False):
+                        messages.error(
+                            request,
+                            f"You do not have \"{section}\" access in the "
+                            "Tuition Room. Ask the tuition administrator to "
+                            "grant it in the Admin Room.",
+                        )
+                        return redirect("tuition_dashboard")
+
+            return view_func(request, *args, **kwargs)
+
+        return wrapper
+
+    return decorator
+
+
+def tuition_portal_guard(roles):
+    """Entitlement + role gate for the parent/student tuition portals.
+
+    Deliberately does NOT require ``can_manage_tuition`` — portals are
+    read-only self-service and are restricted by link ownership inside the
+    views themselves.
+    """
+    roles = tuple(roles)
+
+    def decorator(view_func):
+        @wraps(view_func)
+        def wrapper(request, *args, **kwargs):
+            user = request.user
+            role = getattr(user, "role", "") or ""
+            if not user.is_authenticated:
+                from django.contrib.auth.views import redirect_to_login
+                return redirect_to_login(request.get_full_path())
+            if user.is_superuser or role in ("ceo", "super_admin"):
+                return view_func(request, *args, **kwargs)
+            if role not in roles:
+                from django.http import Http404
+                raise Http404()
+            school = resolve_school(user)
+            if school is None or not entitlement_for(school)["allowed"]:
+                messages.error(
+                    request,
+                    "This portal is unavailable — the tuition subscription "
+                    "has expired or is suspended.",
+                )
+                home = {"parent": "parent_dashboard",
+                        "student": "student_dashboard"}.get(role, "login")
+                return redirect(home)
+            return view_func(request, *args, **kwargs)
+
+        return wrapper
+
+    return decorator
+
+
+def entitled_tuition_school_ids():
+    """Ids of schools with tuition data whose entitlement still allows access.
+
+    Used by background jobs (reminders) so they stop the moment an
+    entitlement is suspended or expires. Only schools that actually own
+    tuition records are considered, so the scan stays small."""
+    from django.db.models import Q
+
+    from .models import School
+
+    candidates = School.objects.filter(
+        Q(tenant_mode="tuition_only")
+        | Q(tuition_room_students__isnull=False)
+        | Q(tuition_sessions__isnull=False)
+        | Q(tuition_entitlement__isnull=False)
+    ).distinct()
+    return [s.pk for s in candidates if entitlement_for(s)["allowed"]]
+
+
+@login_required
+def tuition_access_denied(request):
+    """Explains WHY Tuition Management is unavailable — no tuition data here,
+    so it is safe to render for any signed-in user whose entitlement failed."""
+    school = resolve_school(request.user)
+    ent = entitlement_for(school)
+    return render(request, "results/tuition/access_denied.html", {
+        "entitlement": ent,
+        "school": school,
+        "is_platform_user": bool(
+            request.user.is_superuser
+            or getattr(request.user, "role", "") in ("ceo", "super_admin")
+        ),
+    })

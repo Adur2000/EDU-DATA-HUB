@@ -68,7 +68,12 @@
 
 <!-- Results -->
 <div class="tr-card">
-  <div class="tr-card-header"><i class="bi bi-trophy"></i> Results</div>
+  <div class="tr-card-header d-flex justify-content-between align-items-center">
+    <span><i class="bi bi-trophy"></i> Results</span>
+    <button class="btn btn-tr-primary btn-sm" data-bs-toggle="modal" data-bs-target="#recordResultModal">
+      <i class="bi bi-pencil-square me-1"></i>Record Result
+    </button>
+  </div>
   <div class="table-responsive">
     <table class="table tr-table mb-0">
       <thead><tr><th>#</th><th>Student</th><th>Score</th><th>Absent</th></tr></thead>
@@ -85,6 +90,43 @@
         {% endfor %}
       </tbody>
     </table>
+  </div>
+</div>
+
+<!-- Record Result Modal -->
+<div class="modal fade" id="recordResultModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#1e3a8a;color:#fff;">
+        <h5 class="modal-title"><i class="bi bi-pencil-square me-2"></i>Record Result</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="record_result">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Student <span class="text-danger">*</span></label>
+            <select name="student_id" class="form-select" required>
+              <option value="">— Select assigned student —</option>
+              {% for st in assessment.assigned_students.all %}<option value="{{ st.pk }}">{{ st.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Score {% if total_marks %}(0 – {{ total_marks }}){% endif %} <span class="text-danger">*</span></label>
+            <input type="number" name="score" class="form-control" min="0" {% if total_marks %}max="{{ total_marks }}"{% endif %} step="0.5" value="0">
+          </div>
+          <div class="form-check">
+            <input type="checkbox" name="is_absent" class="form-check-input" id="absentChk">
+            <label class="form-check-label" for="absentChk">Student was absent</label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-tr-primary"><i class="bi bi-check-lg me-1"></i>Save Result</button>
+        </div>
+      </form>
+    </div>
   </div>
 </div>
 

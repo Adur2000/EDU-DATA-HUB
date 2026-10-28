@@ -102,7 +102,7 @@
                   <td>{{ s.get_session_type_display }}</td>
                   <td>{{ s.subject|default:"—" }}</td>
                   <td>{{ s.date }}</td>
-                  <td>{{ s.enrolled_students.count }}</td>
+                  <td>{{ s.n_students }}</td>
                   <td>{% if s.is_active %}<span class="badge-active">Active</span>{% else %}<span class="badge-inactive">Past</span>{% endif %}</td>
                 </tr>
                 {% empty %}

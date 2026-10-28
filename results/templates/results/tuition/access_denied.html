@@ -1,0 +1,67 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuition Management — Access</title>
+<link rel="stylesheet" href="{% static 'css/style.css' %}" onerror="this.remove()">
+<style>
+  :root { color-scheme: light dark; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background:#0f172a; color:#e2e8f0; min-height:100vh;
+         display:flex; align-items:center; justify-content:center; padding:24px; }
+  .card { max-width:520px; width:100%; background:#111a33; border:1px solid #243356;
+          border-radius:16px; padding:32px; box-shadow:0 20px 50px rgba(0,0,0,.35); }
+  .ic { font-size:44px; }
+  h1 { font-size:22px; margin:14px 0 8px; }
+  p  { color:#9fb0d0; line-height:1.6; margin:0 0 14px; font-size:15px; }
+  .pill { display:inline-block; padding:4px 12px; border-radius:999px; font-size:12px;
+          font-weight:700; letter-spacing:.4px; text-transform:uppercase;
+          background:#1e2f57; color:#93c5fd; margin-bottom:6px; }
+  .pill.bad { background:#3f1d24; color:#fca5a5; }
+  .pill.ok  { background:#12331f; color:#86efac; }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; }
+  .btn { display:inline-block; padding:10px 18px; border-radius:10px; text-decoration:none;
+         font-weight:600; font-size:14px; border:1px solid #31456f; color:#cbd5e1; }
+  .btn.primary { background:#2563eb; border-color:#2563eb; color:#fff; }
+  .btn:hover { filter:brightness(1.12); }
+  small { color:#64748b; display:block; margin-top:16px; line-height:1.5; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="ic">{% if entitlement.allowed %}🎓{% else %}🔒{% endif %}</div>
+  <span class="pill {% if entitlement.allowed %}ok{% else %}bad{% endif %}">{{ entitlement.label }}</span>
+  <h1>Tuition Management is not available for this workspace</h1>
+  <p>
+    {% if entitlement.reason %}
+      {{ entitlement.reason }}
+    {% endif %}
+    Tuition Management is a separate product: access must be activated for your
+    institution by the platform operator.
+  </p>
+  {% if not entitlement.allowed %}
+  <p>
+    If your school has already purchased Tuition Management, contact the platform
+    operator — activation takes effect immediately across every tuition page,
+    portal and background job once applied.
+  </p>
+  {% endif %}
+  <div class="actions">
+    {% if school and school.tenant_mode != "tuition_only" %}
+      <a class="btn primary" href="{% url 'school_admin_dashboard' %}">← Back to dashboard</a>
+    {% else %}
+      {# tuition-only tenants have no School Admin Dashboard to go back to —
+         linking it would loop straight back here (see views.school_admin_dashboard) #}
+      <a class="btn primary" href="{% url 'login' %}">Sign out / switch account</a>
+    {% endif %}
+    <a class="btn" href="{% url 'module_documentation:help_home' %}">Help &amp; Documentation</a>
+  </div>
+  <small>
+    Status: {{ entitlement.status }} · Workspace: {{ school.name|default:"—" }}.
+    This page never shows tuition data — nothing is loaded until access is granted.
+  </small>
+</div>
+</body>
+</html>

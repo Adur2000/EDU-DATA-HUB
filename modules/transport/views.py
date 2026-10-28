@@ -15,6 +15,7 @@ from decimal import Decimal
 from datetime import date, timedelta, timezone as dt_timezone
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from results.views import require_perm, has_perm_flag
 from django.contrib import messages
@@ -67,6 +68,65 @@ def is_school_admin(user):
     return bool(getattr(user, "is_authenticated", False)) and (
         user.is_superuser or user.role in ("ceo", "super_admin", "admin")
     )
+
+
+User = get_user_model()
+
+
+def driver_login_options(school):
+    """Accounts an admin may link to a Driver profile.
+
+    Driver Tracking Mode is authenticated by ``Driver.user`` — without a
+    linked login the driver page 403s and no GPS can ever be ingested, so
+    the transport dashboard exposes this link. Only active accounts are
+    offered, school-scoped when there is a school (school isolation). An
+    account already linked to another driver is still listed so the edit
+    form can show its current selection; ``_link_driver_user`` rejects a
+    second link at save time. Student and parent portal accounts are never
+    offered — they must not be able to report positions for a school bus.
+    """
+    qs = User.objects.filter(is_active=True).exclude(
+        role__in=["student", "parent"]
+    ).order_by("username")
+    if school:
+        return list(qs.filter(school=school))
+    # No school context (CEO / super admin): keep the dropdown usable.
+    return list(qs[:500])
+
+
+def _link_driver_user(driver, request):
+    """Apply the optional ``user`` field of a driver form to ``driver``.
+
+    Invalid or foreign-school accounts are rejected with a message and the
+    driver is simply left unlinked — never a silent cross-school link.
+    """
+    raw = str(request.POST.get("user") or "").strip()
+    if not raw:
+        driver.user = None
+        driver.save(update_fields=["user"])
+        return
+    try:
+        user = User.objects.get(pk=raw, is_active=True)
+    except (User.DoesNotExist, ValueError):
+        messages.error(request, "That login account does not exist.")
+        return
+    if getattr(user, "role", None) in ("student", "parent"):
+        messages.error(
+            request, "Student and parent accounts cannot be linked to a driver.",
+        )
+        return
+    school = getattr(driver, "school", None)
+    if school and getattr(user, "school_id", None) != school.id:
+        messages.error(request, "That login account belongs to a different school.")
+        return
+    if Driver.objects.filter(user=user).exclude(pk=driver.pk).exists():
+        messages.error(
+            request,
+            "That login account is already linked to another driver.",
+        )
+        return
+    driver.user = user
+    driver.save(update_fields=["user"])
 
 
 # ─── DASHBOARD ───────────────────────────────────────────────────────────────
@@ -200,7 +260,9 @@ def dashboard(request):
     context = {
         # Core data
         "vehicles": vehicle_list,
-        "drivers": drivers.select_related("assigned_vehicle"),
+        "drivers": drivers.select_related("assigned_vehicle", "user"),
+        # Login accounts an admin may link to a driver (Driver Tracking Mode)
+        "driver_login_options": driver_login_options(school),
         "routes": routes,
         "assignments": assignments,
         "boarding_records": boarding_records[:50],
@@ -215,7 +277,7 @@ def dashboard(request):
             tracking.recent_geofence_events(school, limit=10) if school else []
         ),
         # Live map provider: Google Maps when a key is configured,
-        # Leaflet/OpenStreetMap fallback otherwise (see dashboard template)
+        # Leaflet + keyless OpenFreeMap otherwise (see dashboard template)
         "google_maps_api_key": os.environ.get("GOOGLE_MAPS_API_KEY", ""),
         # KPIs
         "total_vehicles": total_vehicles,
@@ -252,6 +314,28 @@ def dashboard(request):
         "today_boarding": today_boarding,
     }
     return render(request, "transport/dashboard.html", context)
+
+
+# ─── LIVE TRACKING DASHBOARD ──────────────────────────────────────────────────────────────
+
+@require_perm("can_access_transport")
+@login_required
+@subscription_required
+def tracking_dashboard(request):
+    """Full-screen live tracking operations view (map + fleet panel).
+
+    Deliberately thin: every live datum is polled client-side from
+    ``api_tracking_feed`` (already school-scoped), so this page adds no
+    queries of its own and never drifts out of sync with the tracking tab.
+    Positions come from Driver Tracking Mode / GPS devices through the
+    same ingest pipeline — no paid tracking API involved.
+    """
+    fresh, stale = tracking.freshness_thresholds()
+    return render(request, "transport/tracking_dashboard.html", {
+        "school": get_school(request),
+        "fresh_seconds": fresh,
+        "stale_seconds": stale,
+    })
 
 
 # ─── VEHICLE CRUD ─────────────────────────────────────────────────────────────
@@ -348,7 +432,7 @@ def driver_add(request):
         return redirect("module_transport:dashboard")
     try:
         assigned_vehicle_id = request.POST.get("assigned_vehicle") or None
-        Driver.objects.create(
+        driver = Driver.objects.create(
             school=school,
             name=request.POST["name"].strip(),
             license_number=request.POST["license_number"].strip(),
@@ -361,6 +445,7 @@ def driver_add(request):
             photo=request.FILES.get("photo"),
             license_doc=request.FILES.get("license_doc"),
         )
+        _link_driver_user(driver, request)
         messages.success(request, "Driver added successfully.")
     except Exception as e:
         messages.error(request, f"Error adding driver: {e}")
@@ -389,6 +474,7 @@ def driver_edit(request, pk):
         if request.FILES.get("license_doc"):
             driver.license_doc = request.FILES["license_doc"]
         driver.save()
+        _link_driver_user(driver, request)
         messages.success(request, f"Driver {driver.name} updated.")
     except Exception as e:
         messages.error(request, f"Error: {e}")

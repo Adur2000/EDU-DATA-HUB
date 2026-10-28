@@ -1,0 +1,333 @@
+{% extends "base.html" %}
+{% comment %}
+Central HR — one submission. Internal notes render only when the view
+passed can_see_internals=True (server-side), never for a portal submitter.
+{% endcomment %}
+{% block content %}
+<style>
+  body{background:#f0f2f5;}
+  .hr-layout{display:flex;min-height:calc(100vh - 60px);}
+  .hr-main{flex:1;padding:22px;min-width:0;}
+  .btn-ghost{background:#fff;color:#334155;border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;font-size:9.5pt;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;}
+  .btn-ghost:hover{background:#f8fafc;}
+  .btn-primary{background:#2563eb;color:#fff;border:none;border-radius:7px;padding:9px 16px;font-weight:600;font-size:9.5pt;cursor:pointer;text-decoration:none;}
+  .btn-primary:hover{background:#1d4ed8;}
+  .btn-sm{padding:6px 12px;font-size:8.5pt;}
+  .grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start;}
+  .card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:18px;margin-bottom:16px;}
+  .card h3{margin:0 0 12px;font-size:11pt;color:#0f172a;text-transform:uppercase;letter-spacing:.03em;}
+  .hdr{background:linear-gradient(135deg,#1a3a4a,#2a7d9c);color:#fff;border-radius:12px;padding:20px 22px;margin-bottom:16px;}
+  .hdr h2{margin:6px 0 6px;font-size:16pt;}
+  .hdr .ref{font-family:ui-monospace,Menlo,monospace;font-size:10pt;background:rgba(255,255,255,.16);padding:3px 10px;border-radius:999px;letter-spacing:.05em;}
+  .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:14px;}
+  .meta div{background:rgba(255,255,255,.10);border-radius:8px;padding:9px 12px;}
+  .meta .l{font-size:8pt;text-transform:uppercase;opacity:.85;font-weight:700;}
+  .meta .v{font-size:10pt;font-weight:600;margin-top:2px;}
+  .badge{border-radius:999px;padding:3px 10px;font-size:8.5pt;font-weight:700;display:inline-block;}
+  .st-new{background:#dbeafe;color:#1e40af;}.st-in_review{background:#fef3c7;color:#92400e;}
+  .st-awaiting_info{background:#ffedd5;color:#9a3412;}.st-escalated{background:#fee2e2;color:#991b1b;}
+  .st-resolved{background:#dcfce7;color:#166534;}.st-closed{background:#e2e8f0;color:#334155;}
+  .pr-low{background:#f1f5f9;color:#475569;}.pr-normal{background:#e0f2fe;color:#075985;}
+  .pr-high{background:#fef3c7;color:#92400e;}.pr-urgent{background:#fee2e2;color:#991b1b;}
+  .conf{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;border-radius:8px;padding:10px 14px;font-size:9.5pt;font-weight:600;margin-bottom:14px;}
+  .desc{white-space:pre-wrap;line-height:1.6;color:#1f2937;font-size:10.5pt;}
+  .thread{border-left:3px solid #2563eb;background:#f8fafc;border-radius:0 8px 8px 0;padding:12px 14px;margin-bottom:10px;}
+  .thread .who{font-size:8.5pt;color:#64748b;font-weight:700;text-transform:uppercase;margin-bottom:5px;}
+  .note{border-left:3px solid #f59e0b;background:#fffbeb;border-radius:0 8px 8px 0;padding:10px 14px;margin-bottom:8px;font-size:10pt;}
+  .hist{list-style:none;margin:0;padding:0;}
+  .hist li{position:relative;padding:0 0 14px 20px;border-left:2px solid #e2e8f0;margin-left:6px;font-size:9.5pt;color:#334155;}
+  .hist li::before{content:"";position:absolute;left:-6px;top:4px;width:10px;height:10px;border-radius:50%;background:#2563eb;}
+  .hist .when{color:#94a3b8;font-size:8.5pt;display:block;}
+  .form-row{margin-bottom:12px;}
+  .form-row label{display:block;font-size:9pt;color:#475569;font-weight:600;margin-bottom:4px;}
+  .form-row input,.form-row select,.form-row textarea{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:9.5pt;box-sizing:border-box;background:#fff;}
+  .form-row textarea{min-height:70px;resize:vertical;}
+  .muted{color:#64748b;font-size:9pt;}
+  .empty{padding:20px;text-align:center;color:#94a3b8;font-size:9.5pt;}
+  .alert{padding:10px 16px;border-radius:8px;margin-bottom:14px;font-weight:600;font-size:9.5pt;}
+  .alert-success{background:#d1fae5;color:#065f46;}
+  .alert-error{background:#fee2e2;color:#991b1b;}
+  .alert-warning{background:#fef3c7;color:#92400e;}
+  .alert-info{background:#e0f2fe;color:#075985;}
+  .action-form{border-top:1px dashed #e2e8f0;padding-top:12px;margin-top:12px;}
+  .action-form:first-of-type{border-top:none;padding-top:0;margin-top:0;}
+  .action-title{font-size:9pt;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px;}
+  @media (max-width:900px){ .grid{grid-template-columns:1fr;} .hr-main{padding:14px 10px;} }
+</style>
+
+<div class="hr-layout">
+  {% include "results/hr_includes/sub_sidebar.html" with active="feedback" %}
+  <div class="hr-main">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+      <a class="btn-ghost" href="{% url 'hr_feedback_inbox' %}">‹ Back to inbox</a>
+      <div style="display:flex;gap:8px;">
+        {% if is_admin %}<a class="btn-ghost" href="{% url 'hr_feedback_settings' %}">⚙️ Workflow Settings</a>{% endif %}
+        <a class="btn-ghost" href="{% url 'hr_dashboard' %}">👥 HR Dashboard</a>
+      </div>
+    </div>
+
+    {% for message in messages %}
+      <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'warning' %}alert-warning{% elif message.tags == 'info' %}alert-info{% else %}alert-success{% endif %}">{{ message }}</div>
+    {% endfor %}
+
+    <div class="hdr">
+      <span class="ref">{{ sub.reference }}</span>
+      <span class="badge st-{{ sub.status }}" style="background:#fff;">{{ sub.get_status_display }}</span>
+      <span class="badge pr-{{ sub.priority }}" style="background:#fff;">{{ sub.get_priority_display }}</span>
+      <h2>{{ sub.title }}</h2>
+      <div style="opacity:.9;font-size:9.5pt;">
+        {{ sub.get_source_portal_display }} · {{ sub.get_submitter_type_display }}
+        {% if sub.related_child %} · {{ sub.related_child.name }}{% endif %}
+        {% if sub.related_class %} · {{ sub.related_class }}{% endif %}
+      </div>
+      <div class="meta">
+        <div><div class="l">Category</div><div class="v">{{ sub.category|default:"—" }}</div></div>
+        <div><div class="l">Type</div><div class="v">{{ sub.get_kind_display }}</div></div>
+        <div><div class="l">Submitted</div><div class="v">{{ sub.created_at|date:"d M Y, H:i" }}</div></div>
+        <div><div class="l">Due</div><div class="v">{% if sub.is_overdue %}Overdue{% elif sub.due_at %}{{ sub.due_at|date:"d M Y" }}{% else %}—{% endif %}</div></div>
+        <div><div class="l">Assigned to</div><div class="v">{% if sub.assigned_to %}{{ sub.assigned_to.get_full_name|default:sub.assigned_to.username }}{% else %}Unassigned{% endif %}</div></div>
+        <div><div class="l">Submitter</div><div class="v">{{ sub.submitted_by.get_full_name|default:sub.submitted_by.username|default:"—" }}</div></div>
+      </div>
+    </div>
+
+    {% if sub.is_confidential %}
+      <div class="conf">🔒 Confidential — access to this submission is restricted to authorised reviewers and every view is recorded in the audit trail.</div>
+    {% endif %}
+    {% if sub.wants_confidential and not sub.is_confidential %}
+      <div class="alert alert-warning">The submitter asked for a confidential conversation — classify this as Confidential if it warrants restricted handling.</div>
+    {% endif %}
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h3>Description</h3>
+          <div class="desc">{{ sub.description }}</div>
+          {% if sub.attachment %}
+            <div style="margin-top:14px;">
+              <a class="btn-ghost btn-sm" href="{% url 'hr_feedback_attachment' sub.pk %}">📎 Download attachment</a>
+            </div>
+          {% endif %}
+          {% if sub.related_department %}
+            <div class="muted" style="margin-top:10px;">Department: {{ sub.related_department }}</div>
+          {% endif %}
+        </div>
+
+        {% if can_see_internals %}
+        <div class="card">
+          <h3>Response to submitter</h3>
+          {% if sub.response %}
+            <div class="thread">
+              <div class="who">
+                {{ sub.responded_by.get_full_name|default:sub.responded_by.username|default:"HR" }}
+                · {{ sub.responded_at|date:"d M Y, H:i" }}
+                · visible: {{ sub.get_response_visibility_display }}
+              </div>
+              {{ sub.response }}
+            </div>
+          {% else %}
+            <div class="muted">No response sent yet.</div>
+          {% endif %}
+          {% if sub.resolution_summary %}
+            <div class="thread" style="border-left-color:#16a34a;">
+              <div class="who">Resolution summary</div>
+              {{ sub.resolution_summary }}
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="card">
+          <h3>Internal notes <span class="muted" style="text-transform:none;">— never visible to the submitter</span></h3>
+          {% for n in notes %}
+            <div class="note">
+              <div class="who" style="font-size:8.5pt;color:#92400e;font-weight:700;">
+                {{ n.author.get_full_name|default:n.author.username|default:"HR" }} · {{ n.created_at|date:"d M Y, H:i" }}
+              </div>
+              <div style="white-space:pre-wrap;">{{ n.body }}</div>
+            </div>
+          {% empty %}
+            <div class="muted">No internal notes yet.</div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="card">
+          <h3>History</h3>
+          <ul class="hist">
+            {% for e in events %}
+              <li>
+                <strong>{{ e.get_action_display|default:e.action }}</strong>
+                {% if e.from_value %} <span class="muted">({{ e.from_value }} → {{ e.to_value }})</span>
+                {% elif e.to_value %} <span class="muted">→ {{ e.to_value }}</span>{% endif %}
+                {% if e.reason %}<div class="muted">{{ e.reason }}</div>{% endif %}
+                <span class="when">{{ e.actor.get_full_name|default:e.actor.username|default:"System" }} · {{ e.created_at|date:"d M Y, H:i" }}</span>
+              </li>
+            {% empty %}
+              <li class="muted">No history yet.</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3>Assign</h3>
+          <form method="post" action="{% url 'hr_feedback_update' sub.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="assign">
+            <input type="hidden" name="next" value="/hr/feedback/{{ sub.pk }}/">
+            <div class="form-row">
+              <label>HR officer</label>
+              <select name="officer_id" required>
+                <option value="">— choose —</option>
+                {% for o in officers %}
+                  <option value="{{ o.pk }}" {% if sub.assigned_to_id == o.pk %}selected{% endif %}>
+                    {{ o.get_full_name|default:o.username }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-row">
+              <label>Reason (required when reassigning)</label>
+              <input type="text" name="reason" placeholder="e.g. Welfare matters are handled by…">
+            </div>
+            <button class="btn-primary" type="submit">{% if sub.assigned_to %}Reassign{% else %}Assign{% endif %}</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Classification</h3>
+          <form method="post" action="{% url 'hr_feedback_update' sub.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="category">
+            <input type="hidden" name="next" value="/hr/feedback/{{ sub.pk }}/">
+            <div class="form-row">
+              <label>Category</label>
+              <input list="fb-cats" name="category" value="{{ sub.category }}">
+              <datalist id="fb-cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
+            </div>
+            <button class="btn-primary btn-sm" type="submit">Save category</button>
+          </form>
+
+          <form method="post" action="{% url 'hr_feedback_update' sub.pk %}" class="action-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="priority">
+            <input type="hidden" name="next" value="/hr/feedback/{{ sub.pk }}/">
+            <div class="form-row">
+              <label>Priority</label>
+              <select name="priority">
+                {% for key,label in priorities %}
+                  <option value="{{ key }}" {% if sub.priority == key %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <button class="btn-primary btn-sm" type="submit">Update priority</button>
+          </form>
+
+          <form method="post" action="{% url 'hr_feedback_update' sub.pk %}" class="action-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="status">
+            <input type="hidden" name="next" value="/hr/feedback/{{ sub.pk }}/">
+            <div class="form-row">
+              <label>Status</label>
+              <select name="status">
+                {% for key,label in statuses %}
+                  <option value="{{ key }}" {% if sub.status == key %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="form-row">
+              <label>Reason / note</label>
+              <input type="text" name="reason">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn-primary btn-sm" type="submit">Change status</button>
+            </div>
+          </form>
+
+          <form method="post" action="{% url 'hr_feedback_update' sub.pk %}" class="action-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="escalate">
+            <input type="hidden" name="next" value="/hr/feedback/{{ sub.pk }}/">
+            <button class="btn-ghost btn-sm" type="submit">⚠️ Escalate</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Request clarification</h3>
+          <form method="post" action="{% url 'hr_feedback_update' sub.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="clarify">
+            <input type="hidden" name="next" value="/hr/feedback/{{ sub.pk }}/">
+            <div class="form-row">
+              <label>What do you need from the submitter?</label>
+              <textarea name="question" required></textarea>
+            </div>
+            <button class="btn-primary btn-sm" type="submit">Send clarification request</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Respond</h3>
+          <form method="post" action="{% url 'hr_feedback_update' sub.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="respond">
+            <input type="hidden" name="next" value="/hr/feedback/{{ sub.pk }}/">
+            <div class="form-row">
+              <label>Response (visible to the submitter)</label>
+              <textarea name="text" required>{{ sub.response }}</textarea>
+            </div>
+            <div class="form-row">
+              <label>Visibility</label>
+              <select name="visibility">
+                {% for key,label in visibilities %}
+                  <option value="{{ key }}" {% if sub.response_visibility == key %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <button class="btn-primary btn-sm" type="submit">Send response</button>
+          </form>
+
+          <form method="post" action="{% url 'hr_feedback_update' sub.pk %}" class="action-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="resolve">
+            <input type="hidden" name="next" value="/hr/feedback/{{ sub.pk }}/">
+            <div class="form-row">
+              <label>Resolution summary</label>
+              <textarea name="summary" required></textarea>
+            </div>
+            <button class="btn-primary btn-sm" type="submit">Mark resolved</button>
+          </form>
+
+          {% if sub.status == 'resolved' or sub.status == 'closed' %}
+          <form method="post" action="{% url 'hr_feedback_update' sub.pk %}" class="action-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="reopen">
+            <input type="hidden" name="next" value="/hr/feedback/{{ sub.pk }}/">
+            <div class="form-row">
+              <label>Reopen reason</label>
+              <input type="text" name="reason" required>
+            </div>
+            <button class="btn-ghost btn-sm" type="submit">Reopen</button>
+          </form>
+          {% endif %}
+        </div>
+
+        {% if can_see_internals %}
+        <div class="card">
+          <h3>Internal note</h3>
+          <form method="post" action="{% url 'hr_feedback_update' sub.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="note">
+            <input type="hidden" name="next" value="/hr/feedback/{{ sub.pk }}/">
+            <div class="form-row">
+              <textarea name="body" placeholder="Confidential handling note…" required></textarea>
+            </div>
+            <button class="btn-primary btn-sm" type="submit">Add internal note</button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

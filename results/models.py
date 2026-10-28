@@ -2966,6 +2966,301 @@ class BiometricScan(models.Model):
 
 
 # ═══════════════════════════════════════════════════════════════
+# MODULE 1c — SUGGESTIONS & FEEDBACK (shared teacher/parent → HR workflow)
+# ═══════════════════════════════════════════════════════════════
+# One authoritative record per submission. The Teacher Portal and the
+# Parent Portal both write to this table (no copies inside HR), and the HR
+# inbox reads the same rows. Internal notes live in a separate table so they
+# can never leak into a portal response.
+
+class FeedbackSettings(models.Model):
+    """Per-school configuration for the Suggestions & Feedback workflow:
+    the categories each portal may offer, deadlines and what a parent is
+    allowed to see back."""
+
+    DEFAULT_TEACHER_CATEGORIES = [
+        "Staff welfare", "Working conditions", "Staff facilities",
+        "Teaching resources", "Workload and scheduling",
+        "Attendance and time management", "HR policies and procedures",
+        "Professional development", "Staff communication",
+        "Workplace concerns", "General suggestions", "Other",
+    ]
+    DEFAULT_PARENT_CATEGORIES = [
+        "School administration", "School–parent communication",
+        "Teaching and learning support", "Timetable and scheduling",
+        "School facilities", "Student welfare", "Transport",
+        "General school improvement", "Staff interaction or service concerns",
+        "Other",
+    ]
+
+    school = models.OneToOneField(
+        "School", on_delete=models.CASCADE, related_name="feedback_settings"
+    )
+    teacher_categories = models.JSONField(default=list, blank=True)
+    parent_categories = models.JSONField(default=list, blank=True)
+    response_days = models.PositiveIntegerField(
+        default=7, help_text="Working target for a first HR response."
+    )
+    escalation_days = models.PositiveIntegerField(
+        default=14, help_text="Days before an open submission is overdue."
+    )
+    parent_see_response = models.BooleanField(
+        default=True,
+        help_text="Off: parents only ever see status, never the reply text.",
+    )
+    parent_see_progress = models.BooleanField(
+        default=True,
+        help_text="Off: parents only see submitted / resolved.",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+    # Configurable routing: {category: officer user id}. Empty = HR triages
+    # manually in the inbox.
+    routing_rules = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return f"Feedback settings ({self.school})"
+
+    @property
+    def teacher_category_list(self):
+        return self.teacher_categories or self.DEFAULT_TEACHER_CATEGORIES
+
+    @property
+    def parent_category_list(self):
+        return self.parent_categories or self.DEFAULT_PARENT_CATEGORIES
+
+    def officer_for(self, category):
+        """Configured routing rule: {category: user_id} → the officer who
+        should pick submissions of that category up automatically."""
+        rules = self.routing_rules or {}
+        pk = rules.get(category or "")
+        return int(pk) if pk else None
+
+
+class SuggestionFeedback(models.Model):
+    """One submission from the Teacher Portal, Parent Portal or Staff Portal.
+
+    Reference numbers are unique per school and are the handle used across
+    every surface (portal list, HR inbox, notifications, audit).
+    """
+
+    SUBMITTER_TYPES = [
+        ("teacher", "Teacher"),
+        ("staff", "Staff"),
+        ("parent", "Parent"),
+        ("student", "Student"),
+        ("admin", "School Admin"),
+    ]
+    SOURCES = [
+        ("teacher_portal", "Teacher Portal"),
+        ("parent_portal", "Parent Portal"),
+        ("staff_portal", "Staff Portal"),
+        ("manual", "Entered by HR"),
+    ]
+    STATUSES = [
+        ("new", "New"),
+        ("in_review", "In Review"),
+        ("awaiting_info", "Awaiting Information"),
+        ("escalated", "Escalated"),
+        ("resolved", "Resolved"),
+        ("closed", "Closed"),
+    ]
+    PRIORITIES = [
+        ("low", "Low"), ("normal", "Normal"),
+        ("high", "High"), ("urgent", "Urgent"),
+    ]
+    SENSITIVITIES = [
+        ("general", "General suggestion"),
+        ("complaint", "Service complaint"),
+        ("confidential", "Confidential workplace concern"),
+        ("sensitive", "Sensitive employee-related concern"),
+    ]
+    VISIBILITIES = [
+        ("full", "Full response"),
+        ("summary_only", "Progress updates only"),
+        ("none", "No response text"),
+    ]
+
+    reference = models.CharField(max_length=24)
+    school = models.ForeignKey(
+        "School", on_delete=models.CASCADE, related_name="suggestions"
+    )
+    submitted_by = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="suggestions_submitted",
+    )
+    submitter_type = models.CharField(max_length=12, choices=SUBMITTER_TYPES)
+    source_portal = models.CharField(max_length=20, choices=SOURCES)
+    kind = models.CharField(
+        max_length=24,
+        choices=[
+            ("suggestion", "Suggestion / Feedback"),
+            ("service_request", "Staff Service Request"),
+            ("attendance_correction", "Attendance Correction"),
+            ("missed_checkin", "Missed Check-in / Check-out"),
+            ("duty_change", "Duty / Shift Change"),
+        ],
+        default="suggestion",
+    )
+    category = models.CharField(max_length=80, blank=True, default="")
+    title = models.CharField(max_length=200)
+    description = models.TextField()
+    attachment = models.FileField(
+        upload_to="hr/feedback/%Y/%m/", blank=True, null=True
+    )
+    # Authorised relationship only — never a copy of the child's profile.
+    related_child = models.ForeignKey(
+        "Student", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="feedback_submissions",
+    )
+    related_class = models.ForeignKey(
+        "SchoolClass", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="feedback_submissions",
+    )
+    related_department = models.ForeignKey(
+        "StaffDepartment", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="feedback_submissions",
+    )
+    wants_confidential = models.BooleanField(default=False)
+    sensitivity = models.CharField(
+        max_length=12, choices=SENSITIVITIES, default="general"
+    )
+    priority = models.CharField(max_length=10, choices=PRIORITIES, default="normal")
+    status = models.CharField(max_length=16, choices=STATUSES, default="new")
+    assigned_to = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="feedback_assigned",
+    )
+    assigned_department = models.ForeignKey(
+        "StaffDepartment", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="feedback_assignments",
+    )
+    response = models.TextField(blank=True, default="")
+    response_visibility = models.CharField(
+        max_length=14, choices=VISIBILITIES, default="full"
+    )
+    responded_by = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="feedback_responses",
+    )
+    responded_at = models.DateTimeField(null=True, blank=True)
+    resolution_summary = models.TextField(blank=True, default="")
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    due_at = models.DateTimeField(null=True, blank=True)
+    # Portal side: when the submitter last opened their own submission —
+    # drives the "unread HR responses" indicator (never written by HR).
+    submitter_seen_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "reference"],
+                name="uniq_feedback_ref_per_school",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["school", "status"], name="fb_school_status_idx"),
+            models.Index(fields=["school", "created_at"], name="fb_school_created_idx"),
+            models.Index(fields=["school", "source_portal"], name="fb_school_source_idx"),
+            models.Index(fields=["assigned_to", "status"], name="fb_assigned_status_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.reference} — {self.title}"
+
+    @property
+    def is_open(self):
+        return self.status not in ("resolved", "closed")
+
+    @property
+    def is_overdue(self):
+        from django.utils import timezone as _tz
+        return bool(self.due_at and self.is_open and self.due_at < _tz.now())
+
+    @property
+    def is_confidential(self):
+        return self.sensitivity in ("confidential", "sensitive")
+
+    @property
+    def source_label(self):
+        return self.get_source_portal_display()
+
+
+class FeedbackNote(models.Model):
+    """INTERNAL HR note. Never serialised to a portal — kept in its own table
+    precisely so a portal template cannot accidentally render it."""
+
+    submission = models.ForeignKey(
+        SuggestionFeedback, on_delete=models.CASCADE, related_name="internal_notes"
+    )
+    author = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="feedback_notes",
+    )
+    body = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"Note on {self.submission.reference}"
+
+
+class FeedbackEvent(models.Model):
+    """Append-only history of every significant action on a submission."""
+
+    submission = models.ForeignKey(
+        SuggestionFeedback, on_delete=models.CASCADE, related_name="events"
+    )
+    actor = models.ForeignKey(
+        "User", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="feedback_events",
+    )
+    action = models.CharField(max_length=40)
+    from_value = models.CharField(max_length=200, blank=True, default="")
+    to_value = models.CharField(max_length=200, blank=True, default="")
+    reason = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"{self.submission.reference}: {self.action}"
+
+
+class LeaveEntitlement(models.Model):
+    """Annual leave entitlement per leave type — the denominator of the
+    balance shown to staff. Approved leave is counted live from
+    LeaveRequest, so there is no second copy of "days taken" to drift."""
+
+    school = models.ForeignKey(
+        "School", on_delete=models.CASCADE, related_name="leave_entitlements"
+    )
+    leave_type = models.CharField(max_length=20)
+    year = models.PositiveIntegerField()
+    days = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-year"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "leave_type", "year"],
+                name="uniq_leave_entitlement_per_school_year",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.school} {self.leave_type} {self.year}: {self.days}d"
+
+
+# ═══════════════════════════════════════════════════════════════
 # MODULE 2 — ACCOUNTING & CASHBOOK
 # ═══════════════════════════════════════════════════════════════
 
@@ -3168,6 +3463,12 @@ class TuitionRoomTeacher(models.Model):
     name           = models.CharField(max_length=150)
     phone          = models.CharField(max_length=20, blank=True)
     email          = models.EmailField(blank=True)
+    # Stable identity link to a login account. Optional (legacy rows have no
+    # link); when present it drives the TuitionTeacherAccess section flags and
+    # the La Suite Meet moderator match instead of comparing display names.
+    user           = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='tuition_room_teacher')
     subjects       = models.ManyToManyField('TuitionRoomSubject', blank=True, related_name='tuition_teachers')
     days_available = models.PositiveIntegerField(default=0, help_text='Days / months available for sessions')
     created_at     = models.DateTimeField(auto_now_add=True)
@@ -3548,6 +3849,68 @@ class TuitionReminderOptOut(models.Model):
 
     def __str__(self):
         return f"opt-out: {self.user}"
+
+
+class TuitionEntitlement(models.Model):
+    """Product-level entitlement for Tuition Management (one row per school).
+
+    This is deliberately SEPARATE from ``SchoolSubscription`` (the platform
+    subscription): a school does not get Tuition Management merely because it
+    has a general EduData Hub subscription, and a tuition-only customer does
+    not need one. Only the Control Tower creates or changes these rows, every
+    change is written to the audit log, and no migration backfills them.
+
+    Legacy rule when NO row exists (grandfathering — see tuition_auth):
+    full-school tenants keep access while the ``SchoolFeatureAccess.tuition``
+    module flag is on and their platform subscription is not explicitly
+    expired; tuition-only tenants keep access (they bought only this product).
+    """
+    STATUS_CHOICES = [
+        ("active", "Active"),
+        ("trial", "Trial"),
+        ("suspended", "Suspended"),
+        ("expired", "Expired"),
+        ("disabled", "Not enabled"),
+    ]
+    PLAN_CHOICES = [
+        ("basic", "Basic"),
+        ("standard", "Standard"),
+        ("premium", "Premium"),
+    ]
+
+    school = models.OneToOneField(
+        School, on_delete=models.CASCADE, related_name="tuition_entitlement")
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="disabled")
+    plan = models.CharField(max_length=12, choices=PLAN_CHOICES, default="standard")
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    notes = models.CharField(max_length=255, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="tuition_entitlements_updated")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Tuition entitlement"
+        verbose_name_plural = "Tuition entitlements"
+
+    def is_unexpired(self):
+        if not self.end_date:
+            return True
+        return self.end_date >= timezone.localdate()
+
+    def effective_status(self):
+        """Status after applying the end date (no grace period policy)."""
+        if self.status in ("active", "trial") and not self.is_unexpired():
+            return "expired"
+        return self.status
+
+    def allows_access(self):
+        return self.effective_status() in ("active", "trial")
+
+    def __str__(self):
+        return f"{self.school}: {self.effective_status()} ({self.plan})"
 
 
 # =========================================================

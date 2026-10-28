@@ -68,6 +68,7 @@ The Control Tower is the Super Admin's command centre. It governs every school o
 ## Key Features
 - **CEO Dashboard**: platform-wide KPIs and quick links to every module.
 - **School Governance** (`/ceo/schools/`): per-school module matrix, suspension, forced logout.
+- **Tuition Management** (`/ceo/tuition/`): the tuition product console — live customer metrics (customers, active/trial/expired/suspended entitlements, renewals ≤ 30 days, students/tutors), a searchable customer table (type, status, plan, renewal window), and per-customer pages where the platform owner activates, suspends, trials or expires the Tuition Management entitlement, edits plan/dates, toggles the module flag and reviews the audited history. Suspend/disable require a reason; every change is written to the audit log with before/after state.
 - **System Settings** (`/settings/`): subscription plans catalog, plan assignment, global rules (currency, academic year, access control).
 - **Curriculum Centre** (`/modules/curriculum/control-centre/`): curriculum library, versions, documents, textbooks, calendars, AI review queue, adoption analytics.
 - **Communication Report** (`/modules/communication/report/`): per-school SMS/email/in-app breakdown with filters, pagination, CSV/PDF export.
@@ -77,10 +78,11 @@ The Control Tower is the Super Admin's command centre. It governs every school o
 ## Step-by-Step Guide
 1. Log in as the CEO account — you land on the Control Tower dashboard.
 2. **Enable modules for a school**: School Governance → pick the school → tick modules → save.
-3. **Assign a plan**: System Settings → School Plan Assignments → choose plan → Apply. This updates subscription dates and module visibility everywhere.
-4. **Publish a curriculum version**: Curriculum Centre → Curriculum Library → Publish.
-5. **Review AI-extracted curriculum**: Curriculum Centre → AI Review Queue → open a document → approve/reject sections.
-6. **Publish documentation**: Documentation Manager → open a draft → Publish (+ Visible to Schools).
+3. **Manage a tuition customer**: Control Tower → Tuition Management → open the customer → set status (Active/Trial/Suspended/Disabled), plan and end date → Save (a reason is required to suspend or disable).
+4. **Assign a plan**: System Settings → School Plan Assignments → choose plan → Apply. This updates subscription dates and module visibility everywhere.
+5. **Publish a curriculum version**: Curriculum Centre → Curriculum Library → Publish.
+6. **Review AI-extracted curriculum**: Curriculum Centre → AI Review Queue → open a document → approve/reject sections.
+7. **Publish documentation**: Documentation Manager → open a draft → Publish (+ Visible to Schools).
 
 ## Common Tasks
 - Suspend/restore a school (School Governance → suspension toggle).
@@ -96,7 +98,70 @@ The Control Tower is the Super Admin's command centre. It governs every school o
 - **Document processing failed**: re-upload a text-based PDF (scanned images need OCR, not yet enabled).
 
 ## Related Modules
-[Settings](/documentation/module/settings/) · [Grading](/documentation/module/grading/) · [Curriculum](/documentation/module/curriculum/) · [Communication](/documentation/module/communication/)
+[Tuition Management](/documentation/module/tuition/) · [Settings](/documentation/module/settings/) · [Grading](/documentation/module/grading/) · [Curriculum](/documentation/module/curriculum/) · [Communication](/documentation/module/communication/)
+""",
+},
+{
+"module": "tuition", "order": 1, "title": "Tuition Management",
+"content": """# Tuition Management
+
+## Overview
+Tuition Management (the **Tuition Room**) is EduData Hub's standalone product for after-school tuition centres — and an optional add-on for full-school customers. It runs its own subjects, tutors, sessions, students, attendance, assessments, live classes and a manual tuition ledger, fully isolated per tenant.
+
+Two customer types share the same code:
+- **Full-school add-on** (`tenant_mode = full_school`): the School Admin Dashboard sidebar shows **Tuition Management** when the school holds an active entitlement.
+- **Tuition-only centre** (`tenant_mode = tuition_only`): customers who bought only this product — they land directly in the Tuition Room and never see the School Admin Dashboard.
+
+## Who Can Use It
+- **School/centre admins**: everything (school-level `can_manage_tuition` permission required).
+- **Tutors**: only the sections their Admin Room flags allow (Subjects, Teachers, Sessions, Students, Assessment, Timetable, Attendance, Finance, Admin, Analytics).
+- **Parents / students**: read-only portals (own linked children / own records only).
+- **Control Tower**: entitlements, customer table and platform health at `/ceo/tuition/`.
+
+## Access & Entitlements
+- Entitlement is **product-level** (`TuitionEntitlement`): a school does NOT get tuition from its general EduData Hub subscription, and a tuition-only customer does NOT need one.
+- No entitlement row = legacy rule (module flag + valid platform subscription for full-school; always on for tuition-only).
+- **No grace period**: suspended/expired entitlements block every tuition page, POST, export, portal and background reminder immediately. Unavailable tenants see a 🔒 locked sidebar entry explaining why.
+- Every route is guarded server-side (auth → role → tenant → entitlement → permission → section flag → record ownership); the sidebar never decides access.
+
+## Key Features
+- **Dashboard**: today's/upcoming sessions, 30-day attendance rate, money collected this month, outstanding balances (Decimal-accurate, tuition ledger only) and permission-gated quick actions.
+- **Students**: search + balance-due / low-attendance filters, guardian & portal links, attendance and balance columns, pagination, duplicate-name guard.
+- **Sessions**: fixed daily time windows (early morning 05–09 … night 19–21) with teacher conflict detection on booking.
+- **Attendance**: per session/date register with `update_or_create` idempotency and cross-tenant id skipping.
+- **Assessments**: questions, score entry validated against the total marks, upsert per (assessment, student).
+- **Finance Room**: fee structures per session, manual payments with server-side positive-Decimal validation, confirmation dialog, paginated ledger. Deliberately separate from the school Fees/Invoice ledger — no double counting, no M-Pesa here (future work).
+- **Live classes**: one La Suite Meet room per class; the linked tutor login is the moderator.
+- **Portals**: parents see only linked children (sessions, attendance, charges, payments, balance); students see only their own sessions/results.
+- **Reminders**: idempotent 24h/1h in-app reminders to the student and linked parents (dedup key per recipient), skipped when entitlement lapses.
+- **Import** (full-school only): one-way copy of the school's teachers/students into the tuition room, school-code verified, transactional.
+
+## Step-by-Step Guide (School / Centre Admin)
+1. **School Admin Dashboard → Tuition Management** (or `/tuition/`).
+2. Subjects → Tutors → Sessions → register Students and enrol them into sessions.
+3. Record **Attendance** per session; create **Assessments** and record scores.
+4. Add **Fee items** per session and record **Payments** in the Finance Room.
+5. Grant tutor section access in the **Admin Room**.
+
+## Step-by-Step Guide (Control Tower)
+1. Control Tower → **Tuition Management**.
+2. Review live metrics: customers, active/trial/expired/suspended, renewals ≤ 30 days, students/tutors.
+3. Filter the customer table (type, status, plan, renewal window, search) and open a customer.
+4. Set the entitlement (status, plan, start/end date) — a reason is required to suspend/disable; changes are audited with before/after state.
+
+## FAQ
+**Q: Why is the tuition sidebar entry locked?** A: The school's entitlement is suspended/expired/not enabled — activate it from Control Tower → Tuition Management.
+**Q: Does a tuition-only customer need a school subscription?** A: No — the tuition entitlement is independent of the platform subscription.
+**Q: Can a tutor open the Finance Room by typing the URL?** A: No — section flags are enforced server-side; deny the `Finance` flag in the Admin Room.
+**Q: Are tuition payments part of school fees?** A: No — the Tuition Room ledger is separate by design; keep reconciliation between the two manual.
+
+## Troubleshooting
+- **Redirected to "Tuition Management is not available"**: entitlement inactive — see the status shown on that page.
+- **Two tutors clash on one slot**: booking is refused; pick another tutor/day/slot.
+- **Reminders stopped**: entitlement lapsed or no portal link exists for the student.
+
+## Related Modules
+[Control Tower](/documentation/module/control_tower/) · [Finance](/documentation/module/finance/) · [Teacher Portal](/documentation/module/teachers/) · [Parent Portal](/documentation/module/parents/)
 """,
 },
 {

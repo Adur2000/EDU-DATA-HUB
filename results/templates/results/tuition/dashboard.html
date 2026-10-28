@@ -37,56 +37,182 @@
     </div>
   </div>
   <div class="col-6 col-lg">
-    <div class="tr-kpi" style="background:linear-gradient(135deg,#9a3412,#f97316);">
-      <div class="kpi-icon"><i class="bi bi-calendar-x"></i></div>
-      <div class="kpi-label">Non-Active Sessions</div>
-      <div class="kpi-value">{{ nonactive_sessions }}</div>
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#7c3aed,#a855f7);">
+      <div class="kpi-icon"><i class="bi bi-clipboard2-check"></i></div>
+      <div class="kpi-label">Attendance (30d)</div>
+      <div class="kpi-value">{% if att_total %}{{ att_rate }}%{% else %}—{% endif %}</div>
+      <div class="kpi-label" style="text-transform:none;letter-spacing:0;">{{ att_total }} mark{{ att_total|pluralize:"s" }} recorded</div>
     </div>
   </div>
   <div class="col-6 col-lg">
-    <div class="tr-kpi" style="background:linear-gradient(135deg,#6b21a8,#a855f7);">
-      <div class="kpi-icon"><i class="bi bi-clock-history"></i></div>
-      <div class="kpi-label">Total Hours Taught</div>
-      <div class="kpi-value">{{ total_hours }}</div>
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#b45309,#f59e0b);">
+      <div class="kpi-icon"><i class="bi bi-cash-coin"></i></div>
+      <div class="kpi-label">Collected (this month)</div>
+      <div class="kpi-value" style="font-size:1.25rem;">{{ collected_month|floatformat:2 }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#9a3412,#ef4444);">
+      <div class="kpi-icon"><i class="bi bi-exclamation-triangle"></i></div>
+      <div class="kpi-label">Outstanding</div>
+      <div class="kpi-value" style="font-size:1.25rem;">{{ outstanding|floatformat:2 }}</div>
+      <div class="kpi-label" style="text-transform:none;letter-spacing:0;">charges minus payments, all time</div>
     </div>
   </div>
 </div>
 
-<!-- Quick links -->
+<!-- Today / Upcoming / Finance -->
 <div class="row g-3 mb-4">
-  {% with links="subjects,teachers,sessions,students,assessment,attendance,finance,analytics" %}
-  <div class="col-12"><h6 class="fw-bold text-secondary" style="font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;">Quick Access</h6></div>
+  <div class="col-12 col-lg-6">
+    <div class="tr-card h-100">
+      <div class="tr-card-header"><i class="bi bi-calendar-day"></i> Today's sessions</div>
+      <div class="table-responsive">
+        <table class="table tr-table mb-0">
+          <thead><tr><th>Session</th><th>Time</th><th>Subject</th><th>Tutor</th></tr></thead>
+          <tbody>
+            {% for s in today_sessions %}
+            <tr>
+              <td>{{ s.get_session_type_display }}</td>
+              <td><span class="text-muted" style="font-size:.8rem;">{{ s.time_range }}</span></td>
+              <td>{{ s.subject|default:"—" }}</td>
+              <td>{{ s.teacher|default:"—" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-4">No sessions scheduled for today. {% if sections.sessions %}<a href="{% url 'tuition_sessions' %}">Book one →</a>{% endif %}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="tr-card h-100">
+      <div class="tr-card-header"><i class="bi bi-calendar3"></i> Upcoming sessions</div>
+      <div class="table-responsive">
+        <table class="table tr-table mb-0">
+          <thead><tr><th>Date</th><th>Session</th><th>Subject</th><th>Tutor</th></tr></thead>
+          <tbody>
+            {% for s in upcoming_sessions %}
+            <tr>
+              <td>{{ s.date }}</td>
+              <td>{{ s.get_session_type_display }}</td>
+              <td>{{ s.subject|default:"—" }}</td>
+              <td>{{ s.teacher|default:"—" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-4">Nothing scheduled ahead yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-6">
+    <div class="tr-card">
+      <div class="tr-card-header"><i class="bi bi-wallet2"></i> Finance summary <small class="text-muted">(Tuition Room ledger only)</small></div>
+      <div class="d-flex flex-wrap gap-3">
+        <div class="flex-grow-1" style="min-width:150px;">
+          <div class="text-muted" style="font-size:.75rem;text-transform:uppercase;">Total charges</div>
+          <div style="font-weight:800;">{{ billed|floatformat:2 }}</div>
+        </div>
+        <div class="flex-grow-1" style="min-width:150px;">
+          <div class="text-muted" style="font-size:.75rem;text-transform:uppercase;">Payments received</div>
+          <div style="font-weight:800;">{{ paid_total|floatformat:2 }}</div>
+        </div>
+        <div class="flex-grow-1" style="min-width:150px;">
+          <div class="text-muted" style="font-size:.75rem;text-transform:uppercase;">Assessments due</div>
+          <div style="font-weight:800;">{{ due_assessments }}</div>
+        </div>
+      </div>
+      {% if sections.finance %}
+      <a href="{% url 'tuition_finance' %}" class="d-inline-block mt-3 text-decoration-none" style="font-weight:600;color:#2563eb;">Open Finance Room →</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-12 col-md-6">
+    <div class="tr-card">
+      <div class="tr-card-header"><i class="bi bi-receipt"></i> Recent payments</div>
+      {% if recent_payments %}
+      <ul class="list-unstyled mb-0">
+        {% for p in recent_payments %}
+        <li class="d-flex justify-content-between py-2" style="border-bottom:1px solid #f1f5f9;">
+          <span>{{ p.student.name }} <small class="text-muted">— {{ p.item|default:"tuition" }}</small></span>
+          <span style="font-weight:700;">{{ p.amount|floatformat:2 }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="text-muted mb-0 py-3">No payments recorded yet. {% if sections.finance %}<a href="{% url 'tuition_finance' %}">Record the first one →</a>{% endif %}</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Quick actions — only what this user is allowed to use -->
+<div class="row g-3 mb-4">
+  <div class="col-12"><h6 class="fw-bold text-secondary" style="font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;">Quick Actions</h6></div>
+  {% if sections.students %}
+  <div class="col-6 col-md-3 col-lg-2">
+    <a href="{% url 'tuition_students' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
+      <i class="bi bi-person-plus" style="color:#14b8a6;font-size:1.2rem;"></i> Register student
+    </a>
+  </div>
+  {% endif %}
+  {% if sections.subjects %}
   <div class="col-6 col-md-3 col-lg-2">
     <a href="{% url 'tuition_subjects' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
       <i class="bi bi-book" style="color:#3b82f6;font-size:1.2rem;"></i> Subjects
     </a>
   </div>
+  {% endif %}
+  {% if sections.teachers %}
   <div class="col-6 col-md-3 col-lg-2">
     <a href="{% url 'tuition_teachers' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
-      <i class="bi bi-person-video3" style="color:#0ea5e9;font-size:1.2rem;"></i> Teachers
+      <i class="bi bi-person-video3" style="color:#0ea5e9;font-size:1.2rem;"></i> Manage tutors
     </a>
   </div>
+  {% endif %}
+  {% if sections.sessions %}
   <div class="col-6 col-md-3 col-lg-2">
     <a href="{% url 'tuition_sessions' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
-      <i class="bi bi-calendar-event" style="color:#8b5cf6;font-size:1.2rem;"></i> Sessions
+      <i class="bi bi-calendar-event" style="color:#8b5cf6;font-size:1.2rem;"></i> New session
     </a>
   </div>
+  {% endif %}
+  {% if sections.attendance %}
   <div class="col-6 col-md-3 col-lg-2">
-    <a href="{% url 'tuition_students' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
-      <i class="bi bi-people" style="color:#14b8a6;font-size:1.2rem;"></i> Students
+    <a href="{% url 'tuition_attendance' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
+      <i class="bi bi-check2-square" style="color:#22c55e;font-size:1.2rem;"></i> Record attendance
     </a>
   </div>
-  <div class="col-6 col-md-3 col-lg-2">
-    <a href="{% url 'tuition_assessment' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
-      <i class="bi bi-clipboard2-check" style="color:#f59e0b;font-size:1.2rem;"></i> Assessment
-    </a>
-  </div>
+  {% endif %}
+  {% if sections.finance %}
   <div class="col-6 col-md-3 col-lg-2">
     <a href="{% url 'tuition_finance' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
-      <i class="bi bi-cash-coin" style="color:#22c55e;font-size:1.2rem;"></i> Finance
+      <i class="bi bi-cash-coin" style="color:#22c55e;font-size:1.2rem;"></i> Record payment
     </a>
   </div>
-  {% endwith %}
+  {% endif %}
+  {% if sections.assessment %}
+  <div class="col-6 col-md-3 col-lg-2">
+    <a href="{% url 'tuition_assessment' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
+      <i class="bi bi-clipboard2-check" style="color:#f59e0b;font-size:1.2rem;"></i> Create assessment
+    </a>
+  </div>
+  {% endif %}
+  {% if sections.analytics %}
+  <div class="col-6 col-md-3 col-lg-2">
+    <a href="{% url 'tuition_analytics' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
+      <i class="bi bi-bar-chart-line" style="color:#6366f1;font-size:1.2rem;"></i> Reports
+    </a>
+  </div>
+  {% endif %}
+  {% if not sections %}
+  <div class="col-12"><p class="text-muted mb-0">Your account has no Tuition Room sections granted yet — ask the administrator to enable them in the Admin Room.</p></div>
+  {% endif %}
 </div>
 
 <!-- Recent sessions -->
@@ -109,7 +235,7 @@
           </td>
         </tr>
         {% empty %}
-        <tr><td colspan="6" class="text-center text-muted py-4">No sessions yet. <a href="{% url 'tuition_sessions' %}">Add one →</a></td></tr>
+        <tr><td colspan="6" class="text-center text-muted py-4">No sessions yet. {% if sections.sessions %}<a href="{% url 'tuition_sessions' %}">Add one →</a>{% endif %}</td></tr>
         {% endfor %}
       </tbody>
     </table>

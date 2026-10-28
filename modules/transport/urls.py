@@ -7,6 +7,9 @@ urlpatterns = [
     # Main dashboard (tabbed)
     path("", views.dashboard, name="dashboard"),
 
+    # Full-screen live tracking operations view (Driver Tracking Mode feed)
+    path("tracking/", views.tracking_dashboard, name="tracking_dashboard"),
+
     # Vehicle CRUD
     path("vehicles/add/", views.vehicle_add, name="vehicle_add"),
     path("vehicles/<int:pk>/edit/", views.vehicle_edit, name="vehicle_edit"),

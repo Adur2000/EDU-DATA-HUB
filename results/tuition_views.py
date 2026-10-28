@@ -4,12 +4,12 @@ All views scoped to request.user.school.
 """
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
-from .views import require_perm
 from django.http import HttpResponse, JsonResponse
 from django.contrib import messages
 from django.db.models import Sum, Count, Q, Avg, Max
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
+from decimal import Decimal, InvalidOperation
 import io, json
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment
@@ -62,25 +62,75 @@ def _wb_header(ws, headers, widths=None):
 # ─── dashboard ──────────────────────────────────────────────────────────────
 
 @login_required
-@require_perm("can_manage_tuition")
 def tuition_dashboard(request):
+    # Authorization (entitlement + can_manage_tuition + role) is enforced by
+    # tuition_guard at the URL layer — see results/tuition_urls.py.
+    from datetime import timedelta
+
+    from .tuition_auth import allowed_sections
+
     school = _school(request.user)
     today  = timezone.now().date()
+    sections = allowed_sections(request.user, school)
 
     sessions    = TuitionRoomSession.objects.filter(school=school)
     active      = sessions.filter(date__gte=today)
     nonactive   = sessions.filter(date__lt=today)
     total_hours = sum(s.hours for s in sessions)
 
+    # ── Operational sections (all DB aggregates — no per-row loading) ────
+    today_sessions = sessions.filter(date=today).select_related(
+        "subject", "teacher").order_by("session_type")
+    upcoming_sessions = sessions.filter(date__gt=today).select_related(
+        "subject", "teacher").order_by("date")[:8]
+
+    since = today - timedelta(days=30)
+    att = TuitionAttendanceRecord.objects.filter(
+        student__school=school, date__gte=since).aggregate(
+        total=Count("pk"),
+        present=Count("pk", filter=Q(status="Present")))
+    att_rate = (round(att["present"] / att["total"] * 100, 1)
+                if att["total"] else None)
+
+    # Money stays Decimal end-to-end; balances are the school-wide tuition
+    # charges minus posted tuition payments (Tuition Room ledger only — the
+    # school Fees/Invoice ledger is deliberately not mixed in).
+    billed = (TuitionRoomFeeStructure.objects.filter(session__school=school)
+              .aggregate(t=Sum("amount"))["t"] or Decimal("0"))
+    paid_total = (TuitionRoomPayment.objects.filter(school=school)
+                  .aggregate(t=Sum("amount"))["t"] or Decimal("0"))
+    collected_month = (TuitionRoomPayment.objects.filter(
+        school=school, date_paid__month=today.month,
+        date_paid__year=today.year).aggregate(t=Sum("amount"))["t"]
+        or Decimal("0"))
+    outstanding = max(billed - paid_total, Decimal("0"))
+
+    due_assessments = TuitionRoomAssessment.objects.filter(
+        school=school, date__gte=today).count()
+    recent_payments = (TuitionRoomPayment.objects.filter(school=school)
+                       .select_related("student").order_by("-date_paid")[:5])
+
     context = {
-        'section':          'dashboard',
-        'school':           school,
-        'total_teachers':   TuitionRoomTeacher.objects.filter(school=school).count(),
-        'total_students':   TuitionRoomStudent.objects.filter(school=school).count(),
-        'active_sessions':  active.count(),
-        'nonactive_sessions': nonactive.count(),
-        'total_hours':      total_hours,
-        'recent_sessions':  sessions.select_related('subject', 'teacher').order_by('-date')[:6],
+        "section":          "dashboard",
+        "school":           school,
+        "total_teachers":   TuitionRoomTeacher.objects.filter(school=school).count(),
+        "total_students":   TuitionRoomStudent.objects.filter(school=school).count(),
+        "active_sessions":  active.count(),
+        "nonactive_sessions": nonactive.count(),
+        "total_hours":      total_hours,
+        "recent_sessions":  sessions.select_related('subject', 'teacher').order_by('-date')[:6],
+        # new operational sections
+        "today_sessions":   today_sessions,
+        "upcoming_sessions": upcoming_sessions,
+        "att_rate":         att_rate,
+        "att_total":        att["total"],
+        "billed":           billed,
+        "paid_total":       paid_total,
+        "collected_month":  collected_month,
+        "outstanding":      outstanding,
+        "due_assessments":  due_assessments,
+        "recent_payments":  recent_payments,
+        "sections":         sections,
     }
     return render(request, 'results/tuition/dashboard.html', context)
 
@@ -102,7 +152,9 @@ def tuition_subjects(request):
             messages.success(request, f'Subject "{name}" {"added" if created else "updated"}.')
         return redirect('tuition_subjects')
 
-    subjects = TuitionRoomSubject.objects.filter(school=school).prefetch_related('tuition_teachers')
+    subjects = TuitionRoomSubject.objects.filter(school=school)\
+        .prefetch_related('tuition_teachers')\
+        .annotate(n_sessions=Count('sessions'))
     return render(request, 'results/tuition/subjects.html', {
         'section':  'subjects',
         'subjects': subjects,
@@ -183,12 +235,25 @@ def tuition_sessions(request):
     if request.method == 'POST':
         subject = _get_school_obj(TuitionRoomSubject, request.POST.get('subject'), school)
         teacher = _get_school_obj(TuitionRoomTeacher, request.POST.get('teacher'), school)
+        date = request.POST.get('date')
+        stype = request.POST.get('session_type')
+        # Conflict detection: one tutor cannot run two sessions in the same
+        # fixed window on the same day (TR_SESSION_TIME_DATA slots).
+        if teacher and date and stype and TuitionRoomSession.objects.filter(
+                school=school, teacher=teacher, date=date,
+                session_type=stype).exists():
+            messages.error(
+                request,
+                f'{teacher.name} is already booked for a {stype.replace("_", " ")} '
+                f'session on {date}. Choose another tutor, day or time slot.',
+            )
+            return redirect('tuition_sessions')
         TuitionRoomSession.objects.create(
             school       = school,
-            session_type = request.POST.get('session_type'),
+            session_type = stype,
             subject      = subject,
             teacher      = teacher,
-            date         = request.POST.get('date'),
+            date         = date,
             is_recurring = request.POST.get('is_recurring') == 'on',
         )
         messages.success(request, 'Session booked successfully.')
@@ -241,10 +306,10 @@ def tuition_sessions_excel(request):
     return r
 
 
-# ─── students ───────────────────────────────────────────────────────────────
-
-@login_required
+# ─── students ───────────────────────────────────────────────────────────────@login_required
 def tuition_students(request):
+    from django.core.paginator import Paginator
+
     school = _school(request.user)
 
     if request.method == 'POST':
@@ -253,6 +318,32 @@ def tuition_students(request):
         s_ids = request.POST.getlist('sessions')
         if name and date:
             teacher = _get_school_obj(TuitionRoomTeacher, request.POST.get('teacher'), school)
+            # Duplicate guard: a student with the same name already enrolled
+            # in the same sessions is refused rather than silently duplicated.
+            dup = TuitionRoomStudent.objects.filter(
+                school=school, name__iexact=name).first()
+            if dup is not None and not request.POST.get('allow_duplicate'):
+                messages.error(
+                    request,
+                    f'A tuition student named "{name}" already exists. '
+                    'Open the existing record instead, or tick "Create anyway" '
+                    'if this is a different person.',
+                )
+                return redirect('tuition_students')
+            # Conflict detection: two chosen sessions in the same fixed slot
+            # would double-book the student (same date + session window).
+            clash = {}
+            for sess in TuitionRoomSession.objects.filter(
+                    pk__in=s_ids, school=school):
+                key = (sess.date, sess.session_type)
+                clash.setdefault(key, []).append(sess)
+            if any(len(v) > 1 for v in clash.values()):
+                messages.error(
+                    request,
+                    'Two of the selected sessions fall in the same time slot — '
+                    'the student cannot attend both. Pick one per slot.',
+                )
+                return redirect('tuition_students')
             st = TuitionRoomStudent.objects.create(
                 school=school, name=name,
                 gender      = request.POST.get('gender', ''),
@@ -267,17 +358,62 @@ def tuition_students(request):
 
     fn  = request.GET.get('name', '').strip()
     fse = request.GET.get('session', '').strip()
-    qs  = TuitionRoomStudent.objects.filter(school=school).select_related('teacher').prefetch_related('sessions')
+    flag = request.GET.get('flag', '').strip()
+    qs = TuitionRoomStudent.objects.filter(school=school).select_related('teacher').prefetch_related(
+        'sessions', 'user_links__parent', 'user_links__student_user')
     if fn:  qs = qs.filter(name__icontains=fn)
     if fse: qs = qs.filter(sessions__pk=fse)
 
+    page = Paginator(qs.order_by('name'), 25).get_page(request.GET.get('page'))
+    ids = [st.pk for st in page.object_list]
+
+    # Three grouped SQL aggregates for the visible page only — never one
+    # query per row, never the whole table loaded into Python.
+    paid_map = dict(
+        TuitionRoomPayment.objects.filter(school=school, student_id__in=ids)
+        .values('student_id').annotate(t=Sum('amount')).values_list('student_id', 't'))
+    billed_map = dict(
+        TuitionRoomFeeStructure.objects.filter(
+            session__school=school, session__enrolled_students__in=ids)
+        .values('session__enrolled_students')
+        .annotate(t=Sum('amount')).values_list('session__enrolled_students', 't'))
+    att_map = {r['student_id']: r for r in
+               TuitionAttendanceRecord.objects.filter(student_id__in=ids)
+               .values('student_id').annotate(
+                   total=Count('pk'),
+                   present=Count('pk', filter=Q(status='Present')))}
+
+    rows = []
+    for st in page.object_list:
+        billed = billed_map.get(st.pk) or Decimal('0')
+        paid = paid_map.get(st.pk) or Decimal('0')
+        att = att_map.get(st.pk) or {'total': 0, 'present': 0}
+        rate = round(att['present'] / att['total'] * 100, 1) if att['total'] else None
+        rows.append({
+            'student': st,
+            'guardians': [l.parent for l in st.user_links.all() if l.parent_id],
+            'portal_user': next((l.student_user for l in st.user_links.all()
+                                 if l.student_user_id), None),
+            'billed': billed, 'paid': paid,
+            'balance': max(billed - paid, Decimal('0')),
+            'att_rate': rate, 'att_total': att['total'],
+        })
+
+    if flag == 'balance':
+        rows = [r for r in rows if r['balance'] > 0]
+    elif flag == 'low_att':
+        rows = [r for r in rows if r['att_rate'] is not None and r['att_rate'] < 80]
+
     return render(request, 'results/tuition/students.html', {
         'section':         'students',
-        'students':        qs,
+        'page':            page,
+        'rows':            rows,
+        'students':        page.object_list,  # template compat
         'sessions':        TuitionRoomSession.objects.filter(school=school).select_related('subject'),
         'teachers':        TuitionRoomTeacher.objects.filter(school=school),
         'filter_name':     fn,
         'filter_session':  fse,
+        'filter_flag':     flag,
         'school':          school,
     })
 
@@ -333,7 +469,9 @@ def tuition_assessment(request):
 
     fn  = request.GET.get('name', '').strip()
     fd  = request.GET.get('date', '').strip()
-    qs  = TuitionRoomAssessment.objects.filter(school=school).select_related('subject', 'invigilator').order_by('-date')
+    qs  = TuitionRoomAssessment.objects.filter(school=school)\
+        .select_related('subject', 'invigilator')\
+        .annotate(n_assigned=Count('assigned_students')).order_by('-date')
     if fn: qs = qs.filter(name__icontains=fn)
     if fd: qs = qs.filter(date=fd)
 
@@ -356,9 +494,50 @@ def tuition_assessment(request):
 @login_required
 def tuition_assessment_detail(request, pk):
     school = _school(request.user)
-    a = get_object_or_404(TuitionRoomAssessment, pk=pk, school=school)
+    a = get_object_or_404(
+        TuitionRoomAssessment.objects.select_related('subject', 'invigilator')
+        .prefetch_related('assigned_students', 'questions'),
+        pk=pk, school=school)
 
     if request.method == 'POST':
+        action = request.POST.get('action', 'add_question')
+
+        if action == 'record_result':
+            # Score entry: only students assigned to THIS assessment, only
+            # within the assessment's own marks total, update-or-create on
+            # the (assessment, student) unique constraint — never a new row
+            # per submission.
+            student = _get_school_obj(
+                TuitionRoomStudent, request.POST.get('student_id'), school)
+            if student is None or not a.assigned_students.filter(
+                    pk=student.pk).exists():
+                messages.error(
+                    request,
+                    'Choose a student assigned to this assessment.',
+                )
+                return redirect('tuition_assessment_detail', pk=pk)
+            total_marks = a.questions.aggregate(t=Sum('marks'))['t'] or 0
+            absent = request.POST.get('is_absent') == 'on'
+            try:
+                score = Decimal(str(request.POST.get('score') or '0').strip() or '0')
+            except (InvalidOperation, ValueError, TypeError):
+                score = None
+            if not absent and (score is None or score < 0
+                                or (total_marks and score > total_marks)):
+                messages.error(
+                    request,
+                    f'Enter a score between 0 and {total_marks or "—"} marks, '
+                    'or tick Absent.',
+                )
+                return redirect('tuition_assessment_detail', pk=pk)
+            TuitionStudentResult.objects.update_or_create(
+                assessment=a, student=student,
+                defaults={'score': score or 0, 'is_absent': absent},
+            )
+            messages.success(
+                request, f'Result recorded for {student.name}.')
+            return redirect('tuition_assessment_detail', pk=pk)
+
         qt = request.POST.get('question_text', '').strip()
         if qt:
             TuitionRoomQuestion.objects.create(
@@ -438,7 +617,9 @@ def tuition_timetable(request):
     if fst:
         try:
             selected_student = TuitionRoomStudent.objects.get(pk=fst, school=school)
-            student_sessions = selected_student.sessions.select_related('subject', 'teacher').order_by('date')
+            student_sessions = selected_student.sessions.select_related(
+                'subject', 'teacher').annotate(
+                n_students=Count('enrolled_students')).order_by('date')
         except TuitionRoomStudent.DoesNotExist:
             pass
 
@@ -448,7 +629,8 @@ def tuition_timetable(request):
         try:
             selected_teacher = TuitionRoomTeacher.objects.get(pk=ft, school=school)
             teacher_sessions = TuitionRoomSession.objects.filter(
-                teacher=selected_teacher).select_related('subject').order_by('date')
+                teacher=selected_teacher).select_related('subject').annotate(
+                n_students=Count('enrolled_students')).order_by('date')
         except TuitionRoomTeacher.DoesNotExist:
             pass
 
@@ -458,7 +640,10 @@ def tuition_timetable(request):
         'teachers':         TuitionRoomTeacher.objects.filter(school=school),
         'student_sessions': student_sessions,
         'teacher_sessions': teacher_sessions,
-        'all_sessions':     TuitionRoomSession.objects.filter(school=school).select_related('subject', 'teacher').order_by('date'),
+        'all_sessions':     TuitionRoomSession.objects.filter(school=school)
+                                .select_related('subject', 'teacher')
+                                .annotate(n_students=Count('enrolled_students'))
+                                .order_by('date'),
         'selected_student': selected_student,
         'selected_teacher': selected_teacher,
         'filter_student':   fst,
@@ -567,14 +752,27 @@ def tuition_finance(request):
     if request.method == 'POST':
         action = request.POST.get('action')
 
+        def _positive_amount(raw):
+            """Server-side money validation: Decimal only, strictly positive.
+            Returns None when invalid so nothing is written."""
+            try:
+                value = Decimal(str(raw or '').strip())
+            except (InvalidOperation, ValueError, TypeError):
+                return None
+            if value <= 0 or value.as_tuple().exponent < -2:
+                return None
+            return value
+
         if action == 'add_fee':
             session = _get_school_obj(TuitionRoomSession, request.POST.get('session_id'), school)
             item    = request.POST.get('item_name', '').strip()
-            amt     = request.POST.get('amount')
+            amt     = _positive_amount(request.POST.get('amount'))
             if session and item and amt:
                 TuitionRoomFeeStructure.objects.create(
                     session=session, item_name=item, amount=amt)
                 messages.success(request, 'Fee item added.')
+            else:
+                messages.error(request, 'Enter a valid amount (a positive number with at most 2 decimals).')
 
         elif action == 'del_fee':
             TuitionRoomFeeStructure.objects.filter(
@@ -584,22 +782,32 @@ def tuition_finance(request):
         elif action == 'add_payment':
             session = _get_school_obj(TuitionRoomSession, request.POST.get('session_id'), school)
             student = _get_school_obj(TuitionRoomStudent, request.POST.get('student_id'), school)
-            amt     = request.POST.get('amount')
+            amt     = _positive_amount(request.POST.get('amount'))
             if session and student and amt:
+                # Confirm-first flow: the template posts a marker after the
+                # confirmation step; a bare crafted POST is still accepted
+                # (server-side validity above) but never with invalid money.
                 TuitionRoomPayment.objects.create(
                     school=school, student=student, session=session,
                     item=request.POST.get('item', '').strip(), amount=amt)
                 messages.success(request, 'Payment recorded.')
+            else:
+                messages.error(request, 'Payment not recorded — choose session, student and a valid positive amount.')
 
         return redirect('tuition_finance')
 
     fstu = request.GET.get('student', '')
     fdt  = request.GET.get('date', '')
 
+    from django.core.paginator import Paginator as _Paginator
+
     all_payments = TuitionRoomPayment.objects.filter(school=school)\
         .select_related('student', 'session__subject').order_by('-date_paid')
     if fstu: all_payments = all_payments.filter(student__pk=fstu)
     if fdt:  all_payments = all_payments.filter(date_paid=fdt)
+    # Paginated: the payment ledger is unbounded, the page is not.
+    all_payments = _Paginator(all_payments, 25).get_page(
+        request.GET.get('pay_page'))
 
     payment_summary = (
         TuitionRoomPayment.objects.filter(school=school)
@@ -611,7 +819,9 @@ def tuition_finance(request):
     return render(request, 'results/tuition/finance.html', {
         'section':         'finance',
         'sessions':        TuitionRoomSession.objects.filter(school=school)
-                            .prefetch_related('fee_structures').select_related('subject').order_by('-date'),
+                            .annotate(n_fees=Count('fee_structures'))
+                            .prefetch_related('fee_structures')
+                            .select_related('subject').order_by('-date'),
         'students':        TuitionRoomStudent.objects.filter(school=school),
         'payment_summary': payment_summary,
         'all_payments':    all_payments,
@@ -717,8 +927,10 @@ def tuition_analytics(request):
         .annotate(month=TruncMonth('date_paid'))
         .values('month').annotate(total=Sum('amount')).order_by('month'))
 
-    # Sessions
-    sessions = TuitionRoomSession.objects.filter(school=school).select_related('subject')
+    # Sessions (enrolled count pre-aggregated — never N+1 in the template)
+    sessions = TuitionRoomSession.objects.filter(school=school)\
+        .select_related('subject')\
+        .annotate(n_students=Count('enrolled_students'))
 
     # Assessments
     assessments = TuitionRoomAssessment.objects.filter(school=school)\
@@ -735,15 +947,25 @@ def tuition_analytics(request):
         pres=Count('tuition_attendance', filter=Q(tuition_attendance__status='Present')),
     ) if s.tot > 0 and s.pres / s.tot * 100 < 80]
 
-    # Teacher impact
+    # Teacher impact — two grouped SQL queries, never one per teacher.
+    tutors = list(TuitionRoomTeacher.objects.filter(school=school)
+                  .prefetch_related("subjects"))
+    students_by_teacher = {
+        r["teacher"]: r["n"] for r in
+        TuitionRoomStudent.objects.filter(
+            school=school, teacher__in=tutors)
+        .values("teacher").annotate(n=Count("pk"))}
+    avg_by_teacher = {
+        r["student__teacher"]: r["a"] for r in
+        TuitionStudentResult.objects.filter(
+            student__school=school, student__teacher__in=tutors)
+        .values("student__teacher").annotate(a=Avg("score"))}
     teacher_impact = []
-    for t in TuitionRoomTeacher.objects.filter(school=school):
-        sc = TuitionRoomStudent.objects.filter(teacher=t).count()
-        avg = TuitionStudentResult.objects.filter(
-            student__teacher=t).aggregate(a=Avg('score'))['a'] or 0
+    for t in tutors:
         teacher_impact.append({
-            'teacher': t, 'subjects': t.subjects_list(),
-            'students': sc, 'avg_score': round(float(avg), 1),
+            "teacher": t, "subjects": t.subjects_list(),
+            "students": students_by_teacher.get(t.pk, 0),
+            "avg_score": float(round(avg_by_teacher.get(t.pk) or 0, 1)),
         })
 
     subscriptions = SchoolSubscription.objects.filter(school=school).order_by('-start_date')
@@ -789,7 +1011,7 @@ def tuition_live(request):
     today = timezone.now().date()
 
     qs = TuitionLiveClass.objects.filter(school=school).select_related(
-        "subject", "teacher")
+        "subject", "teacher").annotate(n_students=Count("students"))
     live = [c for c in qs if c.is_live]
     upcoming = [c for c in qs if c.status == "scheduled" and not c.is_live
                 and c.date >= today]
@@ -886,9 +1108,15 @@ def tuition_live_room(request, pk):
         cls.save(update_fields=["status"])
     display_name = (request.user.get_full_name() or request.user.username)
     from results.utils.meet import build_meet_url
-    # TuitionRoomTeacher is not a login account, so match the moderator by
-    # name (the tutor's display name is what La Suite Meet receives).
-    is_tutor = bool(cls.teacher and cls.teacher.name == display_name)
+    # Stable identity first: a tutor whose login account is linked to this
+    # class (TuitionRoomTeacher.user) is the moderator regardless of display
+    # name. Legacy rows without the link fall back to the name comparison.
+    from .tuition_auth import linked_tutor
+    linked = linked_tutor(request.user, school)
+    is_tutor = bool(
+        (cls.teacher_id and linked is not None and linked.pk == cls.teacher_id)
+        or (cls.teacher and cls.teacher.name == display_name)
+    )
     meet_url = build_meet_url(cls.room_name, display_name, moderator=is_tutor)
     context = {
         'cls':         cls,

@@ -12,9 +12,11 @@ from .help_reachout import save_help_reachout
 from .decorators import control_tower_required
 from .finance_hub import finance as finance_hub
 from . import portal_views
+from . import hr_feedback_views
 from . import password_reset_views
 from . import password_policy
 from . import portal_modules
+from . import tuition_ct
 from . import audit_views
 from . import views_people
 
@@ -43,6 +45,7 @@ urlpatterns = [
     # PARENT / STUDENT PORTALS
     path("parent/dashboard/", portal_views.parent_dashboard, name="parent_dashboard"),
     path("parent/fees/", portal_views.parent_fee_statement, name="parent_fee_statement"),
+    path("parent/feedback/", portal_modules.parent_feedback, name="parent_feedback"),
     path("student/dashboard/", portal_views.student_dashboard, name="student_dashboard"),
     path("portal-login/", portal_views.portal_login, name="portal_login"),
 
@@ -56,6 +59,8 @@ urlpatterns = [
     path("teacher/attendance/students/", portal_modules.teacher_student_attendance, name="teacher_student_attendance"),
     path("teacher/profile/", portal_modules.teacher_profile, name="teacher_profile"),
     path("teacher/settings/", portal_modules.teacher_settings, name="teacher_settings"),
+    path("teacher/hr-services/", portal_modules.teacher_hr_services,
+         name="teacher_hr_services"),
     path("teacher/analytics/", portal_modules.teacher_analytics, name="teacher_analytics"),
     path("teacher/report-cards/", portal_modules.teacher_report_cards, name="teacher_report_cards"),
     path("teacher/report-cards/pdf/<int:student_id>/",
@@ -168,6 +173,18 @@ urlpatterns = [
     path("ceo/school/<int:school_id>/features/", views.school_feature_access, name="school_feature_access"),
     path("ceo/school-control/", views.ceo_school_control, name="ceo_school_control"),
     path("ceo/school-control/<int:school_id>/", views.ceo_school_control, name="ceo_school_control"),
+    # Control Tower — Tuition Management administration (platform owner)
+    path("ceo/tuition/", control_tower_required(tuition_ct.ct_tuition_home),
+         name="ct_tuition"),
+    path("ceo/tuition/<int:school_id>/",
+         control_tower_required(tuition_ct.ct_tuition_detail),
+         name="ct_tuition_detail"),
+    path("ceo/tuition/<int:school_id>/entitlement/",
+         control_tower_required(tuition_ct.ct_tuition_entitlement),
+         name="ct_tuition_entitlement"),
+    path("ceo/tuition/<int:school_id>/feature/",
+         control_tower_required(tuition_ct.ct_tuition_feature),
+         name="ct_tuition_feature"),
     path("ceo/users/add/", views.add_user, name="add_user"),
     path("ceo/users/", views.user_list, name="user_list"),
     path("ceo/school/<int:school_id>/features/", views.school_feature_access, name="school_feature_access"),
@@ -457,8 +474,20 @@ urlpatterns = [
     path("hr/advances/add/",                     views.salary_advance_add,   name="salary_advance_add"),
     path("hr/advances/<int:pk>/decide/",         views.salary_advance_decide, name="salary_advance_decide"),
     path("hr/departments/add/",                  views.department_add,       name="department_add"),
-    path("hr/departments/<int:pk>/delete/",      views.department_delete,    name="department_delete"),
-    path("hr/biometric/import/",                 views.biometric_import,     name="biometric_import"),
+    path("hr/departments/<int:pk>/delete/",      views.department_delete,    name="department_delete"),    path("hr/biometric/import/",                 views.biometric_import,          name="biometric_import"),
+
+    # ── MODULE 1c: SUGGESTIONS & FEEDBACK (teacher/parent → HR inbox) ───
+    path("hr/feedback/",                 hr_feedback_views.hr_feedback_inbox,
+         name="hr_feedback_inbox"),
+    path("hr/feedback/settings/",        hr_feedback_views.hr_feedback_settings,
+         name="hr_feedback_settings"),
+    path("hr/feedback/<int:pk>/",        hr_feedback_views.hr_feedback_detail,
+         name="hr_feedback_detail"),
+    path("hr/feedback/<int:pk>/update/", hr_feedback_views.hr_feedback_update,
+         name="hr_feedback_update"),
+    path("hr/feedback/<int:pk>/attachment/",
+         hr_feedback_views.hr_feedback_attachment,
+         name="hr_feedback_attachment"),
 
     # ── STAFF MANAGEMENT ──────────────────────────────────────────
     path("staff/",                          views.staff_management, name="staff_management"),

@@ -6,6 +6,7 @@ helpers. Existing 13 services are untouched — everything here appends.
 """
 import csv
 from datetime import datetime, time as dt_time, timedelta
+from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.auth import login as auth_login
@@ -14,7 +15,7 @@ from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
 from django.core import signing
 from django.db import transaction as db_transaction
-from django.db.models import Q
+from django.db.models import Q, Sum
 from django.http import HttpResponse, Http404
 from django.shortcuts import render, redirect, get_object_or_404
 from django.template.loader import render_to_string
@@ -309,11 +310,13 @@ def _parent_portal_context(request):
         att_total = attendance.count()
         att_present = attendance.filter(status="Present").count()
         payments = TuitionRoomPayment.objects.filter(school=school, student=selected).order_by("-date_paid")
-        billed = sum(
-            float(f.amount)
-            for f in TuitionRoomFeeStructure.objects.filter(session__school=school, session__enrolled_students=selected)
-        )
-        paid = sum(float(p.amount) for p in payments)
+        # Money stays Decimal — never binary floats (spec §9).
+        billed = (TuitionRoomFeeStructure.objects
+                  .filter(session__school=school,
+                          session__enrolled_students=selected)
+                  .aggregate(t=Sum("amount"))["t"] or Decimal("0"))
+        paid = payments.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+        balance = billed - paid
         ctx.update({
             "upcoming_sessions": upcoming,
             "attendance": attendance[:25],
@@ -321,7 +324,7 @@ def _parent_portal_context(request):
             "payments": payments[:25],
             "billed": billed,
             "paid": paid,
-            "balance": max(billed - paid, 0),
+            "balance": balance if balance > 0 else Decimal("0"),
         })
     return ctx
 

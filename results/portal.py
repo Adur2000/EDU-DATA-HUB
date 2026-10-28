@@ -455,6 +455,7 @@ def portal_nav(role, user=None):
             _perm_nav(user, "timetable", "can_view_timetable", "Timetable", "🕐",
                       _r("timetable_grid"), "timetable", perms=_perms),
             {"label": "Learning Material", "icon": "📚", "url": _r("teacher_materials")},
+            {"label": "HR & Staff Services", "icon": "🧑‍💼", "url": _r("teacher_hr_services")},
             _perm_nav(user, "communication", "can_access_communication", "Messages", "✉",
                       comm_dash, "communication", perms=_perms),
             {"label": "Notifications", "icon": "🔔", "url": _r("notifications")},
@@ -499,6 +500,7 @@ def portal_nav(role, user=None):
             {"label": "Transport", "icon": "🚌", "url": _r("parent_dashboard") + "#transport", "group": "School Life"},
             {"label": "Track Bus", "icon": "🛰", "url": _r("module_transport:parent_tracking"), "group": "School Life"},
             {"label": "Notifications", "icon": "🔔", "url": _r("notifications"), "group": "School Life"},
+            {"label": "Suggestions & Feedback", "icon": "💬", "url": _r("parent_feedback"), "group": "School Life"},
             {"label": "Help Centre", "icon": "❓", "url": _r("module_documentation:help_home"), "group": "School Life"},
         ]
     elif role == "student":
@@ -677,6 +679,25 @@ def teacher_dashboard_data(user):
         user.notifications.select_related("school").order_by("-created_at")[:6] if user.is_authenticated else []
     )
     data["unread"] = unread_notifications(user)
+
+    # --- HR & Staff Services card (real records only, never fabricated) ---
+    try:
+        from . import hr_feedback, hr_leave
+        from .models import LeaveRequest
+
+        data["hr_summary"] = hr_feedback.status_summary(
+            school, submitted_by=user, source_portal="teacher_portal"
+        )
+        data["hr_pending_leaves"] = LeaveRequest.objects.filter(
+            user=user, status="pending"
+        ).count()
+        data["hr_unread"] = hr_feedback.unread_responses(user)
+        data["hr_balances"] = hr_leave.balances(user)[:3]
+    except Exception:
+        data["hr_summary"] = {}
+        data["hr_pending_leaves"] = 0
+        data["hr_unread"] = 0
+        data["hr_balances"] = []
     return data
 
 
@@ -770,6 +791,22 @@ def parent_dashboard_data(user, selected_student_id=None):
         user.notifications.select_related("school").order_by("-created_at")[:6] if user.is_authenticated else []
     )
     data["unread"] = unread_notifications(user)
+
+    # --- Suggestions & Feedback card (the parent's own records only) ---
+    try:
+        from . import hr_feedback
+
+        data["feedback_summary"] = hr_feedback.status_summary(
+            school_obj, submitted_by=user, source_portal="parent_portal"
+        )
+        data["feedback_unread"] = hr_feedback.unread_responses(user)
+        data["feedback_recent"] = hr_feedback.status_summary(
+            school_obj, submitted_by=user, source_portal="parent_portal"
+        )["recent"]
+    except Exception:
+        data["feedback_summary"] = {}
+        data["feedback_unread"] = 0
+        data["feedback_recent"] = []
     return data
 
 

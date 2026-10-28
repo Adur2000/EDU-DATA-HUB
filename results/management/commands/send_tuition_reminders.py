@@ -128,7 +128,13 @@ def generate_reminders(now=None, dry_run=False):
     """
     now = now or timezone.localtime()
     today = now.date()
-    summary = {"created": 0, "skipped_existing": 0, "no_recipients": 0, "leads": {}}
+    summary = {
+        "created": 0,
+        "skipped_existing": 0,
+        "no_recipients": 0,
+        "blocked_entitlement": 0,
+        "leads": {},
+    }
 
     # Candidate sessions: those starting today or tomorrow (covers both leads;
     # a 24h reminder fires on the day before the session, a 1h reminder on the
@@ -139,7 +145,19 @@ def generate_reminders(now=None, dry_run=False):
         .prefetch_related("enrolled_students")
     )
 
+    # Entitlement gate: background jobs follow the same policy as the pages —
+    # a suspended/expired tuition entitlement stops reminders immediately.
+    from results.tuition_auth import entitlement_for as _entitlement_for
+
+    _allowed_cache = {}
+
     for session in candidates:
+        if session.school_id not in _allowed_cache:
+            _allowed_cache[session.school_id] = (
+                _entitlement_for(session.school)["allowed"])
+        if not _allowed_cache[session.school_id]:
+            summary["blocked_entitlement"] += 1
+            continue
         start = session_start_dt(session)
         if start is None:
             continue

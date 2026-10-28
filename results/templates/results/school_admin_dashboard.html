@@ -128,12 +128,22 @@
 
         {% if sidebar_perms.documents %}<li><a href="{% url 'upload_material' %}">📤 Upload Documents</a></li>{% endif %}
     <li class="nav-divider" role="separator"></li>
-  <!-- ✅ FIXED: Tuition inside menu -->
-    {% if sidebar_perms.tuition %}<li>
-        <a href="{% url 'tuition_dashboard' %}">
-            🎓 Tuition Management
-        </a>
-    </li>{% endif %}
+  <!-- ✅ FIXED: Tuition inside menu (entitlement-aware: shown only when the
+       school actually has Tuition Management; otherwise a locked entry that
+       explains why — the server enforces access either way) -->
+    {% if tuition_entitlement.allowed and sidebar_perms.tuition %}
+        <li>
+            <a href="{% url 'tuition_dashboard' %}">
+                🎓 Tuition Management
+            </a>
+        </li>
+    {% else %}
+        <li class="locked-module" title="{{ tuition_entitlement.reason|default:'Not included in your current plan.' }}">
+            <a href="{% url 'tuition_access_denied' %}" class="locked-link">
+                🎓 Tuition Management <span class="lock-ic">🔒</span>
+            </a>
+        </li>
+    {% endif %}
     {% if sidebar_perms.assets %}<li><a href="{% url 'asset_dashboard' %}">🏷️ Asset Management</a></li>{% endif %}
     <li><a href="{% url 'module_documentation:help_home' %}">❓ Help &amp; Documentation</a></li>
     {% if sidebar_perms.hr %}<li>

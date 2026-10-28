@@ -1,0 +1,195 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuition Management — Control Tower</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+</head>
+<body class="ct-body">
+{% include "partials/ct_bars.html" %}
+{% include "partials/ct_sidebar.html" with active="tuition" %}
+
+<!-- ================= MAIN ================= -->
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>🎓 Tuition Management</h1>
+            <p class="sub">Tuition customers, entitlements and subscriptions — full-school add-ons and standalone tuition centres.</p>
+        </div>
+        <div class="ct-tools">
+            <span class="ct-live">LIVE</span>
+            {% include "partials/back_button.html" with theme="dark" fallback="/ceo-dashboard/" %}
+            <a class="ct-btn ghost" href="{% url 'ceo_dashboard' %}">← Control Tower</a>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for m in messages %}
+        <div class="ct-msg {{ m.tags }}">{{ m }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- ============ OPERATIONAL OVERVIEW (live DB metrics) ============ -->
+    <div class="ct-kpi-grid">
+        <div class="ct-kpi"><div class="k-label">Tuition customers</div><div class="k-value">{{ metrics.total_customers }}</div><div class="k-delta">schools with tuition records, an entitlement, or tuition-only</div></div>
+        <div class="ct-kpi green"><div class="k-label">Active subscriptions</div><div class="k-value">{{ metrics.active_entitlements }}</div><div class="k-delta">explicit entitlement rows Active/Trial, unexpired</div></div>
+        <div class="ct-kpi blue"><div class="k-label">Trials</div><div class="k-value">{{ metrics.trials }}</div><div class="k-delta">trial entitlements not yet expired</div></div>
+        <div class="ct-kpi red"><div class="k-label">Expired</div><div class="k-value">{{ metrics.expired }}</div><div class="k-delta">past end date or marked Expired</div></div>
+        <div class="ct-kpi gold"><div class="k-label">Suspended</div><div class="k-value">{{ metrics.suspended }}</div><div class="k-delta">suspended entitlements + platform suspensions</div></div>
+        <div class="ct-kpi"><div class="k-label">Full-school add-ons</div><div class="k-value">{{ metrics.full_school_on }}</div><div class="k-delta">full-school tenants with the module on</div></div>
+        <div class="ct-kpi cyan"><div class="k-label">Tuition-only centres</div><div class="k-value">{{ metrics.tuition_only }}</div><div class="k-delta">standalone tenants of this product</div></div>
+        <div class="ct-kpi"><div class="k-label">Legacy access</div><div class="k-value">{{ metrics.legacy_allowed }}</div><div class="k-delta">grandfathered, no entitlement row yet</div></div>
+        <div class="ct-kpi"><div class="k-label">Tuition students</div><div class="k-value">{{ metrics.students_total }}</div><div class="k-delta">all student records across customers</div></div>
+        <div class="ct-kpi"><div class="k-label">Tuition teachers</div><div class="k-value">{{ metrics.tutors_total }}</div><div class="k-delta">all tutor records across customers</div></div>
+        <div class="ct-kpi gold"><div class="k-label">Renewals ≤ 30 days</div><div class="k-value">{{ metrics.renewals_soon }}</div><div class="k-delta">active entitlements ending within 30 days</div></div>
+    </div>
+
+    <!-- ============ RENEWALS + RECENT ACTIVITY ============ -->
+    <div class="ct-gov-grid">
+        <div class="ct-panel">
+            <h3>📅 Upcoming renewals</h3>
+            {% if metrics.renewals %}
+            <div class="ct-table-wrap">
+                <table class="ct-table">
+                    <thead><tr><th>Customer</th><th>Plan</th><th>Ends</th><th></th></tr></thead>
+                    <tbody>
+                    {% for e in metrics.renewals %}
+                        <tr>
+                            <td><b>{{ e.school.name }}</b></td>
+                            <td><span class="ct-badge active">{{ e.get_plan_display }}</span></td>
+                            <td>{{ e.end_date|date:"d M Y" }}</td>
+                            <td><a class="ct-btn gold" href="{% url 'ct_tuition_detail' e.school_id %}">Open →</a></td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="p-sub">No active entitlements ending within 30 days.</p>
+            {% endif %}
+        </div>
+
+        <div class="ct-panel">
+            <h3>📜 Recent tuition activity</h3>
+            {% if metrics.recent_activity %}
+            <div class="ct-feed">
+                {% for a in metrics.recent_activity %}
+                <div class="ct-feed-item">
+                    <b>{{ a.action }}</b>
+                    <small>{{ a.user.username|default:"system" }}{% if a.school %} · {{ a.school.name }}{% endif %} · {{ a.timestamp|date:"d M Y H:i" }}</small>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="p-sub">No tuition-related administrative activity recorded yet.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- ============ CUSTOMER TABLE ============ -->
+    <div class="ct-panel">
+        <h3>🏢 Tuition customers</h3>
+        <form method="get" class="ct-gov-form" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
+            <label>Search
+                <input class="ct-input" type="text" name="q" value="{{ filters.q|default:'' }}" placeholder="Name or code">
+            </label>
+            <label>Type
+                <select class="ct-select" name="type">
+                    <option value="">All types</option>
+                    {% for v, l in customer_types %}
+                    <option value="{{ v }}" {% if filters.type == v %}selected{% endif %}>{{ l }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>Status
+                <select class="ct-select" name="status">
+                    <option value="">All statuses</option>
+                    <option value="active" {% if filters.status == "active" %}selected{% endif %}>Active</option>
+                    <option value="trial" {% if filters.status == "trial" %}selected{% endif %}>Trial</option>
+                    <option value="legacy" {% if filters.status == "legacy" %}selected{% endif %}>Legacy (no row)</option>
+                    <option value="expired" {% if filters.status == "expired" %}selected{% endif %}>Expired</option>
+                    <option value="suspended" {% if filters.status == "suspended" %}selected{% endif %}>Suspended</option>
+                    <option value="disabled" {% if filters.status == "disabled" %}selected{% endif %}>Not enabled</option>
+                </select>
+            </label>
+            <label>Plan
+                <select class="ct-select" name="plan">
+                    <option value="">All plans</option>
+                    {% for v, l in plan_types %}
+                    <option value="{{ v }}" {% if filters.plan == v %}selected{% endif %}>{{ l }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>Renewal
+                <select class="ct-select" name="expiry">
+                    <option value="">Any date</option>
+                    {% for v, l in expiry_choices %}
+                    <option value="{{ v }}" {% if filters.expiry == v %}selected{% endif %}>{{ l }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <button class="ct-btn gold" type="submit">Apply filters</button>
+            <a class="ct-btn ghost" href="{% url 'ct_tuition' %}">Reset</a>
+        </form>
+
+        <div class="ct-table-wrap">
+            <table class="ct-table">
+                <thead>
+                <tr>
+                    <th>Customer</th><th>Type</th><th>Plan</th><th>Status</th>
+                    <th>Renews / Expires</th><th>Students</th><th>Tutors</th><th></th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for r in page %}
+                <tr>
+                    <td>
+                        <div class="ct-sch-cell">
+                            {% if r.school.logo %}<img src="{{ r.school.logo.url }}" alt="">{% endif %}
+                            <div>
+                                <b>{{ r.school.name }}</b>
+                                <small>{{ r.school.code|default:"—" }}{% if r.sub %} · {{ r.sub.get_plan_type_display }}{% endif %}</small>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        {% if r.school.tenant_mode == "tuition_only" %}
+                        <span class="ct-badge active">Tuition-only</span>
+                        {% else %}
+                        <span class="ct-badge">Full-school add-on</span>
+                        {% endif %}
+                    </td>
+                    <td>{% if r.ent %}<span class="ct-badge">{{ r.ent.get_plan_display }}</span>{% elif r.sub %}{{ r.sub.get_plan_type_display }}{% else %}—{% endif %}</td>
+                    <td>
+                        {% if r.status == "active" %}<span class="ct-badge active">● Active</span>
+                        {% elif r.status == "trial" %}<span class="ct-badge active">● Trial</span>
+                        {% elif r.status == "legacy" %}<span class="ct-badge">◐ Legacy</span>
+                        {% elif r.status == "suspended" %}<span class="ct-badge suspended">⛔ Suspended</span>
+                        {% elif r.status == "expired" %}<span class="ct-badge expired">○ Expired</span>
+                        {% else %}<span class="ct-badge expired">○ Not enabled</span>{% endif %}
+                    </td>
+                    <td>{% if r.end_date %}{{ r.end_date|date:"d M Y" }}{% else %}—{% endif %}</td>
+                    <td>{{ r.school.n_students }}</td>
+                    <td>{{ r.school.n_tutors }}</td>
+                    <td><a class="ct-btn gold" href="{% url 'ct_tuition_detail' r.school.pk %}">Manage →</a></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="8" style="color:var(--ct-muted);padding:24px;">No tuition customers match these filters.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page.has_other_pages %}
+        <div style="display:flex;gap:8px;margin-top:12px;">
+            {% if page.has_previous %}<a class="ct-btn ghost" href="?{{ filters.urlencode }}&page={{ page.previous_page_number }}">← Previous</a>{% endif %}
+            <span class="ct-badge">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+            {% if page.has_next %}<a class="ct-btn ghost" href="?{{ filters.urlencode }}&page={{ page.next_page_number }}">Next →</a>{% endif %}
+        </div>
+        {% endif %}
+    </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% comment %}HR workflow settings: categories, deadlines, parent visibility and
+category → officer routing rules. School admins only (enforced server-side).{% endcomment %}
+{% block content %}
+<style>
+  body{background:#f0f2f5;}
+  .hr-layout{display:flex;min-height:calc(100vh - 60px);}
+  .hr-main{flex:1;padding:22px;min-width:0;max-width:980px;}
+  .hr-hdr h2{margin:0;font-size:17pt;color:#0f172a;display:flex;gap:8px;align-items:center;}
+  .hr-hdr p{margin:5px 0 0;color:#64748b;font-size:9.5pt;}
+  .card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.06);padding:20px;margin-bottom:16px;}
+  .card h3{margin:0 0 14px;font-size:11pt;color:#0f172a;text-transform:uppercase;letter-spacing:.03em;}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .form-row{margin-bottom:14px;}
+  .form-row label{display:block;font-size:9pt;color:#475569;font-weight:600;margin-bottom:4px;}
+  .hint{font-size:8.5pt;color:#94a3b8;margin-top:3px;}
+  .form-row input,.form-row select,.form-row textarea{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:9.5pt;box-sizing:border-box;background:#fff;}
+  .form-row textarea{min-height:170px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:9pt;}
+  .toggle{display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:8px;}
+  .toggle input{margin-top:2px;width:16px;height:16px;}
+  .toggle .t{font-size:9.5pt;font-weight:600;color:#0f172a;}
+  .route-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed #eef2f7;}
+  .route-row:last-child{border-bottom:none;}
+  .btn-primary{background:#2563eb;color:#fff;border:none;border-radius:7px;padding:10px 20px;font-weight:600;font-size:10pt;cursor:pointer;}
+  .btn-primary:hover{background:#1d4ed8;}
+  .btn-ghost{background:#fff;color:#334155;border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;font-size:9.5pt;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block;}
+  .alert{padding:10px 16px;border-radius:8px;margin-bottom:14px;font-weight:600;font-size:9.5pt;}
+  .alert-success{background:#d1fae5;color:#065f46;}
+  .alert-error{background:#fee2e2;color:#991b1b;}
+  .alert-warning{background:#fef3c7;color:#92400e;}
+  .alert-info{background:#e0f2fe;color:#075985;}
+  @media (max-width:767px){ .two,.route-row{grid-template-columns:1fr;} .hr-main{padding:14px 10px;} }
+</style>
+
+<div class="hr-layout">
+  {% include "results/hr_includes/sub_sidebar.html" with active="settings" %}
+  <div class="hr-main">
+    <div class="hr-hdr" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+      <div>
+        <h2>⚙️ HR Workflow Settings</h2>
+        <p>Configure the Suggestions & Feedback workflow: categories, response deadlines, parent visibility and routing.</p>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <a class="btn-ghost" href="{% url 'hr_feedback_inbox' %}">💬 Inbox</a>
+        <a class="btn-ghost" href="{% url 'hr_dashboard' %}">👥 HR Dashboard</a>
+      </div>
+    </div>
+
+    {% for message in messages %}
+      <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'warning' %}alert-warning{% elif message.tags == 'info' %}alert-info{% else %}alert-success{% endif %}">{{ message }}</div>
+    {% endfor %}
+
+    <form method="post">
+      {% csrf_token %}
+      <div class="card">
+        <h3>Offered categories</h3>
+        <div class="two">
+          <div class="form-row">
+            <label>Teacher & staff portal</label>
+            <textarea name="teacher_categories">{{ teacher_categories }}</textarea>
+            <div class="hint">One category per line. Submissions outside this list are rejected server-side.</div>
+          </div>
+          <div class="form-row">
+            <label>Parent portal</label>
+            <textarea name="parent_categories">{{ parent_categories }}</textarea>
+            <div class="hint">One category per line — parents never have to name an employee.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Deadlines & visibility</h3>
+        <div class="two">
+          <div class="form-row">
+            <label>First response target (days)</label>
+            <input type="number" name="response_days" min="1" value="{{ cfg.response_days }}">
+            <div class="hint">Drives the due date stamped on each new submission.</div>
+          </div>
+          <div class="form-row">
+            <label>Overdue after (days)</label>
+            <input type="number" name="escalation_days" min="1" value="{{ cfg.escalation_days }}">
+            <div class="hint">Used for the Overdue figure in the inbox.</div>
+          </div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" name="parent_see_response" {% if cfg.parent_see_response %}checked{% endif %}>
+          <span><span class="t">Parents may read the response text</span>
+            <div class="hint">Off = parents only ever see the status of their submission.</div></span>
+        </label>
+        <label class="toggle">
+          <input type="checkbox" name="parent_see_progress" {% if cfg.parent_see_progress %}checked{% endif %}>
+          <span><span class="t">Parents see progress updates</span>
+            <div class="hint">Off = parents see only submitted and resolved.</div></span>
+        </label>
+      </div>
+
+      <div class="card">
+        <h3>Routing rules <span style="text-transform:none;letter-spacing:0;font-weight:400;color:#94a3b8;font-size:9pt;">— optional: auto-assign a new submission to an officer</span></h3>
+        {% for row in routing_rows %}
+        <div class="route-row">
+          <div><strong style="font-size:10pt;">{{ row.category }}</strong><div class="hint">Teacher / staff submission</div></div>
+          <div>
+            <select name="route_{{ row.category }}">
+              <option value="">HR triages manually</option>
+              {% for o in officers %}
+                <option value="{{ o.pk }}" {% if row.selected == o.pk|stringformat:"s" %}selected{% endif %}>
+                  {{ o.get_full_name|default:o.username }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        {% endfor %}
+        {% if not officers %}
+          <div class="hint">No authorised HR officers found yet — grant “Manage HR & Payroll” in Staff Permissions first.</div>
+        {% endif %}
+      </div>
+
+      <div style="display:flex;gap:10px;align-items:center;">
+        <button class="btn-primary" type="submit">Save workflow settings</button>
+        <a class="btn-ghost" href="{% url 'hr_feedback_inbox' %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,145 @@
+{% extends "results/portal/portal_base.html" %}
+{% comment %}
+Parent portal — Suggestions & Feedback.
+One shared record with the HR inbox. The parent sees only their own rows and
+only what FeedbackSettings allows (response text / progress visibility are
+decided server-side in hr_feedback.portal_response_text).
+{% endcomment %}
+{% block portal_content %}
+<style>
+  .pf-wrap{max-width:960px;margin:0 auto;}
+  .pf-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px;}
+  .pf-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.05);}
+  .pf-card .n{font-size:20pt;font-weight:800;color:#0f172a;line-height:1.15;}
+  .pf-card .l{font-size:.66rem;color:#64748b;text-transform:uppercase;letter-spacing:.05em;font-weight:700;}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+  .chip{padding:7px 15px;border-radius:999px;border:1px solid #dfe4ee;background:#fff;color:#334155;font-weight:600;font-size:9pt;text-decoration:none;}
+  .chip.on{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;border-color:transparent;}
+  .card{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:20px;margin-bottom:16px;}
+  .card h3{margin:0 0 14px;font-size:12pt;color:#1e293b;}
+  label{display:block;font-size:9pt;color:#64748b;font-weight:700;margin:12px 0 4px;}
+  input[type=text],input[type=file],select,textarea{width:100%;max-width:520px;padding:10px 12px;border:1px solid #d7dce5;border-radius:9px;font:inherit;font-size:10pt;box-sizing:border-box;background:#fff;}
+  textarea{min-height:120px;resize:vertical;}
+  .btn{display:inline-block;padding:10px 18px;border-radius:9px;font-size:9.5pt;font-weight:700;border:none;cursor:pointer;background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;text-decoration:none;}
+  .btn:hover{filter:brightness(1.08);}
+  .badge{border-radius:999px;padding:3px 10px;font-size:8.5pt;font-weight:700;display:inline-block;white-space:nowrap;}
+  .st-new{background:#dbeafe;color:#1e40af;}.st-in_review{background:#fef3c7;color:#92400e;}
+  .st-awaiting_info{background:#ffedd5;color:#9a3412;}.st-escalated{background:#fee2e2;color:#991b1b;}
+  .st-resolved{background:#dcfce7;color:#166534;}.st-closed{background:#e2e8f0;color:#334155;}
+  .ref{font-family:ui-monospace,Menlo,monospace;font-weight:800;color:#1d4ed8;font-size:9pt;}
+  .muted{color:#94a3b8;font-size:9pt;}
+  .reply{background:#f8fafc;border-left:3px solid #2563eb;border-radius:0 9px 9px 0;padding:11px 13px;margin-top:9px;font-size:9.5pt;white-space:pre-wrap;}
+  .empty{padding:28px;text-align:center;color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;}
+  .hist{margin:8px 0 0;padding-left:16px;color:#64748b;font-size:9pt;}
+  .alert{padding:11px 15px;border-radius:9px;margin-bottom:14px;font-weight:600;font-size:9.5pt;}
+  .ok{background:#dcfce7;color:#166534;}.bad{background:#fee2e2;color:#991b1b;}
+  .privacy{background:#f1f5f9;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;font-size:9pt;color:#475569;margin-bottom:16px;}
+  @media (max-width:768px){
+    .pf-wrap{padding:0 4px;}
+    input[type=text],input[type=file],select,textarea{max-width:100%;font-size:16px;}
+    .btn{width:100%;text-align:center;}
+    .chip{flex:1 1 auto;text-align:center;}
+  }
+</style>
+
+<div class="pf-wrap">
+  {% if children|length > 1 %}
+  <div class="chips">
+    <span class="chip on">👨‍👩‍👧 Suggestions & Feedback</span>
+    <a class="chip" href="{% url 'parent_dashboard' %}">Family Dashboard</a>
+    <a class="chip" href="{% url 'parent_results' %}">Results</a>
+  </div>
+  {% endif %}
+
+  {% for message in messages %}
+    <div class="alert {% if message.tags == 'error' %}bad{% else %}ok{% endif %}">{{ message }}</div>
+  {% endfor %}
+
+  <div class="pf-cards">
+    <div class="pf-card"><div class="n">{{ summary.total }}</div><div class="l">Submitted</div></div>
+    <div class="pf-card"><div class="n">{{ summary.open }}</div><div class="l">Open</div></div>
+    <div class="pf-card"><div class="n">{{ summary.with_response }}</div><div class="l">Responses received</div></div>
+    <div class="pf-card"><div class="n">{{ summary.resolved }}</div><div class="l">Resolved</div></div>
+  </div>
+
+  <div class="card">
+    <h3>💡 Share a Suggestion or Feedback</h3>
+    <div class="privacy">
+      Your submission goes to the school's HR team and is tracked under a reference number.
+      You will only ever see <strong>your own</strong> submissions here — never other families' feedback
+      or any internal HR discussion.
+    </div>
+    <form method="post" action="{% url 'parent_feedback' %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      <label>Submission title</label>
+      <input type="text" name="title" maxlength="200" required placeholder="e.g. Clearer communication about sports day">
+
+      <label>Category</label>
+      <select name="category" required>
+        {% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+      </select>
+
+      {% if children %}
+      <label>Related child (optional)</label>
+      <select name="child">
+        <option value="">— not specific to one child —</option>
+        {% for c in children %}<option value="{{ c.pk }}">{{ c.name }}</option>{% endfor %}
+      </select>
+      {% endif %}
+
+      <label>Description</label>
+      <textarea name="description" required placeholder="Tell us what you would like the school to consider."></textarea>
+
+      <label>Attachment (optional)</label>
+      <input type="file" name="attachment" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.txt,.xlsx">
+      <div class="muted">PDF, Word, Excel, text or image — max 10 MB.</div>
+
+      <div style="margin-top:16px;">
+        <button class="btn" type="submit">Share a Suggestion or Feedback</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>🗂 My submissions & responses</h3>
+    {% if rows %}
+      {% for row in rows %}
+        <div style="border:1px solid #eef2f7;border-radius:11px;padding:14px;margin-bottom:11px;">
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;">
+            <div>
+              <span class="ref">{{ row.obj.reference }}</span>
+              <strong style="margin-left:8px;">{{ row.obj.title }}</strong>
+            </div>
+            <div style="display:flex;gap:7px;align-items:center;">
+              {% if row.unread %}<span class="badge" style="background:#fee2e2;color:#991b1b;">New reply</span>{% endif %}
+              <span class="badge st-{{ row.obj.status }}">
+                {% if parent_see_progress %}{{ row.obj.get_status_display }}
+                {% elif row.obj.status == 'resolved' or row.obj.status == 'closed' %}Resolved
+                {% else %}Submitted{% endif %}
+              </span>
+            </div>
+          </div>
+          <div class="muted" style="margin-top:5px;">
+            {{ row.obj.category }} · submitted {{ row.obj.created_at|date:"d M Y" }}
+            {% if row.obj.related_child %} · {{ row.obj.related_child.name }}{% endif %}
+          </div>
+          {% if row.response_text %}
+            <div class="reply"><strong>School response · {{ row.obj.responded_at|date:"d M Y" }}</strong><br>{{ row.response_text }}</div>
+          {% elif row.obj.responded_at and parent_see_progress %}
+            <div class="muted" style="margin-top:8px;">The school has responded — contact the school office if you cannot see it here.</div>
+          {% endif %}
+          {% if row.events %}
+          <ul class="hist">
+            {% for e in row.events %}
+              <li>{{ e.to_value|default:e.action }} — {{ e.created_at|date:"d M Y" }}</li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty">You have not sent anything yet — a suggestion only takes a minute.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

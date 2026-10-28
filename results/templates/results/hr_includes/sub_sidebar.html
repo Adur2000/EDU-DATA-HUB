@@ -15,6 +15,8 @@ Imports/Exports, Biometric Attendance), then Go Back.
         <a href="{% url 'hr_dashboard' %}#statutory" class="hr-sub-nav {% if active == 'statutory' %}hr-active{% endif %}">↳ Statutory Deductions</a>
 
         <div class="hr-sub-group">🏢 HR</div>
+        <a href="{% url 'hr_feedback_inbox' %}" class="hr-sub-nav {% if active == 'feedback' %}hr-active{% endif %}">💬 Suggestions & Feedback</a>
+        <a href="{% url 'hr_feedback_settings' %}" class="hr-sub-nav {% if active == 'settings' %}hr-active{% endif %}">⚙️ Workflow Settings</a>
         <a href="{% url 'hr_dashboard' %}#tab-leaves" class="hr-sub-nav {% if active == 'leave' %}hr-active{% endif %}">↳ Leave Management</a>
         <a href="{% url 'hr_dashboard' %}#advances" class="hr-sub-nav {% if active == 'advances' %}hr-active{% endif %}">↳ Salary Advances</a>
         <a href="{% url 'staff_management' %}" class="hr-sub-nav {% if active == 'employees' %}hr-active{% endif %}">↳ Employees</a>

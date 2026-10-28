@@ -29,6 +29,14 @@
       {% for s in sessions %}<option value="{{ s.pk }}" {% if s.pk|stringformat:"s" == filter_session %}selected{% endif %}>{{ s }}</option>{% endfor %}
     </select>
   </div>
+  <div>
+    <div class="form-label">Status</div>
+    <select name="flag" class="form-select">
+      <option value="">All students</option>
+      <option value="balance" {% if filter_flag == "balance" %}selected{% endif %}>Balance due</option>
+      <option value="low_att" {% if filter_flag == "low_att" %}selected{% endif %}>Attendance below 80%</option>
+    </select>
+  </div>
   <div class="d-flex align-items-end gap-2">
     <button type="submit" class="btn btn-tr-primary" style="height:36px;">Filter</button>
     <a href="{% url 'tuition_students' %}" class="btn btn-light" style="height:36px;">Reset</a>
@@ -36,34 +44,57 @@
 </form>
 
 <div class="tr-card">
-  <div class="tr-card-header"><i class="bi bi-people"></i> Student List <span class="badge bg-white text-primary ms-2" style="font-size:.8rem;">{{ students|length }}</span></div>
+  <div class="tr-card-header"><i class="bi bi-people"></i> Student List <span class="badge bg-white text-primary ms-2" style="font-size:.8rem;">{{ page.paginator.count }}</span></div>
   <div class="table-responsive">
     <table class="table tr-table mb-0">
-      <thead><tr><th>#</th><th>Student Name</th><th>Sessions Registered</th><th>Gender</th><th>Grade Level</th><th>Teacher</th><th>Date Registered</th></tr></thead>
+      <thead><tr><th>#</th><th>Student Name</th><th>Guardian / Portal</th><th>Sessions Registered</th><th>Attendance</th><th>Balance</th><th>Teacher</th><th>Registered</th></tr></thead>
       <tbody>
-        {% for st in students %}
+        {% for r in rows %}
+        {% with st=r.student %}
         <tr>
           <td class="text-muted">{{ forloop.counter }}</td>
-          <td><strong>{{ st.name }}</strong></td>
+          <td><strong>{{ st.name }}</strong><br><small class="text-muted">{{ st.gender|default:"—" }} · {{ st.grade_level|default:"no grade" }}</small></td>
+          <td>
+            {% for g in r.guardians %}<div style="font-size:.8rem;">👤 {{ g.get_full_name|default:g.username }}</div>
+            {% empty %}<span class="text-muted">—</span>{% endfor %}
+            {% if r.portal_user %}<span class="badge bg-success bg-opacity-10 text-success" style="font-size:.7rem;">portal active</span>{% endif %}
+          </td>
           <td>
             {% for s in st.sessions.all|slice:":3" %}
               <span class="badge bg-primary bg-opacity-10 text-primary me-1" style="font-size:.75rem;">{{ s.get_session_type_display }}</span>
             {% empty %}<span class="text-muted">—</span>{% endfor %}
             {% if st.sessions.count > 3 %}<span class="text-muted" style="font-size:.75rem;">+{{ st.sessions.count|add:"-3" }} more</span>{% endif %}
           </td>
-          <td>{{ st.gender|default:"—" }}</td>
-          <td>{{ st.grade_level|default:"—" }}</td>
+          <td>
+            {% if r.att_total %}{{ r.att_rate }}% <small class="text-muted">({{ r.att_total }})</small>
+            {% else %}<span class="text-muted">—</span>{% endif %}
+          </td>
+          <td>
+            {% if r.balance > 0 %}<span style="color:#dc2626;font-weight:700;">{{ r.balance|floatformat:2 }}</span>
+            {% elif r.paid > 0 %}<span style="color:#16a34a;font-weight:700;">settled</span>
+            {% else %}<span class="text-muted">—</span>{% endif %}
+          </td>
           <td>{{ st.teacher|default:"—" }}</td>
           <td>{{ st.date_registered }}</td>
         </tr>
+        {% endwith %}
         {% empty %}
-        <tr><td colspan="7" class="text-center text-muted py-5">
+        <tr><td colspan="8" class="text-center text-muted py-5">
           <i class="bi bi-people" style="font-size:2rem;display:block;margin-bottom:8px;"></i>No students registered yet.
         </td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
+  {% if page.has_other_pages %}
+  <div class="d-flex justify-content-between align-items-center p-3">
+    <span class="text-muted" style="font-size:.85rem;">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    <div class="d-flex gap-2">
+      {% if page.has_previous %}<a class="btn btn-light btn-sm" href="?name={{ filter_name }}&session={{ filter_session }}&flag={{ filter_flag }}&page={{ page.previous_page_number }}">← Previous</a>{% endif %}
+      {% if page.has_next %}<a class="btn btn-light btn-sm" href="?name={{ filter_name }}&session={{ filter_session }}&flag={{ filter_flag }}&page={{ page.next_page_number }}">Next →</a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
 </div>
 
 <!-- Add Student Modal -->
@@ -109,6 +140,10 @@
               <select name="sessions" multiple class="form-select" style="height:140px;">
                 {% for s in sessions %}<option value="{{ s.pk }}">{{ s }}</option>{% endfor %}
               </select>
+            </div>
+            <div class="col-12 form-check ms-2">
+              <input type="checkbox" name="allow_duplicate" class="form-check-input" id="allowDup">
+              <label class="form-check-label" for="allowDup">Create anyway — this is a different person with the same name</label>
             </div>
           </div>
         </div>

@@ -1,0 +1,120 @@
+"""Performance regression tests for the hottest EduData Hub pages.
+
+Each test loads representative data (40 students, 30 sessions, 300 attendance
+rows, 60 payments, 10 assessments) and asserts that a full page render stays
+within a sane SQL query budget — the guard that keeps per-row N+1 loops
+(e.g. ``{{ session.fee_structures.count }}`` inside a table) from creeping
+back in. Latency is printed but not asserted (CI machines vary).
+"""
+import time
+
+from datetime import timedelta
+
+from django.db import connection
+from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
+
+from .models import (
+    TuitionAttendanceRecord, TuitionRoomAssessment, TuitionRoomPayment,
+    TuitionRoomSession, TuitionRoomStudent,
+)
+from .tests_tuition_security import TuitionBase
+
+TODAY = timezone.localdate()
+
+# (label, url name) → max SQL queries for one full GET.
+BUDGETS = {
+    "tuition_dashboard": 40,
+    "tuition_students": 35,
+    "tuition_finance": 35,
+    "tuition_analytics": 45,
+    "tuition_attendance": 30,
+    "tuition_assessment": 35,
+    "tuition_admin_room": 30,
+    "school_admin_dashboard": 80,
+}
+
+
+class PerformanceBudgetTests(TuitionBase):
+    """Page-render query budgets on data volumes a real tuition centre hits."""
+
+    def setUp(self):
+        super().setUp()
+        students = TuitionRoomStudent.objects.bulk_create([
+            TuitionRoomStudent(school=self.school_a, name=f"Bulk Kid {i}",
+                               date_registered=TODAY)
+            for i in range(40)])
+        sessions = TuitionRoomSession.objects.bulk_create([
+            TuitionRoomSession(school=self.school_a, session_type="evening",
+                               date=TODAY + timedelta(days=i % 14),
+                               teacher=self.tutor)
+            for i in range(30)])
+        # (student, session, date) is UNIQUE — build non-colliding rows.
+        TuitionAttendanceRecord.objects.bulk_create([
+            TuitionAttendanceRecord(
+                student=students[((i // 30) * 7) % 40],
+                session=sessions[i % 30],
+                date=TODAY - timedelta(days=i % 30),
+                status="Present" if i % 3 else "Absent")
+            for i in range(300)])
+        TuitionRoomPayment.objects.bulk_create([
+            TuitionRoomPayment(school=self.school_a,
+                               student=students[i % 40],
+                               session=sessions[i % 30],
+                               item="Term fee", amount=1000)
+            for i in range(60)])
+        TuitionRoomAssessment.objects.bulk_create([
+            TuitionRoomAssessment(school=self.school_a, name=f"Quiz {i}",
+                                  date=TODAY + timedelta(days=i))
+            for i in range(10)])
+
+    def _assert_budget(self, url_name, user=None):
+        self.client.force_login(user or self.admin_a)
+        url = reverse(url_name)
+        self.client.get(url)  # warm-up
+        t0 = time.perf_counter()
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.client.get(url)
+        ms = (time.perf_counter() - t0) * 1000
+        budget = BUDGETS[url_name]
+        self.assertEqual(resp.status_code, 200,
+                         f"{url_name} returned {resp.status_code}")
+        self.assertLessEqual(
+            len(ctx), budget,
+            f"{url_name}: {len(ctx)} queries exceeds budget {budget} "
+            f"({ms:.0f}ms) — likely an N+1 loop in the template.\nFirst: "
+            + "\n".join(q["sql"][:160] for q in ctx.captured_queries[:10]))
+        print(f"PERF {url_name:28s} {len(ctx):3d}/{budget} queries {ms:6.1f} ms")
+
+    def test_tuition_dashboard_budget(self):
+        self._assert_budget("tuition_dashboard")
+
+    def test_tuition_students_budget(self):
+        self._assert_budget("tuition_students")
+
+    def test_tuition_finance_budget(self):
+        self._assert_budget("tuition_finance")
+
+    def test_tuition_analytics_budget(self):
+        self._assert_budget("tuition_analytics")
+
+    def test_tuition_attendance_budget(self):
+        self._assert_budget("tuition_attendance")
+
+    def test_tuition_assessment_budget(self):
+        self._assert_budget("tuition_assessment")
+
+    def test_tuition_admin_room_budget(self):
+        self._assert_budget("tuition_admin_room")
+
+    def test_school_admin_dashboard_budget(self):
+        self._assert_budget("school_admin_dashboard")
+
+    def test_pages_render_successfully(self):
+        """Every probed page must return 200 for an entitled school admin."""
+        self.client.force_login(self.admin_a)
+        for name in BUDGETS:
+            resp = self.client.get(reverse(name))
+            self.assertEqual(resp.status_code, 200, name)

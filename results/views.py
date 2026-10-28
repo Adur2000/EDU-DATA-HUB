@@ -3712,6 +3712,17 @@ def dashboard(request):
         # school-admin view (their Control Tower stays on /ceo-dashboard/).
         school = user.school or School.objects.first()
 
+        # Standalone tuition centres run inside the Tuition Room — the full
+        # School Admin Dashboard is not part of their product (spec §11).
+        if getattr(school, "tenant_mode", "full_school") == "tuition_only":
+            return redirect("tuition_dashboard")
+
+        # Tuition Management entitlement drives the sidebar entry: entitled
+        # schools get the button, everyone else gets a locked entry that
+        # opens the explanation page (server-side — templates never decide).
+        from .tuition_auth import entitlement_for as _tuition_entitlement_for
+        tuition_entitlement = _tuition_entitlement_for(school)
+
         # Class/stream filter options for the Quick Report Export dialog.
         report_classes = SchoolClass.objects.filter(school=school).order_by("name")
         report_streams = Stream.objects.filter(school=school).order_by("name")
@@ -4059,6 +4070,7 @@ def dashboard(request):
             "students": students,
             "exams": exams,
             "results": results,
+            "tuition_entitlement": tuition_entitlement,
 
             "subject_labels_json": json.dumps(subject_labels),
             "subject_scores_json": json.dumps(subject_scores),
@@ -5051,6 +5063,18 @@ def export_results_pdf(request):
 @login_required
 def school_admin_dashboard(request):
     school = request.user.school
+
+    # Standalone tuition centres run inside the Tuition Room — the full
+    # School Admin Dashboard is not part of their product (spec §11).
+    if getattr(school, "tenant_mode", "full_school") == "tuition_only":
+        return redirect("tuition_dashboard")
+
+    # Tuition Management entitlement drives the sidebar entry: entitled
+    # schools get the button, everyone else gets a locked entry that opens
+    # the explanation page (server-side check — the template never decides).
+    from .tuition_auth import entitlement_for as _tuition_entitlement_for
+    tuition_entitlement = _tuition_entitlement_for(school)
+
     students = Student.objects.filter(school=school)
 
     # Include exams linked to this school
@@ -5078,6 +5102,7 @@ def school_admin_dashboard(request):
         "report_streams": report_streams,  # <-- now available in template
         "week_days": week_days,
         "attendance_lookup": attendance_lookup,
+        "tuition_entitlement": tuition_entitlement,
     })
 
 @login_required
@@ -13899,6 +13924,13 @@ def hr_dashboard(request):
 
     months = [(i, cal.month_name[i]) for i in range(1, 13)]
 
+    # Suggestions & Feedback inbox headline (real counts, one query set).
+    try:
+        from . import hr_feedback as _fb
+        feedback_stats = _fb.hr_inbox_stats(school) if school is not None else None
+    except Exception:
+        feedback_stats = None
+
     from .models import (
         BiometricScan,
         PayrollRun,
@@ -13925,10 +13957,12 @@ def hr_dashboard(request):
         "biometric_scans":    BiometricScan.objects.filter(school=school).select_related("user")[:50],
         "staff_user_choices": staff_users,
         "payroll_run_form_open": request.GET.get("new_run") == "1",
+        "feedback_stats": feedback_stats,
     })
 
 
 @login_required
+@require_perm("can_manage_hr")
 def add_contract(request):
     if request.method != "POST":
         return redirect("hr_dashboard")
@@ -13958,6 +13992,7 @@ def add_contract(request):
 
 
 @login_required
+@require_perm("can_manage_hr")
 def add_leave_request(request):
     if request.method != "POST":
         return redirect("hr_dashboard")
@@ -13984,6 +14019,7 @@ def add_leave_request(request):
 
 
 @login_required
+@require_perm("can_manage_hr")
 def approve_leave(request, pk):
     if request.method != "POST":
         return redirect("hr_dashboard")
@@ -13992,6 +14028,24 @@ def approve_leave(request, pk):
     lr.status      = "approved"
     lr.approved_by = request.user
     lr.save()
+    # Attendance hand-off + cover advisory (approval only, never on submit).
+    from .hr_leave import on_leave_approved
+    try:
+        leave_summary = on_leave_approved(lr, request.user, request)
+    except Exception:
+        leave_summary = {}
+    if leave_summary.get("attendance_rows_updated"):
+        messages.success(
+            request,
+            f"{leave_summary['attendance_rows_updated']} attendance mark(s) "
+            f"set to Off-Duty for the approved dates.",
+        )
+    if leave_summary.get("lessons_affected"):
+        messages.info(
+            request,
+            f"{leave_summary['lessons_affected']} timetable lesson(s) fall "
+            f"inside these dates — arrange cover from the Timetable.",
+        )
     from .models import Notification as _Notif
     _Notif.objects.create(
         school=school,
@@ -14007,6 +14061,7 @@ def approve_leave(request, pk):
 
 
 @login_required
+@require_perm("can_manage_hr")
 def reject_leave(request, pk):
     if request.method != "POST":
         return redirect("hr_dashboard")
@@ -14251,9 +14306,21 @@ def department_add(request):
         messages.error(request, f'Department "{name}" already exists.')
         return redirect("hr_dashboard")
     head_id = request.POST.get("head_id")
+    # School isolation: a department head must belong to THIS school — never
+    # an arbitrary user id posted from the client.
+    head = None
+    if head_id:
+        from django.db.models import Q
+        head = User.objects.filter(pk=head_id).filter(
+            Q(school=school) | Q(teacher__school=school)
+            | Q(contracts__school=school) | Q(schooladmin__school=school)
+        ).first()
+        if head is None:
+            messages.error(request, "That user is not a member of this school.")
+            return redirect("hr_dashboard")
     StaffDepartment.objects.create(
         school=school, name=name,
-        head=User.objects.filter(pk=head_id).first() if head_id else None,
+        head=head,
         description=request.POST.get("description", "").strip(),
     )
     messages.success(request, f'Department "{name}" created.')
@@ -14285,6 +14352,17 @@ def biometric_import(request):
         messages.error(request, "Choose a CSV file to import.")
         return redirect("hr_dashboard")
     created = skipped = 0
+    # School isolation: only THIS school's members can be matched by email.
+    # A cross-tenant match would attach another school's staff account to our
+    # scans and confirm whether an email exists in the system.
+    from django.db.models import Q
+    school_users = User.objects.filter(
+        Q(school=school) | Q(teacher__school=school)
+        | Q(contracts__school=school) | Q(schooladmin__school=school)
+    ).distinct()
+    by_email = {
+        u.email.lower(): u for u in school_users if u.email
+    }
     try:
         reader = _csv.DictReader(_io.TextIOWrapper(upload.file, encoding="utf-8"))
         for row in reader:
@@ -14298,7 +14376,7 @@ def biometric_import(request):
             except (TypeError, ValueError):
                 skipped += 1
                 continue
-            user = User.objects.filter(email__iexact=email).first()
+            user = by_email.get(email)
             if user is None:
                 skipped += 1
                 continue
@@ -14347,6 +14425,7 @@ def payroll_reports(request):
 
 
 @login_required
+@require_perm("can_manage_hr")
 def generate_payroll(request):
     if request.method != "POST":
         return redirect("hr_dashboard")
@@ -14355,6 +14434,24 @@ def generate_payroll(request):
     staff_id = request.POST.get("staff_id") or request.POST.get("user_id")
     staff = get_object_or_404(StaffRecord, pk=staff_id, school=school)
     user   = resolve_staff_user(staff)
+
+    # A closed PayrollRun locks its records: block the alternative write
+    # path (this endpoint) exactly as payroll_run_edit already does.
+    try:
+        _month = int(request.POST.get("month", 1))
+        _year = int(request.POST.get("year", timezone.now().year))
+    except (TypeError, ValueError):
+        _month, _year = timezone.now().month, timezone.now().year
+    if PayrollRecord.objects.filter(
+        user=user, school=school, month=_month, year=_year,
+        payroll_run__is_closed=True,
+    ).exists():
+        messages.error(
+            request,
+            "This month belongs to a closed payroll run and cannot be edited. "
+            "Re-open the run first.",
+        )
+        return redirect("payroll_runs")
 
     # Clamp every input to 8 integer digits (99,999,999.99), the tightest
     # capacity among PayrollRecord's DecimalFields (max_digits=10, dp=2).
@@ -14400,6 +14497,12 @@ def payslip_view(request, pk):
     import calendar as cal
     school = get_school(request.user)
     record = get_object_or_404(PayrollRecord, pk=pk, school=school)
+    # HR officers see every payslip; an employee may only ever read their own.
+    if record.user_id != request.user.id and not has_perm_flag(request.user, "can_manage_hr"):
+        messages.error(request, "You do not have permission to view this payslip.")
+        if getattr(request.user, "role", None) == "teacher":
+            return redirect("teacher_dashboard")
+        return redirect("login")
     from .models import StaffRecord
     sr = StaffRecord.objects.filter(user=record.user).select_related("teacher").first()
     record.payroll_number = sr.payroll_number if sr else None
@@ -14411,11 +14514,19 @@ def payslip_view(request, pk):
 
 
 @login_required
+@require_perm("can_manage_hr")
 def mark_payroll_paid(request, pk):
     if request.method != "POST":
         return redirect("hr_dashboard")
     school = get_school(request.user)
     pr = get_object_or_404(PayrollRecord, pk=pk, school=school)
+    if pr.payroll_run_id and pr.payroll_run.is_closed:
+        messages.error(
+            request,
+            "This record belongs to a closed payroll run. Re-open the run "
+            "before changing its payment status.",
+        )
+        return redirect("payroll_runs")
     pr.is_paid = True
     pr.paid_at = timezone.now()
     pr.save()

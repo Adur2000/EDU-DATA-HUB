@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% comment %}
+Central HR — Suggestions & Feedback inbox.
+One record per submission (Teacher Portal + Parent Portal → same rows).
+All figures come from the filtered queryset; nothing is hard-coded.
+{% endcomment %}
+{% block content %}
+<style>
+  body{background:#f0f2f5;}
+  .hr-layout{display:flex;min-height:calc(100vh - 60px);}
+  .hr-main{flex:1;padding:22px;min-width:0;}
+  .hr-hdr{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:18px;}
+  .hr-hdr h2{margin:0;font-size:17pt;color:#0f172a;display:flex;align-items:center;gap:8px;}
+  .hr-hdr p{margin:4px 0 0;color:#64748b;font-size:9.5pt;}
+  .btn-ghost{background:#fff;color:#334155;border:1px solid #cbd5e1;border-radius:8px;padding:9px 16px;font-size:9.5pt;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;}
+  .btn-ghost:hover{background:#f8fafc;}
+  .kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px;}
+  .kpi{background:#fff;border:1px solid #e5e7eb;border-left:4px solid #2563eb;border-radius:10px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.05);}
+  .kpi .n{font-size:20pt;font-weight:700;color:#0f172a;line-height:1.1;}
+  .kpi .l{font-size:8.5pt;color:#64748b;text-transform:uppercase;letter-spacing:.04em;font-weight:700;margin-top:2px;}
+  .kpi.green{border-left-color:#16a34a;}.kpi.orange{border-left-color:#f59e0b;}
+  .kpi.red{border-left-color:#ef4444;}.kpi.purple{border-left-color:#8b5cf6;}
+  .kpi.teal{border-left-color:#0d9488;}.kpi.slate{border-left-color:#475569;}
+  .filter-bar{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:14px 16px;margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;}
+  .filter-bar label{display:block;font-size:8.5pt;color:#64748b;font-weight:700;margin-bottom:4px;text-transform:uppercase;}
+  .filter-bar input,.filter-bar select{width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:9.5pt;box-sizing:border-box;background:#fff;}
+  .filter-actions{display:flex;gap:8px;}
+  .btn-primary{background:#2563eb;color:#fff;border:none;border-radius:7px;padding:9px 16px;font-weight:600;font-size:9.5pt;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;}
+  .btn-primary:hover{background:#1d4ed8;}
+  .hr-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.06);overflow:hidden;}
+  .fb-table{width:100%;border-collapse:collapse;font-size:10pt;}
+  .fb-table thead th{background:#f9fafb;color:#374151;text-transform:uppercase;font-size:8.5pt;letter-spacing:.05em;font-weight:700;text-align:left;padding:13px 16px;border-bottom:1px solid #e5e7eb;white-space:nowrap;}
+  .fb-table td{padding:13px 16px;border-bottom:1px solid #f1f5f9;color:#111827;vertical-align:top;}
+  .fb-table tr:last-child td{border-bottom:none;}
+  .fb-table tr:hover td{background:#f8fafc;}
+  .ref{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;color:#1d4ed8;font-size:9.5pt;}
+  .muted{color:#64748b;font-size:9pt;}
+  .title{font-weight:600;color:#0f172a;display:block;margin-bottom:3px;}
+  .badge{border-radius:999px;padding:3px 10px;font-size:8.5pt;font-weight:700;display:inline-block;white-space:nowrap;}
+  .st-new{background:#dbeafe;color:#1e40af;}.st-in_review{background:#fef3c7;color:#92400e;}
+  .st-awaiting_info{background:#ffedd5;color:#9a3412;}.st-escalated{background:#fee2e2;color:#991b1b;}
+  .st-resolved{background:#dcfce7;color:#166534;}.st-closed{background:#e2e8f0;color:#334155;}
+  .pr-low{background:#f1f5f9;color:#475569;}.pr-normal{background:#e0f2fe;color:#075985;}
+  .pr-high{background:#fef3c7;color:#92400e;}.pr-urgent{background:#fee2e2;color:#991b1b;}
+  .src{background:#f5f3ff;color:#5b21b6;}
+  .overdue{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;border-radius:999px;padding:2px 8px;font-size:8pt;font-weight:700;}
+  .empty{padding:44px;text-align:center;color:#94a3b8;}
+  .pager{display:flex;gap:8px;justify-content:center;align-items:center;padding:14px;flex-wrap:wrap;}
+  .pager a,.pager span{padding:6px 12px;border:1px solid #cbd5e1;border-radius:7px;text-decoration:none;color:#334155;font-size:9.5pt;font-weight:600;}
+  .pager span.cur{background:#2563eb;color:#fff;border-color:#2563eb;}
+  .alert{padding:10px 16px;border-radius:8px;margin-bottom:14px;font-weight:600;font-size:9.5pt;}
+  .alert-success{background:#d1fae5;color:#065f46;}
+  .alert-error{background:#fee2e2;color:#991b1b;}
+  .alert-warning{background:#fef3c7;color:#92400e;}
+  .alert-info{background:#e0f2fe;color:#075985;}
+  @media (max-width:767px){
+    .hr-main{padding:14px 10px;}
+    .filter-bar{grid-template-columns:1fr 1fr;}
+    .fb-table thead{display:none;}
+    .fb-table tr{display:block;border-bottom:1px solid #e5e7eb;padding:8px 0;}
+    .fb-table td{display:flex;justify-content:space-between;gap:12px;border:none;padding:6px 14px;text-align:right;}
+    .fb-table td::before{content:attr(data-label);font-size:8.5pt;font-weight:700;color:#64748b;text-transform:uppercase;}
+  }
+</style>
+
+<div class="hr-layout">
+  {% include "results/hr_includes/sub_sidebar.html" with active="feedback" %}
+  <div class="hr-main">
+    <div class="hr-hdr">
+      <div>
+        <h2>💬 Suggestions & Feedback</h2>
+        <p>Teacher Portal & Parent Portal submissions — one record, one reference, one workflow.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn-ghost" href="{% url 'hr_feedback_settings' %}">⚙️ Workflow Settings</a>
+        <a class="btn-ghost" href="{% url 'hr_dashboard' %}">👥 HR Dashboard</a>
+      </div>
+    </div>
+
+    {% for message in messages %}
+      <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'warning' %}alert-warning{% elif message.tags == 'info' %}alert-info{% else %}alert-success{% endif %}">{{ message }}</div>
+    {% endfor %}
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="n">{{ stats.total }}</div><div class="l">Total submissions</div></div>
+      <div class="kpi teal"><div class="n">{{ stats.new }}</div><div class="l">New</div></div>
+      <div class="kpi orange"><div class="n">{{ stats.unassigned }}</div><div class="l">Unassigned</div></div>
+      <div class="kpi"><div class="n">{{ stats.in_review }}</div><div class="l">In review</div></div>
+      <div class="kpi purple"><div class="n">{{ stats.awaiting_info }}</div><div class="l">Awaiting info</div></div>
+      <div class="kpi red"><div class="n">{{ stats.escalated }}</div><div class="l">Escalated</div></div>
+      <div class="kpi green"><div class="n">{{ stats.resolved }}</div><div class="l">Resolved</div></div>
+      <div class="kpi slate"><div class="n">{{ stats.overdue }}</div><div class="l">Overdue</div></div>
+    </div>
+
+    <form class="filter-bar" method="get">
+      <div>
+        <label>Search</label>
+        <input type="text" name="q" value="{{ filters.q|default:'' }}" placeholder="Reference, title, description…">
+      </div>
+      <div>
+        <label>Source portal</label>
+        <select name="source">
+          <option value="">All sources</option>
+          {% for key,label in sources %}
+            <option value="{{ key }}" {% if filters.source == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Type</label>
+        <select name="kind">
+          <option value="">All types</option>
+          {% for key,label in kinds %}
+            <option value="{{ key }}" {% if filters.kind == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Category</label>
+        <select name="category">
+          <option value="">All categories</option>
+          {% for c in categories %}
+            <option value="{{ c }}" {% if filters.category == c %}selected{% endif %}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Status</label>
+        <select name="status">
+          <option value="">All statuses</option>
+          {% for key,label in statuses %}
+            <option value="{{ key }}" {% if filters.status == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Priority</label>
+        <select name="priority">
+          <option value="">All priorities</option>
+          {% for key,label in priorities %}
+            <option value="{{ key }}" {% if filters.priority == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Assigned officer</label>
+        <select name="officer">
+          <option value="">Anyone</option>
+          {% for o in officers %}
+            <option value="{{ o.pk }}" {% if filters.officer == o.pk|stringformat:"s" %}selected{% endif %}>{{ o.get_full_name|default:o.username }}</option>
+          {% endfor %}
+          <option value="none" {% if filters.officer == "none" %}selected{% endif %}>Unassigned</option>
+        </select>
+      </div>
+      <div>
+        <label>From</label>
+        <input type="date" name="from" value="{{ filters.from|default:'' }}">
+      </div>
+      <div>
+        <label>To</label>
+        <input type="date" name="to" value="{{ filters.to|default:'' }}">
+      </div>
+      <div class="filter-actions">
+        <button class="btn-primary" type="submit">Apply</button>
+        <a class="btn-ghost" href="{% url 'hr_feedback_inbox' %}">Reset</a>
+      </div>
+    </form>
+
+    <div class="hr-card">
+      {% if page.object_list %}
+      <table class="fb-table">
+        <thead>
+          <tr>
+            <th>Reference</th>
+            <th>Submission</th>
+            <th>Source</th>
+            <th>Category</th>
+            <th>Status</th>
+            <th>Priority</th>
+            <th>Assigned to</th>
+            <th>Due</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in page %}
+          <tr>
+            <td data-label="Reference"><span class="ref">{{ s.reference }}</span></td>
+            <td data-label="Submission">
+              <span class="title">{{ s.title }}</span>
+              <span class="muted">
+                {{ s.get_submitter_type_display }}
+                {% if s.related_child %} · {{ s.related_child.name }}{% endif %}
+                · {{ s.created_at|date:"d M Y" }}
+              </span>
+            </td>
+            <td data-label="Source"><span class="badge src">{{ s.get_source_portal_display }}</span></td>
+            <td data-label="Category">{{ s.category|default:"—" }}</td>
+            <td data-label="Status"><span class="badge st-{{ s.status }}">{{ s.get_status_display }}</span></td>
+            <td data-label="Priority"><span class="badge pr-{{ s.priority }}">{{ s.get_priority_display }}</span></td>
+            <td data-label="Assigned to">{% if s.assigned_to %}{{ s.assigned_to.get_full_name|default:s.assigned_to.username }}{% else %}<span class="muted">Unassigned</span>{% endif %}</td>
+            <td data-label="Due">
+              {% if s.is_overdue %}<span class="overdue">Overdue</span>
+              {% elif s.due_at %}<span class="muted">{{ s.due_at|date:"d M" }}</span>
+              {% else %}<span class="muted">—</span>{% endif %}
+            </td>
+            <td data-label=""><a class="btn-primary" style="padding:6px 12px;font-size:8.5pt;" href="{% url 'hr_feedback_detail' s.pk %}">Open</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <div class="empty">No submissions match these filters.<br>
+        <span style="font-size:9.5pt;">Suggestions from the Teacher Portal and Parent Portal appear here the moment they are submitted.</span></div>
+      {% endif %}
+
+      {% if page.has_other_pages %}
+      <div class="pager">
+        {% if page.has_previous %}<a href="?{{ querystring }}&page={{ page.previous_page_number }}">‹ Prev</a>{% endif %}
+        {% for num in page.paginator.page_range %}
+          {% if page.number == num %}<span class="cur">{{ num }}</span>
+          {% elif num > page.number|add:'-3' and num < page.number|add:'3' %}<a href="?{{ querystring }}&page={{ num }}">{{ num }}</a>{% endif %}
+        {% endfor %}
+        {% if page.has_next %}<a href="?{{ querystring }}&page={{ page.next_page_number }}">Next ›</a>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

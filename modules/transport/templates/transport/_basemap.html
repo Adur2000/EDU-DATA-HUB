@@ -1,0 +1,205 @@
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.16.0/dist/maplibre-gl.css">
+<style>
+  .basemap-fail{position:absolute;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(238,241,245,.94);overflow:auto;}
+  .basemap-fail-card{background:#fff;border:1px solid #e3e9f2;border-radius:12px;box-shadow:0 8px 24px rgba(15,39,64,.16);max-width:560px;width:100%;padding:18px 20px;text-align:center;font-family:inherit;}
+  .basemap-fail-ic{font-size:26pt;margin-bottom:4px;}
+  .basemap-fail-title{display:block;font-size:12.5pt;color:#0f2740;margin-bottom:6px;}
+  .basemap-fail-note{font-size:10pt;color:#41536b;margin:0 0 6px;line-height:1.5;}
+  .basemap-fail-info{text-align:left;max-height:230px;overflow:auto;}
+  .basemap-fail-info table{width:100%;border-collapse:collapse;font-size:9.5pt;}
+  .basemap-fail-info th{background:#f2f5fa;color:#28405e;padding:5px 6px;border-bottom:1px solid #e3e9f2;text-align:left;}
+  .basemap-fail-info td{padding:4px 6px;border-bottom:1px solid #eef2f7;color:#28405e;}
+  .basemap-retry{margin-top:12px;border:none;border-radius:8px;background:#1565c0;color:#fff;padding:8px 18px;font-size:10.5pt;cursor:pointer;}
+  .basemap-retry:hover{background:#0d47a1;}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "leaflet": "https://unpkg.com/leaflet@1.9.4/dist/leaflet-src.esm.js",
+    "leaflet/": "https://unpkg.com/leaflet@1.9.4/",
+    "maplibre-gl": "https://unpkg.com/maplibre-gl@6.16.0/dist/maplibre-gl.mjs",
+    "maplibre-gl/": "https://unpkg.com/maplibre-gl@6.16.0/"
+  }
+}
+</script>
+<script>
+/* Classic half (runs while parsing): readiness promise + base-layer manager.
+   The module script below resolves the promise once Leaflet and the MapLibre
+   adapter are loaded, so page code may rely on window.L after create(). */
+(function () {
+  'use strict';
+  var LIB_TIMEOUT_MS = 12000;      // CDN libraries must arrive within this
+  var GL_TIMEOUT_MS = 12000;       // OpenFreeMap style must render within this
+  var GL_ERROR_LIMIT = 8;          // repeated GL errors before we give up early
+  var TILE_ERROR_LIMIT = 6;        // raster tile errors before declaring failure
+  var OFM_STYLE = 'https://tiles.openfreemap.org/styles/positron';
+  var OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · OpenFreeMap &copy; OpenMapTiles Data from OpenStreetMap';
+  var RASTER_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+  var RASTER_ATTR = 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> — Esri, HERE, Garmin, OpenStreetMap contributors';
+
+  var ready = new Promise(function (resolve) { window.__basemapResolve = resolve; });
+  window.__basemapReady = ready;
+
+  var instances = {};   // containerId -> { map, opts, overlay, attempt, ... }
+
+  function webglAvailable() {
+    try {
+      var c = document.createElement('canvas');
+      return !!(window.WebGLRenderingContext &&
+        (c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl')));
+    } catch (e) { return false; }
+  }
+
+  function refreshInfo(id) {
+    var inst = instances[id];
+    if (!inst || !inst.overlay || !inst.opts.onUnavailable) return;
+    var slot = inst.overlay.querySelector('[data-basemap-info]');
+    if (!slot) return;
+    slot.hidden = false;
+    try { inst.opts.onUnavailable(slot); } catch (e) { /* never break the map */ }
+  }
+
+  function ensureOverlay(id, opts, libsFailed) {
+    var container = document.getElementById(id);
+    if (!container) return null;
+    if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
+    var inst = instances[id] || (instances[id] = {});
+    inst.opts = inst.opts || opts || {};
+    if (inst.overlay && inst.overlay.parentNode === container) { refreshInfo(id); return inst.overlay; }
+    var ov = document.createElement('div');
+    ov.className = 'basemap-fail';
+    ov.innerHTML = '<div class="basemap-fail-card">' +
+      '<div class="basemap-fail-ic">🗺️</div>' +
+      '<strong class="basemap-fail-title">' +
+        (libsFailed ? 'Map failed to load' : 'Map display unavailable') + '</strong>' +
+      '<p class="basemap-fail-note">' +
+        (libsFailed
+          ? 'The mapping library could not be downloaded (network or content-blocker issue). Vehicle positions below still come from live GPS updates.'
+          : 'The background map could not be loaded, so there are no street tiles to show. Vehicle tracking keeps working — the latest positions are listed below.') +
+      '</p>' +
+      '<div class="basemap-fail-info" data-basemap-info hidden></div>' +
+      '<button type="button" class="basemap-retry">↻ Retry</button>' +
+      '</div>';
+    container.appendChild(ov);
+    inst.overlay = ov;
+    ov.querySelector('.basemap-retry').addEventListener('click', function () {
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+      inst.overlay = null;
+      if (inst.reattach && inst.map) {          // tiles failed: retry in place
+        inst.attempt = 0;
+        step(inst);
+      } else {                                   // libraries missing: reload
+        location.reload();
+      }
+    });
+    refreshInfo(id);
+    return ov;
+  }
+
+  function step(st) {
+    var id = st.id;
+    // 1st choice: OpenFreeMap vector style rendered by MapLibre (no key).
+    if (st.attempt === 0) {
+      if (!window.maplibreGL || !window.L || !webglAvailable()) { st.attempt = 1; return step(st); }
+      try {
+        st.glLayer = window.maplibreGL({ style: OFM_STYLE, attributionControl: false }).addTo(st.map);
+        if (st.map.attributionControl) st.map.attributionControl.addAttribution(OSM_ATTR);
+        var gl = st.glLayer.getMaplibreMap();
+        var ok = false, glErrors = 0;
+        gl.once('idle', function () {
+          ok = true;
+          if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+          if (st.overlay && st.overlay.parentNode) { st.overlay.parentNode.removeChild(st.overlay); st.overlay = null; }
+        });
+        gl.on('error', function () {
+          if (!ok && ++glErrors >= GL_ERROR_LIMIT && st.attempt === 0) {
+            if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+            dropGl(st); st.attempt = 1; step(st);
+          }
+        });
+        st.timer = setTimeout(function () {
+          if (ok || st.attempt !== 0) return;
+          dropGl(st); st.attempt = 1; step(st);
+        }, GL_TIMEOUT_MS);
+        return;
+      } catch (e) { st.attempt = 1; return step(st); }
+    }
+    // 2nd choice: Esri's keyless raster tiles (plain Leaflet tile layer).
+    if (st.attempt === 1) {
+      if (!window.L) { st.attempt = 2; return step(st); }
+      var errors = 0, loaded = false;
+      try {
+        st.raster = window.L.tileLayer(RASTER_URL, { maxZoom: 19, attribution: RASTER_ATTR }).addTo(st.map);
+      } catch (e) { st.attempt = 2; return step(st); }
+      st.raster.on('tileload', function () { loaded = true; });
+      st.raster.on('tileerror', function () {
+        if (loaded || !st.raster) return;
+        if (++errors < TILE_ERROR_LIMIT) return;
+        try { st.map.removeLayer(st.raster); } catch (e) {}
+        st.raster = null;
+        st.attempt = 2;
+        step(st);
+      });
+      return;
+    }
+    // Everything failed: user-facing card + retry, GPS keeps flowing.
+    ensureOverlay(id, st.opts, false);
+  }
+
+  function dropGl(st) {
+    try { if (st.glLayer) st.map.removeLayer(st.glLayer); } catch (e) {}
+    st.glLayer = null;
+  }
+
+  function attachBase(map, id, opts) {
+    var inst = instances[id] || (instances[id] = {});
+    inst.map = map;
+    inst.opts = inst.opts || opts || {};
+    inst.reattach = true;
+    inst.attempt = 0;
+    step(inst);
+  }
+
+  window.EduBasemap = {
+    /* Leaflet map options recommended by the MapLibre adapter: keep zoom >= 1
+       and latitude in range so Leaflet and MapLibre stay in sync. */
+    mapOptions: {
+      minZoom: 1,
+      maxBounds: [[180, -Infinity], [-180, Infinity]],
+      maxBoundsViscosity: 1
+    },
+    /* Create the Leaflet map for a container and attach the base layer.
+       Resolves with the map; rejects only if the libraries never arrive —
+       in both cases the error card with retry is shown by EduBasemap. */
+    create: function (id, opts) {
+      opts = opts || {};
+      var timeout = new Promise(function (_, reject) {
+        setTimeout(function () { reject(new Error('Map libraries failed to load.')); }, LIB_TIMEOUT_MS);
+      });
+      return Promise.race([ready, timeout]).then(function (api) {
+        var container = document.getElementById(id);
+        if (!container) throw new Error('Map container not found: #' + id);
+        var map = api.L.map(id, Object.assign({}, window.EduBasemap.mapOptions, opts.mapOptions || {}))
+          .setView(opts.center || [-1.286389, 36.817223], opts.zoom || 11);
+        if (map.attributionControl) map.attributionControl.addAttribution(OSM_ATTR);
+        attachBase(map, id, opts);
+        return map;
+      }).catch(function (err) {
+        ensureOverlay(id, opts, true);
+        throw err;
+      });
+    },
+    /* Attach the base layer to a Leaflet map the page created itself. */
+    attachBase: function (map, id, opts) { attachBase(map, id, opts || {}); },
+    /* Re-render the latest-positions block inside a visible error card. */
+    refreshInfo: function (id) { refreshInfo(id); }
+  };
+})();
+</script>
+<script type="module">
+  import * as L from 'leaflet';
+  import { maplibreGL } from 'https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/dist/leaflet-maplibre-gl.mjs';
+  window.L = L;
+  if (window.__basemapResolve) window.__basemapResolve({ L: L, maplibreGL: maplibreGL });
+</script>

@@ -90,6 +90,7 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
     <div style="opacity:.8;font-size:9.5pt;margin-top:4px;">Vehicle tracking, routes, student boarding &amp; compliance</div>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a class="btn btn-primary" href="{% url 'module_transport:tracking_dashboard' %}">🛰 Live Tracking</a>
     {% if driver_profile %}
     <a class="btn btn-info" href="{% url 'module_transport:driver_tracking' %}">📍 Track My Bus</a>
     {% endif %}
@@ -241,7 +242,7 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
   <table>
     <thead><tr>
       <th>#</th><th>Name</th><th>License No.</th><th>License Expiry</th>
-      <th>Contact</th><th>Assigned Vehicle</th><th>Status</th><th>Actions</th>
+      <th>Contact</th><th>Assigned Vehicle</th><th>Status</th><th>Login</th><th>Actions</th>
     </tr></thead>
     <tbody>
     {% for d in drivers %}
@@ -262,14 +263,20 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
       <td>{{ d.assigned_vehicle.registration_number|default:"—" }}</td>
       <td><span class="badge b-{% if d.status == 'active' %}active{% else %}grounded{% endif %}">{{ d.get_status_display }}</span></td>
       <td>
-        <button class="btn btn-warning btn-sm" onclick="openEditDriver({{ d.id }},'{{ d.name }}','{{ d.license_number }}','{{ d.license_expiry }}','{{ d.contact }}','{{ d.emergency_contact }}','{{ d.status }}',{{ d.assigned_vehicle_id|default:'null' }})">Edit</button>
+        {% if d.user %}
+          <span class="badge b-active" title="Driver Tracking Mode is available for {{ d.name }}">{{ d.user.username }}</span>
+        {% else %}
+          <span class="days-exp" title="Without a linked login this driver cannot open Driver Tracking Mode, so no GPS arrives from their phone">Not linked</span>
+        {% endif %}
+      </td>
+      <td>
+        <button class="btn btn-warning btn-sm" onclick="openEditDriver({{ d.id }},'{{ d.name }}','{{ d.license_number }}','{{ d.license_expiry }}','{{ d.contact }}','{{ d.emergency_contact }}','{{ d.status }}',{{ d.assigned_vehicle_id|default:'null' }},{{ d.user_id|default:'null' }})">Edit</button>
         <form method="post" action="{% url 'module_transport:driver_delete' d.id %}" style="display:inline;" onsubmit="return confirm('Delete driver {{ d.name }}?')">
           {% csrf_token %}<button class="btn btn-danger btn-sm">Del</button>
         </form>
       </td>
     </tr>
-    {% empty %}
-    <tr><td colspan="8" style="color:#888;">No drivers registered yet.</td></tr>
+    {% empty %}      <tr><td colspan="9" style="color:#888;">No drivers registered yet.</td></tr>
     {% endfor %}
     </tbody>
   </table>
@@ -620,6 +627,7 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
   <div class="toolbar">
     <strong style="color:#1a3c5e;">📡 Live Vehicle Tracking</strong>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <a class="btn btn-primary btn-sm" href="{% url 'module_transport:tracking_dashboard' %}">🖥 Open Tracking Dashboard</a>
       <span id="tracking-status" style="font-size:9pt;color:#888;">Auto-refresh: 10s</span>
       <button class="btn btn-primary btn-sm" onclick="refreshMap()">🔄 Refresh Now</button>
       <button class="btn btn-sm" id="btn-show-stops" onclick="toggleStops(this)">📍 Show Stops</button>
@@ -639,7 +647,7 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
   <div id="live-map"></div>
   {% if not google_maps_api_key %}
   <div class="alert-box warning" style="margin-top:12px;">
-    ⚠️ <strong>Google Maps not connected yet.</strong> Add <code>GOOGLE_MAPS_API_KEY</code> in the Keys tab to enable Google Maps live tracking — showing the OpenStreetMap fallback until then.
+    ⚠️ <strong>Google Maps not connected yet.</strong> Add <code>GOOGLE_MAPS_API_KEY</code> in the Keys tab to enable Google Maps live tracking — showing the keyless OpenFreeMap map until then.
   </div>
   {% endif %}
 
@@ -905,6 +913,13 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
         <option value="active">Active</option><option value="on_leave">On Leave</option><option value="inactive">Inactive</option>
       </select>
     </div>
+    <div class="form-row"><label>Login account (Driver Tracking Mode)</label>
+      <select name="user">
+        <option value="">— Not linked yet —</option>
+        {% for u in driver_login_options %}<option value="{{ u.id }}">{{ u.username }}{% if u.role %} · {{ u.role }}{% endif %}</option>{% endfor %}
+      </select>
+      <small style="display:block;color:#8a97ab;font-size:8.5pt;margin-top:4px;">Link the account the driver signs in with — this is what lets their phone send GPS to the live map. One account can link to one driver only.</small>
+    </div>
     <div class="form-row-2">
       <div class="form-row"><label>Photo</label><input name="photo" type="file" accept="image/*"></div>
       <div class="form-row"><label>License Document</label><input name="license_doc" type="file" accept=".pdf,.jpg,.png"></div>
@@ -944,6 +959,13 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
         <option value="">— None —</option>
         {% for v in vehicles %}<option value="{{ v.id }}">{{ v.registration_number }}</option>{% endfor %}
       </select>
+    </div>
+    <div class="form-row"><label>Login account (Driver Tracking Mode)</label>
+      <select name="user" id="ed_user">
+        <option value="">— Not linked yet —</option>
+        {% for u in driver_login_options %}<option value="{{ u.id }}">{{ u.username }}{% if u.role %} · {{ u.role }}{% endif %}</option>{% endfor %}
+      </select>
+      <small style="display:block;color:#8a97ab;font-size:8.5pt;margin-top:4px;">Without a linked login the driver cannot open Driver Tracking Mode on their phone, so their vehicle keeps reporting “No signal”.</small>
     </div>
     <div class="modal-actions">
       <button type="button" class="btn btn-secondary" onclick="closeModal('editDriverModal')">Cancel</button>
@@ -1313,8 +1335,7 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
 </script>
 <script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&loading=async&callback=initGoogleMap&v=weekly" async defer></script>
 {% else %}
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+{% include "transport/_basemap.html" %}
 {% endif %}
 
 <script>
@@ -1357,7 +1378,7 @@ function openEditVehicle(id, reg, make, model, year, color, cap, fuel, status, o
 }
 
 // ── Edit Driver ───────────────────────────────────────────────
-function openEditDriver(id, name, lic, licexp, contact, emerg, status, vehId) {
+function openEditDriver(id, name, lic, licexp, contact, emerg, status, vehId, userId) {
   document.getElementById('editDriverForm').action = `/modules/transport/drivers/${id}/edit/`;
   document.getElementById('ed_name').value = name;
   document.getElementById('ed_lic').value = lic;
@@ -1366,6 +1387,7 @@ function openEditDriver(id, name, lic, licexp, contact, emerg, status, vehId) {
   document.getElementById('ed_emerg').value = emerg;
   document.getElementById('ed_status').value = status;
   if (vehId) document.getElementById('ed_vehicle').value = vehId;
+  document.getElementById('ed_user').value = userId ? String(userId) : '';
   openModal('editDriverModal');
 }
 
@@ -1430,6 +1452,10 @@ let map = null;
 let markers = {};
 let infoWindow = null;
 
+// Base tiles: OpenFreeMap (keyless) via EduBasemap — see _basemap.html.
+// Fallbacks (Esri raster, then an error card with retry) live there too, so a
+// tile-provider outage never takes the GPS table down with it.
+
 // Rotating bus arrow for Google markers (heading = degrees from north, clockwise)
 function makeBusIcon(heading) {
   const deg = heading || 0;
@@ -1459,19 +1485,38 @@ function initMap() {
     infoWindow = new google.maps.InfoWindow();
     refreshMap();
     setInterval(refreshMap, 10000); // auto-refresh every 10s
-  } else if (window.L) {
-    // Leaflet / OpenStreetMap fallback (no Google key configured)
-    map = L.map('live-map').setView([-1.286389, 36.817223], 11); // Nairobi default
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a>'
-    }).addTo(map);
+  } else if (window.EduBasemap) {
+    // Leaflet + OpenFreeMap fallback (no Google key configured). EduBasemap
+    // waits for the libraries, keeps the GPS table running if tiles fail and
+    // shows a retry card when no provider is reachable.
+    window.EduBasemap.create('live-map', {
+      center: [-1.286389, 36.817223], // Nairobi default
+      zoom: 11,
+      onUnavailable: mapUnavailableInfo
+    }).then(m => { map = m; refreshMap(); }).catch(() => { /* error card shown by EduBasemap */ });
     refreshMap();
     setInterval(refreshMap, 10000); // auto-refresh every 10s
   } else {
     // Google Maps script still loading — retry shortly
     setTimeout(initMap, 500);
   }
+}
+
+// Error-card content: latest GPS positions with their real status, so a
+// provider outage never hides where the fleet actually is.
+function mapUnavailableInfo(slot) {
+  const vs = ((trackingFeed && trackingFeed.vehicles) || [])
+    .filter(v => v.lat != null && v.lng != null);
+  if (!vs.length) {
+    slot.innerHTML = '<p class="basemap-fail-note" style="margin:6px 0 0;">No vehicle has reported a position yet.</p>';
+    return;
+  }
+  const rows = vs.map(v => `<tr><td>${esc(v.reg)}</td>`
+    + `<td>${gpsBadge(v)}</td>`
+    + `<td>${Number(v.lat).toFixed(5)}, ${Number(v.lng).toFixed(5)}</td>`
+    + `<td>${esc(v.timestamp || '—')}${v.age_seconds != null ? ` (${v.age_seconds}s ago)` : ''}</td></tr>`).join('');
+  slot.innerHTML = '<table><thead><tr><th>Vehicle</th><th>GPS</th><th>Last coordinates</th><th>Updated</th>'
+    + '</tr></thead><tbody>' + rows + '</tbody></table>';
 }
 
 let trackingFeed = null;        // last api_tracking_feed payload
@@ -1530,7 +1575,7 @@ function renderEtaPanel(vehicle) {
 }
 
 function drawStopsAndRoutes(feed) {
-  if (!(map instanceof L.Map)) return;  // stops layer is Leaflet/OSM only
+  if (!(window.L && map instanceof L.Map)) return;  // stops layer is Leaflet only
   if (!stopsLayer) {
     stopsLayer = L.layerGroup();
     if (stopsVisible) stopsLayer.addTo(map);
@@ -1640,7 +1685,7 @@ function refreshMap() {
             });
           }
           bounds.push({ lat: Number(v.lat), lng: Number(v.lng) });
-        } else if (located && window.L) {
+        } else if (located && window.L && map && map instanceof L.Map) {
           // Leaflet marker — stale/no-signal positions are drawn grey so an
           // old fix is never presented as a live moving bus.
           const fresh = v.gps_status === 'fresh';
@@ -1696,6 +1741,7 @@ function refreshMap() {
       const freshCount = vehicles.filter(v => v.gps_status === 'fresh').length;
       document.getElementById('tracking-status').textContent =
         `Last updated: ${new Date().toLocaleTimeString()} · ${freshCount}/${vehicles.length} reporting live`;
+      if (window.EduBasemap) window.EduBasemap.refreshInfo('live-map');
     })
     .catch(() => {
       document.getElementById('tracking-status').textContent = 'GPS data unavailable';

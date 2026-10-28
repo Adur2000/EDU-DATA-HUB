@@ -82,7 +82,7 @@
               <td><span style="font-size:.82rem;color:#64748b;">{{ s.time_range }}</span></td>
               <td>{{ s.subject|default:"—" }}</td>
               <td>{{ s.date }}</td>
-              <td><span class="badge bg-secondary bg-opacity-10 text-secondary" style="font-size:.8rem;">{{ s.enrolled_students.count }}</span></td>
+              <td><span class="badge bg-secondary bg-opacity-10 text-secondary" style="font-size:.8rem;">{{ s.n_students }}</span></td>
               <td>{% if s.is_recurring %}<span class="badge-daily">Daily</span>{% else %}<span class="badge-once">Once</span>{% endif %}</td>
             </tr>
             {% empty %}
@@ -116,7 +116,7 @@
               <td>{{ s.subject|default:"—" }}</td>
               <td>{{ s.teacher|default:"—" }}</td>
               <td>{{ s.date }}</td>
-              <td><span class="badge bg-secondary bg-opacity-10 text-secondary" style="font-size:.8rem;">{{ s.enrolled_students.count }}</span></td>
+              <td><span class="badge bg-secondary bg-opacity-10 text-secondary" style="font-size:.8rem;">{{ s.n_students }}</span></td>
               <td>{% if s.is_active %}<span class="badge-active">Active</span>{% else %}<span class="badge-inactive">Past</span>{% endif %}</td>
             </tr>
             {% empty %}

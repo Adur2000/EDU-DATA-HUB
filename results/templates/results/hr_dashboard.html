@@ -66,7 +66,11 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
 <div class="hdr">
   <div>
     <h2>👥 HR & Payroll</h2>
-    <div style="opacity:.8;font-size:9.5pt;margin-top:4px;">Contracts · Leave Management · Payroll</div>
+    <div style="opacity:.8;font-size:9.5pt;margin-top:4px;">Contracts · Leave Management · Payroll · Suggestions & Feedback</div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a class="btn btn-primary" href="{% url 'hr_feedback_inbox' %}" style="text-decoration:none;">💬 Suggestions & Feedback{% if feedback_stats and feedback_stats.new %} ({{ feedback_stats.new }} new){% endif %}</a>
+    <a class="btn btn-secondary" href="{% url 'hr_feedback_settings' %}" style="text-decoration:none;">⚙️ Workflow</a>
   </div>
 </div>
 
@@ -80,6 +84,12 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
   <div class="kpi green"><div class="n">{{ active_contracts }}</div><div class="l">Active Contracts</div></div>
   <div class="kpi orange" {% if pending_leaves %}onclick="location.hash='#tab-leaves';document.getElementById('tab-leaves').scrollIntoView({behavior:'smooth'});" style="cursor:pointer;" title="Click to review pending leave requests"{% endif %}><div class="n">{{ pending_leaves }}</div><div class="l">Pending Leaves{% if pending_leaves %} — awaiting your approval{% endif %}</div></div>
   <div class="kpi purple"><div class="n">KES {{ payroll_this_month|floatformat:0 }}</div><div class="l">Payroll This Month</div></div>
+  {% if feedback_stats %}
+  <div class="kpi blue" style="cursor:pointer;" onclick="location.href='{% url 'hr_feedback_inbox' %}'" title="Open the Suggestions & Feedback inbox">
+    <div class="n">{{ feedback_stats.new }}</div>
+    <div class="l">New Suggestions{% if feedback_stats.unassigned %} · {{ feedback_stats.unassigned }} unassigned{% endif %}</div>
+  </div>
+  {% endif %}
 </div>
 
 <!-- TAB: Contracts -->

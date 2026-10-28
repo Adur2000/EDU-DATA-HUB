@@ -39,7 +39,8 @@ User = get_user_model()
 
 class TransportDashboardMapProviderTests(TestCase):
     """The live-tracking map must use Google Maps when GOOGLE_MAPS_API_KEY is
-    set and fall back to Leaflet/OpenStreetMap without it (never broken)."""
+    set and fall back to Leaflet + OpenFreeMap (both keyless) without it
+    (never broken, never a watermarked CARTO tile)."""
 
     def setUp(self):
         self.school = School.objects.create(name="Test Academy")
@@ -67,7 +68,9 @@ class TransportDashboardMapProviderTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         body = resp.content.decode()
         self.assertIn("unpkg.com/leaflet", body)                # Leaflet fallback is loaded
+        self.assertIn("tiles.openfreemap.org/styles/", body)    # keyless OpenFreeMap base style
         self.assertNotIn("maps.googleapis.com", body)           # Google script is NOT loaded
+        self.assertNotIn("basemaps.cartocdn.com", body)         # CARTO's key-gated CDN is gone
         self.assertIn("Google Maps not connected yet", body)    # key-missing banner is shown
 
     def test_google_maps_with_key(self):
@@ -78,7 +81,59 @@ class TransportDashboardMapProviderTests(TestCase):
         body = resp.content.decode()
         self.assertIn("maps.googleapis.com/maps/api/js?key=AIza-test-key", body)
         self.assertNotIn("unpkg.com/leaflet", body)             # Leaflet not loaded when Google is active
+        self.assertNotIn("tiles.openfreemap.org", body)         # neither is the OpenFreeMap bootstrap
         self.assertNotIn("Google Maps not connected yet", body)  # banner hidden
+
+
+class TrackingDashboardTests(TestCase):
+    """The full-screen tracking dashboard exists, is gated by the transport
+    permission, and no tracking map points at OSM's blocked tile servers
+    (tile.openstreetmap.org answers apps with a 403 "osm.wiki/Blocked" page)
+    or at CARTO's basemaps CDN (since 25 Sep 2026 it serves HTTP 200
+    "API KEY REQUIRED" watermark tiles to unauthenticated clients, which no
+    tileerror fallback can detect)."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Track View Academy")
+        self.user = User.objects.create_user(username="track_admin", email="tv@s.test",
+                                             password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={
+                "plan_type": "trial",
+                "start_date": date.today(),
+                "end_date": date.today() + timedelta(days=30),
+                "is_active": True,
+            },
+        )
+        self.client.force_login(self.user)
+
+    def test_tracking_dashboard_renders(self):
+        resp = self.client.get(reverse("module_transport:tracking_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("unpkg.com/leaflet", body)          # Leaflet, no key needed
+        self.assertIn("tiles.openfreemap.org/styles/", body)  # keyless OpenFreeMap style
+        self.assertIn("maplibre-gl", body)                # rendered inside Leaflet via MapLibre
+        self.assertNotIn("basemaps.cartocdn.com", body)   # no key-gated watermark tiles
+        self.assertIn("api/tracking-feed", body)          # polls the shared feed
+        # The blocked tile *URL* must never be wired up (comments may mention it).
+        self.assertNotIn(".tile.openstreetmap.org/{z}", body)
+
+    def test_tracking_dashboard_requires_login(self):
+        self.client.logout()
+        resp = self.client.get(reverse("module_transport:tracking_dashboard"))
+        self.assertEqual(resp.status_code, 302)  # redirected to the login page
+
+    def test_dashboard_tab_drops_blocked_tiles(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("GOOGLE_MAPS_API_KEY", None)
+            body = self.client.get(reverse("module_transport:dashboard")).content.decode()
+        self.assertNotIn(".tile.openstreetmap.org/{z}", body)
+        self.assertIn("tiles.openfreemap.org/styles/", body)   # keyless OpenFreeMap style
+        self.assertNotIn("basemaps.cartocdn.com", body)        # no watermark tiles
 
 
 class TrackingEngineTests(TestCase):
@@ -831,6 +886,16 @@ class ParentTrackingTests(TestCase):
         self.assertIn("Home Loop", body)
         self.assertIn("Stage", body)
 
+    def test_parent_map_uses_keyless_tiles(self):
+        # The parent map must load OpenFreeMap (no API key) and never CARTO's
+        # key-gated CDN, which now serves watermark tiles to anonymous clients.
+        self.client.force_login(self.parent)
+        body = self.client.get(self.url).content.decode()
+        self.assertIn("unpkg.com/leaflet", body)
+        self.assertIn("tiles.openfreemap.org/styles/", body)
+        self.assertNotIn("basemaps.cartocdn.com", body)
+        self.assertNotIn(".tile.openstreetmap.org/{z}", body)
+
     def test_parent_feed_is_scoped_to_their_child(self):
         other_school = School.objects.create(name="Elsewhere Academy")
         other_vehicle = Vehicle.objects.create(
@@ -906,3 +971,93 @@ class PositionRetentionTests(TestCase):
     def test_dry_run_deletes_nothing(self):
         call_command("prune_vehicle_positions", "--days", "90", "--dry-run")
         self.assertEqual(VehiclePosition.objects.count(), 2)
+
+
+class DriverLoginLinkTests(_DriverFixture):
+    """Driver Tracking Mode authenticates through ``Driver.user``: with no
+    linked login the driver page 403s and no GPS ever arrives, so every
+    vehicle stays at "No signal". The transport dashboard must expose the
+    link and the server must guard it (school isolation, one login per
+    driver)."""
+
+    def _payload(self, **extra):
+        data = {
+            "name": "Jane Wanjiku",
+            "license_number": "DL-9",
+            "license_expiry": str(date.today() + timedelta(days=200)),
+            "contact": "0700000009",
+            "emergency_contact": "",
+            "assigned_vehicle": "",
+            "status": "active",
+            "notes": "",
+            "user": "",
+        }
+        data.update(extra)
+        return data
+
+    def test_dashboard_offers_login_link(self):
+        pupil = User.objects.create_user(username="kid_pupil", password="x", role="student")
+        pupil.school = self.school
+        pupil.save()
+        guardian = User.objects.create_user(username="kid_parent", password="x", role="parent")
+        guardian.school = self.school
+        guardian.save()
+        self.client.force_login(self.admin_user)
+        resp = self.client.get(reverse("module_transport:dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn("<th>Login</th>", body)            # new table column
+        self.assertIn('name="user"', body)              # login select in the forms
+        self.assertIn("driver_one", body)               # the linked account is shown
+        self.assertIn("Without a linked login", body)   # explains the consequence
+        # Portal accounts must never be offered as a bus GPS source.
+        self.assertNotIn("kid_pupil", body)
+        self.assertNotIn("kid_parent", body)
+
+    def test_add_driver_links_login(self):
+        self.client.force_login(self.admin_user)
+        url = reverse("module_transport:driver_add")
+        resp = self.client.post(url, self._payload(user=str(self.staff_user.id)))
+        self.assertEqual(resp.status_code, 302)
+        driver = Driver.objects.get(name="Jane Wanjiku")
+        self.assertEqual(driver.user_id, self.staff_user.id)
+        # A second driver may not steal the same login.
+        resp = self.client.post(
+            url, self._payload(name="John Doe", user=str(self.staff_user.id))
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.assertIsNone(Driver.objects.get(name="John Doe").user_id)
+
+    def test_add_driver_rejects_foreign_school_login(self):
+        foreign_school = School.objects.create(name="Rival Academy")
+        stranger = User.objects.create_user(
+            username="foreign_driver", password="x", role="staff"
+        )
+        stranger.school = foreign_school
+        stranger.save()
+        self.client.force_login(self.admin_user)
+        self.client.post(
+            reverse("module_transport:driver_add"),
+            self._payload(user=str(stranger.id)),
+        )
+        driver = Driver.objects.get(name="Jane Wanjiku")
+        self.assertIsNone(driver.user_id)  # never linked across schools
+
+    def test_student_account_cannot_be_linked(self):
+        pupil = User.objects.create_user(username="kid_pupil", password="x", role="student")
+        pupil.school = self.school
+        pupil.save()
+        self.client.force_login(self.admin_user)
+        self.client.post(
+            reverse("module_transport:driver_add"),
+            self._payload(user=str(pupil.id)),
+        )
+        self.assertIsNone(Driver.objects.get(name="Jane Wanjiku").user_id)
+
+    def test_driver_without_login_cannot_send_gps(self):
+        self.driver.user = None
+        self.driver.save()
+        self.client.force_login(self.driver_user)
+        resp = self._ping({"vehicle_id": self.vehicle.id, "lat": -1.29, "lng": 36.82})
+        self.assertEqual(resp.status_code, 403)
+        self.assertFalse(VehiclePosition.objects.filter(vehicle=self.vehicle).exists())

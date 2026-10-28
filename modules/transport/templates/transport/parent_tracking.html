@@ -99,21 +99,26 @@ body{background:#f0f2f5;}
 </div>
 
 {% if has_children %}
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+{% include "transport/_basemap.html" %}
 <script>
 (function () {
   const initial = {{ map_payload|safe }};
   const FRESH_S = {{ fresh_seconds|default:30 }};
   const STALE_S = {{ stale_seconds|default:180 }};
   const el = (id) => document.getElementById(id);
-  let map = null, markers = {};
+  const STATUS_TEXT = { fresh: 'Live', stale: 'Stale', offline: 'Not reporting', no_signal: 'No signal' };
+  let map = null, markers = {}, liveCache = {};
 
   function statusOf(ageSeconds) {
     if (ageSeconds == null) return 'no_signal';
     if (ageSeconds <= FRESH_S) return 'fresh';
     if (ageSeconds <= STALE_S) return 'stale';
     return 'offline';
+  }
+
+  function hx(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&#38;').replace(/</g, '&#60;').replace(/>/g, '&#62;');
   }
 
   function busIcon(state) {
@@ -124,13 +129,23 @@ body{background:#f0f2f5;}
     });
   }
 
-  function init() {
-    if (!window.L) { setTimeout(init, 400); return; }
-    const first = (initial || []).find((p) => p.lat != null && p.lng != null);
-    map = L.map('pt-map').setView(first ? [first.lat, first.lng] : [-1.286389, 36.817223], 12);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19, attribution: '© <a href="https://openstreetmap.org">OpenStreetMap</a>'
-    }).addTo(map);
+  // Error-card content: latest GPS positions with their real status, so a
+  // tile-provider outage never hides where the bus actually is.
+  function mapUnavailableInfo(slot) {
+    const rows = (initial || []).filter((p) => p.lat != null && p.lng != null).map((p) => {
+      const live = liveCache[p.id] || {};
+      const st = live.status || p.status;
+      return '<tr><td>' + hx(p.reg) + '</td><td>' + hx(STATUS_TEXT[st] || st) + '</td>'
+        + '<td>' + Number(p.lat).toFixed(5) + ', ' + Number(p.lng).toFixed(5) + '</td>'
+        + '<td>' + hx(live.timestamp || '—') + '</td></tr>';
+    }).join('');
+    slot.innerHTML = rows
+      ? '<table><thead><tr><th>Vehicle</th><th>GPS</th><th>Last coordinates</th><th>Updated</th>'
+        + '</tr></thead><tbody>' + rows + '</tbody></table>'
+      : '<p class="basemap-fail-note" style="margin:6px 0 0;">No vehicle has reported a position yet.</p>';
+  }
+
+  function placeVehicles() {
     (initial || []).forEach((p) => {
       if (p.stop && p.stop.lat != null && p.stop.lng != null) {
         L.circle([p.stop.lat, p.stop.lng], {
@@ -141,11 +156,24 @@ body{background:#f0f2f5;}
       }
       if (p.lat != null && p.lng != null) {
         markers[p.id] = L.marker([p.lat, p.lng], { icon: busIcon(p.status) }).addTo(map)
-          .bindPopup('<strong>' + p.reg + '</strong><br>' + (p.status === 'fresh'
+          .bindPopup('<strong>' + hx(p.reg) + '</strong><br>' + (p.status === 'fresh'
             ? 'Live position' : 'Last known position'));
       }
     });
     status('Last refreshed ' + new Date().toLocaleTimeString());
+  }
+
+  function init() {
+    const first = (initial || []).find((p) => p.lat != null && p.lng != null);
+    // Base tiles come from OpenFreeMap via EduBasemap (see _basemap.html);
+    // it falls back to keyless Esri tiles, then to a retry card, while the
+    // 20-second feed below keeps running either way.
+    window.EduBasemap.create('pt-map', {
+      center: first ? [first.lat, first.lng] : [-1.286389, 36.817223],
+      zoom: 12,
+      onUnavailable: mapUnavailableInfo
+    }).then((m) => { map = m; placeVehicles(); })
+      .catch(() => { status('Map unavailable — latest positions are shown on the map panel.'); });
     setInterval(refresh, 20000);
   }
 
@@ -158,6 +186,9 @@ body{background:#f0f2f5;}
         let moved = 0, stale = 0;
         (data.vehicles || []).forEach((v) => {
           if (v.lat == null || v.lng == null) { stale++; return; }
+          // Remember the freshest truth per vehicle for the error card —
+          // stale fixes are never presented as live positions.
+          liveCache[v.id] = { status: statusOf(v.age_seconds), timestamp: v.timestamp };
           const st = statusOf(v.age_seconds);
           if (st !== 'fresh') { stale++; return; }   // never animate a stale position
           moved++;
@@ -168,6 +199,7 @@ body{background:#f0f2f5;}
         });
         status('Refreshed ' + new Date().toLocaleTimeString() +
                ' · ' + moved + ' live, ' + stale + ' not reporting');
+        if (window.EduBasemap) window.EduBasemap.refreshInfo('pt-map');
       })
       .catch(() => status('Live feed unavailable — showing last loaded positions.'));
   }

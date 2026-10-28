@@ -1,0 +1,149 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ school.name }} — Tuition Management</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+</head>
+<body class="ct-body">
+{% include "partials/ct_bars.html" %}
+{% include "partials/ct_sidebar.html" with active="tuition" %}
+
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>🎓 {{ school.name }}</h1>
+            <p class="sub">Tuition Management customer — entitlement, subscription and activity.</p>
+        </div>
+        <div class="ct-tools">
+            <span class="ct-live">LIVE</span>
+            <a class="ct-btn ghost" href="{% url 'ct_tuition' %}">← All customers</a>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for m in messages %}
+        <div class="ct-msg {{ m.tags }}">{{ m }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="ct-kpi-grid">
+        <div class="ct-kpi"><div class="k-label">Entitlement</div>
+            <div class="k-value">{% if state.allowed %}● {% else %}○ {% endif %}{{ state.label }}</div>
+            <div class="k-delta">{{ state.status }}{% if state.reason %} · {{ state.reason }}{% endif %}</div></div>
+        <div class="ct-kpi blue"><div class="k-label">Customer type</div>
+            <div class="k-value">{% if school.tenant_mode == "tuition_only" %}Tuition-only{% else %}Full-school{% endif %}</div>
+            <div class="k-delta">tenant mode: {{ school.tenant_mode }}</div></div>
+        <div class="ct-kpi"><div class="k-label">Students</div><div class="k-value">{{ stats.students }}</div><div class="k-delta">tuition student records</div></div>
+        <div class="ct-kpi"><div class="k-label">Tutors</div><div class="k-value">{{ stats.tutors }}</div><div class="k-delta">tuition teacher records</div></div>
+        <div class="ct-kpi"><div class="k-label">Sessions</div><div class="k-value">{{ stats.sessions }}</div><div class="k-delta">booked tuition sessions</div></div>
+        <div class="ct-kpi green"><div class="k-label">Payments</div><div class="k-value">{{ stats.payments }}</div><div class="k-delta">KES {{ stats.payments_total|floatformat:2 }} recorded</div></div>
+    </div>
+
+    <div class="ct-gov-grid">
+        <!-- ========== ENTITLEMENT MANAGEMENT ========== -->
+        <div class="ct-panel">
+            <h3>🔑 Tuition Management entitlement</h3>
+            <p class="p-sub">
+                {% if ent %}
+                    Current row: <b>{{ ent.get_status_display }}</b> · {{ ent.get_plan_display }}
+                    · {{ ent.start_date|date:"d M Y"|default:"no start" }} → {{ ent.end_date|date:"d M Y"|default:"no expiry" }}
+                    {% if ent.updated_by %} · last changed by {{ ent.updated_by.username }}{% endif %}
+                {% else %}
+                    No explicit entitlement row — the customer is on the legacy rule
+                    (module flag + platform subscription). Activating creates the first row.
+                {% endif %}
+            </p>
+
+            <form method="post" action="{% url 'ct_tuition_entitlement' school.pk %}"
+                  onsubmit="return confirm('Confirm this change to Tuition Management access for {{ school.name }}?');">
+                {% csrf_token %}
+                <div class="ct-toggle-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+                    <label>Status
+                        <select class="ct-select" name="status">
+                            {% for v, l in status_choices %}
+                            <option value="{{ v }}" {% if ent.status == v %}selected{% endif %}>{{ l }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label>Plan
+                        <select class="ct-select" name="plan">
+                            {% for v, l in plan_choices %}
+                            <option value="{{ v }}" {% if ent.plan == v %}selected{% endif %}>{{ l }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label>Start date
+                        <input class="ct-input" type="date" name="start_date" value="{{ ent.start_date|date:'Y-m-d'|default:'' }}">
+                    </label>
+                    <label>End date (blank = no expiry)
+                        <input class="ct-input" type="date" name="end_date" value="{{ ent.end_date|date:'Y-m-d'|default:'' }}">
+                    </label>
+                </div>
+                <label style="display:block;margin-top:10px;">Reason (required to suspend or disable — recorded in the audit log)
+                    <input class="ct-input" type="text" name="reason" maxlength="255" placeholder="e.g. non-payment, customer request, trial start">
+                </label>
+                <button class="ct-btn gold" type="submit" style="margin-top:12px;">💾 Save entitlement</button>
+            </form>
+        </div>
+
+        <!-- ========== SUBSCRIPTION / MODULE / SUSPENSION ========== -->
+        <div class="ct-panel">
+            <h3>📦 Platform state</h3>
+            <p class="p-sub">
+                {% if sub %}
+                    Subscription: <b>{{ sub.get_plan_type_display }}</b>
+                    · {{ sub.start_date|date:"d M Y" }} → {{ sub.end_date|date:"d M Y"|default:"no expiry" }}
+                    · {{ sub.is_active|yesno:"active,inactive" }}
+                    · valid: {{ sub.is_valid|yesno:"yes,no" }}
+                {% else %}
+                    No platform subscription record (a tuition-only customer does not need one).
+                {% endif %}
+                <br>
+                Tuition module flag (legacy switch):
+                <b>{{ feature_on|yesno:"on,off" }}</b>
+                {% if control.is_suspended %}<br>⛔ School is platform-suspended — tuition access is blocked regardless of entitlement.{% endif %}
+            </p>
+
+            <form method="post" action="{% url 'ct_tuition_feature' school.pk %}">
+                {% csrf_token %}
+                <label class="ct-toggle" style="display:flex;align-items:center;gap:10px;">
+                    <span>Tuition module visible for this school's users</span>
+                    <span class="ct-switch">
+                        <input type="checkbox" name="tuition" {% if feature_on %}checked{% endif %}>
+                        <span class="slider"></span>
+                    </span>
+                </label>
+                <button class="ct-btn" type="submit" style="margin-top:10px;">💾 Save module flag</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========== RECENT ADMINISTRATIVE EVENTS ========== -->
+    <div class="ct-panel">
+        <h3>📜 Recent administrative activity</h3>
+        {% if events %}
+        <div class="ct-table-wrap">
+            <table class="ct-table">
+                <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Module</th></tr></thead>
+                <tbody>
+                {% for a in events %}
+                <tr>
+                    <td>{{ a.timestamp|date:"d M Y H:i" }}</td>
+                    <td>{{ a.user.username|default:"system" }}</td>
+                    <td>{{ a.action }}</td>
+                    <td>{{ a.module|default:"—" }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="p-sub">No audited tuition activity for this customer yet.</p>
+        {% endif %}
+    </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,515 @@
+{% extends shell_base|default:"base.html" %}
+{% block portal_content %}{% block content %}
+<style>
+body{background:#eef1f5;}
+.td-wrap{max-width:1700px;margin:18px auto 40px;padding:0 16px;}
+.td-top{background:linear-gradient(135deg,#0f2740,#123a63);color:#fff;border-radius:14px;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;box-shadow:0 6px 20px rgba(15,39,64,.18);}
+.td-brand{display:flex;align-items:center;gap:12px;}
+.td-brand .ic{font-size:22pt;}
+.td-brand h2{margin:0;font-size:16pt;}
+.td-brand .sub{font-size:9pt;opacity:.75;margin-top:3px;}
+.td-pills{display:flex;gap:8px;flex-wrap:wrap;}
+.td-pill{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 14px;min-width:92px;text-align:center;}
+.td-pill b{display:block;font-size:16pt;line-height:1.15;}
+.td-pill span{font-size:8pt;text-transform:uppercase;letter-spacing:.4px;opacity:.82;}
+.td-pill.live b{color:#4ade80;}.td-pill.trip b{color:#7dd3fc;}.td-pill.stale b{color:#fcd34d;}.td-pill.off b{color:#fca5a5;}
+.td-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.td-btn{border:none;border-radius:8px;padding:8px 14px;font-size:10pt;cursor:pointer;text-decoration:none;display:inline-block;white-space:nowrap;}
+.td-btn.primary{background:#1565c0;color:#fff;}.td-btn.primary:hover{background:#0d47a1;}
+.td-btn.ghost{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3);}
+.td-btn.ghost:hover{background:rgba(255,255,255,.24);}
+.td-updated{font-size:9pt;opacity:.85;}
+.td-body{display:grid;grid-template-columns:340px minmax(0,1fr);gap:14px;margin-top:14px;align-items:start;}
+/* ── Sidebar ── */
+.td-side{background:#fff;border:1px solid #e3e9f2;border-radius:12px;box-shadow:0 2px 10px rgba(15,39,64,.06);display:flex;flex-direction:column;max-height:calc(100vh - 220px);min-height:520px;overflow:hidden;}
+.td-side-head{padding:12px;border-bottom:1px solid #eef2f7;}
+.td-search{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #d4dced;border-radius:8px;font-size:10pt;}
+.td-chips{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;}
+.td-chip{border:1px solid #d4dced;background:#f7f9fc;border-radius:20px;padding:4px 10px;font-size:8.5pt;cursor:pointer;color:#41536b;}
+.td-chip span{background:#e3eaf5;border-radius:10px;padding:0 6px;margin-left:3px;font-weight:700;}
+.td-chip.active{background:#1565c0;border-color:#1565c0;color:#fff;}
+.td-chip.active span{background:rgba(255,255,255,.25);}
+.td-list{flex:1;overflow-y:auto;padding:8px;}
+.td-card{display:flex;justify-content:space-between;gap:8px;border:1px solid #e6ecf5;border-radius:10px;padding:10px 11px;margin-bottom:8px;cursor:pointer;transition:box-shadow .15s,border-color .15s,transform .15s;background:#fff;}
+.td-card:hover{border-color:#9dbcf0;box-shadow:0 4px 12px rgba(21,101,192,.12);transform:translateY(-1px);}
+.td-card.selected{border-color:#1565c0;background:#f2f7ff;box-shadow:0 4px 14px rgba(21,101,192,.18);}
+.td-card .td-reg{font-weight:700;color:#0f2740;font-size:10.5pt;}
+.td-card .td-driver{font-size:9.5pt;color:#41536b;margin-top:2px;}
+.td-card .td-meta{font-size:8.5pt;color:#8a97ab;margin-top:3px;}
+.td-card .td-right{text-align:right;flex-shrink:0;}
+.td-card .td-speed{font-size:13pt;font-weight:700;color:#0f2740;line-height:1.1;}
+.td-card .td-speed small{font-size:7.5pt;font-weight:600;color:#8a97ab;margin-left:2px;}
+.td-card .td-ago{font-size:8pt;color:#8a97ab;margin-top:3px;}
+.td-status{display:inline-block;border-radius:10px;padding:2px 8px;font-size:8pt;font-weight:700;margin-top:4px;}
+.td-status.fresh{background:#d4edda;color:#155724;border:1px solid #c3e6cb;}
+.td-status.stale{background:#fff3cd;color:#856404;border:1px solid #ffc107;}
+.td-status.offline,.td-status.no_signal{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb;}
+.td-empty{color:#8a97ab;font-size:9.5pt;text-align:center;padding:22px 10px;}
+.td-panel{border-top:1px solid #eef2f7;padding:12px;}
+.td-panel-title{font-size:9pt;font-weight:700;color:#0f2740;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;}
+.td-select{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d4dced;border-radius:8px;font-size:10pt;margin-bottom:8px;}
+.td-trip-btns{display:flex;gap:8px;}
+.td-trip-btns .td-btn{flex:1;text-align:center;font-size:9.5pt;padding:8px 6px;}
+.td-trip-btns .td-btn.secondary{background:#eef2f7;color:#28405e;}
+.td-hint{font-size:8.5pt;color:#8a97ab;margin-top:6px;}
+.td-eta{font-size:9.5pt;color:#41536b;max-height:230px;overflow-y:auto;}
+.td-eta table{width:100%;border-collapse:collapse;font-size:9pt;}
+.td-eta th{background:#f2f5fa;color:#28405e;padding:6px;font-size:8.5pt;}
+.td-eta td{padding:5px 6px;border-bottom:1px solid #eef2f7;text-align:left;}
+.td-warn{background:#fff3cd;border:1px solid #ffc107;color:#856404;border-radius:6px;padding:6px 8px;margin-bottom:6px;font-size:8.5pt;}
+/* ── Map ── */
+.td-map-col{background:#fff;border:1px solid #e3e9f2;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(15,39,64,.06);}
+.td-map-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border-bottom:1px solid #eef2f7;flex-wrap:wrap;}
+.td-legend{font-size:9pt;color:#41536b;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.td-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px;}
+.td-legend i.live{background:#1565c0;}.td-legend i.stale{background:#f59e0b;}.td-legend i.off{background:#9aa5b1;}
+.td-map-tools{display:flex;gap:8px;}
+.td-tool{border:1px solid #d4dced;background:#f7f9fc;border-radius:8px;padding:6px 11px;font-size:9pt;cursor:pointer;color:#28405e;}
+.td-tool:hover{background:#eaf1fb;border-color:#9dbcf0;}
+.td-tool.on{background:#1565c0;border-color:#1565c0;color:#fff;}
+.td-map-holder{position:relative;}
+#td-map{width:100%;height:calc(100vh - 235px);min-height:480px;background:#e8f0fe;}
+.td-nogps{position:absolute;inset:0;z-index:700;display:flex;align-items:center;justify-content:center;padding:16px;pointer-events:none;}
+.td-nogps-card{pointer-events:auto;background:rgba(255,255,255,.96);border:1px solid #d4dced;border-radius:12px;box-shadow:0 8px 24px rgba(15,39,64,.18);max-width:520px;width:100%;padding:18px 20px;text-align:center;}
+.td-nogps-card .ic{font-size:26pt;display:block;margin-bottom:4px;}
+.td-nogps-card h3{margin:0 0 6px;font-size:12.5pt;color:#0f2740;}
+.td-nogps-card p{margin:0 0 6px;font-size:9.5pt;color:#41536b;line-height:1.55;}
+.td-nogps-card .td-nogps-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;}
+.td-marker{display:flex;align-items:center;justify-content:center;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 7px rgba(0,0,0,.4);font-size:15px;}
+@media(max-width:980px){
+  .td-body{grid-template-columns:1fr;}
+  .td-side{max-height:none;min-height:0;}
+  .td-list{max-height:38vh;}
+  #td-map{height:52vh;min-height:340px;}
+}
+</style>
+
+<div class="td-wrap">
+
+  <!-- TOP BAR -->
+  <div class="td-top">
+    <div class="td-brand">
+      <span class="ic">🛰️</span>
+      <div>
+        <h2>Live Fleet Tracking</h2>
+        <div class="sub">
+          {% if school %}{{ school.name }} · {% endif %}Driver Tracking Mode — positions update while a driver's page is open and permitted
+        </div>
+      </div>
+    </div>
+    <div class="td-pills">
+      <div class="td-pill live"><b id="c-live">0</b><span>Reporting live</span></div>
+      <div class="td-pill trip"><b id="c-trip">0</b><span>On trip</span></div>
+      <div class="td-pill stale"><b id="c-stale">0</b><span>Stale</span></div>
+      <div class="td-pill off"><b id="c-off">0</b><span>Not reporting</span></div>
+    </div>
+    <div class="td-actions">
+      <span id="td-updated" class="td-updated">Connecting…</span>
+      <button class="td-btn ghost" onclick="refreshFeed(true)">🔄 Refresh</button>
+      <a class="td-btn ghost" href="{% url 'module_transport:dashboard' %}">← Transport</a>
+    </div>
+  </div>
+
+  <!-- BODY -->
+  <div class="td-body">
+
+    <aside class="td-side">
+      <div class="td-side-head">
+        <input id="td-search" class="td-search" type="search" placeholder="🔍 Search registration, driver or route" oninput="onSearch(this.value)">
+        <div class="td-chips">
+          <button class="td-chip active" data-f="all" onclick="setFilter('all',this)">All <span id="n-all">0</span></button>
+          <button class="td-chip" data-f="fresh" onclick="setFilter('fresh',this)">Live <span id="n-fresh">0</span></button>
+          <button class="td-chip" data-f="trip" onclick="setFilter('trip',this)">On trip <span id="n-trip">0</span></button>
+          <button class="td-chip" data-f="offline" onclick="setFilter('offline',this)">Offline <span id="n-off">0</span></button>
+        </div>
+      </div>
+
+      <div id="td-list" class="td-list"><div class="td-empty">Loading fleet…</div></div>
+
+      <div class="td-panel">
+        <div class="td-panel-title">Trip control</div>
+        <select id="td-trip-vehicle" class="td-select"><option value="">Select vehicle…</option></select>
+        <div class="td-trip-btns">
+          <button class="td-btn primary" onclick="tripAction('start')">▶ Start Trip</button>
+          <button class="td-btn secondary" onclick="tripAction('end')">⏹ End Trip</button>
+        </div>
+        <div id="td-trip-status" class="td-hint"></div>
+      </div>
+
+      <div class="td-panel">
+        <div class="td-panel-title">⏱ Stop ETAs <span id="td-eta-reg" style="color:#1565c0;"></span></div>
+        <div id="td-eta" class="td-eta">Select a vehicle on the map or in the list to see its stop ETAs.</div>
+      </div>
+    </aside>
+
+    <div class="td-map-col">
+      <div class="td-map-bar">
+        <span class="td-legend">
+          <span><i class="live"></i>Live</span>
+          <span><i class="stale"></i>Stale</span>
+          <span><i class="off"></i>Not reporting</span>
+        </span>
+        <span class="td-hint" style="margin:0;">Auto-refresh 10s · Fresh ≤{{ fresh_seconds }}s · Stale ≤{{ stale_seconds }}s</span>
+        <div class="td-map-tools">
+          <button class="td-tool" id="td-stops" onclick="toggleStops()">📍 Stops & geofences</button>
+          <button class="td-tool" onclick="refreshFeed(true)">🔄 Refresh</button>
+        </div>
+      </div>
+      <div class="td-map-holder">
+        <div id="td-map"></div>
+        <div id="td-nogps" class="td-nogps" hidden>
+          <div class="td-nogps-card">
+            <span class="ic">🛰️</span>
+            <h3 id="td-nogps-title">Waiting for the first GPS position</h3>
+            <p id="td-nogps-note">No vehicle has reported a position yet, so there is nothing to plot on the map.</p>
+            <p>Vehicles appear here the moment a driver opens <strong>Driver Tracking Mode</strong> on their phone (or a vehicle GPS device pings) while a trip is active. The 10-second tracking feed below is already running — the map and the list update together as soon as a fix arrives.</p>
+            <div class="td-nogps-actions">
+              <button class="td-tool" onclick="toggleStops()">📍 Stops & geofences</button>
+              <button class="td-tool" onclick="refreshFeed(true)">🔄 Refresh</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% include "transport/_basemap.html" %}
+<script>
+// ── State ────────────────────────────────────────────────────────
+let map = null, markers = {}, stopsLayer = null, stopsVisible = false;
+let feed = null, selectedId = null, filter = 'all', query = '', firstFit = true, autoStopsDone = false;
+
+const STATUS_LABEL = { fresh: 'Live', stale: 'Stale', offline: 'Not reporting', no_signal: 'No signal' };
+const STATUS_ORDER = { fresh: 0, stale: 1, no_signal: 2, offline: 3 };
+
+// Base tiles: OpenFreeMap (keyless) via EduBasemap — see _basemap.html.
+// It falls back to Esri raster tiles, then to an error card with retry,
+// while the GPS feed below keeps updating either way.
+
+// ── Helpers ──────────────────────────────────────────────────────
+function esc(s) {
+  // Numeric entities: <script> content is raw text, so these reach the DOM as-is.
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&#38;')
+    .replace(/</g, '&#60;')
+    .replace(/>/g, '&#62;')
+    .replace(/"/g, '&#34;');
+}
+function getCookie(name) {
+  const m = document.cookie.match(new RegExp('(^|;\\s*)' + name + '=([^;]*)'));
+  return m ? decodeURIComponent(m[2]) : null;
+}
+function vehicles() { return (feed && feed.vehicles) || []; }
+function setStatus(msg) { document.getElementById('td-updated').textContent = msg; }
+function matches(v) {
+  const st = v.gps_status;
+  if (filter === 'fresh' && st !== 'fresh') return false;
+  if (filter === 'trip' && !v.trip) return false;
+  if (filter === 'offline' && st === 'fresh') return false;
+  if (!query) return true;
+  const hay = [v.reg, v.driver || '', v.route ? v.route.name : ''].join(' ').toLowerCase();
+  return hay.includes(query);
+}
+function setFilter(f, btn) {
+  filter = f;
+  document.querySelectorAll('.td-chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  renderList();
+}
+function onSearch(q) { query = q.trim().toLowerCase(); renderList(); }
+
+// ── Map ──────────────────────────────────────────────────────────
+function initMap() {
+  // The GPS feed is independent of the map tiles: start it immediately.
+  refreshFeed(true);
+  setInterval(() => { if (!document.hidden) refreshFeed(false); }, 10000);
+  window.EduBasemap.create('td-map', {
+    center: [-1.286389, 36.817223], // Nairobi default
+    zoom: 11,
+    onUnavailable: mapUnavailableInfo
+  }).then(m => {
+    map = m;
+    renderMarkers();
+    if (stopsVisible) {
+      if (!stopsLayer) stopsLayer = L.layerGroup();
+      stopsLayer.addTo(map);
+      drawStops();
+    }
+  }).catch(() => { /* EduBasemap shows the error card with retry */ });
+}
+
+// Error-card content: latest GPS positions with their real status, so a
+// provider outage never hides where the fleet actually is.
+function mapUnavailableInfo(slot) {
+  const vs = vehicles().filter(v => v.lat != null && v.lng != null);
+  if (!vs.length) {
+    slot.innerHTML = '<p class="basemap-fail-note" style="margin:6px 0 0;">No vehicle has reported a position yet.</p>';
+    return;
+  }
+  const rows = vs.map(v => `<tr><td>${esc(v.reg)}</td>` +
+    `<td>${STATUS_LABEL[v.gps_status] || v.gps_status}</td>` +
+    `<td>${Number(v.lat).toFixed(5)}, ${Number(v.lng).toFixed(5)}</td>` +
+    `<td>${esc(v.timestamp || '—')}${v.age_seconds != null ? ` (${v.age_seconds}s ago)` : ''}</td></tr>`).join('');
+  slot.innerHTML = '<table><thead><tr><th>Vehicle</th><th>GPS</th><th>Last coordinates</th><th>Updated</th>' +
+    '</tr></thead><tbody>' + rows + '</tbody></table>';
+}
+
+// Empty-state card: shown only while zero vehicles have a position, so an
+// empty map always explains itself instead of looking broken.
+function updateNoGps() {
+  const box = document.getElementById('td-nogps');
+  if (!box) return;
+  const vs = vehicles();
+  const positioned = vs.filter(v => v.lat != null && v.lng != null).length;
+  const noRoute = vs.filter(v => !v.route).length;
+  if (positioned > 0 || vs.length === 0) { box.hidden = true; return; }
+  box.hidden = false;
+  document.getElementById('td-nogps-title').textContent = 'Waiting for the first GPS position';
+  document.getElementById('td-nogps-note').textContent =
+    `0 of ${vs.length} vehicles have reported a position yet, so there is nothing to plot.` +
+    (noRoute ? ` ${noRoute} of them ${noRoute === 1 ? 'has' : 'have'} no route assigned, so ${noRoute === 1 ? 'it has' : 'they have'} no stops to plot either.` : '');
+  // Until a vehicle reports, plot what real data we do have: the route stops
+  // and geofence rings (once — the operator can still toggle them off).
+  const hasStops = (feed.routes || []).some(r => (r.stops || []).length > 0);
+  if (!autoStopsDone && hasStops && !stopsVisible) {
+    autoStopsDone = true;
+    toggleStops();
+  }
+}
+
+function busIcon(st) {
+  const bg = st === 'fresh' ? '#1565c0' : (st === 'stale' ? '#f59e0b' : '#9aa5b1');
+  return L.divIcon({
+    html: `<div class="td-marker" style="background:${bg};">🚌</div>`,
+    iconSize: [38, 38], iconAnchor: [19, 19], className: ''
+  });
+}
+
+function vehiclePopup(v) {
+  const st = v.gps_status;
+  let html = '<strong>' + esc(v.reg) + '</strong><br>' + esc(v.make) + ' ' + esc(v.model)
+    + '<br>GPS: ' + (STATUS_LABEL[st] || st)
+    + (v.age_seconds != null ? ' (' + v.age_seconds + 's ago)' : '');
+  if (v.lat == null) return html + '<br>No position reported yet.';
+  if (st === 'fresh' && v.speed != null) html += '<br>Speed: ' + Math.round(v.speed) + ' km/h';
+  html += '<br>Updated: ' + esc(v.timestamp || '—');
+  if (v.driver) html += '<br>Driver: ' + esc(v.driver);
+  if (v.trip) html += '<br>Trip: ' + esc(v.trip.type) + ' (started ' + esc(v.trip.started) + ')';
+  if (v.next_stop && v.eta_min != null) html += '<br>Next stop: <strong>' + esc(v.next_stop) + '</strong> in ~' + v.eta_min + ' min';
+  else if (v.next_stop) html += '<br>Next stop: ' + esc(v.next_stop) + ' (ETA unavailable — stale position)';
+  html += '<br><a href="#" onclick="selectVehicle(' + v.id + ');return false;">📋 Show details</a>';
+  return html;
+}
+
+function renderMarkers() {
+  if (!map) return;
+  const seen = {};
+  const bounds = [];
+  vehicles().forEach(v => {
+    if (v.lat == null || v.lng == null) {
+      if (markers[v.id]) { map.removeLayer(markers[v.id]); delete markers[v.id]; }
+      return;
+    }
+    seen[v.id] = true;
+    const pos = [Number(v.lat), Number(v.lng)];
+    const icon = busIcon(v.gps_status);
+    if (markers[v.id]) {
+      markers[v.id].setLatLng(pos);
+      markers[v.id].setIcon(icon);
+      markers[v.id].setPopupContent(vehiclePopup(v));
+    } else {
+      markers[v.id] = L.marker(pos, { icon }).addTo(map).bindPopup(vehiclePopup(v));
+      markers[v.id].on('click', () => { selectedId = v.id; renderList(); renderEtaPanel(v); });
+    }
+    bounds.push(pos);
+  });
+  Object.keys(markers).forEach(id => {
+    if (!seen[id]) { map.removeLayer(markers[id]); delete markers[id]; }
+  });
+  if (firstFit && bounds.length) {
+    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
+    firstFit = false;
+  }
+}
+
+function drawStops() {
+  if (!map || !stopsLayer) return;
+  stopsLayer.clearLayers();
+  (feed.routes || []).forEach(route => {
+    const pts = (route.stops || []).filter(s => s.lat != null && s.lng != null).map(s => [s.lat, s.lng]);
+    if (pts.length > 1) L.polyline(pts, { color: '#1565c0', weight: 3, opacity: 0.55, dashArray: '6 8' }).addTo(stopsLayer);
+    (route.stops || []).forEach(s => {
+      if (s.lat == null || s.lng == null) return;
+      L.circle([s.lat, s.lng], {
+        radius: feed.geofence_radius_m || 150, color: '#1565c0', weight: 1,
+        fillColor: '#42a5f5', fillOpacity: 0.15
+      }).addTo(stopsLayer);
+      L.marker([s.lat, s.lng]).addTo(stopsLayer)
+        .bindPopup('<strong>📍 ' + esc(s.name) + '</strong><br>Route: ' + esc(route.name)
+          + '<br>Pickup: ' + esc(s.pickup || '—') + ' · Drop-off: ' + esc(s.dropoff || '—'));
+    });
+  });
+}
+
+function toggleStops() {
+  stopsVisible = !stopsVisible;
+  document.getElementById('td-stops').classList.toggle('on', stopsVisible);
+  if (!map) return;
+  if (stopsVisible) {
+    if (!stopsLayer) stopsLayer = L.layerGroup();
+    stopsLayer.addTo(map);
+    drawStops();
+  } else if (stopsLayer) {
+    map.removeLayer(stopsLayer);
+  }
+}
+
+// ── Fleet panel ──────────────────────────────────────────────────
+function cardHtml(v) {
+  const st = v.gps_status;
+  const speed = v.speed != null && st === 'fresh'
+    ? `${Math.round(v.speed)}<small>km/h</small>`
+    : `—<small>km/h</small>`;
+  const tripTxt = v.trip
+    ? `${esc(v.trip.type)} trip`
+    : (v.route ? esc(v.route.name) : 'Idle · no route assigned');
+  const ago = v.age_seconds != null ? `${v.age_seconds}s ago` : 'Awaiting first GPS fix';
+  return `<div class="td-card${selectedId === v.id ? ' selected' : ''}" data-id="${v.id}" onclick="selectVehicle(${v.id})">
+    <div class="td-left">
+      <div class="td-reg">${esc(v.reg)}</div>
+      <div class="td-driver">👨‍✈️ ${esc(v.driver || 'No driver assigned')}</div>
+      <div class="td-meta">${tripTxt}</div>
+    </div>
+    <div class="td-right">
+      <div class="td-speed">${speed}</div>
+      <span class="td-status ${st}">${STATUS_LABEL[st] || st}</span>
+      <div class="td-ago">${ago}</div>
+    </div>
+  </div>`;
+}
+
+function renderList() {
+  const list = document.getElementById('td-list');
+  if (!list) return;
+  const all = vehicles().slice().sort((a, b) => {
+    const d = (STATUS_ORDER[a.gps_status] ?? 9) - (STATUS_ORDER[b.gps_status] ?? 9);
+    return d !== 0 ? d : String(a.reg).localeCompare(String(b.reg));
+  });
+  const shown = all.filter(matches);
+  const scrollTop = list.scrollTop;
+  list.innerHTML = shown.length === 0
+    ? `<div class="td-empty">${all.length === 0
+        ? 'No vehicles yet — add a vehicle in Transport to start tracking.'
+        : 'No vehicle matches this filter.'}</div>`
+    : shown.map(cardHtml).join('');
+  list.scrollTop = scrollTop;
+}
+
+function renderCounts() {
+  const vs = vehicles();
+  const live = vs.filter(v => v.gps_status === 'fresh').length;
+  const trip = vs.filter(v => v.trip).length;
+  const stale = vs.filter(v => v.gps_status === 'stale').length;
+  const off = vs.filter(v => v.gps_status !== 'fresh' && v.gps_status !== 'stale').length;
+  document.getElementById('c-live').textContent = live;
+  document.getElementById('c-trip').textContent = trip;
+  document.getElementById('c-stale').textContent = stale;
+  document.getElementById('c-off').textContent = off;
+  document.getElementById('n-all').textContent = vs.length;
+  document.getElementById('n-fresh').textContent = live;
+  document.getElementById('n-trip').textContent = trip;
+  document.getElementById('n-off').textContent = off;
+  return { live: live, total: vs.length };
+}
+
+function renderTripSelect() {
+  const sel = document.getElementById('td-trip-vehicle');
+  const current = sel.value;
+  sel.innerHTML = '<option value="">Select vehicle…</option>' +
+    vehicles().map(v => `<option value="${v.id}">${esc(v.reg)}${v.trip ? ' (on trip)' : ''}</option>`).join('');
+  if (current && vehicles().some(v => String(v.id) === current)) sel.value = current;
+}
+
+function renderEtaPanel(v) {
+  const panel = document.getElementById('td-eta');
+  const reg = document.getElementById('td-eta-reg');
+  if (!v) {
+    reg.textContent = '';
+    panel.textContent = 'Select a vehicle on the map or in the list to see its stop ETAs.';
+    return;
+  }
+  reg.textContent = '— ' + v.reg;
+  if (!v.stops || v.stops.length === 0) {
+    panel.textContent = 'No route/stop ETAs for this vehicle (needs an assigned route with stop coordinates).';
+    return;
+  }
+  let html = '';
+  if (v.gps_status && v.gps_status !== 'fresh') {
+    html += `<div class="td-warn">⚠ Last position is ${STATUS_LABEL[v.gps_status] || v.gps_status} — ETAs are unavailable until this bus reports again.</div>`;
+  }
+  html += `<div class="td-hint" style="margin:0 0 6px;">⏱ Straight-line estimates from the last accepted position — not road-routing.</div>`;
+  html += `<table><thead><tr><th>#</th><th>Stop</th><th>Distance</th><th>ETA</th></tr></thead><tbody>`;
+  v.stops.forEach(s => {
+    html += `<tr><td>${s.stop_order}</td><td>${esc(s.stop_name)}</td>`
+      + `<td>${s.distance_km != null ? s.distance_km + ' km' : '—'}</td>`
+      + `<td>${s.eta_min != null ? s.eta_min + ' min (' + esc(s.eta_time) + ')' : '—'}</td></tr>`;
+  });
+  panel.innerHTML = html + '</tbody></table>';
+}
+
+function selectVehicle(id) {
+  selectedId = id;
+  renderList();
+  const v = vehicles().find(x => x.id === id);
+  if (!v) return;
+  renderEtaPanel(v);
+  if (map && v.lat != null && v.lng != null) {
+    map.setView([Number(v.lat), Number(v.lng)], Math.max(map.getZoom() || 12, 13));
+    if (markers[id]) markers[id].openPopup();
+  }
+}
+
+// ── Feed ─────────────────────────────────────────────────────────
+function refreshFeed(manual) {
+  fetch("{% url 'module_transport:api_tracking_feed' %}", { credentials: 'same-origin' })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(data => {
+      feed = data;
+      const counts = renderCounts();
+      renderList();
+      renderTripSelect();
+      renderMarkers();
+      updateNoGps();
+      if (stopsVisible) drawStops();
+      const sel = vehicles().find(v => v.id === selectedId);
+      if (sel) renderEtaPanel(sel);
+      setStatus(`Last updated: ${new Date().toLocaleTimeString()} · ${counts.live}/${counts.total} reporting live`);
+      if (window.EduBasemap) window.EduBasemap.refreshInfo('td-map');
+    })
+    .catch(() => setStatus('⚠ GPS feed unavailable — retrying…'));
+}
+
+function tripAction(action) {
+  const sel = document.getElementById('td-trip-vehicle');
+  const status = document.getElementById('td-trip-status');
+  const id = sel.value;
+  if (!id) { status.textContent = 'Choose a vehicle first.'; return; }
+  const finalUrl = action === 'start'
+    ? "{% url 'module_transport:api_trip_start' 0 %}".replace('/0/', '/' + id + '/')
+    : "{% url 'module_transport:api_trip_end' 0 %}".replace('/0/', '/' + id + '/');
+  fetch(finalUrl, { method: 'POST', headers: { 'X-CSRFToken': getCookie('csrftoken') } })
+    .then(r => r.json())
+    .then(d => {
+      status.textContent = d.ok
+        ? (action === 'start' ? `Trip started (${d.trip_type}).` : 'Trip ended.')
+        : (d.error || 'Failed.');
+      refreshFeed(true);
+    })
+    .catch(() => { status.textContent = 'Request failed.'; });
+}
+
+document.addEventListener('DOMContentLoaded', initMap);
+if (document.readyState !== 'loading') initMap();
+</script>
+{% endblock %}{% endblock %}

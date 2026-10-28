@@ -34,7 +34,7 @@
               <span class="badge bg-primary bg-opacity-10 text-primary me-1" style="font-size:.78rem;">{{ t.name }}</span>
             {% empty %}<span class="text-muted">—</span>{% endfor %}
           </td>
-          <td><span class="badge bg-secondary bg-opacity-10 text-secondary" style="font-size:.78rem;">{{ subj.sessions.count }} sessions</span></td>
+          <td><span class="badge bg-secondary bg-opacity-10 text-secondary" style="font-size:.78rem;">{{ subj.n_sessions }} sessions</span></td>
           <td>
             <form method="post" action="{% url 'tuition_delete_subject' subj.pk %}" onsubmit="return confirm('Delete subject {{ subj.name }}?');" class="d-inline">
               {% csrf_token %}

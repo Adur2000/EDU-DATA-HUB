@@ -333,6 +333,47 @@
       {% else %}<div class="th-empty">✅ You're all caught up!</div>{% endif %}
     </div>
 
+    {# ---------- HR & Staff Services (real counts from hr_feedback) ---------- #}
+    <div class="th-card">
+      <div class="th-card-head">
+        <h3><span class="hic">🧑‍💼</span>HR & Staff Services</h3>
+        <a href="{% url 'teacher_hr_services' %}">Open →</a>
+      </div>
+      <div class="qa-grid">
+        <a class="qa" href="{% url 'teacher_hr_services' %}#fb-form"><span class="qa-ic ic-blue">💡</span><span class="lbl">Submit a Suggestion</span></a>
+        <a class="qa" href="{% url 'teacher_attendance_tabs' %}"><span class="qa-ic ic-amber">🌴</span><span class="lbl">Apply for Leave</span></a>
+      </div>
+      <div class="th-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:12px;">
+        <div style="background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:9px 11px;">
+          <div style="font-size:16pt;font-weight:800;color:#0f172a;line-height:1.1;">{{ d.hr_pending_leaves }}</div>
+          <div style="font-size:.62rem;color:#64748b;text-transform:uppercase;font-weight:700;">Pending leave</div>
+        </div>
+        <div style="background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:9px 11px;">
+          <div style="font-size:16pt;font-weight:800;color:#0f172a;line-height:1.1;">{{ d.hr_summary.open|default:0 }}</div>
+          <div style="font-size:.62rem;color:#64748b;text-transform:uppercase;font-weight:700;">My open requests</div>
+        </div>
+        <div style="background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:9px 11px;">
+          <div style="font-size:16pt;font-weight:800;color:#0f172a;line-height:1.1;">{{ d.hr_summary.awaiting|default:0 }}</div>
+          <div style="font-size:.62rem;color:#64748b;text-transform:uppercase;font-weight:700;">Awaiting clarification</div>
+        </div>
+        <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:9px 11px;">
+          <div style="font-size:16pt;font-weight:800;color:#991b1b;line-height:1.1;">{{ d.hr_unread }}</div>
+          <div style="font-size:.62rem;color:#991b1b;text-transform:uppercase;font-weight:700;">Unread HR replies</div>
+        </div>
+        <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:9px 11px;">
+          <div style="font-size:16pt;font-weight:800;color:#166534;line-height:1.1;">{{ d.hr_summary.resolved|default:0 }}</div>
+          <div style="font-size:.62rem;color:#166534;text-transform:uppercase;font-weight:700;">Resolved</div>
+        </div>
+      </div>
+      {% if d.hr_balances %}
+      <div style="margin-top:12px;font-size:9pt;color:#64748b;">
+        Leave balance:
+        {% for b in d.hr_balances %}<b style="color:#0f172a;">{{ b.label }} {{ b.remaining }}d</b>{% if not forloop.last %} · {% endif %}{% endfor %}
+        <a href="{% url 'teacher_hr_services' %}" style="margin-left:6px;">all →</a>
+      </div>
+      {% endif %}
+    </div>
+
     <div class="th-card">
       <div class="th-card-head">
         <h3><span class="hic">⚡</span>Quick Actions</h3>
