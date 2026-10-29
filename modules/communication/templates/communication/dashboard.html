@@ -272,7 +272,9 @@
         <div class="notif-item {% if not n.is_read %}unread{% endif %}">
           <div class="notif-icon">{% if n.notification_type == 'alert' %}🚨{% elif n.notification_type == 'warning' %}⚠{% elif n.notification_type == 'success' %}✅{% else %}ℹ{% endif %}</div>
           <div class="notif-body">
-            <div class="notif-title">{{ n.title }}</div>
+            <div class="notif-title">
+              {% if n.action_url|first == "/" %}<a href="{{ n.action_url }}" style="color:inherit;text-decoration:underline;text-underline-offset:2px;">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}
+            </div>
             <div class="notif-text">{{ n.body|truncatechars:120 }}</div>
             <div class="notif-time">{{ n.created_at|date:"d M Y H:i" }}</div>
           </div>

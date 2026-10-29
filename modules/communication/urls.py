@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from . import news_views
 
 app_name = "module_communication"
 
@@ -48,4 +49,22 @@ urlpatterns = [
     path("notifications/mark-all-read/", views.notifications_mark_all_read, name="notifications_mark_all_read"),
     path("notifications/preferences/", views.notification_preferences, name="notification_preferences"),
     path("notifications/count/", views.notifications_count, name="notifications_count"),
+
+    # ── Education News Centre ─────────────────────────────────────────────
+    # Editorial administration (Control Tower + granted editors)
+    path("news/", news_views.news_admin, name="news_admin"),
+    path("news/new/", news_views.news_compose, name="news_compose"),
+    path("news/categories/", news_views.news_categories, name="news_categories"),
+    path("news/category/manage/", news_views.news_category_manage, name="news_category_manage"),
+    path("news/editors/", news_views.news_editor_grant, name="news_editor_grant"),
+    path("news/preview-body/", news_views.news_preview_body, name="news_preview_body"),
+    path("news/<int:pk>/edit/", news_views.news_edit, name="news_edit"),
+    path("news/<int:pk>/preview/", news_views.news_preview, name="news_preview"),
+    path("news/<int:pk>/action/<str:action>/", news_views.news_action, name="news_action"),
+
+    # Reader experience (school admins, teachers, Control Tower)
+    path("news/read/", news_views.news_home, name="news_home"),
+    path("news/read/bookmarks/", news_views.news_bookmarks, name="news_bookmarks"),
+    path("news/read/<slug:slug>/", news_views.news_detail, name="news_detail"),
+    path("news/read/<int:pk>/bookmark/", news_views.news_toggle_bookmark, name="news_toggle_bookmark"),
 ]

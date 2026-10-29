@@ -458,6 +458,7 @@ def portal_nav(role, user=None):
             {"label": "HR & Staff Services", "icon": "🧑‍💼", "url": _r("teacher_hr_services")},
             _perm_nav(user, "communication", "can_access_communication", "Messages", "✉",
                       comm_dash, "communication", perms=_perms),
+            {"label": "News Centre", "icon": "📰", "url": _r("module_communication:news_home")},
             {"label": "Notifications", "icon": "🔔", "url": _r("notifications")},
             _perm_nav(user, "analytics", "can_view_analytics", "Analytics", "📈",
                       _r("teacher_analytics"), "analytics", perms=_perms),

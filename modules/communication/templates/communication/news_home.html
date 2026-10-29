@@ -1,0 +1,212 @@
+{% extends shell_base|default:"base.html" %}
+{% load static %}
+{% block title %}News Centre — EduData Hub{% endblock %}
+
+{# Dual-block shell: portal roles get portal_base's sidebar, admins get base.html #}
+{% block portal_content %}{% block content %}
+<link rel="stylesheet" href="{% static 'css/news_centre.css' %}">
+
+<div class="nc-wrap">
+
+    <!-- ══════════ MASTHEAD ══════════ -->
+    <header class="nc-mast">
+        <div class="nc-mast-ic">📰</div>
+        <div>
+            <h1>Education News Centre</h1>
+            <p>Education news and updates relevant to schools, teachers and education professionals — curated by the EduData Hub newsroom.</p>
+        </div>
+        <div class="nc-mast-tools">
+            {% if is_editor %}
+            <a class="nc-btn nc-btn-ghost" href="{% url 'module_communication:news_admin' %}" title="Publish and manage stories">✎ Publish</a>
+            {% endif %}
+            <a class="nc-btn nc-btn-ghost" href="{% url 'module_communication:news_bookmarks' %}">★ Saved{% if bookmark_count %} ({{ bookmark_count }}){% endif %}</a>
+        </div>
+    </header>
+
+    <!-- ══════════ SEARCH ══════════ -->
+    <form class="nc-search" method="get" action="{% url 'module_communication:news_home' %}">
+        <input type="search" name="q" value="{{ filters.q }}" placeholder="Search headlines, topics, sources…" aria-label="Search news">
+        <select name="period" aria-label="Publication period">
+            <option value="" {% if not filters.period %}selected{% endif %}>Any date</option>
+            <option value="7" {% if filters.period == "7" %}selected{% endif %}>Last 7 days</option>
+            <option value="30" {% if filters.period == "30" %}selected{% endif %}>Last 30 days</option>
+            <option value="365" {% if filters.period == "365" %}selected{% endif %}>Last year</option>
+        </select>
+        <select name="type" aria-label="Story type">
+            <option value="">All story types</option>
+            {% for v, l in type_choices %}
+            <option value="{{ v }}" {% if filters.type == v %}selected{% endif %}>{{ l }}</option>
+            {% endfor %}
+        </select>
+        <label class="nc-check"><input type="checkbox" name="featured" value="1" {% if filters.featured %}checked{% endif %}> Featured only</label>
+        {% if filters.category %}<input type="hidden" name="category" value="{{ filters.category }}">{% endif %}
+        <button class="nc-btn nc-btn-primary" type="submit">Search</button>
+        {% if searching %}<a class="nc-btn nc-btn-ghost" href="{% url 'module_communication:news_home' %}">Clear</a>{% endif %}
+    </form>
+
+    <!-- ══════════ CATEGORY NAV ══════════ -->
+    <nav class="nc-cats" aria-label="News categories">
+        <a href="{% url 'module_communication:news_home' %}{% if filters.q %}?q={{ filters.q|urlencode }}{% endif %}"
+           class="{% if not filters.category %}active{% endif %}">All news</a>
+        {% for c in categories %}
+        <a href="?category={{ c.slug }}{% if filters.q %}&amp;q={{ filters.q|urlencode }}{% endif %}"
+           class="{% if filters.category == c.slug %}active{% endif %}">{{ c.name }}<span>{{ c.live_n }}</span></a>
+        {% empty %}
+        {% endfor %}
+    </nav>
+
+    {% if searching %}
+    <!-- ══════════ FILTERED RESULTS ══════════ -->
+    <div class="nc-sec">
+        <h2>Search results</h2>
+        <span class="nc-sec-note">{{ page.paginator.count }} stor{{ page.paginator.count|pluralize:"y,ies" }} matched{% if filters.q %} “{{ filters.q }}”{% endif %}</span>
+    </div>
+
+    {% if page.object_list %}
+    <div class="nc-grid">
+        {% for a in page %}{% include "communication/partials/news_card.html" with a=a %}{% endfor %}
+    </div>
+    {% else %}
+    <div class="nc-empty">
+        <span class="ic">🔎</span>
+        <b>No stories match your search</b>
+        <p>Try a different keyword, widen the date range, or browse the categories above.</p>
+        <a class="nc-btn" href="{% url 'module_communication:news_home' %}">Clear filters</a>
+    </div>
+    {% endif %}
+
+    {% else %}
+
+    <!-- ══════════ FEATURED EDUCATION NEWS ══════════ -->
+    {% if lead %}
+    <div class="nc-sec">
+        <h2>Featured Education News</h2>
+        <a class="nc-sec-more" href="?featured=1">All featured →</a>
+    </div>
+
+    <section class="nc-lead">
+        <div>
+            <div class="nc-lead-media">
+                {% if lead.featured_image %}
+                <a href="{% url 'module_communication:news_detail' lead.slug %}">
+                    <img src="{{ lead.featured_image.url }}" alt="{{ lead.headline }}">
+                </a>
+                {% else %}
+                <div class="nc-ph">🎓</div>
+                {% endif %}
+            </div>
+            <div style="margin-top:12px;">
+                {% if lead.category %}<span class="nc-kicker">{{ lead.category.name }}</span>{% endif %}
+                <h3><a href="{% url 'module_communication:news_detail' lead.slug %}">{{ lead.headline }}</a></h3>
+                {% if lead.summary %}<p class="nc-stand">{{ lead.summary }}</p>{% endif %}
+                <div class="nc-meta">
+                    <span>{{ lead.display_date|date:"d M Y" }}</span>
+                    <span class="dot">·</span>
+                    <span>{{ lead.source_name|default:lead.byline|default:"EduData Hub newsroom" }}</span>
+                    <span class="dot">·</span>
+                    <span>{{ lead.reading_minutes }} min read</span>
+                </div>
+                <p style="margin:12px 0 0;">
+                    <a class="nc-btn nc-btn-primary" href="{% url 'module_communication:news_detail' lead.slug %}">Read Article →</a>
+                </p>
+            </div>
+        </div>
+
+        {% if featured_rest %}
+        <div class="nc-lead-side">
+            {% for a in featured_rest %}
+            <div class="nc-mini">
+                <span class="nc-kicker {% if a.category %}{% else %}k-ink{% endif %}">{{ a.category.name|default:"News" }}</span>
+                <h4><a href="{% url 'module_communication:news_detail' a.slug %}">{{ a.headline }}</a></h4>
+                {% if a.summary %}<p class="nc-stand" style="font-size:13.5px;margin:0 0 6px;">{{ a.summary|truncatewords:26 }}</p>{% endif %}
+                <div class="nc-meta">
+                    <span>{{ a.display_date|date:"d M Y" }}</span>
+                    <span class="dot">·</span>
+                    <span>{{ a.source_name|default:"EduData Hub" }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    <!-- ══════════ IMPORTANT UPDATES ══════════ -->
+    {% if important %}
+    <div class="nc-sec"><h2>Important Updates</h2></div>
+    <section class="nc-important">
+        <div class="nc-imp-h">⚠ Marked important by an editor</div>
+        {% for a in important %}
+        <div class="nc-imp-item">
+            <h4><a href="{% url 'module_communication:news_detail' a.slug %}">{{ a.headline }}</a></h4>
+            {% if a.summary %}<p>{{ a.summary|truncatewords:28 }}</p>{% endif %}
+            <div class="nc-meta" style="margin-top:5px;">
+                <span>{{ a.display_date|date:"d M Y" }}</span>
+                {% if a.source_name %}<span class="dot">·</span><span>{{ a.source_name }}</span>{% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    <!-- ══════════ LATEST NEWS + RECENTLY PUBLISHED ══════════ -->
+    <div class="nc-sec">
+        <h2>Latest News</h2>
+        {% if page.paginator.num_pages > 1 %}
+        <span class="nc-sec-note">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+        {% endif %}
+    </div>
+
+    {% if page.object_list %}
+    <div class="nc-grid">
+        {% for a in page|slice:":6" %}{% include "communication/partials/news_card.html" with a=a %}{% endfor %}
+    </div>
+
+    {% if page|slice:"6:" %}
+    <div class="nc-sec"><h2>Recently Published</h2></div>
+    <div class="nc-list">
+        {% for a in page|slice:"6:" %}{% include "communication/partials/news_row.html" with a=a %}{% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- ══════════ BROWSE BY CATEGORY ══════════ -->
+    {% if categories %}
+    <div class="nc-sec"><h2>Browse by Category</h2></div>
+    <div class="nc-cats-grid">
+        {% for c in categories %}
+        <a class="nc-cat-tile" href="?category={{ c.slug }}">
+            <span class="n">{{ c.live_n }} stor{{ c.live_n|pluralize:"y,ies" }}</span>
+            <b>{{ c.name }}</b>
+            {% if c.description %}<small>{{ c.description|truncatewords:12 }}</small>{% endif %}
+        </a>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if page.has_other_pages %}
+    <nav class="nc-pager" aria-label="Pagination">
+        {% if page.has_previous %}
+        <a class="pg" href="?{% if qs %}{{ qs }}&amp;{% endif %}page={{ page.previous_page_number }}">← Newer</a>
+        {% endif %}
+        <span class="now">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}
+        <a class="pg" href="?{% if qs %}{{ qs }}&amp;{% endif %}page={{ page.next_page_number }}">Older stories →</a>
+        {% endif %}
+    </nav>
+    {% endif %}
+
+    {% else %}
+    <!-- ══════════ EMPTY STATE ══════════ -->
+    <div class="nc-empty">
+        <span class="ic">🗞️</span>
+        <b>The newsroom is being set up</b>
+        <p>There are no published education stories yet. New stories from the EduData Hub newsroom will appear here as soon as they are published.</p>
+        {% if is_editor %}
+        <a class="nc-btn nc-btn-primary" href="{% url 'module_communication:news_compose' %}">Write the first story</a>
+        {% endif %}
+    </div>
+    {% endif %}
+    {% endif %}
+
+</div>
+{% endblock %}{% endblock %}

@@ -1,0 +1,102 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>News Categories — Control Tower</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<style>
+  .nc-cat-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin-bottom: 14px; }
+  .nc-cat-form label { font-size: 10.5px; font-weight: 800; letter-spacing: .7px;
+                       text-transform: uppercase; color: var(--ct-muted); }
+  .nc-cat-form .grow { flex: 1 1 200px; }
+  .nc-off { opacity: .5; }
+  .nc-act { display: flex; gap: 6px; }
+  .nc-act .ct-btn { padding: 4px 9px; font-size: 11px; }
+  .nc-slug { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--ct-muted); }
+  .nc-empty { text-align: center; color: var(--ct-muted); padding: 26px; font-size: 13px; }
+</style>
+</head>
+<body class="ct-body">
+{% include "partials/ct_bars.html" %}
+{% include "partials/ct_sidebar.html" with active="news" %}
+
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>🏷 News categories</h1>
+            <p class="sub">The editorial taxonomy readers browse by. Categories are searchable and filterable everywhere in the News Centre.</p>
+        </div>
+        <div class="ct-tools">
+            <a class="ct-btn ghost" href="{% url 'module_communication:news_admin' %}">← News Centre</a>
+            <a class="ct-btn gold" href="{% url 'module_communication:news_compose' %}">✍️ Write story</a>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for m in messages %}
+        <div class="ct-msg {{ m.tags }}">{{ m }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="ct-panel" style="margin-bottom:16px;">
+        <h3>Add a category</h3>
+        <p class="p-sub">Only add what a reader would actually look for — the standard Kenyan education beats are already seeded.</p>
+        <form method="post" action="{% url 'module_communication:news_category_manage' %}" class="nc-cat-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add">
+            <label class="grow">Name
+                <input class="ct-input" type="text" name="name" maxlength="120" required placeholder="e.g. Early Childhood Education">
+            </label>
+            <label class="grow">Description
+                <input class="ct-input" type="text" name="description" maxlength="255" placeholder="What readers will find here (optional)">
+            </label>
+            <button class="ct-btn gold" type="submit">Add category</button>
+        </form>
+    </div>
+
+    <div class="ct-panel">
+        <h3>All categories <span class="ct-badge">{{ categories|length }}</span></h3>
+        <div class="ct-table-wrap">
+            <table class="ct-table">
+                <thead>
+                <tr><th>Category</th><th>Slug</th><th>Description</th><th>Stories</th><th>Status</th><th></th></tr>
+                </thead>
+                <tbody>
+                {% for c in categories %}
+                <tr {% if not c.is_active %}class="nc-off"{% endif %}>
+                    <td><b style="color:#fff;">{{ c.name }}</b></td>
+                    <td class="nc-slug">/news/read/?category={{ c.slug }}</td>
+                    <td style="color:var(--ct-muted);font-size:12px;">{{ c.description|default:"—" }}</td>
+                    <td>{{ c.n }}</td>
+                    <td>
+                        {% if c.is_active %}<span class="ct-badge active">Active</span>
+                        {% else %}<span class="ct-badge expired">Hidden</span>{% endif %}
+                    </td>
+                    <td>
+                        <div class="nc-act">
+                            <form method="post" action="{% url 'module_communication:news_category_manage' %}">{% csrf_token %}
+                                <input type="hidden" name="action" value="toggle">
+                                <input type="hidden" name="category_id" value="{{ c.pk }}">
+                                <button class="ct-btn ghost" type="submit">{% if c.is_active %}Hide{% else %}Show{% endif %}</button>
+                            </form>
+                            <form method="post" action="{% url 'module_communication:news_category_manage' %}"
+                                  onsubmit="return confirm('Delete the category “{{ c.name }}”?');">{% csrf_token %}
+                                <input type="hidden" name="action" value="delete">
+                                <input type="hidden" name="category_id" value="{{ c.pk }}">
+                                <button class="ct-btn red" type="submit" {% if c.n %}disabled title="Stories still use this category"{% endif %}>Delete</button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="nc-empty">No categories yet.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

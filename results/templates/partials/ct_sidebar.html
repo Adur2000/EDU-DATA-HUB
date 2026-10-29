@@ -2,7 +2,7 @@
 {# The one shared Control Tower sidebar. Every CT page includes this file: #}
 {# {% include "partials/ct_sidebar.html" with active="schools" %} #}
 {# `active` keys: control_tower, governance, schools, tuition, finance, reports, #}
-{# communication, communication_report, website, curriculum, revision_materials, #}
+{# communication, news, communication_report, website, curriculum, revision_materials, #}
 {# audit, activity_log, docs, settings, add_school, add_user, executive_report, #}
 {# templates, bulk_sms #}
 <aside class="ct-sidebar">
@@ -22,6 +22,7 @@
         <a href="{% url 'finance' %}"{% if active == 'finance' %} class="active"{% endif %}><span class="ic">💰</span><span>Finance</span></a>
         <a href="{% url 'reports' %}"{% if active == 'reports' %} class="active"{% endif %}><span class="ic">📈</span><span>Reports &amp; Analytics</span></a>
         <a href="{% url 'module_communication:ceo_dashboard' %}"{% if active == 'communication' %} class="active"{% endif %}><span class="ic">💬</span><span>Communication</span></a>
+        <a href="{% url 'module_communication:news_admin' %}"{% if active == 'news' %} class="active"{% endif %}><span class="ic">📰</span><span>News Centre</span></a>
         <a href="{% url 'module_communication:communication_report' %}"{% if active == 'communication_report' %} class="active"{% endif %}><span class="ic">📊</span><span>Communication Report</span></a>
         <a href="{% url 'website:ct_home' %}"{% if active == 'website' %} class="active"{% endif %}><span class="ic">🌐</span><span>Website Management</span></a>
         <a href="{% url 'module_curriculum:control_centre' %}"{% if active == 'curriculum' %} class="active"{% endif %}><span class="ic">🧬</span><span>Curriculum Centre</span></a>

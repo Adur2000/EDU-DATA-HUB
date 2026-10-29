@@ -1,0 +1,277 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>News Centre — Control Tower</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<style>
+  .news-kpis .ct-kpi-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .news-kpis .ct-kpi { padding: 12px 14px; }
+  .news-kpis .ct-kpi .k-value { font-size: 26px; }
+
+  .ncs { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 10.5px;
+         font-weight: 800; letter-spacing: .4px; text-transform: uppercase; white-space: nowrap; }
+  .ncs-published { background: rgba(34,197,94,.15); color: #4ade80; border: 1px solid rgba(34,197,94,.35); }
+  .ncs-draft     { background: rgba(142,160,189,.14); color: #cbd5e1; border: 1px solid rgba(142,160,189,.3); }
+  .ncs-scheduled { background: rgba(245,185,66,.15); color: #fbbf24; border: 1px solid rgba(245,185,66,.4); }
+  .ncs-archived  { background: rgba(239,68,68,.14); color: #fca5a5; border: 1px solid rgba(239,68,68,.4); }
+  .ncs-type      { background: rgba(99,102,241,.16); color: #a5b4fc; border: 1px solid rgba(99,102,241,.4); }
+  .ncs-flag      { background: rgba(239,68,68,.2); color: #fecaca; border: 1px solid rgba(239,68,68,.5);
+                   margin-left: 6px; }
+
+  .nc-head-cell { max-width: 290px; }
+  .nc-head-cell b { display: block; color: #fff; font-size: 13px; line-height: 1.3; }
+  .nc-head-cell small { color: var(--ct-muted); font-size: 11px; }
+  .nc-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .nc-actions .ct-btn { padding: 4px 9px; font-size: 11px; }
+  .nc-aud { font-size: 11px; color: var(--ct-muted); white-space: nowrap; }
+
+  .nc-recent { display: flex; flex-direction: column; gap: 7px; }
+  .nc-recent-item { display: flex; gap: 10px; align-items: center; background: rgba(30,41,59,.6);
+                    border: 1px solid rgba(51,65,85,.6); border-radius: 9px; padding: 8px 11px; }
+  .nc-recent-item .t { flex: 1; min-width: 0; }
+  .nc-recent-item .t b { display: block; font-size: 12.5px; color: #fff; overflow: hidden;
+                         text-overflow: ellipsis; white-space: nowrap; }
+  .nc-recent-item .t small { font-size: 10.5px; color: var(--ct-muted); }
+  .nc-empty { text-align: center; color: var(--ct-muted); padding: 30px 16px; font-size: 13px; }
+
+  .nc-two { display: grid; grid-template-columns: 1.7fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 1000px) { .nc-two { grid-template-columns: 1fr; } }
+  .nc-editor-row { display: flex; align-items: center; gap: 8px; padding: 7px 0;
+                   border-bottom: 1px dashed rgba(51,65,85,.7); font-size: 12.5px; }
+  .nc-editor-row:last-child { border-bottom: none; }
+  .nc-editor-row .who { flex: 1; min-width: 0; }
+  .nc-editor-row .who b { color: #fff; display: block; font-size: 12.5px; }
+  .nc-editor-row .who small { color: var(--ct-muted); font-size: 10.5px; }
+  .nc-grant { display: flex; gap: 7px; margin-top: 10px; }
+  .nc-grant .ct-select { flex: 1; min-width: 0; }
+</style>
+</head>
+<body class="ct-body">
+{% include "partials/ct_bars.html" %}
+{% include "partials/ct_sidebar.html" with active="news" %}
+
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>📰 Education News Centre</h1>
+            <p class="sub">Central publishing for every school — write, schedule and archive education stories, and control who reads them.</p>
+        </div>
+        <div class="ct-tools">
+            <span class="ct-live">LIVE</span>
+            <a class="ct-btn ghost" href="{% url 'module_communication:news_home' %}">👁 Reader view</a>
+            <a class="ct-btn ghost" href="{% url 'module_communication:news_categories' %}">🏷 Categories</a>
+            <a class="ct-btn gold" href="{% url 'module_communication:news_compose' %}">✍️ Write story</a>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for m in messages %}
+        <div class="ct-msg {{ m.tags }}">{{ m }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- ============ EDITORIAL OVERVIEW (real DB counts) ============ -->
+    <div class="news-kpis">
+        <div class="ct-kpi-grid">
+            <div class="ct-kpi"><div class="k-label">Total articles</div><div class="k-value">{{ counts.total }}</div></div>
+            <div class="ct-kpi green"><div class="k-label">Published</div><div class="k-value">{{ counts.published }}</div></div>
+            <div class="ct-kpi"><div class="k-label">Drafts</div><div class="k-value">{{ counts.draft }}</div></div>
+            <div class="ct-kpi" style="--x:0"><div class="k-label">Scheduled</div><div class="k-value" style="color:#fbbf24;">{{ counts.scheduled }}</div></div>
+            <div class="ct-kpi red"><div class="k-label">Archived</div><div class="k-value">{{ counts.archived }}</div></div>
+        </div>
+    </div>
+
+    <div class="nc-two">
+        <!-- ============ ARTICLE MANAGEMENT ============ -->
+        <div class="ct-panel">
+            <h3>🗂 Articles</h3>
+            <p class="p-sub">Search, filter and act on every story. Published stories are archived, never deleted.</p>
+
+            <form method="get" class="ct-gov-form" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:12px;">
+                <label style="flex:1 1 200px;">Search
+                    <input class="ct-input" type="text" name="q" value="{{ filters.q }}" placeholder="Headline, summary, tag or source">
+                </label>
+                <label>Status
+                    <select class="ct-select" name="status">
+                        <option value="">All statuses</option>
+                        {% for v, l in status_choices %}
+                        <option value="{{ v }}" {% if filters.status == v %}selected{% endif %}>{{ l }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>Category
+                    <select class="ct-select" name="category">
+                        <option value="">All categories</option>
+                        {% for c in categories %}
+                        <option value="{{ c.slug }}" {% if filters.category == c.slug %}selected{% endif %}>{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>Type
+                    <select class="ct-select" name="type">
+                        <option value="">All types</option>
+                        {% for v, l in type_choices %}
+                        <option value="{{ v }}" {% if filters.type == v %}selected{% endif %}>{{ l }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <button class="ct-btn gold" type="submit">Apply</button>
+                <a class="ct-btn ghost" href="{% url 'module_communication:news_admin' %}">Reset</a>
+            </form>
+
+            <div class="ct-table-wrap">
+                <table class="ct-table">
+                    <thead>
+                    <tr>
+                        <th>Headline</th><th>Category</th><th>Source</th><th>Author / editor</th>
+                        <th>Status</th><th>Published</th><th>Updated</th><th>Audience</th><th></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for a in page %}
+                    <tr>
+                        <td class="nc-head-cell">
+                            <b>{{ a.headline }}</b>
+                            <small>
+                                {{ a.get_content_type_display }}
+                                {% if a.is_featured %}<span class="ncs ncs-flag">featured</span>{% endif %}
+                                {% if a.is_important %}<span class="ncs ncs-flag">important</span>{% endif %}
+                                {% if a.status == "scheduled" and a.scheduled_at %}· due {{ a.scheduled_at|date:"d M Y, H:i" }}{% endif %}
+                            </small>
+                        </td>
+                        <td>{{ a.category.name|default:"—" }}</td>
+                        <td>{% if a.source_url %}<a href="{{ a.source_url }}" target="_blank" rel="noopener noreferrer" style="color:#a5b4fc;">{{ a.source_name|default:"link" }}</a>{% elif a.source_name %}{{ a.source_name }}{% else %}—{% endif %}</td>
+                        <td>{{ a.author_label }}</td>
+                        <td><span class="ncs ncs-{{ a.status }}">{{ a.get_status_display }}</span></td>
+                        <td>{{ a.published_at|date:"d M Y"|default:"—" }}</td>
+                        <td>{{ a.updated_at|date:"d M Y H:i" }}</td>
+                        <td class="nc-aud">{{ a.audience_label }}</td>
+                        <td>
+                            <div class="nc-actions">
+                                <a class="ct-btn ghost" href="{% url 'module_communication:news_edit' a.pk %}">Edit</a>
+                                <a class="ct-btn ghost" href="{% url 'module_communication:news_preview' a.pk %}">Preview</a>
+
+                                {% if a.status == "draft" %}
+                                <form method="post" action="{% url 'module_communication:news_action' a.pk 'publish' %}">{% csrf_token %}
+                                    <button class="ct-btn emerald" type="submit">Publish</button></form>
+                                {% endif %}
+
+                                {% if a.status == "scheduled" %}
+                                <form method="post" action="{% url 'module_communication:news_action' a.pk 'publish' %}">{% csrf_token %}
+                                    <button class="ct-btn emerald" type="submit">Publish now</button></form>
+                                {% endif %}
+
+                                {% if a.status == "published" %}
+                                <a class="ct-btn ghost" href="{% url 'module_communication:news_detail' a.slug %}">View</a>
+                                <form method="post" action="{% url 'module_communication:news_action' a.pk 'unpublish' %}">{% csrf_token %}
+                                    <button class="ct-btn" type="submit">Unpublish</button></form>
+                                {% endif %}
+
+                                {% if a.status == "published" or a.status == "scheduled" %}
+                                <form method="post" action="{% url 'module_communication:news_action' a.pk 'archive' %}">{% csrf_token %}
+                                    <button class="ct-btn red" type="submit">Archive</button></form>
+                                {% endif %}
+
+                                {% if a.status == "archived" %}
+                                <form method="post" action="{% url 'module_communication:news_action' a.pk 'restore' %}">{% csrf_token %}
+                                    <button class="ct-btn emerald" type="submit">Restore</button></form>
+                                {% endif %}
+
+                                {% if a.status == "draft" %}
+                                <form method="post" action="{% url 'module_communication:news_action' a.pk 'delete' %}"
+                                      onsubmit="return confirm('Delete this draft permanently? Published stories are archived instead.');">{% csrf_token %}
+                                    <button class="ct-btn red" type="submit">Delete</button></form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="9" class="nc-empty">
+                        {% if filters.q or filters.status or filters.category or filters.type %}
+                            No stories match these filters.
+                        {% else %}
+                            No stories yet — use <b>Write story</b> to publish the first education news article.
+                        {% endif %}
+                    </td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if page.has_other_pages %}
+            <div style="display:flex;gap:8px;margin-top:12px;align-items:center;">
+                {% if page.has_previous %}<a class="ct-btn ghost" href="?{% if qs %}{{ qs }}&amp;{% endif %}page={{ page.previous_page_number }}">← Previous</a>{% endif %}
+                <span class="ct-badge">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+                {% if page.has_next %}<a class="ct-btn ghost" href="?{% if qs %}{{ qs }}&amp;{% endif %}page={{ page.next_page_number }}">Next →</a>{% endif %}
+            </div>
+            {% endif %}
+        </div>
+
+        <div>
+            <!-- ============ RECENTLY UPDATED ============ -->
+            <div class="ct-panel" style="margin-bottom:16px;">
+                <h3>🕓 Recently updated</h3>
+                <p class="p-sub">The last five stories touched by the newsroom.</p>
+                {% if recent %}
+                <div class="nc-recent">
+                    {% for a in recent %}
+                    <div class="nc-recent-item">
+                        <div class="t">
+                            <b>{{ a.headline }}</b>
+                            <small>{{ a.get_status_display }} · {{ a.updated_at|date:"d M Y, H:i" }} · {{ a.author_label }}</small>
+                        </div>
+                        <a class="ct-btn ghost" style="padding:4px 9px;font-size:11px;" href="{% url 'module_communication:news_edit' a.pk %}">Open</a>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="nc-empty">Nothing written yet.</div>
+                {% endif %}
+            </div>
+
+            <!-- ============ EDITORIAL ACCESS ============ -->
+            <div class="ct-panel">
+                <h3>🔑 Editorial access</h3>
+                <p class="p-sub">Control Tower staff always have access. Grant publishing rights to a specific account only when you trust it to publish central news.</p>
+
+                {% if editors %}
+                <div>
+                    {% for e in editors %}
+                    <div class="nc-editor-row">
+                        <span class="ct-avatar" style="width:26px;height:26px;font-size:11px;display:flex;align-items:center;justify-content:center;background:rgba(99,102,241,.25);border-radius:7px;">{{ e.user.username|first|upper }}</span>
+                        <div class="who">
+                            <b>{{ e.user.get_full_name|default:e.user.username }}</b>
+                            <small>{{ e.user.get_role_display|default:e.user.role }} · granted {{ e.created_at|date:"d M Y" }}</small>
+                        </div>
+                        <form method="post" action="{% url 'module_communication:news_editor_grant' %}">{% csrf_token %}
+                            <input type="hidden" name="user_id" value="{{ e.user.pk }}">
+                            <input type="hidden" name="action" value="revoke">
+                            <button class="ct-btn red" style="padding:4px 9px;font-size:11px;" type="submit">Revoke</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="p-sub">No additional editors — only Control Tower staff can publish right now.</p>
+                {% endif %}
+
+                <form method="post" action="{% url 'module_communication:news_editor_grant' %}" class="nc-grant">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="grant">
+                    <select class="ct-select" name="user_id" required>
+                        <option value="">Choose an account…</option>
+                        {% for u in news_users %}
+                        <option value="{{ u.pk }}">{{ u.username }} — {{ u.get_full_name|default:"(no name)" }}</option>
+                        {% endfor %}
+                    </select>
+                    <button class="ct-btn gold" type="submit">Grant</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,400 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if article %}Edit story{% else %}Write story{% endif %} — News Centre</title>
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<style>
+  .nc-compose { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 1000px) { .nc-compose { grid-template-columns: 1fr; } }
+
+  .nc-err { background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.45);
+            color: #fecaca; border-radius: 10px; padding: 12px 15px; margin-bottom: 14px; font-size: 13px; }
+  .nc-err ul { margin: 6px 0 0 17px; padding: 0; }
+
+  .nc-modes { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; }
+  .nc-mode {
+    flex: 1 1 170px; text-align: left; cursor: pointer; background: rgba(30,41,59,.7);
+    border: 1px solid rgba(51,65,85,.8); border-radius: 10px; padding: 10px 12px;
+    color: #cbd5e1; font-family: inherit; transition: .15s;
+  }
+  .nc-mode b { display: block; color: #fff; font-size: 13px; margin-bottom: 2px; }
+  .nc-mode small { font-size: 10.5px; color: var(--ct-muted); line-height: 1.35; display: block; }
+  .nc-mode:hover { border-color: rgba(99,102,241,.6); }
+  .nc-mode.on { background: rgba(79,70,229,.2); border-color: rgba(129,140,248,.8); }
+
+  .nc-field { margin-bottom: 12px; }
+  .nc-field label, .nc-lbl {
+    display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .7px;
+    text-transform: uppercase; color: var(--ct-muted); margin-bottom: 5px;
+  }
+  .nc-field input[type="text"], .nc-field input[type="url"], .nc-field input[type="datetime-local"],
+  .nc-field input[type="date"], .nc-field select, .nc-field textarea {
+    width: 100%; background: rgba(15,23,42,.75); border: 1px solid rgba(51,65,85,.9);
+    border-radius: 8px; padding: 9px 11px; color: #e2e8f0; font-size: 13.5px; font-family: inherit;
+  }
+  .nc-field textarea { min-height: 300px; line-height: 1.6; resize: vertical; }
+  .nc-field textarea.nc-summary { min-height: 84px; }
+  .nc-field input:focus, .nc-field select:focus, .nc-field textarea:focus {
+    outline: none; border-color: var(--ct-indigo); box-shadow: 0 0 0 3px rgba(99,102,241,.18);
+  }
+  .nc-hint { font-size: 11px; color: var(--ct-muted); margin-top: 5px; line-height: 1.45; }
+  .nc-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .nc-row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  @media (max-width: 700px) { .nc-row2, .nc-row3 { grid-template-columns: 1fr; } }
+
+  .nc-flags { display: flex; flex-direction: column; gap: 9px; }
+  .nc-flag { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: #cbd5e1; }
+  .nc-flag input { margin-top: 2px; }
+  .nc-flag small { display: block; color: var(--ct-muted); font-size: 10.5px; }
+
+  .nc-actions-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
+  .nc-actions-bar .spacer { flex: 1; }
+
+  .nc-preview {
+    display: none; background: #f8fafc; border: 1px solid rgba(51,65,85,.7);
+    border-radius: 10px; padding: 16px; margin-top: 12px; color: #1e293b;
+  }
+  .nc-preview.on { display: block; }
+  .nc-preview h3 { font-family: Georgia, serif; color: #0f172a; font-size: 20px; margin: 0 0 8px; }
+  .nc-preview .pv-body { font-size: 14.5px; line-height: 1.7; }
+  .nc-preview .pv-body p { margin: 0 0 14px; }
+  .nc-preview .pv-body h2, .nc-preview .pv-body h3 { font-family: Georgia, serif; }
+  .nc-preview .pv-body ul, .nc-preview .pv-body ol { padding-left: 22px; }
+  .nc-preview .pv-body a { color: var(--ct-indigo); }
+  .nc-preview .pv-empty { color: #64748b; font-size: 13px; font-style: italic; }
+  .nc-preview .pv-bar { display: flex; justify-content: space-between; align-items: center;
+                        font-size: 10.5px; font-weight: 800; letter-spacing: .7px;
+                        text-transform: uppercase; color: #64748b; margin-bottom: 10px; }
+
+  select[multiple] { min-height: 130px; }
+  .nc-side .ct-panel { margin-bottom: 14px; }
+</style>
+</head>
+<body class="ct-body">
+{% include "partials/ct_bars.html" %}
+{% include "partials/ct_sidebar.html" with active="news" %}
+
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>{% if article %}✏️ Edit story{% else %}✍️ Write story{% endif %}</h1>
+            <p class="sub">Four ways to publish: original writing, pasted text, an external link, or an official notice.</p>
+        </div>
+        <div class="ct-tools">
+            <a class="ct-btn ghost" href="{% url 'module_communication:news_admin' %}">← News Centre</a>
+            {% if article %}
+            <a class="ct-btn ghost" href="{% url 'module_communication:news_preview' article.pk %}">👁 Preview</a>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if errors %}
+    <div class="nc-err">
+        <b>Please fix the following before saving:</b>
+        <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" id="ncForm">
+        {% csrf_token %}
+
+        <!-- ══════════ CONTENT MODE ══════════ -->
+        <div class="nc-lbl">Content mode</div>
+        <div class="nc-modes" id="ncModes">
+            <button type="button" class="nc-mode" data-mode="original">
+                <b>A · Write an original article</b>
+                <small>Compose a full story in the editor — your own reporting.</small>
+            </button>
+            <button type="button" class="nc-mode" data-mode="pasted">
+                <b>B · Paste existing text</b>
+                <small>Bring in text you own or may reproduce, with attribution.</small>
+            </button>
+            <button type="button" class="nc-mode" data-mode="external">
+                <b>C · Publish an external link</b>
+                <small>Headline, source and a summary — readers open the original.</small>
+            </button>
+            <button type="button" class="nc-mode" data-mode="notice">
+                <b>D · Official circular / notice</b>
+                <small>Reproduce a circular, policy update or public notice.</small>
+            </button>
+        </div>
+        <input type="hidden" name="content_type" id="ncMode" value="{{ form.content_type|default:'original' }}">
+
+        <div class="nc-compose">
+            <!-- ══════════ LEFT: the story ══════════ -->
+            <div>
+                <div class="ct-panel" style="padding:16px;">
+                    <div class="nc-field">
+                        <label for="headline">Headline *</label>
+                        <input type="text" id="headline" name="headline" maxlength="300" required
+                               value="{{ form.headline|default:'' }}" placeholder="e.g. KNEC releases 2026 KCSE examination timetable">
+                    </div>
+
+                    <div class="nc-field">
+                        <label for="summary">Short summary / standfirst</label>
+                        <textarea id="summary" name="summary" class="nc-summary" maxlength="600"
+                                  placeholder="One or two sentences shown on cards and at the top of the story.">{{ form.summary|default:'' }}</textarea>
+                        <div class="nc-hint">Required for an external link — never copy the whole third-party article into it.</div>
+                    </div>
+
+                    <div class="nc-field" id="bodyField">
+                        <label for="body">Article body *</label>
+                        <textarea id="body" name="body" placeholder="Write or paste the story here. Paragraphs, headings, lists and links are kept; scripts and unsafe markup are stripped.">{{ form.body|default:'' }}</textarea>
+                        <div class="nc-hint" id="bodyModeHint">Paragraphs, headings, lists and links are kept; scripts and unsafe markup are stripped.
+                            <button type="button" class="ct-btn ghost" id="ncPreviewBody" style="padding:3px 9px;font-size:11px;margin-left:6px;">Preview formatting</button>
+                        </div>
+                        <div class="nc-preview" id="ncPreviewPane">
+                            <div class="pv-bar"><span>Reader preview — sanitised</span><span id="ncPreviewClose" style="cursor:pointer;">✕ close</span></div>
+                            <h3 id="pvHeadline"></h3>
+                            <div class="pv-body" id="pvBody"><span class="pv-empty">Nothing to preview yet.</span></div>
+                        </div>
+                    </div>
+
+                    <div class="nc-row2">
+                        <div class="nc-field">
+                            <label for="source_name">Source / publisher</label>
+                            <input type="text" id="source_name" name="source_name" maxlength="200"
+                                   value="{{ form.source_name|default:'' }}" placeholder="e.g. Ministry of Education">
+                        </div>
+                        <div class="nc-field">
+                            <label for="source_url">Original article URL</label>
+                            <input type="url" id="source_url" name="source_url" maxlength="500"
+                                   value="{{ form.source_url|default:'' }}" placeholder="https://…">
+                        </div>
+                    </div>
+
+                    <div class="nc-row3">
+                        <div class="nc-field">
+                            <label for="source_published_at">Source published</label>
+                            <input type="datetime-local" id="source_published_at" name="source_published_at"
+                                   value="{{ form.source_published_at|default:'' }}">
+                        </div>
+                        <div class="nc-field">
+                            <label for="byline">Byline</label>
+                            <input type="text" id="byline" name="byline" maxlength="120"
+                                   value="{{ form.byline|default:'' }}" placeholder="Newsroom / your name">
+                        </div>
+                        <div class="nc-field">
+                            <label for="published_at">Publication date</label>
+                            <input type="datetime-local" id="published_at" name="published_at"
+                                   value="{{ form.published_at|default:'' }}">
+                            <div class="nc-hint">Leave blank to use now.</div>
+                        </div>
+                    </div>
+
+                    <div class="nc-field">
+                        <label for="editor_note">Editor's note / why it matters</label>
+                        <textarea id="editor_note" name="editor_note" style="min-height:70px;"
+                                  placeholder="Optional context written by EduData Hub — kept separate from the source's own words.">{{ form.editor_note|default:'' }}</textarea>
+                    </div>
+
+                    <div class="nc-field">
+                        <label for="attachment">Attachment (circulars, reports, PDFs)</label>
+                        <input type="file" id="attachment" name="attachment" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.png,.jpg,.jpeg">
+                        {% if article and article.attachment %}
+                        <div class="nc-hint">Current: <a href="{{ article.attachment.url }}" target="_blank" rel="noopener noreferrer">{{ article.attachment.name }}</a></div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="nc-actions-bar">
+                    <button class="ct-btn ghost" type="submit" name="status" value="draft">💾 Save draft</button>
+                    <button class="ct-btn emerald" type="submit" name="status" value="published">🚀 Publish</button>
+                    <button class="ct-btn gold" type="submit" name="status" value="scheduled">⏱ Schedule</button>
+                    <span class="spacer"></span>
+                    <a class="ct-btn ghost" href="{% url 'module_communication:news_admin' %}">Cancel</a>
+                </div>
+            </div>
+
+            <!-- ══════════ RIGHT: settings ══════════ -->
+            <div class="nc-side">
+                <div class="ct-panel" style="padding:15px;">
+                    <h3 style="margin-top:0;">🗂 Classification</h3>
+                    <div class="nc-field">
+                        <label for="category_id">Category</label>
+                        <select id="category_id" name="category_id">
+                            <option value="">— no category —</option>
+                            {% for c in categories %}
+                            <option value="{{ c.pk }}" {% if form.category_id|default:''|stringformat:"s" == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="nc-field">
+                        <label for="tags">Tags</label>
+                        <input type="text" id="tags" name="tags" maxlength="255"
+                               value="{{ form.tags|default:'' }}" placeholder="kcse, exams, term 1">
+                        <div class="nc-hint">Comma separated — used by search.</div>
+                    </div>
+                </div>
+
+                <div class="ct-panel" style="padding:15px;">
+                    <h3 style="margin-top:0;">🖼 Featured image</h3>
+                    <div class="nc-field">
+                        <label for="featured_image">Image (PNG/JPG/WEBP, max 4 MB)</label>
+                        <input type="file" id="featured_image" name="featured_image" accept="image/*">
+                        {% if article and article.featured_image %}
+                        <img src="{{ article.featured_image.url }}" alt="" style="width:100%;border-radius:8px;margin-top:8px;">
+                        {% endif %}
+                    </div>
+                    <div class="nc-field">
+                        <label for="image_caption">Caption</label>
+                        <input type="text" id="image_caption" name="image_caption" maxlength="255"
+                               value="{{ form.image_caption|default:'' }}">
+                    </div>
+                    <div class="nc-field">
+                        <label for="image_attribution">Attribution / credit</label>
+                        <input type="text" id="image_attribution" name="image_attribution" maxlength="200"
+                               value="{{ form.image_attribution|default:'' }}" placeholder="Photo: source or photographer">
+                    </div>
+                </div>
+
+                <div class="ct-panel" style="padding:15px;">
+                    <h3 style="margin-top:0;">🎯 Audience</h3>
+                    <div class="nc-row2">
+                        <div class="nc-field">
+                            <label for="audience_role">Who reads it</label>
+                            <select id="audience_role" name="audience_role">
+                                {% for v, l in audience_roles %}
+                                <option value="{{ v }}" {% if form.audience_role|default:'all' == v %}selected{% endif %}>{{ l }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="nc-field">
+                            <label for="audience_scope">Which schools</label>
+                            <select id="audience_scope" name="audience_scope">
+                                {% for v, l in audience_scopes %}
+                                <option value="{{ v }}" {% if form.audience_scope|default:'all_schools' == v %}selected{% endif %}>{{ l }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="nc-field" id="schoolField" {% if form.audience_scope|default:'all_schools' != 'selected_schools' %}style="display:none;"{% endif %}>
+                        <label for="schools">Selected schools</label>
+                        <select id="schools" name="schools" multiple>
+                            {% for s in schools %}
+                            <option value="{{ s.pk }}"
+                                {% if s.pk|stringformat:"s" in preselected_schools %}selected{% endif %}>
+                                {{ s.name }}{% if s.code %} ({{ s.code }}){% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="ct-panel" style="padding:15px;">
+                    <h3 style="margin-top:0;">⚙️ Publishing</h3>
+                    <div class="nc-field">
+                        <label for="scheduled_at">Scheduled date &amp; time</label>
+                        <input type="datetime-local" id="scheduled_at" name="scheduled_at"
+                               value="{{ form.scheduled_at|default:'' }}">
+                        <div class="nc-hint">Used when you press <b>Schedule</b>. The story appears to readers exactly at that time.</div>
+                    </div>
+
+                    <div class="nc-field">
+                        <span class="nc-lbl">Flags</span>
+                        <div class="nc-flags">
+                            <label class="nc-flag">
+                                <input type="checkbox" name="is_featured" {% if form.is_featured %}checked{% endif %}>
+                                <span>⭐ Featured story<small>Shown as the lead in Featured Education News.</small></span>
+                            </label>
+                            <label class="nc-flag">
+                                <input type="checkbox" name="is_important" {% if form.is_important %}checked{% endif %}>
+                                <span>⚠ Important update<small>Appears in the Important Updates band — use sparingly.</small></span>
+                            </label>
+                            <label class="nc-flag">
+                                <input type="checkbox" name="notify_audience" {% if form.notify_audience %}checked{% endif %}>
+                                <span>🔔 Notify the audience<small>One in-app notification per reader, sent once.</small></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sticky-ish action bar for long forms -->
+        <div class="nc-actions-bar">
+            <button class="ct-btn ghost" type="submit" name="status" value="draft">💾 Save draft</button>
+            <button class="ct-btn emerald" type="submit" name="status" value="published">🚀 Publish</button>
+            <button class="ct-btn gold" type="submit" name="status" value="scheduled">⏱ Schedule</button>
+            <span class="spacer"></span>
+            <span class="nc-hint" style="margin:0;">Readers only ever see published, in-window stories.</span>
+        </div>
+    </form>
+</main>
+
+<script>
+(function () {
+    // ── content mode tabs ─────────────────────────────────────────────
+    var modeInput = document.getElementById('ncMode');
+    var modes = document.querySelectorAll('#ncModes .nc-mode');
+    var bodyField = document.getElementById('bodyField');
+    var summaryField = document.getElementById('summary') ? document.getElementById('summary').closest('.nc-field') : null;
+    var sourceUrl = document.getElementById('source_url');
+    var sourceName = document.getElementById('source_name');
+
+    function apply(mode) {
+        modeInput.value = mode;
+        modes.forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-mode') === mode); });
+        // external links carry the story elsewhere — body becomes optional
+        if (bodyField) bodyField.style.opacity = (mode === 'external') ? '.6' : '1';
+        var hint = document.getElementById('bodyModeHint');
+        if (hint) {
+            hint.textContent = (mode === 'external')
+                ? 'Optional — the linked story holds the full text. Use this space only for background.'
+                : 'Paragraphs, headings, lists and links are preserved; scripts and unsafe markup are stripped.';
+        }
+        if (sourceUrl) sourceUrl.placeholder = (mode === 'external') ? 'https://publisher.com/story (required)' : 'https://…';
+    }
+    modes.forEach(function (b) {
+        b.addEventListener('click', function () { apply(b.getAttribute('data-mode')); });
+    });
+    apply(modeInput.value || 'original');
+
+    // ── audience scope show/hide ──────────────────────────────────────
+    var scope = document.getElementById('audience_scope');
+    var schoolField = document.getElementById('schoolField');
+    if (scope && schoolField) {
+        scope.addEventListener('change', function () {
+            schoolField.style.display = (scope.value === 'selected_schools') ? '' : 'none';
+        });
+    }
+
+    // ── server-side sanitised body preview ────────────────────────────
+    var pvBtn = document.getElementById('ncPreviewBody');
+    var pane = document.getElementById('ncPreviewPane');
+    if (pvBtn && pane) {
+        pvBtn.addEventListener('click', function () {
+            var body = document.getElementById('body').value;
+            var out = document.getElementById('pvBody');
+            document.getElementById('pvHeadline').textContent = document.getElementById('headline').value || '(untitled story)';
+            pane.classList.add('on');
+            if (!body.trim()) { out.innerHTML = '<span class="pv-empty">Nothing to preview yet.</span>'; return; }
+            out.innerHTML = '<span class="pv-empty">Sanitising…</span>';
+            var data = new FormData();
+            data.append('body', body);
+            data.append('csrfmiddlewaretoken', document.querySelector('#ncForm [name=csrfmiddlewaretoken]').value);
+            fetch("{% url 'module_communication:news_preview_body' %}", {
+                method: 'POST', body: data,
+                headers: {'X-Requested-With': 'XMLHttpRequest'}
+            })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+                out.innerHTML = j.html || '<span class="pv-empty">Empty body.</span>';
+            })
+            .catch(function () {
+                out.innerHTML = '<span class="pv-empty">Preview unavailable — the body will still be sanitised when you save.</span>';
+            });
+        });
+        document.getElementById('ncPreviewClose').addEventListener('click', function () {
+            pane.classList.remove('on');
+        });
+    }
+
+    // ── status is carried by the submit buttons themselves ───────────
+})();
+</script>
+</body>
+</html>

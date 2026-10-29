@@ -17,12 +17,26 @@
         <h2>EduData Hub</h2>
     </div>
 
-    <!-- This tenant's unique school code, directly below the logo -->
+    <!-- This tenant's unique school code + system-generated secret key,
+         directly below the logo. Click the block to copy both at once —
+         then paste them into the Tuition Room "Import from School" lookup. -->
     {% if user.school and user.school.code %}
-    <div class="side-code" title="{{ user.school.name }} — school code">
-        <span class="sc-lbl">School code</span>
-        <span class="sc-val">{{ user.school.code }}</span>
-    </div>
+    <button type="button" class="side-code" id="sideCreds"
+            data-copy="{{ user.school.code }}{% if user.school.import_secret %} {{ user.school.import_secret }}{% endif %}"
+            title="Click to copy the school code and secret key for the Tuition Room import lookup">
+        <span class="sc-col">
+            <span class="sc-lbl">School code</span>
+            <span class="sc-val">{{ user.school.code }}</span>
+        </span>
+        {% if user.school.import_secret %}
+        <span class="sc-col sc-col-key">
+            <span class="sc-lbl">Secret key</span>
+            <span class="sc-key">{{ user.school.import_secret }}</span>
+        </span>
+        {% endif %}
+        <span class="sc-copy" aria-hidden="true">⧉</span>
+        <span class="sc-copied" aria-hidden="true">✓</span>
+    </button>
     {% endif %}
 
     <!-- Live subscription status (below the logo, above the menu) -->
@@ -75,13 +89,22 @@
         align-items: center;
         justify-content: space-between;
         gap: 8px;
+        width: calc(100% - 16px);
         margin: 0 8px 6px;
         padding: 5px 10px;
         border-radius: 8px;
         background: #0f172a;
         border: 1px dashed #3b4f6d;
         flex-shrink: 0;
+        cursor: pointer;
+        text-align: left;
+        font-family: inherit;
+        transition: .15s;
     }
+    .side-code:hover { border-color: #f5b942; background: #12203a; }
+    .side-code:focus-visible { outline: 2px solid #f5b942; outline-offset: 2px; }
+    .side-code .sc-col { display: flex; flex-direction: column; min-width: 0; }
+    .side-code .sc-col-key { flex: 1; min-width: 0; }
     .side-code .sc-lbl {
         font-size: 9.5px;
         text-transform: uppercase;
@@ -96,7 +119,53 @@
         letter-spacing: .8px;
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
+    .side-code .sc-key {
+        font-size: 11px;
+        font-weight: 700;
+        color: #7dd3fc;
+        letter-spacing: .4px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .side-code .sc-copy { color: #8ea0bd; font-size: 13px; flex-shrink: 0; }
+    .side-code .sc-copied { display: none; color: #22c55e; font-size: 13px; font-weight: 800; flex-shrink: 0; }
+    .side-code.copied { border-style: solid; border-color: #16a34a; }
+    .side-code.copied .sc-copy { display: none; }
+    .side-code.copied .sc-copied { display: inline; }
     </style>
+
+    <script>
+    // Click-to-copy: writes "CODE SECRET" so it can be pasted straight into
+    // the Tuition Room import lookup (which takes both values).
+    (function () {
+        var btn = document.getElementById('sideCreds');
+        if (!btn) return;
+        function done() {
+            btn.classList.add('copied');
+            setTimeout(function () { btn.classList.remove('copied'); }, 1600);
+        }
+        function fallback(text) {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); done(); } catch (e) {}
+            document.body.removeChild(ta);
+        }
+        btn.addEventListener('click', function () {
+            var text = btn.getAttribute('data-copy') || '';
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(done, function () { fallback(text); });
+            } else {
+                fallback(text);
+            }
+        });
+    })();
+    </script>
 
     <script>
     // Live countdown: ticks down every second until the subscription ends
@@ -196,6 +265,8 @@
     </li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'discipline' %}" class="locked-link">⚖️ Discipline &amp; Behavior <span class="lock-ic">🔒</span></a></li>{% endif %}
     {% if sidebar_perms.health %}<li><a href="{% url 'module_health:dashboard' %}">🏥 Health &amp; Medical</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'health' %}" class="locked-link">🏥 Health &amp; Medical <span class="lock-ic">🔒</span></a></li>{% endif %}
     {% if sidebar_perms.communication %}<li><a href="{% url 'module_communication:dashboard' %}">💬 Communication &amp; Alerts</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'communication' %}" class="locked-link">💬 Communication &amp; Alerts <span class="lock-ic">🔒</span></a></li>{% endif %}
+    <!-- Education News Centre: reader view (publishing stays in the Control Tower) -->
+    <li><a href="{% url 'module_communication:news_home' %}">📰 News Centre</a></li>
     <li><a href="#" onclick="event.preventDefault(); comingSoon('Boardroom &amp; Meetings');">🎥 Boardroom &amp; Meetings <span class="cs-mini">soon</span></a></li>
     {% if sidebar_perms.erp %}<li><a href="{% url 'module_erp:dashboard' %}">🏭 ERP &amp; Operations</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'erp' %}" class="locked-link">🏭 ERP &amp; Operations <span class="lock-ic">🔒</span></a></li>{% endif %}
     {% if sidebar_perms.sports %}<li><a href="{% url 'module_sports:dashboard' %}">⚽ Sports &amp; Clubs</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'sports' %}" class="locked-link">⚽ Sports &amp; Clubs <span class="lock-ic">🔒</span></a></li>{% endif %}

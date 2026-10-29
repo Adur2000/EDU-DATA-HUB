@@ -1,0 +1,166 @@
+{% extends shell_base|default:"base.html" %}
+{% load static %}
+{% block title %}{{ article.headline }} — Education News Centre{% endblock %}
+
+{% block portal_content %}{% block content %}
+<link rel="stylesheet" href="{% static 'css/news_centre.css' %}">
+
+<div class="nc-wrap">
+    {% if preview %}
+    <div class="nc-important" style="margin-bottom:16px;">
+        <div class="nc-imp-h">👁 Preview — readers cannot see this yet</div>
+        <p style="margin:0;font-size:13.5px;color:#7c2d12;">
+            Status: <b>{{ article.get_status_display }}</b>{% if article.status == "scheduled" %} · scheduled for {{ article.scheduled_at|date:"d M Y, H:i" }}{% endif %}.
+            <a class="nc-btn nc-btn-sm" style="margin-left:8px;" href="{% url 'module_communication:news_edit' article.pk %}">Edit</a>
+            <a class="nc-btn nc-btn-sm" href="{% url 'module_communication:news_admin' %}">Back to News Centre</a>
+        </p>
+    </div>
+    {% endif %}
+
+    <article class="nc-article">
+        <!-- Breadcrumb -->
+        <nav class="nc-crumb" aria-label="Breadcrumb">
+            <a href="{{ back_url }}">{{ back_label }}</a>
+            {% if article.category %} / <a href="{% url 'module_communication:news_home' %}?category={{ article.category.slug }}">{{ article.category.name }}</a>{% endif %}
+            / <span>{{ article.headline|truncatewords:6 }}</span>
+        </nav>
+
+        <span class="nc-kicker {% if article.is_important %}k-flag{% elif article.content_type == 'external' %}k-gold{% elif not article.category %}k-ink{% endif %}">
+            {{ article.category.name|default:"Education News" }}
+        </span>
+
+        <h1>{{ article.headline }}</h1>
+
+        {% if article.summary %}
+        <p class="nc-stand">{{ article.summary }}</p>
+        {% endif %}
+
+        <!-- Byline / attribution -->
+        <div class="nc-byline">
+            <span>✍️ <b>{{ article.author_label }}</b></span>
+            <span>·</span>
+            <span>Published {{ article.display_date|date:"d M Y" }}</span>
+            {% if article.updated_at and article.published_at and article.updated_at|date:"U" != article.published_at|date:"U" %}
+            <span>·</span><span>Updated {{ article.updated_at|date:"d M Y" }}</span>
+            {% endif %}
+            {% if article.source_name %}
+            <span>·</span><span>Source: {{ article.source_name }}</span>
+            {% endif %}
+            <span>·</span><span>{{ article.reading_minutes }} min read</span>
+        </div>
+
+        {% if article.content_type == "external" %}
+        <div class="nc-source-box">
+            <span class="s-ic">🔗</span>
+            <div class="s-body">
+                <div class="s-lbl">External story — summary written by EduData Hub</div>
+                <div class="s-name">{{ article.source_name|default:"Original publisher" }}</div>
+                <p>The full article is hosted by {{ article.source_name|default:"the original publisher" }}, not by EduData Hub. If their page is unavailable, the source details below stay with this record.</p>
+            </div>
+            {% if article.source_url %}
+            <a class="nc-btn nc-btn-primary" href="{{ article.source_url }}" target="_blank" rel="noopener noreferrer">Read Original Source ↗</a>
+            {% endif %}
+        </div>
+        {% elif article.content_type == "notice" %}
+        <div class="nc-source-box">
+            <span class="s-ic">📄</span>
+            <div class="s-body">
+                <div class="s-lbl">Official circular / notice</div>
+                <div class="s-name">{{ article.source_name|default:"Source not stated" }}</div>
+                <p>Reproduced as supplied by the issuing body. EduData Hub does not independently verify notices.</p>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Featured image -->
+        {% if article.featured_image %}
+        <figure class="nc-hero" style="margin:0 0 8px;">
+            <img src="{{ article.featured_image.url }}" alt="{{ article.image_caption|default:article.headline }}">
+        </figure>
+        {% if article.image_caption or article.image_attribution %}
+        <p class="nc-caption">
+            {{ article.image_caption }}
+            {% if article.image_attribution %} <i>— {{ article.image_attribution }}</i>{% endif %}
+        </p>
+        {% endif %}
+        {% endif %}
+
+        <!-- Body -->
+        {% if article.body %}
+        <div class="nc-body">{{ article.body|safe }}</div>
+        {% endif %}
+
+        {% if article.attachment %}
+        <p style="margin:18px 0;">
+            <a class="nc-btn" href="{{ article.attachment.url }}">📎 Download attached document</a>
+        </p>
+        {% endif %}
+
+        {% if article.editor_note %}
+        <div class="nc-source-box">
+            <span class="s-ic">📝</span>
+            <div class="s-body">
+                <div class="s-lbl">Editor's note</div>
+                <p style="color:#334155;">{{ article.editor_note }}</p>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if article.content_type != "external" and article.source_url %}
+        <div class="nc-source-box">
+            <span class="s-ic">🌐</span>
+            <div class="s-body">
+                <div class="s-lbl">Original source</div>
+                <div class="s-name">{{ article.source_name|default:"Source" }}</div>
+                {% if article.source_published_at %}<p>Originally published {{ article.source_published_at|date:"d M Y" }}.</p>{% endif %}
+            </div>
+            <a class="nc-btn" href="{{ article.source_url }}" target="_blank" rel="noopener noreferrer">Read Original Source ↗</a>
+        </div>
+        {% endif %}
+
+        <!-- Reader tools -->
+        {% if not preview %}
+        <div class="nc-tools">
+            <form method="post" action="{% url 'module_communication:news_toggle_bookmark' article.pk %}">
+                {% csrf_token %}
+                <button class="nc-btn {% if is_bookmarked %}nc-btn-primary{% endif %}" type="submit">
+                    {% if is_bookmarked %}★ Saved{% else %}☆ Save this story{% endif %}
+                </button>
+            </form>
+            <button class="nc-btn" type="button" id="ncCopyLink" data-label="🔗 Copy link">🔗 Copy link</button>
+            <a class="nc-btn" href="{{ back_url }}">← Back to News Centre</a>
+        </div>
+        {% endif %}
+    </article>
+
+    <!-- Related -->
+    {% if related %}
+    <div class="nc-sec"><h2>Related Stories</h2></div>
+    <div class="nc-related">
+        {% for a in related %}{% include "communication/partials/news_card.html" with a=a %}{% endfor %}
+    </div>
+    {% endif %}
+</div>
+
+<script>
+(function () {
+    var btn = document.getElementById('ncCopyLink');
+    if (!btn) return;
+    var label = btn.getAttribute('data-label') || '🔗 Copy link';
+    btn.addEventListener('click', function () {
+        var url = window.location.href;
+        function done() { btn.textContent = '✅ Link copied'; setTimeout(function () { btn.textContent = label; }, 1600); }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(done, function () { fallback(url, done); });
+        } else { fallback(url, done); }
+    });
+    function fallback(text, done) {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) {}
+        document.body.removeChild(ta);
+    }
+})();
+</script>
+{% endblock %}{% endblock %}

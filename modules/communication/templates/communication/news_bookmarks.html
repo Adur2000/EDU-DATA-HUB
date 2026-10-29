@@ -1,0 +1,53 @@
+{% extends shell_base|default:"base.html" %}
+{% load static %}
+{% block title %}Saved Stories — Education News Centre{% endblock %}
+
+{% block portal_content %}{% block content %}
+<link rel="stylesheet" href="{% static 'css/news_centre.css' %}">
+
+<div class="nc-wrap">
+    <header class="nc-mast">
+        <div class="nc-mast-ic">★</div>
+        <div>
+            <h1>Saved stories</h1>
+            <p>Everything you bookmarked in the News Centre, newest first. Saved stories stay private to your account.</p>
+        </div>
+        <div class="nc-mast-tools">
+            <a class="nc-btn nc-btn-ghost" href="{% url 'module_communication:news_home' %}">← News Centre</a>
+            {% if is_editor %}
+            <a class="nc-btn nc-btn-ghost" href="{% url 'module_communication:news_admin' %}">✎ Publish</a>
+            {% endif %}
+        </div>
+    </header>
+
+    {% if saved %}
+    <div class="nc-sec"><h2>Bookmarked</h2><span class="nc-sec-note">{{ saved|length }} saved</span></div>
+    <div class="nc-grid">
+        {% for a in saved %}{% include "communication/partials/news_card.html" with a=a %}{% endfor %}
+    </div>
+    {% else %}
+    <div class="nc-empty" style="margin-top:20px;">
+        <span class="ic">☆</span>
+        <b>No saved stories yet</b>
+        <p>Tap “Save” on any article and it will wait for you here — handy for long circulars and exam notices you want to read later.</p>
+        <a class="nc-btn nc-btn-primary" href="{% url 'module_communication:news_home' %}">Browse the News Centre</a>
+    </div>
+    {% endif %}
+
+    {% if expired %}
+    <div class="nc-sec"><h2>No longer published</h2></div>
+    <p class="nc-saved-note">These saved stories are archived or no longer targeted at your account, so they cannot be opened.</p>
+    <div class="nc-list">
+        {% for a in expired %}
+        <div class="nc-row">
+            <div class="nc-row-date"><b>{{ a.display_date|date:"d" }}</b><span>{{ a.display_date|date:"M Y" }}</span></div>
+            <div class="nc-row-body">
+                <span class="nc-kicker k-ink">{{ a.category.name|default:"News" }}</span>
+                <h4>{{ a.headline }}</h4>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}{% endblock %}

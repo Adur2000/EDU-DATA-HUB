@@ -2,6 +2,8 @@
 Module 5: Advanced Communication & Alerts System
 All models are school-scoped following project conventions.
 """
+import re
+
 from django.db import models
 from django.utils import timezone
 
@@ -330,3 +332,295 @@ class NotificationPreference(models.Model):
 
     def __str__(self):
         return f"Prefs for {self.user}"
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# EDUCATION NEWS CENTRE
+# Central publishing for the Control Tower, read by school admins & teachers.
+# Lives inside the Communication module — no separate app, no second
+# notification system (published stories reuse `Notification` above).
+# ═══════════════════════════════════════════════════════════════════════════
+
+from django.conf import settings as django_settings
+from django.utils.text import slugify
+
+
+class NewsCategory(models.Model):
+    """Editorial taxonomy for education news (seeded with the Kenyan
+    education beat list; editors can add/disable categories at runtime)."""
+
+    name = models.CharField(max_length=120, unique=True)
+    slug = models.SlugField(max_length=140, unique=True, blank=True)
+    description = models.CharField(max_length=255, blank=True)
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            base = slugify(self.name) or "category"
+            slug, n = base, 2
+            while NewsCategory.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+                slug, n = f"{base}-{n}", n + 1
+            self.slug = slug
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.name
+
+
+class NewsArticleQuerySet(models.QuerySet):
+    """Live = published *and* inside its publication window.
+
+    Scheduled stories become visible on their own the moment
+    ``scheduled_at`` passes (lazy publication), so readers never see a
+    story early and nothing depends on a cron being configured.
+    ``publish_scheduled_news`` later materialises the status + notifications.
+    """
+
+    def live(self, now=None):
+        now = now or timezone.now()
+        return self.filter(
+            models.Q(status="published", published_at__isnull=False, published_at__lte=now)
+            | models.Q(status="scheduled", scheduled_at__isnull=False, scheduled_at__lte=now)
+        )
+
+    def for_reader(self, user):
+        """Only stories this user is entitled to read (role + tenant)."""
+        qs = self.live()
+        role = getattr(user, "role", "")
+        if getattr(user, "is_superuser", False) or role in ("ceo", "super_admin"):
+            return qs.distinct()
+        if role == "admin":
+            qs = qs.filter(audience_role__in=("all", "admins"))
+        elif role == "teacher":
+            qs = qs.filter(audience_role__in=("all", "teachers"))
+        else:
+            return qs.none()
+        school = getattr(user, "school", None)
+        if school is None:
+            return qs.none()
+        # School-specific stories stay inside the selected tenant; the
+        # M2M join needs distinct() to avoid duplicated rows.
+        return qs.filter(
+            models.Q(audience_scope="all_schools")
+            | models.Q(audience_scope="selected_schools", schools=school)
+        ).distinct()
+
+
+class NewsArticle(models.Model):
+    """One published story. Four content modes (original writing, pasted
+    text, external link, official notice) share one record so listings,
+    search and reading history never split the same story in two.
+    """
+
+    CONTENT_TYPES = [
+        ("original", "Original article"),
+        ("pasted", "Pasted text / report"),
+        ("external", "External news link"),
+        ("notice", "Official circular / notice"),
+    ]
+    STATUS_CHOICES = [
+        ("draft", "Draft"),
+        ("scheduled", "Scheduled"),
+        ("published", "Published"),
+        ("archived", "Archived"),
+    ]
+    AUDIENCE_ROLES = [
+        ("all", "Administrators & teachers"),
+        ("admins", "School administrators"),
+        ("teachers", "Teachers"),
+    ]
+    AUDIENCE_SCOPES = [
+        ("all_schools", "All eligible schools"),
+        ("selected_schools", "Selected schools"),
+    ]
+
+    headline = models.CharField(max_length=300)
+    slug = models.SlugField(max_length=320, unique=True, blank=True)
+    summary = models.TextField(blank=True, help_text="Standfirst / short summary shown on cards and at the top of the story.")
+    body = models.TextField(blank=True, help_text="Sanitised HTML — paragraphs, headings, lists and links only.")
+    content_type = models.CharField(max_length=20, choices=CONTENT_TYPES, default="original")
+
+    category = models.ForeignKey(
+        NewsCategory, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="articles",
+    )
+    tags = models.CharField(max_length=255, blank=True, help_text="Comma-separated tags.")
+
+    # ── Attribution ────────────────────────────────────────────────────
+    source_name = models.CharField(max_length=200, blank=True)
+    source_url = models.URLField(max_length=500, blank=True)
+    source_published_at = models.DateTimeField(null=True, blank=True)
+    byline = models.CharField(max_length=120, blank=True, help_text="Shown instead of the account name when set.")
+    author = models.ForeignKey(
+        django_settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="news_authored",
+    )
+    editor_note = models.TextField(blank=True, help_text="Editor's note / why this link matters — kept separate from the source's own words.")
+    attachment = models.FileField(upload_to="news_attachments/", blank=True, null=True)
+
+    featured_image = models.ImageField(upload_to="news_images/", null=True, blank=True)
+    image_caption = models.CharField(max_length=255, blank=True)
+    image_attribution = models.CharField(max_length=200, blank=True)
+
+    # ── Workflow ───────────────────────────────────────────────────────
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="draft", db_index=True)
+    is_featured = models.BooleanField(default=False, help_text="Lead story in the Featured Education News slot.")
+    is_important = models.BooleanField(default=False, help_text="Show in the Important Updates band.")
+    notify_audience = models.BooleanField(default=False, help_text="Send one in-app notification when this is published.")
+    notified_at = models.DateTimeField(null=True, blank=True)
+    scheduled_at = models.DateTimeField(null=True, blank=True)
+    published_at = models.DateTimeField(null=True, blank=True, db_index=True)
+
+    # ── Audience ───────────────────────────────────────────────────────
+    audience_role = models.CharField(max_length=20, choices=AUDIENCE_ROLES, default="all")
+    audience_scope = models.CharField(max_length=20, choices=AUDIENCE_SCOPES, default="all_schools")
+    schools = models.ManyToManyField("results.School", blank=True, related_name="news_articles")
+
+    created_by = models.ForeignKey(
+        django_settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="news_created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = NewsArticleQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-published_at", "-created_at"]
+        verbose_name = "education news article"
+        indexes = [
+            models.Index(fields=["status", "-published_at"], name="news_status_pub_idx"),
+            models.Index(fields=["category", "status"], name="news_cat_status_idx"),
+            models.Index(fields=["status", "scheduled_at"], name="news_sched_idx"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            base = slugify(self.headline)[:280] or "story"
+            slug, n = base, 2
+            while NewsArticle.objects.filter(slug=slug).exclude(pk=self.pk).exists():
+                slug, n = f"{base}-{n}", n + 1
+            self.slug = slug
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.headline
+
+    # ── Reader-facing helpers ──────────────────────────────────────────
+    @property
+    def is_live(self):
+        now = timezone.now()
+        if self.status == "published":
+            return bool(self.published_at and self.published_at <= now)
+        if self.status == "scheduled":
+            return bool(self.scheduled_at and self.scheduled_at <= now)
+        return False
+
+    @property
+    def display_date(self):
+        return self.published_at or self.scheduled_at or self.created_at
+
+    @property
+    def reading_minutes(self):
+        words = len((self.summary + " " + re.sub(r"<[^>]+>", " ", self.body)).split())
+        return max(1, round(words / 200))
+
+    @property
+    def audience_label(self):
+        role = dict(self.AUDIENCE_ROLES).get(self.audience_role, self.audience_role)
+        if self.audience_scope == "selected_schools":
+            n = self.schools.count()
+            return f"{role} · {n} school{'s' if n != 1 else ''}"
+        return f"{role} · all schools"
+
+    @property
+    def author_label(self):
+        """Safe byline — never touches a missing FK (templates choke on that)."""
+        if self.byline:
+            return self.byline
+        for account in (self.author, self.created_by):
+            if account is None:
+                continue
+            name = (account.get_full_name() or "").strip()
+            if name:
+                return name
+            if account.username:
+                return account.username
+        return "EduData Hub newsroom"
+
+    @property
+    def source_type_label(self):
+        """How this story relates to the original reporting — shown to readers."""
+        return dict(self.CONTENT_TYPES).get(self.content_type, self.content_type)
+
+
+class NewsRead(models.Model):
+    """Per-user read marker — unique per (user, article) so re-opening a
+    story never duplicates history rows."""
+
+    user = models.ForeignKey(
+        django_settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="news_reads",
+    )
+    article = models.ForeignKey(
+        NewsArticle, on_delete=models.CASCADE, related_name="reads",
+    )
+    read_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "article"], name="news_read_unique"),
+        ]
+        indexes = [models.Index(fields=["user", "-read_at"], name="news_read_user_idx")]
+
+    def __str__(self):
+        return f"{self.user} read {self.article_id}"
+
+
+class NewsBookmark(models.Model):
+    """Saved-for-later list, same idempotency guarantee as reads."""
+
+    user = models.ForeignKey(
+        django_settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="news_bookmarks",
+    )
+    article = models.ForeignKey(
+        NewsArticle, on_delete=models.CASCADE, related_name="bookmarks",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "article"], name="news_bookmark_unique"),
+        ]
+        indexes = [models.Index(fields=["user", "-created_at"], name="news_bookmark_user_idx")]
+        verbose_name_plural = "news bookmarks"
+
+    def __str__(self):
+        return f"{self.user} ★ {self.article_id}"
+
+
+class NewsEditor(models.Model):
+    """Explicit editorial grant: who besides Control Tower staff may write,
+    publish and archive central education news."""
+
+    user = models.OneToOneField(
+        django_settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="news_editor_access",
+    )
+    granted_by = models.ForeignKey(
+        django_settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="news_grants_given",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = "news editors"
+
+    def __str__(self):
+        return f"Editor: {self.user}"

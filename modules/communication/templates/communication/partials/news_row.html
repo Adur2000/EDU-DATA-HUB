@@ -1,0 +1,15 @@
+{# Chronological one-liner — the "Recently published" rail. #}
+{% load static %}
+<div class="nc-row">
+  <div class="nc-row-date">
+    <b>{{ a.display_date|date:"d" }}</b>
+    <span>{{ a.display_date|date:"M Y" }}</span>
+  </div>
+  <div class="nc-row-body">
+    <span class="nc-kicker {% if a.is_important %}k-flag{% elif not a.category %}k-ink{% endif %}">
+      {{ a.category.name|default:"News" }}
+    </span>
+    <h4><a href="{% url 'module_communication:news_detail' a.slug %}">{{ a.headline }}</a></h4>
+    {% if a.summary %}<p>{{ a.summary|truncatewords:22 }}</p>{% endif %}
+  </div>
+</div>

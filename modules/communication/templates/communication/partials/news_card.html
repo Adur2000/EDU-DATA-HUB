@@ -1,0 +1,35 @@
+{# One story card — used by the landing grid and the article page. #}
+{% load static %}
+<article class="nc-card">
+  {% if a.featured_image %}
+  <a class="nc-card-media" href="{% url 'module_communication:news_detail' a.slug %}">
+    <img src="{{ a.featured_image.url }}" alt="{{ a.headline }}" loading="lazy">
+  </a>
+  {% endif %}
+  <div class="nc-card-body">
+    <div>
+      {% if a.is_important %}<span class="nc-kicker k-flag">Important</span>
+      {% elif a.category %}<span class="nc-kicker">{{ a.category.name }}</span>
+      {% else %}<span class="nc-kicker k-ink">News</span>{% endif %}
+    </div>
+    <h3><a href="{% url 'module_communication:news_detail' a.slug %}">{{ a.headline }}</a></h3>
+    {% if a.summary %}<p class="nc-excerpt">{{ a.summary }}</p>{% endif %}
+    <div class="nc-meta">
+      <span>{{ a.display_date|date:"d M Y" }}</span>
+      <span class="dot">·</span>
+      <span>{{ a.source_name|default:a.byline|default:"EduData Hub" }}</span>
+      <span class="dot">·</span>
+      <span>{{ a.reading_minutes }} min read</span>
+    </div>
+    <div class="nc-foot">
+      <a class="nc-read" href="{% url 'module_communication:news_detail' a.slug %}">Read Article →</a>
+      <form method="post" action="{% url 'module_communication:news_toggle_bookmark' a.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="nc-btn nc-btn-sm"
+                title="{% if a.is_bookmarked %}Remove from saved{% else %}Save this story{% endif %}">
+          {% if a.is_bookmarked %}★ Saved{% else %}☆ Save{% endif %}
+        </button>
+      </form>
+    </div>
+  </div>
+</article>
