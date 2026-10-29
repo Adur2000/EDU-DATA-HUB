@@ -193,8 +193,6 @@
   </div>
 
   <nav class="tr-nav">
-    {# Grouped navigation — every item maps to an existing guarded route
-       (see results/tuition_urls.py); active state = the view's `section`. #}
     <div class="tr-nav-label">Overview</div>
     <a href="{% url 'tuition_dashboard' %}"  {% if section == 'dashboard'  %}class="active"{% endif %}><i class="bi bi-speedometer2"></i><span>Dashboard</span></a>
 
@@ -219,9 +217,6 @@
     <div class="tr-nav-label">Communication</div>
     <a href="{% url 'tuition_notifications_log' %}" {% if section == 'notifications' %}class="active"{% endif %}><i class="bi bi-bell"></i><span>Notification Log</span></a>
 
-    {# Library + Kiosk — served from the Tuition Room (same data as the
-       school library for full-school tenants; the tenant's own library for
-       standalone centres). They never leave the tuition shell. #}
     <div class="tr-nav-label">Resources</div>
     <a href="{% url 'tuition_library' %}" {% if section == 'library' %}class="active"{% endif %}><i class="bi bi-journal-bookmark"></i><span>Library</span></a>
     <a href="{% url 'tuition_library_kiosk' %}" {% if section == 'library' %}class="active"{% endif %}><i class="bi bi-qr-code-scan"></i><span>Student Library Kiosk</span></a>

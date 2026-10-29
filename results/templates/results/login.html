@@ -8,53 +8,207 @@
     <meta name="robots" content="noindex, nofollow">
     <title>Login — EduData Hub</title>
     <style>
+        * { box-sizing: border-box; }
         body {
-            background: linear-gradient(135deg, #061534 0%, #0a2f74 48%, #0ca678 145%); /* brand blue → green */
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
             margin: 0;
-            font-family: Arial, sans-serif;
+            background: #FDFBF7; /* warm off-white workspace */
+            font-family: 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+            color: #12233f;
+            min-height: 100vh;
         }
-        .login-container {
+        .login-split {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* ── Left: photo panel ─────────────────────────────── */
+        .visual-pane {
+            flex: 0 0 45%;
+            padding: 22px;
+            min-width: 0;
+        }
+        .visual-card {
+            position: relative;
+            height: calc(100vh - 44px);
+            border-radius: 24px;
+            overflow: hidden;
+            background: #0a2f74;
+            box-shadow: 0 18px 44px rgba(18, 35, 63, .18);
+        }
+        .visual-card .slide {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            transition: opacity .9s ease;
+        }
+        .visual-card .slide.active { opacity: 1; }
+        .visual-card .slide img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .visual-card .scrim {
+            position: absolute;
+            inset: auto 0 0 0;
+            height: 42%;
+            background: linear-gradient(to top, rgba(6, 21, 52, .78), transparent);
+            pointer-events: none;
+        }
+        .slide-caption {
+            position: absolute;
+            left: 26px;
+            right: 26px;
+            bottom: 26px;
+            color: rgba(255, 255, 255, .92);
+            z-index: 2;
+        }
+        .slide-caption .cap-title {
+            font-size: 1.45rem;
+            font-weight: 800;
+            letter-spacing: .2px;
+            text-shadow: 0 2px 12px rgba(0, 0, 0, .45);
+            margin: 0 0 4px;
+        }
+        .slide-caption .cap-sub {
+            font-size: .86rem;
+            opacity: .88;
+            text-shadow: 0 1px 8px rgba(0, 0, 0, .5);
+            margin: 0;
+        }
+        .slide-caption > div { display: none; }
+        .slide-caption > div.active { display: block; }
+        .slide-dots {
+            position: absolute;
+            top: 20px;
+            right: 22px;
+            display: flex;
+            gap: 7px;
+            z-index: 3;
+        }
+        .slide-dots button {
+            width: 9px;
+            height: 9px;
+            padding: 0;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255, 255, 255, .45);
+            cursor: pointer;
+            transition: background .2s, transform .2s;
+        }
+        .slide-dots button.active {
+            background: #fff;
+            transform: scale(1.25);
+        }
+
+        /* ── Right: form column ────────────────────────────── */
+        .form-pane {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 32px;
+            min-width: 0;
+        }
+        .form-inner {
+            width: 100%;
             max-width: 400px;
-            margin: auto;
-            background: rgba(255, 255, 255, 0.95);
-            border-radius: 12px;
-            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
-            padding: 2rem;
             text-align: center;
         }
-        .login-container img {
-            width: 180px;   /* adjust size as needed */
+        .form-inner .brand-logo {
+            width: 190px;
+            max-width: 70%;
             height: auto;
-            margin-bottom: 1rem;
+            margin-bottom: 1.4rem;
         }
-        .login-container h2 {
-            color: #1157d3;
-            margin-bottom: 1.5rem;
-            font-weight: bold;
+        .form-inner h2 {
+            margin: 0 0 .8rem;
+            font-size: 1.55rem;
+            font-weight: 700;
+            color: #12233f;
         }
-        .form-control {
-            border-radius: 8px;
-            padding: 0.75rem;
-            margin-bottom: 1rem;
+        .access-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: #10233f;
+            color: #fff;
+            font-size: .76rem;
+            font-weight: 600;
+            letter-spacing: .03em;
+            padding: 7px 16px;
+            border-radius: 999px;
+            margin-bottom: 1.4rem;
         }
+
+        /* pill fields with trailing icon circle */
+        .field-row {
+            position: relative;
+            margin-bottom: 12px;
+        }
+        .field-row input {
+            width: 100%;
+            padding: 13px 54px 13px 20px;
+            border: 1px solid #d9e6f7;
+            border-radius: 999px;
+            background: #EAF3FD;
+            font-size: .95rem;
+            color: #12233f;
+            outline: none;
+            transition: border-color .15s, box-shadow .15s;
+        }
+        .field-row input:focus {
+            border-color: #0ca678;
+            box-shadow: 0 0 0 3px rgba(12, 166, 120, .18);
+        }
+        .field-row input::placeholder { color: #7d8ea6; }
+        .field-icon {
+            position: absolute;
+            right: 6px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: #F3EEE3;
+            border: 1px solid #e7dfcd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: .95rem;
+            color: #55677f;
+        }
+        button.field-icon { cursor: pointer; }
+        button.field-icon:hover { background: #ebe3d1; }
+
         .btn-login {
             width: 100%;
-            border-radius: 8px;
-            font-weight: bold;
-            padding: 0.75rem;
-            background: #1157d3;
-            color: #fff;
             border: none;
+            border-radius: 999px;
+            padding: 13px;
+            margin-top: 6px;
+            background: #0ca678;
+            color: #fff;
+            font-size: .98rem;
+            font-weight: 700;
+            letter-spacing: .02em;
             cursor: pointer;
-            transition: background .15s ease, box-shadow .15s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: background .15s ease, box-shadow .15s ease, transform .1s ease;
         }
-        .btn-login:hover { background: #0d47a8; box-shadow: 0 6px 18px rgba(17, 87, 211, .35); }
+        .btn-login:hover {
+            background: #0a8f66;
+            box-shadow: 0 8px 22px rgba(12, 166, 120, .35);
+        }
+        .btn-login:active { transform: translateY(1px); }
+
         .login-links {
             margin-top: 1rem;
             text-align: center;
+            font-size: .88rem;
         }
         .login-links a {
             color: #1157d3;
@@ -62,7 +216,31 @@
         }
         .login-links a:hover { text-decoration: underline; }
 
-        /* ── Dialog (choose account vs demo mode) ─────────────────── */
+        .login-error {
+            background: #fde8e8;
+            color: #b91c1c;
+            border: 1px solid #f5c6cb;
+            border-radius: 12px;
+            padding: .6rem .8rem;
+            font-size: .85rem;
+            margin-bottom: 1rem;
+            text-align: left;
+        }
+
+        /* ── Demo hints ────────────────────────────────────── */
+        .demo-hint {
+            margin-top: 1rem;
+            padding: .7rem .9rem;
+            border-radius: 12px;
+            background: #e9f7f1;
+            color: #0a7a58;
+            font-size: .78rem;
+            line-height: 1.45;
+            text-align: left;
+        }
+        .demo-hint a { color: #0a7a58; font-weight: 700; }
+
+        /* ── Dialog (choose account vs demo mode) ──────────── */
         .choice-overlay {
             display: none;
             position: fixed;
@@ -115,64 +293,108 @@
             margin-top: .2rem;
         }
         .choice-cancel:hover { color: #6b7280; text-decoration: underline; }
-        .demo-hint {
-            margin-top: 1.1rem;
-            padding: .7rem .9rem;
-            border-radius: 8px;
-            background: #e6f7f0;
-            color: #0a7a58;
-            font-size: .82rem;
-            line-height: 1.45;
-        }
-        .demo-hint a { color: #0a7a58; font-weight: 700; }
-        .login-error {
-            background: #fde8e8;
-            color: #b91c1c;
-            border-radius: 8px;
-            padding: .6rem .8rem;
-            font-size: .85rem;
-            margin-bottom: 1rem;
+
+        /* ── Responsive ────────────────────────────────────── */
+        @media (max-width: 900px) {
+            .login-split { flex-direction: column; }
+            .visual-pane { flex: none; padding: 14px 14px 0; }
+            .visual-card { height: 240px; }
+            .slide-caption .cap-title { font-size: 1.1rem; }
+            .form-pane { padding: 26px 18px 40px; }
+            .form-inner .brand-logo { width: 160px; }
         }
     </style>
 </head>
 <body>
 
-<div class="login-container">
-    <!-- EduData Hub Logo -->
-    <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub Logo">
+<div class="login-split">
 
-    <h2>🔐 LOGIN</h2>
+    <!-- ══ Left: scrolling photos ══ -->
+    <div class="visual-pane">
+        <div class="visual-card" id="visualCard">
+            <div class="slide active">
+                <img src="{% static 'images/login_guide.jpg' %}" alt="Teacher guiding students through their work in class">
+            </div>
+            <div class="slide">
+                <img src="{% static 'images/login_marks.jpg' %}" alt="Teacher entering marks into the system on a computer">
+            </div>
+            <div class="slide">
+                <img src="{% static 'images/login_exam.jpg' %}" alt="Students writing an exam under the teacher's supervision">
+            </div>
+            <div class="scrim"></div>
 
-    {% if form.errors %}
-        <div class="login-error">
-            Invalid username or password. Please try again.
+            <div class="slide-caption">
+                <div class="active">
+                    <p class="cap-title">Learning, guided</p>
+                    <p class="cap-sub">Students working alongside their teacher</p>
+                </div>
+                <div>
+                    <p class="cap-title">Marks, entered in seconds</p>
+                    <p class="cap-sub">Teachers capturing results straight into the system</p>
+                </div>
+                <div>
+                    <p class="cap-title">Exams, under watch</p>
+                    <p class="cap-sub">Invigilated assessment, ready to be graded</p>
+                </div>
+            </div>
+
+            <div class="slide-dots" id="slideDots">
+                <button type="button" class="active" aria-label="Show photo 1"></button>
+                <button type="button" aria-label="Show photo 2"></button>
+                <button type="button" aria-label="Show photo 3"></button>
+            </div>
         </div>
-    {% endif %}
-
-    <form method="post" id="loginForm">
-        {% csrf_token %}
-        {# Explicit inputs: login fields can never disappear, regardless of form context #}
-        <input type="text" name="username" id="id_username" autocomplete="username" placeholder="Username (or SchoolCode:ID / SchoolCode:Phone)" required style="width:100%;padding:10px 12px;margin-bottom:10px;border:1px solid #cfe0f7;border-radius:8px;font-size:14px;box-sizing:border-box;">
-        <input type="password" name="password" id="id_password" autocomplete="current-password" placeholder="Password" required style="width:100%;padding:10px 12px;margin-bottom:14px;border:1px solid #cfe0f7;border-radius:8px;font-size:14px;box-sizing:border-box;">
-        <button type="submit" class="btn btn-login">Login</button>
-    </form>
-    <div class="login-links">
-        <a href="{% url 'password_reset' %}">Forgot password?</a> |
-        <a href="{% url 'register' %}">New User? Register Now</a>
     </div>
 
-    <div class="demo-hint">
-        🎭 Want to explore first? Enter any username &amp; password, click
-        <strong>Login</strong>, then choose <strong>Demo mode</strong> — or
-        <a href="{% url 'demo_login' %}">jump straight into Demo mode</a> (every
-        page pre-filled with sample data).
-    </div>
+    <!-- ══ Right: login form (details unchanged) ══ -->
+    <div class="form-pane">
+        <div class="form-inner">
+            <!-- EduData Hub Logo -->
+            <img class="brand-logo" src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub Logo">
 
-    <div class="demo-hint" style="margin-top:10px;">
-        🎓 <strong>Students</strong>: <code>SchoolCode:StudentID</code> + your Student ID<br>
-        👪 <strong>Parents</strong>: <code>SchoolCode:Phone</code> + your phone number<br>
-        🧑‍🏫 <strong>Teachers</strong>: the username &amp; password your school issued
-        — or use the <a href="{% url 'portal_login' %}">portal sign-in page</a>.
+            <h2>🔐 Login</h2>
+
+            <div class="access-pill">🛡️ Secure Portal Access</div>
+
+            {% if form.errors %}
+                <div class="login-error">
+                    Invalid username or password. Please try again.
+                </div>
+            {% endif %}
+
+            <form method="post" id="loginForm">
+                {% csrf_token %}
+                {# Explicit inputs: login fields can never disappear, regardless of form context #}
+                <div class="field-row">
+                    <input type="text" name="username" id="id_username" autocomplete="username" placeholder="Username (or SchoolCode:ID / SchoolCode:Phone)" required>
+                    <span class="field-icon" aria-hidden="true">✉️</span>
+                </div>
+                <div class="field-row">
+                    <input type="password" name="password" id="id_password" autocomplete="current-password" placeholder="Password" required>
+                    <button type="button" class="field-icon" id="togglePw" aria-label="Show password">👁️</button>
+                </div>
+                <button type="submit" class="btn btn-login">Login 🔒</button>
+            </form>
+
+            <div class="login-links">
+                <a href="{% url 'password_reset' %}">Forgot password?</a> |
+                <a href="{% url 'register' %}">New User? Register Now</a>
+            </div>
+
+            <div class="demo-hint">
+                🎭 Want to explore first? Enter any username &amp; password, click
+                <strong>Login</strong>, then choose <strong>Demo mode</strong> — or
+                <a href="{% url 'demo_login' %}">jump straight into Demo mode</a> (every
+                page pre-filled with sample data).
+            </div>
+
+            <div class="demo-hint" style="margin-top:10px;">
+                🎓 <strong>Students</strong>: <code>SchoolCode:StudentID</code> + your Student ID<br>
+                👪 <strong>Parents</strong>: <code>SchoolCode:Phone</code> + your phone number<br>
+                🧑‍🏫 <strong>Teachers</strong>: the username &amp; password your school issued
+                — or use the <a href="{% url 'portal_login' %}">portal sign-in page</a>.
+            </div>
+        </div>
     </div>
 </div>
 
@@ -220,6 +442,40 @@
     choiceModal.addEventListener('click', function (e) {
         if (e.target === choiceModal) closeChoiceModal();
     });
+
+    // ── Photo slideshow ──
+    (function () {
+        const slides = document.querySelectorAll('#visualCard .slide');
+        const caps = document.querySelectorAll('.slide-caption > div');
+        const dots = document.querySelectorAll('#slideDots button');
+        if (!slides.length) return;
+        let idx = 0, timer = null;
+
+        function show(n) {
+            idx = (n + slides.length) % slides.length;
+            slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+            caps.forEach((c, i) => c.classList.toggle('active', i === idx));
+            dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+        }
+        function start() {
+            if (timer) clearInterval(timer);
+            timer = setInterval(() => show(idx + 1), 5000);
+        }
+        dots.forEach((d, i) => d.addEventListener('click', () => { show(i); start(); }));
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) start();
+    })();
+
+    // ── Show / hide password ──
+    (function () {
+        const btn = document.getElementById('togglePw');
+        const pw = document.getElementById('id_password');
+        if (!btn || !pw) return;
+        btn.addEventListener('click', function () {
+            const show = pw.type === 'password';
+            pw.type = show ? 'text' : 'password';
+            btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        });
+    })();
 </script>
 
 </body>
