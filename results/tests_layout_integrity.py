@@ -62,6 +62,44 @@ class HrShellIntegrityTests(TestCase):
                       "Imports / Exports"):
             self.assertIn(label, body, f"sidebar label missing: {label}")
 
+    def test_school_code_shows_below_the_sidebar_logo(self):
+        """Each tenant's own school code sits directly under the logo, above
+        the menu (so it is always visible without scrolling)."""
+        body = self.client.get(reverse("school_admin_dashboard")).content.decode()
+        self.assertIn("School code", body)
+        logo_at = body.index("logo-section")
+        code_at = body.index("School code")
+        menu_at = body.index("sidebar-menu")
+        self.assertLess(logo_at, code_at)
+        self.assertLess(code_at, menu_at)
+        self.assertIn("SHA", body[code_at:])
+
+    def test_tuition_shell_has_logout_and_editable_profile(self):
+        """The Tuition Room shell carries its own Logout button and a
+        click-to-open profile menu that links to the School Admin's
+        edit/upload page."""
+        centre = School.objects.create(
+            name="Session Centre", code="SEC", tenant_mode="tuition_only")
+        admin = User.objects.create_user(
+            username="session_admin", email="a@sec.test", password="x",
+            role="admin")
+        admin.school = centre
+        admin.save()
+        _fix_schooladmin(admin, centre)
+        self.client.force_login(admin)
+
+        body = self.client.get(reverse("tuition_dashboard")).content.decode()
+        # sidebar logout (POST + CSRF) and the profile-menu logout
+        self.assertEqual(body.count(f'action="{reverse("logout")}"'), 2)
+        self.assertIn("csrfmiddlewaretoken", body)  # forms are CSRF-protected
+        # profile → edit page (name, email and photo upload)
+        self.assertIn(f'href="{reverse("edit_profile")}"', body)
+        self.assertIn("Edit profile &amp; upload photo", body)
+        self.assertIn('id="trUserMenu"', body)
+        # compact card scale (KPIs and cards no longer eat the viewport)
+        self.assertIn("min-height:74px", body)
+        self.assertIn("font-size:1.4rem", body)
+
     def test_tuition_pages_keep_grouped_navigation(self):
         centre = School.objects.create(
             name="Nav Centre", code="NVC", tenant_mode="tuition_only")

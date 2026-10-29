@@ -5,16 +5,16 @@
 
 {% block content %}
 <!-- Hero -->
-<div style="background:linear-gradient(135deg,#1e3a8a 0%,#3b82f6 100%);border-radius:14px;padding:28px 32px;color:#fff;margin-bottom:24px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 6px 24px rgba(59,130,246,.3);">
+<div style="background:linear-gradient(135deg,#1e3a8a 0%,#3b82f6 100%);border-radius:12px;padding:13px 18px;color:#fff;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 6px 24px rgba(59,130,246,.3);">
   <div>
-    <h1 style="font-size:1.6rem;font-weight:800;margin:0;">🎓 Tuition Room</h1>
-    <p style="margin:6px 0 0;opacity:.85;font-size:.9rem;">{{ school.name|default:"Your School" }} — Extra-Learning Management System</p>
+    <h1 style="font-size:1.1rem;font-weight:800;margin:0;">🎓 Tuition Room</h1>
+    <p style="margin:4px 0 0;opacity:.85;font-size:.78rem;">{{ school.name|default:"Your School" }} — Extra-Learning Management System</p>
   </div>
-  <div style="font-size:3rem;opacity:.2;">🎓</div>
+  <div style="font-size:1.8rem;opacity:.2;">🎓</div>
 </div>
 
 <!-- KPI cards -->
-<div class="row g-3 mb-4">
+<div class="row g-2 mb-3">
   <div class="col-6 col-lg">
     <div class="tr-kpi" style="background:linear-gradient(135deg,#1d4ed8,#3b82f6);">
       <div class="kpi-icon"><i class="bi bi-person-video3"></i></div>
@@ -41,28 +41,28 @@
       <div class="kpi-icon"><i class="bi bi-clipboard2-check"></i></div>
       <div class="kpi-label">Attendance (30d)</div>
       <div class="kpi-value">{% if att_total %}{{ att_rate }}%{% else %}—{% endif %}</div>
-      <div class="kpi-label" style="text-transform:none;letter-spacing:0;">{{ att_total }} mark{{ att_total|pluralize:"s" }} recorded</div>
+      <div class="kpi-label" style="text-transform:none;letter-spacing:0;font-weight:500;opacity:.75;">{{ att_total }} mark{{ att_total|pluralize:"s" }} recorded</div>
     </div>
   </div>
   <div class="col-6 col-lg">
     <div class="tr-kpi" style="background:linear-gradient(135deg,#b45309,#f59e0b);">
       <div class="kpi-icon"><i class="bi bi-cash-coin"></i></div>
       <div class="kpi-label">Collected (this month)</div>
-      <div class="kpi-value" style="font-size:1.25rem;">{{ collected_month|floatformat:2 }}</div>
+      <div class="kpi-value" style="font-size:1.05rem;">{{ collected_month|floatformat:2 }}</div>
     </div>
   </div>
   <div class="col-6 col-lg">
     <div class="tr-kpi" style="background:linear-gradient(135deg,#9a3412,#ef4444);">
       <div class="kpi-icon"><i class="bi bi-exclamation-triangle"></i></div>
       <div class="kpi-label">Outstanding</div>
-      <div class="kpi-value" style="font-size:1.25rem;">{{ outstanding|floatformat:2 }}</div>
-      <div class="kpi-label" style="text-transform:none;letter-spacing:0;">charges minus payments, all time</div>
+      <div class="kpi-value" style="font-size:1.05rem;">{{ outstanding|floatformat:2 }}</div>
+      <div class="kpi-label" style="text-transform:none;letter-spacing:0;font-weight:500;opacity:.75;">charges minus payments, all time</div>
     </div>
   </div>
 </div>
 
 <!-- Today / Upcoming / Finance -->
-<div class="row g-3 mb-4">
+<div class="row g-2 mb-3">
   <div class="col-12 col-lg-6">
     <div class="tr-card h-100">
       <div class="tr-card-header"><i class="bi bi-calendar-day"></i> Today's sessions</div>
@@ -109,7 +109,7 @@
   </div>
 </div>
 
-<div class="row g-3 mb-4">
+<div class="row g-2 mb-3">
   <div class="col-12 col-md-6">
     <div class="tr-card">
       <div class="tr-card-header"><i class="bi bi-wallet2"></i> Finance summary <small class="text-muted">(Tuition Room ledger only)</small></div>
@@ -152,61 +152,61 @@
 </div>
 
 <!-- Quick actions — only what this user is allowed to use -->
-<div class="row g-3 mb-4">
-  <div class="col-12"><h6 class="fw-bold text-secondary" style="font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;">Quick Actions</h6></div>
+<div class="row g-2 mb-3">
+  <div class="col-12"><h6 class="fw-bold text-secondary" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;">Quick Actions</h6></div>
   {% if sections.students %}
   <div class="col-6 col-md-3 col-lg-2">
-    <a href="{% url 'tuition_students' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
-      <i class="bi bi-person-plus" style="color:#14b8a6;font-size:1.2rem;"></i> Register student
+    <a href="{% url 'tuition_students' %}" class="tr-card d-flex align-items-center gap-2 p-2 text-decoration-none text-dark" style="font-size:.78rem;font-weight:600;">
+      <i class="bi bi-person-plus" style="color:#14b8a6;font-size:.95rem;"></i> Register student
     </a>
   </div>
   {% endif %}
   {% if sections.subjects %}
   <div class="col-6 col-md-3 col-lg-2">
-    <a href="{% url 'tuition_subjects' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
-      <i class="bi bi-book" style="color:#3b82f6;font-size:1.2rem;"></i> Subjects
+    <a href="{% url 'tuition_subjects' %}" class="tr-card d-flex align-items-center gap-2 p-2 text-decoration-none text-dark" style="font-size:.78rem;font-weight:600;">
+      <i class="bi bi-book" style="color:#3b82f6;font-size:.95rem;"></i> Subjects
     </a>
   </div>
   {% endif %}
   {% if sections.teachers %}
   <div class="col-6 col-md-3 col-lg-2">
-    <a href="{% url 'tuition_teachers' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
-      <i class="bi bi-person-video3" style="color:#0ea5e9;font-size:1.2rem;"></i> Manage tutors
+    <a href="{% url 'tuition_teachers' %}" class="tr-card d-flex align-items-center gap-2 p-2 text-decoration-none text-dark" style="font-size:.78rem;font-weight:600;">
+      <i class="bi bi-person-video3" style="color:#0ea5e9;font-size:.95rem;"></i> Manage tutors
     </a>
   </div>
   {% endif %}
   {% if sections.sessions %}
   <div class="col-6 col-md-3 col-lg-2">
-    <a href="{% url 'tuition_sessions' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
-      <i class="bi bi-calendar-event" style="color:#8b5cf6;font-size:1.2rem;"></i> New session
+    <a href="{% url 'tuition_sessions' %}" class="tr-card d-flex align-items-center gap-2 p-2 text-decoration-none text-dark" style="font-size:.78rem;font-weight:600;">
+      <i class="bi bi-calendar-event" style="color:#8b5cf6;font-size:.95rem;"></i> New session
     </a>
   </div>
   {% endif %}
   {% if sections.attendance %}
   <div class="col-6 col-md-3 col-lg-2">
-    <a href="{% url 'tuition_attendance' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
-      <i class="bi bi-check2-square" style="color:#22c55e;font-size:1.2rem;"></i> Record attendance
+    <a href="{% url 'tuition_attendance' %}" class="tr-card d-flex align-items-center gap-2 p-2 text-decoration-none text-dark" style="font-size:.78rem;font-weight:600;">
+      <i class="bi bi-check2-square" style="color:#22c55e;font-size:.95rem;"></i> Record attendance
     </a>
   </div>
   {% endif %}
   {% if sections.finance %}
   <div class="col-6 col-md-3 col-lg-2">
-    <a href="{% url 'tuition_finance' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
-      <i class="bi bi-cash-coin" style="color:#22c55e;font-size:1.2rem;"></i> Record payment
+    <a href="{% url 'tuition_finance' %}" class="tr-card d-flex align-items-center gap-2 p-2 text-decoration-none text-dark" style="font-size:.78rem;font-weight:600;">
+      <i class="bi bi-cash-coin" style="color:#22c55e;font-size:.95rem;"></i> Record payment
     </a>
   </div>
   {% endif %}
   {% if sections.assessment %}
   <div class="col-6 col-md-3 col-lg-2">
-    <a href="{% url 'tuition_assessment' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
-      <i class="bi bi-clipboard2-check" style="color:#f59e0b;font-size:1.2rem;"></i> Create assessment
+    <a href="{% url 'tuition_assessment' %}" class="tr-card d-flex align-items-center gap-2 p-2 text-decoration-none text-dark" style="font-size:.78rem;font-weight:600;">
+      <i class="bi bi-clipboard2-check" style="color:#f59e0b;font-size:.95rem;"></i> Create assessment
     </a>
   </div>
   {% endif %}
   {% if sections.analytics %}
   <div class="col-6 col-md-3 col-lg-2">
-    <a href="{% url 'tuition_analytics' %}" class="tr-card d-flex align-items-center gap-2 p-3 text-decoration-none text-dark" style="font-size:.85rem;font-weight:600;">
-      <i class="bi bi-bar-chart-line" style="color:#6366f1;font-size:1.2rem;"></i> Reports
+    <a href="{% url 'tuition_analytics' %}" class="tr-card d-flex align-items-center gap-2 p-2 text-decoration-none text-dark" style="font-size:.78rem;font-weight:600;">
+      <i class="bi bi-bar-chart-line" style="color:#6366f1;font-size:.95rem;"></i> Reports
     </a>
   </div>
   {% endif %}
