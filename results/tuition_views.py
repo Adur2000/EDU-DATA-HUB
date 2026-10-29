@@ -6,7 +6,8 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
 from django.contrib import messages
-from django.db.models import Sum, Count, Q, Avg, Max
+from django.db.models import Sum, Count, Q, Avg, Max, Case, When, Value
+from django.db.models.fields import IntegerField
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 from decimal import Decimal, InvalidOperation
@@ -76,7 +77,18 @@ def tuition_dashboard(request):
     sessions    = TuitionRoomSession.objects.filter(school=school)
     active      = sessions.filter(date__gte=today)
     nonactive   = sessions.filter(date__lt=today)
-    total_hours = sum(s.hours for s in sessions)
+    # Session hours are a fixed per-type mapping: aggregate in SQL instead of
+    # loading every session row into Python on each dashboard load.
+    from .models import TR_SESSION_TIME_DATA
+    hours_case = Case(
+        *[
+            When(session_type=stype, then=Value(hours))
+            for stype, (_start, _end, hours) in TR_SESSION_TIME_DATA.items()
+        ],
+        default=Value(0),
+        output_field=IntegerField(),
+    )
+    total_hours = sessions.aggregate(h=Sum(hours_case))["h"] or 0
 
     # ── Operational sections (all DB aggregates — no per-row loading) ────
     today_sessions = sessions.filter(date=today).select_related(
@@ -880,6 +892,73 @@ def tuition_finance_excel(request):
 # ─── admin room ─────────────────────────────────────────────────────────────
 
 @login_required
+def _create_tuition_login(request, school):
+    """Create a login that belongs to the Tuition Room ONLY.
+
+    The account is a plain manager-role user of this tenant with no school
+    Teacher/StaffRecord behind it, linked to a ``TuitionRoomTeacher`` row —
+    so on sign-in it lands directly in the Tuition Room (never the School
+    Admin Dashboard) and is governed entirely by the Admin Room section
+    flags below. Standalone tenants are covered by the tenant rule too.
+    """
+    from django.contrib.auth import get_user_model
+
+    User = get_user_model()
+    name = (request.POST.get("tutor_name") or "").strip()
+    email = (request.POST.get("tutor_email") or "").strip().lower() or None
+    username = (request.POST.get("username") or "").strip()
+    password = request.POST.get("password") or ""
+
+    if not name or not username or len(password) < 6:
+        messages.error(
+            request,
+            "Tutor name, username and a password of at least 6 characters "
+            "are required.",
+        )
+        return redirect("tuition_admin_room")
+    if User.objects.filter(username__iexact=username).exists():
+        messages.error(request, f'Username "{username}" is already taken.')
+        return redirect("tuition_admin_room")
+
+    tutor = None
+    if email:
+        tutor = TuitionRoomTeacher.objects.filter(
+            school=school, email__iexact=email).first()
+    if tutor is None:
+        tutor = TuitionRoomTeacher.objects.filter(
+            school=school, name__iexact=name).first()
+    if tutor is None:
+        tutor = TuitionRoomTeacher.objects.create(
+            school=school, name=name, email=email or "")
+    elif tutor.user_id:
+        messages.error(
+            request,
+            f'"{tutor.name}" already has the login "{tutor.user.username}".',
+        )
+        return redirect("tuition_admin_room")
+
+    parts = name.split()
+    user = User.objects.create_user(
+        username=username,
+        email=email or "",
+        password=password,
+        role="teacher",
+        school=school,
+        first_name=parts[0][:150] if parts else "",
+        last_name=" ".join(parts[1:])[:150],
+        must_change_password=True,
+    )
+    tutor.user = user
+    tutor.save(update_fields=["user"])
+    TuitionTeacherAccess.objects.get_or_create(teacher=tutor)
+    messages.success(
+        request,
+        f'Login created for {tutor.name} — they land in the Tuition Room '
+        f'only. Sign in as "{username}", then grant their sections below.',
+    )
+    return redirect("tuition_admin_room")
+
+
 def tuition_admin_room(request):
     school   = _school(request.user)
     teachers = TuitionRoomTeacher.objects.filter(school=school)
@@ -887,6 +966,8 @@ def tuition_admin_room(request):
         TuitionTeacherAccess.objects.get_or_create(teacher=t)
 
     if request.method == 'POST':
+        if request.POST.get("action") == "create_login":
+            return _create_tuition_login(request, school)
         teachers = teachers.select_related('access')
         for t in teachers:
             ac = t.access

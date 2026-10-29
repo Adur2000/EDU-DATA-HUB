@@ -4068,19 +4068,33 @@ def _apply_teacher_staff_defaults(rec, teacher):
 
 def sync_teachers_to_staff(school):
     """Backfill: ensure every Teacher of the school has a StaffRecord
-    (role 'Teacher') so teachers show up in the staff table."""
-    created = 0
-    for teacher in Teacher.objects.filter(school=school):
-        rec, was_created = StaffRecord.objects.get_or_create(
-            school=school,
-            teacher=teacher,
-            defaults=_teacher_staff_defaults(teacher),
-        )
-        if was_created:
-            created += 1
-        else:
+    (role 'Teacher') so teachers show up in the staff table.
+
+    Bulk implementation — this runs on HR page loads, so it must stay at
+    two queries regardless of staff count (the old per-teacher
+    ``get_or_create`` cost ~2 queries + a possible photo file copy for
+    EVERY teacher on every request, which is what made the HR pages slow).
+    """
+    if school is None:
+        return 0
+    teachers = list(Teacher.objects.filter(school=school).select_related("user"))
+    existing = {
+        sr.teacher_id: sr
+        for sr in StaffRecord.objects.filter(
+            school=school, teacher__isnull=False
+        ).select_related("user")
+    }
+    missing = [t for t in teachers if t.pk not in existing]
+    if missing:
+        StaffRecord.objects.bulk_create([
+            StaffRecord(school=school, teacher=t, **_teacher_staff_defaults(t))
+            for t in missing
+        ])
+    for teacher in teachers:
+        rec = existing.get(teacher.pk)
+        if rec is not None:
             _apply_teacher_staff_defaults(rec, teacher)
-    return created
+    return len(missing)
 
 
 @receiver(post_save, sender=Teacher)

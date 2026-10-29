@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/hr_shell.css' %}">{% endblock %}
 {% comment %}
 Central HR — one submission. Internal notes render only when the view
 passed can_see_internals=True (server-side), never for a portal submitter.

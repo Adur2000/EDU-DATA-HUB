@@ -1054,13 +1054,22 @@ def login_view(request):
             if hasattr(user, "school") and user.school:
 
                 if not SchoolSubscription.objects.filter(school=user.school).exists():
-                    SchoolSubscription.create_trial(user.school)
-
-            # =========================
+                    SchoolSubscription.create_trial(user.school)            # =========================
             # CEO (SUPERUSER)
             # =========================
             if user.is_superuser:
                 return redirect("ceo_dashboard")
+
+            # =========================
+            # TENANT LANDING — Tuition Room only
+            # =========================
+            # A standalone tuition centre (tenant_mode = tuition_only) IS the
+            # Tuition Room, and a login created only as a Tuition Room tutor
+            # belongs there too — neither should ever see the School Admin
+            # Dashboard.
+            from .tuition_auth import lands_in_tuition_room
+            if lands_in_tuition_room(user):
+                return redirect("tuition_dashboard")
 
             # =========================
             # TEACHER
@@ -1099,6 +1108,8 @@ def login_view(request):
             return redirect("dashboard")
 
         else:
+
+
             # No session flash here: login.html renders its own inline
             # error for failed attempts. Queueing one leaks into the next
             # page that renders the messages loop (stale-error pile-up).
@@ -1831,13 +1842,22 @@ def login_view(request):
             if hasattr(user, "school") and user.school:
 
                 if not SchoolSubscription.objects.filter(school=user.school).exists():
-                    SchoolSubscription.create_trial(user.school)
-
-            # =========================
+                    SchoolSubscription.create_trial(user.school)            # =========================
             # CEO (SUPERUSER)
             # =========================
             if user.is_superuser:
                 return redirect("ceo_dashboard")
+
+            # =========================
+            # TENANT LANDING — Tuition Room only
+            # =========================
+            # A standalone tuition centre (tenant_mode = tuition_only) IS the
+            # Tuition Room, and a login created only as a Tuition Room tutor
+            # belongs there too — neither should ever see the School Admin
+            # Dashboard.
+            from .tuition_auth import lands_in_tuition_room
+            if lands_in_tuition_room(user):
+                return redirect("tuition_dashboard")
 
             # =========================
             # TEACHER
@@ -1876,6 +1896,8 @@ def login_view(request):
             return redirect("dashboard")
 
         else:
+
+
             # No session flash here: login.html renders its own inline
             # error for failed attempts. Queueing one leaks into the next
             # page that renders the messages loop (stale-error pile-up).
@@ -13877,14 +13899,33 @@ def hr_dashboard(request):
     import calendar as cal
     school = get_school(request.user)
 
-    contracts      = Contract.objects.filter(school=school).select_related("user").order_by("-created_at")
-    leave_requests = LeaveRequest.objects.filter(school=school).select_related("user", "approved_by").order_by("-created_at")
-    payroll_records = PayrollRecord.objects.filter(school=school).select_related("user").order_by("-year", "-month")
+    # Counts first (on the full querysets), then the tables are capped so a
+    # school with years of history still renders this page instantly.
+    HR_TABLE_LIMIT = 50
+
+    contracts_qs = Contract.objects.filter(
+        school=school).select_related("user").order_by("-created_at")
+    leave_qs = LeaveRequest.objects.filter(
+        school=school).select_related("user", "approved_by").order_by("-created_at")
+    payroll_qs = PayrollRecord.objects.filter(
+        school=school).select_related("user").order_by("-year", "-month")
+
+    active_contracts = contracts_qs.filter(is_active=True).count()
+    pending_leaves = leave_qs.filter(status="pending").count()
+
+    contracts = list(contracts_qs[:HR_TABLE_LIMIT])
+    leave_requests = list(leave_qs[:HR_TABLE_LIMIT])
+    payroll_records = list(payroll_qs[:HR_TABLE_LIMIT])
+    contracts_total = contracts_qs.count()
+    leave_total = leave_qs.count()
+    payroll_total = payroll_qs.count()
 
     now = timezone.now()
-    payroll_this_month = sum(
-        float(pr.net_salary)
-        for pr in PayrollRecord.objects.filter(school=school, month=now.month, year=now.year)
+    # One aggregate instead of loading every record of the month into Python.
+    payroll_this_month = (
+        PayrollRecord.objects.filter(
+            school=school, month=now.month, year=now.year)
+        .aggregate(t=Sum("net_salary"))["t"] or Decimal("0")
     )
 
     # Staff users — those with a contract or Teacher/SchoolAdmin in this school
@@ -13892,6 +13933,7 @@ def hr_dashboard(request):
 
     # Teachers are staff automatically: keep the registry in sync so the
     # contract / leave / payroll dropdowns list every staff member.
+    # (Bulk: 2 queries regardless of staff count — see sync_teachers_to_staff.)
     if school is not None:
         sync_teachers_to_staff(school)
 
@@ -13921,6 +13963,7 @@ def hr_dashboard(request):
         schooladmin__school=school
     ).distinct()
     staff_users = staff_users.order_by("first_name", "username")
+    staff_user_choices = list(staff_users)  # evaluate once, reused by 3 modals
 
     months = [(i, cal.month_name[i]) for i in range(1, 13)]
 
@@ -13940,11 +13983,15 @@ def hr_dashboard(request):
 
     return render(request, "results/hr_dashboard.html", {
         "contracts":          contracts,
+        "contracts_total":    contracts_total,
         "leave_requests":     leave_requests,
+        "leave_total":        leave_total,
         "payroll_records":    payroll_records,
+        "payroll_total":      payroll_total,
+        "table_limit":        HR_TABLE_LIMIT,
         "total_staff":        staff_records.count(),
-        "active_contracts":   contracts.filter(is_active=True).count(),
-        "pending_leaves":     leave_requests.filter(status="pending").count(),
+        "active_contracts":   active_contracts,
+        "pending_leaves":     pending_leaves,
         "staff_records":      staff_records,
         "payroll_this_month": payroll_this_month,
         "staff_users":        staff_users,
@@ -13955,7 +14002,7 @@ def hr_dashboard(request):
         "advances":           SalaryAdvance.objects.filter(school=school).select_related("user"),
         "departments":        StaffDepartment.objects.filter(school=school).select_related("head"),
         "biometric_scans":    BiometricScan.objects.filter(school=school).select_related("user")[:50],
-        "staff_user_choices": staff_users,
+        "staff_user_choices": staff_user_choices,
         "payroll_run_form_open": request.GET.get("new_run") == "1",
         "feedback_stats": feedback_stats,
     })

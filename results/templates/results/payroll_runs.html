@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/hr_shell.css' %}">{% endblock %}
 {% comment %}
 Payroll Management home — advanced sidebar interface.
 Lists every PayrollRun for the school with View / Edit / Delete actions,

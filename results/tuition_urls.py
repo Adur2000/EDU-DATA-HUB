@@ -23,6 +23,7 @@ dashboard they land on enforces entitlement + permission. Portal routes use
 
 from django.urls import path
 
+from . import tuition_library as tl
 from . import tuition_views as tv
 from . import tuition_phase1_views as p1
 from .tuition_auth import tuition_access_denied, tuition_guard, tuition_portal_guard
@@ -78,6 +79,11 @@ urlpatterns = [
 
     # analytics
     path('analytics/', g("analytics")(tv.tuition_analytics), name='tuition_analytics'),
+
+    # ── Library (shared with the school for full-school tenants, the
+    #    tenant's own library for standalone centres — see tuition_library.py)
+    path('library/', g("")(tl.tuition_library), name='tuition_library'),
+    path('library/kiosk/', g("")(tl.tuition_library_kiosk), name='tuition_library_kiosk'),
 
     # ── live classes (La Suite Meet video rooms) ─────────────────────────
     path('live/', g("live")(tv.tuition_live), name='tuition_live'),

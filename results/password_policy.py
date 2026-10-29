@@ -54,6 +54,15 @@ def change_password_first_login(request):
         return redirect("login")
 
     def _home():
+        # A Tuition Room-only account (standalone tenant or a login created
+        # in the Admin Room) belongs in the Tuition Room, not the school or
+        # teacher dashboards it has no access to.
+        try:
+            from .tuition_auth import lands_in_tuition_room
+            if lands_in_tuition_room(request.user):
+                return redirect("tuition_dashboard")
+        except Exception:
+            pass
         from .portal_views import _home_for_role
         try:
             return redirect(_home_for_role(request.user))

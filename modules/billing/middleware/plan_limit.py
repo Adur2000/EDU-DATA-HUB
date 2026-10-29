@@ -52,6 +52,16 @@ class PlanLimitMiddleware:
         if school is None:
             return self.get_response(request)
 
+        # Standalone tuition tenants bought Tuition Management ONLY — they
+        # hold no platform subscription by design (their entitlement lives
+        # in TuitionEntitlement, enforced by tuition_guard). Never funnel
+        # them into the school payment flow.
+        if getattr(school, "tenant_mode", "full_school") == "tuition_only":
+            request.school_plan = None
+            request.school_subscription = None
+            request.plan_readonly = False
+            return self.get_response(request)
+
         # Attach the plan for downstream gating (views, template tag).
         try:
             from results.plans import plan_for_school

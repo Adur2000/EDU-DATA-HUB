@@ -182,6 +182,7 @@ TEMPLATES = [
                 'results.context_processors.whatsapp_widget',
                 'results.context_processors.portal_shell',
                 'results.tuition_context.tuition_context',
+                'results.tuition_context.tuition_library_shell',
                 'results.context_processors.help_reachout_context',
             ],
         },

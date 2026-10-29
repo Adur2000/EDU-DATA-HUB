@@ -1539,10 +1539,14 @@ def sec_att_weekdays(ctx):
         labels.append(wd_map[wd])
         late_s.append(v["Late"])
         abs_s.append(v["Absent"])
-    peak_late = max(order, key=lambda wd: data.get(wd, {}).get("Late", 0)) if data else None
+    # Peak must be chosen from weekdays that actually have rows — `data`
+    # only contains days present in the queryset, while `order` lists all 7
+    # (indexing data[peak] for a day with no rows raises KeyError).
+    peak_late = max(data, key=lambda wd: data[wd].get("Late", 0)) if data else None
+    peak_n = data.get(peak_late, {}).get("Late", 0) if peak_late else 0
     insights = [
-        (f"{wd_map[peak_late]} is the late-arrival peak ({data[peak_late]['Late']} cases)."
-         if peak_late and data[peak_late]["Late"] else "No dominant late day detected."),
+        (f"{wd_map[peak_late]} is the late-arrival peak ({peak_n} cases)."
+         if peak_n else "No dominant late day detected."),
         "Patterns like this are what gate/transport conversations should start from.",
     ]
     return _sec(

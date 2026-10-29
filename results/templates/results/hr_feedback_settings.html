@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/hr_shell.css' %}">{% endblock %}
 {% comment %}HR workflow settings: categories, deadlines, parent visibility and
 category → officer routing rules. School admins only (enforced server-side).{% endcomment %}
 {% block content %}

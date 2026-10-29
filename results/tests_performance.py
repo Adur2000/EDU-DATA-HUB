@@ -17,8 +17,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import (
-    TuitionAttendanceRecord, TuitionRoomAssessment, TuitionRoomPayment,
-    TuitionRoomSession, TuitionRoomStudent,
+    Teacher, TuitionAttendanceRecord, TuitionRoomAssessment,
+    TuitionRoomPayment, TuitionRoomSession, TuitionRoomStudent,
 )
 from .tests_tuition_security import TuitionBase
 
@@ -34,6 +34,9 @@ BUDGETS = {
     "tuition_assessment": 35,
     "tuition_admin_room": 30,
     "school_admin_dashboard": 80,
+    "hr_dashboard": 45,
+    "payroll_runs": 25,
+    "payroll_reports": 25,
 }
 
 
@@ -69,6 +72,18 @@ class PerformanceBudgetTests(TuitionBase):
             TuitionRoomAssessment(school=self.school_a, name=f"Quiz {i}",
                                   date=TODAY + timedelta(days=i))
             for i in range(10)])
+        # HR pages: a realistic staff size, so the teacher→staff registry
+        # sync (which used to cost ~2 queries + a photo copy PER teacher on
+        # every HR page load) can never creep back into per-row work.
+        from .models import User
+        users = User.objects.bulk_create([
+            User(username=f"hr_t{i}", email=f"hr_t{i}@x.test",
+                 role="teacher", school=self.school_a)
+            for i in range(30)])
+        Teacher.objects.bulk_create([
+            Teacher(school=self.school_a, full_name=f"HR Teacher {i}",
+                     email=f"hr_t{i}@x.test", user=u)
+            for i, u in enumerate(users)])
 
     def _assert_budget(self, url_name, user=None):
         self.client.force_login(user or self.admin_a)
@@ -111,6 +126,15 @@ class PerformanceBudgetTests(TuitionBase):
 
     def test_school_admin_dashboard_budget(self):
         self._assert_budget("school_admin_dashboard")
+
+    def test_hr_dashboard_budget(self):
+        self._assert_budget("hr_dashboard")
+
+    def test_payroll_runs_budget(self):
+        self._assert_budget("payroll_runs")
+
+    def test_payroll_reports_budget(self):
+        self._assert_budget("payroll_reports")
 
     def test_pages_render_successfully(self):
         """Every probed page must return 200 for an entitled school admin."""

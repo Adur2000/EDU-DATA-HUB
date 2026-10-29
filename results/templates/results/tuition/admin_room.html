@@ -81,6 +81,76 @@
   </div>
 </form>
 
+<!-- Tuition-only logins -->
+<div class="tr-card mt-3">
+  <div class="tr-card-header"><i class="bi bi-person-plus"></i> Tuition Room logins</div>
+  <div class="p-3">
+    <p class="text-muted mb-3" style="font-size:.83rem;">
+      Create a login that belongs to the Tuition Room <strong>only</strong> — on sign-in it opens the
+      Tuition Room directly (never the School Admin Dashboard) and only the sections you tick below.
+      {% if is_full_school_tenant %}For standalone tuition centres this is the only kind of account needed.{% endif %}
+    </p>
+
+    <form method="post" class="row g-2 align-items-end mb-4" style="max-width:900px;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create_login">
+      <div class="col-md-3">
+        <label class="form-label" style="font-size:.75rem;font-weight:600;">Tutor name *</label>
+        <input class="form-control" name="tutor_name" required placeholder="e.g. Jane Wanjiku" style="font-size:.85rem;">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" style="font-size:.75rem;font-weight:600;">Email (optional)</label>
+        <input class="form-control" type="email" name="tutor_email" placeholder="jane@centre.ke" style="font-size:.85rem;">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label" style="font-size:.75rem;font-weight:600;">Username *</label>
+        <input class="form-control" name="username" required autocomplete="off" style="font-size:.85rem;">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label" style="font-size:.75rem;font-weight:600;">Password * (6+)</label>
+        <input class="form-control" type="password" name="password" required autocomplete="new-password" style="font-size:.85rem;">
+      </div>
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-tr-primary w-100"><i class="bi bi-key me-1"></i>Create login</button>
+      </div>
+    </form>
+
+    {% with linked=teachers %}
+    <div class="table-responsive">
+      <table class="table tr-table mb-0" style="min-width:640px;">
+        <thead><tr><th>Tutor</th><th>Login</th><th>Sections granted</th><th>Landing page</th></tr></thead>
+        <tbody>
+          {% for t in linked %}
+          <tr>
+            <td class="fw-semibold">{{ t.name }}</td>
+            <td>{% if t.user %}{{ t.user.username }}{% else %}<span class="text-muted">no login yet</span>{% endif %}</td>
+            <td style="font-size:.78rem;">
+              {% with ac=t.access %}
+                {% if ac.can_subjects %}<span class="badge bg-success">Subjects</span>{% endif %}
+                {% if ac.can_teachers %}<span class="badge bg-success">Teachers</span>{% endif %}
+                {% if ac.can_sessions %}<span class="badge bg-success">Sessions</span>{% endif %}
+                {% if ac.can_students %}<span class="badge bg-success">Students</span>{% endif %}
+                {% if ac.can_assessment %}<span class="badge bg-success">Assessment</span>{% endif %}
+                {% if ac.can_timetable %}<span class="badge bg-success">Timetable</span>{% endif %}
+                {% if ac.can_attendance %}<span class="badge bg-success">Attendance</span>{% endif %}
+                {% if ac.can_finance %}<span class="badge bg-success">Finance</span>{% endif %}
+                {% if ac.can_admin %}<span class="badge bg-success">Admin</span>{% endif %}
+                {% if ac.can_analytics %}<span class="badge bg-success">Analytics</span>{% endif %}
+                {% if not ac.can_subjects and not ac.can_teachers and not ac.can_sessions and not ac.can_students and not ac.can_assessment and not ac.can_timetable and not ac.can_attendance and not ac.can_finance and not ac.can_admin and not ac.can_analytics %}<span class="text-muted">none yet</span>{% endif %}
+              {% endwith %}
+            </td>
+            <td style="font-size:.78rem;">Tuition Room 🎓</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="text-center text-muted py-4">No tutors yet — <a href="{% url 'tuition_teachers' %}">add a tutor first →</a></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endwith %}
+  </div>
+</div>
+
 <!-- Info cards -->
 <div class="row g-3 mt-2">
   {% with sections="Subjects,Teachers,Sessions,Students,Assessment Room,Time Table,Attendance,Finance Room,Admin Room,Data Analytics" %}

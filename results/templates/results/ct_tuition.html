@@ -31,20 +31,37 @@
         {% endfor %}
     {% endif %}
 
-    <!-- ============ OPERATIONAL OVERVIEW (live DB metrics) ============ -->
-    <div class="ct-kpi-grid">
-        <div class="ct-kpi"><div class="k-label">Tuition customers</div><div class="k-value">{{ metrics.total_customers }}</div><div class="k-delta">schools with tuition records, an entitlement, or tuition-only</div></div>
-        <div class="ct-kpi green"><div class="k-label">Active subscriptions</div><div class="k-value">{{ metrics.active_entitlements }}</div><div class="k-delta">explicit entitlement rows Active/Trial, unexpired</div></div>
-        <div class="ct-kpi blue"><div class="k-label">Trials</div><div class="k-value">{{ metrics.trials }}</div><div class="k-delta">trial entitlements not yet expired</div></div>
-        <div class="ct-kpi red"><div class="k-label">Expired</div><div class="k-value">{{ metrics.expired }}</div><div class="k-delta">past end date or marked Expired</div></div>
-        <div class="ct-kpi gold"><div class="k-label">Suspended</div><div class="k-value">{{ metrics.suspended }}</div><div class="k-delta">suspended entitlements + platform suspensions</div></div>
-        <div class="ct-kpi"><div class="k-label">Full-school add-ons</div><div class="k-value">{{ metrics.full_school_on }}</div><div class="k-delta">full-school tenants with the module on</div></div>
-        <div class="ct-kpi cyan"><div class="k-label">Tuition-only centres</div><div class="k-value">{{ metrics.tuition_only }}</div><div class="k-delta">standalone tenants of this product</div></div>
-        <div class="ct-kpi"><div class="k-label">Legacy access</div><div class="k-value">{{ metrics.legacy_allowed }}</div><div class="k-delta">grandfathered, no entitlement row yet</div></div>
-        <div class="ct-kpi"><div class="k-label">Tuition students</div><div class="k-value">{{ metrics.students_total }}</div><div class="k-delta">all student records across customers</div></div>
-        <div class="ct-kpi"><div class="k-label">Tuition teachers</div><div class="k-value">{{ metrics.tutors_total }}</div><div class="k-delta">all tutor records across customers</div></div>
-        <div class="ct-kpi gold"><div class="k-label">Renewals ≤ 30 days</div><div class="k-value">{{ metrics.renewals_soon }}</div><div class="k-delta">active entitlements ending within 30 days</div></div>
-    </div>
+    <!-- ============ OPERATIONAL OVERVIEW (live DB metrics) ============
+         Compact variant: page-scoped overrides shrink the stock ct-kpi cards
+         so 11 metrics read as one dense strip instead of two tall rows. -->
+    <style>
+        .tuition-kpis .ct-kpi-grid{grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:7px;margin-bottom:10px;}
+        .tuition-kpis .ct-kpi{padding:7px 9px 6px;border-radius:8px;}
+        .tuition-kpis .ct-kpi .k-label{font-size:8.5px;letter-spacing:.4px;}
+        .tuition-kpis .ct-kpi .k-value{font-size:15px;margin:1px 0 0;}
+        .tuition-kpis .ct-kpi .k-delta{display:block;font-size:9.5px;line-height:1.3;padding:0;margin-top:3px;color:var(--ct-muted);border-radius:0;}
+        .tuition-kpis .ct-group-label{font-size:9.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--ct-muted);font-weight:700;margin:0 0 6px;}
+    </style>
+    <section class="tuition-kpis">
+        <p class="ct-group-label">Customers & entitlements</p>
+        <div class="ct-kpi-grid">
+            <div class="ct-kpi"><div class="k-label">Tuition customers</div><div class="k-value">{{ metrics.total_customers }}</div><div class="k-delta">schools with tuition records, an entitlement, or tuition-only</div></div>
+            <div class="ct-kpi green"><div class="k-label">Active subscriptions</div><div class="k-value">{{ metrics.active_entitlements }}</div><div class="k-delta">explicit entitlement rows Active/Trial, unexpired</div></div>
+            <div class="ct-kpi blue"><div class="k-label">Trials</div><div class="k-value">{{ metrics.trials }}</div><div class="k-delta">trial entitlements not yet expired</div></div>
+            <div class="ct-kpi red"><div class="k-label">Expired</div><div class="k-value">{{ metrics.expired }}</div><div class="k-delta">past end date or marked Expired</div></div>
+            <div class="ct-kpi gold"><div class="k-label">Suspended</div><div class="k-value">{{ metrics.suspended }}</div><div class="k-delta">suspended entitlements + platform suspensions</div></div>
+            <div class="ct-kpi"><div class="k-label">Full-school add-ons</div><div class="k-value">{{ metrics.full_school_on }}</div><div class="k-delta">full-school tenants with the module on</div></div>
+            <div class="ct-kpi cyan"><div class="k-label">Tuition-only centres</div><div class="k-value">{{ metrics.tuition_only }}</div><div class="k-delta">standalone tenants of this product</div></div>
+            <div class="ct-kpi"><div class="k-label">Legacy access</div><div class="k-value">{{ metrics.legacy_allowed }}</div><div class="k-delta">grandfathered, no entitlement row yet</div></div>
+        </div>
+
+        <p class="ct-group-label">Scale & renewals</p>
+        <div class="ct-kpi-grid">
+            <div class="ct-kpi"><div class="k-label">Tuition students</div><div class="k-value">{{ metrics.students_total }}</div><div class="k-delta">all student records across customers</div></div>
+            <div class="ct-kpi"><div class="k-label">Tuition teachers</div><div class="k-value">{{ metrics.tutors_total }}</div><div class="k-delta">all tutor records across customers</div></div>
+            <div class="ct-kpi gold"><div class="k-label">Renewals ≤ 30 days</div><div class="k-value">{{ metrics.renewals_soon }}</div><div class="k-delta">active entitlements ending within 30 days</div></div>
+        </div>
+    </section>
 
     <!-- ============ RENEWALS + RECENT ACTIVITY ============ -->
     <div class="ct-gov-grid">

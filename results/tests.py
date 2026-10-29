@@ -27,17 +27,19 @@ class TuitionSidebarLibraryLinksTests(TestCase):
     def test_library_links_render_in_tuition_sidebar(self):
         resp = self.client.get(reverse("tuition_dashboard"))
         self.assertEqual(resp.status_code, 200)
-        # Same Library Management destination as the school admin dashboard button
-        self.assertContains(resp, reverse("module_library:dashboard"))
+        # Library opens FROM the Tuition Room (stays in the tuition shell —
+        # it must never bounce the visitor to the school admin dashboard).
+        self.assertContains(resp, reverse("tuition_library"))
         # Student-facing kiosk, so students in tuition are served too
-        self.assertContains(resp, reverse("module_library:kiosk"))
+        self.assertContains(resp, reverse("tuition_library_kiosk"))
+        self.assertNotContains(resp, reverse("module_library:dashboard"))
 
     def test_library_links_render_on_other_tuition_pages(self):
         # The sidebar lives in the shared tuition base, so it appears everywhere
         for name in ["tuition_subjects", "tuition_sessions", "tuition_finance", "tuition_analytics"]:
             resp = self.client.get(reverse(name))
             self.assertEqual(resp.status_code, 200, f"{name} -> {resp.status_code}")
-            self.assertContains(resp, reverse("module_library:dashboard"))
+            self.assertContains(resp, reverse("tuition_library"))
 
 
 class SchoolAdminMainButtonsTests(TestCase):

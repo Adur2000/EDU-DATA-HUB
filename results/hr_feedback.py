@@ -597,23 +597,30 @@ def status_summary(school, *, submitted_by=None, source_portal=None):
 
 
 def hr_inbox_stats(school, queryset=None):
-    """Inbox headline figures — every number straight from the table."""
+    """Inbox headline figures — every number straight from the table.
+
+    One aggregate query (the dashboard previously issued one COUNT per
+    figure — eight queries on every HR page load).
+    """
+    from django.db.models import Count, Q
+
     qs = queryset if queryset is not None else SuggestionFeedback.objects.filter(
         school=school
     )
     now = timezone.now()
-    return {
-        "total": qs.count(),
-        "new": qs.filter(status="new").count(),
-        "unassigned": qs.filter(assigned_to__isnull=True)
-        .exclude(status__in=("resolved", "closed")).count(),
-        "in_review": qs.filter(status="in_review").count(),
-        "awaiting_info": qs.filter(status="awaiting_info").count(),
-        "escalated": qs.filter(status="escalated").count(),
-        "resolved": qs.filter(status__in=("resolved", "closed")).count(),
-        "overdue": qs.filter(due_at__lt=now)
-        .exclude(status__in=("resolved", "closed")).count(),
-    }
+    open_q = ~Q(status__in=("resolved", "closed"))
+    agg = qs.aggregate(
+        total=Count("id"),
+        new=Count("id", filter=Q(status="new")),
+        unassigned=Count(
+            "id", filter=Q(assigned_to__isnull=True) & open_q),
+        in_review=Count("id", filter=Q(status="in_review")),
+        awaiting_info=Count("id", filter=Q(status="awaiting_info")),
+        escalated=Count("id", filter=Q(status="escalated")),
+        resolved=Count("id", filter=Q(status__in=("resolved", "closed"))),
+        overdue=Count("id", filter=Q(due_at__lt=now) & open_q),
+    )
+    return agg
 
 
 def staff_of_school(school):

@@ -1,5 +1,6 @@
 import json
 from datetime import timedelta
+from functools import wraps
 from urllib.parse import quote_plus
 from urllib.request import Request, urlopen
 
@@ -37,9 +38,31 @@ from .services import (
 # =========================================================
 # HELPERS
 # =========================================================
+def _standalone_tuition_tenant(request):
+    """True for a tenant that bought Tuition Management (and its shared
+    library) as its only product — it holds no platform subscription."""
+    school = getattr(request.user, "school", None)
+    return (school is not None
+            and getattr(school, "tenant_mode", "full_school") == "tuition_only")
+
+
 def library_gate(view_func):
-    """Combined @login_required + @subscription_required."""
-    return login_required(subscription_required(view_func))
+    """Combined @login_required + @subscription_required.
+
+    Standalone tuition tenants skip the *platform* subscription check only —
+    they never had one (their Tuition Room entitlement is the purchase) and
+    would otherwise be bounced into the school payment flow from inside the
+    tuition library. Records stay scoped to their own tenant either way.
+    """
+    gated = subscription_required(view_func)
+
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        if request.user.is_authenticated and _standalone_tuition_tenant(request):
+            return view_func(request, *args, **kwargs)
+        return gated(request, *args, **kwargs)
+
+    return login_required(wrapper)
 
 
 def school_for(request):

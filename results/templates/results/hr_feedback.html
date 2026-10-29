@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/hr_shell.css' %}">{% endblock %}
 {% comment %}
 Central HR — Suggestions & Feedback inbox.
 One record per submission (Teacher Portal + Parent Portal → same rows).

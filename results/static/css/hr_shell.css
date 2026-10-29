@@ -1,0 +1,179 @@
+/* ============================================================
+   EDUData Hub — shared HR & Payroll shell
+   Single source of truth for the HR layout, sub-sidebar and
+   navigation. Loaded through base.html's {% block extra_head %}
+   by every HR/payroll page (hr dashboard, pay runs, run detail,
+   run edit, reports, suggestions & feedback, workflow settings).
+
+   Root cause this fixes: the shared sub_sidebar.html was included
+   by pages that never defined `.hr-sub-nav`, so the links fell
+   back to inline anchors and ran horizontally into one another.
+   Styles now live here, once, and cannot diverge per page.
+   ============================================================ */
+
+.hr-layout {
+    display: flex;
+    align-items: flex-start;
+    min-height: calc(100vh - 60px);
+}
+
+/* ── Sub-sidebar (vertical, never inline) ── */
+.hr-sub-sidebar {
+    width: 230px;
+    flex: 0 0 230px;
+    background: #0f172a;
+    color: #e2e8f0;
+    padding-top: 6px;
+    min-height: calc(100vh - 60px);
+    box-sizing: border-box;
+}
+
+.hr-sub-brand {
+    padding: 14px 16px;
+    font-weight: 700;
+    color: #fbbf24;
+    border-bottom: 1px solid #1e293b;
+    font-size: 10.5pt;
+}
+
+.hr-sub-group {
+    padding: 14px 16px 6px;
+    color: #94a3b8;
+    font-weight: 700;
+    font-size: 9pt;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+}
+
+.hr-sub-nav {
+    display: block;
+    padding: 9px 16px;
+    color: #cbd5e1;
+    text-decoration: none;
+    font-size: 9.5pt;
+    line-height: 1.4;
+    border-left: 3px solid transparent;
+    box-sizing: border-box;
+}
+
+.hr-sub-nav:hover {
+    background: #1e293b;
+    color: #fff;
+}
+
+.hr-sub-nav.hr-active {
+    background: #0e9f6e;
+    color: #fff;
+    font-weight: 700;
+    border-left-color: #34d399;
+}
+
+.hr-sub-nav.hr-back {
+    margin-top: 14px;
+    border-top: 1px solid #1e293b;
+    color: #94a3b8;
+}
+
+/* ── Content column: never exceeds the viewport ── */
+.hr-body,
+.hr-main {
+    flex: 1 1 auto;
+    min-width: 0;          /* flex child can shrink → no page-wide h-scroll */
+    padding: 18px 20px;
+    box-sizing: border-box;
+}
+
+.hr-page {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+/* ── Shared page furniture ── */
+.hr-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.hr-hdr h2 {
+    margin: 0;
+    font-size: 16pt;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-ghost {
+    background: #fff;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 9.5pt;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.btn-ghost:hover { background: #f8fafc; }
+
+.alert {
+    padding: 10px 16px;
+    border-radius: 8px;
+    margin-bottom: 14px;
+    font-weight: 600;
+    font-size: 9.5pt;
+}
+
+.alert-success { background: #d1fae5; color: #065f46; }
+.alert-error { background: #fee2e2; color: #991b1b; }
+.alert-warning { background: #fef3c7; color: #92400e; }
+
+/* ── Laptop / tablet: the sidebar stacks above the content ── */
+@media (max-width: 900px) {
+    .hr-layout {
+        flex-direction: column;
+    }
+
+    .hr-sub-sidebar {
+        width: 100%;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    .hr-sub-sidebar nav {
+        display: flex;
+        flex-wrap: wrap;
+        padding: 4px 6px 8px;
+    }
+
+    .hr-sub-sidebar .hr-sub-group {
+        width: 100%;
+        padding-bottom: 2px;
+    }
+
+    .hr-sub-nav {
+        border-left: none;
+        border-radius: 8px;
+        margin: 2px 4px;
+        padding: 9px 12px;
+        background: #1e293b;
+    }
+
+    .hr-sub-nav.hr-back {
+        border-top: none;
+    }
+
+    .hr-body,
+    .hr-main {
+        padding: 12px;
+        width: 100%;
+    }
+}

@@ -193,32 +193,51 @@
   </div>
 
   <nav class="tr-nav">
+    {# Grouped navigation — every item maps to an existing guarded route
+       (see results/tuition_urls.py); active state = the view's `section`. #}
     <div class="tr-nav-label">Overview</div>
     <a href="{% url 'tuition_dashboard' %}"  {% if section == 'dashboard'  %}class="active"{% endif %}><i class="bi bi-speedometer2"></i><span>Dashboard</span></a>
-    <a href="{% url 'tuition_live' %}"       {% if section == 'live'       %}class="active live-link"{% else %}class="live-link"{% endif %}><i class="bi bi-camera-video"></i><span>Live Classes</span><span class="live-pulse"></span></a>
-    <div class="tr-nav-label">Academics</div>
-    <a href="{% url 'tuition_subjects' %}"   {% if section == 'subjects'   %}class="active"{% endif %}><i class="bi bi-book"></i><span>Subjects</span></a>
-    <a href="{% url 'tuition_teachers' %}"   {% if section == 'teachers'   %}class="active"{% endif %}><i class="bi bi-person-video3"></i><span>Teachers</span></a>
-    <a href="{% url 'tuition_students' %}"   {% if section == 'students'   %}class="active"{% endif %}><i class="bi bi-people"></i><span>Students Details</span></a>
-    <a href="{% url 'tuition_sessions' %}"   {% if section == 'sessions'   %}class="active"{% endif %}><i class="bi bi-calendar-event"></i><span>Sessions</span></a>
-    <a href="{% url 'tuition_timetable' %}"  {% if section == 'timetable'  %}class="active"{% endif %}><i class="bi bi-calendar3"></i><span>Time Table</span></a>
-    <a href="{% url 'tuition_attendance' %}" {% if section == 'attendance' %}class="active"{% endif %}><i class="bi bi-check2-square"></i><span>Attendance Register</span></a>
-    <a href="{% url 'tuition_assessment' %}" {% if section == 'assessment' %}class="active"{% endif %}><i class="bi bi-clipboard2-check"></i><span>Assessment Room</span></a>
-    <div class="tr-nav-label">Operations</div>
-    <a href="{% url 'tuition_finance' %}"    {% if section == 'finance'    %}class="active"{% endif %}><i class="bi bi-cash-coin"></i><span>Finance Room</span></a>
-    <a href="{% url 'tuition_admin_room' %}" {% if section == 'admin'      %}class="active"{% endif %}><i class="bi bi-shield-lock"></i><span>Admin Room</span></a>
-    <a href="{% url 'tuition_analytics' %}"  {% if section == 'analytics'  %}class="active"{% endif %}><i class="bi bi-bar-chart-line"></i><span>Data Analytics</span></a>
 
-    {# Bonus links — Library + Student Kiosk (always available, all tenant modes) #}
-    <div class="tr-nav-label">Bonus Links</div>
-    <a href="{% url 'module_library:dashboard' %}"><i class="bi bi-journal-bookmark"></i><span>Library Management</span></a>
-    <a href="{% url 'module_library:kiosk' %}"><i class="bi bi-qr-code-scan"></i><span>Student Library Kiosk</span></a>
+    <div class="tr-nav-label">Academic Operations</div>
+    <a href="{% url 'tuition_subjects' %}"   {% if section == 'subjects'   %}class="active"{% endif %}><i class="bi bi-book"></i><span>Subjects</span></a>
+    <a href="{% url 'tuition_sessions' %}"   {% if section == 'sessions'   %}class="active"{% endif %}><i class="bi bi-calendar-event"></i><span>Tuition Sessions</span></a>
+    <a href="{% url 'tuition_timetable' %}"  {% if section == 'timetable'  %}class="active"{% endif %}><i class="bi bi-calendar3"></i><span>Timetable</span></a>
+    <a href="{% url 'tuition_live' %}"       {% if section == 'live'       %}class="active live-link"{% else %}class="live-link"{% endif %}><i class="bi bi-camera-video"></i><span>Live Classes</span><span class="live-pulse"></span></a>
+
+    <div class="tr-nav-label">People</div>
+    <a href="{% url 'tuition_students' %}"   {% if section == 'students'   %}class="active"{% endif %}><i class="bi bi-people"></i><span>Students</span></a>
+    <a href="{% url 'tuition_teachers' %}"   {% if section == 'teachers'   %}class="active"{% endif %}><i class="bi bi-person-video3"></i><span>Tutors</span></a>
+
+    <div class="tr-nav-label">Teaching &amp; Learning</div>
+    <a href="{% url 'tuition_attendance' %}" {% if section == 'attendance' %}class="active"{% endif %}><i class="bi bi-check2-square"></i><span>Attendance Register</span></a>
+    <a href="{% url 'tuition_assessment' %}" {% if section == 'assessment' %}class="active"{% endif %}><i class="bi bi-clipboard2-check"></i><span>Assessments &amp; Results</span></a>
+
+    <div class="tr-nav-label">Finance</div>
+    {# Fee structures, payments, balances and reports share this one room by design #}
+    <a href="{% url 'tuition_finance' %}"    {% if section == 'finance'    %}class="active"{% endif %}><i class="bi bi-cash-coin"></i><span>Fees &amp; Payments</span></a>
+
+    <div class="tr-nav-label">Communication</div>
+    <a href="{% url 'tuition_notifications_log' %}" {% if section == 'notifications' %}class="active"{% endif %}><i class="bi bi-bell"></i><span>Notification Log</span></a>
+
+    {# Library + Kiosk — served from the Tuition Room (same data as the
+       school library for full-school tenants; the tenant's own library for
+       standalone centres). They never leave the tuition shell. #}
+    <div class="tr-nav-label">Resources</div>
+    <a href="{% url 'tuition_library' %}" {% if section == 'library' %}class="active"{% endif %}><i class="bi bi-journal-bookmark"></i><span>Library</span></a>
+    <a href="{% url 'tuition_library_kiosk' %}" {% if section == 'library' %}class="active"{% endif %}><i class="bi bi-qr-code-scan"></i><span>Student Library Kiosk</span></a>
 
     {% if tuition_has_portals %}
     <div class="tr-nav-label">Portals</div>
     <a href="{% url 'tuition_parent_admin' %}"  {% if section == 'parent_admin'  %}class="active"{% endif %}><i class="bi bi-people-fill"></i><span>Parent Portal</span></a>
     <a href="{% url 'tuition_student_admin' %}" {% if section == 'student_admin' %}class="active"{% endif %}><i class="bi bi-mortarboard-fill"></i><span>Student Portal</span></a>
     {% endif %}
+
+    <div class="tr-nav-label">Administration</div>
+    <a href="{% url 'tuition_admin_room' %}" {% if section == 'admin'    %}class="active"{% endif %}><i class="bi bi-shield-lock"></i><span>Access Management</span></a>
+    {% if is_full_school_tenant %}
+    <a href="{% url 'tuition_import' %}"     {% if section == 'import'   %}class="active"{% endif %}><i class="bi bi-arrow-down-up"></i><span>Import from School</span></a>
+    {% endif %}
+    <a href="{% url 'tuition_analytics' %}"  {% if section == 'analytics' %}class="active"{% endif %}><i class="bi bi-bar-chart-line"></i><span>Data Analytics</span></a>
   </nav>
 
   <div class="tr-sidebar-footer">

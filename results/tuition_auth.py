@@ -287,8 +287,22 @@ def tuition_guard(section=""):
                 return _deny_entitlement(request)
 
             # 5. School-level permission.
+            #    Bypass rules (both explicit product decisions):
+            #      a) a tuition-only tenant has NO school permission matrix —
+            #         it bought this product alone, so the entitlement (step 4)
+            #         is the gate;
+            #      b) a login created for a Tuition Room tutor is governed by
+            #         its own TuitionTeacherAccess flags (step 6), not by a
+            #         school-wide grant it can never hold a record for.
+            #    Unlinked teachers/staff of a full-school tenant still need
+            #    the school-level grant, exactly as before.
             from .views import has_perm_flag
-            if not has_perm_flag(user, "can_manage_tuition"):
+            school_is_tuition_only = (
+                getattr(school, "tenant_mode", "full_school") == "tuition_only")
+            tutor_record = linked_tutor(user, school)
+            is_linked_tutor = tutor_record is not None
+            if not has_perm_flag(user, "can_manage_tuition") and not (
+                    school_is_tuition_only or is_linked_tutor):
                 messages.error(
                     request,
                     "You do not have permission to access Tuition Management. "
@@ -300,9 +314,27 @@ def tuition_guard(section=""):
                     return redirect("staff_dashboard")
                 return redirect("login")
 
+            # 5b. A linked tutor's own flags are the control — if none are
+            #     granted, they may not enter the room at all (the dashboard
+            #     is part of the room, and it carries money figures). Admins
+            #     are managers and never fall under tutor flags.
+            if (is_linked_tutor and not school_is_tuition_only
+                    and role in ("teacher", "staff")):
+                _tutor_access = getattr(tutor_record, "access", None)
+                if _tutor_access is None or not any(
+                        getattr(_tutor_access, f, False)
+                        for f in SECTION_FLAGS.values()):
+                    messages.error(
+                        request,
+                        "Your Tuition Room access has not been granted yet. "
+                        "Ask the tuition administrator to enable your sections "
+                        "in the Admin Room.",
+                    )
+                    return redirect("login")
+
             # 6. Per-tutor section flag (linked tutors only).
             if section and role in ("teacher", "staff"):
-                tutor = linked_tutor(user, school)
+                tutor = tutor_record
                 if tutor is not None:
                     access = getattr(tutor, "access", None)
                     if access is None or not getattr(access, flag, False):
@@ -358,6 +390,40 @@ def tuition_portal_guard(roles):
         return wrapper
 
     return decorator
+
+
+def lands_in_tuition_room(user):
+    """Where a fresh sign-in should land: the Tuition Room or the school system.
+
+    True for
+      * every manager-role user of a **standalone tuition tenant**
+        (``tenant_mode = tuition_only`` — the product IS the room), and
+      * a login that exists only as a **Tuition Room tutor**: linked to a
+        ``TuitionRoomTeacher`` while holding no school Teacher or StaffRecord
+        (school teachers/staff keep their own dashboards).
+
+    Students and parents always keep their portal landings — the tuition
+    portals are reached through their own routes, not the management room.
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False):
+        return False
+    role = getattr(user, "role", "") or ""
+    if role not in _MANAGER_ROLES:
+        return False
+    school = getattr(user, "school", None)
+    if school is None:
+        return False
+    if getattr(school, "tenant_mode", "full_school") == "tuition_only":
+        return True
+    if linked_tutor(user, school) is None:
+        return False
+    from .models import StaffRecord, Teacher
+    has_school_job = Teacher.objects.filter(
+        school=school, user=user).exists() or StaffRecord.objects.filter(
+        school=school, user=user).exists()
+    return not has_school_job
 
 
 def entitled_tuition_school_ids():

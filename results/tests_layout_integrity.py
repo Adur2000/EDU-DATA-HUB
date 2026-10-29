@@ -1,0 +1,102 @@
+"""Layout & navigation integrity for the two redesigned modules.
+
+Guards the root cause found in the HR & Payroll screenshots: the shared
+sub-sidebar must be styled on EVERY page that includes it (a page missing
+`.hr-sub-nav` renders inline anchors that run horizontally into one another),
+and the Tuition Room sidebar must keep its grouped navigation with every
+entry pointing at a real route.
+
+Rendered HTML is inspected — not just template source (unescaped, so
+labels may be written the way they appear on screen).
+"""
+import html
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+from .models import School
+from .tests_tuition_security import TuitionBase, _fix_schooladmin
+
+User = get_user_model()
+
+# Every HR/payroll page that includes the shared sub-sidebar.
+HR_PAGES = (
+    "hr_dashboard",
+    "payroll_runs",
+    "payroll_reports",
+    "hr_feedback_inbox",
+    "hr_feedback_settings",
+)
+
+
+class HrShellIntegrityTests(TestCase):
+    """The shared HR stylesheet must load on every HR page."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Shell Academy", code="SHA")
+        self.admin = User.objects.create_user(
+            username="shell_admin", email="s@sha.test", password="x",
+            role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        _fix_schooladmin(self.admin, self.school)
+        self.client.force_login(self.admin)
+
+    def test_every_hr_page_loads_the_shared_shell_stylesheet(self):
+        for name in HR_PAGES:
+            resp = self.client.get(reverse(name))
+            self.assertEqual(resp.status_code, 200, name)
+            body = resp.content.decode()
+            self.assertIn('css/hr_shell.css', body,
+                          f"{name}: shared HR shell CSS missing → the "
+                          "sub-sidebar falls back to inline links")
+            self.assertIn('class="hr-sub-sidebar"', body, name)
+
+    def test_sidebar_groups_and_rows_render(self):
+        body = html.unescape(
+            self.client.get(reverse("hr_dashboard")).content.decode())
+        for label in ("Payroll", "HR & Staff", "Attendance",
+                      "Data Management", "HR Dashboard",
+                      "Suggestions & Feedback", "Biometric Attendance",
+                      "Imports / Exports"):
+            self.assertIn(label, body, f"sidebar label missing: {label}")
+
+    def test_tuition_pages_keep_grouped_navigation(self):
+        centre = School.objects.create(
+            name="Nav Centre", code="NVC", tenant_mode="tuition_only")
+        tutor_user = User.objects.create_user(
+            username="nav_admin", email="n@nvc.test", password="x",
+            role="admin")
+        tutor_user.school = centre
+        tutor_user.save()
+        _fix_schooladmin(tutor_user, centre)
+        self.client.force_login(tutor_user)
+
+        resp = self.client.get(reverse("tuition_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = html.unescape(resp.content.decode())
+        for label in ("Overview", "Academic Operations", "People",
+                      "Teaching & Learning", "Finance", "Communication",
+                      "Resources", "Administration"):
+            self.assertIn(f"tr-nav-label\">{label}", body, label)
+        # every sidebar entry is a real route (no invented pages)
+        for name in ("tuition_subjects", "tuition_sessions",
+                     "tuition_timetable", "tuition_live", "tuition_students",
+                     "tuition_teachers", "tuition_attendance",
+                     "tuition_assessment", "tuition_finance",
+                     "tuition_notifications_log", "tuition_library",
+                     "tuition_admin_room", "tuition_analytics"):
+            self.assertIn(f'href="{reverse(name)}"', body, name)
+
+
+class CtuitionCompactKpiTests(TuitionBase):
+    """Control Tower Tuition page ships the compact metric layout."""
+
+    def test_compact_kpis_and_groups_render(self):
+        self.client.force_login(self.ceo)
+        body = self.client.get(reverse("ct_tuition")).content.decode()
+        self.assertIn("tuition-kpis", body)
+        self.assertIn("Customers & entitlements", body)
+        self.assertIn("Scale & renewals", body)
+        self.assertIn("padding:7px 9px 6px", body)  # reduced card size

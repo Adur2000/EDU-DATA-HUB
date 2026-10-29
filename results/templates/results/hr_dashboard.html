@@ -1,14 +1,35 @@
 {% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/hr_shell.css' %}">{% endblock %}
 {% block content %}
 <style>
 body{background:#f0f2f5;}
 .wrap{max-width:1500px;margin:24px auto;padding:0 16px 40px;}
-.hdr{background:linear-gradient(135deg,#1a3a4a,#2a7d9c);color:#fff;border-radius:12px;padding:20px 24px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
-.hdr h2{margin:0;font-size:18pt;}
-.kpi-row{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px;}
-.kpi{background:#fff;border-radius:10px;padding:16px 20px;flex:1;min-width:140px;box-shadow:0 2px 8px rgba(0,0,0,.07);border-left:4px solid;}
-.kpi.blue{border-color:#185a9d;}.kpi.green{border-color:#22c55e;}.kpi.orange{border-color:#f59e0b;}.kpi.red{border-color:#ef4444;}.kpi.purple{border-color:#8b5cf6;}
-.kpi .n{font-size:22pt;font-weight:700;color:#1e3a5f;}.kpi .l{font-size:9pt;color:#888;text-transform:uppercase;}
+
+/* ── Hero ── */
+.hr-hero{background:linear-gradient(135deg,#1e3a8a 0%,#3b82f6 100%);border-radius:12px;padding:16px 20px;margin-bottom:14px;color:#fff;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;box-shadow:0 4px 18px rgba(59,130,246,.25);}
+.hr-hero h2{margin:0;font-size:1.15rem;font-weight:800;}
+.hr-hero .sub{opacity:.85;font-size:.75rem;margin-top:3px;}
+.hr-hero .acts{display:flex;gap:7px;flex-wrap:wrap;}
+
+/* ── Compact KPI tiles (tuition-style gradients, reduced size) ── */
+.hr-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px;margin-bottom:14px;}
+.hr-kpi{position:relative;border-radius:10px;padding:10px 12px;color:#fff;overflow:hidden;min-height:74px;display:flex;flex-direction:column;justify-content:space-between;}
+.hr-kpi .ic{position:absolute;right:8px;top:7px;font-size:1.1rem;opacity:.35;}
+.hr-kpi .n{font-size:1.2rem;font-weight:800;line-height:1.1;letter-spacing:-.01em;}
+.hr-kpi .l{font-size:.62rem;text-transform:uppercase;letter-spacing:.06em;opacity:.9;margin-top:3px;font-weight:600;}
+.hr-kpi .hint{font-size:.6rem;opacity:.8;text-transform:none;letter-spacing:0;margin-top:2px;}
+.hr-kpi.k1{background:linear-gradient(135deg,#1d4ed8,#3b82f6);}
+.hr-kpi.k2{background:linear-gradient(135deg,#15803d,#22c55e);}
+.hr-kpi.k3{background:linear-gradient(135deg,#b45309,#f59e0b);cursor:pointer;}
+.hr-kpi.k4{background:linear-gradient(135deg,#7c3aed,#a855f7);}
+.hr-kpi.k5{background:linear-gradient(135deg,#0f766e,#14b8a6);cursor:pointer;}
+
+/* ── Section chips ── */
+.hr-jumps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;}
+.hr-jumps a{background:#fff;border:1px solid #e2e8f0;color:#334155;font-size:.72rem;font-weight:700;padding:5px 11px;border-radius:999px;text-decoration:none;transition:.15s;}
+.hr-jumps a:hover{background:#1e3a8a;border-color:#1e3a8a;color:#fff;}
+
 .hr-layout{display:flex;align-items:flex-start;}
 .hr-sub-sidebar{width:230px;background:#0f172a;color:#e2e8f0;flex-shrink:0;padding-top:6px;min-height:calc(100vh - 60px);}
 .hr-sub-brand{padding:14px 16px;font-weight:700;color:#fbbf24;border-bottom:1px solid #1e293b;font-size:10.5pt;}
@@ -17,44 +38,76 @@ body{background:#f0f2f5;}
 .hr-sub-nav:hover{background:#1e293b;color:#fff;}
 .hr-sub-nav.hr-active{background:#0e9f6e;color:#fff;font-weight:700;border-left-color:#34d399;}
 .hr-sub-nav.hr-back{margin-top:14px;border-top:1px solid #1e293b;color:#94a3b8;}
-.hr-body{flex:1;padding:22px;min-width:0;}
+.hr-body{flex:1;padding:18px 20px;min-width:0;}
 .panel{scroll-margin-top:70px;}
 .panel-anchor{display:none;}
-.card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:20px;margin-bottom:20px;}
-.toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
-.btn{padding:8px 16px;border:none;border-radius:6px;cursor:pointer;font-size:10pt;text-decoration:none;display:inline-block;white-space:nowrap;}
+
+/* ── Cards: smaller, tighter ── */
+.card{background:#fff;border-radius:10px;box-shadow:0 1px 6px rgba(15,23,42,.08);padding:13px 14px;margin-bottom:14px;border:1px solid #eef2f7;}
+.card-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:9px;}
+.card-head .t{display:flex;align-items:center;gap:7px;font-size:.82rem;font-weight:800;color:#1a3a4a;text-transform:uppercase;letter-spacing:.04em;}
+.card-head .t .dot{width:7px;height:7px;border-radius:50%;background:#3b82f6;}
+.card-note{font-size:.68rem;color:#64748b;margin:-4px 0 8px;}
+.toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;}
+
+.btn{padding:6px 12px;border:none;border-radius:6px;cursor:pointer;font-size:.72rem;text-decoration:none;display:inline-block;white-space:nowrap;font-weight:600;}
 .btn-primary{background:#185a9d;color:#fff;}.btn-primary:hover{background:#15487d;}
 .btn-success{background:#22863a;color:#fff;}.btn-success:hover{background:#1a6b2e;}
 .btn-danger{background:#dc3545;color:#fff;}.btn-danger:hover{background:#b02a37;}
 .btn-warning{background:#e6a817;color:#fff;}.btn-warning:hover{background:#c9930f;}
 .btn-secondary{background:#6c757d;color:#fff;}.btn-secondary:hover{background:#5a6268;}
 .btn-info{background:#0dcaf0;color:#000;}.btn-info:hover{background:#0aaccc;}
-.btn-sm{padding:4px 10px;font-size:9pt;}
-.tbl-wrap{overflow-x:auto;}
-table{width:100%;border-collapse:collapse;font-size:10pt;}
-th{background:#1a3a4a;color:#fff;padding:11px 10px;white-space:nowrap;text-align:center;}
-td{padding:9px 10px;border-bottom:1px solid #e9ecef;text-align:center;vertical-align:middle;}
-tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
-.badge{border-radius:10px;padding:3px 10px;font-size:8.5pt;font-weight:700;}
+.btn-sm{padding:3px 8px;font-size:.66rem;}
+
+/* ── Compact tables ── */
+.tbl-wrap{overflow-x:auto;border:1px solid #eef2f7;border-radius:8px;}
+table{width:100%;border-collapse:collapse;font-size:.76rem;}
+th{background:#1a3a4a;color:#fff;padding:7px 8px;white-space:nowrap;text-align:left;font-weight:700;font-size:.68rem;text-transform:uppercase;letter-spacing:.03em;}
+td{padding:6px 8px;border-bottom:1px solid #eef2f7;text-align:left;vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr:nth-child(even) td{background:#fafbfc;}
+tr:hover td{background:#eef4fd;}
+.tbl-foot{font-size:.66rem;color:#64748b;padding:6px 2px 0;}
+.badge{border-radius:999px;padding:2px 8px;font-size:.62rem;font-weight:700;display:inline-block;}
 .b-pending{background:#fff3cd;color:#856404;border:1px solid #ffc107;}
 .b-approved{background:#d4edda;color:#155724;border:1px solid #c3e6cb;}
 .b-rejected{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb;}
 .b-active{background:#cce5ff;color:#004085;border:1px solid #b8daff;}
 .b-paid{background:#d4edda;color:#155724;}.b-unpaid{background:#fff3cd;color:#856404;}
+
+/* ── Inline mini-forms (advance / department / import) ── */
+.mini-form{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px;background:#f8fafc;border:1px solid #eef2f7;border-radius:8px;padding:9px 10px;}
+.mini-form .fld{display:flex;flex-direction:column;gap:3px;}
+.mini-form label{font-size:.63rem;color:#556;font-weight:700;text-transform:uppercase;letter-spacing:.03em;}
+.mini-form input,.mini-form select{padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:.74rem;background:#fff;}
+.mini-form input[type="text"],.mini-form input[type="number"]{box-sizing:border-box;}
+.mini-form .grow{flex:1;min-width:150px;}
+.mini-form .grow input{width:100%;}
+
+/* ── Banner ── */
+.banner{background:#fff8e6;border:1px solid #ffc107;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:.72rem;color:#856404;}
+
 .modal-bd{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;}
 .modal-bd.open{display:flex;}
-.modal-box{background:#fff;border-radius:12px;padding:24px;width:100%;max-width:560px;box-shadow:0 8px 30px rgba(0,0,0,.25);max-height:90vh;overflow-y:auto;}
-.modal-box h4{margin:0 0 14px;}
-.form-row{margin-bottom:12px;}
-.form-row label{display:block;font-size:9pt;color:#555;font-weight:600;margin-bottom:4px;}
-.form-row input,.form-row select,.form-row textarea{width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;box-sizing:border-box;}
-.form-row textarea{min-height:70px;resize:vertical;}
-.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;}
-.alert{padding:10px 16px;border-radius:8px;margin-bottom:12px;font-weight:600;}
+.modal-box{background:#fff;border-radius:12px;padding:20px;width:100%;max-width:560px;box-shadow:0 8px 30px rgba(0,0,0,.25);max-height:90vh;overflow-y:auto;}
+.modal-box h4{margin:0 0 12px;font-size:.95rem;}
+.form-row{margin-bottom:10px;}
+.form-row label{display:block;font-size:.7rem;color:#555;font-weight:600;margin-bottom:3px;}
+.form-row input,.form-row select,.form-row textarea{width:100%;padding:7px 9px;border:1px solid #ccc;border-radius:6px;font-size:.78rem;box-sizing:border-box;}
+.form-row textarea{min-height:64px;resize:vertical;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;}
+.alert{padding:9px 14px;border-radius:8px;margin-bottom:10px;font-weight:600;font-size:.78rem;}
 .alert-success{background:#d4edda;color:#155724;border:1px solid #c3e6cb;}
 .alert-error{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb;}
 .alert-warning{background:#fff3cd;color:#856404;border:1px solid #ffc107;}
+
+@media (max-width:900px){
+  .hr-layout{flex-direction:column;}
+  .hr-sub-sidebar{width:100%;min-height:0;}
+  .hr-kpis{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));}
+  .mini-form{flex-direction:column;align-items:stretch;}
+}
 </style>
 
 <div class="hr-layout">
@@ -63,14 +116,15 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
 <div class="hr-body">
 <div class="wrap" style="max-width:none;margin:0;padding:0 0 40px;">
 
-<div class="hdr">
+<div class="hr-hero">
   <div>
-    <h2>👥 HR & Payroll</h2>
-    <div style="opacity:.8;font-size:9.5pt;margin-top:4px;">Contracts · Leave Management · Payroll · Suggestions & Feedback</div>
+    <h2>👥 HR &amp; Payroll</h2>
+    <div class="sub">Contracts · Leave · Payroll · Advances · Departments · Suggestions &amp; Feedback</div>
   </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;">
-    <a class="btn btn-primary" href="{% url 'hr_feedback_inbox' %}" style="text-decoration:none;">💬 Suggestions & Feedback{% if feedback_stats and feedback_stats.new %} ({{ feedback_stats.new }} new){% endif %}</a>
-    <a class="btn btn-secondary" href="{% url 'hr_feedback_settings' %}" style="text-decoration:none;">⚙️ Workflow</a>
+  <div class="acts">
+    <a class="btn" href="{% url 'payroll_runs' %}" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);">💰 Pay Runs</a>
+    <a class="btn" href="{% url 'hr_feedback_inbox' %}" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);">💬 Suggestions{% if feedback_stats and feedback_stats.new %} ({{ feedback_stats.new }}){% endif %}</a>
+    <a class="btn" href="{% url 'hr_feedback_settings' %}" style="background:#fff;color:#1e3a8a;">⚙️ Workflow</a>
   </div>
 </div>
 
@@ -78,25 +132,32 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
 <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'warning' %}alert-warning{% else %}alert-success{% endif %}">{{ message }}</div>
 {% endfor %}
 
-<!-- KPIs -->
-<div class="kpi-row">
-  <div class="kpi blue"><div class="n">{{ total_staff }}</div><div class="l">Total Staff</div></div>
-  <div class="kpi green"><div class="n">{{ active_contracts }}</div><div class="l">Active Contracts</div></div>
-  <div class="kpi orange" {% if pending_leaves %}onclick="location.hash='#tab-leaves';document.getElementById('tab-leaves').scrollIntoView({behavior:'smooth'});" style="cursor:pointer;" title="Click to review pending leave requests"{% endif %}><div class="n">{{ pending_leaves }}</div><div class="l">Pending Leaves{% if pending_leaves %} — awaiting your approval{% endif %}</div></div>
-  <div class="kpi purple"><div class="n">KES {{ payroll_this_month|floatformat:0 }}</div><div class="l">Payroll This Month</div></div>
+<!-- Compact KPIs -->
+<div class="hr-kpis">
+  <div class="hr-kpi k1"><span class="ic">👥</span><div class="n">{{ total_staff }}</div><div class="l">Total Staff</div></div>
+  <div class="hr-kpi k2"><span class="ic">📄</span><div class="n">{{ active_contracts }}</div><div class="l">Active Contracts</div></div>
+  <div class="hr-kpi k3" {% if pending_leaves %}onclick="document.getElementById('tab-leaves').scrollIntoView({behavior:'smooth'});" title="Review pending leave requests"{% endif %}><span class="ic">🏖</span><div class="n">{{ pending_leaves }}</div><div class="l">Pending Leave</div>{% if pending_leaves %}<div class="hint">awaiting approval ↓</div>{% endif %}</div>
+  <div class="hr-kpi k4"><span class="ic">💰</span><div class="n">KES {{ payroll_this_month|floatformat:0 }}</div><div class="l">Payroll This Month</div></div>
   {% if feedback_stats %}
-  <div class="kpi blue" style="cursor:pointer;" onclick="location.href='{% url 'hr_feedback_inbox' %}'" title="Open the Suggestions & Feedback inbox">
-    <div class="n">{{ feedback_stats.new }}</div>
-    <div class="l">New Suggestions{% if feedback_stats.unassigned %} · {{ feedback_stats.unassigned }} unassigned{% endif %}</div>
-  </div>
+  <div class="hr-kpi k5" onclick="location.href='{% url 'hr_feedback_inbox' %}'" title="Open the Suggestions & Feedback inbox"><span class="ic">💬</span><div class="n">{{ feedback_stats.new }}</div><div class="l">New Suggestions</div>{% if feedback_stats.unassigned %}<div class="hint">{{ feedback_stats.unassigned }} unassigned</div>{% endif %}</div>
   {% endif %}
 </div>
 
-<!-- TAB: Contracts -->
+<!-- Section jump chips -->
+<div class="hr-jumps">
+  <a href="#tab-contracts">📄 Contracts</a>
+  <a href="#tab-leaves">🏖 Leave</a>
+  <a href="#tab-payroll">💰 Payroll</a>
+  <a href="#advances">💸 Advances</a>
+  <a href="#departments">🏢 Departments</a>
+  <a href="#biometric">🖐 Biometric</a>
+</div>
+
+<!-- Contracts -->
 <div id="tab-contracts" class="panel">
 <div class="card">
-  <div class="toolbar">
-    <strong style="color:#1a3a4a;">Staff Contracts</strong>
+  <div class="card-head">
+    <span class="t"><span class="dot"></span>Staff Contracts</span>
     <button class="btn btn-success" onclick="openModal('addContractModal')">+ Add Contract</button>
   </div>
   <div class="tbl-wrap">
@@ -109,7 +170,7 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
     {% for c in contracts %}
     <tr>
       <td>{{ forloop.counter }}</td>
-      <td style="text-align:left;font-weight:600;">{{ c.user.get_full_name|default:c.user.username }}</td>
+      <td style="font-weight:600;">{{ c.user.get_full_name|default:c.user.username }}</td>
       <td>{{ c.tsc_number|default:"—" }}</td>
       <td>{{ c.payroll_number|default:"—" }}</td>
       <td>{{ c.job_title|default:"—" }}</td>
@@ -121,25 +182,26 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
       <td>{% if c.is_active %}<span class="badge b-active">Active</span>{% else %}<span class="badge b-rejected">Ended</span>{% endif %}</td>
     </tr>
     {% empty %}
-    <tr><td colspan="11" style="padding:30px;color:#888;">No contracts yet. Add the first contract above.</td></tr>
+    <tr><td colspan="11" style="padding:24px;color:#888;">No contracts yet. Add the first contract above.</td></tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
+  {% if contracts_total > contracts|length %}
+  <div class="tbl-foot">Showing the {{ contracts|length }} most recent of {{ contracts_total }} contracts.</div>
+  {% endif %}
 </div>
 </div>
 
-<!-- TAB: Leave Requests -->
+<!-- Leave Requests -->
 <div id="tab-leaves" class="panel">
 <div class="card">
-  <div class="toolbar">
-    <strong style="color:#1a3a4a;">Leave Requests</strong>
+  <div class="card-head">
+    <span class="t"><span class="dot" style="background:#f59e0b;"></span>Leave Requests</span>
     <button class="btn btn-primary" onclick="openModal('addLeaveModal')">+ New Leave Request</button>
   </div>
   {% if pending_leaves %}
-  <div style="background:#fff8e6;border:1px solid #ffc107;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:9.5pt;color:#856404;">
-    ⏳ <strong>{{ pending_leaves }}</strong> leave request{{ pending_leaves|pluralize }} from your staff (teachers apply from their dashboard) {{ pending_leaves|pluralize:"is,are" }} waiting for your approval below.
-  </div>
+  <div class="banner">⏳ <strong>{{ pending_leaves }}</strong> leave request{{ pending_leaves|pluralize }} {{ pending_leaves|pluralize:"is,are" }} waiting for your approval below (teachers apply from their own dashboard).</div>
   {% endif %}
   <div class="tbl-wrap">
   <table>
@@ -151,14 +213,14 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
     {% for lr in leave_requests %}
     <tr>
       <td>{{ forloop.counter }}</td>
-      <td style="text-align:left;font-weight:600;">{{ lr.user.get_full_name|default:lr.user.username }}</td>
+      <td style="font-weight:600;">{{ lr.user.get_full_name|default:lr.user.username }}</td>
       <td>{{ lr.tsc_number|default:"—" }}</td>
       <td>{{ lr.payroll_number|default:"—" }}</td>
       <td>{{ lr.get_leave_type_display }}</td>
       <td>{{ lr.start_date }}</td>
       <td>{{ lr.end_date }}</td>
       <td>{{ lr.days_count }}</td>
-      <td style="text-align:left;max-width:180px;">{{ lr.reason|truncatechars:60 }}</td>
+      <td style="max-width:180px;">{{ lr.reason|truncatechars:60 }}</td>
       <td>
         {% if lr.status == "pending" %}<span class="badge b-pending">⏳ Pending</span>
         {% elif lr.status == "approved" %}<span class="badge b-approved">✅ Approved</span>
@@ -175,20 +237,26 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
       </td>
     </tr>
     {% empty %}
-    <tr><td colspan="11" style="padding:30px;color:#888;">No leave requests yet.</td></tr>
+    <tr><td colspan="11" style="padding:24px;color:#888;">No leave requests yet.</td></tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
+  {% if leave_total > leave_requests|length %}
+  <div class="tbl-foot">Showing the {{ leave_requests|length }} most recent of {{ leave_total }} leave requests.</div>
+  {% endif %}
 </div>
 </div>
 
-<!-- TAB: Payroll -->
+<!-- Payroll -->
 <div id="tab-payroll" class="panel">
 <div class="card">
-  <div class="toolbar">
-    <strong style="color:#1a3a4a;">Payroll Records</strong>
-    <button class="btn btn-success" onclick="openModal('addPayrollModal')">+ Generate Payslip</button>
+  <div class="card-head">
+    <span class="t"><span class="dot" style="background:#22c55e;"></span>Payroll Records</span>
+    <span style="display:flex;gap:6px;">
+      <a class="btn btn-secondary" href="{% url 'payroll_reports' %}">📊 Reports</a>
+      <button class="btn btn-success" onclick="openModal('addPayrollModal')">+ Generate Payslip</button>
+    </span>
   </div>
   <div class="tbl-wrap">
   <table>
@@ -200,7 +268,7 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
     {% for pr in payroll_records %}
     <tr>
       <td>{{ forloop.counter }}</td>
-      <td style="text-align:left;font-weight:600;">{{ pr.user.get_full_name|default:pr.user.username }}</td>
+      <td style="font-weight:600;">{{ pr.user.get_full_name|default:pr.user.username }}</td>
       <td>{{ pr.tsc_number|default:"—" }}</td>
       <td>{{ pr.payroll_number|default:"—" }}</td>
       <td>{{ pr.month }}/{{ pr.year }}</td>
@@ -209,7 +277,7 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
       <td><strong>KES {{ pr.net_salary|floatformat:0 }}</strong></td>
       <td>{% if pr.is_paid %}<span class="badge b-paid">✅ Paid</span>{% else %}<span class="badge b-unpaid">⏳ Pending</span>{% endif %}</td>
       <td>
-        <a href="{% url 'payslip_view' pr.id %}" class="btn btn-info btn-sm" target="_blank">📄 Payslip</a>
+        <a href="{% url 'payslip_view' pr.id %}" class="btn btn-info btn-sm" target="_blank">📄</a>
         {% if not pr.is_paid %}
         <form method="post" action="{% url 'mark_payroll_paid' pr.id %}" style="display:inline;">
           {% csrf_token %}<button class="btn btn-success btn-sm">Mark Paid</button>
@@ -218,41 +286,32 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
       </td>
     </tr>
     {% empty %}
-    <tr><td colspan="10" style="padding:30px;color:#888;">No payroll records yet.</td></tr>
+    <tr><td colspan="10" style="padding:24px;color:#888;">No payroll records yet.</td></tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
+  {% if payroll_total > payroll_records|length %}
+  <div class="tbl-foot">Showing the {{ payroll_records|length }} most recent of {{ payroll_total }} payroll records.</div>
+  {% endif %}
 </div>
 </div>
 
-<!-- SECTION: Salary Advances -->
-<div id="advances" class="panel" style="margin-top:20px;">
+<!-- Salary Advances -->
+<div id="advances" class="panel">
 <div class="card">
-  <div class="toolbar">
-    <strong style="color:#1a3a4a;">💸 Salary Advances</strong>
-  </div>
-  <form method="post" action="{% url 'salary_advance_add' %}" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px;">
+  <div class="card-head"><span class="t"><span class="dot" style="background:#8b5cf6;"></span>💸 Salary Advances</span></div>
+  <form method="post" action="{% url 'salary_advance_add' %}" class="mini-form">
     {% csrf_token %}
-    <div>
-      <label style="display:block;font-size:8.5pt;color:#555;font-weight:600;margin-bottom:3px;">Staff</label>
-      <select name="staff_id" required style="padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;">
+    <div class="fld"><label>Staff</label>
+      <select name="staff_id" required>
         <option value="">— Select staff —</option>
         {% for s in staff_records %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
       </select>
     </div>
-    <div>
-      <label style="display:block;font-size:8.5pt;color:#555;font-weight:600;margin-bottom:3px;">Amount (KES)</label>
-      <input name="amount" type="number" step="0.01" min="1" required style="padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;width:150px;">
-    </div>
-    <div>
-      <label style="display:block;font-size:8.5pt;color:#555;font-weight:600;margin-bottom:3px;">Installments</label>
-      <input name="installments" type="number" min="1" value="1" style="padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;width:90px;">
-    </div>
-    <div style="flex:1;min-width:180px;">
-      <label style="display:block;font-size:8.5pt;color:#555;font-weight:600;margin-bottom:3px;">Reason</label>
-      <input name="reason" placeholder="Optional" style="padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;width:100%;">
-    </div>
+    <div class="fld"><label>Amount (KES)</label><input name="amount" type="number" step="0.01" min="1" required style="width:130px;"></div>
+    <div class="fld"><label>Installments</label><input name="installments" type="number" min="1" value="1" style="width:80px;"></div>
+    <div class="fld grow"><label>Reason</label><input name="reason" placeholder="Optional"></div>
     <button type="submit" class="btn btn-success">+ Record Advance</button>
   </form>
   <div class="tbl-wrap">
@@ -261,10 +320,10 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
     <tbody>
     {% for adv in advances %}
     <tr>
-      <td style="text-align:left;font-weight:600;">{{ adv.user.get_full_name|default:adv.user.username }}</td>
+      <td style="font-weight:600;">{{ adv.user.get_full_name|default:adv.user.username }}</td>
       <td>KES {{ adv.amount|floatformat:0 }}</td>
       <td>{{ adv.installments }}</td>
-      <td style="text-align:left;">{{ adv.reason|truncatechars:50|default:"—" }}</td>
+      <td>{{ adv.reason|truncatechars:50|default:"—" }}</td>
       <td>
         {% if adv.status == "pending" %}<span class="badge b-pending">Pending</span>
         {% elif adv.status == "approved" %}<span class="badge b-approved">Approved</span>
@@ -287,7 +346,7 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
       </td>
     </tr>
     {% empty %}
-    <tr><td colspan="6" style="padding:26px;color:#888;">No salary advances recorded.</td></tr>
+    <tr><td colspan="6" style="padding:22px;color:#888;">No salary advances recorded.</td></tr>
     {% endfor %}
     </tbody>
   </table>
@@ -295,29 +354,20 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
 </div>
 </div>
 
-<!-- SECTION: Departments -->
-<div id="departments" class="panel" style="margin-top:20px;">
+<!-- Departments -->
+<div id="departments" class="panel">
 <div class="card">
-  <div class="toolbar">
-    <strong style="color:#1a3a4a;">🏢 Departments</strong>
-  </div>
-  <form method="post" action="{% url 'department_add' %}" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px;">
+  <div class="card-head"><span class="t"><span class="dot" style="background:#0ea5e9;"></span>🏢 Departments</span></div>
+  <form method="post" action="{% url 'department_add' %}" class="mini-form">
     {% csrf_token %}
-    <div>
-      <label style="display:block;font-size:8.5pt;color:#555;font-weight:600;margin-bottom:3px;">Department Name</label>
-      <input name="name" required placeholder="e.g. Science" style="padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;">
-    </div>
-    <div>
-      <label style="display:block;font-size:8.5pt;color:#555;font-weight:600;margin-bottom:3px;">Head of Department</label>
-      <select name="head_id" style="padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;">
+    <div class="fld"><label>Department Name</label><input name="name" required placeholder="e.g. Science"></div>
+    <div class="fld"><label>Head of Department</label>
+      <select name="head_id">
         <option value="">— Optional —</option>
         {% for u in staff_user_choices %}<option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}
       </select>
     </div>
-    <div style="flex:1;min-width:160px;">
-      <label style="display:block;font-size:8.5pt;color:#555;font-weight:600;margin-bottom:3px;">Description</label>
-      <input name="description" placeholder="Optional" style="padding:8px 10px;border:1px solid #ccc;border-radius:6px;font-size:10pt;width:100%;">
-    </div>
+    <div class="fld grow"><label>Description</label><input name="description" placeholder="Optional"></div>
     <button type="submit" class="btn btn-success">+ Add Department</button>
   </form>
   <div class="tbl-wrap">
@@ -326,9 +376,9 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
     <tbody>
     {% for dep in departments %}
     <tr>
-      <td style="text-align:left;font-weight:600;">{{ dep.name }}</td>
-      <td style="text-align:left;">{{ dep.head.get_full_name|default:dep.head.username|default:"—" }}</td>
-      <td style="text-align:left;">{{ dep.description|truncatechars:60|default:"—" }}</td>
+      <td style="font-weight:600;">{{ dep.name }}</td>
+      <td>{{ dep.head.get_full_name|default:dep.head.username|default:"—" }}</td>
+      <td>{{ dep.description|truncatechars:60|default:"—" }}</td>
       <td>{% if dep.is_active %}<span class="badge b-active">Active</span>{% else %}<span class="badge" style="background:#eee;color:#666;">Off</span>{% endif %}</td>
       <td>
         <form method="post" action="{% url 'department_delete' dep.id %}" style="display:inline;" onsubmit="return confirm('Delete department &quot;{{ dep.name|escapejs }}&quot;?');">
@@ -337,7 +387,7 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
       </td>
     </tr>
     {% empty %}
-    <tr><td colspan="5" style="padding:26px;color:#888;">No departments yet.</td></tr>
+    <tr><td colspan="5" style="padding:22px;color:#888;">No departments yet.</td></tr>
     {% endfor %}
     </tbody>
   </table>
@@ -345,18 +395,13 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
 </div>
 </div>
 
-<!-- SECTION: Biometric Attendance -->
-<div id="biometric" class="panel" style="margin-top:20px;">
+<!-- Biometric Attendance -->
+<div id="biometric" class="panel">
 <div class="card">
-  <div class="toolbar">
-    <strong style="color:#1a3a4a;">🖐 Biometric Attendance</strong>
-  </div>
-  <form method="post" action="{% url 'biometric_import' %}" enctype="multipart/form-data" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:14px;">
+  <div class="card-head"><span class="t"><span class="dot" style="background:#f43f5e;"></span>🖐 Biometric Attendance</span></div>
+  <form method="post" action="{% url 'biometric_import' %}" enctype="multipart/form-data" class="mini-form">
     {% csrf_token %}
-    <div>
-      <label style="display:block;font-size:8.5pt;color:#555;font-weight:600;margin-bottom:3px;">Import CSV (staff_email, direction, scanned_at)</label>
-      <input type="file" name="csv_file" accept=".csv" required style="padding:7px;font-size:10pt;">
-    </div>
+    <div class="fld"><label>Import CSV (staff_email, direction, scanned_at)</label><input type="file" name="csv_file" accept=".csv" required></div>
     <button type="submit" class="btn btn-primary">⬆ Import Scans</button>
   </form>
   <div class="tbl-wrap">
@@ -365,13 +410,13 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
     <tbody>
     {% for scan in biometric_scans %}
     <tr>
-      <td style="text-align:left;font-weight:600;">{{ scan.user.get_full_name|default:scan.user.username }}</td>
+      <td style="font-weight:600;">{{ scan.user.get_full_name|default:scan.user.username }}</td>
       <td>{% if scan.direction == "in" %}<span class="badge b-approved">Check-in</span>{% else %}<span class="badge b-pending">Check-out</span>{% endif %}</td>
       <td>{{ scan.scanned_at|date:"M d, Y H:i" }}</td>
       <td>{{ scan.device_id|default:"—" }}</td>
     </tr>
     {% empty %}
-    <tr><td colspan="4" style="padding:26px;color:#888;">No biometric scans imported yet.</td></tr>
+    <tr><td colspan="4" style="padding:22px;color:#888;">No biometric scans imported yet.</td></tr>
     {% endfor %}
     </tbody>
   </table>
@@ -400,7 +445,8 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
       <div class="form-row"><label>Contract Type</label>
         <select name="contract_type">
           <option value="permanent">Permanent</option><option value="temporary">Temporary</option>
-          <option value="contract">Fixed-Term</option><option value="probation">Probation</option><option value="volunteer">Volunteer</option>
+          <option value="contract">Fixed-Term</option><option value="probation">Probation</option>
+          <option value="volunteer">Volunteer</option>
         </select>
       </div>
       <div class="form-row"><label>Basic Salary (KES) *</label><input name="basic_salary" type="number" step="0.01" required value="0"></div>
@@ -445,9 +491,12 @@ tr:nth-child(even) td{background:#f8f9fa;}tr:hover td{background:#eef4fd;}
     </div>
     <div class="form-row"><label>Leave Type *</label>
       <select name="leave_type" required>
-        <option value="annual">Annual Leave</option><option value="sick">Sick Leave</option>
-        <option value="study">Study Leave</option><option value="compassionate">Compassionate Leave</option>
-        <option value="maternity">Maternity Leave</option><option value="paternity">Paternity Leave</option>
+        <option value="annual">Annual Leave</option>
+        <option value="sick">Sick Leave</option>
+        <option value="study">Study Leave</option>
+        <option value="compassionate">Compassionate Leave</option>
+        <option value="maternity">Maternity Leave</option>
+        <option value="paternity">Paternity Leave</option>
         <option value="unpaid">Unpaid Leave</option>
       </select>
     </div>
@@ -543,5 +592,23 @@ function openRejectLeave(pk){
   document.getElementById('rejectLeaveForm').action='/hr/leave/'+pk+'/reject/';
   openModal('rejectLeaveModal');
 }
+// Highlight the jump chip for the section in view (matches sub-sidebar anchors).
+(function(){
+  var ids=['tab-contracts','tab-leaves','tab-payroll','advances','departments','biometric'];
+  function mark(){
+    var best=null,bestTop=1e9;
+    ids.forEach(function(id){
+      var el=document.getElementById(id); if(!el)return;
+      var top=Math.abs(el.getBoundingClientRect().top-90);
+      if(top<bestTop){bestTop=top;best=id;}
+    });
+    document.querySelectorAll('.hr-jumps a').forEach(function(a){
+      a.style.background=(a.getAttribute('href')==='#'+best)?'#1e3a8a':'';
+      a.style.color=(a.getAttribute('href')==='#'+best)?'#fff':'';
+      a.style.borderColor=(a.getAttribute('href')==='#'+best)?'#1e3a8a':'';
+    });
+  }
+  window.addEventListener('scroll',mark,{passive:true}); mark();
+})();
 </script>
 {% endblock %}

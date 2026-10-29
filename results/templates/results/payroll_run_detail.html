@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/hr_shell.css' %}">{% endblock %}
 {% comment %}Single payroll run: every staff payslip in the batch.{% endcomment %}
 {% block content %}
 <style>
