@@ -34,6 +34,8 @@ from .tuition_auth import entitlement_for, entitlement_map
 
 _PAGE_SIZE = 25
 _UPCOMING_DAYS = 30
+#: "Recent tuition activity" is expandable and paginated — 15 events per page.
+_ACTIVITY_PAGE = 15
 
 
 # Access: every view below is wrapped with the existing
@@ -101,11 +103,6 @@ def _platform_metrics(customers):
     renewals = [e for e in active
                 if e.end_date and today <= e.end_date <= soon]
 
-    recent_activity = AuditLog.objects.filter(
-        Q(module="tuition")
-        | Q(model_name__in=("TuitionEntitlement", "TuitionRoomPayment"))
-    ).select_related("user", "school").order_by("-timestamp")[:15]
-
     return {
         "total_customers": customers.count(),
         "active_entitlements": len(active),
@@ -121,9 +118,21 @@ def _platform_metrics(customers):
             school__in=customers.values("pk")).count(),
         "renewals_soon": len(renewals),
         "renewals": sorted(renewals, key=lambda e: e.end_date)[:8],
-        "recent_activity": list(recent_activity),
         "has_explicit_entitlements": bool(ents),
     }
+
+
+def _activity_queryset():
+    """Tuition-related administrative events, newest first.
+
+    Feeds the expandable "Recent tuition activity" card, which paginates it
+    (``_ACTIVITY_PAGE`` per page) instead of dumping the whole feed on the
+    overview page.
+    """
+    return AuditLog.objects.filter(
+        Q(module="tuition")
+        | Q(model_name__in=("TuitionEntitlement", "TuitionRoomPayment"))
+    ).select_related("user", "school").order_by("-timestamp")
 
 
 def _filtered_customers(params):
@@ -191,10 +200,23 @@ def ct_tuition_home(request):
     metrics = _platform_metrics(customers)
     rows = _filtered_customers(request.GET)
     page = Paginator(rows, _PAGE_SIZE).get_page(request.GET.get("page"))
+    # Expandable activity card: 15 events per page, its own pager so paging
+    # the feed never disturbs the customer table's pager.
+    activity = Paginator(_activity_queryset(), _ACTIVITY_PAGE).get_page(
+        request.GET.get("act_page"))
+    # Query-string prefix for the feed's pager: keep the customer filters,
+    # drop both pager keys so the two lists never fight over each other.
+    qp = request.GET.copy()
+    qp.pop("page", None)
+    qp.pop("act_page", None)
+    activity_qs = qp.urlencode()
 
     return render(request, "results/ct_tuition.html", {
         "metrics": metrics,
         "page": page,
+        "activity": activity,
+        "activity_open": bool(request.GET.get("act_page")),
+        "activity_qs": activity_qs,
         "filters": request.GET,
         "status_choices": TuitionEntitlement.STATUS_CHOICES,
         "plan_types": SchoolSubscription.PLAN_TYPES,

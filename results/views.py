@@ -7174,12 +7174,15 @@ _EXEC_SECTIONS = [
     ("website", "🌐 Website & Marketing"),
     ("academics", "🎓 Academic & Engagement"),
     ("assessment", "📝 Exams, Marks & Report Cards"),
+    ("tuition", "🎓 Tuition Management"),
     ("operations", "🔒 Operations & Risk"),
 ]
 
 #: Shared context is recomputed at most this often (seconds) so repeated
 #: Executive Report / PDF loads stay instant on large datasets.
-EXEC_CTX_CACHE_KEY = "exec_report_ctx_v2"
+#: (Bump the version whenever the context shape changes so a stale cache
+#: from the previous shape never leaks into a fresh render.)
+EXEC_CTX_CACHE_KEY = "exec_report_ctx_v3"
 EXEC_CTX_CACHE_TTL = 90
 
 #: Every school-facing service module and the model whose rows count as its
@@ -7339,6 +7342,56 @@ def _executive_summary():
     audit_month = AuditLog.objects.filter(
         timestamp__date__gte=month_start).count()
 
+    # ---- Tuition Management (a product we sell, reported like the rest) ----
+    from .models import (TuitionEntitlement, TuitionRoomPayment,
+                         TuitionRoomStudent, TuitionRoomTeacher,
+                         TuitionRoomSession)
+    from .tuition_ct import _customer_queryset
+
+    t_customers = _customer_queryset()
+    t_total = t_customers.count()
+    t_ids = t_customers.values("pk")
+    t_ents = list(TuitionEntitlement.objects.filter(school_id__in=t_ids))
+    t_active = [e for e in t_ents
+                if e.allows_access() and e.status in ("active", "trial")]
+    t_trials = [e for e in t_active if e.status == "trial"]
+    t_expired = [e for e in t_ents if e.effective_status() == "expired"]
+    t_suspended = [e for e in t_ents if e.status == "suspended"]
+    t_renewals = [e for e in t_active if e.end_date
+                  and today <= e.end_date <= today + timedelta(days=30)]
+    t_only = t_customers.filter(tenant_mode="tuition_only").count()
+    t_students = TuitionRoomStudent.objects.filter(
+        school_id__in=t_ids).count()
+    t_tutors = TuitionRoomTeacher.objects.filter(school_id__in=t_ids).count()
+    t_sessions = TuitionRoomSession.objects.filter(school_id__in=t_ids).count()
+    pay = TuitionRoomPayment.objects.filter(school_id__in=t_ids)
+    t_pay_agg = pay.aggregate(n=Count("id"), t=Sum("amount"))
+    t_pay_n, t_pay_all = t_pay_agg["n"], t_pay_agg["t"]
+    t_pay_m = float(pay.filter(
+        date_paid__gte=month_start).aggregate(t=Sum("amount"))["t"] or 0)
+    t_actions30 = AuditLog.objects.filter(
+        module="tuition", timestamp__date__gte=today - timedelta(days=30)
+    ).count()
+
+    tuition_section = [
+        ("Tuition customers",
+         f"{t_total} of {total_schools} schools ({pct(t_total, total_schools)})"),
+        ("Customer mix",
+         f"{t_only} tuition-only · {t_total - t_only} full-school add-ons"),
+        ("Active entitlements", f"{len(t_active)} ({len(t_trials)} on trial)"),
+        ("Renewing in 30 days", str(len(t_renewals))),
+        ("Expired / suspended",
+         f"{len(t_expired)} expired · {len(t_suspended)} suspended "
+         f"· {t_total - len(t_ents)} legacy (no row)"),
+        ("Tuition students", str(t_students)),
+        ("Tuition tutors", str(t_tutors)),
+        ("Tuition sessions booked", str(t_sessions)),
+        ("Tuition fees recorded — this month", money(t_pay_m)),
+        ("Tuition fees recorded — all time",
+         f"{money(float(t_pay_all or 0))} from {t_pay_n or 0} payments"),
+        ("Tuition actions — last 30 days", str(t_actions30)),
+    ]
+
     return {
         "platform": [
             ("Schools on the platform", f"{total_schools} ({suspended} suspended)"),
@@ -7403,6 +7456,7 @@ def _executive_summary():
             ("Unread WhatsApp messages (platform inbox)", str(wa_unread)),
             ("Audit events this month", str(audit_month)),
         ],
+        "tuition": tuition_section,
     }
 
 
@@ -7733,6 +7787,79 @@ def _executive_deep_dive():
             MODULE_LABELS.get(ev.module, (ev.module or "—").title()),
         ))
 
+    # -------------------------------------------------- tuition management
+    # Customer book, status mix and renewal attention — the numbers that
+    # drive expansion / win-back decisions for the Tuition product.
+    from .models import TuitionEntitlement, TuitionRoomPayment
+    from .tuition_auth import entitlement_map
+    from .tuition_ct import _customer_queryset
+
+    t_customers = list(_customer_queryset().order_by("name"))
+    t_ids = [s.pk for s in t_customers]
+    t_n = len(t_customers)
+    t_ent = {e.school_id: e for e in
+             TuitionEntitlement.objects.filter(school_id__in=t_ids)}
+    t_state = entitlement_map(t_customers)
+    t_fees = {r["school"]: float(r["t"] or 0) for r in
+              TuitionRoomPayment.objects.filter(school_id__in=t_ids)
+              .values("school").annotate(t=Sum("amount"))}
+
+    t_mix = {}
+    for _s in t_customers:
+        _k = (t_state.get(_s.pk) or {}).get("status", "legacy")
+        t_mix[_k] = t_mix.get(_k, 0) + 1
+    _t_labels = [("active", "Active (paid)"), ("trial", "Trial"),
+                 ("legacy", "Legacy (no row)"), ("expired", "Expired"),
+                 ("suspended", "Suspended"), ("disabled", "Not enabled")]
+    tuition_status_rows = [
+        (label, t_mix.get(key, 0),
+         f"{t_mix.get(key, 0) / t_n * 100:.0f}%" if t_n else "0%")
+        for key, label in _t_labels
+    ]
+
+    def _fee(pk):
+        return f"{t_fees.get(pk, 0):,.0f}"
+
+    # Per-customer book, most urgent renewal first (never-expiring rows last).
+    t_ranked = []
+    for s in t_customers:
+        ent = t_ent.get(s.pk)
+        state = t_state.get(s.pk) or {}
+        row = (
+            s.name,
+            "Tuition-only" if s.tenant_mode == "tuition_only" else "Add-on",
+            (ent.get_plan_display() if ent
+             else (s.get_subscription_plan_display()
+                   if s.subscription_plan else "—")),
+            state.get("label", "—"),
+            (ent.end_date.strftime("%d %b %Y")
+             if ent and ent.end_date else "No expiry"),
+            s.n_students, s.n_tutors, s.n_sessions, _fee(s.pk),
+        )
+        t_ranked.append((ent.end_date if ent and ent.end_date else date.max,
+                         row))
+    t_ranked.sort(key=lambda t: (t[0], t[1][0]))
+    tuition_customer_rows = [row for _, row in t_ranked][:15]
+
+    # Renewal attention: rows expiring (or already lapsed) inside 60 days,
+    # most urgent first (negative = overdue, already past the end date).
+    t_renewals = []
+    for s in t_customers:
+        ent = t_ent.get(s.pk)
+        if ent is None or ent.end_date is None:
+            continue
+        days = (ent.end_date - today).days
+        if -60 <= days <= 60:
+            when = ("today" if days == 0 else
+                    f"{days} d left" if days > 0 else
+                    f"{-days} d overdue")
+            t_renewals.append((days, (
+                s.name, ent.get_plan_display(),
+                ent.end_date.strftime("%d %b %Y"), when,
+                (t_state.get(s.pk) or {}).get("label", "—"), _fee(s.pk))))
+    t_renewals.sort(key=lambda t: (t[0], t[1][0]))
+    tuition_renewal_rows = [row for _, row in t_renewals][:12]
+
     return {
         "assessment": assessment,
         "ops_rows": ops_rows,
@@ -7752,6 +7879,9 @@ def _executive_deep_dive():
         "trend_labels": trend_labels,
         "trend_rows": trend_rows,
         "feed_rows": feed_rows,
+        "tuition_status_rows": tuition_status_rows,
+        "tuition_customer_rows": tuition_customer_rows,
+        "tuition_renewal_rows": tuition_renewal_rows,
     }
 
 
@@ -7982,6 +8112,19 @@ def ceo_executive_pdf(request):
          "Modules on", "Last activity"],
         ctx.get("ops_rows", []), first_col=110)
     _exec_pdf_table(
+        story, styles, "Tuition Management — Status Mix",
+        ["Status", "Customers", "Share"],
+        ctx.get("tuition_status_rows", []), first_col=250)
+    _exec_pdf_table(
+        story, styles, "Tuition Management — Renewal Attention (60 days)",
+        ["Customer", "Plan", "Ends", "When", "Status", "Fees KES"],
+        ctx.get("tuition_renewal_rows", []), first_col=140)
+    _exec_pdf_table(
+        story, styles, "Tuition Management — Customer Book (top 15)",
+        ["Customer", "Type", "Plan", "Status", "Renews", "Students",
+         "Tutors", "Sessions", "Fees KES"],
+        ctx.get("tuition_customer_rows", []), first_col=140)
+    _exec_pdf_table(
         story, styles, "Website Marketing — Demo Pipeline",
         ["Stage", "Leads"], ctx.get("website_pipeline_rows", []),
         first_col=280)
@@ -8210,11 +8353,114 @@ def school_feature_access(request, school_id):
 
 @login_required
 def add_user(request):
-    """CEO Add User — SaaS account provisioning for any school."""
+    """CEO Add User — SaaS account provisioning for any school.
+
+    Two entry points on one page:
+      * a **user** for an existing school (the original form), and
+      * a **tuition-only client** — one submission creates the standalone
+        tenant, assigns it a plan from the CENTRAL catalogue, opens its
+        Tuition entitlement and creates the admin login that lands in the
+        Tuition Room.
+    """
     if not request.user.is_superuser:  # CEO only
         return redirect("dashboard")
 
-    if request.method == "POST":
+    from .forms import TuitionClientCreationForm
+    from .plans import apply_plan_to_school, seed_default_plans
+    from .models import (SchoolBillingConfig, SchoolSubscription,
+                         TuitionEntitlement, UserProfile)
+    from django.contrib.auth.models import Group
+    from django.db import transaction
+
+    seed_default_plans()
+
+    is_client_post = (request.method == "POST"
+                      and request.POST.get("form_type") == "tuition_client")
+    client_form = TuitionClientCreationForm(
+        request.POST if is_client_post else None)
+
+    if is_client_post and client_form.is_valid():
+        cd = client_form.cleaned_data
+        with transaction.atomic():
+            code = (cd.get("centre_code") or "").strip().upper()
+            if not code or School.objects.filter(code=code).exists():
+                seq = School.objects.count() + 1
+                while School.objects.filter(code=f"TUI{seq:04d}").exists():
+                    seq += 1
+                code = f"TUI{seq:04d}"
+
+            school = School.objects.create(
+                name=cd["centre_name"], code=code,
+                tenant_mode="tuition_only",
+                email=cd.get("email") or None)
+
+            # Billing is central: the SAME SubscriptionPlan catalogue every
+            # other customer is billed from (a tuition-only tier is just
+            # another row the CEO adds in System Settings).
+            plan = SubscriptionPlan.objects.filter(
+                pk=cd["plan_id"], is_active=True).first()
+            if plan is not None:
+                apply_plan_to_school(plan, school)
+            else:
+                SchoolSubscription.objects.update_or_create(
+                    school=school,
+                    defaults={"plan_type": "trial", "is_active": True,
+                              "end_date": timezone.now().date()
+                              + timedelta(days=14)})
+                SchoolBillingConfig.objects.get_or_create(school=school)
+
+            # They bought THIS product, so the module flag is on whatever
+            # the plan's preset happens to contain.
+            access, _ = SchoolFeatureAccess.objects.get_or_create(school=school)
+            access.tuition = True
+            access.save(update_fields=["tuition"])
+
+            TuitionEntitlement.objects.create(
+                school=school, status=cd["entitlement_status"],
+                plan=cd["tuition_plan"],
+                start_date=timezone.now().date(),
+                end_date=cd.get("end_date") or None,
+                notes="Provisioned from Control Tower → Add User",
+                updated_by=request.user)
+
+            user = client_form.save(commit=False)
+            user.role = "admin"
+            user.school = school
+            user.is_staff = True
+            user.save()
+            UserProfile.objects.update_or_create(
+                user=user, defaults={"role": "admin", "school": school})
+            group, _ = Group.objects.get_or_create(name="School Admin")
+            user.groups.add(group)
+
+        ip = request.META.get("REMOTE_ADDR")
+        SystemEvent.objects.create(
+            school=school, user=request.user, event_type="update",
+            message=f"Tuition-only client '{school.name}' created",
+            model_name="School",
+            description=(f"Code {code} · plan {plan.name if plan else 'trial'}"
+                         f" · {cd['entitlement_status']} tuition entitlement"),
+            ip_address=ip)
+        AuditLog.objects.create(
+            user=request.user, school=school,
+            action="Added tuition-only client", action_type="create",
+            action_details=(f"Client: {school.name} ({code}) · login: "
+                            f"{user.username}"),
+            model_name="School", ip_address=ip)
+        AuditLog.objects.create(
+            user=request.user, school=school, action="Added user",
+            action_type="create",
+            action_details=f"User: {user.username} (admin, tuition-only client)",
+            model_name="User", ip_address=ip)
+        messages.success(
+            request,
+            f"{school.name} is live — code {code}, plan "
+            f"{plan.name if plan else 'trial'}, Tuition Management "
+            f"{cd['entitlement_status']}. {user.username} signs in and lands "
+            "straight in the Tuition Room.")
+        return redirect("ct_tuition_detail", school_id=school.pk)
+
+    if request.method == "POST" and not is_client_post:
         form = CustomUserCreationForm(request.POST)
         if form.is_valid():
             user = form.save()
@@ -8245,6 +8491,7 @@ def add_user(request):
     }
     return render(request, "results/add_user.html", {
         "form": form,
+        "client_form": client_form,
         "schools": School.objects.all().order_by("name"),
         "role_stats": role_stats,
     })

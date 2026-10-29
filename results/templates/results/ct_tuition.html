@@ -64,6 +64,24 @@
     </section>
 
     <!-- ============ RENEWALS + RECENT ACTIVITY ============ -->
+    <script>
+    (function () {
+        var head = document.getElementById('actHead');
+        var body = document.getElementById('actBody');
+        var chev = document.getElementById('actChev');
+        if (!head || !body) return;
+        function toggle() {
+            var open = body.style.display !== 'none';
+            body.style.display = open ? 'none' : 'block';
+            head.setAttribute('aria-expanded', open ? 'false' : 'true');
+            chev.textContent = open ? '▸' : '▾';
+        }
+        head.addEventListener('click', toggle);
+        head.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+        });
+    })();
+    </script>
     <div class="ct-gov-grid">
         <div class="ct-panel">
             <h3>📅 Upcoming renewals</h3>
@@ -88,20 +106,49 @@
             {% endif %}
         </div>
 
-        <div class="ct-panel">
-            <h3>📜 Recent tuition activity</h3>
-            {% if metrics.recent_activity %}
-            <div class="ct-feed">
-                {% for a in metrics.recent_activity %}
-                <div class="ct-feed-item">
-                    <b>{{ a.action }}</b>
-                    <small>{{ a.user.username|default:"system" }}{% if a.school %} · {{ a.school.name }}{% endif %} · {{ a.timestamp|date:"d M Y H:i" }}</small>
+        <div class="ct-panel" id="actPanel">
+            <h3 class="act-head" id="actHead" role="button" tabindex="0"
+                aria-expanded="{% if activity_open %}true{% else %}false{% endif %}"
+                aria-controls="actBody" title="Show or hide the activity feed">
+                📜 Recent tuition activity
+                <span class="act-count">{{ activity.paginator.count }} event{{ activity.paginator.count|pluralize }} · {{ activity.paginator.per_page }} per page</span>
+                <span class="act-chev" id="actChev">{% if activity_open %}▾{% else %}▸{% endif %}</span>
+            </h3>
+            <style>
+                /* Expandable feed — collapsed by default so the overview page
+                   stays compact; paging the feed opens it again. */
+                #actHead{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;}
+                #actHead:focus-visible{outline:2px solid var(--ct-gold);outline-offset:2px;border-radius:6px;}
+                .act-count{font-size:10px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--ct-muted);}
+                .act-chev{margin-left:auto;font-size:13px;color:var(--ct-muted);transition:transform .15s;}
+                #actBody{display:{% if activity_open %}block{% else %}none{% endif %};max-height:420px;overflow-y:auto;}
+                .act-page{display:flex;gap:8px;align-items:center;margin-top:10px;}
+            </style>
+            <div id="actBody">
+                {% if activity.object_list %}
+                <div class="ct-feed">
+                    {% for a in activity %}
+                    <div class="ct-feed-item">
+                        <b>{{ a.action }}</b>
+                        <small>{{ a.user.username|default:"system" }}{% if a.school %} · {{ a.school.name }}{% endif %} · {{ a.timestamp|date:"d M Y H:i" }}</small>
+                    </div>
+                    {% endfor %}
                 </div>
-                {% endfor %}
+                {% if activity.has_other_pages %}
+                <div class="act-page">
+                    {% if activity.has_previous %}
+                    <a class="ct-btn ghost" href="?{% if activity_qs %}{{ activity_qs }}&amp;{% endif %}act_page={{ activity.previous_page_number }}">← Previous</a>
+                    {% endif %}
+                    <span class="ct-badge">Page {{ activity.number }} of {{ activity.paginator.num_pages }}</span>
+                    {% if activity.has_next %}
+                    <a class="ct-btn ghost" href="?{% if activity_qs %}{{ activity_qs }}&amp;{% endif %}act_page={{ activity.next_page_number }}">Next →</a>
+                    {% endif %}
+                </div>
+                {% endif %}
+                {% else %}
+                <p class="p-sub">No tuition-related administrative activity recorded yet.</p>
+                {% endif %}
             </div>
-            {% else %}
-            <p class="p-sub">No tuition-related administrative activity recorded yet.</p>
-            {% endif %}
         </div>
     </div>
 

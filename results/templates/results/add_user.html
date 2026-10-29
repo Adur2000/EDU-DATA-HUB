@@ -9,6 +9,19 @@
 <style>
   .au-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-top:16px;}
   .au-form{background:#101a30;border:1px solid #1e2a44;border-radius:14px;padding:22px;}
+  /* Both panes share the same field styling */
+  .au-form input:not([type=radio]):not([type=hidden]),
+  .au-form select,
+  .au-form textarea{background:#0f172a;border:1px solid #2b3a5c;color:#e2e8f0;
+    border-radius:8px;padding:10px 12px;font-size:13.5px;width:100%;box-sizing:border-box;}
+  .au-form input:focus,.au-form select:focus{outline:none;border-color:#f5b942;}
+  .au-tabs{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;}
+  .au-tab{background:#101a30;border:1px solid #1e2a44;color:#8ea0bd;
+    border-radius:999px;padding:9px 16px;font-size:12.5px;font-weight:700;
+    cursor:pointer;transition:.15s;}
+  .au-tab:hover{border-color:#2b4a7a;color:#e2e8f0;}
+  .au-tab.sel{background:#15223c;border-color:#f5b942;color:#fff;
+    box-shadow:0 0 0 1px #f5b942 inset;}
   .au-side{display:flex;flex-direction:column;gap:12px;}
   .role-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px;}
   .role-card{position:relative;border:1px solid #1e2a44;border-radius:12px;padding:14px;cursor:pointer;transition:.15s;background:#0f172a;}
@@ -42,7 +55,7 @@
     <div class="ct-topbar">
         <div>
             <h1>👤 Add User</h1>
-            <p class="sub">Provision a new account for any school — the role decides what they see and can do</p>
+            <p class="sub">Provision a new account for any school — or onboard a tuition-only customer in one step</p>
         </div>
         <div class="ct-tools">
             <span class="ct-live">LIVE</span>
@@ -57,9 +70,17 @@
         {% endfor %}
     {% endif %}
 
+    <div class="au-tabs" role="tablist">
+        <button type="button" class="au-tab" id="tabUser" data-pane="userPane"
+                role="tab">👤 User for a school</button>
+        <button type="button" class="au-tab" id="tabClient" data-pane="clientPane"
+                role="tab">🎓 New tuition-only client</button>
+    </div>
+
     <div class="au-grid">
         <!-- FORM -->
         <div class="au-form">
+            <div id="userPane" class="au-pane">
             <h3 style="margin:0 0 4px;color:#fff;">Account Details</h3>
             <p class="p-sub" style="margin:0 0 16px;">Fill in the basics — the new user can log in right away.</p>
             <form method="post">
@@ -114,6 +135,49 @@
                     <button type="submit" class="ct-btn gold">Create Account</button>
                 </div>
             </form>
+            </div>
+
+            <!-- ════ TUITION-ONLY CLIENT ════ -->
+            <div id="clientPane" class="au-pane">
+            <h3 style="margin:0 0 4px;color:#fff;">🎓 Tuition-only client</h3>
+            <p class="p-sub" style="margin:0 0 16px;">
+                One submission onboards a standalone tuition centre: the tenant,
+                its central payment plan, its Tuition entitlement and the admin
+                login — which lands in the Tuition Room, never in the school
+                platform.
+            </p>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="form_type" value="tuition_client">
+                {% if client_form.errors %}
+                <ul class="err-list">
+                    {% for field, errs in client_form.errors.items %}{% for e in errs %}<li>⚠ {{ field|title }}: {{ e }}</li>{% endfor %}{% endfor %}
+                </ul>
+                {% endif %}
+
+                <div class="f-row"><label>Tuition centre name *</label>{{ client_form.centre_name }}</div>
+                <div class="f-row"><label>Centre code</label>{{ client_form.centre_code }}<div class="help">Auto-generated as TUI0001… when left blank.</div></div>
+
+                <div class="f-row"><label>Payment plan *</label>{{ client_form.plan_id }}
+                    <div class="help">Central catalogue — the same plans used everywhere. Add a tuition-only tier in System Settings and it appears in this list.</div>
+                </div>
+                <div class="f-row"><label>Tuition package *</label>{{ client_form.tuition_plan }}</div>
+                <div class="f-row"><label>Tuition access *</label>{{ client_form.entitlement_status }}</div>
+                <div class="f-row"><label>Renews / expires on</label>{{ client_form.end_date }}
+                    <div class="help">{{ client_form.end_date.help_text }}</div>
+                </div>
+
+                <div class="f-row"><label>Admin username *</label>{{ client_form.username }}<div class="help">Signs in and lands straight in the Tuition Room.</div></div>
+                <div class="f-row"><label>Email *</label>{{ client_form.email }}</div>
+                <div class="f-row"><label>Password *</label>{{ client_form.password1 }}</div>
+                <div class="f-row"><label>Confirm Password *</label>{{ client_form.password2 }}</div>
+
+                <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;">
+                    <a href="{% url 'ct_tuition' %}" class="ct-btn ghost">Cancel</a>
+                    <button type="submit" class="ct-btn gold">Create tuition client</button>
+                </div>
+            </form>
+            </div>
         </div>
 
         <!-- SIDEBAR -->
@@ -129,11 +193,35 @@
                 reserved for executives. You can always change a user's role later
                 from Account Management.
             </div>
+            <div class="tip">
+                <b style="color:#f5b942;">🎓 Tuition-only clients</b><br>
+                Centres that bought <b style="color:#fff;">only Tuition Management</b>
+                are onboarded from the second tab. They get a standalone tenant, a
+                plan from the central catalogue and an admin login that opens the
+                Tuition Room directly — no school platform, no second billing engine.
+            </div>
         </div>
     </div>
 </main>
 
 <script>
+// Tabs: the two provisioning flows share one page
+(function () {
+    var tabs = document.querySelectorAll('.au-tab');
+    function show(id) {
+        document.querySelectorAll('.au-pane').forEach(function (p) {
+            p.style.display = (p.id === id) ? '' : 'none';
+        });
+        tabs.forEach(function (t) {
+            t.classList.toggle('sel', t.dataset.pane === id);
+        });
+    }
+    tabs.forEach(function (t) {
+        t.addEventListener('click', function () { show(t.dataset.pane); });
+    });
+    // An invalid tuition-client submission keeps that tab open (its errors show)
+    show({% if client_form.is_bound %}'clientPane'{% else %}'userPane'{% endif %});
+})();
 // Highlight the selected role card
 document.querySelectorAll('.role-card input').forEach(function (r) {
     r.addEventListener('change', function () {

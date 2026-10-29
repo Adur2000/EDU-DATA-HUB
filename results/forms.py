@@ -4,9 +4,9 @@ from django.contrib.auth.hashers import make_password
 from .models import (
     Result, SchoolFeatureAccess, Subject, Student, Exam,
     Teacher, TeacherPermission, SchoolClass,
-    Election, Candidate,
-    UserProfile, School,
-    Fee, Message, LearningMaterial,Term
+    Election, Candidate, UserProfile, School,
+    Fee, Message, LearningMaterial, Term,
+    SubscriptionPlan, TuitionEntitlement,
 )
 
 from django.contrib.auth import get_user_model
@@ -62,6 +62,66 @@ class CustomUserCreationForm(UserCreationForm):
                 user.groups.add(school_admin_group)
 
         return user
+
+class TuitionClientCreationForm(UserCreationForm):
+    """Provision a **tuition-only customer** from Control Tower → Add User.
+
+    One submission creates the whole tenant:
+
+    * a standalone ``School`` (``tenant_mode = "tuition_only"``) — the centre
+      never sees the school-management platform,
+    * an assignment to the **central plan catalogue** (``SubscriptionPlan`` —
+      the same rows the CEO edits in System Settings, so pricing stays in one
+      place; a tuition-only tier is simply another row in that catalogue),
+    * the ``TuitionEntitlement`` that opens Tuition Management for it,
+    * the admin login that lands in the Tuition Room after sign-in.
+    """
+
+    centre_name = forms.CharField(
+        label="Tuition centre name", max_length=255,
+        widget=forms.TextInput(attrs={
+            "placeholder": "e.g. Bright Future Tuition Centre"}))
+    centre_code = forms.CharField(
+        label="Centre code", required=False, max_length=20,
+        widget=forms.TextInput(attrs={"placeholder": "Auto-generated if blank"}))
+    plan_id = forms.ChoiceField(
+        label="Payment plan (central catalogue)", choices=[])
+    tuition_plan = forms.ChoiceField(
+        label="Tuition package", choices=TuitionEntitlement.PLAN_CHOICES,
+        initial="standard")
+    entitlement_status = forms.ChoiceField(
+        label="Tuition access",
+        choices=(("active", "Active — paying customer"),
+                 ("trial", "Trial")),
+        initial="active")
+    end_date = forms.DateField(
+        label="Renews / expires on", required=False,
+        input_formats=["%Y-%m-%d"],
+        widget=forms.DateInput(attrs={"type": "date"}))
+
+    class Meta(UserCreationForm.Meta):
+        model = User
+        fields = ("username", "email", "password1", "password2")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Plans are seeded, never redefined: the picker is driven by the same
+        # catalogue every other product is billed from.
+        from .plans import seed_default_plans
+        seed_default_plans()
+        self.fields["plan_id"].choices = [
+            (str(p.pk), f"{p.name} — KES {p.price:,.0f} / "
+                        f"{p.get_billing_cycle_display().lower()}")
+            for p in SubscriptionPlan.objects.filter(
+                is_active=True).order_by("sort_order", "pk")
+        ]
+        self.fields["plan_id"].initial = (
+            self.fields["plan_id"].choices[0][0]
+            if self.fields["plan_id"].choices else "")
+        self.fields["end_date"].help_text = (
+            "Leave blank for no expiry — the Control Tower can always renew "
+            "or suspend it later.")
+
 
 def _exam_label(exam):
     """Dropdown label: 'End Term 1 (2026)' so the same exam name in a

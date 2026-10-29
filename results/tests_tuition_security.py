@@ -469,6 +469,33 @@ class ControlTowerTests(TuitionBase):
             self.client.get(reverse("tuition_dashboard"))["Location"],
             reverse("tuition_access_denied"))
 
+    def test_recent_activity_card_collapses_and_pages_15_at_a_time(self):
+        """The overview's activity card is expandable and paginated (15/page)
+        so it stops eating the whole page."""
+        from .models import AuditLog
+        for i in range(17):
+            AuditLog.objects.create(
+                user=self.ceo, school=self.school_a,
+                action=f"tuition event {i}", action_type="update",
+                module="tuition", model_name="School")
+        self.client.force_login(self.ceo)
+
+        first = self.client.get(reverse("ct_tuition"))
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.context["activity"].paginator.count, 17)
+        self.assertEqual(len(first.context["activity"].object_list), 15)
+        self.assertFalse(first.context["activity_open"])  # collapsed by default
+        body = first.content.decode()
+        self.assertIn('id="actBody"', body)
+        self.assertIn('aria-expanded="false"', body)
+
+        page2 = self.client.get(reverse("ct_tuition") + "?act_page=2")
+        self.assertEqual(page2.context["activity"].number, 2)
+        self.assertEqual(len(page2.context["activity"].object_list), 2)
+        # paging opens the card again and keeps the customer filters alive
+        self.assertTrue(page2.context["activity_open"])
+        self.assertNotIn("page=", page2.context["activity_qs"])
+
     def test_ct_feature_toggle_roundtrip(self):
         self.client.force_login(self.ceo)
         self.client.post(

@@ -116,6 +116,60 @@
   </div>
   {% endif %}
 
+  {% if tuition_customer_rows or tuition_status_rows %}
+  <!-- ══ Tuition Management deep dive ══ -->
+  <div class="ex-wide">
+    <h3>🎓 Tuition Management — Customer Book</h3>
+    <p class="ex-note">Every tuition customer — full-school add-ons and standalone centres — with its plan, entitlement state, renewal date and the tuition fees it has recorded, ordered by renewal urgency.</p>
+    <div class="ex-cols">
+      <div>
+        <p class="ex-note"><b style="color:#8ea0bd;">STATUS MIX</b></p>
+        <table class="ex-data" style="min-width:0;">
+          <thead><tr><th>Status</th><th>Customers</th><th>Share</th></tr></thead>
+          <tbody>
+          {% for label, count, share in tuition_status_rows %}
+            <tr><td>{{ label }}</td><td>{{ count }}</td><td>{{ share }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <p class="ex-note"><b style="color:#8ea0bd;">RENEWAL ATTENTION — NEXT 60 DAYS</b></p>
+        {% if tuition_renewal_rows %}
+        <table class="ex-data" style="min-width:0;">
+          <thead><tr><th>Customer</th><th>Plan</th><th>Ends</th><th>When</th><th>Status</th></tr></thead>
+          <tbody>
+          {% for name, plan, ends, when, status, fees in tuition_renewal_rows %}
+            <tr><td>{{ name }}</td><td>{{ plan }}</td><td>{{ ends }}</td><td>{{ when }}</td><td>{{ status }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}<p class="ex-note">No entitlement ends in the next 60 days.</p>{% endif %}
+      </div>
+    </div>
+    {% if tuition_customer_rows %}
+    <p class="ex-note" style="margin:14px 0 6px;"><b style="color:#8ea0bd;">CUSTOMER BOOK — TOP {{ tuition_customer_rows|length }} BY RENEWAL URGENCY</b></p>
+    <div class="ex-scroll">
+    <table class="ex-data">
+      <thead><tr>
+        <th>Customer</th><th>Type</th><th>Plan</th><th>Status</th><th>Renews / Expires</th>
+        <th>Students</th><th>Tutors</th><th>Sessions</th><th>Fees (KES)</th>
+      </tr></thead>
+      <tbody>
+      {% for name, ctype, plan, status, ends, students, tutors, sessions, fees in tuition_customer_rows %}
+        <tr>
+          <td>{{ name }}</td><td>{{ ctype }}</td><td>{{ plan }}</td><td>{{ status }}</td>
+          <td>{{ ends }}</td><td>{{ students }}</td><td>{{ tutors }}</td>
+          <td>{{ sessions }}</td><td>{{ fees }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
   <div class="ex-cols">
     {% if marks_rows %}
     <!-- ══ Marks uploaded ══ -->

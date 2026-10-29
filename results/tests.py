@@ -2400,6 +2400,72 @@ class ControlTowerActionPagesTests(TestCase):
         self.assertTrue(access.transport)   # Starter includes transport
         self.assertFalse(access.sports)     # Starter does not include sports
 
+    def test_add_user_provisions_tuition_only_client_on_central_plan(self):
+        """The Add User page's tuition-only client flow creates the whole
+        tenant in one step: standalone tenant + CENTRAL plan + entitlement
+        + an admin login that lands in the Tuition Room."""
+        from . import tuition_auth
+        from .models import (SchoolSubscription, SubscriptionPlan,
+                             TuitionEntitlement)
+        plan = SubscriptionPlan.objects.filter(is_active=True).first()
+        self.assertIsNotNone(plan)
+        resp = self.client.post(reverse("add_user"), {
+            "form_type": "tuition_client",
+            "centre_name": "Kwetu Tuition Centre",
+            "centre_code": "",
+            "plan_id": str(plan.pk),
+            "tuition_plan": "premium",
+            "entitlement_status": "active",
+            "end_date": "2027-06-30",
+            "username": "kwetu_admin",
+            "email": "admin@kwetu.test",
+            "password1": "Str0ngPass!x",
+            "password2": "Str0ngPass!x",
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp["Location"],
+                         reverse("ct_tuition_detail",
+                                 args=[School.objects.get(
+                                     name="Kwetu Tuition Centre").pk]))
+
+        school = School.objects.get(name="Kwetu Tuition Centre")
+        self.assertEqual(school.tenant_mode, "tuition_only")
+        self.assertTrue(school.code)  # auto-generated when left blank
+
+        # billing is the CENTRAL catalogue, not a second engine
+        sub = SchoolSubscription.objects.get(school=school)
+        self.assertEqual(sub.plan_id, plan.pk)
+        self.assertTrue(sub.is_active)
+
+        ent = TuitionEntitlement.objects.get(school=school)
+        self.assertEqual(ent.status, "active")
+        self.assertEqual(ent.plan, "premium")
+        self.assertEqual(ent.end_date.isoformat(), "2027-06-30")
+
+        u = User.objects.get(username="kwetu_admin")
+        self.assertEqual(u.role, "admin")
+        self.assertEqual(u.school, school)
+        self.assertTrue(tuition_auth.lands_in_tuition_room(u))
+
+        # the login lands in the Tuition Room, never the school platform
+        c2 = Client()
+        c2.force_login(u)
+        self.assertEqual(
+            c2.get(reverse("school_admin_dashboard"))["Location"],
+            reverse("tuition_dashboard"))
+        self.assertEqual(
+            c2.get(reverse("tuition_dashboard")).status_code, 200)
+
+        # the original "user for a school" flow is untouched
+        resp = self.client.post(reverse("add_user"), {
+            "username": "plain_teacher", "email": "pt@act.test",
+            "password1": "Str0ngPass!x", "password2": "Str0ngPass!x",
+            "role": "teacher", "school": self.school.id,
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(
+            User.objects.get(username="plain_teacher").role, "teacher")
+
     def test_non_ceo_blocked_from_add_pages(self):
         admin = User.objects.create_user(
             username="ct_actions_admin", email="ca2@s.test", password="x",
@@ -2458,6 +2524,10 @@ class ExecutiveReportsTests(TestCase):
         self.assertIn("Growth Funnel", body)
         self.assertIn("Schools on the platform", body)
         self.assertIn("Download PDF", body)
+        # the tuition product is reported alongside the rest
+        self.assertIn("Tuition Management", body)
+        self.assertIn("Tuition customers", body)
+        self.assertIn("RENEWAL ATTENTION", body.upper())
 
     def test_executive_report_denied_for_school_admin(self):
         admin = User.objects.create_user(
@@ -2754,8 +2824,10 @@ class ExecutiveWebsiteServicesTests(TestCase):
     def test_exec_context_is_cached_for_speed(self):
         from django.core.cache import cache
 
+        from .views import EXEC_CTX_CACHE_KEY
+
         self.client.get(reverse("ceo_pdf_report"))
-        self.assertIsNotNone(cache.get("exec_report_ctx_v2"))
+        self.assertIsNotNone(cache.get(EXEC_CTX_CACHE_KEY))
         # Second load (HTML or PDF) is served from the shared cached context.
         resp = self.client.get(reverse("ceo_executive_pdf"))
         self.assertEqual(resp.status_code, 200)
