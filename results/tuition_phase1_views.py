@@ -5,6 +5,7 @@ Student Portal (STEP 9), notification log (STEP 13) and mode-aware
 helpers. Existing 13 services are untouched — everything here appends.
 """
 import csv
+import hmac
 from datetime import datetime, time as dt_time, timedelta
 from decimal import Decimal
 
@@ -97,51 +98,106 @@ def tuition_sso_launch(request):
 # STEP 6 — Import flow (Type A only, one-way copy)
 # ═══════════════════════════════════════════════════════════════════════════
 
+def _teacher_display(t):
+    """Display name for a core Teacher (the model stores `full_name`)."""
+    name = (getattr(t, "full_name", "") or "").strip()
+    if not name:
+        user = getattr(t, "user", None)
+        if user is not None:
+            name = (user.get_full_name() or user.username or "").strip()
+    return name or "Unnamed teacher"
+
+
+def _secret_matches(school, submitted):
+    """Constant-time check of the posted secret key against the school's key."""
+    expected = school.ensure_import_secret()
+    return hmac.compare_digest(
+        expected.encode("utf-8"), (submitted or "").strip().encode("utf-8")
+    )
+
+
+def _fill_lookup(context, school):
+    """Load EVERY admission record and EVERY teacher the school holds, plus
+    the sets of names already copied into the Tuition Room."""
+    context["teachers"] = list(
+        CoreTeacher.objects.filter(school=school)
+        .prefetch_related("subjects")
+        .order_by("full_name")
+    )
+    for t in context["teachers"]:
+        t.display_name = _teacher_display(t)
+    context["students"] = list(
+        CoreStudent.objects.filter(school=school)
+        .select_related("student_class")
+        .order_by("name")
+    )
+    context["existing_teachers"] = set(
+        TuitionRoomTeacher.objects.filter(school=school).values_list("name", flat=True)
+    )
+    context["existing_students"] = set(
+        TuitionRoomStudent.objects.filter(school=school).values_list("name", flat=True)
+    )
+
+
 @login_required
 def tuition_import(request):
-    if request.method == "POST":
-        from .audit import log_event, EVENT_TYPE_UPLOAD
-        log_event(request.user, _school(request), "Imported tuition students",
-                  action_type=EVENT_TYPE_UPLOAD, module="tuition",
-                  model_name="TuitionStudent", request=request)
     school = _school(request.user)
     if _is_standalone(request):
         return render(request, "results/tuition/import_blocked.html", {
             "section": "import", "school": school,
         })
+    if school is None:
+        messages.error(request, "Your account is not linked to a school, so there is nothing to import from.")
+        return redirect("tuition_dashboard")
 
     code = (request.POST.get("school_code") or request.GET.get("code") or "").strip().upper()
-    matched = None
-    if code:
-        matched = School.objects.filter(code=code).first()
+    secret = (request.POST.get("secret_key") or request.GET.get("secret_key") or "").strip()
+    matched = School.objects.filter(code=code).first() if code else None
 
     context = {
         "section": "import",
         "school": school,
         "code": code,
-        "matched": matched,
+        "secret": secret,
+        "matched": None,
         "error": None,
     }
 
-    if request.method == "POST" and request.POST.get("action") == "lookup":
-        if not matched:
-            context["error"] = "No school found with that code. Check the code and try again."
+    def render_import():
         return render(request, "results/tuition/import.html", context)
 
-    if request.method == "POST" and request.POST.get("action") == "import":
+    action = request.POST.get("action") if request.method == "POST" else None
+
+    if action == "lookup":
+        if not matched:
+            context["error"] = "No school found with that code. Check the code and try again."
+        elif matched.pk != school.pk:
+            # Never expose another tenant's people — only say it isn't yours.
+            context["error"] = "That code belongs to a different school. You can only import records from your own school."
+        elif not _secret_matches(matched, secret):
+            context["error"] = "The secret key does not match this school code. Copy the school code + secret key shown in your sidebar and try again."
+        else:
+            context["matched"] = matched
+            _fill_lookup(context, matched)
+        return render_import()
+
+    if action == "import":
         if not matched or matched.pk != school.pk:
             context["error"] = "The code must match your own school before importing."
-            return render(request, "results/tuition/import.html", context)
+            return render_import()
+        if not _secret_matches(matched, secret):
+            context["error"] = "The secret key does not match this school code. Re-run the lookup with the key shown in your sidebar."
+            return render_import()
 
-        teacher_ids = request.POST.getlist("teacher_ids")
-        student_ids = request.POST.getlist("student_ids")
+        teacher_ids = [v for v in request.POST.getlist("teacher_ids") if v]
+        student_ids = [v for v in request.POST.getlist("student_ids") if v]
         imported_t = imported_s = 0
 
         with db_transaction.atomic():
             for t in CoreTeacher.objects.filter(pk__in=teacher_ids, school=school):
                 _, created = TuitionRoomTeacher.objects.get_or_create(
                     school=school,
-                    name=t.name,
+                    name=_teacher_display(t),
                     defaults={
                         "phone": getattr(t, "phone", "") or "",
                         "email": getattr(t, "email", "") or "",
@@ -163,6 +219,12 @@ def tuition_import(request):
                 if created:
                     imported_s += 1
 
+        # Audit trail — only fires for a real, key-verified import
+        from .audit import log_event, EVENT_TYPE_UPLOAD
+        log_event(request.user, school, "Imported tuition students",
+                  action_type=EVENT_TYPE_UPLOAD, module="tuition",
+                  model_name="TuitionStudent", request=request)
+
         # Tag traceability via notification log (source = imported_from_school)
         from .models import TuitionNotification
         TuitionNotification.objects.create(
@@ -177,20 +239,12 @@ def tuition_import(request):
         messages.success(request, f"Imported {imported_t} teacher(s) and {imported_s} student(s). Existing records were not duplicated.")
         return redirect("tuition_import")
 
-    if matched and matched.pk == school.pk:
-        context["teachers"] = CoreTeacher.objects.filter(school=school).order_by("name")
-        context["students"] = (
-            CoreStudent.objects.filter(school=school)
-            .select_related("student_class")
-            .order_by("name")
-        )
-        # which ones already exist in the tuition tables (disable re-import)
-        existing_t = set(TuitionRoomTeacher.objects.filter(school=school).values_list("name", flat=True))
-        existing_s = set(TuitionRoomStudent.objects.filter(school=school).values_list("name", flat=True))
-        context["existing_teachers"] = existing_t
-        context["existing_students"] = existing_s
+    # GET — a code (+ secret key) in the query string runs the same checked lookup
+    if code and secret and matched and matched.pk == school.pk and _secret_matches(matched, secret):
+        context["matched"] = matched
+        _fill_lookup(context, matched)
 
-    return render(request, "results/tuition/import.html", context)
+    return render_import()
 
 
 # ═══════════════════════════════════════════════════════════════════════════

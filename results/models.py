@@ -1,3 +1,5 @@
+import secrets as py_secrets
+
 from django.db import models
 from django.contrib.auth.models import AbstractUser, Group, Permission
 from django.db.models.signals import post_save
@@ -58,6 +60,41 @@ class School(models.Model):
         null=True,
         blank=True
     )
+
+    # System-generated sharing key for the school. Shown right below the
+    # school code in the School Admin sidebar (click-to-copy together with
+    # the code) and required — alongside the code — by the Tuition Room's
+    # "Import from School" lookup, so only someone who can already see the
+    # school's own admin sidebar can pull its people into the Tuition Room.
+    # Generated automatically for every school that is created (see save()).
+    import_secret = models.CharField(
+        max_length=40,
+        unique=True,
+        null=True,
+        blank=True,
+        help_text="System-generated key. Present it with the school code to import records into the Tuition Room.",
+    )
+
+    @staticmethod
+    def generate_import_secret():
+        """24-char unambiguous token (no 0/O/1/I/l)."""
+        alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        return "".join(py_secrets.choice(alphabet) for _ in range(24))
+
+    def save(self, *args, **kwargs):
+        # Every school gets a key the moment it exists — new ones on create,
+        # legacy ones the first time they are saved after the migration.
+        if not self.import_secret:
+            self.import_secret = self.generate_import_secret()
+        super().save(*args, **kwargs)
+
+    def ensure_import_secret(self):
+        """Return the key, minting (and persisting) one if a legacy row has none."""
+        if not self.import_secret:
+            self.import_secret = self.generate_import_secret()
+            # bypass this save() only for columns the caller may not own
+            type(self).objects.filter(pk=self.pk).update(import_secret=self.import_secret)
+        return self.import_secret
 
     # School-admin-managed WhatsApp number where portal messages can also
     # land outside the in-app inbox (optional; best-effort forwarding).

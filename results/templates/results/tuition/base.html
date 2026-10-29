@@ -74,6 +74,10 @@
     background:rgba(255,255,255,.85);backdrop-filter:blur(10px);
     border-bottom:1px solid var(--line);
     padding:9px 18px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;gap:12px;
+    /* The backdrop-filter above creates a stacking context, so the profile
+       dropdown was painting *behind* the (positioned) KPI cards below.
+       Anchoring the bar with its own z-index keeps the menu on top. */
+    position:relative;z-index:70;
   }
   .tr-topbar .tr-page-title{font-size:1rem;font-weight:800;color:var(--ink);}
   .tr-topbar .tr-breadcrumb{font-size:.74rem;color:var(--mut);margin-top:2px;}
@@ -192,9 +196,9 @@
 
   /* ── Responsive: phone — hamburger overlay ── */
   @media(max-width:768px){
-    .tr-sidebar{position:fixed;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .22s ease;box-shadow:none;}
+    .tr-sidebar{position:fixed;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .22s ease;box-shadow:none;z-index:90;}
     .tr-sidebar.open{transform:translateX(0);box-shadow:8px 0 32px rgba(2,8,23,.5);}
-    .tr-backdrop{position:fixed;inset:0;background:rgba(10,18,38,.5);z-index:15;opacity:0;pointer-events:none;transition:opacity .2s;}
+    .tr-backdrop{position:fixed;inset:0;background:rgba(10,18,38,.5);z-index:80;opacity:0;pointer-events:none;transition:opacity .2s;}
     .tr-backdrop.show{opacity:1;pointer-events:auto;}
     .tr-hamburger{display:flex;}
     .tr-topbar,.tr-content{padding-left:14px;padding-right:14px;}

@@ -16,47 +16,68 @@
 <div class="alert alert-danger" style="border-radius:12px;">{{ error }}</div>
 {% endif %}
 
+<!-- ═══ ① Credentials ═══ -->
 <div class="tr-card p-4 mb-4">
-  <h6 class="fw-bold mb-3"><i class="bi bi-1-circle me-2"></i>Confirm your school code</h6>
-  <form method="post" class="d-flex gap-2 align-items-end flex-wrap">
+  <h6 class="fw-bold mb-1"><i class="bi bi-1-circle me-2"></i>Confirm your school code &amp; secret key</h6>
+  <p style="font-size:.78rem;color:#647489;margin:0 0 12px;">
+    Both values sit directly under the logo in your School Admin sidebar — click that block once to copy them together,
+    then paste them here. The secret key proves the lookup is really coming from your school, so nobody else can read
+    your admission records.
+  </p>
+  <form method="post" class="d-flex gap-2 align-items-end flex-wrap" id="lookupForm">
     {% csrf_token %}
     <input type="hidden" name="action" value="lookup">
-    <div style="max-width:280px;">
+    <div style="max-width:190px;">
       <label class="form-label" style="font-size:.74rem;font-weight:700;color:#475569;text-transform:uppercase;">School code</label>
-      <input class="form-control" name="school_code" value="{{ code }}" placeholder="e.g. SCH0001" required>
+      <input class="form-control" id="schoolCode" name="school_code" value="{{ code }}" placeholder="e.g. SCH0001" required>
+    </div>
+    <div style="max-width:260px;">
+      <label class="form-label" style="font-size:.74rem;font-weight:700;color:#475569;text-transform:uppercase;">Secret key</label>
+      <input class="form-control" id="secretKey" name="secret_key" value="{{ secret }}" placeholder="paste the key" required>
     </div>
     <button class="btn btn-tr-primary">Look up school</button>
   </form>
+  <p id="pasteHint" style="font-size:.72rem;color:#94a3b8;margin:8px 0 0;">
+    <i class="bi bi-clipboard-check me-1"></i>Tip: paste the copied <b>code + secret key</b> into the school-code box and both fields fill in automatically.
+  </p>
+
   {% if matched %}
-    <div class="alert alert-success mt-3 mb-0" style="border-radius:10px;">
-      <i class="bi bi-check-circle me-1"></i> Matched: <b>{{ matched.name }}</b> ({{ matched.code }})
+    <div class="alert alert-success mt-3 mb-0" style="border-radius:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <i class="bi bi-check-circle"></i>
+      <span>Matched: <b>{{ matched.name }}</b> ({{ matched.code }})</span>
+      <span class="badge badge-active">Secret key verified</span>
+      <span class="text-muted" style="font-size:.8rem;">{{ teachers|length }} teacher{{ teachers|length|pluralize }} · {{ students|length }} admission record{{ students|length|pluralize }} found</span>
     </div>
   {% endif %}
 </div>
 
-{% if matched and matched.pk == school.pk %}
+{% if matched %}
 <div class="row g-4">
+  <!-- ═══ Teachers ═══ -->
   <div class="col-lg-6">
     <div class="tr-card">
-      <div class="tr-card-header"><i class="bi bi-person-video3"></i> Import Teachers</div>
-      <div class="p-3" style="max-height:420px;overflow-y:auto;">
+      <div class="tr-card-header"><i class="bi bi-person-video3"></i> Import Teachers <small>· {{ teachers|length }} in your school records</small></div>
+      <div class="p-3" style="max-height:440px;overflow-y:auto;">
         <form method="post">
           {% csrf_token %}
           <input type="hidden" name="action" value="import">
           <input type="hidden" name="school_code" value="{{ code }}">
+          <input type="hidden" name="secret_key" value="{{ secret }}">
           <input type="hidden" name="student_ids" value="">
           <div class="form-check mb-2" style="font-size:.87rem;">
             <input class="form-check-input" type="checkbox" id="selAllT"
-                   onclick="document.querySelectorAll('input[name=teacher_ids]').forEach(c=>c.checked=this.checked)">
+                   onclick="document.querySelectorAll('input[name=teacher_ids]').forEach(c=>{if(!c.disabled)c.checked=this.checked})">
             <label class="form-check-label fw-semibold" for="selAllT">Select all</label>
           </div>
           {% for t in teachers %}
-          <div class="form-check py-1" style="border-bottom:1px dashed #eef2f7;">
+          <div class="form-check py-1" style="border-bottom:1px dashed #eef2f7;{% if t.display_name in existing_teachers %}opacity:.6;{% endif %}">
             <input class="form-check-input" type="checkbox" name="teacher_ids" value="{{ t.pk }}" id="t{{ t.pk }}"
-                   {% if t.name in existing_teachers %}disabled{% endif %}>
-            <label class="form-check-label" for="t{{ t.pk }}" style="font-size:.87rem;">
-              {{ t.name }}
-              {% if t.name in existing_teachers %}<span class="badge badge-active ms-1">already in Tuition Room</span>{% endif %}
+                   {% if t.display_name in existing_teachers %}disabled{% endif %}>
+            <label class="form-check-label" for="t{{ t.pk }}" style="font-size:.85rem;">
+              <b>{{ t.display_name }}</b>
+              {% if t.email %}<span class="text-muted">· {{ t.email }}</span>{% endif %}
+              {% if t.subjects.all %}<br><span class="text-muted" style="font-size:.74rem;">{% for s in t.subjects.all %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+              {% if t.display_name in existing_teachers %}<span class="badge badge-active ms-1">already in Tuition Room</span>{% endif %}
             </label>
           </div>
           {% empty %}
@@ -70,33 +91,58 @@
     </div>
   </div>
 
+  <!-- ═══ Students — full admission details ═══ -->
   <div class="col-lg-6">
     <div class="tr-card">
-      <div class="tr-card-header"><i class="bi bi-people"></i> Import Students</div>
-      <div class="p-3" style="max-height:420px;overflow-y:auto;">
+      <div class="tr-card-header"><i class="bi bi-people"></i> Import Students <small>· {{ students|length }} admission record{{ students|length|pluralize }}</small></div>
+      <div class="p-3" style="max-height:440px;overflow-y:auto;">
         <form method="post">
           {% csrf_token %}
           <input type="hidden" name="action" value="import">
           <input type="hidden" name="school_code" value="{{ code }}">
+          <input type="hidden" name="secret_key" value="{{ secret }}">
           <input type="hidden" name="teacher_ids" value="">
           <div class="form-check mb-2" style="font-size:.87rem;">
             <input class="form-check-input" type="checkbox" id="selAllS"
-                   onclick="document.querySelectorAll('input[name=student_ids]').forEach(c=>c.checked=this.checked)">
+                   onclick="document.querySelectorAll('input[type=checkbox][name=student_ids]').forEach(c=>{if(!c.disabled)c.checked=this.checked})">
             <label class="form-check-label fw-semibold" for="selAllS">Select all</label>
           </div>
-          {% for s in students %}
-          <div class="form-check py-1" style="border-bottom:1px dashed #eef2f7;">
-            <input class="form-check-input" type="checkbox" name="student_ids" value="{{ s.pk }}" id="s{{ s.pk }}"
-                   {% if s.name in existing_students %}disabled{% endif %}>
-            <label class="form-check-label" for="s{{ s.pk }}" style="font-size:.87rem;">
-              {{ s.name }}
-              {% if s.student_class %}<span class="text-muted small">· {{ s.student_class }}</span>{% endif %}
-              {% if s.name in existing_students %}<span class="badge badge-active ms-1">already in Tuition Room</span>{% endif %}
-            </label>
-          </div>
-          {% empty %}
+          {% if students %}
+          <table class="tr-table w-100" style="margin-bottom:6px;">
+            <thead>
+              <tr>
+                <th style="width:26px;"></th>
+                <th>Adm. no</th>
+                <th>Name</th>
+                <th>Class</th>
+                <th>Gender</th>
+                <th>Guardian</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in students %}
+              <tr {% if s.name in existing_students %}style="opacity:.6;"{% endif %}>
+                <td><input class="form-check-input" type="checkbox" name="student_ids" value="{{ s.pk }}" id="s{{ s.pk }}"
+                           {% if s.name in existing_students %}disabled{% endif %}></td>
+                <td><code style="font-size:.76rem;">{{ s.student_id|default:"—" }}</code></td>
+                <td>
+                  <label for="s{{ s.pk }}" style="font-size:.82rem;font-weight:600;cursor:pointer;">{{ s.name }}</label>
+                  {% if s.date_of_birth %}<br><small class="text-muted" style="font-size:.7rem;">born {{ s.date_of_birth|date:"d M Y" }}</small>{% endif %}
+                </td>
+                <td style="font-size:.78rem;">{{ s.student_class|default:"—" }}</td>
+                <td style="font-size:.78rem;">{{ s.gender|default:"—" }}</td>
+                <td style="font-size:.78rem;">
+                  {{ s.parent_name|default:"—" }}
+                  {% if s.parent_phone %}<br><small class="text-muted">{{ s.parent_phone }}</small>{% endif %}
+                  {% if s.name in existing_students %}<br><span class="badge badge-active">already in Tuition Room</span>{% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% else %}
           <div class="text-center text-muted py-4"><i class="bi bi-inbox me-1"></i>No students found in the school records.</div>
-          {% endfor %}
+          {% endif %}
           {% if students %}
           <button class="btn btn-tr-primary mt-3"><i class="bi bi-download me-1"></i>Import selected students</button>
           {% endif %}
@@ -106,4 +152,27 @@
   </div>
 </div>
 {% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Pasting the sidebar's copied "CODE SECRET" into the school-code box
+// fills both fields, so the lookup is one paste + one click.
+(function () {
+  var code = document.getElementById('schoolCode');
+  var key = document.getElementById('secretKey');
+  if (!code) return;
+  code.addEventListener('paste', function (e) {
+    var text = ((e.clipboardData || window.clipboardData).getData('text') || '').trim();
+    var parts = text.split(/[\s|,;]+/).filter(Boolean);
+    if (parts.length >= 2) {
+      e.preventDefault();
+      code.value = parts[0].toUpperCase();
+      key.value = parts.slice(1).join('');
+      code.focus();
+    }
+  });
+})();
+</script>
 {% endblock %}

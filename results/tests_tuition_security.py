@@ -42,6 +42,7 @@ from .models import (
     TuitionRoomSubject,
     TuitionRoomTeacher,
     TuitionTeacherAccess,
+    Student,
     TuitionStudentResult,
     TuitionStudentUserLink,
 )
@@ -679,3 +680,125 @@ class WorkflowTests(TuitionBase):
             "name": "Centre C Kid", "date_registered": str(TODAY)})
         kid = TuitionRoomStudent.objects.get(name="Centre C Kid")
         self.assertEqual(kid.school, self.centre_c)
+
+
+class ImportFromSchoolSecretTests(TuitionBase):
+    '''"Import from School" must (a) actually list the school's people
+    after a lookup and (b) require the system-generated secret key that is
+    shown next to the school code in the School Admin sidebar.'''
+
+    def setUp(self):
+        super().setUp()
+        self.core_teacher = Teacher.objects.create(
+            school=self.school_a, full_name="Admission Teacher",
+            email="adm-teacher@tsa.test")
+        self.core_student = Student.objects.create(
+            school=self.school_a, student_id="ADM-001",
+            name="Admission Pupil", gender="Female",
+            parent_name="Guardian A", parent_phone="0700000000")
+
+    def _lookup(self, code, secret):
+        self.client.force_login(self.admin_a)
+        return self.client.post(reverse("tuition_import"), {
+            "action": "lookup", "school_code": code, "secret_key": secret})
+
+    def test_every_school_is_generated_a_secret_key(self):
+        for school in (self.school_a, self.school_b, self.centre_c):
+            self.assertTrue(school.import_secret, school.code)
+        # a brand-new school mints one on save too
+        fresh = School.objects.create(name="Fresh School")
+        self.assertTrue(fresh.import_secret)
+        # they never collide (unique column)
+        keys = list(School.objects.values_list("import_secret", flat=True))
+        self.assertEqual(len(keys), len(set(keys)))
+
+    def test_lookup_with_code_and_key_returns_real_records(self):
+        resp = self._lookup(self.school_a.code, self.school_a.import_secret)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Secret key verified")
+        self.assertContains(resp, "Admission Teacher")
+        self.assertContains(resp, "Admission Pupil")
+        # admission details, not just a name
+        self.assertContains(resp, "ADM-001")
+        self.assertContains(resp, "Guardian A")
+        self.assertNotContains(resp, "No teachers found")
+        self.assertNotContains(resp, "No students found")
+
+    def test_lookup_without_a_key_reveals_no_people(self):
+        for secret in ("", "NOT-THE-KEY"):
+            resp = self._lookup(self.school_a.code, secret)
+            self.assertEqual(resp.status_code, 200)
+            self.assertContains(resp, "The secret key does not match")
+            self.assertNotContains(resp, "Admission Teacher")
+            self.assertNotContains(resp, "ADM-001")
+            self.assertNotContains(resp, "Secret key verified")
+
+    def test_lookup_of_another_tenants_code_is_refused(self):
+        resp = self._lookup(self.school_b.code, self.school_b.import_secret)
+        self.assertContains(resp, "belongs to a different school")
+        self.assertNotContains(resp, "Secret key verified")
+
+    def test_lookup_of_an_unknown_code_is_refused(self):
+        resp = self._lookup("SCH9999", "WHATEVER")
+        self.assertContains(resp, "No school found with that code")
+        self.assertNotContains(resp, "Secret key verified")
+
+    def test_import_copies_teachers_and_students(self):
+        self.client.force_login(self.admin_a)
+        resp = self.client.post(reverse("tuition_import"), {
+            "action": "import",
+            "school_code": self.school_a.code,
+            "secret_key": self.school_a.import_secret,
+            "teacher_ids": [str(self.core_teacher.pk)],
+            "student_ids": [str(self.core_student.pk)],
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(TuitionRoomTeacher.objects.filter(
+            school=self.school_a, name="Admission Teacher").exists())
+        self.assertTrue(TuitionRoomStudent.objects.filter(
+            school=self.school_a, name="Admission Pupil").exists())
+        # re-running never duplicates
+        self.client.post(reverse("tuition_import"), {
+            "action": "import",
+            "school_code": self.school_a.code,
+            "secret_key": self.school_a.import_secret,
+            "teacher_ids": [str(self.core_teacher.pk)],
+            "student_ids": [str(self.core_student.pk)],
+        })
+        self.assertEqual(TuitionRoomTeacher.objects.filter(
+            school=self.school_a, name="Admission Teacher").count(), 1)
+        self.assertEqual(TuitionRoomStudent.objects.filter(
+            school=self.school_a, name="Admission Pupil").count(), 1)
+
+    def test_import_without_the_key_writes_nothing(self):
+        self.client.force_login(self.admin_a)
+        resp = self.client.post(reverse("tuition_import"), {
+            "action": "import",
+            "school_code": self.school_a.code,
+            "secret_key": "WRONG",
+            "teacher_ids": [str(self.core_teacher.pk)],
+            "student_ids": [str(self.core_student.pk)],
+        })
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "The secret key does not match")
+        self.assertFalse(TuitionRoomTeacher.objects.filter(
+            school=self.school_a, name="Admission Teacher").exists())
+        self.assertFalse(TuitionRoomStudent.objects.filter(
+            school=self.school_a, name="Admission Pupil").exists())
+
+    def test_empty_selection_post_does_not_crash(self):
+        """The forms post empty companion fields — they must be ignored."""
+        self.client.force_login(self.admin_a)
+        resp = self.client.post(reverse("tuition_import"), {
+            "action": "import",
+            "school_code": self.school_a.code,
+            "secret_key": self.school_a.import_secret,
+            "teacher_ids": [str(self.core_teacher.pk)],
+            "student_ids": [""],
+        })
+        self.assertEqual(resp.status_code, 302)
+        # the empty companion field is ignored — no bogus student row
+        self.assertFalse(TuitionRoomStudent.objects.filter(
+            name="Admission Pupil").exists())
+        self.assertTrue(TuitionRoomTeacher.objects.filter(
+            school=self.school_a, name="Admission Teacher").exists())
