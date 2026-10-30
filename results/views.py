@@ -3787,9 +3787,12 @@ def dashboard(request):
                 if subscription.end_date else "",
             }
 
+        # ONE queryset feeds both the permissions table and the workload card.
+        # Cloning it with a second .prefetch_related() after the loop used to
+        # execute the whole teacher list twice on every page load.
         teachers = Teacher.objects.filter(school=school).select_related(
             "user", "teacherpermission"
-        )
+        ).prefetch_related("classes", "subjects")
         # =========================================================
         # STAFF PERMISSIONS TABLE (teachers + staff, effective)
         # =========================================================
@@ -3805,16 +3808,34 @@ def dashboard(request):
                     "name": _name or f"Teacher {teacher.id}",
                     "perm": teacher.teacherpermission,
                 })
-        for staff_rec in StaffRecord.objects.filter(school=school).exclude(
-                teacher__isnull=False).order_by("name"):
-            perm, _ = StaffPermission.objects.get_or_create(staff=staff_rec)
+        # Staff grants: one query for the rows + at most two for the grants.
+        # The old get_or_create() inside this loop cost two queries for EVERY
+        # staff member — the dashboard's worst N+1 (it grew with the school).
+        _staff_list = list(
+            StaffRecord.objects.filter(school=school)
+            .exclude(teacher__isnull=False).order_by("name")
+        )
+        _staff_ids = [s.pk for s in _staff_list]
+        _perm_map = {
+            p.staff_id: p for p in StaffPermission.objects.filter(staff_id__in=_staff_ids)
+        }
+        _missing = [StaffPermission(staff=s) for s in _staff_list if s.pk not in _perm_map]
+        if _missing:
+            StaffPermission.objects.bulk_create(_missing, ignore_conflicts=True)
+            _perm_map = {
+                p.staff_id: p for p in StaffPermission.objects.filter(staff_id__in=_staff_ids)
+            }
+        for staff_rec in _staff_list:
             perm_entries.append({
                 "id": staff_rec.id,
                 "kind": "s",
                 "name": staff_rec.name,
-                "perm": perm,
+                "perm": _perm_map.get(staff_rec.pk) or StaffPermission(staff=staff_rec),
             })
-        students = Student.objects.filter(school=school)
+        # select_related: the student matrix prints each row's class — without
+        # it every student row triggered its own SchoolClass lookup.
+        students = Student.objects.filter(school=school).select_related(
+            "student_class", "student_class__stream")
         exams = Exam.objects.filter(school=school)
 
         results = Result.objects.filter(student__school=school)
@@ -3857,8 +3878,7 @@ def dashboard(request):
         # ---- Fixed-height dashboard card slices (top-N, sorted) ----
         # Card data is decoupled from the paginated tables above so paging
         # one card never reorders another.
-        workload_rows, workload_unassigned = _workload_rows(
-            teachers.prefetch_related("classes", "subjects"))
+        workload_rows, workload_unassigned = _workload_rows(teachers)
         workload_top = workload_rows[:5]
 
         fee_status = _fee_status_rows(students[:200])
@@ -3987,9 +4007,14 @@ def dashboard(request):
         _today = date.today()
 
         # ---- Daily summary (today's records, not all-time) ----
-        present_today = attendance_qs.filter(date=_today, status="Present").count()
-        absent_today = attendance_qs.filter(date=_today, status="Absent").count()
-        late_today = attendance_qs.filter(date=_today, status="Late").count()
+        # One grouped read instead of three COUNT scans of the same table.
+        _today_by_status = dict(
+            attendance_qs.filter(date=_today)
+            .values_list("status").annotate(n=Count("id"))
+        )
+        present_today = _today_by_status.get("Present", 0)
+        absent_today = _today_by_status.get("Absent", 0)
+        late_today = _today_by_status.get("Late", 0)
         _today_total = present_today + absent_today + late_today
         today_rate = round((present_today / _today_total) * 100, 1) if _today_total else 0
         attendance_summary = {
@@ -4001,17 +4026,19 @@ def dashboard(request):
 
         # ---- Trend window: the term actually in progress, else the next
         # term's academic year, else the last 30 days ----
+        # One fetch drives all three fallbacks (running → next → latest).
         current_term = None
-        for _t in Term.objects.filter(school=school).order_by("start_date"):
+        _terms = list(Term.objects.filter(school=school).order_by("start_date"))
+        for _t in _terms:
             if (_t.start_date and _t.end_date
                     and _t.start_date <= _today <= _t.end_date):
                 current_term = _t
                 break
         if current_term is None:
-            current_term = (Term.objects.filter(school=school, end_date__gte=_today)
-                            .order_by("start_date").first())
-        if current_term is None:
-            current_term = Term.objects.filter(school=school).order_by("-end_date").first()
+            current_term = next(
+                (t for t in _terms if t.end_date and t.end_date >= _today), None)
+        if current_term is None and _terms:
+            current_term = max(_terms, key=lambda t: t.end_date or _today)
 
         trend_start = None
         trend_end = _today
@@ -4165,9 +4192,10 @@ def dashboard(request):
 
         teacher = get_object_or_404(Teacher, email=user.email)
         school = teacher.school
-
-        students = Student.objects.filter(school=school)
+        students = Student.objects.filter(school=school).select_related(
+            "student_class", "student_class__stream")
         exams = Exam.objects.filter(school=school)
+
         results = Result.objects.filter(student__school=school)
 
         subject_qs = (

@@ -7,6 +7,11 @@
 
     {% load static %}
 
+    {# Charts and a few legacy pages still pull from jsDelivr — warming the
+       connection here removes the DNS+TLS handshake from their critical path. #}
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+
     <style>
         body {
             margin: 0;
