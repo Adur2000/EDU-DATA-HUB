@@ -31,6 +31,7 @@ EduData Hub is a multi-tenant school management platform. Every school is an iso
 - One dashboard per role: School Admin, Teacher, Student, Parent, Control Tower.
 - Sidebar navigation that adapts to your permissions.
 - All modules integrated: Admissions, Academics, Finance, Communication, and more.
+- **School code & secret key** chip sits directly under the logo in the School Admin sidebar — click it to copy both. Tuition Room import and cross-school lookups need them.
 
 ## Step-by-Step Guide
 1. **Log in** at `/login/` with the credentials issued by your administrator.
@@ -72,6 +73,10 @@ The Control Tower is the Super Admin's command centre. It governs every school o
 - **System Settings** (`/settings/`): subscription plans catalog, plan assignment, global rules (currency, academic year, access control).
 - **Curriculum Centre** (`/modules/curriculum/control-centre/`): curriculum library, versions, documents, textbooks, calendars, AI review queue, adoption analytics.
 - **Communication Report** (`/modules/communication/report/`): per-school SMS/email/in-app breakdown with filters, pagination, CSV/PDF export.
+- **News Centre** (`/modules/communication/news/`): the editorial desk behind the Education News Centre — write original stories, paste or source external articles, file official notices, manage categories and granting editor rights, then publish, schedule, unpublish, archive and restore. Published stories are read by School Admins and teachers at `/modules/communication/news/read/`; drafts and scheduled stories 404 on a guessed link, and every body is sanitised server-side before it is stored.
+- **Add User** (`/ceo/users/add/`): two tabs — provision a **school** account, or onboard a **tuition-only client** in a single submission (standalone tenant, admin account and tuition entitlement). Both pick their plan from the **same central plan catalogue** used everywhere in System Settings, so adding a tuition tier once makes it available everywhere.
+- **Tuition console** (`/ceo/tuition/`): the **Recent tuition activity** card is expandable and paginated at **15 events per page** so it never dominates the page, alongside the customer table and entitlement controls.
+- **Executive Reporting** (`/ceo-report/`): the decision pack now includes a **Tuition Management section** — entitlement state breakdown, renewals ordered by urgency and a customer book with plan, students, tutors, sessions and fees recorded.
 - **Documentation Manager** (`/documentation/manager/`): draft, edit, version and publish the help articles schools read.
 - **Activity Log** (`/activity-log/`): audit trail of important actions.
 
@@ -83,11 +88,15 @@ The Control Tower is the Super Admin's command centre. It governs every school o
 5. **Publish a curriculum version**: Curriculum Centre → Curriculum Library → Publish.
 6. **Review AI-extracted curriculum**: Curriculum Centre → AI Review Queue → open a document → approve/reject sections.
 7. **Publish documentation**: Documentation Manager → open a draft → Publish (+ Visible to Schools).
+8. **Onboard a tuition-only client**: Add User → *New tuition-only client* tab → centre name, admin account and plan → Create. The client lands in the Tuition Room only and never sees the School Admin Dashboard.
+9. **Publish a news story**: News Centre → + New → write/paste/link → Preview → Publish (or schedule). It appears in every school's News Centre reader.
 
 ## Common Tasks
 - Suspend/restore a school (School Governance → suspension toggle).
 - Check AI usage cost (Curriculum Centre → Analytics → AI usage).
 - Export the communication report per school.
+- Hand a school its **school code + secret key**: the chip sits directly below the logo in that school's Admin sidebar — click to copy both. The tuition import lookup needs them.
+- Read the platform's decision pack: Executive Reporting (now including tuition entitlements, renewals and revenue).
 
 ## FAQ
 **Q: Can schools edit global grading templates?** A: No — templates are CEO-owned; schools receive editable copies.
@@ -134,7 +143,26 @@ Two customer types share the same code:
 - **Live classes**: one La Suite Meet room per class; the linked tutor login is the moderator.
 - **Portals**: parents see only linked children (sessions, attendance, charges, payments, balance); students see only their own sessions/results.
 - **Reminders**: idempotent 24h/1h in-app reminders to the student and linked parents (dedup key per recipient), skipped when entitlement lapses.
-- **Import** (full-school only): one-way copy of the school's teachers/students into the tuition room, school-code verified, transactional.
+- **Import** (full-school only): one-way copy of the school's teachers/students into the tuition room — verified with **school code + secret key**, transactional.
+- **Tuition Room library**: shares the school's library for full-school tenants, its own shelf for tuition-only centres — you always stay inside the tuition shell.
+- **Profile & logout**: the avatar in the sidebar opens an editable profile (name, photo upload) with the same behaviour as the School Admin profile, plus a **Log out** button.
+- **Compact workspace**: KPI tiles, cards and table typography are deliberately reduced so a whole day of operations fits on one screen.
+
+## Importing From Your School (school code + secret key)
+The import is one-way: your school's records are copied into the Tuition Room and never synced again automatically.
+
+1. Open **Import from School** in the tuition sidebar.
+2. Under the logo in your **School Admin sidebar** there is a chip showing your **school code** and the system-generated **secret key**. Click it once — both values are copied together.
+3. Paste them into the import form (paste the pair into the school-code box and both fields fill in automatically) → **Look up school**.
+4. The lookup verifies the secret key, then lists the school's **teachers** and **student admission records** with counts.
+5. Choose what to copy → import. Existing records are never duplicated; re-run any time to bring in new people.
+
+> The secret key is generated by the system for every school and is shown directly below the school code. It exists so that only your school can read its admission and staff records — treat it like a password and never share it outside your organisation.
+
+## The Shared Library
+- **Full-school customer** (the school also subscribes to tuition): the Tuition Room library and the school library are **one collection** — the same books, loans and reservations, opened from whichever side you are on.
+- **Tuition-only centre**: the centre gets its **own independent library**.
+- Either way the library opens **inside the tuition shell** — clicking Library never bounces you to the School Admin Dashboard.
 
 ## Step-by-Step Guide (School / Centre Admin)
 1. **School Admin Dashboard → Tuition Management** (or `/tuition/`).
@@ -470,6 +498,8 @@ Parents pay fees online via Safaricom M-Pesa Express (STK push). Transactions ar
 ## Overview
 Payroll & HR manages staff records, pay runs, earnings/deductions, benefits, statutory deductions, leave, salary advances, departments and biometric attendance — all from one sidebar workspace.
 
+The workspace is laid out like a modern HR product: a fixed dark sub-sidebar, a compact hero with the actions that matter, and a reduced KPI row so a whole department's status fits on the first screen. Pages are query-budgeted (see the performance tests), so HR and payroll stay fast as your staff list grows.
+
 ## Who Can Use It
 - **School Admin** (HR permission).
 - **Bursar**: pay runs and payment processing where granted.
@@ -520,6 +550,22 @@ A unified communication hub with three channels: In-App Chat, SMS (Celcom Africa
 - **Email tab**: compose to deduplicated parent/staff email lists; payment receipts with templates and attachments.
 - Payment-confirmation emails are idempotent (`payment_id + tenant_id`), so webhook retries never duplicate.
 - **Communication Report** (Control Tower): per-school SMS sent/failed, emails sent/failed, in-app counts, last activity; filters, 25-per-page pagination, CSV/PDF export.
+
+## Education News Centre
+A digital education newspaper built into EduData Hub — one publication, read inside your own account.
+
+**Control Tower → Communication → News Centre** (`/modules/communication/news/`)
+- Editorial dashboard with live counts (published, draft, scheduled, archived), a recently-updated rail and a filterable, paginated story table.
+- Four story modes: **original article**, **paste a release**, **external source link**, **official notice** — each with its own server-side validation.
+- Compose with headline, standfirst, body, category, tags, source + URL + original date, byline, publication date, featured image (caption/credit) and audience; **Preview formatting** shows exactly the sanitised HTML readers will get.
+- Lifecycle: Draft → Preview → Publish (or schedule) → Unpublish → Archive → Restore. Published stories are archived, never deleted; only drafts can be deleted.
+- **Editorial access** panel grants publishing rights to a named account. Control Tower staff always have it; nobody else does unless granted.
+- Categories are managed in-app (add, hide, delete) and seeded with Kenyan education beats.
+
+**Reader** — `/modules/communication/news/read/` (School Admin and Teacher portals)
+- Masthead, keyword search, period/story-type/featured filters, category rail with counts, featured stories, important updates, latest grid, browse-by-category tiles and pagination.
+- Article pages: newspaper typography, byline and published/updated dates, source attribution, hero image with caption/credit, "Read Original Source" for external links, attachments, related stories, copy link and **bookmarks**.
+- Unpublished, scheduled-not-due, archived and wrong-audience stories return **404** on a guessed link — reading is DB-level and tenant-scoped, never a client-side loop.
 
 ## Step-by-Step Guide (Bulk SMS)
 1. Sidebar → **Communication & Alerts**.
@@ -977,6 +1023,23 @@ class Command(BaseCommand):
                 )
                 created += 1
             elif article.content != spec["content"]:
+                # Editing a published article snapshots the outgoing content
+                # first, mirroring the Documentation Manager (views.py) so the
+                # restore UI sees the same version numbering either way.
+                if article.status == "published":
+                    existing_max = (
+                        article.versions.order_by("-version_number")
+                        .values_list("version_number", flat=True).first() or 0
+                    )
+                    snapshot_number = (existing_max + 1
+                                       if existing_max >= article.version
+                                       else article.version)
+                    DocumentationVersion.objects.create(
+                        article=article, version_number=snapshot_number,
+                        content_snapshot=article.content,
+                        title_snapshot=article.title,
+                    )
+                    article.version = snapshot_number + 1
                 article.content = spec["content"]
                 article.module = spec["module"]
                 article.order = spec["order"]
