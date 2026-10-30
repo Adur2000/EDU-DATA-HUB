@@ -2,9 +2,9 @@
 {% block content %}
 <style>
   :root{
-    --er-bg:#f4f6fb; --er-card:#ffffff; --er-ink:#0f172a; --er-muted:#64748b;
-    --er-line:#e2e8f0; --er-brand:#2575fc; --er-brand-ink:#1d4ed8;
-    --er-warn:#b45309; --er-warn-bg:#fffbeb; --er-ok:#16a34a;
+    --er-bg:var(--surface-page); --er-card:var(--surface-card); --er-ink:var(--text-primary); --er-muted:var(--text-secondary);
+    --er-line:var(--border-default); --er-brand:var(--brand-blue); --er-brand-ink:var(--brand-blue);
+    --er-warn:var(--status-warning); --er-warn-bg:#fffbeb; --er-ok:var(--status-success);
   }
   body{ background:var(--er-bg); }
   .er-wrap{ max-width:960px; margin:0 auto; padding:32px 20px 48px; }
@@ -13,7 +13,7 @@
   .er-crumb a{ color:var(--er-brand-ink); text-decoration:none; font-weight:600; }
   .er-crumb a:hover{ text-decoration:underline; }
   .er-title{ display:flex; align-items:center; gap:14px; }
-  .er-icon{ width:46px; height:46px; border-radius:12px; background:linear-gradient(135deg,#6a11cb,#2575fc);
+  .er-icon{ width:46px; height:46px; border-radius:12px; background:linear-gradient(135deg,var(--brand-blue),var(--brand-green));
             display:flex; align-items:center; justify-content:center; font-size:22px; color:#fff;
             box-shadow:0 6px 16px rgba(37,117,252,.25); }
   .er-title h1{ margin:0; font-size:20px; font-weight:800; color:var(--er-ink); letter-spacing:-.01em; }
@@ -66,7 +66,7 @@
   .er-actions{ display:flex; gap:10px; justify-content:flex-end; padding:16px 22px; background:#f8fafc; border-top:1px solid var(--er-line); flex-wrap:wrap; }
   .er-btn{ padding:10px 20px; border-radius:10px; font-weight:700; font-size:14px; cursor:pointer; text-decoration:none;
            border:1px solid transparent; display:inline-flex; align-items:center; gap:8px; }
-  .er-btn-primary{ background:linear-gradient(135deg,#2575fc,#1d4ed8); color:#fff; box-shadow:0 4px 12px rgba(37,117,252,.3); }
+  .er-btn-primary{ background:linear-gradient(135deg,#1b6bf5,var(--brand-blue)); color:#fff; box-shadow:0 4px 12px rgba(21,94,239,.3); }
   .er-btn-primary:hover{ filter:brightness(1.06); }
   .er-btn-ghost{ background:#fff; color:#334155; border-color:#cbd5e1; }
   .er-btn-ghost:hover{ background:#f1f5f9; }

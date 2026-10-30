@@ -1,0 +1,144 @@
+/* ============================================================================
+   EduData Hub — central design tokens
+   ----------------------------------------------------------------------------
+   ONE source of truth for the global brand palette. Every application shell
+   loads this file before its own stylesheet so that shell-level rules can use
+   semantic variables instead of repeating hex values.
+
+   Load order:  brand-tokens.css  ->  shell stylesheet  ->  page <style>
+
+   Brand usage rules
+     blue  = primary interactive colour (buttons, links, focus, active nav)
+     green = secondary accent (selected nav, supporting highlights, brand)
+     navy  = high-level structure (sidebars, headings, Control Tower chrome)
+     neutrals = surfaces, tables, forms, cards, reading areas
+   Status colours (success/warning/danger/info) are deliberately SEPARATE from
+   the brand so that "green brand" and "green success" never read as the same
+   thing.
+
+   Accessibility notes (measured against WCAG 2.1 AA):
+     #155EEF on white ............ 5.41:1  (text + UI ok)
+     #087F5B on white ............ 5.00:1  (text + UI ok)
+     #0CA678 on white ............ 3.12:1  (large text / non-text UI only)
+     #20B486 on white ............ 2.65:1  (decorative only — never text)
+     #2878D0 on white ............ 4.48:1  (large text / non-text UI only)
+   Use --brand-green-ink / --brand-blue-dark whenever green or blue must carry
+   small text or sit behind white text.
+   ========================================================================== */
+
+:root {
+    color-scheme: light;
+
+    /* ---- primary brand blue ------------------------------------------- */
+    --brand-blue: #155EEF;
+    --brand-blue-dark: #12305A;
+    --brand-blue-secondary: #2878D0;
+    --brand-blue-light: #EFF6FF;
+
+    /* ---- primary brand green ------------------------------------------ */
+    --brand-green: #0CA678;
+    --brand-green-dark: #087F5B;
+    --brand-green-secondary: #20B486;
+    --brand-green-light: #E8F8F1;
+
+    /* ---- semantic aliases (what shells actually reference) ------------- */
+    --brand-primary: var(--brand-blue);
+    --brand-secondary: var(--brand-green);
+    --brand-ink: var(--brand-blue-dark);
+
+    /* role helpers: safe for small text / white-on-colour ---------------- */
+    --brand-blue-ink: #155EEF;   /* text + icon colour on light surfaces   */
+    --brand-green-ink: #087F5B;  /* green text on light surfaces (5.00:1)  */
+    --on-brand: #FFFFFF;         /* text colour on solid brand fills       */
+
+    /* ---- surfaces ------------------------------------------------------ */
+    --surface-page: #F5F7FA;
+    --surface-card: #FFFFFF;
+    --surface-muted: #F1F5F9;
+
+    /* ---- typography ---------------------------------------------------- */
+    --text-primary: #172B4D;
+    --text-secondary: #64748B;
+    --text-on-dark: #F5F7FA;
+
+    /* ---- lines --------------------------------------------------------- */
+    --border-default: #E2E8F0;
+    --border-strong: #CBD5E1;
+
+    /* ---- semantic status (kept away from brand) ------------------------ */
+    --status-success: #15803D;
+    --status-success-bg: #DCFCE7;
+    --status-warning: #B45309;
+    --status-warning-bg: #FEF3C7;
+    --status-danger: #B91C1C;
+    --status-danger-bg: #FEE2E2;
+    --status-info: #1D4ED8;
+    --status-info-bg: #DBEAFE;
+
+    /* ---- shape --------------------------------------------------------- */
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+
+    /* ---- elevation (navy-tinted, never pure grey) ---------------------- */
+    --shadow-card: 0 2px 8px rgba(18, 48, 90, 0.06);
+    --shadow-elevated: 0 8px 24px rgba(18, 48, 90, 0.10);
+
+    /* ---- focus --------------------------------------------------------- */
+    --focus-ring: 0 0 0 3px rgba(21, 94, 239, 0.35);
+}
+
+/* ============================================================================
+   DARK THEME
+   Opt-in via body.dark-mode (the existing toggle + localStorage behaviour is
+   untouched). Not a colour inversion: navy/charcoal surfaces, light text, and
+   brand accents brightened so they stay legible.
+   ========================================================================== */
+
+body.dark-mode,
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --brand-blue: #4C8DFF;
+    --brand-blue-dark: #D6E4FF;
+    --brand-blue-secondary: #74AAFF;
+    --brand-blue-light: #16233D;
+
+    --brand-green: #2EC4A0;
+    --brand-green-dark: #7DE8C8;
+    --brand-green-secondary: #35D6AE;
+    --brand-green-light: #102B26;
+
+    --brand-primary: var(--brand-blue);
+    --brand-secondary: var(--brand-green);
+    --brand-ink: var(--brand-blue-dark);
+
+    --brand-blue-ink: #7FB0FF;
+    --brand-green-ink: #4FD8B5;
+    --on-brand: #06121F;
+
+    --surface-page: #0E1524;
+    --surface-card: #151E31;
+    --surface-muted: #1B2740;
+
+    --text-primary: #E6EDF7;
+    --text-secondary: #9AAAC4;
+    --text-on-dark: #E6EDF7;
+
+    --border-default: #27324A;
+    --border-strong: #36435F;
+
+    --status-success: #4ADE80;
+    --status-success-bg: #12331F;
+    --status-warning: #FBBF24;
+    --status-warning-bg: #3A2A0A;
+    --status-danger: #F87171;
+    --status-danger-bg: #3A1414;
+    --status-info: #7FB0FF;
+    --status-info-bg: #16233D;
+
+    --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.35);
+    --shadow-elevated: 0 8px 24px rgba(0, 0, 0, 0.45);
+
+    --focus-ring: 0 0 0 3px rgba(127, 176, 255, 0.45);
+}

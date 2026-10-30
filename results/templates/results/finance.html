@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Finance — EduData Hub Control Tower</title>
+<link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
 <link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
 <style>
   /* Tab bar (same pattern as System Settings) */
@@ -18,13 +19,13 @@
   .ct-bar-row { margin: 10px 0; }
   .ct-bar-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
   .ct-bar { height: 8px; border-radius: 99px; background: #e2e8f0; overflow: hidden; }
-  .ct-bar > div { height: 100%; background: linear-gradient(90deg, #6366f1, #4338ca); border-radius: 99px; }
+  .ct-bar > div { height: 100%; background: linear-gradient(90deg, #155eef, #0ca678); border-radius: 99px; }
   .ct-alert-warn { background: #fef9c3; border: 1px solid #fde047; color: #854d0e;
                    padding: 10px 12px; border-radius: 8px; font-size: 13px; }
   .ct-alert-warn a { color: #854d0e; font-weight: 700; }
   .k-sub { font-size: 10px; color: var(--ct-muted, #94a3b8); margin-top: 2px; }
   /* Pending activations */
-  .ct-btn.indigo { background: #4338ca; color: #fff; border: none; padding: 7px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+  .ct-btn.indigo { color: #fff; border: none; padding: 7px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; }
   .ct-btn.danger { background: #b91c1c; color: #fff; border: none; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
   .ct-table select { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #cbd5e1; }
   /* Reconciliation */

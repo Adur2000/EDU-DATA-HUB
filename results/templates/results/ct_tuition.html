@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tuition Management — Control Tower</title>
+<link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
 <link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
 </head>
 <body class="ct-body">
@@ -118,7 +119,7 @@
                 /* Expandable feed — collapsed by default so the overview page
                    stays compact; paging the feed opens it again. */
                 #actHead{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;}
-                #actHead:focus-visible{outline:2px solid var(--ct-gold);outline-offset:2px;border-radius:6px;}
+                #actHead:focus-visible{outline:2px solid var(--ct-blue);outline-offset:2px;border-radius:6px;}
                 .act-count{font-size:10px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--ct-muted);}
                 .act-chev{margin-left:auto;font-size:13px;color:var(--ct-muted);transition:transform .15s;}
                 #actBody{display:{% if activity_open %}block{% else %}none{% endif %};max-height:420px;overflow-y:auto;}

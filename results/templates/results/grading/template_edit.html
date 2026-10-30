@@ -3,11 +3,11 @@
 <style>
 body{background:#f0f2f5;}
 .wrap{max-width:1300px;margin:24px auto;padding:0 16px 40px;}
-.hdr{background:linear-gradient(135deg,#312e81,#6366f1);color:#fff;border-radius:12px;padding:18px 24px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
+.hdr{background:linear-gradient(135deg,#12305a,#155eef);color:#fff;border-radius:12px;padding:18px 24px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
 .hdr h2{margin:0;font-size:16pt;}
 .hdr .sub{color:#e0e7ff;font-size:9.5pt;margin-top:4px;}
 .btn{padding:8px 14px;border:none;border-radius:6px;cursor:pointer;font-size:9.5pt;text-decoration:none;display:inline-block;white-space:nowrap;}
-.btn-primary{background:#4f46e5;color:#fff;}.btn-primary:hover{background:#4338ca;}
+.btn-primary{background:#155eef;color:#fff;}.btn-primary:hover{background:#12305a;}
 .btn-plain{background:#fff;color:#374151;border:1px solid #d1d5db;}
 .btn-danger{background:#fff;color:#dc2626;border:1px solid #fca5a5;}
 .card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:20px;margin-bottom:20px;}
@@ -27,7 +27,7 @@ table.list input{padding:6px 8px;border:1px solid #d1d5db;border-radius:5px;font
 .mini-form{background:#f9fafb;border:1px dashed #d1d5db;border-radius:8px;padding:12px;margin-top:10px;}
 .mini-form .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
 .mini-form label{font-size:8pt;color:#6b7280;display:block;margin-bottom:2px;}
-details summary{cursor:pointer;font-weight:600;color:#4f46e5;font-size:9.5pt;}
+details summary{cursor:pointer;font-weight:600;color:#155eef;font-size:9.5pt;}
 .meta-form label{display:block;font-weight:600;font-size:9.5pt;color:#374151;margin:10px 0 4px;}
 .meta-form input,.meta-form select,.meta-form textarea{width:100%;padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:9.5pt;box-sizing:border-box;}
 @media(max-width:800px){.mini-form .grid{grid-template-columns:1fr 1fr;}}
@@ -130,7 +130,7 @@ details summary{cursor:pointer;font-weight:600;color:#4f46e5;font-size:9.5pt;}
     {% if preview %}
       {% if preview.grade_code %}
       <div style="margin-top:12px;">
-        <span class="prev-grade" style="background:{% if preview.rule and preview.rule.color %}{{ preview.rule.color }}{% else %}#4f46e5{% endif %};">{{ preview.grade_code }}</span>
+        <span class="prev-grade" style="background:{% if preview.rule and preview.rule.color %}{{ preview.rule.color }}{% else %}#155eef{% endif %};">{{ preview.grade_code }}</span>
         <span style="margin-left:12px;font-size:10pt;color:#374151;"><strong>{{ preview.grade_name }}</strong> · {{ preview.points }} points · {{ preview.status }}</span>
       </div>
       {% else %}

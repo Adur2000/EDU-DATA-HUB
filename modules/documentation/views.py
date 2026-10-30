@@ -9,6 +9,7 @@ All queries are permission-gated; schools only ever see
 ``status="published" AND visible_to_schools=True`` articles.
 """
 import io
+import re
 from io import BytesIO
 
 from django.contrib import messages
@@ -536,27 +537,49 @@ def contextual_help(request, module):
 # SETTINGS — BRANDING (live preview)
 # =========================================================
 
+_BRAND_COLOUR = re.compile(r"^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})$")
+
+
+def _clean_colour(value):
+    """A storable ``#rgb``/``#rrggbb`` hex, or ``None`` to keep the old one.
+
+    Anything else (arbitrary text, ``javascript:``, a style declaration) is
+    dropped rather than saved, so branding can never inject CSS or markup.
+    """
+    value = (value or "").strip()
+    return value if _BRAND_COLOUR.match(value) else None
+
+
 @login_required
 def branding_settings(request):
     school = getattr(request.user, "school", None)
     if school is None:
         messages.error(request, "Your account is not linked to a school.")
         return redirect("dashboard")
-    branding, _ = SchoolBranding.objects.get_or_create(school=school)
+    # New schools start on the official blue/green brand; rows already in the
+    # database keep whatever the school last saved (no schema migration).
+    branding, _ = SchoolBranding.objects.get_or_create(
+        school=school,
+        defaults={"primary_color": "#155EEF", "secondary_color": "#0CA678"},
+    )
     if request.method == "POST":
         branding.school_name_display = (
             request.POST.get("school_name_display") or school.name
         ).strip()
-        branding.primary_color = request.POST.get("primary_color") or branding.primary_color
-        branding.secondary_color = (
-            request.POST.get("secondary_color") or branding.secondary_color
-        )
+        primary = _clean_colour(request.POST.get("primary_color"))
+        secondary = _clean_colour(request.POST.get("secondary_color"))
+        if primary:
+            branding.primary_color = primary
+        if secondary:
+            branding.secondary_color = secondary
         if request.FILES.get("logo"):
             branding.logo = request.FILES["logo"]
         if request.FILES.get("favicon"):
             branding.favicon = request.FILES["favicon"]
         branding.updated_by = request.user
         branding.save()
+        # The school-facing pages read this through a short-lived cache.
+        cache.delete(f"school_brand_css:{school.pk}")
         AuditLog.objects.create(
             user=request.user, school=school,
             action=f"Updated branding for {school.name}",

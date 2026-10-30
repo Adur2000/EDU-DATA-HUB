@@ -685,13 +685,15 @@ a.locked-link:hover { opacity: 1; }
     letter-spacing: .04em;
     opacity: .92;
 }
+                /* Legacy class name kept for existing markup/tests — the
+                   fill is now the brand blue rather than indigo. */
                 .btn-indigo {
-    background-color: #6366f1;
+    background-color: #155eef;
     color: white;
 }
 
 .btn-indigo:hover {
-    background-color: #4f46e5;
+    background-color: #12305a;
 }
                 
             </style>
@@ -959,13 +961,13 @@ a.locked-link:hover { opacity: 1; }
     transition: border-color .12s ease, background .12s ease, transform .12s ease;
 }
 .upload-type-btn:hover {
-    border-color: #6366f1;
+    border-color: #155eef;
     transform: translateY(-1px);
 }
 .upload-type-btn.active {
-    border-color: #6366f1;
-    background: #eef2ff;
-    box-shadow: 0 2px 8px rgba(99, 102, 241, .2);
+    border-color: #155eef;
+    background: #eff6ff;
+    box-shadow: 0 2px 8px rgba(21, 94, 239, .2);
 }
 .upload-type-icon { font-size: 14px; }
 .upload-guide {
@@ -988,7 +990,7 @@ a.locked-link:hover { opacity: 1; }
     color: #0f172a;
 }
 .upload-template-link {
-    color: #4f46e5;
+    color: #155eef;
     font-size: 11.5px;
     font-weight: 700;
     text-decoration: none;
@@ -1002,10 +1004,10 @@ a.locked-link:hover { opacity: 1; }
 }
 .upload-cols th {
     text-align: left;
-    background: #eef2ff;
-    color: #3730a3;
+    background: #eff6ff;
+    color: #12305a;
     padding: 4px 6px;
-    border-bottom: 2px solid #c7d2fe;
+    border-bottom: 2px solid #a9c9ff;
 }
 .upload-cols td {
     padding: 4px 6px;
@@ -1014,8 +1016,8 @@ a.locked-link:hover { opacity: 1; }
     vertical-align: top;
 }
 .upload-cols code {
-    background: #eef2ff;
-    color: #4338ca;
+    background: #eff6ff;
+    color: #12305a;
     padding: 1px 4px;
     border-radius: 4px;
     font-size: 10.5px;
@@ -1041,7 +1043,7 @@ a.locked-link:hover { opacity: 1; }
     cursor: pointer;
     margin-bottom: 10px;
 }
-.upload-file-label:hover { border-color: #6366f1; color: #4338ca; }
+.upload-file-label:hover { border-color: #155eef; color: #12305a; }
 .upload-file-icon { font-size: 16px; }
 .upload-submit {
     width: 100%;
@@ -1069,12 +1071,12 @@ a.locked-link:hover { opacity: 1; }
     color: #15803d !important;
 }
 body.dark-mode .upload-type-btn { background: #1e293b; border-color: #334155; color: #e2e8f0; }
-body.dark-mode .upload-type-btn.active { background: #312e81; border-color: #6366f1; }
+body.dark-mode .upload-type-btn.active { background: #12305a; border-color: #4c8dff; }
 body.dark-mode .upload-guide { background: #0f172a; border-color: #334155; }
 body.dark-mode .upload-guide-head { color: #f1f5f9; }
-body.dark-mode .upload-cols th { background: #312e81; color: #c7d2fe; }
+body.dark-mode .upload-cols th { background: #12305a; color: #a9c9ff; }
 body.dark-mode .upload-cols td { border-color: #334155; color: #cbd5e1; }
-body.dark-mode .upload-cols code { background: #312e81; color: #c7d2fe; }
+body.dark-mode .upload-cols code { background: #12305a; color: #a9c9ff; }
 body.dark-mode .upload-notes { color: #fbbf24; }
 body.dark-mode .upload-file-label { background: #0f172a; border-color: #475569; color: #cbd5e1; }
 body.dark-mode .reports-divider { background: #334155; }
@@ -1158,7 +1160,7 @@ body.dark-mode .reports-divider { background: #334155; }
     z-index: 1050;
 }
 .reports-trigger {
-    background: linear-gradient(135deg, #6366f1, #4f46e5);
+    background: linear-gradient(135deg, #155eef, #12305a);
     color: #fff;
     border: none;
     padding: 9px 18px;
@@ -1238,7 +1240,7 @@ body.dark-mode .reports-divider { background: #334155; }
     opacity: .75;
 }
 .reports-item:hover {
-    background: #eef2ff;
+    background: #eff6ff;
     transform: translateX(2px);
 }
 .reports-item-icon {
@@ -1408,7 +1410,7 @@ body.dark-mode .report-exam-row select { background: #1e293b; color: #f1f5f9; bo
     width: 28px;
     height: 28px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #2575fc, #6a11cb);
+    background: linear-gradient(135deg, #155eef, #087f5b);
     color: #fff;
     font-size: 11px;
     font-weight: 700;
@@ -1441,8 +1443,8 @@ body.dark-mode .report-exam-row select { background: #1e293b; color: #f1f5f9; bo
     padding: 2px 8px;
     margin: 1px 2px 1px 0;
     border-radius: 999px;
-    background: #eef2ff;
-    color: #3730a3;
+    background: #eff6ff;
+    color: #12305a;
     font-size: 11.5px;
     font-weight: 600;
 }
@@ -1516,9 +1518,9 @@ body.dark-mode .report-exam-row select { background: #1e293b; color: #f1f5f9; bo
    body.dark-mode th rule which turns branded headers invisible) */
 .matrix-head th,
 .weekly-head th {
-    background: linear-gradient(135deg, #1d4ed8, #2563eb) !important;
+    background: linear-gradient(135deg, #155eef, #12305a) !important;
     color: #fff !important;
-    border-bottom: 2px solid #1e40af !important;
+    border-bottom: 2px solid #0b3f9e !important;
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: .05em;
@@ -1577,7 +1579,7 @@ tr.ana-unassigned-row { display: none; }
 .ana-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #cbd5e1; background: transparent; }
 .ana-dot.on { background: #16a34a; border-color: #16a34a; }
 .ana-act-ic.edit { color: #2563eb; } .ana-act-ic.add { color: #16a34a; }
-.ana-act-ic.delete { color: #dc2626; } .ana-act-ic.allocate { color: #7c3aed; }
+.ana-act-ic.delete { color: #b91c1c; } .ana-act-ic.allocate { color: #0e7490; }
 .ana-act-ic.record { color: #d97706; } .ana-act-ic.other { color: #64748b; }
 .ana-time-rel { color: #64748b; font-size: 12px; white-space: nowrap; }
 @media (max-width: 768px) {
@@ -1643,10 +1645,10 @@ tr.ana-unassigned-row { display: none; }
     font-weight: 600;
     cursor: pointer;
 }
-.ana-range-btn:hover { border-color: #2575fc; color: #2575fc; }
+.ana-range-btn:hover { border-color: #155eef; color: #155eef; }
 .ana-range-btn.active {
-    background: #2575fc;
-    border-color: #2575fc;
+    background: #155eef;
+    border-color: #155eef;
     color: #fff;
 }
 
@@ -1668,12 +1670,12 @@ tr.ana-unassigned-row { display: none; }
     border: 1px solid #e2e8f0;
     border-radius: 8px;
     background: #fff;
-    color: #2575fc;
+    color: #155eef;
     font-weight: 700;
     font-size: 12px;
     text-decoration: none;
 }
-.ana-pager-btn:hover:not(.disabled) { border-color: #2575fc; background: #eff6ff; }
+.ana-pager-btn:hover:not(.disabled) { border-color: #155eef; background: #eff6ff; }
 .ana-pager-btn.disabled { color: #cbd5e1; cursor: not-allowed; }
 
 /* Rank lists (top / weakest students) */
@@ -1752,7 +1754,7 @@ tr.ana-unassigned-row { display: none; }
     display: block;
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #2575fc, #6a11cb);
+    background: linear-gradient(90deg, #155eef, #0ca678);
 }
 
 /* Recent activity enrichment (filled by analytics_ui.js) */
@@ -1803,7 +1805,7 @@ body.dark-mode .ana-stat { background: #1e293b; border-color: #334155; }
 body.dark-mode .ana-stat-body strong { color: #f1f5f9; }
 body.dark-mode .ana-card-title,
 body.dark-mode .ana-card-title-lg { color: #f1f5f9; }
-body.dark-mode .ana-chip { background: #312e81; color: #c7d2fe; }
+body.dark-mode .ana-chip { background: #12305a; color: #a9c9ff; }
 body.dark-mode .ana-range-btn { background: #1e293b; border-color: #475569; color: #cbd5e1; }
 body.dark-mode .ana-stack { background: #334155; }
 body.dark-mode .ana-legend { color: #94a3b8; }
@@ -2601,7 +2603,7 @@ if (subjectLabels.length && subjectScores.length) {
             datasets: [{
                 label: 'Average Marks',
                 data: subjectScores,
-                backgroundColor: '#2575fc'
+                backgroundColor: '#155eef'
             }]
         }
     });
@@ -2621,7 +2623,7 @@ if (examLabels.length && examScores.length) {
             datasets: [{
                 label: 'Trend',
                 data: examScores,
-                borderColor: '#6a11cb',
+                borderColor: '#155eef',
                 fill: false
             }]
         }
@@ -2828,9 +2830,9 @@ const attendanceChart = new Chart(document.getElementById('attendanceChart'), {
     white-space: nowrap;
 }
 .permissions-table thead th {
-    background: linear-gradient(135deg, #1d4ed8, #2563eb) !important;
+    background: linear-gradient(135deg, #155eef, #12305a) !important;
     color: #fff !important;
-    border-bottom: 2px solid #1e40af !important;
+    border-bottom: 2px solid #0b3f9e !important;
     text-transform: uppercase;
     letter-spacing: .05em;
     font-weight: 700;
@@ -2843,11 +2845,11 @@ body.dark-mode .permissions-table thead th {
     border-bottom-color: #334155 !important;
 }
 .permissions-table .real-checkbox {
-    width: 18px; height: 18px; accent-color: #0ea5a4;
+    width: 18px; height: 18px; accent-color: #155eef;
     cursor: pointer; border-radius: 4px;
 }
 .permissions-table .real-checkbox:focus {
-    box-shadow: 0 0 0 3px rgba(14, 165, 164, .35);
+    box-shadow: 0 0 0 3px rgba(21, 94, 239, .35);
 }
 .permissions-table .ana-stickycell {
     position: sticky !important; left: 0; z-index: 2;
@@ -2905,7 +2907,7 @@ body.dark-mode .permissions-table .ana-stickycell {
     left: 4px;
     top: 50%;
     transform: translateY(-50%);
-    background: #185a9d;
+    background: #155eef;
     color: #fff;
     border: none;
     border-radius: 8px;

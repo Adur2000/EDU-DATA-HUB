@@ -5,10 +5,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Payment Settings · {{ school.name }}</title>
-  <style>
-    :root{--navy:#0f2749;--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb;--ok:#14804a;--warn:#b45309;--bad:#b42318}
+  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}"><style>
+    :root{--navy:var(--brand-blue-dark);--blue:var(--brand-blue);--green:var(--brand-green-dark);--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page);--ok:var(--status-success);--warn:var(--status-warning);--bad:var(--status-danger)}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}a{color:inherit}
-    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--violet));color:#fff;padding:20px 4vw}
+    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--green));color:#fff;padding:20px 4vw}
     .top a{color:#fff}.top h1{margin:8px 0 0;font-size:26px}
     .wrap{max-width:1000px;margin:auto;padding:22px 20px 70px}
     .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 5px 18px #16345a0c;margin-bottom:16px}
@@ -20,7 +20,7 @@
     .badge.active{background:#e5f6ec;color:var(--ok)}.badge.inactive{background:#fff3dc;color:var(--warn)}.badge.expired{background:#fde8e8;color:var(--bad)}
     label{display:block;font-size:12px;font-weight:700;color:#40516c;margin:10px 0 5px}
     input[type=text]{width:100%;max-width:340px;border:1px solid #cbd7e6;border-radius:9px;padding:10px;background:#fff}
-    .btn{border:0;border-radius:10px;padding:11px 18px;background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;font-weight:700;cursor:pointer}
+    .btn{border:0;border-radius:10px;padding:11px 18px;background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;font-weight:700;cursor:pointer}
     .btn.green{background:#10804a}
     .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
     table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line);font-size:13px}th{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}

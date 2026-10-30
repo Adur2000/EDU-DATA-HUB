@@ -5,10 +5,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Documentation Manager · EduData Hub</title>
-  <style>
-    :root{--navy:#0f2749;--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb;--ok:#14804a;--warn:#b45309;--bad:#b42318}
+  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}"><style>
+    :root{--navy:var(--brand-blue-dark);--blue:var(--brand-blue);--green:var(--brand-green-dark);--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page);--ok:var(--status-success);--warn:var(--status-warning);--bad:var(--status-danger)}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}a{color:inherit}
-    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--violet));color:#fff;padding:20px 4vw 48px}
+    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--green));color:#fff;padding:20px 4vw 48px}
     .topin,.wrap{max-width:1280px;margin:auto}
     .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
     .top h1{margin:20px 0 4px;font-size:clamp(24px,3.2vw,36px)}.top p{margin:0;color:#dbeafe}
@@ -16,20 +16,20 @@
     .wrap{padding:0 20px 60px}
     .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:-22px 0 16px}
     .tabs a{text-decoration:none;border:1px solid var(--line);background:#fff;padding:9px 14px;border-radius:10px;font-weight:600;color:#40516c;box-shadow:0 4px 14px #16345a10}
-    .tabs a.active{background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;border-color:transparent}
+    .tabs a.active{background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;border-color:transparent}
     .tabs .badge{background:#eef2fb;border-radius:99px;padding:1px 8px;margin-left:5px;font-size:12px}
     .tabs a.active .badge{background:#ffffff33}
     .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 5px 18px #16345a0c}
     .filters{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
     .filters input,.filters select{border:1px solid #cbd7e6;border-radius:9px;padding:9px;background:#fff}
-    .filters button{border:0;border-radius:9px;padding:9px 15px;background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;font-weight:700;cursor:pointer}
+    .filters button{border:0;border-radius:9px;padding:9px 15px;background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;font-weight:700;cursor:pointer}
     .filters a.reset{font-size:13px;color:var(--muted)}
     table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
     .pill{display:inline-block;border-radius:99px;padding:3px 9px;font-size:12px;background:#e8efff;color:#254f9d}
     .pill.draft{background:#fff3dc;color:var(--warn)}.pill.published{background:#e5f6ec;color:var(--ok)}.pill.archived{background:#e9edf3;color:#5b6779}
     .actions{display:flex;gap:6px;flex-wrap:wrap}
     .mini{font-size:12px;text-decoration:none;border:1px solid var(--line);padding:5px 9px;border-radius:7px;background:#f8faff;cursor:pointer;color:inherit}
-    .mini.primary{background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;border:0;font-weight:600}
+    .mini.primary{background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;border:0;font-weight:600}
     .mini.danger{color:var(--bad);border-color:#f3c1c1;background:#fff7f7}
     .empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
     .pager{display:flex;gap:6px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
@@ -56,7 +56,7 @@
     <a href="{% url 'module_documentation:manager_drafts' %}" {% if fixed_status == 'draft' %}class="active"{% endif %}>Drafts <span class="badge">{{ status_counts.draft|default:0 }}</span></a>
     <a href="{% url 'module_documentation:manager_published' %}" {% if fixed_status == 'published' %}class="active"{% endif %}>Published <span class="badge">{{ status_counts.published|default:0 }}</span></a>
     <a href="{% url 'module_documentation:manager_archived' %}" {% if fixed_status == 'archived' %}class="active"{% endif %}>Archived <span class="badge">{{ status_counts.archived|default:0 }}</span></a>
-    <a href="{% url 'module_documentation:article_create' %}" style="background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;border-color:transparent">+ Create New</a>
+    <a href="{% url 'module_documentation:article_create' %}" style="background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;border-color:transparent">+ Create New</a>
   </nav>
 
   <div class="card">

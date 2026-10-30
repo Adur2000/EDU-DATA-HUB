@@ -1337,7 +1337,7 @@ if (document.getElementById('methodChart')) {
     data: { labels: {{ method_week_labels|safe }}, datasets: [
       { label: 'Cash', data: {{ method_cash|safe }}, backgroundColor: '#22c55e' },
       { label: 'M-Pesa', data: {{ method_mpesa|safe }}, backgroundColor: '#06b6d4' },
-      { label: 'Bank', data: {{ method_bank|safe }}, backgroundColor: '#6366f1' }]},
+      { label: 'Bank', data: {{ method_bank|safe }}, backgroundColor: '#155eef' }]},
     options: { responsive: true, maintainAspectRatio: false,
       scales: { y: { beginAtZero: true, stacked: true }, x: { stacked: true } } }
   });

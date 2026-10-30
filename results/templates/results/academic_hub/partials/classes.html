@@ -17,10 +17,10 @@ AJAX header; on success the row updates in place without a reload.
   .cl-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
   .cl-search{position:relative;}
   .cl-search input{padding:9px 12px 9px 34px;border:1px solid #d1d5db;border-radius:9px;font-size:13.5px;width:220px;background:#fff;}
-  .cl-search input:focus{outline:none;border-color:#4f46e5;box-shadow:0 0 0 3px rgba(79,70,229,.12);}
+  .cl-search input:focus{outline:none;border-color:#155eef;box-shadow:0 0 0 3px rgba(21,94,239,.18);}
   .cl-search .mag{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:13px;color:#94a3b8;}
   .cl-btn{padding:10px 18px;border:none;border-radius:9px;font-weight:700;font-size:13.5px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:7px;transition:.15s;}
-  .cl-btn-primary{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;box-shadow:0 3px 10px rgba(79,70,229,.3);}
+  .cl-btn-primary{background:linear-gradient(135deg,#155eef,#087f5b);color:#fff;box-shadow:0 3px 10px rgba(21,94,239,.3);}
   .cl-btn-primary:hover{filter:brightness(1.07);}
   .cl-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(15,23,42,.05);}
   .cl-table{width:100%;border-collapse:collapse;}
@@ -32,14 +32,14 @@ AJAX header; on success the row updates in place without a reload.
   .cl-avatar{width:34px;height:34px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:12.5px;color:#fff;margin-right:10px;vertical-align:middle;}
   .cl-name{font-weight:700;color:#0f172a;}
   .cl-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700;}
-  .cl-chip-stream{background:#eef2ff;color:#4338ca;}
+  .cl-chip-stream{background:#eff6ff;color:#12305a;}
   .cl-chip-muted{background:#f1f5f9;color:#94a3b8;}
   .cl-teacher{display:flex;align-items:center;gap:8px;}
-  .cl-teacher .tavatar{width:26px;height:26px;border-radius:50%;background:#e0e7ff;color:#4338ca;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;}
+  .cl-teacher .tavatar{width:26px;height:26px;border-radius:50%;background:#eff6ff;color:#12305a;font-size:10.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;}
   .cl-actions{display:flex;gap:6px;}
   .cl-iconbtn{padding:6px 12px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;text-decoration:none;border:1px solid transparent;transition:.12s;}
-  .cl-edit{background:#fff;border-color:#c7d2fe;color:#4f46e5;}
-  .cl-edit:hover{background:#eef2ff;}
+  .cl-edit{background:#fff;border-color:#a9c9ff;color:#4f46e5;}
+  .cl-edit:hover{background:#eff6ff;}
   .cl-empty{text-align:center;padding:44px 20px;color:#94a3b8;}
   .cl-empty .big{font-size:34px;margin-bottom:8px;}
   /* Modal */
@@ -55,14 +55,14 @@ AJAX header; on success the row updates in place without a reload.
   .cl-field{margin-bottom:14px;}
   .cl-field label{display:block;font-size:11.5px;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;}
   .cl-field select,.cl-field input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:14px;background:#fff;}
-  .cl-field select:focus,.cl-field input:focus{outline:none;border-color:#4f46e5;box-shadow:0 0 0 3px rgba(79,70,229,.13);}
+  .cl-field select:focus,.cl-field input:focus{outline:none;border-color:#155eef;box-shadow:0 0 0 3px rgba(21,94,239,.18);}
   .cl-field .err{color:#dc2626;font-size:12px;margin-top:4px;display:none;}
   .cl-field.has-error select,.cl-field.has-error input{border-color:#dc2626;}
   .cl-field.has-error .err{display:block;}
   .cl-modal-f{padding:14px 22px 20px;display:flex;gap:10px;justify-content:flex-end;}
   .cl-cancel{background:#f1f5f9;color:#334155;border:none;}
   .cl-cancel:hover{background:#e2e8f0;}
-  .cl-save{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border:none;}
+  .cl-save{background:linear-gradient(135deg,#155eef,#087f5b);color:#fff;border:none;}
   .cl-save:hover{filter:brightness(1.07);}
   .cl-save[disabled]{opacity:.6;cursor:wait;}
   .cl-toast{position:fixed;top:18px;right:18px;background:#0f172a;color:#fff;padding:11px 18px;border-radius:10px;font-size:13.5px;font-weight:600;display:none;z-index:1100;box-shadow:0 8px 24px rgba(15,23,42,.35);}
@@ -72,7 +72,7 @@ AJAX header; on success the row updates in place without a reload.
 <div class="cl-wrap">
 
   <div class="cl-stats">
-    <div class="cl-stat"><div class="ico" style="background:#eef2ff;">🏫</div><div><div class="num">{{ classes|length }}</div><div class="lbl">Classes</div></div></div>
+    <div class="cl-stat"><div class="ico" style="background:#eff6ff;">🏫</div><div><div class="num">{{ classes|length }}</div><div class="lbl">Classes</div></div></div>
     <div class="cl-stat"><div class="ico" style="background:#ecfdf5;">🔀</div><div><div class="num">{{ streams|length }}</div><div class="lbl">Streams</div></div></div>
     <div class="cl-stat"><div class="ico" style="background:#fef3c7;">👨‍🏫</div><div><div class="num">{{ teachers|length }}</div><div class="lbl">Teachers</div></div></div>
   </div>
@@ -100,7 +100,7 @@ AJAX header; on success the row updates in place without a reload.
             data-search="{{ c.name|lower }} {{ c.stream.name|default:''|lower }} {{ c.teacher.full_name|default:''|lower }}">
           <td>{{ forloop.counter }}</td>
           <td>
-            <span class="cl-avatar" style="background:linear-gradient(135deg,#4f46e5,#7c3aed);">{{ c.name|first|upper }}</span>
+            <span class="cl-avatar" style="background:linear-gradient(135deg,#155eef,#087f5b);">{{ c.name|first|upper }}</span>
             <span class="cl-name">{{ c.name }}</span>
           </td>
           <td>
@@ -256,7 +256,7 @@ AJAX header; on success the row updates in place without a reload.
     tr.dataset.streamId = data.stream ? tr.dataset.streamId : '';
     tr.dataset.teacherId = data.teacher ? tr.dataset.teacherId : '';
     tr.children[1].innerHTML =
-      '<span class="cl-avatar" style="background:linear-gradient(135deg,#4f46e5,#7c3aed);">' + esc(initials(data.name)) + '</span>' +
+      '<span class="cl-avatar" style="background:linear-gradient(135deg,#155eef,#087f5b);">' + esc(initials(data.name)) + '</span>' +
       '<span class="cl-name">' + esc(data.name) + '</span>';
     tr.children[2].innerHTML = data.stream
       ? '<span class="cl-chip cl-chip-stream">🔀 ' + esc(data.stream) + '</span>'

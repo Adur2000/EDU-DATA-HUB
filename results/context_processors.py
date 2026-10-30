@@ -1,3 +1,6 @@
+import re
+
+from django.core.cache import cache
 from django.urls import reverse
 
 from .help_reachout import help_reachout_context as _help_reachout_context
@@ -148,3 +151,125 @@ def permission_context(request):
     ):
         ctx[flag] = SimpleLazyObject(lambda m=module: _can(m))
     return ctx
+
+
+# =========================================================
+# SCHOOL BRANDING → CSS custom properties
+# =========================================================
+
+_HEX = re.compile(r"^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})$")
+
+#: Stock colours ``SchoolBranding`` was born with. A row still carrying them
+#: has never been customised by the school, so the official EduData Hub
+#: blue-and-green palette shows through instead of the legacy navy/blue.
+_LEGACY_STOCK = {"#0f2749", "#2563eb"}
+
+
+def _srgb_to_linear(c):
+    c /= 255.0
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _relative_luminance(hex_colour):
+    r, g, b = (int(hex_colour[i:i + 2], 16) for i in (1, 3, 5))
+    return (0.2126 * _srgb_to_linear(r)
+            + 0.7152 * _srgb_to_linear(g)
+            + 0.0722 * _srgb_to_linear(b))
+
+
+def _contrast(a, b):
+    la, lb = _relative_luminance(a), _relative_luminance(b)
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _darken_to_readable(hex_colour, minimum=4.5, against="#ffffff", rounds=24,
+                        factor=0.93):
+    """Nudge a colour darker until it clears `minimum` against `against`.
+
+    Keeps the school's hue and saturation — only luminance moves — so a
+    custom green still reads as *their* green while staying legible under the
+    white text that header gradients put on top of it. Returns the input
+    unchanged if it already passes.
+    """
+    value = hex_colour
+    r, g, b = (int(value[i:i + 2], 16) for i in (1, 3, 5))
+    for _ in range(rounds):
+        if _contrast(value, against) >= minimum:
+            return value
+        r, g, b = (max(0, round(c * factor)) for c in (r, g, b))
+        value = f"#{r:02x}{g:02x}{b:02x}"
+    return value
+
+
+def _normalise(value):
+    """Canonical ``#rrggbb``, or ``None`` when it is not safe to apply.
+
+    Rejects anything that is not a 3/6-digit hex, and the untouched stock
+    defaults, so a school that never set a colour keeps the official brand.
+    """
+    v = (value or "").strip().lower()
+    if not _HEX.match(v):
+        return None
+    if len(v) == 4:
+        v = "#" + "".join(ch * 2 for ch in v[1:])
+    if v in _LEGACY_STOCK:
+        return None
+    return v
+
+
+def _school_brand_css(school_id):
+    """Build the ``:root`` override for one school, or ``""`` for none.
+
+    Only the two brand accents move. Status colours, neutrals and every
+    Control Tower token stay on the official palette, and the returned string
+    is assembled from normalised hex codes only — nothing the user typed can
+    reach the page as markup or as an arbitrary declaration.
+    """
+    try:
+        from modules.documentation.models import SchoolBranding
+        branding = SchoolBranding.objects.filter(school_id=school_id).first()
+    except Exception:
+        return ""
+    if branding is None:
+        return ""
+
+    decls = []
+    primary = _normalise(branding.primary_color)
+    if primary:
+        # White text on the fill, falling back to dark text on a light fill.
+        if _contrast(primary, "#ffffff") >= 4.5:
+            decls.append(f"--brand-blue:{primary};--on-brand:#ffffff;")
+        elif _contrast(primary, "#172b4d") >= 4.5:
+            decls.append(f"--brand-blue:{primary};--on-brand:#172b4d;")
+        # Neither readable → keep the official blue rather than ship a
+        # primary button nobody can read.
+
+    secondary = _normalise(branding.secondary_color)
+    if secondary:
+        # Green carries fills, rules and the tail end of header gradients that
+        # white text sits on, so normalise it until white text clears 4.5:1
+        # rather than silently dropping the school's choice.
+        decls.append(f"--brand-green:{_darken_to_readable(secondary)};")
+
+    return "".join(decls)
+
+
+def school_branding(request):
+    """Per-school brand colours as validated CSS custom properties.
+
+    Keyed by school, cached for a minute, and scoped so Control Tower pages
+    (which never render ``school_brand_css``) keep the platform identity.
+    """
+    user = request.user
+    if not user.is_authenticated:
+        return {}
+    school = getattr(user, "school", None)
+    if school is None:
+        return {}
+    key = f"school_brand_css:{school.pk}"
+    css = cache.get(key)
+    if css is None:
+        css = _school_brand_css(school.pk)
+        cache.set(key, css, 60)
+    return {"school_brand_css": css}

@@ -5,10 +5,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% if article %}Edit: {{ article.title }}{% else %}New Article{% endif %} · Documentation</title>
-  <style>
-    :root{--navy:#0f2749;--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb;--ok:#14804a;--warn:#b45309}
+  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}"><style>
+    :root{--navy:var(--brand-blue-dark);--blue:var(--brand-blue);--green:var(--brand-green-dark);--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page);--ok:var(--status-success);--warn:var(--status-warning)}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}a{color:inherit}
-    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--violet));color:#fff;padding:18px 4vw}
+    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--green));color:#fff;padding:18px 4vw}
     .top a{color:#fff}.top h1{margin:10px 0 0;font-size:26px}
     .wrap{max-width:1280px;margin:auto;padding:20px}
     .cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:16px;align-items:start}
@@ -18,7 +18,7 @@
     input[type=text],select,textarea{width:100%;border:1px solid #cbd7e6;border-radius:9px;padding:10px;background:#fff;font:inherit}
     textarea.md{min-height:420px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.55}
     .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
-    .btn{border:0;border-radius:10px;padding:11px 18px;background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+    .btn{border:0;border-radius:10px;padding:11px 18px;background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
     .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
     .btn.save{background:#10804a}
     .pill{display:inline-block;border-radius:99px;padding:3px 9px;font-size:12px;background:#e8efff;color:#254f9d}

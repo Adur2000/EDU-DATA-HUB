@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>System Settings — EduData Hub</title>
+<link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
 <link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
 <style>
   .ct-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0;border-bottom:1px solid #1e2a44;padding-bottom:10px;}
@@ -24,7 +25,7 @@
   .plan-card .p-actions{margin-top:12px;display:flex;gap:8px;}
   .p-tag{position:absolute;top:12px;right:12px;font-size:10px;padding:3px 8px;border-radius:20px;background:#0f766e;color:#99f6e4;font-weight:700;}
   .p-tag.off{background:#374151;color:#9ca3af;}
-  .p-tag.default{background:#7c3aed;color:#ddd6fe;}
+  .p-tag.default{background:#155eef;color:#dbeafe;}
   .usage-wrap{margin-top:8px;}
   .usage-bar{height:7px;background:#1e2a44;border-radius:20px;overflow:hidden;}
   .usage-bar>i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#22c55e,#4ade80);}
@@ -53,7 +54,7 @@
   .hx-field{margin-bottom:9px;}
   .hx-field label{display:block;font-size:10px;font-weight:700;color:#8ea0bd;text-transform:uppercase;letter-spacing:.7px;margin-bottom:4px;}
   .hx-in{display:flex;align-items:center;gap:8px;background:#0f172a;border:1px solid #243355;border-radius:9px;padding:0 10px;transition:border-color .15s;}
-  .hx-in:focus-within{border-color:#6366f1;}
+  .hx-in:focus-within{border-color:#155eef;}
   .hx-in .hx-ic{font-size:13px;opacity:.85;}
   .hx-in input{flex:1;background:transparent;border:0;outline:none;color:#e2e8f0;font:inherit;font-size:12.5px;padding:8px 0;min-width:0;}
   .hx-in input::placeholder{color:#5a6b8c;}

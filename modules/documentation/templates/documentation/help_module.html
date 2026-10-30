@@ -5,10 +5,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ module_label }} · Help & Documentation</title>
-  <style>
-    :root{--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb}
+  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}"><style>
+    :root{--blue:var(--brand-blue);--green:var(--brand-green-dark);--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page)}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,Arial,sans-serif}a{color:inherit}
-    .top{background:linear-gradient(120deg,#0f2749,#2563eb,#6d4aff);color:#fff;padding:22px 5vw}
+    .top{background:linear-gradient(120deg,var(--brand-blue-dark),var(--brand-blue),var(--brand-green-dark));color:#fff;padding:22px 5vw}
     .top a{color:#fff}.top h1{margin:8px 0 0;font-size:28px}
     .wrap{max-width:860px;margin:auto;padding:22px 20px 70px}
     .card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px 18px;text-decoration:none;box-shadow:0 4px 16px #16345a0a;display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:11px}

@@ -5,16 +5,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Curriculum Intelligence Centre · EduData Hub</title>
-  <style>
-    :root{--navy:#0f2749;--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb;--ok:#14804a;--warn:#b45309;--bad:#b42318}
+  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}"><style>
+    :root{--navy:var(--brand-blue-dark);--blue:var(--brand-blue);--green:var(--brand-green-dark);--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page);--ok:var(--status-success);--warn:var(--status-warning);--bad:var(--status-danger)}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}a{color:inherit}
-    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--violet));color:white;padding:22px 4vw 50px}.topin,.wrap{max-width:1280px;margin:auto}
+    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--green));color:white;padding:22px 4vw 50px}.topin,.wrap{max-width:1280px;margin:auto}
     .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.top h1{margin:22px 0 4px;font-size:clamp(24px,3.4vw,38px)}.top p{margin:0;color:#dbeafe}
     .actions{display:flex;gap:9px;flex-wrap:wrap}.btn{display:inline-block;text-decoration:none;border:1px solid #ffffff55;border-radius:9px;padding:8px 12px;background:#ffffff12;color:#fff}
     .wrap{padding:0 20px 60px}
     .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:-24px 0 18px}
     .tabs a{text-decoration:none;border:1px solid var(--line);background:#fff;padding:9px 14px;border-radius:10px;font-weight:600;color:#40516c;box-shadow:0 4px 14px #16345a10}
-    .tabs a.active{background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;border-color:transparent}
+    .tabs a.active{background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;border-color:transparent}
     .card{background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:0 7px 24px #16345a0e;padding:18px;margin-bottom:18px}
     .card h2{font-size:18px;margin:0 0 4px}.sub{margin:0 0 14px;color:var(--muted)}
     table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
@@ -24,7 +24,7 @@
     .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
     form.inline{display:inline}
     .mini{font-size:12px;text-decoration:none;border:1px solid var(--line);padding:6px 10px;border-radius:8px;background:#f8faff;cursor:pointer}
-    .mini.primary{background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;border:0;font-weight:600}
+    .mini.primary{background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;border:0;font-weight:600}
     .mini.danger{color:var(--bad);border-color:#f3c1c1;background:#fff7f7}
     .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:14px}
     .kv .stat{background:#f8faff;border:1px solid var(--line);border-radius:12px;padding:13px}.kv .stat b{display:block;font-size:23px}.kv .stat span{color:var(--muted);font-size:12px}

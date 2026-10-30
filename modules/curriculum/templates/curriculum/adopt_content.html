@@ -5,16 +5,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Adopt Official Content · EduData Hub</title>
-  <style>
-    :root{--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb;--ok:#14804a}
+  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}"><style>
+    :root{--blue:var(--brand-blue);--green:var(--brand-green-dark);--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page);--ok:var(--status-success)}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}
-    .head{background:linear-gradient(120deg,#0f2749,#2563eb,#6d4aff);color:#fff;padding:20px 4vw}.head a{color:#fff}
+    .head{background:linear-gradient(120deg,var(--brand-blue-dark),var(--brand-blue),var(--brand-green-dark));color:#fff;padding:20px 4vw}.head a{color:#fff}
     .wrap{max-width:900px;margin:auto;padding:20px}
     .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:0 5px 18px #16345a0c}
     .card h2{margin:0 0 4px;font-size:18px}.sub{color:var(--muted);margin:0 0 14px}
     label{display:block;font-size:12px;font-weight:700;color:#40516c;margin-bottom:4px}
     select{width:100%;border:1px solid #cbd7e6;border-radius:9px;padding:10px;background:#fff}
-    .btn{border:0;border-radius:10px;padding:11px 16px;background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;font-weight:700;cursor:pointer;margin-top:12px}
+    .btn{border:0;border-radius:10px;padding:11px 16px;background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;font-weight:700;cursor:pointer;margin-top:12px}
     .current{background:#f0fbf4;border:1px solid #bfe6cf;border-radius:10px;padding:12px;margin-bottom:8px}
     .empty{padding:18px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);text-align:center}
   </style>

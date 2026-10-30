@@ -6,7 +6,7 @@
   <title>My Teaching — Today</title>
   <style>
     body{margin:0;background:#f5f7fb;color:#14243c;font:15px/1.6 Arial}
-    .head{background:linear-gradient(120deg,#12325f,#226ed4);color:#fff;padding:28px 6vw}
+    .head{background:linear-gradient(120deg,#12305a,#155eef);color:#fff;padding:28px 6vw}
     .head a{color:#fff}
     .wrap{max-width:1000px;margin:24px auto;padding:0 20px}
     .card{background:#fff;border:1px solid #dae3ef;border-radius:12px;padding:18px;margin-bottom:15px}
@@ -21,7 +21,7 @@
     .row:first-of-type{border-top:0}
     .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
     .stat{background:#f5f7fb;border:1px solid #dae3ef;border-radius:10px;padding:12px}
-    .stat b{display:block;font-size:22px;color:#12325f}
+    .stat b{display:block;font-size:22px;color:#12305a}
     @media(max-width:700px){.row{flex-direction:column;align-items:flex-start}}
   </style>
 </head>
@@ -56,7 +56,7 @@
             {% else %}
               <span class="badge planned">Not started</span>
             {% endif %}
-            <a class="btn" style="background:linear-gradient(120deg,#2563eb,#6d4aff);color:#fff;border:0;border-radius:9px;padding:8px 14px;font-weight:700;text-decoration:none" href="{% url 'module_curriculum:lesson_detail' item.lesson.pk %}">Open</a>
+            <a class="btn" style="background:linear-gradient(120deg,#155eef,#087f5b);color:#fff;border:0;border-radius:9px;padding:8px 14px;font-weight:700;text-decoration:none" href="{% url 'module_curriculum:lesson_detail' item.lesson.pk %}">Open</a>
           </div>
         </div>
       {% endfor %}

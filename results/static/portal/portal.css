@@ -15,11 +15,11 @@
   --line: #e2e8f0;
   --bg: #f1f5f9;
   --card: #ffffff;
-  --green: #16a34a;
+  --green: #15803d;
   --green-bg: #dcfce7;
-  --amber: #d97706;
+  --amber: #b45309;
   --amber-bg: #fef3c7;
-  --red: #dc2626;
+  --red: #b91c1c;
   --red-bg: #fee2e2;
   --radius: 14px;
   --shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 6px 18px rgba(15, 23, 42, .05);
@@ -283,12 +283,16 @@ textarea { resize: vertical; }
   --eh-line: #e2e8f0;
   --eh-bg: #f1f5f9;
   --eh-card: #ffffff;
-  --eh-green: #16a34a;
+  --eh-green: #15803d;
   --eh-green-bg: #dcfce7;
-  --eh-amber: #d97706;
+  --eh-amber: #b45309;
   --eh-amber-bg: #fef3c7;
-  --eh-red: #dc2626;
+  --eh-red: #b91c1c;
   --eh-red-bg: #fee2e2;
+  /* Brand accent for chrome (avatars, generic `.accent`), kept separate from
+     --eh-violet, which is a KPI *tone* (ic-blue/ic-green/…/ic-violet) — a
+     data-category colour, not a brand colour. */
+  --eh-brand: #155eef;
   --eh-violet: #6366f1;
   --eh-violet-bg: #ede9fe;
   --eh-cyan: #0ea5a4;
@@ -392,8 +396,8 @@ body.dark-mode .btn {
 body.dark-mode .btn:hover { background: #1e293b; }
 body.dark-mode .q a .ic,
 body.dark-mode .accent {
-  background: var(--eh-violet-bg);
-  color: var(--eh-violet);
+  background: rgba(21, 94, 239, .22);
+  color: #7fb0ff;
 }
 body.dark-mode .thumb-wr img,
 body.dark-mode .mini-table th,
@@ -431,9 +435,8 @@ body.dark-mode .class-card .cc-ic {
 }
 body.dark-mode .p-user img,
 body.dark-mode .p-avatar {
-  background: var(--eh-violet);
+  background: var(--eh-brand);
   color: #fff;
-}
 }
 
 /* ============================================================

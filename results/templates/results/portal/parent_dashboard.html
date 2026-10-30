@@ -10,13 +10,13 @@
 
   /* Hero — compact (≤80px) */
   .pp-hero{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
-    background:linear-gradient(115deg,#0c4a6e 0%,#0284c7 60%,#0ea5e9 100%);
+    background:linear-gradient(115deg,#12305a 0%,#155eef 60%,#0ca678 100%);
     border-radius:14px;padding:14px 20px;color:#fff;margin-bottom:14px;
     box-shadow:0 8px 22px rgba(14,165,233,.28);}
   .pp-hero-id{display:flex;align-items:center;gap:12px;}
   .pp-hero .av{width:46px;height:46px;border-radius:50%;overflow:hidden;flex-shrink:0;
     border:2px solid rgba(255,255,255,.7);background:#fff;display:flex;align-items:center;justify-content:center;
-    font-weight:800;color:#0284c7;font-size:1.1rem;}
+    font-weight:800;color:#12305a;font-size:1.1rem;}
   .pp-hero .av img{width:100%;height:100%;object-fit:cover;}
   .pp-hero h2{margin:0;font-size:1.05rem;font-weight:800;}
   .pp-hero .sub{font-size:.78rem;opacity:.92;margin-top:1px;}
@@ -28,11 +28,11 @@
   .pp-childcard{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid #e2e8f0;
     border-radius:14px;padding:10px 14px;text-decoration:none;flex-shrink:0;transition:.18s;min-width:200px;}
   .pp-childcard:hover{border-color:#7dd3fc;box-shadow:0 6px 16px rgba(14,165,233,.14);transform:translateY(-1px);}
-  .pp-childcard.active{border-color:#0ea5e9;background:#f0f9ff;box-shadow:0 6px 16px rgba(14,165,233,.18);}
+  .pp-childcard.active{border-color:#155eef;background:#f0f9ff;box-shadow:0 6px 16px rgba(14,165,233,.18);}
   .pp-childchip{display:inline-flex;align-items:center;gap:9px;background:#fff;border:1px solid #e2e8f0;
     border-radius:20px;padding:7px 16px 7px 8px;box-shadow:0 2px 8px rgba(15,23,42,.05);}
   .pp-childcard .c-avatar,.pp-childchip .c-avatar{width:34px;height:34px;border-radius:50%;overflow:hidden;
-    background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,#155eef,#087f5b);color:#fff;display:flex;align-items:center;justify-content:center;
     font-weight:800;font-size:.8rem;flex-shrink:0;}
   .pp-childcard .c-avatar img,.pp-childchip .c-avatar img{width:100%;height:100%;object-fit:cover;}
   .pp-cc-body b{display:block;font-size:.8rem;color:#0f172a;}
@@ -44,7 +44,7 @@
   .pp-card:hover{box-shadow:0 6px 18px rgba(15,23,42,.09);}
   .pp-card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
   .pp-card-head h3{margin:0;font-size:14px;font-weight:700;color:#0f172a;}
-  .pp-card-head a{font-size:.75rem;font-weight:700;color:#0ea5e9;text-decoration:none;}
+  .pp-card-head a{font-size:.75rem;font-weight:700;color:#155eef;text-decoration:none;}
   .pp-card-head a:hover{text-decoration:underline;}
 
   /* KPI strip */
@@ -63,7 +63,7 @@
   .pp-bar-label{width:110px;font-size:.76rem;font-weight:600;color:#334155;flex-shrink:0;
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .pp-bar-track{flex:1;height:10px;background:#f1f5f9;border-radius:6px;overflow:hidden;}
-  .pp-bar-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,#0ea5e9,#38bdf8);
+  .pp-bar-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,#155eef,#4c8dff);
     transition:width .4s cubic-bezier(.25,1,.5,1);}
   .pp-bar-val{width:44px;text-align:right;font-size:.76rem;font-weight:800;color:#0f172a;}
 
@@ -74,15 +74,15 @@
   .pp-table tbody td{padding:8px 10px;border-bottom:1px solid #f1f5f9;}
   .pp-table tbody tr:hover{background:#f8fafc;}
   .subj-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;}
-  .dot-c1{background:#0ea5e9;} .dot-c2{background:#10b981;} .dot-c3{background:#f59e0b;}
+  .dot-c1{background:#155eef;} .dot-c2{background:#10b981;} .dot-c3{background:#f59e0b;}
   .dot-c4{background:#8b5cf6;} .dot-c5{background:#ef4444;} .dot-c6{background:#14b8a6;}
   .score{display:inline-block;padding:3px 10px;border-radius:8px;font-weight:800;font-size:.72rem;}
   .score-hi{background:#d1fae5;color:#047857;} .score-mid{background:#fef3c7;color:#92400e;}
   .score-lo{background:#fee2e2;color:#b91c1c;}
   .pill{display:inline-block;padding:5px 14px;border-radius:9px;font-size:.75rem;font-weight:700;
     text-decoration:none;border:1px solid transparent;white-space:nowrap;transition:.15s;}
-  .pill-primary{background:#0ea5e9;color:#fff;} .pill-primary:hover{background:#0284c7;color:#fff;}
-  .pill-outline{background:#fff;color:#0ea5e9;border-color:#bae6fd;} .pill-outline:hover{background:#f0f9ff;color:#0284c7;}
+  .pill-primary{background:#155eef;color:#fff;} .pill-primary:hover{background:#12305a;color:#fff;}
+  .pill-outline{background:#fff;color:#155eef;border-color:#a9c9ff;} .pill-outline:hover{background:#f0f9ff;color:#12305a;}
 
   /* Fees */
   .pp-fee-big{font-size:26px;font-weight:800;color:#0f172a;}
@@ -106,7 +106,7 @@
   .pp-empty-ic{font-size:32px;filter:grayscale(1);opacity:.55;animation:ppFade .5s ease;}
   .pp-empty-title{font-size:13px;font-weight:600;color:#334155;margin-top:8px;}
   .pp-empty-sub{font-size:11px;color:#64748b;margin-top:3px;}
-  .pp-empty-cta{display:inline-block;font-size:.75rem;font-weight:700;color:#0ea5e9;text-decoration:none;margin-top:8px;}
+  .pp-empty-cta{display:inline-block;font-size:.75rem;font-weight:700;color:#155eef;text-decoration:none;margin-top:8px;}
   .pp-empty-cta:hover{text-decoration:underline;}
   @keyframes ppFade{from{opacity:0;transform:translateY(4px);}to{opacity:.55;transform:none;}}
 
@@ -117,7 +117,7 @@
   /* Footer */
   .portal-footer{margin-top:22px;padding:14px 4px;border-top:1px solid #e2e8f0;
     font-size:.72rem;color:#94a3b8;text-align:center;}
-  .portal-footer b{color:#0ea5e9;}
+  .portal-footer b{color:#155eef;}
 
   .pp-kpi, .pp-card{animation:ppIn .3s ease both;}
   @keyframes ppIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
@@ -239,7 +239,7 @@
           </div>
           {% endfor %}
           {% if d.snap.subject_avg|length > 5 %}
-            <a href="{{ results_url }}" style="font-size:.75rem;font-weight:700;color:#0ea5e9;text-decoration:none;">
+            <a href="{{ results_url }}" style="font-size:.75rem;font-weight:700;color:#155eef;text-decoration:none;">
               + {{ d.snap.subject_avg|length|add:"-5" }} more subjects →</a>
           {% endif %}
         {% else %}
@@ -293,7 +293,7 @@
         {% if d.events %}
           {% for e in d.events|slice:":3" %}
           <div class="pp-row">
-            <div class="av" style="flex-direction:column;font-size:.62rem;font-weight:800;color:#0ea5e9;line-height:1.1;">
+            <div class="av" style="flex-direction:column;font-size:.62rem;font-weight:800;color:#155eef;line-height:1.1;">
               {{ e.event_date|date:"d" }}<br>{{ e.event_date|date:"M" }}</div>
             <div class="grow"><b>{{ e.title }}</b>
               <small>{{ e.event_date|date:"D, d M — g:i A" }}</small></div>
@@ -376,7 +376,7 @@
           <a class="pill pill-primary" style="text-align:center;" href="{% url 'module_payments:parent_payment_home' %}">💳 Make Payment</a>
           <a class="pill pill-outline" style="text-align:center;" href="{% url 'parent_fee_statement' %}{% if d.child %}?child={{ d.child.student_id|urlencode }}{% endif %}">🧾 View Breakdown</a>
         </div>
-        <div style="font-size:.68rem;color:#94a3b8;margin-top:8px;">Paid via M-Pesa, bank or cash — updates in real time. <a href="{% url 'parent_fee_statement' %}{% if d.child %}?child={{ d.child.student_id|urlencode }}{% endif %}" style="color:#0ea5e9;font-weight:700;text-decoration:none;">Full statement →</a></div>
+        <div style="font-size:.68rem;color:#94a3b8;margin-top:8px;">Paid via M-Pesa, bank or cash — updates in real time. <a href="{% url 'parent_fee_statement' %}{% if d.child %}?child={{ d.child.student_id|urlencode }}{% endif %}" style="color:#155eef;font-weight:700;text-decoration:none;">Full statement →</a></div>
       </div>
 
       <div class="pp-card" id="transport">

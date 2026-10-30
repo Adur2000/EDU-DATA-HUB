@@ -5,10 +5,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Curriculum Intelligence · EduData Hub</title>
-  <style>
-    :root{--ink:#10233f;--muted:#63728a;--line:#dce5f0;--brand:#1967d2;--brand2:#7048e8;--ok:#14804a;--bg:#f4f7fb}
+  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}"><style>
+    :root{--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--brand:var(--brand-blue);--brand2:var(--brand-green-dark);--ok:var(--status-success);--bg:var(--surface-page)}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}
-    a{color:inherit}.top{background:linear-gradient(120deg,#102a56,#1967d2 62%,#7048e8);color:#fff;padding:24px 5vw}
+    a{color:inherit}.top{background:linear-gradient(120deg,var(--brand-blue-dark),var(--brand-blue) 62%,var(--brand-green-dark));color:#fff;padding:24px 5vw}
     .topbar,.hero,.wrap{max-width:1280px;margin:auto}.topbar{display:flex;justify-content:space-between;align-items:center}.brand{font-weight:800;font-size:18px}.back{border:1px solid #ffffff55;padding:8px 13px;border-radius:10px;text-decoration:none}
     .hero{padding:38px 0 12px}.eyebrow{text-transform:uppercase;letter-spacing:2px;font-size:11px;opacity:.75}.hero h1{font-size:clamp(28px,4vw,48px);margin:8px 0}.hero p{max-width:760px;color:#dceaff;font-size:16px}
     .wrap{padding:26px 24px 60px}.messages{list-style:none;padding:0}.messages li{padding:12px 15px;border-radius:10px;background:#fff;border-left:4px solid var(--brand);margin-bottom:10px;box-shadow:0 3px 14px #17345a12}

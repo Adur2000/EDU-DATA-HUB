@@ -37,7 +37,7 @@
     </div>
   </div>
   <div class="col-6 col-lg">
-    <div class="tr-kpi" style="background:linear-gradient(135deg,#7c3aed,#a855f7);">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#12305a,#155eef);">
       <div class="kpi-icon"><i class="bi bi-clipboard2-check"></i></div>
       <div class="kpi-label">Attendance (30d)</div>
       <div class="kpi-value">{% if att_total %}{{ att_rate }}%{% else %}—{% endif %}</div>
@@ -178,7 +178,7 @@
   {% if sections.sessions %}
   <div class="col-6 col-md-3 col-lg-2">
     <a href="{% url 'tuition_sessions' %}" class="tr-card d-flex align-items-center gap-2 p-2 text-decoration-none text-dark" style="font-size:.78rem;font-weight:600;">
-      <i class="bi bi-calendar-event" style="color:#8b5cf6;font-size:.95rem;"></i> New session
+      <i class="bi bi-calendar-event" style="color:#0ca678;font-size:.95rem;"></i> New session
     </a>
   </div>
   {% endif %}
@@ -206,7 +206,7 @@
   {% if sections.analytics %}
   <div class="col-6 col-md-3 col-lg-2">
     <a href="{% url 'tuition_analytics' %}" class="tr-card d-flex align-items-center gap-2 p-2 text-decoration-none text-dark" style="font-size:.78rem;font-weight:600;">
-      <i class="bi bi-bar-chart-line" style="color:#6366f1;font-size:.95rem;"></i> Reports
+      <i class="bi bi-bar-chart-line" style="color:#155eef;font-size:.95rem;"></i> Reports
     </a>
   </div>
   {% endif %}

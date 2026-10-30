@@ -7,45 +7,51 @@
 
     {% load static %}
 
-    {# Charts and a few legacy pages still pull from jsDelivr — warming the
-       connection here removes the DNS+TLS handshake from their critical path. #}
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+
+    {# Global blue/green brand tokens — one source of truth for every shell. #}
+    <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
+    {% if school_brand_css %}
+    {# Per-school brand accents only (validated hex, built server-side).
+       Status colours and Control Tower stay on the official palette. #}
+    <style>:root{ {{ school_brand_css }} }</style>
+    {% endif %}
 
     <style>
         body {
             margin: 0;
             font-family: Arial, sans-serif;
-            background: #f4f6f9;
+            background: var(--surface-page);
             transition: 0.3s;
         }
 
         /* ================= DARK MODE ================= */
         body.dark-mode {
-            background: #121212;
-            color: #eaeaea;
+            background: var(--surface-page);
+            color: var(--text-primary);
         }
 
         body.dark-mode .user-bar,
         body.dark-mode .page-container {
-            background: #1e1e1e !important;
-            color: #eaeaea;
+            background: var(--surface-card) !important;
+            color: var(--text-primary);
         }
 
         body.dark-mode table {
-            background: #1e1e1e;
-            color: #eaeaea;
+            background: var(--surface-card);
+            color: var(--text-primary);
         }
 
         /* Global fallback; branded tables scope their own thead override. */
         body.dark-mode th {
-            background: #333 !important;
-            color: #eaeaea !important;
+            background: var(--surface-muted) !important;
+            color: var(--text-primary) !important;
         }
 
         /* ================= TOP NAV ================= */
         nav {
-            background: linear-gradient(135deg, #6a11cb, #2575fc);
+            background: linear-gradient(135deg, #155eef, #087f5b);
             padding: 4px 10px;
             min-height: 35px;
             overflow: hidden;
@@ -112,7 +118,7 @@
 
         /* ================= USER BAR ================= */
         .user-bar {
-            background: white;
+            background: var(--surface-card);
             padding: 10px 18px;
             display: flex;
             justify-content: space-between;
@@ -132,7 +138,7 @@
         }
 
         .home-btn {
-            background: #185a9d;
+            background: var(--brand-blue);
             color: white;
             padding: 8px 16px;
             border-radius: 6px;
@@ -141,7 +147,7 @@
         }
 
         .home-btn:hover {
-            background: #0f3f73;
+            background: var(--brand-blue-dark);
         }
 
         /* ================= PROFILE ================= */
@@ -157,7 +163,7 @@
             width: 42px;
             height: 42px;
             border-radius: 50%;
-            border: 2px solid #2575fc;
+            border: 2px solid var(--brand-blue);
             object-fit: cover;
         }
 
@@ -186,7 +192,7 @@
         .edit-profile-btn {
             display: block;
             text-decoration: none;
-            background: #2575fc;
+            background: var(--brand-blue);
             color: white;
             padding: 10px;
             border-radius: 6px;
@@ -195,7 +201,7 @@
         }
 
         .logout-btn {
-            background: #ff4d4d;
+            background: var(--status-danger);
             color: white;
             border: none;
             padding: 8px 14px;
@@ -205,7 +211,7 @@
 
         /* ================= THEME BUTTON ================= */
         .theme-mini-btn {
-            background: #374151;
+            background: var(--brand-blue-dark);
             color: white;
             border: none;
             padding: 5px 8px;
@@ -215,14 +221,14 @@
         }
 
         .theme-mini-btn:hover {
-            background: #1f2937;
+            background: #0e2445;
         }
 
         hr {
             margin: 0;
             border: none;
             height: 2px;
-            background: #2575fc;
+            background: var(--brand-green);
         }
 
         .page-container {
@@ -233,23 +239,23 @@
         table {
             width: 100%;
             border-collapse: collapse;
-            background: white;
-            color: #111;
+            background: var(--surface-card);
+            color: var(--text-primary);
         }
 
         table th, table td {
             padding: 10px;
-            border: 1px solid #ddd;
+            border: 1px solid var(--border-default);
         }
 
         /* Global fallback; branded tables scope their own thead override. */
         table th {
-            background: #2575fc;
-            color: white;
+            background: var(--brand-blue);
+            color: var(--on-brand);
         }
 
         body.dark-mode table td {
-            border: 1px solid #444;
+            border: 1px solid var(--border-default);
         }
 
         /* ================= MOBILE / TABLET RESPONSIVE ================= */
@@ -362,13 +368,13 @@
             }
         }
 
-        /* The global table th rule (#2575fc white on light blue) was
+        /* The global table th rule (white on brand blue) was
            defeating the branded gradient headers on the admissions table
            in dark mode. Scope the override to table.adm only. */
         body.dark-mode table.adm th {
-            background: linear-gradient(135deg, #1d4ed8, #2563eb) !important;
+            background: linear-gradient(135deg, #155eef, #12305a) !important;
             color: #fff !important;
-            border-bottom: 2px solid #1e40af !important;
+            border-bottom: 2px solid #0b3f9e !important;
             text-transform: uppercase;
             letter-spacing: .05em;
             font-weight: 800 !important;

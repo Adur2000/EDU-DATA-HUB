@@ -80,10 +80,10 @@
     transform: translateX(2px);
 }
 .sidebar-menu li a.active {
-    background: #0ea5a4;
+    background: #155eef;
     color: #fff;
     font-weight: 600;
-    box-shadow: 0 1px 4px rgba(14, 165, 164, .35);
+    box-shadow: 0 1px 4px rgba(21, 94, 239, .35);
 }
 .sidebar-menu li.nav-divider {
     height: 1px;
@@ -112,7 +112,7 @@
     border-radius: 8px;
     background: #1e293b;
     border: 1px solid #334155;
-    border-left: 2px solid #16a34a;
+    border-left: 2px solid #15803d;
     color: #e2e8f0;
     font-size: 10px;
     line-height: 1.3;
@@ -195,8 +195,8 @@
 .sap-btn:hover { background: #1e293b; }
 .sap-btn.ghost { background: #e2e8f0; color: #0f172a; }
 .sap-btn.ghost:hover { background: #cbd5e1; }
-.sap-btn.teal { background: #0ea5a4; }
-.sap-btn.teal:hover { background: #0d9488; }
+.sap-btn.teal { background: #087f5b; }
+.sap-btn.teal:hover { background: #07694e; }
 
 /* Tables */
 .ana-scroll { overflow-x: auto; }
@@ -210,9 +210,9 @@
     text-transform: uppercase;
     letter-spacing: .05em;
     font-weight: 700;
-    background: #1d4ed8;
+    background: #155eef;
     color: #ffffff;
-    border-bottom: 2px solid #1e40af;
+    border-bottom: 2px solid #12305a;
     padding: 8px 10px;
     white-space: nowrap;
 }
@@ -220,9 +220,9 @@
 .ana-table thead th:last-child { border-top-right-radius: 8px; }
 .permissions-table th,
 .permissions-table thead th {
-    background: #1d4ed8;
+    background: #155eef;
     color: #ffffff;
-    border-bottom: 2px solid #1e40af;
+    border-bottom: 2px solid #12305a;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: .05em;
@@ -248,7 +248,7 @@
     width: 28px;
     height: 28px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #2575fc, #6a11cb);
+    background: linear-gradient(135deg, #155eef, #087f5b);
     color: #fff;
     font-size: 11px;
     font-weight: 700;
@@ -286,7 +286,7 @@
 .ana-cell-ok { background: #dcfce7; color: #166534; font-weight: 700; }
 .ana-cell-no { background: #fee2e2; color: #991b1b; font-weight: 700; }
 .ana-cell-na { background: #f8fafc; color: #cbd5e1; }
-.ana-rate-ok { color: #16a34a; font-weight: 700; }
+.ana-rate-ok { color: #15803d; font-weight: 700; }
 .ana-rate-warn { color: #d97706; font-weight: 700; }
 .ana-rate-bad { color: #dc2626; font-weight: 700; }
 
@@ -297,7 +297,7 @@
     white-space: nowrap;
 }
 .ana-stickycell { position: sticky; left: 0; background: #fff; z-index: 1; }
-thead .ana-stickycell { z-index: 3; background: #1d4ed8; color: #ffffff; }
+thead .ana-stickycell { z-index: 3; background: #155eef; color: #ffffff; }
 body.dark-mode thead .ana-stickycell { background: #1e293b; color: #e2e8f0; }
 /* Decorative dot (used beside a permission cell). NOT a checkbox. */
 .ana-dot {
@@ -309,26 +309,26 @@ body.dark-mode thead .ana-stickycell { background: #1e293b; color: #e2e8f0; }
     background: transparent;
     vertical-align: middle;
 }
-.ana-dot.on { background: #16a34a; border-color: #16a34a; }
+.ana-dot.on { background: #15803d; border-color: #15803d; }
 /* Real, clickable permission checkboxes (not decorative dots). */
 .ana-dotinput {
     width: 18px;
     height: 18px;
     margin: 0;
     vertical-align: middle;
-    accent-color: #0ea5a4;
+    accent-color: #155eef;
     cursor: pointer;
     user-select: none;
 }
-.ana-dotinput:focus { outline: 2px solid #6366f1; outline-offset: 1px; }
+.ana-dotinput:focus { outline: 2px solid #155eef; outline-offset: 1px; }
 body.dark-mode .ana-dotinput { background: #1e293b; border-color: #334155; }
-body.dark-mode .ana-dotinput:focus { outline-color: #818cf8; }
+body.dark-mode .ana-dotinput:focus { outline-color: #4c8dff; }
 
 /* Activity icons */
 .ana-act-ic { margin-right: 4px; }
-.ana-act-ic.edit { color: #2563eb; } .ana-act-ic.add { color: #16a34a; }
-.ana-act-ic.delete { color: #dc2626; } .ana-act-ic.allocate { color: #7c3aed; }
-.ana-act-ic.record { color: #d97706; } .ana-act-ic.other { color: #64748b; }
+.ana-act-ic.edit { color: #155eef; } .ana-act-ic.add { color: #15803d; }
+.ana-act-ic.delete { color: #b91c1c; } .ana-act-ic.allocate { color: #0e7490; }
+.ana-act-ic.record { color: #b45309; } .ana-act-ic.other { color: #64748b; }
 .ana-time-rel { color: #64748b; font-size: 12px; white-space: nowrap; }
 
 /* Empty state (same look as dashboard) */
@@ -352,7 +352,7 @@ body.dark-mode .sap-filters input,
 body.dark-mode .sap-filters select { background: #0f172a; border-color: #334155; color: #e2e8f0; }
 body.dark-mode .ana-stickycell { background: #111a2e; }
 body.dark-mode thead .ana-stickycell { background: #16203a; }
-body.dark-mode .ana-chip { background: #312e81; color: #c7d2fe; }
+body.dark-mode .ana-chip { background: #12305a; color: #a9c9ff; }
 body.dark-mode .ana-cell-na { background: #16203a; color: #334155; }
 body.dark-mode .sap-note { color: #94a3b8; }
 

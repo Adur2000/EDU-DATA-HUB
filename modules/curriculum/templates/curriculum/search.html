@@ -5,14 +5,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Curriculum Search · EduData Hub</title>
-  <style>
-    :root{--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb}
+  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}"><style>
+    :root{--blue:var(--brand-blue);--green:var(--brand-green-dark);--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page)}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}
-    .head{background:linear-gradient(120deg,#0f2749,#2563eb,#6d4aff);color:#fff;padding:20px 4vw}.head a{color:#fff}
+    .head{background:linear-gradient(120deg,var(--brand-blue-dark),var(--brand-blue),var(--brand-green-dark));color:#fff;padding:20px 4vw}.head a{color:#fff}
     .wrap{max-width:1000px;margin:auto;padding:20px}
     .search{display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap}
     .search input{flex:1;min-width:220px;border:1px solid #cbd7e6;border-radius:10px;padding:12px;background:#fff;font-size:15px}
-    .search button{border:0;border-radius:10px;padding:12px 20px;background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;font-weight:700;cursor:pointer}
+    .search button{border:0;border-radius:10px;padding:12px 20px;background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;font-weight:700;cursor:pointer}
     .filters{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
     .filters select{border:1px solid #cbd7e6;border-radius:9px;padding:9px;background:#fff;font-size:13px;max-width:230px}
     .filters .clear a{font-size:13px;color:var(--blue);text-decoration:none}

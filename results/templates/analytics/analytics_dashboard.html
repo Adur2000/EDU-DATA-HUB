@@ -11,23 +11,23 @@ body { background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Seg
 
 /* ── Header ─────────────────────────────────────────── */
 .ana-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
-.ana-back { display: inline-block; font-size: 12px; color: #6366f1; text-decoration: none; font-weight: 600; margin-bottom: 4px; }
+.ana-back { display: inline-block; font-size: 12px; color: #155eef; text-decoration: none; font-weight: 600; margin-bottom: 4px; }
 .ana-back:hover { text-decoration: underline; }
 .ana-head h1 { margin: 0; font-size: 24px; color: #0f172a; letter-spacing: -.4px; }
 .ana-school { font-weight: 500; color: #64748b; font-size: 16px; }
 .ana-sub { margin: 4px 0 0; color: #64748b; font-size: 12.5px; }
 .ana-head-actions { display: flex; gap: 8px; align-items: center; }
 .ana-btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 15px; border-radius: 9px; font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; cursor: pointer; transition: all .15s; }
-.ana-btn:hover { border-color: #6366f1; color: #4f46e5; }
-.ana-btn.primary { background: #4f46e5; border-color: #4f46e5; color: #fff; box-shadow: 0 2px 8px rgba(79,70,229,.3); }
-.ana-btn.primary:hover { background: #4338ca; color: #fff; }
+.ana-btn:hover { border-color: #155eef; color: #155eef; }
+.ana-btn.primary { background: #155eef; border-color: #155eef; color: #fff; box-shadow: 0 2px 8px rgba(21,94,239,.3); }
+.ana-btn.primary:hover { background: #12305a; color: #fff; }
 .ana-btn.ghost { background: transparent; }
 
 /* ── Filter bar ─────────────────────────────────────── */
 .ana-filters { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; }
 .ana-filters label { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #64748b; }
 .ana-filters select { min-width: 140px; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; color: #0f172a; background: #f8fafc; }
-.ana-filters select:focus { outline: 2px solid #c7d2fe; border-color: #6366f1; }
+.ana-filters select:focus { outline: 2px solid #a9c9ff; border-color: #155eef; }
 .ana-filter-actions { display: flex; gap: 8px; margin-left: auto; }
 
 /* ── KPI hero ───────────────────────────────────────── */
@@ -44,7 +44,7 @@ body { background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Seg
 /* ── Tabs ───────────────────────────────────────────── */
 .ana-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
 .ana-tab { padding: 8px 15px; border-radius: 999px; font-size: 13px; font-weight: 700; text-decoration: none; color: #475569; background: #fff; border: 1px solid #e2e8f0; transition: all .15s; white-space: nowrap; }
-.ana-tab:hover { border-color: #a5b4fc; color: #4f46e5; }
+.ana-tab:hover { border-color: #a9c9ff; color: #155eef; }
 .ana-tab.active { background: #0f172a; border-color: #0f172a; color: #fff; box-shadow: 0 2px 8px rgba(15,23,42,.25); }
 
 /* ── Cards ──────────────────────────────────────────── */
@@ -54,10 +54,10 @@ body { background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Seg
 .ana-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 14px 16px 0; }
 .ana-card-head h3 { margin: 0; font-size: 15px; color: #0f172a; letter-spacing: -.2px; }
 .ana-card-sub { margin: 3px 0 0; font-size: 11.5px; color: #94a3b8; }
-.ana-export { flex-shrink: 0; font-size: 11.5px; font-weight: 700; color: #4f46e5; background: #eef2ff; border: 1px solid #c7d2fe; padding: 5px 10px; border-radius: 8px; text-decoration: none; transition: all .15s; }
-.ana-export:hover { background: #4f46e5; color: #fff; border-color: #4f46e5; }
-.ana-insights { margin: 10px 16px 0; background: #f5f3ff; border-left: 3px solid #6366f1; border-radius: 0 8px 8px 0; padding: 8px 11px; }
-.ana-insights p { margin: 0 0 4px; font-size: 12px; color: #3730a3; line-height: 1.5; }
+.ana-export { flex-shrink: 0; font-size: 11.5px; font-weight: 700; color: #155eef; background: #eff6ff; border: 1px solid #a9c9ff; padding: 5px 10px; border-radius: 8px; text-decoration: none; transition: all .15s; }
+.ana-export:hover { background: #155eef; color: #fff; border-color: #155eef; }
+.ana-insights { margin: 10px 16px 0; background: #eff6ff; border-left: 3px solid #155eef; border-radius: 0 8px 8px 0; padding: 8px 11px; }
+.ana-insights p { margin: 0 0 4px; font-size: 12px; color: #12305a; line-height: 1.5; }
 .ana-insights p:last-child { margin-bottom: 0; }
 .ana-card-body { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
 .ana-chart { position: relative; height: 250px; }

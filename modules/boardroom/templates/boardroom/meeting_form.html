@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Schedule Meeting — Boardroom · EduData Hub</title>
 <style>
-:root{--bg:#0a0f1e;--panel:#101a30;--panel2:#0d1526;--line:#1e2a44;--txt:#e2e8f0;--mut:#8ea0bd;--ind:#6366f1;--gold:#f5b942;--grn:#22c55e;--red:#ef4444;--cyn:#22d3ee;}
+:root{--bg:#0a0f1e;--panel:#101a30;--panel2:#0d1526;--line:#1e2a44;--txt:#e2e8f0;--mut:#8ea0bd;--accent:#4c8dff;--gold:#f5b942;--grn:#22c55e;--red:#ef4444;--cyn:#22d3ee;}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--txt);font-family:'Inter',system-ui,sans-serif;font-size:14px;display:flex;min-height:100vh;}
 a{color:inherit;text-decoration:none}
@@ -18,7 +18,7 @@ a{color:inherit;text-decoration:none}
 .nav-lbl{font-size:10px;letter-spacing:1.4px;color:#5b6b8c;text-transform:uppercase;padding:16px 16px 6px;}
 .nav a{display:flex;align-items:center;gap:10px;padding:10px 16px;font-size:13px;color:#b7c4dd;transition:.15s;border-left:3px solid transparent;}
 .nav a:hover{background:#15223c;color:#fff;}
-.nav a.active{background:#15223c;color:#fff;border-left-color:var(--ind);}
+.nav a.active{background:#15223c;color:#fff;border-left-color:var(--accent);}
 .nav .ic{width:20px;text-align:center;font-size:15px;}
 .side-foot{margin-top:auto;padding:14px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--mut);}
 .main{flex:1;padding:22px 26px;max-width:1000px;}
@@ -26,7 +26,7 @@ a{color:inherit;text-decoration:none}
 .top h1{font-size:22px;color:#fff;}
 .top .sub{color:var(--mut);font-size:12.5px;margin-top:3px;}
 .btn{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--txt);font-size:13px;font-weight:600;cursor:pointer;transition:.15s;text-decoration:none;}
-.btn:hover{border-color:var(--ind);transform:translateY(-1px);}
+.btn:hover{border-color:var(--accent);transform:translateY(-1px);}
 .btn.gold{background:linear-gradient(135deg,#f5b942,#e89b0c);border:none;color:#1a1206;}
 .btn.ghost{background:transparent;}
 .grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;align-items:start;}
@@ -36,7 +36,7 @@ a{color:inherit;text-decoration:none}
 .f-row{margin-bottom:14px;}
 .f-row label{display:block;font-size:11px;color:var(--mut);font-weight:700;margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px;}
 .inp,.sel{background:var(--panel2);border:1px solid #2b3a5c;color:var(--txt);border-radius:9px;padding:10px 12px;font-size:13.5px;width:100%;box-sizing:border-box;}
-.inp:focus,.sel:focus{outline:none;border-color:var(--gold);}
+.inp:focus,.sel:focus{outline:none;border-color:var(--accent);}
 textarea.inp{min-height:80px;resize:vertical;}
 .f-row2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
 .toggle-row{display:flex;align-items:center;gap:10px;padding:11px 13px;background:var(--panel2);border:1px solid var(--line);border-radius:11px;font-size:13px;cursor:pointer;}
@@ -44,12 +44,12 @@ textarea.inp{min-height:80px;resize:vertical;}
 .switch input{opacity:0;width:0;height:0;}
 .switch .sl{position:absolute;inset:0;background:#27365c;border-radius:99px;cursor:pointer;transition:.2s;}
 .switch .sl::before{content:"";position:absolute;width:17px;height:17px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;}
-.switch input:checked + .sl{background:var(--ind);}
+.switch input:checked + .sl{background:var(--accent);}
 .switch input:checked + .sl::before{transform:translateX(19px);}
 .cands{display:flex;flex-direction:column;gap:7px;max-height:330px;overflow-y:auto;padding-right:4px;}
 .cand{display:flex;align-items:center;gap:10px;padding:9px 11px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;font-size:12.5px;cursor:pointer;transition:.15s;}
 .cand:hover{border-color:#2b4a7a;}
-.cand input{accent-color:var(--ind);width:15px;height:15px;}
+.cand input{accent-color:var(--accent);width:15px;height:15px;}
 .cand .c-name{color:#e2e8f0;font-weight:600;}
 .cand .c-tag{font-size:10px;color:var(--mut);margin-left:auto;white-space:nowrap;}
 .msg{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.35);color:#fca5a5;padding:11px 16px;border-radius:10px;margin-bottom:16px;font-size:13px;}

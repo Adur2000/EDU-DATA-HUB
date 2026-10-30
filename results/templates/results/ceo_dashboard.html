@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CEO Control Tower — EduData Hub</title>
+<link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
 <link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
@@ -42,7 +43,7 @@
 
     <!-- ============ KPI STRIP ============ -->
     <div class="ct-kpi-grid">
-        <div class="ct-kpi" style="--ct-accent:#6366f1;">
+        <div class="ct-kpi" style="--ct-accent:#4c8dff;">
             <div class="k-label">Total Schools</div>
             <div class="k-value">{{ total_schools }}</div>
             <div><span class="k-delta {% if active_schools >= inactive_schools %}up{% else %}down{% endif %}">
@@ -70,7 +71,7 @@
             <div class="k-value">{{ attendance_rate|floatformat:1 }}%</div>
             <div><span class="k-delta up">{{ present_count }} present</span></div>
         </div>
-        <div class="ct-kpi" style="--ct-accent:#6366f1;">
+        <div class="ct-kpi" style="--ct-accent:#4c8dff;">
             <div class="k-label">Pass Rate</div>
             <div class="k-value">{{ pass_rate|floatformat:1 }}%</div>
             <div><span class="k-delta flat">avg marks {{ average_marks|floatformat:1 }}</span></div>

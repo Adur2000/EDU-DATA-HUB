@@ -10,20 +10,32 @@
     --ct-border-2: #243355;
     --ct-text: #e2e8f0;
     --ct-muted: #8ea0bd;
-    --ct-gold: #f5b942;
-    --ct-emerald: #22c55e;
-    --ct-indigo: #6366f1;
-    --ct-red: #ef4444;
-    --ct-cyan: #22d3ee;
-    --ct-amber: #f59e0b;
+
+    /* Brand accents re-rendered for this permanently-dark shell.
+       #4C8DFF = 5.96:1 and #2EC4A0 = 8.65:1 against --ct-bg, so both stay
+       legible as text and as controls. */
+    --ct-blue: #4c8dff;          /* primary interactive accent (was indigo) */
+    --ct-green: #2ec4a0;         /* secondary brand accent */
+    --ct-blue-ink: #a9c9ff;      /* accent used as text */
+
+    --ct-emerald: #22c55e;       /* status: live indicator, positive delta */
+    --ct-red: #ef4444;           /* status: negative */
+    --ct-amber: #f59e0b;         /* status: attention */
+    --ct-gold: #f5b942;          /* retained for rank-1 / trial prestige */
+    --ct-cyan: #22d3ee;          /* chart + insight series only */
+
     --ct-radius: 14px;
+
+    /* Deprecated alias — renamed to --ct-blue; kept so page-level overrides
+       of --ct-indigo do not silently disappear. */
+    --ct-indigo: var(--ct-blue);
 }
 
 .ct-body {
     margin: 0;
     background:
-        radial-gradient(1200px 500px at 80% -10%, rgba(99, 102, 241, 0.16), transparent 60%),
-        radial-gradient(900px 400px at -10% 110%, rgba(245, 185, 66, 0.08), transparent 55%),
+        radial-gradient(1200px 500px at 80% -10%, rgba(21, 94, 239, 0.20), transparent 60%),
+        radial-gradient(900px 400px at -10% 110%, rgba(12, 166, 120, 0.10), transparent 55%),
         var(--ct-bg);
     color: var(--ct-text);
     font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -85,7 +97,7 @@
     width: 100%;
     padding: 5px 8px;
     margin: 1px 0;
-    border: 1px solid rgba(99, 102, 241, 0.28);
+    border: 1px solid rgba(76, 141, 255, 0.26);
     background: #131d3d;
     color: #f8fafc;
     border-radius: 8px;
@@ -99,15 +111,15 @@
 }
 .ct-nav a:hover,
 .ct-nav button:hover {
-    background: #1d2b55;
-    border-color: #818cf8;
+    background: #1a2b52;
+    border-color: var(--ct-blue);
     color: #fff;
     transform: translateX(1px);
 }
 .ct-nav a.active {
-    background: linear-gradient(90deg, rgba(245, 185, 66, 0.18), rgba(99, 102, 241, 0.18));
-    border: 1px solid rgba(245, 185, 66, 0.35);
-    color: var(--ct-gold);
+    background: linear-gradient(90deg, rgba(76, 141, 255, 0.22), rgba(46, 196, 160, 0.16));
+    border: 1px solid rgba(76, 141, 255, 0.45);
+    color: var(--ct-blue-ink);
     font-weight: 600;
 }
 .ct-nav .ic { font-size: 15px; width: 20px; text-align: center; }
@@ -128,7 +140,7 @@
 .ct-topbar h1 {
     font-size: 18px;
     margin: 0;
-    background: linear-gradient(90deg, #fff, #b9c6ff);
+    background: linear-gradient(90deg, #fff, #a9c9ff);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -178,7 +190,10 @@
     font-size: 12px;
     outline: none;
 }
-.ct-select:focus, .ct-input:focus { border-color: var(--ct-indigo); }
+.ct-select:focus, .ct-input:focus {
+    border-color: var(--ct-blue);
+    box-shadow: 0 0 0 3px rgba(76, 141, 255, 0.28);
+}
 .ct-btn {
     display: inline-flex;
     align-items: center;
@@ -194,17 +209,29 @@
     text-decoration: none;
     transition: transform 0.1s, border-color 0.15s;
 }
-.ct-btn:hover { border-color: var(--ct-indigo); transform: translateY(-1px); }
-.ct-btn.gold {
-    background: linear-gradient(135deg, #f5b942, #e09a1f);
-    color: #1a1204;
-    border: none;
-}
-.ct-btn.emerald {
-    background: linear-gradient(135deg, #22c55e, #15803d);
+.ct-btn:hover { border-color: var(--ct-blue); transform: translateY(-1px); }
+/* Primary action. The gold brand accent was retired for the blue/green
+   identity — `.gold` and `.indigo` stay as compatibility aliases so existing
+   markup keeps rendering as the primary button. 4.70:1 minimum for white text. */
+.ct-btn.primary,
+.ct-btn.gold,
+.ct-btn.indigo {
+    background: linear-gradient(135deg, #1b6bf5, #155eef);
     color: #fff;
     border: none;
 }
+.ct-btn.primary:hover,
+.ct-btn.gold:hover,
+.ct-btn.indigo:hover {
+    background: linear-gradient(135deg, #155eef, #12305a);
+}
+/* Positive/confirming action: solid deep green holds white text at 5.0:1. */
+.ct-btn.emerald {
+    background: #087f5b;
+    color: #fff;
+    border: none;
+}
+.ct-btn.emerald:hover { background: #07694e; }
 .ct-btn.red { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
 .ct-btn.ghost { background: transparent; }
 
@@ -228,7 +255,7 @@
     position: absolute;
     inset: 0 0 auto 0;
     height: 3px;
-    background: linear-gradient(90deg, var(--ct-accent, var(--ct-indigo)), transparent);
+    background: linear-gradient(90deg, var(--ct-accent, var(--ct-blue)), transparent);
 }
 .ct-kpi .k-label {
     color: var(--ct-muted);
@@ -323,9 +350,9 @@
     cursor: pointer;
     transition: all 0.15s;
 }
-.ct-tab:hover { color: #fff; border-color: var(--ct-indigo); }
+.ct-tab:hover { color: #fff; border-color: var(--ct-blue); }
 .ct-tab.active {
-    background: linear-gradient(135deg, var(--ct-indigo), #4338ca);
+    background: linear-gradient(135deg, #155eef, #12305a);
     color: #fff;
     border-color: transparent;
 }
@@ -355,7 +382,7 @@
     vertical-align: middle;
 }
 .ct-table tbody tr { transition: background 0.12s; }
-.ct-table tbody tr:hover { background: rgba(99, 102, 241, 0.08); }
+.ct-table tbody tr:hover { background: rgba(76, 141, 255, 0.10); }
 .ct-table .rank {
     display: inline-flex;
     align-items: center;
@@ -365,8 +392,8 @@
     border-radius: 8px;
     font-weight: 800;
     font-size: 12px;
-    background: rgba(99, 102, 241, 0.16);
-    color: #b9c6ff;
+    background: rgba(76, 141, 255, 0.18);
+    color: #a9c9ff;
 }
 .ct-table .rank.r1 { background: rgba(245, 185, 66, 0.2); color: var(--ct-gold); }
 .ct-table .rank.r2 { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; }
@@ -387,7 +414,7 @@
 
 /* Purple top banner (sits above the nav bar on Website & Marketing pages) */
 .ct-banner {
-    background: linear-gradient(135deg, #7c3aed, #6d28d9, #7c3aed);
+    background: linear-gradient(135deg, #12305a, #155eef 55%, #087f5b);
     color: #fff;
     padding: 14px 20px;
     display: flex;
@@ -395,8 +422,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    border-bottom: 1px solid rgba(167, 139, 250, .28);
-    box-shadow: 0 6px 20px rgba(124, 58, 237, .28);
+    border-bottom: 1px solid rgba(12, 166, 120, .35);
+    box-shadow: 0 6px 20px rgba(18, 48, 90, .35);
 }
 
 .ct-banner .ct-banner-title {
@@ -419,7 +446,7 @@
 
 .ct-banner-actions .ct-btn {
     background: #fff;
-    color: #1e1b4b;
+    color: #12305a;
     border: none;
     padding: 8px 14px;
     border-radius: 999px;
@@ -464,16 +491,16 @@
 
 .wm-tab:hover {
     color: #fff;
-    border-color: rgba(99, 102, 241, .4);
+    border-color: rgba(76, 141, 255, .5);
     transform: translateY(-1px);
 }
 
 /* Colour-coded page indicator + active state */
 .wm-tab.active {
-    background: linear-gradient(135deg, var(--ct-indigo), #4338ca);
+    background: linear-gradient(135deg, #155eef, #12305a);
     border-color: transparent;
     color: #fff;
-    box-shadow: 0 6px 16px rgba(99, 102, 241, .30);
+    box-shadow: 0 6px 16px rgba(21, 94, 239, .38);
 }
 
 .wm-tab.active::after {
@@ -483,12 +510,12 @@
     right: 12px;
     height: 2px;
     border-radius: 2px;
-    background: var(--ct-accent, var(--ct-indigo));
+    background: var(--ct-accent, var(--ct-blue));
 }
 
-.wm-tab.blue { --ct-accent: var(--ct-indigo); }
+.wm-tab.blue { --ct-accent: var(--ct-blue); }
 .wm-tab.gold { --ct-accent: var(--ct-gold); }
-.wm-tab.green { --ct-accent: var(--ct-emerald); }
+.wm-tab.green { --ct-accent: var(--ct-green); }
 .wm-tab.amber { --ct-accent: var(--ct-amber); }
 
 /* ================= KPI grid ================= */
@@ -514,7 +541,7 @@
     position: absolute;
     inset: 0 0 auto 0;
     height: 3px;
-    background: linear-gradient(90deg, var(--ct-accent, var(--ct-indigo)), transparent);
+    background: linear-gradient(90deg, var(--ct-accent, var(--ct-blue)), transparent);
 }
 
 .ct-kpi .k-label {
@@ -553,6 +580,11 @@
 
 /* ---------- Tables ---------- */
 .ct-table-wrap { overflow-x: auto; }
+
+/* Badge shell. The selector for this block had gone missing, so these
+   declarations were dropped by the parser along with an unmatched `}` —
+   restoring it gives every Control Tower badge the same pill geometry. */
+.ct-badge {
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -565,7 +597,7 @@
 }
 .ct-badge.paid { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); }
 .ct-badge.trial { background: rgba(245, 185, 66, 0.15); color: #fbbf24; border: 1px solid rgba(245, 185, 66, 0.35); }
-.ct-badge.custom { background: rgba(99, 102, 241, 0.16); color: #a5b4fc; border: 1px solid rgba(99, 102, 241, 0.4); }
+.ct-badge.custom { background: rgba(76, 141, 255, 0.16); color: #a9c9ff; border: 1px solid rgba(76, 141, 255, 0.4); }
 .ct-badge.expired { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
 .ct-badge.suspended { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5); }
 .ct-badge.active { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); }
@@ -586,7 +618,7 @@
 .ct-feed-item .f-ic { font-size: 16px; }
 .ct-feed-item b { color: #fff; }
 .ct-feed-item .f-time { color: var(--ct-muted); font-size: 11px; white-space: nowrap; }
-.ct-feed-item .f-sch { color: var(--ct-gold); }
+.ct-feed-item .f-sch { color: var(--ct-blue-ink); }
 
 /* ---------- Messages ---------- */
 .ct-msg {
@@ -615,8 +647,8 @@
     font-size: 13.5px;
     transition: border-color 0.15s, background 0.15s;
 }
-.ct-school-item:hover { border-color: var(--ct-indigo); }
-.ct-school-item.active { border-color: var(--ct-gold); background: rgba(245, 185, 66, 0.08); }
+.ct-school-item:hover { border-color: var(--ct-blue); }
+.ct-school-item.active { border-color: var(--ct-blue); background: rgba(76, 141, 255, 0.10); }
 .ct-school-item .s-meta { margin-left: auto; text-align: right; font-size: 10.5px; color: var(--ct-muted); }
 .ct-toggle-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
 .ct-toggle {
@@ -715,7 +747,7 @@
         display: block;
         position: absolute;
         left: 12px; top: 12px;
-        background: #185a9d;
+        background: #155eef;
         color: #fff;
         border: none;
         border-radius: 10px;
@@ -801,15 +833,15 @@
 .ct-sidebar {
     padding: 14px 10px 24px;
     scrollbar-width: thin;
-    scrollbar-color: rgba(99, 102, 241, 0.45) transparent;
+    scrollbar-color: rgba(76, 141, 255, 0.45) transparent;
 }
 .ct-sidebar::-webkit-scrollbar { width: 6px; }
 .ct-sidebar::-webkit-scrollbar-track { background: transparent; }
 .ct-sidebar::-webkit-scrollbar-thumb {
-    background: rgba(99, 102, 241, 0.4);
+    background: rgba(76, 141, 255, 0.45);
     border-radius: 99px;
 }
-.ct-sidebar::-webkit-scrollbar-thumb:hover { background: rgba(129, 140, 248, 0.6); }
+.ct-sidebar::-webkit-scrollbar-thumb:hover { background: rgba(126, 176, 255, 0.7); }
 
 .ct-brand {
     padding: 2px 6px 12px;
@@ -834,7 +866,7 @@
     font-size: 11.5px;
     font-weight: 500;
     border-radius: 8px;
-    border-color: rgba(99, 102, 241, 0.22);
+    border-color: rgba(76, 141, 255, 0.22);
     background: #131d3d;
     box-shadow: none;
 }
@@ -844,7 +876,7 @@
 .ct-nav .ic { font-size: 12px; width: 16px; }
 
 /* KPI accent variants (top gradient bar colour) */
-.ct-kpi.green { --ct-accent: var(--ct-emerald); }
+.ct-kpi.green { --ct-accent: var(--ct-green); }
 .ct-kpi.gold { --ct-accent: var(--ct-gold); }
 .ct-kpi.red { --ct-accent: var(--ct-red); }
 
@@ -872,7 +904,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(135deg, var(--ct-indigo), var(--ct-cyan));
+    background: linear-gradient(135deg, var(--ct-blue), var(--ct-green));
     color: #fff;
     font-size: 11px;
     font-weight: 700;
@@ -926,7 +958,7 @@
    beside the fixed ct-sidebar at every breakpoint.
    ========================================================= */
 .ct-ticker {
-    background: linear-gradient(135deg, #6a11cb, #2575fc);
+    background: linear-gradient(135deg, #12305a, #155eef);
     padding: 4px 10px;
     min-height: 35px;
     overflow: hidden;

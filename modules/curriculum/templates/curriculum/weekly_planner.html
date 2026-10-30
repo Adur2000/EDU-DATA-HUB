@@ -5,16 +5,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Weekly Teaching Planner · EduData Hub</title>
-  <style>
-    :root{--blue:#2563eb;--violet:#6d4aff;--ink:#14243d;--muted:#64748b;--line:#dbe4f0;--bg:#f3f6fb;--ok:#14804a;--warn:#b45309}
+  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}"><style>
+    :root{--blue:var(--brand-blue);--green:var(--brand-green-dark);--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page);--ok:var(--status-success);--warn:var(--status-warning)}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}
-    .head{background:linear-gradient(120deg,#0f2749,#2563eb,#6d4aff);color:#fff;padding:20px 4vw}.head a{color:#fff}
+    .head{background:linear-gradient(120deg,var(--brand-blue-dark),var(--brand-blue),var(--brand-green-dark));color:#fff;padding:20px 4vw}.head a{color:#fff}
     .wrap{max-width:1280px;margin:auto;padding:20px}
     .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px;box-shadow:0 5px 18px #16345a0c}
     .card h2{margin:0 0 4px;font-size:17px}.sub{color:var(--muted);margin:0 0 12px}
     .weekbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
     .weekbar a{font-size:12px;text-decoration:none;border:1px solid var(--line);padding:6px 10px;border-radius:8px;background:#f8faff}
-    .weekbar a.active{background:linear-gradient(120deg,var(--blue),var(--violet));color:#fff;border-color:transparent;font-weight:600}
+    .weekbar a.active{background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;border-color:transparent;font-weight:600}
     table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line);vertical-align:top}
     th{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
     .pill{display:inline-block;border-radius:99px;padding:2px 8px;font-size:11px;background:#e8efff;color:#254f9d;margin:1px 2px 1px 0}
