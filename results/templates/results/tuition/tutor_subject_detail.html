@@ -1,0 +1,86 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — {{ subject.name }}{% endblock %}
+{% block topbar_title %}{{ subject.name }}{% endblock %}
+{% block topbar_sub %}My Subjects{% endblock %}
+
+{% block content %}
+<div class="tp-hero">
+  <div>
+    <h1>📘 {{ subject.name }}</h1>
+    <p>Your sessions and the students you teach for this subject.</p>
+  </div>
+  <div class="tp-date">{{ today|date:"l, j F Y" }}</div>
+</div>
+
+<div class="row g-2 mb-3">
+  <div class="col-6 col-lg-3"><div class="tp-stat accent"><div class="n">{{ upcoming|length }}</div><div class="l">Upcoming sessions</div></div></div>
+  <div class="col-6 col-lg-3"><div class="tp-stat"><div class="n">{{ past|length }}</div><div class="l">Completed sessions</div></div></div>
+  <div class="col-6 col-lg-3"><div class="tp-stat good"><div class="n">{{ students|length }}</div><div class="l">My students</div></div></div>
+</div>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-calendar-event"></i> Upcoming sessions
+    <span class="tp-right">{{ upcoming|length }} scheduled</span></div>
+  {% if upcoming %}
+    {% for s in upcoming %}
+    <div class="tp-band">
+      <div class="time">{{ s.date|date:"d M Y" }}<br>{{ s.time_range }}</div>
+      <div class="body">
+        <div class="t">{{ s.get_session_type_display }}</div>
+        <div class="m"><i class="bi bi-people"></i> {{ s.n_students }} student{{ s.n_students|pluralize:"s" }}
+          · {{ s.status_display }}
+          {% if s.date > today %}<span class="tp-chip">Upcoming</span>{% elif s.date == today %}<span class="tp-chip green">Today</span>{% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="tp-empty"><i class="bi bi-calendar-x"></i>
+      <b>No upcoming sessions</b>
+      <span>New sessions for {{ subject.name }} will appear here once they are scheduled.</span>
+    </div>
+  {% endif %}
+</div>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-people"></i> My students
+    <span class="tp-right">{{ students|length }} enrolled</span></div>
+  {% if students %}
+    <div class="table-responsive">
+      <table class="table tr-table mb-0">
+        <thead><tr><th>Student</th><th>Gender</th><th>Grade</th><th>Registered</th></tr></thead>
+        <tbody>
+          {% for st in students %}
+          <tr>
+            <td><strong>{{ st.name }}</strong></td>
+            <td>{{ st.gender|default:"—" }}</td>
+            <td>{{ st.grade_level|default:"—" }}</td>
+            <td class="text-muted">{{ st.date_registered|date:"d M Y" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="tp-empty"><i class="bi bi-people"></i>
+      <b>No students yet</b>
+      <span>Students appear here once they are enrolled in your {{ subject.name }} sessions.</span>
+    </div>
+  {% endif %}
+</div>
+
+{% if past %}
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-clock-history"></i> Completed sessions</div>
+  {% for s in past %}
+  <div class="tp-band">
+    <div class="time">{{ s.date|date:"d M Y" }}<br>{{ s.time_range }}</div>
+    <div class="body">
+      <div class="t">{{ s.get_session_type_display }}</div>
+      <div class="m">{{ s.n_students }} student{{ s.n_students|pluralize:"s" }} · {{ s.status_display }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

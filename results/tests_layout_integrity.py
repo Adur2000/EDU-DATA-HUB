@@ -10,7 +10,10 @@ Rendered HTML is inspected — not just template source (unescaped, so
 labels may be written the way they appear on screen).
 """
 import html
+import re
+from pathlib import Path
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -138,3 +141,64 @@ class CtuitionCompactKpiTests(TuitionBase):
         self.assertIn("Customers & entitlements", body)
         self.assertIn("Scale & renewals", body)
         self.assertIn("padding:7px 9px 6px", body)  # reduced card size
+
+
+class DjangoCommentSyntaxTests(TestCase):
+    """``{# ... #}`` comments must never span lines.
+
+    Django's comment lexer matches ``{#...#}`` without ``DOTALL``, so a
+    comment split across lines is not recognised at all and is emitted
+    verbatim. Rendered just after ``</title>`` it ends up as text at the top
+    of ``<body>``; because the shell sets ``body{display:flex}``, that stray
+    text becomes an anonymous flex item and shoves the whole tuition shell
+    sideways — the sidebar survives but the main content area goes blank and
+    the raw ``{#`` is printed on screen.
+    """
+
+    def test_no_template_splits_a_comment_across_lines(self):
+        root = Path(settings.BASE_DIR)
+        offenders = []
+        for path in sorted(root.rglob("*.html")):
+            if {".venv", "node_modules", ".git"} & set(path.parts):
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            for lineno, line in enumerate(text.splitlines(), 1):
+                start = line.find("{#")
+                if start == -1:
+                    continue
+                if "#}" not in line[start + 2:]:
+                    offenders.append(f"{path.relative_to(root)}:{lineno}")
+        self.assertEqual(
+            offenders, [],
+            "Django {# #} comments are single-line only; a multi-line one is "
+            "rendered as literal text and breaks the page:\n  "
+            + "\n  ".join(offenders))
+
+    def test_tuition_shell_renders_no_raw_comment_markers(self):
+        centre = School.objects.create(
+            name="Comment Centre", code="CMT", tenant_mode="tuition_only")
+        user = User.objects.create_user(
+            username="cmt_admin", password="x", role="admin")
+        user.school = centre
+        user.save()
+        _fix_schooladmin(user, centre)
+        self.client.force_login(user)
+
+        resp = self.client.get(reverse("tuition_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertNotIn("{#", body,
+                         "a Django comment leaked into the rendered page")
+        # nothing but whitespace between <body> and the shell — a leaked
+        # comment there becomes an anonymous flex item and shoves the whole
+        # layout sideways
+        self.assertIn("<body>", body)
+        between = body.split("<body>", 1)[1].split("<aside", 1)[0]
+        cleaned = re.sub(r"<!--.*?-->", "", between, flags=re.S)
+        self.assertEqual(
+            cleaned.strip(), "",
+            f"stray content at the top of <body>: {cleaned.strip()[:120]!r}")
+        # …and the main content area actually carries the dashboard
+        self.assertIn("Today's sessions", body)
+        self.assertIn("Quick Actions", body)
+        self.assertIn("Finance summary", body)

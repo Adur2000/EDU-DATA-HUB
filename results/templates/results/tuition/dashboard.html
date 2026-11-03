@@ -1,20 +1,67 @@
 {% extends "results/tuition/base.html" %}
-{% block page_title %} — Dashboard{% endblock %}
-{% block topbar_title %}Dashboard{% endblock %}
-{% block topbar_sub %}Overview{% endblock %}
+{% block page_title %} — {% if is_tutor %}My Tutor Dashboard{% else %}Dashboard{% endif %}{% endblock %}
+{% block topbar_title %}{% if is_tutor %}My Tutor Dashboard{% else %}Dashboard{% endif %}{% endblock %}
+{% block topbar_sub %}{% if is_tutor %}Teaching Overview{% else %}Overview{% endif %}{% endblock %}
 
 {% block content %}
 <!-- Hero -->
 <div style="background:linear-gradient(135deg,#1e3a8a 0%,#3b82f6 100%);border-radius:12px;padding:13px 18px;color:#fff;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 6px 24px rgba(59,130,246,.3);">
   <div>
-    <h1 style="font-size:1.1rem;font-weight:800;margin:0;">🎓 Tuition Room</h1>
-    <p style="margin:4px 0 0;opacity:.85;font-size:.78rem;">{{ school.name|default:"Your School" }} — Extra-Learning Management System</p>
+    <h1 style="font-size:1.1rem;font-weight:800;margin:0;">{% if is_tutor %}👋 Welcome back, {{ tutor.name }}{% else %}🎓 Tuition Room{% endif %}</h1>
+    <p style="margin:4px 0 0;opacity:.85;font-size:.78rem;">{{ school.name|default:"Your School" }} — {% if is_tutor %}Here is your teaching overview · {{ today|date:"l, j F Y" }}{% else %}Extra-Learning Management System{% endif %}</p>
   </div>
   <div style="font-size:1.8rem;opacity:.2;">🎓</div>
 </div>
 
 <!-- KPI cards -->
 <div class="row g-2 mb-3">
+  {% if is_tutor %}
+  {# Six tutor KPIs — every figure scoped to this tutor's own records. #}
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#1d4ed8,#3b82f6);">
+      <div class="kpi-icon"><i class="bi bi-people"></i></div>
+      <div class="kpi-label">My Students</div>
+      <div class="kpi-value">{{ total_students }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#2878d0,#5b9bf5);">
+      <div class="kpi-icon"><i class="bi bi-book"></i></div>
+      <div class="kpi-label">My Subjects</div>
+      <div class="kpi-value">{{ my_subject_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#12305a,#155eef);">
+      <div class="kpi-icon"><i class="bi bi-calendar-day"></i></div>
+      <div class="kpi-label">Today's Sessions</div>
+      <div class="kpi-value">{{ today_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#0f766e,#14b8a6);">
+      <div class="kpi-icon"><i class="bi bi-calendar-event"></i></div>
+      <div class="kpi-label">Upcoming Sessions</div>
+      <div class="kpi-value">{{ upcoming_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#15803d,#22c55e);">
+      <div class="kpi-icon"><i class="bi bi-graph-up-arrow"></i></div>
+      <div class="kpi-label">Attendance Rate</div>
+      <div class="kpi-value">{% if att_total %}{{ att_rate }}%{% else %}—{% endif %}</div>
+      <div class="kpi-label" style="text-transform:none;letter-spacing:0;font-weight:500;opacity:.75;">{{ att_total }} mark{{ att_total|pluralize:"s" }} recorded</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tr-kpi" style="background:linear-gradient(135deg,#b45309,#f59e0b);">
+      <div class="kpi-icon"><i class="bi bi-clipboard2-check"></i></div>
+      <div class="kpi-label">Pending Assessments</div>
+      <div class="kpi-value">{{ pending_assessments }}</div>
+      <div class="kpi-label" style="text-transform:none;letter-spacing:0;font-weight:500;opacity:.75;">past date, no results yet</div>
+    </div>
+  </div>
+  {% else %}
   <div class="col-6 col-lg">
     <div class="tr-kpi" style="background:linear-gradient(135deg,#1d4ed8,#3b82f6);">
       <div class="kpi-icon"><i class="bi bi-person-video3"></i></div>
@@ -44,6 +91,7 @@
       <div class="kpi-label" style="text-transform:none;letter-spacing:0;font-weight:500;opacity:.75;">{{ att_total }} mark{{ att_total|pluralize:"s" }} recorded</div>
     </div>
   </div>
+  {% if show_finance %}
   <div class="col-6 col-lg">
     <div class="tr-kpi" style="background:linear-gradient(135deg,#b45309,#f59e0b);">
       <div class="kpi-icon"><i class="bi bi-cash-coin"></i></div>
@@ -59,7 +107,52 @@
       <div class="kpi-label" style="text-transform:none;letter-spacing:0;font-weight:500;opacity:.75;">charges minus payments, all time</div>
     </div>
   </div>
+  {% endif %}{% endif %}
 </div>
+
+{% if is_tutor %}
+<!-- My earnings — own rows only, and only once the admin marks them taught -->
+<div class="tr-card mb-3">
+  <div class="tr-card-header"><i class="bi bi-wallet2"></i> My Earnings
+    <small class="text-muted ms-auto">from taught sessions</small>
+  </div>
+  <div class="d-flex flex-wrap gap-3 align-items-center p-3">
+    <div style="min-width:170px;">
+      <div class="text-muted" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;">Total earned</div>
+      <div style="font-weight:800;font-size:1.35rem;color:#087f5b;">KES {{ tutor_earned }}</div>
+    </div>
+    <div style="min-width:150px;">
+      <div class="text-muted" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;">Due</div>
+      <div style="font-weight:800;font-size:1.15rem;">KES {{ tutor_due }}</div>
+    </div>
+    <div style="min-width:150px;">
+      <div class="text-muted" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;">Paid</div>
+      <div style="font-weight:800;font-size:1.15rem;color:#15803d;">KES {{ tutor_paid_out }}</div>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table tr-table mb-0">
+      <thead><tr><th>Session</th><th>Date</th><th>Note</th><th>Amount (KES)</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for e in tutor_earnings %}
+        <tr>
+          <td>{{ e.session }}</td>
+          <td>{{ e.session.date }}</td>
+          <td class="text-muted">{{ e.note|default:"—" }}</td>
+          <td><strong>{{ e.amount }}</strong></td>
+          <td>
+            {% if e.is_paid %}<span class="badge-active">Paid</span>
+            {% else %}<span class="badge-due">Due</span>{% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-4">No earnings yet — taught sessions appear here as soon as the administrator marks them.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
 
 <!-- Today / Upcoming / Finance -->
 <div class="row g-2 mb-3">
@@ -109,6 +202,7 @@
   </div>
 </div>
 
+{% if show_finance %}
 <div class="row g-2 mb-3">
   <div class="col-12 col-md-6">
     <div class="tr-card">
@@ -150,6 +244,7 @@
     </div>
   </div>
 </div>
+{% endif %}
 
 <!-- Quick actions — only what this user is allowed to use -->
 <div class="row g-2 mb-3">

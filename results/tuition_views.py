@@ -27,6 +27,7 @@ from .models import (
     TuitionAttendanceRecord,
     TuitionRoomFeeStructure,
     TuitionRoomPayment,
+    TuitionTutorPayment,
     TuitionTeacherAccess,
     TuitionLiveClass,
     SchoolSubscription,
@@ -68,15 +69,30 @@ def tuition_dashboard(request):
     # tuition_guard at the URL layer — see results/tuition_urls.py.
     from datetime import timedelta
 
-    from .tuition_auth import allowed_sections
+    from .tuition_auth import allowed_sections, linked_tutor
 
-    school = _school(request.user)
+    user   = request.user
+    school = _school(user)
     today  = timezone.now().date()
-    sections = allowed_sections(request.user, school)
+    sections = allowed_sections(user, school)
 
-    sessions    = TuitionRoomSession.objects.filter(school=school)
-    active      = sessions.filter(date__gte=today)
-    nonactive   = sessions.filter(date__lt=today)
+    # ── Whose dashboard is this? ───────────────────────────────────────────
+    # Platform operators and school admins run the tenant-wide overview. A
+    # login that is linked to a TuitionRoomTeacher gets the tutor's own view:
+    # its own sessions, its own students, and never tenant-wide money its
+    # section flags do not cover (a tutor holding only `can_attendance` used
+    # to see the whole centre's outstanding balance here).
+    role = getattr(user, "role", "") or ""
+    tutor = None if (user.is_superuser
+                     or role in ("admin", "ceo", "super_admin")) \
+        else linked_tutor(user, school)
+    is_tutor     = tutor is not None
+    show_finance = "finance" in sections
+
+    scope        = {"teacher": tutor} if is_tutor else {}
+    sessions     = TuitionRoomSession.objects.filter(school=school, **scope)
+    active       = sessions.filter(date__gte=today)
+    nonactive    = sessions.filter(date__lt=today)
     # Session hours are a fixed per-type mapping: aggregate in SQL instead of
     # loading every session row into Python on each dashboard load.
     from .models import TR_SESSION_TIME_DATA
@@ -97,8 +113,16 @@ def tuition_dashboard(request):
         "subject", "teacher").order_by("date")[:8]
 
     since = today - timedelta(days=30)
+    # A tutor's attendance rate covers the students enrolled in *their*
+    # sessions only — expressed as a subquery so a student in several of
+    # their sessions cannot inflate the count through a join.
+    att_scope = {}
+    if is_tutor:
+        att_scope = {"student__in": TuitionRoomStudent.objects.filter(
+            school=school, sessions__teacher=tutor)}
     att = TuitionAttendanceRecord.objects.filter(
-        student__school=school, date__gte=since).aggregate(
+        student__school=school, date__gte=since,
+        **att_scope).aggregate(
         total=Count("pk"),
         present=Count("pk", filter=Q(status="Present")))
     att_rate = (round(att["present"] / att["total"] * 100, 1)
@@ -106,27 +130,80 @@ def tuition_dashboard(request):
 
     # Money stays Decimal end-to-end; balances are the school-wide tuition
     # charges minus posted tuition payments (Tuition Room ledger only — the
-    # school Fees/Invoice ledger is deliberately not mixed in).
-    billed = (TuitionRoomFeeStructure.objects.filter(session__school=school)
-              .aggregate(t=Sum("amount"))["t"] or Decimal("0"))
-    paid_total = (TuitionRoomPayment.objects.filter(school=school)
+    # school Fees/Invoice ledger is deliberately not mixed in). It is only
+    # computed — and only rendered — for a viewer whose sections include
+    # `finance`; everyone else gets zeros and the cards are hidden.
+    billed = paid_total = collected_month = Decimal("0")
+    outstanding = Decimal("0")
+    recent_payments = []
+    if show_finance:
+        billed = (TuitionRoomFeeStructure.objects.filter(session__school=school)
                   .aggregate(t=Sum("amount"))["t"] or Decimal("0"))
-    collected_month = (TuitionRoomPayment.objects.filter(
-        school=school, date_paid__month=today.month,
-        date_paid__year=today.year).aggregate(t=Sum("amount"))["t"]
-        or Decimal("0"))
-    outstanding = max(billed - paid_total, Decimal("0"))
+        paid_total = (TuitionRoomPayment.objects.filter(school=school)
+                      .aggregate(t=Sum("amount"))["t"] or Decimal("0"))
+        collected_month = (TuitionRoomPayment.objects.filter(
+            school=school, date_paid__month=today.month,
+            date_paid__year=today.year).aggregate(t=Sum("amount"))["t"]
+            or Decimal("0"))
+        outstanding = max(billed - paid_total, Decimal("0"))
+        recent_payments = (TuitionRoomPayment.objects.filter(school=school)
+                           .select_related("student").order_by("-date_paid")[:5])
 
+    assessment_scope = {}
+    if is_tutor:
+        assessment_scope = {"subject__in": TuitionRoomSubject.objects.filter(
+            sessions__teacher=tutor)}
     due_assessments = TuitionRoomAssessment.objects.filter(
-        school=school, date__gte=today).count()
-    recent_payments = (TuitionRoomPayment.objects.filter(school=school)
-                       .select_related("student").order_by("-date_paid")[:5])
+        school=school, date__gte=today, **assessment_scope).count()
+
+    student_scope = {"sessions__teacher": tutor} if is_tutor else {}
+    my_subject_count = (TuitionRoomSubject.objects.filter(
+        school=school, sessions__teacher=tutor).distinct().count()
+        if is_tutor else 0)
+
+    # ── Tutor KPI strip (Part 4B) ─────────────────────────────────────────
+    # Six figures, every one computed from this tutor's own records — a
+    # centre-wide number must never land on the tutor dashboard.
+    today_count = upcoming_count = pending_assessments = 0
+    if is_tutor:
+        today_count = today_sessions.count()
+        upcoming_count = sessions.filter(date__gt=today).count()
+        # "Pending" = an assessment this tutor owns whose date has passed but
+        # which still has no recorded results at all.
+        pending_assessments = (
+            TuitionRoomAssessment.objects
+            .filter(school=school, date__lte=today)
+            .filter(Q(invigilator=tutor) | Q(subject__sessions__teacher=tutor))
+            .annotate(n_results=Count("results", distinct=True))
+            .filter(n_results=0).distinct().count())
+
+    # ── The tutor's own money (spec: shown live, only once taught) ────────
+    # Scoped to this tutor and to ``is_taught=True``: before the admin marks
+    # the session taught there is nothing here at all, and another tutor's
+    # rows are never reachable. This is the tutor's own pay, so it is not
+    # gated behind ``can_finance`` — that flag guards the tenant's books.
+    tutor_earnings = []
+    tutor_due = tutor_paid_out = tutor_earned = Decimal("0")
+    if is_tutor:
+        earned_qs = (TuitionTutorPayment.objects
+                     .filter(school=school, teacher=tutor, is_taught=True)
+                     .select_related('session__subject'))
+        tutor_earnings = earned_qs[:12]
+        tutor_due = (earned_qs.filter(is_paid=False)
+                     .aggregate(t=Sum('amount'))['t'] or Decimal("0"))
+        tutor_paid_out = (earned_qs.filter(is_paid=True)
+                          .aggregate(t=Sum('amount'))['t'] or Decimal("0"))
+        tutor_earned = tutor_due + tutor_paid_out
 
     context = {
         "section":          "dashboard",
         "school":           school,
+        "today":            today,
         "total_teachers":   TuitionRoomTeacher.objects.filter(school=school).count(),
-        "total_students":   TuitionRoomStudent.objects.filter(school=school).count(),
+        "total_students":   (TuitionRoomStudent.objects.filter(
+            school=school, **student_scope).distinct().count()
+            if is_tutor else TuitionRoomStudent.objects.filter(
+                school=school).count()),
         "active_sessions":  active.count(),
         "nonactive_sessions": nonactive.count(),
         "total_hours":      total_hours,
@@ -140,9 +217,29 @@ def tuition_dashboard(request):
         "paid_total":       paid_total,
         "collected_month":  collected_month,
         "outstanding":      outstanding,
-        "due_assessments":  due_assessments,
-        "recent_payments":  recent_payments,
-        "sections":         sections,
+        "due_assessments":  due_assessments,        "recent_payments": recent_payments,
+        # Template conditionals address sections by key (``{% if
+        # sections.finance %}``), and Django's dot-lookup silently resolves
+        # missing keys to False — on a plain set EVERY branch was dead, so no
+        # quick action or section link ever rendered for any role. A dict of
+        # granted sections makes the flags real again; Python callers still
+        # use the set returned by ``allowed_sections``.
+        "sections":         {sec: True for sec in sections},
+        # tutor-vs-manager view (spec §3B — the Tutor Dashboard shows the
+        # tutor's own assigned work, never the tenant's books)
+        "is_tutor":         is_tutor,
+        "tutor":            tutor,
+        "show_finance":     show_finance,
+        "my_subject_count": my_subject_count,
+        # tutor KPI strip (self-scoped, Part 4B)
+        "today_count":      today_count,
+        "upcoming_count":   upcoming_count,
+        "pending_assessments": pending_assessments,
+        # tutor earnings — own rows, taught only
+        "tutor_earnings":   tutor_earnings,
+        "tutor_due":        tutor_due,
+        "tutor_paid_out":   tutor_paid_out,
+        "tutor_earned":     tutor_earned,
     }
     return render(request, 'results/tuition/dashboard.html', context)
 
@@ -806,6 +903,65 @@ def tuition_finance(request):
             else:
                 messages.error(request, 'Payment not recorded — choose session, student and a valid positive amount.')
 
+        elif action == 'add_tutor_pay':
+            """Set what a tutor is owed for one session (Finance Room → Tutor
+            Payment). Amount only — nothing here is visible to the tutor
+            until the same admin marks the session as taught."""
+            session = _get_school_obj(TuitionRoomSession, request.POST.get('session_id'), school)
+            teacher = _get_school_obj(TuitionRoomTeacher,
+                                       request.POST.get('teacher_id'), school)
+            amt = _positive_amount(request.POST.get('amount'))
+            if session and teacher and amt:
+                _, created = TuitionTutorPayment.objects.update_or_create(
+                    school=school, session=session, teacher=teacher,
+                    defaults={
+                        'amount': amt,
+                        'note': request.POST.get('note', '').strip()[:200],
+                        'created_by': request.user,
+                    },
+                )
+                messages.success(
+                    request,
+                    'Tutor payment %s for %s.' %
+                    ('added' if created else 'updated', teacher.name))
+            else:
+                messages.error(
+                    request,
+                    'Tutor payment not saved — choose a session, a tutor and '
+                    'a valid positive amount.')
+
+        elif action in ('tutor_pay_taught', 'tutor_pay_paid'):
+            # Server-side, tenant-scoped: a crafted pk from another school
+            # simply does not match and the row is left untouched.
+            obj = TuitionTutorPayment.objects.filter(
+                pk=request.POST.get('pay_id'), school=school).first()
+            if obj is None:
+                messages.error(request, 'Tutor payment not found.')
+            else:
+                want = request.POST.get('value', '1') != '0'
+                if action == 'tutor_pay_taught':
+                    obj.is_taught = want
+                    obj.taught_at = timezone.now() if want else None
+                    label = 'Session marked as taught' if want \
+                        else 'Session marked as not taught'
+                else:
+                    obj.is_paid = want
+                    obj.paid_at = timezone.now() if want else None
+                    label = 'Tutor payment marked as paid' if want \
+                        else 'Tutor payment reopened'
+                obj.save(update_fields=['is_taught', 'taught_at', 'is_paid',
+                                        'paid_at', 'updated_at'])
+                messages.success(request, f'{label} — {obj.teacher.name}.')
+
+        elif action == 'del_tutor_pay':
+            obj = TuitionTutorPayment.objects.filter(
+                pk=request.POST.get('pay_id'), school=school).first()
+            if obj is None:
+                messages.error(request, 'Tutor payment not found.')
+            else:
+                obj.delete()
+                messages.success(request, 'Tutor payment removed.')
+
         return redirect('tuition_finance')
 
     fstu = request.GET.get('student', '')
@@ -840,6 +996,20 @@ def tuition_finance(request):
         'filter_student':  fstu,
         'filter_date':     fdt,
         'school':          school,
+        # ── Tutor Payment tab ────────────────────────────────────────
+        'tutor_teachers':  TuitionRoomTeacher.objects.filter(
+            school=school).order_by('name'),
+        'tutor_payments':  TuitionTutorPayment.objects.filter(school=school)
+                           .select_related('teacher', 'session__subject')
+                           .order_by('-created_at'),
+        'tp_total':        TuitionTutorPayment.objects.filter(school=school)
+                           .aggregate(t=Sum('amount'))['t'] or Decimal('0'),
+        'tp_taught':       TuitionTutorPayment.objects.filter(
+                               school=school, is_taught=True)
+                           .aggregate(t=Sum('amount'))['t'] or Decimal('0'),
+        'tp_paid':         TuitionTutorPayment.objects.filter(
+                               school=school, is_paid=True)
+                           .aggregate(t=Sum('amount'))['t'] or Decimal('0'),
     })
 
 

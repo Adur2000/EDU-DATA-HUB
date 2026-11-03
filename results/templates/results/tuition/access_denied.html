@@ -52,8 +52,7 @@
     {% if school and school.tenant_mode != "tuition_only" %}
       <a class="btn primary" href="{% url 'school_admin_dashboard' %}">← Back to dashboard</a>
     {% else %}
-      {# tuition-only tenants have no School Admin Dashboard to go back to —
-         linking it would loop straight back here (see views.school_admin_dashboard) #}
+      {# tuition-only tenants have no School Admin Dashboard to go back to — linking it would loop straight back here (see views.school_admin_dashboard) #}
       <a class="btn primary" href="{% url 'login' %}">Sign out / switch account</a>
     {% endif %}
     <a class="btn" href="{% url 'module_documentation:help_home' %}">Help &amp; Documentation</a>

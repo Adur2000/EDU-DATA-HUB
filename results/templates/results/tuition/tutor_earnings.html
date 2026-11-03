@@ -1,0 +1,105 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — My Earnings{% endblock %}
+{% block topbar_title %}My Earnings{% endblock %}
+{% block topbar_sub %}My Earnings{% endblock %}
+
+{% block content %}
+<div class="tp-hero">
+  <div>
+    <h1>💰 My Earnings</h1>
+    <p>Amounts your administrator has confirmed as taught. You cannot edit these records.</p>
+  </div>
+  <div class="tp-date">{{ n_sessions }} paid session{{ n_sessions|pluralize:"s" }}</div>
+</div>
+
+<div class="row g-2 mb-3">
+  <div class="col-6 col-lg-4">
+    <div class="tp-stat good">
+      <div class="n">KES {{ tp_total }}</div>
+      <div class="l">Total earned</div>
+      <div class="s">sessions marked taught by your administrator</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-4">
+    <div class="tp-stat warn">
+      <div class="n">KES {{ tp_due }}</div>
+      <div class="l">Amount due</div>
+      <div class="s">taught but not yet paid out</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-4">
+    <div class="tp-stat accent">
+      <div class="n">KES {{ tp_paid }}</div>
+      <div class="l">Amount paid</div>
+      <div class="s">{{ n_paid }} of {{ n_sessions }} session{{ n_sessions|pluralize:"s" }} settled</div>
+    </div>
+  </div>
+</div>
+
+<div class="tp-sec" id="payments">
+  <div class="tp-sec-head"><i class="bi bi-cash-stack"></i> Session payments
+    <span class="tp-right">settled amounts only — untaught sessions stay hidden</span></div>
+
+  {% if rows %}
+  <div class="table-responsive">
+    <table class="table tr-table mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Session</th><th>Subject</th><th>Session date</th>
+          <th class="text-end">Agreed amount</th><th>Payment status</th><th>Payment date</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in rows %}
+        <tr>
+          <td>
+            <b style="color:#12305A;">{{ p.session.get_session_type_display }}</b>
+            {% if p.note %}<div style="font-size:.74rem;color:#64748B;">{{ p.note }}</div>{% endif %}
+          </td>
+          <td>{{ p.session.subject.name|default:"—" }}</td>
+          <td class="text-muted">{{ p.session.date|date:"d M Y" }}</td>
+          <td class="text-end"><b style="color:#12305A;">KES {{ p.amount }}</b></td>
+          <td>
+            {% if p.is_paid %}<span class="tp-chip green"><i class="bi bi-check-circle-fill"></i>Paid</span>
+            {% else %}<span class="tp-chip amber"><i class="bi bi-clock"></i>Due</span>{% endif %}
+          </td>
+          <td class="text-muted">{% if p.is_paid and p.paid_at %}{{ p.paid_at|date:"d M Y" }}{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page_obj.has_other_pages %}
+  <div class="tp-pager">
+    {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}"><i class="bi bi-chevron-left"></i></a>{% endif %}
+    {% for n in page_obj.paginator.page_range %}
+      {% if page_obj.number == n %}<span class="cur">{{ n }}</span>
+      {% elif n > page_obj.number|add:'-3' and n < page_obj.number|add:'3' %}<a href="?page={{ n }}">{{ n }}</a>{% endif %}
+    {% endfor %}
+    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}"><i class="bi bi-chevron-right"></i></a>{% endif %}
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div class="tp-empty">
+    <i class="bi bi-wallet2"></i>
+    <b>No earnings yet</b>
+    <span>Amounts appear here the moment your administrator marks a session as taught —
+          sessions you have taught but that are not yet confirmed stay hidden from this list.</span>
+  </div>
+  {% endif %}
+</div>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-info-circle"></i> How earnings work</div>
+  <div style="padding:14px 16px;font-size:.84rem;color:#64748B;line-height:1.7;">
+    1. Your administrator sets the amount for a session.<br>
+    2. Until the session is marked taught, it does not appear on this page.<br>
+    3. Once taught, the amount is added to <b style="color:#B45309;">Amount due</b>.<br>
+    4. When it is paid out it moves to <b style="color:#087F5B;">Amount paid</b>.<br>
+    <span style="display:block;margin-top:8px;">This is your own pay only — tuition fee collections and
+      centre balances are administrator records and are never shown here.</span>
+  </div>
+</div>
+{% endblock %}

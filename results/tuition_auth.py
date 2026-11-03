@@ -426,6 +426,82 @@ def lands_in_tuition_room(user):
     return not has_school_job
 
 
+def tuition_home_for(user):
+    """Where a tuition identity lands, or ``None`` when it has none.
+
+    The single answer to "which tuition destination does this account own?"
+    It is consumed by ``portal_views._home_for_role``, which in turn drives
+    ``login_view``, the shared shell's ``home_url``, ``portal_login`` and the
+    news redirect — so every caller resolves destinations the same way.
+
+    Before this existed the decision was duplicated: ``login_view`` had its
+    own ladder (twice, in that module) while ``_home_for_role`` had a second
+    ladder with no tuition awareness at all, so a login created through
+    Tuition Management reached the ordinary school Teacher Dashboard the
+    moment anything other than the login POST resolved its home.
+
+    Rules (spec §5 table):
+
+      * **Tuition-only tenants** — parents and students enter their own
+        portal; every other manager-role login enters the Tuition Room.
+      * **A login that exists only for tuition** — a full-school student or
+        parent whose sole record is a ``TuitionStudentUserLink`` has no school
+        dashboard to go to (the school student dashboard hard-bounces such
+        accounts back to ``login``), so it enters the tuition portal too.
+      * **Full-school tenants, otherwise** — a login that exists *only* as a
+        Tuition Room tutor enters the Tuition Room. Its generic
+        ``role='teacher'`` never wins the decision.
+      * Anything else returns ``None`` so the school ladder decides, keeping
+        ordinary school teachers, students, parents and admins exactly where
+        they were (spec §3E/§3F — multi-role accounts keep their school home).
+
+    Cheap by design: this runs on every authenticated page render through
+    ``portal_shell``'s ``home_url``, so the role is checked before any
+    database access and the tuition-only path costs nothing but the school.
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return None
+    if getattr(user, "is_superuser", False):
+        return None
+    role = getattr(user, "role", "") or ""
+    if role not in ("parent", "student") and role not in _MANAGER_ROLES:
+        return None
+    school = getattr(user, "school", None)
+    if school is None:
+        return None
+    tuition_only = getattr(school, "tenant_mode", "full_school") == "tuition_only"
+
+    if role in ("parent", "student"):
+        if not tuition_only and not _tuition_only_portal_user(user, role):
+            return None
+        return "tuition_parent_portal" if role == "parent" \
+            else "tuition_student_portal"
+
+    return "tuition_dashboard" if lands_in_tuition_room(user) else None
+
+
+def _tuition_only_portal_user(user, role):
+    """True when this login exists *only* for tuition (no school portal).
+
+    A full-school student/parent who is also a school student keeps the school
+    portal — the tuition portal stays reachable from there (spec §3F). Only a
+    login with a tuition link and no school-side record is redirected, because
+    for that account the school dashboard is a dead end.
+    """
+    from .models import TuitionStudentUserLink
+
+    if role == "student":
+        if not TuitionStudentUserLink.objects.filter(
+                student_user=user).exists():
+            return False
+        return getattr(user, "student_profile", None) is None
+
+    if not TuitionStudentUserLink.objects.filter(parent=user).exists():
+        return False
+    from .portal import parent_children
+    return not parent_children(user)
+
+
 def entitled_tuition_school_ids():
     """Ids of schools with tuition data whose entitlement still allows access.
 

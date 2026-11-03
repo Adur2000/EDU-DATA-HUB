@@ -1,0 +1,80 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Assessments{% endblock %}
+{% block topbar_title %}Assessments{% endblock %}
+{% block topbar_sub %}Learning Activities{% endblock %}
+
+{% block content %}
+<div class="tp-hero is-student">
+  <div>
+    <h1>📝 Assessments</h1>
+    <p>What is scheduled for you, and which ones have already been marked.</p>
+  </div>
+  <div class="tp-date">{{ upcoming|length }} upcoming · {{ past|length }} completed</div>
+</div>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-calendar-event"></i> Upcoming
+    <span class="tp-right">{{ upcoming|length }} scheduled</span></div>
+  {% if upcoming %}
+    {% for a in upcoming %}
+    <div class="tp-band">
+      <div class="time">{{ a.date|date:"d M" }}<br>{% if a.start_time %}{{ a.start_time|time:"H:i" }}{% else %}TBA{% endif %}</div>
+      <div class="body">
+        <div class="t">{{ a.name }}</div>
+        <div class="m">
+          {{ a.subject.name|default:"General" }}
+          {% if a.examiner_name %} · Examiner {{ a.examiner_name }}{% endif %}
+          {% if a.invigilator %} · Invigilator {{ a.invigilator.name }}{% endif %}
+        </div>
+        <div class="m" style="margin-top:6px;">
+          <span class="tp-chip amber"><i class="bi bi-clock"></i>{{ a.state }}</span>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="tp-empty"><i class="bi bi-clipboard2-check"></i>
+      <b>No upcoming assessments</b>
+      <span>Nothing is scheduled for you at the moment. New assessments appear here
+            as soon as your tutor creates them.</span></div>
+  {% endif %}
+</div>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-check2-square"></i> Completed
+    <span class="tp-right">{{ n_marked }} marked</span></div>
+  {% if past %}
+    {% for a in past %}
+    <div class="tp-band">
+      <div class="time">{{ a.date|date:"d M" }}<br>{{ a.date|date:"Y" }}</div>
+      <div class="body">
+        <div class="t">{{ a.name }}</div>
+        <div class="m">{{ a.subject.name|default:"General" }}
+          {% if a.start_time %} · {{ a.start_time|time:"H:i" }}–{{ a.end_time|time:"H:i" }}{% endif %}</div>
+        <div class="m" style="margin-top:6px;">
+          {% if a.is_marked %}<span class="tp-chip green"><i class="bi bi-check-circle-fill"></i>{{ a.state }}</span>
+          {% else %}<span class="tp-chip grey"><i class="bi bi-hourglass-split"></i>{{ a.state }}</span>{% endif %}
+          {% if a.is_marked %}
+          <a class="tp-btn ghost" style="padding:3px 10px;font-size:.72rem;margin-left:8px;"
+             href="{% url 'tuition_student_results' %}">See my result</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="tp-empty"><i class="bi bi-journal-text"></i>
+      <b>No completed assessments yet</b>
+      <span>Assessments you have sat will be kept here with their marking status.</span></div>
+  {% endif %}
+</div>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-info-circle"></i> How marking works</div>
+  <div style="padding:14px 16px;font-size:.84rem;color:#64748B;line-height:1.7;">
+    An assessment moves to <b style="color:#087F5B;">Marked</b> only once your tutor has
+    recorded your score. Until then it stays <b style="color:#B45309;">Done — awaiting result</b>.
+    Scores appear on <a href="{% url 'tuition_student_results' %}" style="color:#155EEF;">My Results</a>.
+  </div>
+</div>
+{% endblock %}

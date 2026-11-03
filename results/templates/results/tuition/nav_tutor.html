@@ -1,0 +1,61 @@
+{# Tutor Portal sidebar — rendered by base.html when the viewer is a linked tutor. #}
+{# Server-side access is still tuition_guard(section): these anchors keep their #}
+{# real href as a no-JS fallback (the guard still denies it), while the data-lock #}
+{# attribute opens the restricted-feature modal instead of navigating away.      #}
+<nav class="tr-nav">
+  <div class="tr-nav-label">Overview</div>
+  <a href="{% url 'tuition_dashboard' %}" {% if section == 'dashboard' %}class="active"{% endif %}><i class="bi bi-grid-1x2"></i><span>My Dashboard</span></a>
+
+  <div class="tr-nav-label">My Teaching</div>
+  {% if tuition_sections.subjects %}
+  <a href="{% url 'tuition_tutor_subjects' %}" {% if section == 'tutor_subjects' %}class="active"{% endif %}><i class="bi bi-book"></i><span>My Subjects</span></a>
+  {% else %}
+  <a href="{% url 'tuition_tutor_subjects' %}" class="tr-nav-locked" data-lock="My Subjects"><i class="bi bi-book"></i><span>My Subjects</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
+  {% endif %}
+  {% if tuition_sections.students %}
+  <a href="{% url 'tuition_tutor_students' %}" {% if section == 'tutor_students' %}class="active"{% endif %}><i class="bi bi-people"></i><span>My Students</span></a>
+  {% else %}
+  <a href="{% url 'tuition_tutor_students' %}" class="tr-nav-locked" data-lock="My Students"><i class="bi bi-people"></i><span>My Students</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
+  {% endif %}
+  {% if tuition_sections.timetable %}
+  <a href="{% url 'tuition_tutor_timetable' %}" {% if section == 'tutor_timetable' %}class="active"{% endif %}><i class="bi bi-calendar3"></i><span>My Timetable</span></a>
+  {% else %}
+  <a href="{% url 'tuition_tutor_timetable' %}" class="tr-nav-locked" data-lock="My Timetable"><i class="bi bi-calendar3"></i><span>My Timetable</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
+  {% endif %}
+
+  <div class="tr-nav-label">Teaching Operations</div>
+  {% if tuition_sections.sessions %}
+  <a href="{% url 'tuition_sessions' %}" {% if section == 'sessions' %}class="active"{% endif %}><i class="bi bi-calendar-event"></i><span>Tuition Sessions</span></a>
+  {% else %}
+  <a href="{% url 'tuition_sessions' %}" class="tr-nav-locked" data-lock="Tuition Sessions"><i class="bi bi-calendar-event"></i><span>Tuition Sessions</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
+  {% endif %}
+  {% if tuition_sections.attendance %}
+  <a href="{% url 'tuition_attendance' %}" {% if section == 'attendance' %}class="active"{% endif %}><i class="bi bi-check2-square"></i><span>Attendance Register</span></a>
+  {% else %}
+  <a href="{% url 'tuition_attendance' %}" class="tr-nav-locked" data-lock="Attendance Register"><i class="bi bi-check2-square"></i><span>Attendance Register</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
+  {% endif %}
+  {% if tuition_sections.assessment %}
+  <a href="{% url 'tuition_assessment' %}" {% if section == 'assessment' %}class="active"{% endif %}><i class="bi bi-clipboard2-check"></i><span>Assessments &amp; Results</span></a>
+  {% else %}
+  <a href="#" class="tr-nav-locked" data-lock="Assessments &amp; Results"><i class="bi bi-clipboard2-check"></i><span>Assessments &amp; Results</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
+  {% endif %}
+  {% if tuition_sections.live %}
+  <a href="{% url 'tuition_live' %}" {% if section == 'live' %}class="active live-link"{% else %}class="live-link"{% endif %}><i class="bi bi-camera-video"></i><span>Live Classes</span><span class="live-pulse"></span></a>
+  {% else %}
+  <a href="{% url 'tuition_live' %}" class="tr-nav-locked" data-lock="Live Classes"><i class="bi bi-camera-video"></i><span>Live Classes</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
+  {% endif %}
+
+  <div class="tr-nav-label">Learning</div>
+  <a href="{% url 'tuition_library' %}" {% if section == 'library' %}class="active"{% endif %}><i class="bi bi-journal-bookmark"></i><span>Learning Resources</span></a>
+  {# Read-only: tutors recommend, an administrator approves and issues. #}
+
+  <div class="tr-nav-label">My Earnings</div>
+  <a href="{% url 'tuition_tutor_earnings' %}" {% if section == 'tutor_earnings' %}class="active"{% endif %}><i class="bi bi-wallet2"></i><span>Earnings Overview</span></a>
+  <a href="{% url 'tuition_tutor_earnings' %}#payments" {% if section == 'tutor_earnings' %}class="active"{% endif %}><i class="bi bi-cash-stack"></i><span>Session Payments</span></a>
+
+  <div class="tr-nav-label">Communication</div>
+  <a href="{% url 'tuition_tutor_notifications' %}" {% if section == 'tutor_notifications' %}class="active"{% endif %}><i class="bi bi-bell"></i><span>Notifications</span></a>
+
+  <div class="tr-nav-label">Account</div>
+  <a href="{% url 'edit_profile' %}"><i class="bi bi-person-circle"></i><span>My Profile</span></a>
+</nav>

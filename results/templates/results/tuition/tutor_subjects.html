@@ -1,0 +1,46 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — My Subjects{% endblock %}
+{% block topbar_title %}My Subjects{% endblock %}
+{% block topbar_sub %}My Teaching{% endblock %}
+
+{% block content %}
+<div class="tp-hero">
+  <div>
+    <h1>📚 My Subjects</h1>
+    <p>Everything you teach in this tuition room — only your own classes.</p>
+  </div>
+  <div class="tp-date">{{ today|date:"l, j F Y" }}</div>
+</div>
+
+{% if subjects %}
+<div class="tp-grid">
+  {% for s in subjects %}
+  <div class="tp-card">
+    <div class="d-flex justify-content-between align-items-start gap-2">
+      <h3>{{ s.name }}</h3>
+      {% if s.next_date %}
+        <span class="tp-chip green"><i class="bi bi-calendar-check"></i>Next {{ s.next_date|date:"d M" }}</span>
+      {% else %}
+        <span class="tp-chip grey">No session booked</span>
+      {% endif %}
+    </div>
+    <div class="tp-meta">
+      <span><i class="bi bi-people"></i> {{ s.n_students }} student{{ s.n_students|pluralize }}</span>
+      <span><i class="bi bi-calendar-event"></i> {{ s.n_sessions }} session{{ s.n_sessions|pluralize:"es" }}</span>
+      <span><i class="bi bi-arrow-up-right"></i> {{ s.n_upcoming }} upcoming</span>
+    </div>
+    <div class="tp-actions">
+      <a class="tp-btn primary" href="{% url 'tuition_tutor_subject_detail' s.pk %}"><i class="bi bi-box-arrow-in-right"></i>Open subject</a>
+      {% if s.n_students %}<a class="tp-btn ghost" href="{% url 'tuition_tutor_students' %}"><i class="bi bi-people"></i>My students</a>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="tp-sec"><div class="tp-empty">
+  <i class="bi bi-book"></i>
+  <b>No subjects assigned yet</b>
+  <span>Subjects appear here as soon as an administrator adds you to a tuition class or schedules a session for you.</span>
+</div></div>
+{% endif %}
+{% endblock %}

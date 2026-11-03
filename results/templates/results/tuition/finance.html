@@ -10,6 +10,7 @@
   <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tab-fees"><i class="bi bi-list-ul me-1"></i>Fee Structure</a></li>
   <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-payments"><i class="bi bi-cash me-1"></i>Payments</a></li>
   <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-statement"><i class="bi bi-file-text me-1"></i>Fee Statement</a></li>
+  <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tab-tutorpay"><i class="bi bi-person me-1"></i>Tutor Payment</a></li>
 </ul>
 
 <div class="tab-content">
@@ -198,6 +199,116 @@
     </div>
   </div>
 
+  <!-- ── Tutor Payment ── -->
+  <div class="tab-pane fade" id="tab-tutorpay">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+      <h6 class="fw-bold mb-0">Tutor Payment</h6>
+      <div class="d-flex gap-2 flex-wrap">
+        <span class="badge" style="background:#eff6ff;color:#155eef;">Set · KES {{ tp_total }}</span>
+        <span class="badge" style="background:#e8f8f1;color:#087f5b;">Taught · due KES {{ tp_taught }}</span>
+        <span class="badge" style="background:#dcfce7;color:#166534;">Paid out · KES {{ tp_paid }}</span>
+      </div>
+    </div>
+    <p class="text-muted" style="font-size:.85rem;">
+      <i class="bi bi-info-circle me-1"></i>
+      Set what a tutor is owed for each session. The amount appears on that
+      tutor's dashboard only after you mark the session as taught.
+    </p>
+
+    <!-- Set / update a payment -->
+    <div class="tr-card mb-3">
+      <div class="tr-card-header"><i class="bi bi-person-plus"></i> Set payment per session</div>
+      <form method="post" class="p-3 d-flex gap-3 flex-wrap align-items-end">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_tutor_pay">
+        <div>
+          <div class="form-label">Session</div>
+          <select name="session_id" id="tpSession" class="form-select" required style="min-width:270px;">
+            <option value="">— Select Session —</option>
+            {% for s in sessions %}<option value="{{ s.pk }}" data-teacher="{{ s.teacher_id|default:'' }}">{{ s }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <div class="form-label">Tutor</div>
+          <select name="teacher_id" id="tpTeacher" class="form-select" required style="min-width:190px;">
+            <option value="">— Select Tutor —</option>
+            {% for t in tutor_teachers %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <div class="form-label">Amount (KES)</div>
+          <input type="number" name="amount" class="form-select" step="0.01" min="0.01" required style="width:150px;">
+        </div>
+        <div>
+          <div class="form-label">Note <small class="text-muted">(optional)</small></div>
+          <input type="text" name="note" class="form-control" placeholder="e.g. revision class" style="min-width:190px;">
+        </div>
+        <button type="submit" class="btn btn-tr-primary"><i class="bi bi-plus-lg me-1"></i>Save</button>
+      </form>
+    </div>
+
+    <div class="tr-card">
+      <div class="tr-card-header"><i class="bi bi-wallet2"></i> All tutor payments</div>
+      <div class="table-responsive">
+        <table class="table tr-table mb-0">
+          <thead><tr>
+            <th>#</th><th>Tutor</th><th>Session</th><th>Amount (KES)</th>
+            <th>Status</th><th style="min-width:250px;">Actions</th>
+          </tr></thead>
+          <tbody>
+            {% for p in tutor_payments %}
+            <tr>
+              <td>{{ forloop.counter }}</td>
+              <td><strong>{{ p.teacher.name }}</strong>{% if p.note %}<br><small class="text-muted">{{ p.note }}</small>{% endif %}</td>
+              <td style="font-size:.83rem;">{{ p.session }}</td>
+              <td><strong>{{ p.amount }}</strong></td>
+              <td>
+                {% if p.is_paid %}<span class="badge-active">Paid {{ p.paid_at|date:"d M Y" }}</span>
+                {% elif p.is_taught %}<span class="badge-due">Taught · due</span>
+                {% else %}<span class="badge-inactive">Not taught yet</span>{% endif %}
+              </td>
+              <td>
+                <form method="post" class="d-inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="tutor_pay_taught">
+                  <input type="hidden" name="pay_id" value="{{ p.pk }}">
+                  {% if p.is_taught %}
+                  <input type="hidden" name="value" value="0">
+                  <button class="btn btn-tr-ghost btn-sm" title="Undo taught"><i class="bi bi-arrow-counterclockwise me-1"></i>Undo</button>
+                  {% else %}
+                  <input type="hidden" name="value" value="1">
+                  <button class="btn btn-tr-success btn-sm"><i class="bi bi-check2-square me-1"></i>Mark taught</button>
+                  {% endif %}
+                </form>
+                <form method="post" class="d-inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="tutor_pay_paid">
+                  <input type="hidden" name="pay_id" value="{{ p.pk }}">
+                  {% if p.is_paid %}
+                  <input type="hidden" name="value" value="0">
+                  <button class="btn btn-tr-ghost btn-sm" title="Reopen"><i class="bi bi-arrow-counterclockwise"></i></button>
+                  {% else %}
+                  <input type="hidden" name="value" value="1">
+                  <button class="btn btn-tr-primary btn-sm"><i class="bi bi-cash-coin me-1"></i>Pay</button>
+                  {% endif %}
+                </form>
+                <form method="post" onsubmit="return confirm('Delete this tutor payment?');" class="d-inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="del_tutor_pay">
+                  <input type="hidden" name="pay_id" value="{{ p.pk }}">
+                  <button class="btn btn-tr-danger btn-sm"><i class="bi bi-trash3"></i></button>
+                </form>
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-4">No tutor payments set yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
 </div>
 
 <!-- Add Payment Modal -->
@@ -253,6 +364,17 @@ const hash = window.location.hash;
 if (hash) {
   const tab = document.querySelector(`[href="${hash}"]`);
   if (tab) new bootstrap.Tab(tab).show();
+}
+
+// Tutor Payment: picking a session pre-selects the tutor assigned to it
+const tpSession = document.getElementById('tpSession');
+const tpTeacher = document.getElementById('tpTeacher');
+if (tpSession && tpTeacher) {
+  tpSession.addEventListener('change', function () {
+    const opt = tpSession.selectedOptions[0];
+    const tid = opt ? opt.dataset.teacher : '';
+    if (tid) tpTeacher.value = tid;
+  });
 }
 </script>
 {% endblock %}

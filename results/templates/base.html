@@ -13,8 +13,7 @@
     {# Global blue/green brand tokens — one source of truth for every shell. #}
     <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
     {% if school_brand_css %}
-    {# Per-school brand accents only (validated hex, built server-side).
-       Status colours and Control Tower stay on the official palette. #}
+    {# Per-school brand accents only (validated hex, built server-side); status colours and Control Tower stay on the official palette. #}
     <style>:root{ {{ school_brand_css }} }</style>
     {% endif %}
 

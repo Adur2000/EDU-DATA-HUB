@@ -1,0 +1,88 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Live Classes{% endblock %}
+{% block topbar_title %}Live Classes{% endblock %}
+{% block topbar_sub %}Digital Classroom{% endblock %}
+
+{% block content %}
+<div class="tp-hero is-student">
+  <div>
+    <h1>🎥 Live Classes</h1>
+    <p>Your video classes on La Suite Meet — you can only join classes you are enrolled in.</p>
+  </div>
+  <div class="tp-date">{{ upcoming|length }} upcoming</div>
+</div>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-camera-video"></i> Upcoming &amp; live
+    <span class="tp-right">{{ upcoming|length }} class{{ upcoming|length|pluralize:"es" }}</span></div>
+
+  {% if upcoming %}
+    {% for c in upcoming %}
+    <div class="tp-band">
+      <div class="time">{{ c.date|date:"d M" }}<br>{{ c.start_time|time:"H:i" }}</div>
+      <div class="body">
+        <div class="t">{{ c.title }}
+          {% if c.status == 'live' or c.is_live %}
+            <span class="tp-chip green" style="margin-left:6px;"><i class="bi bi-broadcast"></i>Live now</span>
+          {% elif c.status == 'scheduled' %}
+            <span class="tp-chip" style="margin-left:6px;">Scheduled</span>
+          {% endif %}
+        </div>
+        <div class="m">
+          {{ c.subject.name|default:"Tuition class" }}
+          {% if c.teacher %} · {{ c.teacher.name }}{% endif %}
+          · {{ c.date|date:"l, j F Y" }} · {{ c.start_time|time:"H:i" }}–{{ c.end_time|time:"H:i" }}
+        </div>
+        {% if c.description %}<div class="m" style="margin-top:4px;">{{ c.description|truncatechars:150 }}</div>{% endif %}
+
+        <div class="tp-actions" style="margin-top:9px;">
+          {% if c.is_live %}
+            <a class="tp-btn green" href="{% url 'tuition_student_live_join' c.pk %}"><i class="bi bi-camera-video-fill"></i>Join class now</a>
+          {% else %}
+            <a class="tp-btn ghost" href="{% url 'tuition_student_live_join' c.pk %}"><i class="bi bi-box-arrow-in-right"></i>Open classroom</a>
+          {% endif %}
+          <span class="tp-chip grey" style="align-self:center;">Room {{ c.room_name }}</span>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="tp-empty"><i class="bi bi-camera-video-off"></i>
+      <b>No live classes scheduled</b>
+      <span>When your centre opens a video class you are enrolled in, it will appear
+            here with a join button.</span></div>
+  {% endif %}
+</div>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-clock-history"></i> Past classes
+    <span class="tp-right">{{ past|length }} shown</span></div>
+  {% if past %}
+    {% for c in past %}
+    <div class="tp-band" style="opacity:.75;">
+      <div class="time" style="background:#F5F7FA;border-color:#E2E8F0;color:#64748B;">{{ c.date|date:"d M" }}<br>{{ c.start_time|time:"H:i" }}</div>
+      <div class="body">
+        <div class="t">{{ c.title }}
+          {% if c.status == 'ended' %}<span class="tp-chip grey" style="margin-left:6px;">Ended</span>
+          {% elif c.status == 'cancelled' %}<span class="tp-chip red" style="margin-left:6px;">Cancelled</span>{% endif %}
+        </div>
+        <div class="m">{{ c.subject.name|default:"Tuition class" }}
+          {% if c.teacher %} · {{ c.teacher.name }}{% endif %}</div>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="tp-empty"><i class="bi bi-check2-circle"></i>
+      <b>No past classes</b><span>Finished classes are kept here for reference.</span></div>
+  {% endif %}
+</div>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-shield-check"></i> Classroom security</div>
+  <div style="padding:14px 16px;font-size:.84rem;color:#64748B;line-height:1.7;">
+    Every class runs in its own private room. You can open a room only if you are on
+    its student list, and only while the class is open — your tutor always joins as
+    the moderator.
+  </div>
+</div>
+{% endblock %}

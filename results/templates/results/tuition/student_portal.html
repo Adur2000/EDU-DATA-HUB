@@ -1,130 +1,217 @@
 {% extends "results/tuition/base.html" %}
-{% block page_title %} — Student Portal{% endblock %}
-{% block topbar_title %}Student Portal{% endblock %}
-{% block topbar_sub %}My tuition journey{% endblock %}
+{% block page_title %} — Learning Portal{% endblock %}
+{% block topbar_title %}My Dashboard{% endblock %}
+{% block topbar_sub %}Learning Portal{% endblock %}
 
 {% block content %}
 {% if not student %}
-<div class="tr-card p-5 text-center">
-  <i class="bi bi-mortarboard" style="font-size:2.6rem;color:#6366f1;display:block;margin-bottom:12px;"></i>
-  <h5 class="fw-bold">No student profile linked yet</h5>
-  <p class="text-muted mb-0">Your login isn't connected to a tuition student record yet. Please ask the tuition office to link your account.</p>
-</div>
+<div class="tp-sec"><div class="tp-empty">
+  <i class="bi bi-mortarboard"></i>
+  <b>No student profile linked yet</b>
+  <span>Your login isn't connected to a tuition student record yet.
+        Please ask the tuition office to link your account.</span>
+</div></div>
 {% else %}
 
 <!-- Hero -->
-<div class="tr-hero">
+<div class="tp-hero is-student">
   <div>
-    <h1>🎓 Welcome back, {{ student.name }}</h1>
-    <p>{% if student.grade_level %}{{ student.grade_level }} · {% endif %}Here's how your tuition is going.</p>
+    <h1>👋 Hello, {{ student.name }}</h1>
+    <p>Welcome to your learning space. Here is your learning overview.</p>
   </div>
-  <div class="hero-ic"><i class="bi bi-mortarboard-fill"></i></div>
+  <div class="tp-date">{{ today|date:"l, j F Y" }}</div>
 </div>
 
-<!-- KPI cards -->
-<div class="row g-3 mb-4">
+<!-- Summary cards -->
+<div class="row g-2 mb-3">
   <div class="col-6 col-lg">
-    <div class="tr-kpi" style="background:linear-gradient(135deg,#1d4ed8,#3b82f6);">
-      <div class="kpi-icon"><i class="bi bi-check2-square"></i></div>
-      <div class="kpi-label">Attendance Rate</div>
-      <div class="kpi-value">{% if attendance_rate is not None %}{{ attendance_rate }}%{% else %}—{% endif %}</div>
+    <div class="tp-stat accent">
+      <div class="n">{{ n_subjects }}</div>
+      <div class="l">My Subjects</div>
+      <div class="s">subjects you are enrolled in</div>
     </div>
   </div>
   <div class="col-6 col-lg">
-    <div class="tr-kpi" style="background:linear-gradient(135deg,#6b21a8,#a855f7);">
-      <div class="kpi-icon"><i class="bi bi-journal-check"></i></div>
-      <div class="kpi-label">Assessments Taken</div>
-      <div class="kpi-value">{{ results|length }}</div>
+    <div class="tp-stat">
+      <div class="n">{{ n_upcoming }}</div>
+      <div class="l">Upcoming Sessions</div>
+      <div class="s">still to be taught</div>
     </div>
   </div>
   <div class="col-6 col-lg">
-    <div class="tr-kpi" style="background:linear-gradient(135deg,#0f766e,#14b8a6);">
-      <div class="kpi-icon"><i class="bi bi-book"></i></div>
-      <div class="kpi-label">My Subjects</div>
-      <div class="kpi-value">{{ subjects|length }}</div>
+    <div class="tp-stat">
+      <div class="n">{{ n_completed }}</div>
+      <div class="l">Completed Sessions</div>
+      <div class="s">already delivered</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tp-stat good">
+      <div class="n">{% if attendance_rate is not None %}{{ attendance_rate }}%{% else %}—{% endif %}</div>
+      <div class="l">Attendance Rate</div>
+      <div class="s">{{ attendance_total }} mark{{ attendance_total|pluralize:"s" }} recorded</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tp-stat warn">
+      <div class="n">{{ n_upcoming_assessments }}</div>
+      <div class="l">Upcoming Assessments</div>
+      <div class="s">still scheduled for you</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="tp-stat good">
+      <div class="n">{{ n_results }}</div>
+      <div class="l">Published Results</div>
+      <div class="s">scores your tutors have recorded</div>
     </div>
   </div>
 </div>
 
-<!-- Next session banner -->
+<!-- Next session -->
 {% if next_session %}
-<div class="mb-4">
-  <div class="tr-card p-3 d-flex align-items-center gap-3" style="border-left:4px solid #22c55e;">
-    <i class="bi bi-camera-video" style="font-size:1.6rem;color:#16a34a;"></i>
-    <div>
-      <strong>Next session:</strong> {{ next_session.subject|default:"Session" }} — {{ next_session.date|date:"D d M" }} at {{ next_session.time_range }}
-      {% if next_session.teacher %} with {{ next_session.teacher }}{% endif %}
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-alarm"></i> Your next session
+    <span class="tp-right">{{ next_session.date|date:"l, j F" }}</span></div>
+  <div class="tp-band">
+    <div class="time">{{ next_session.time_range }}</div>
+    <div class="body">
+      <div class="t">{{ next_session.subject.name|default:"Tuition session" }}
+        {% if next_session.date == today %}<span class="tp-chip green" style="margin-left:6px;">Today</span>{% endif %}</div>
+      <div class="m">
+        {{ next_session.get_session_type_display }}
+        {% if next_session.teacher %} · with {{ next_session.teacher.name }}{% endif %}
+        · {{ next_session.date|date:"d M Y" }}
+      </div>
+      <div class="tp-actions" style="margin-top:8px;">
+        <a class="tp-btn ghost" href="{% url 'tuition_student_sessions' %}"><i class="bi bi-calendar-event"></i>All sessions</a>
+        <a class="tp-btn ghost" href="{% url 'tuition_student_timetable' %}"><i class="bi bi-calendar3"></i>My timetable</a>
+      </div>
     </div>
   </div>
+</div>
+{% else %}
+<div class="tp-sec"><div class="tp-empty">
+  <i class="bi bi-calendar-plus"></i>
+  <b>No upcoming session scheduled</b>
+  <span>Nothing is booked for you right now. New sessions will appear here as soon
+        as your tuition centre schedules them.</span>
+</div></div>
+{% endif %}
+
+<!-- Live classes -->
+{% if live_classes %}
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-camera-video"></i> Live classes
+    <span class="tp-right"><a href="{% url 'tuition_student_live' %}" style="color:#155EEF;">View all</a></span></div>
+  {% for c in live_classes %}
+  <div class="tp-band">
+    <div class="time">{{ c.date|date:"d M" }}<br>{{ c.start_time|time:"H:i" }}</div>
+    <div class="body">
+      <div class="t">{{ c.title }}
+        {% if c.status == 'live' %}<span class="tp-chip green" style="margin-left:6px;">Live now</span>
+        {% elif c.status == 'scheduled' %}<span class="tp-chip" style="margin-left:6px;">Scheduled</span>{% endif %}</div>
+      <div class="m">{{ c.subject.name|default:"Tuition class" }}
+        {% if c.teacher %} · {{ c.teacher.name }}{% endif %}</div>
+    </div>
+  </div>
+  {% endfor %}
 </div>
 {% endif %}
 
-<div class="row g-3">
-  <!-- My sessions -->
-  <div class="col-12 col-lg-6">
-    <div class="tr-card h-100">
-      <div class="tr-card-header"><i class="bi bi-calendar-week"></i> My Sessions</div>
-      <div class="table-responsive">
-        <table class="table tr-table mb-0">
-          <thead><tr><th>Date</th><th>Time</th><th>Subject</th><th>Teacher</th></tr></thead>
-          <tbody>
-            {% for s in my_sessions %}
-            <tr>
-              <td>{{ s.date|date:"d M" }}</td>
-              <td class="text-muted">{{ s.time_range }}</td>
-              <td><strong>{{ s.subject|default:"—" }}</strong></td>
-              <td>{{ s.teacher|default:"—" }}</td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="4" class="text-center text-muted py-4">No sessions yet — you'll see them here once enrolled.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
+<!-- Recent results -->
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-bar-chart-line"></i> Latest results
+    <span class="tp-right"><a href="{% url 'tuition_student_results' %}" style="color:#155EEF;">View all</a></span></div>
+  {% if results %}
+    <div class="table-responsive">
+      <table class="table tr-table mb-0">
+        <thead><tr><th>Assessment</th><th>Subject</th><th>Date</th><th class="text-end">Score</th></tr></thead>
+        <tbody>
+          {% for r in results|slice:":6" %}
+          <tr>
+            <td><b style="color:#12305A;">{{ r.assessment.name }}</b></td>
+            <td>{{ r.assessment.subject.name|default:"—" }}</td>
+            <td class="text-muted">{{ r.assessment.date|date:"d M Y" }}</td>
+            <td class="text-end"><b style="color:#087F5B;">{{ r.score }}</b></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="tp-empty"><i class="bi bi-journal-check"></i>
+      <b>No results yet</b>
+      <span>Scores appear here as soon as your tutor records them for an assessment.</span></div>
+  {% endif %}
+</div>
+
+<!-- Subjects -->
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-book"></i> My subjects
+    <span class="tp-right"><a href="{% url 'tuition_student_subjects' %}" style="color:#155EEF;">Open subject library</a></span></div>
+  {% if subjects %}
+    <div style="padding:14px 16px;display:flex;gap:8px;flex-wrap:wrap;">
+      {% for s in subjects %}
+      <a class="tp-chip" style="text-decoration:none;font-size:.78rem;padding:7px 14px;"
+         href="{% url 'tuition_student_subject_detail' s.pk %}">{{ s.name }}</a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="tp-empty"><i class="bi bi-book"></i>
+      <b>No subjects yet</b>
+      <span>Your enrolled subjects will appear here once you are added to a tuition session.</span></div>
+  {% endif %}
+</div>
+
+<!-- My profile (Part 5M) -->
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-person-badge"></i> My profile</div>
+  <div style="padding:16px;">
+    <div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));">
+      <div>
+        <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:#64748B;">Student name</div>
+        <b style="color:#12305A;">{{ student.name }}</b>
+      </div>
+      <div>
+        <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:#64748B;">Student ID</div>
+        <b style="color:#12305A;">#{{ student.pk|stringformat:"06d" }}</b>
+      </div>
+      <div>
+        <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:#64748B;">Grade level</div>
+        <b style="color:#12305A;">{{ student.grade_level|default:"—" }}</b>
+      </div>
+      <div>
+        <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:#64748B;">Gender</div>
+        <b style="color:#12305A;">{{ student.gender|default:"—" }}</b>
+      </div>
+      <div>
+        <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:#64748B;">Registered</div>
+        <b style="color:#12305A;">{{ student.date_registered|date:"d M Y" }}</b>
+      </div>
+      <div>
+        <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:#64748B;">Login account</div>
+        <b style="color:#12305A;">{{ request.user.username }}</b>
+      </div>
+      <div>
+        <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:#64748B;">My subjects</div>
+        <b style="color:#12305A;">{{ n_subjects }} enrolled</b>
+      </div>
+      <div>
+        <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:#64748B;">My tutors</div>
+        <b style="color:#12305A;">{{ linked_tutors|length }}</b>
       </div>
     </div>
-  </div>
-
-  <!-- My results -->
-  <div class="col-12 col-lg-6">
-    <div class="tr-card h-100">
-      <div class="tr-card-header"><i class="bi bi-clipboard2-check"></i> My Results</div>
-      <div class="table-responsive">
-        <table class="table tr-table mb-0">
-          <thead><tr><th>Assessment</th><th>Subject</th><th>Score</th></tr></thead>
-          <tbody>
-            {% for r in results %}
-            <tr>
-              <td><strong>{{ r.assessment.name }}</strong></td>
-              <td class="text-muted">{{ r.assessment.subject|default:"—" }}</td>
-              <td>
-                {% if r.is_absent %}<span class="badge-absent badge">Absent</span>
-                {% else %}<span class="badge-active badge">{{ r.score }}</span>{% endif %}
-              </td>
-            </tr>
-            {% empty %}
-            <tr><td colspan="3" class="text-center text-muted py-4">No results released yet.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+    {% if linked_tutors %}
+    <div class="tp-meta" style="margin-top:12px;">
+      {% for t in linked_tutors %}<span><i class="bi bi-person-video3"></i> {{ t.name }}</span>{% endfor %}
     </div>
-  </div>
-
-  <!-- My subjects -->
-  <div class="col-12">
-    <div class="tr-card">
-      <div class="tr-card-header"><i class="bi bi-book"></i> Subjects I'm Enrolled In</div>
-      <div class="p-3 d-flex flex-wrap gap-2">
-        {% for sub in subjects %}
-        <span class="badge bg-primary bg-opacity-10 text-primary" style="font-size:.85rem;padding:8px 14px;border-radius:20px;">
-          <i class="bi bi-book me-1"></i>{{ sub.name }}
-        </span>
-        {% empty %}
-        <span class="text-muted">Not enrolled in any subjects yet.</span>
-        {% endfor %}
-      </div>
+    {% endif %}
+    <div class="tp-actions" style="margin-top:12px;">
+      <a class="tp-btn ghost" href="{% url 'edit_profile' %}"><i class="bi bi-gear"></i>Manage my account</a>
     </div>
   </div>
 </div>
+
 {% endif %}
 {% endblock %}

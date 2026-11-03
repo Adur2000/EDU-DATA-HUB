@@ -42,6 +42,7 @@ from .models import (
     TuitionRoomSubject,
     TuitionRoomTeacher,
     TuitionTeacherAccess,
+    TuitionTutorPayment,
     Student,
     TuitionStudentResult,
     TuitionStudentUserLink,
@@ -802,3 +803,133 @@ class ImportFromSchoolSecretTests(TuitionBase):
             name="Admission Pupil").exists())
         self.assertTrue(TuitionRoomTeacher.objects.filter(
             school=self.school_a, name="Admission Teacher").exists())
+
+
+class TutorPaymentTests(TuitionBase):
+    """Finance Room → Tutor Payment.
+
+    The admin sets what a tutor is owed per session; the amount only becomes
+    visible on that tutor's own dashboard once the same admin marks the
+    session as taught. Server-side throughout: crafted pks, invalid money and
+    cross-tenant posts must all be no-ops.
+    """
+
+    NOTE = "PW-NOTE-1"
+
+    def _set(self, amount="1500", note=NOTE, session=None, teacher=None):
+        self.client.force_login(self.admin_a)
+        return self.client.post(reverse("tuition_finance"), {
+            "action": "add_tutor_pay",
+            "session_id": (session or self.session).pk,
+            "teacher_id": (teacher or self.tutor).pk,
+            "amount": amount,
+            "note": note,
+        })
+
+    def test_admin_can_set_a_payment_per_session(self):
+        resp = self._set()
+        self.assertEqual(resp.status_code, 302)
+        row = TuitionTutorPayment.objects.get(
+            school=self.school_a, session=self.session, teacher=self.tutor)
+        self.assertEqual(row.amount, Decimal("1500"))
+        self.assertEqual(row.note, self.NOTE)
+        self.assertFalse(row.is_taught)
+        self.assertEqual(row.status, "pending")
+
+    def test_invalid_money_is_rejected_server_side(self):
+        for bad in ("abc", "-5", "0", "10.999"):
+            self.assertEqual(self._set(amount=bad).status_code, 302)
+        self.assertEqual(TuitionTutorPayment.objects.count(), 0)
+
+    def test_setting_it_again_updates_instead_of_duplicating(self):
+        self._set(amount="1000")
+        self._set(amount="2500")
+        self.assertEqual(
+            TuitionTutorPayment.objects.filter(session=self.session).count(), 1)
+        self.assertEqual(
+            TuitionTutorPayment.objects.get(session=self.session).amount,
+            Decimal("2500"))
+
+    def test_finance_room_renders_the_new_tab(self):
+        self.client.force_login(self.admin_a)
+        html = self.client.get(reverse("tuition_finance")).content.decode()
+        self.assertIn('href="#tab-tutorpay"', html)
+        self.assertIn("Tutor Payment", html)
+        self.assertIn("Set payment per session", html)
+
+    def test_tutor_sees_nothing_before_it_is_marked_taught(self):
+        self._set()
+        self.client.force_login(self.tutor_user)
+        html = self.client.get(reverse("tuition_dashboard")).content.decode()
+        # the card exists, but no amount and no note yet
+        self.assertIn("My Earnings", html)
+        self.assertNotIn(self.NOTE, html)
+        self.assertIn("No earnings yet", html)
+
+    def test_amount_appears_live_once_marked_taught(self):
+        self._set()
+        row = TuitionTutorPayment.objects.get(session=self.session)
+
+        self.client.force_login(self.admin_a)
+        self.client.post(reverse("tuition_finance"), {
+            "action": "tutor_pay_taught", "pay_id": row.pk, "value": "1"})
+        row.refresh_from_db()
+        self.assertTrue(row.is_taught)
+        self.assertIsNotNone(row.taught_at)
+
+        self.client.force_login(self.tutor_user)
+        html = self.client.get(reverse("tuition_dashboard")).content.decode()
+        self.assertIn(self.NOTE, html)
+        self.assertIn("1500", html)
+        self.assertIn("Due", html)
+
+    def test_another_tutors_payment_is_not_reachable(self):
+        other = TuitionRoomTeacher.objects.create(
+            school=self.school_a, name="Other Tutor", email="other2@tsa.test")
+        other_session = TuitionRoomSession.objects.create(
+            school=self.school_a, session_type="mid_morning",
+            subject=self.subject, teacher=other, date=TODAY)
+        TuitionTutorPayment.objects.create(
+            school=self.school_a, teacher=other, session=other_session,
+            amount=Decimal("9999"), note="SECRET-OTHER", is_taught=True)
+
+        # ours, also taught — so both rows qualify for display and only the
+        # scoping keeps them apart
+        self._set(note="MINE-NOTE")
+        mine = TuitionTutorPayment.objects.get(session=self.session)
+        self.client.force_login(self.admin_a)
+        self.client.post(reverse("tuition_finance"), {
+            "action": "tutor_pay_taught", "pay_id": mine.pk, "value": "1"})
+
+        self.client.force_login(self.tutor_user)
+        html = self.client.get(reverse("tuition_dashboard")).content.decode()
+        self.assertIn("MINE-NOTE", html)
+        self.assertNotIn("SECRET-OTHER", html)
+
+    def test_admin_can_mark_it_paid(self):
+        self._set()
+        row = TuitionTutorPayment.objects.get(session=self.session)
+        self.client.force_login(self.admin_a)
+        self.client.post(reverse("tuition_finance"), {
+            "action": "tutor_pay_paid", "pay_id": row.pk, "value": "1"})
+        row.refresh_from_db()
+        self.assertTrue(row.is_paid)
+        self.assertIsNotNone(row.paid_at)
+
+    def test_tutor_still_cannot_open_the_finance_room(self):
+        """Their own earnings are self-service; the tenant's books are not."""
+        self._set()
+        self.client.force_login(self.tutor_user)
+        resp = self.client.get(reverse("tuition_finance"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(resp["Location"].startswith("/tuition/finance"))
+
+    def test_cross_tenant_mark_taught_is_a_no_op(self):
+        self._set()
+        row = TuitionTutorPayment.objects.get(session=self.session)
+        self.client.force_login(self.admin_b)
+        self.client.post(reverse("tuition_finance"), {
+            "action": "tutor_pay_taught", "pay_id": row.pk, "value": "1"})
+        row.refresh_from_db()
+        self.assertFalse(row.is_taught)
+        self.assertIsNone(row.taught_at)

@@ -35,11 +35,76 @@ def tuition_context(request):
         "parent": "Parent",
     }.get(role, role.title() if role else "Staff")
 
-    return {
+    context = {
         "is_full_school_tenant": is_full_school,
         "tuition_role_badge": badge,
         "tuition_has_portals": True,  # Phase 1 portals are live
     }
+    context.update(_portal_shell(user, school, role))
+    return context
+
+
+#: Module switches a CEO can flip off per school. Students keep *seeing* the
+#: navigation item (it is part of the product), but it renders locked and the
+#: locked-feature modal opens instead of a silent redirect.
+_STUDENT_FEATURES = ("library", "exams", "results", "timetable", "attendance", "classes")
+
+
+def _portal_shell(user, school, role):
+    """Pick the sidebar shell for this viewer.
+
+    The shell is decided from the *account*, never from a querystring, and it
+    is resolved by one context processor so every existing route renders the
+    right navigation without touching the 34 individual views.
+
+    Returns ``portal_name`` / ``portal_nav_template`` / ``portal_brand`` plus
+    ``tuition_sections`` (the lock map for manager accounts) and
+    ``tuition_features`` (module switches for students).
+    """
+    if user is None or not getattr(user, "is_authenticated", False):
+        return {}
+
+    out = {}
+
+    if role == "student":
+        from .tuition_auth import SECTION_FLAGS
+        out.update({
+            "portal_name": "student",
+            "portal_nav_template": "results/tuition/nav_student.html",
+            "portal_brand": "Learning Portal",
+            "tuition_sections": {s: True for s in SECTION_FLAGS},
+        })
+        features = {k: True for k in _STUDENT_FEATURES}
+        if school is not None:
+            from .models import SchoolFeatureAccess
+            fa = SchoolFeatureAccess.objects.filter(school=school).values(*_STUDENT_FEATURES).first()
+            if fa:
+                features = {k: bool(fa.get(k, True)) for k in _STUDENT_FEATURES}
+        out["tuition_features"] = features
+        return out
+
+    if role in ("teacher", "staff"):
+        # Staff are never assigned a tuition class, but a *linked* member of
+        # staff still belongs in the tutor workspace rather than the admin one.
+        from .tuition_auth import SECTION_FLAGS, allowed_sections, linked_tutor
+        tutor = linked_tutor(user, school)
+        granted = allowed_sections(user, school)
+        out["tuition_sections"] = {s: (s in granted) for s in SECTION_FLAGS}
+        if tutor is not None:
+            out.update({
+                "portal_name": "tutor",
+                "portal_nav_template": "results/tuition/nav_tutor.html",
+                "portal_brand": "Tutor Portal",
+            })
+        # A school teacher who does not tutor here keeps the admin shell and
+        # is still denied by tuition_guard wherever their flags say no.
+        return out
+
+    # Admin / CEO / superuser and every other account keep the admin shell,
+    # where every section is open to them by definition.
+    from .tuition_auth import SECTION_FLAGS
+    out["tuition_sections"] = {s: True for s in SECTION_FLAGS}
+    return out
 
 
 def tuition_library_shell(request):

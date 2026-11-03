@@ -1,0 +1,60 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Notifications{% endblock %}
+{% block topbar_title %}Notifications{% endblock %}
+{% block topbar_sub %}Communication{% endblock %}
+
+{% block content %}
+<div class="tp-hero is-student">
+  <div>
+    <h1>🔔 Notifications</h1>
+    <p>Reminders, deadlines, published results and announcements for you.</p>
+  </div>
+  <div class="tp-date">{% if n_unread %}{{ n_unread }} unread{% else %}All read{% endif %}</div>
+</div>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-bell"></i> Inbox
+    <span class="tp-right">{{ page_obj.paginator.count }} message{{ page_obj.paginator.count|pluralize:"s" }}</span></div>
+
+  {% if page_obj.object_list %}
+    {% for n in page_obj.object_list %}
+    <div class="tp-band">
+      <div class="time" style="min-width:78px;background:{% if n.read_at %}#F5F7FA{% else %}#E6F6F0{% endif %};
+                               border-color:{% if n.read_at %}#E2E8F0{% else %}#c7ecdd{% endif %};
+                               color:{% if n.read_at %}#64748B{% else %}#087F5B{% endif %};">
+        {{ n.created_at|date:"d M" }}
+      </div>
+      <div class="body">
+        <div class="t">{{ n.title }}
+          {% if not n.read_at %}<span class="tp-chip green" style="margin-left:6px;">New</span>{% endif %}</div>
+        {% if n.body %}<div class="m">{{ n.body|truncatechars:180 }}</div>{% endif %}
+        <div class="m" style="margin-top:5px;">
+          <span class="tp-chip grey">{{ n.get_ntype_display }}</span>
+          <span class="tp-chip grey">{{ n.get_channel_display }}</span>
+          <span style="color:#94a3b8;">{{ n.created_at|date:"d M Y H:i" }}</span>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+
+    {% if page_obj.has_other_pages %}
+    <div class="tp-pager">
+      {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}"><i class="bi bi-chevron-left"></i></a>{% endif %}
+      {% for n in page_obj.paginator.page_range %}
+        {% if page_obj.number == n %}<span class="cur">{{ n }}</span>
+        {% elif n > page_obj.number|add:'-3' and n < page_obj.number|add:'3' %}<a href="?page={{ n }}">{{ n }}</a>{% endif %}
+      {% endfor %}
+      {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}"><i class="bi bi-chevron-right"></i></a>{% endif %}
+    </div>
+    {% endif %}
+
+  {% else %}
+    <div class="tp-empty">
+      <i class="bi bi-bell-slash"></i>
+      <b>No notifications yet</b>
+      <span>Session reminders, live-class notices, assessment deadlines and published
+            results will appear here as they happen.</span>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

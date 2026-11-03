@@ -1055,57 +1055,19 @@ def login_view(request):
 
                 if not SchoolSubscription.objects.filter(school=user.school).exists():
                     SchoolSubscription.create_trial(user.school)            # =========================
-            # CEO (SUPERUSER)
+            # DESTINATION — one resolver for every caller
             # =========================
-            if user.is_superuser:
-                return redirect("ceo_dashboard")
-
-            # =========================
-            # TENANT LANDING — Tuition Room only
-            # =========================
-            # A standalone tuition centre (tenant_mode = tuition_only) IS the
-            # Tuition Room, and a login created only as a Tuition Room tutor
-            # belongs there too — neither should ever see the School Admin
-            # Dashboard.
-            from .tuition_auth import lands_in_tuition_room
-            if lands_in_tuition_room(user):
-                return redirect("tuition_dashboard")
-
-            # =========================
-            # TEACHER
-            # =========================
-            if hasattr(user, "role") and user.role == "teacher":
-                return redirect("teacher_dashboard")
-
-            if hasattr(user, "role") and user.role == "staff":
-                # Role-based landing: an Accountant goes straight to the
-                # Accountant (finance) dashboard.
-                try:
-                    if user.staff_record.role == "Accountant":
-                        return redirect("accountant_dashboard")
-                except Exception:
-                    pass
-                return redirect("staff_dashboard")
-
-            # =========================
-            # STUDENT / PARENT PORTALS
-            # =========================
-            if hasattr(user, "role") and user.role == "student":
-                return redirect("student_dashboard")
-
-            if hasattr(user, "role") and user.role == "parent":
-                return redirect("parent_dashboard")
-
-            # =========================
-            # SCHOOL ADMIN
-            # =========================
-            if hasattr(user, "role") and user.role == "admin":
-                return redirect("school_admin_dashboard")
-
-            # =========================
-            # DEFAULT FALLBACK
-            # =========================
-            return redirect("dashboard")
+            # This ladder used to be duplicated inside this module (twice)
+            # while portal_views._home_for_role held a second, tuition-blind
+            # one — so the shell's home link, portal_login and the news
+            # redirect disagreed with login and bounced tuition logins to the
+            # school dashboards. Both now share _home_for_role, which asks
+            # tuition_auth.tuition_home_for first: Control Tower staff,
+            # tuition tutors, tuition-only students/parents, then the
+            # unchanged school role ladder (teacher / staff-accountant /
+            # student / parent / admin) with `dashboard` as the fallback.
+            from .portal_views import _home_for_role
+            return redirect(_home_for_role(user))
 
         else:
 
@@ -1843,57 +1805,19 @@ def login_view(request):
 
                 if not SchoolSubscription.objects.filter(school=user.school).exists():
                     SchoolSubscription.create_trial(user.school)            # =========================
-            # CEO (SUPERUSER)
+            # DESTINATION — one resolver for every caller
             # =========================
-            if user.is_superuser:
-                return redirect("ceo_dashboard")
-
-            # =========================
-            # TENANT LANDING — Tuition Room only
-            # =========================
-            # A standalone tuition centre (tenant_mode = tuition_only) IS the
-            # Tuition Room, and a login created only as a Tuition Room tutor
-            # belongs there too — neither should ever see the School Admin
-            # Dashboard.
-            from .tuition_auth import lands_in_tuition_room
-            if lands_in_tuition_room(user):
-                return redirect("tuition_dashboard")
-
-            # =========================
-            # TEACHER
-            # =========================
-            if hasattr(user, "role") and user.role == "teacher":
-                return redirect("teacher_dashboard")
-
-            if hasattr(user, "role") and user.role == "staff":
-                # Role-based landing: an Accountant goes straight to the
-                # Accountant (finance) dashboard.
-                try:
-                    if user.staff_record.role == "Accountant":
-                        return redirect("accountant_dashboard")
-                except Exception:
-                    pass
-                return redirect("staff_dashboard")
-
-            # =========================
-            # STUDENT / PARENT PORTALS
-            # =========================
-            if hasattr(user, "role") and user.role == "student":
-                return redirect("student_dashboard")
-
-            if hasattr(user, "role") and user.role == "parent":
-                return redirect("parent_dashboard")
-
-            # =========================
-            # SCHOOL ADMIN
-            # =========================
-            if hasattr(user, "role") and user.role == "admin":
-                return redirect("school_admin_dashboard")
-
-            # =========================
-            # DEFAULT FALLBACK
-            # =========================
-            return redirect("dashboard")
+            # This ladder used to be duplicated inside this module (twice)
+            # while portal_views._home_for_role held a second, tuition-blind
+            # one — so the shell's home link, portal_login and the news
+            # redirect disagreed with login and bounced tuition logins to the
+            # school dashboards. Both now share _home_for_role, which asks
+            # tuition_auth.tuition_home_for first: Control Tower staff,
+            # tuition tutors, tuition-only students/parents, then the
+            # unchanged school role ladder (teacher / staff-accountant /
+            # student / parent / admin) with `dashboard` as the fallback.
+            from .portal_views import _home_for_role
+            return redirect(_home_for_role(user))
 
         else:
 

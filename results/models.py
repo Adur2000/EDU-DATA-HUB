@@ -3737,6 +3737,70 @@ class TuitionRoomPayment(models.Model):
         return f"{self.student} — KES {self.amount}"
 
 
+class TuitionTutorPayment(models.Model):
+    """What the tuition centre owes a tutor for one delivered session.
+
+    Kept completely separate from :class:`TuitionRoomPayment` (money coming
+    *in* from students) and from the school Fees/Invoice ledger — this is
+    money going *out* to a tutor, so it needs its own table and its own
+    Finance Room tab.
+
+    Lifecycle (driven by the tuition admin, never by the tutor):
+
+    1. Admin sets the amount for a session → ``is_taught`` stays ``False``
+       and the tutor sees nothing yet.
+    2. Admin marks the session taught → ``is_taught`` flips on, ``taught_at``
+       is stamped and the amount appears on that tutor's dashboard.
+    3. Admin pays out → ``is_paid`` flips on, ``paid_at`` is stamped.
+
+    One row per (session, tutor): the amount is a property of that session,
+    not an accumulating list of adjustments.
+    """
+    school = models.ForeignKey(School, on_delete=models.CASCADE,
+                               related_name='tuition_tutor_payments')
+    teacher = models.ForeignKey('TuitionRoomTeacher', on_delete=models.CASCADE,
+                                related_name='tutor_payments')
+    session = models.ForeignKey(TuitionRoomSession, on_delete=models.CASCADE,
+                                related_name='tutor_payments')
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    note = models.CharField(max_length=200, blank=True)
+
+    is_taught = models.BooleanField(default=False)
+    taught_at = models.DateTimeField(null=True, blank=True)
+    is_paid = models.BooleanField(default=False)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['session', 'teacher'],
+                name='tr_tutor_pay_one_per_session'),
+        ]
+
+    @property
+    def status(self):
+        if self.is_paid:
+            return 'paid'
+        if self.is_taught:
+            return 'taught'
+        return 'pending'
+
+    @property
+    def status_display(self):
+        return {'paid': 'Paid', 'taught': 'Taught — due',
+                'pending': 'Not taught yet'}[self.status]
+
+    def __str__(self):
+        return f"{self.teacher} — KES {self.amount} ({self.status})"
+
+
 class TuitionTeacherAccess(models.Model):
     """Per-teacher section access for the Tuition Room."""
     teacher        = models.OneToOneField(TuitionRoomTeacher, on_delete=models.CASCADE,

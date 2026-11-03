@@ -21,14 +21,43 @@ dashboard they land on enforces entitlement + permission. Portal routes use
 ``tuition_portal_guard`` (role + entitlement, no can_manage_tuition).
 """
 
+from functools import wraps
+
 from django.urls import path
 
 from . import tuition_library as tl
 from . import tuition_views as tv
 from . import tuition_phase1_views as p1
+from . import tuition_portals as tp
 from .tuition_auth import tuition_access_denied, tuition_guard, tuition_portal_guard
 
 g = tuition_guard  # local shorthand for the section map below
+_learn = tuition_portal_guard(["student"])  # Student Learning Portal pages
+
+
+def _tutor(section):
+    """``tuition_guard(section)`` for the Tutor Portal, with the caller's own
+    tutor identity proved *first*.
+
+    A student, parent or unlinked manager who edits a ``/tuition/my/...`` URL
+    gets a 404 rather than a redirect that names where they were turned back
+    from. Every other rule — login, entitlement, section flags, POST and
+    export denial — still runs inside ``tuition_guard`` untouched.
+    """
+    guarded = g(section)
+
+    def decorator(view_func):
+        inner = guarded(view_func)
+
+        @wraps(view_func)
+        def wrapper(request, *args, **kwargs):
+            if getattr(request.user, "is_authenticated", False):
+                tp._tutor_identity(request)  # Http404 unless a linked tutor
+            return inner(request, *args, **kwargs)
+
+        return wrapper
+
+    return decorator
 
 urlpatterns = [
     # ── access state (why tuition is unavailable) ──────────────────────────
@@ -113,4 +142,26 @@ urlpatterns = [
     path('students-portal/', g("admin")(p1.tuition_student_admin), name='tuition_student_admin'),
     path('students-portal/provision/', g("admin")(p1.tuition_student_provision), name='tuition_student_provision'),
     path('portal/student/', tuition_portal_guard(["student"])(p1.tuition_student_portal), name='tuition_student_portal'),
+
+    # ── Tutor Portal: dedicated workspace routes ─────────────────────────
+    # Same section flags as every other management route — a new route cannot
+    # quietly open a section the Admin Room has not granted this tutor.
+    path('my/subjects/',          _tutor("subjects")(tp.tutor_subjects),       name='tuition_tutor_subjects'),
+    path('my/subjects/<int:pk>/', _tutor("subjects")(tp.tutor_subject_detail), name='tuition_tutor_subject_detail'),
+    path('my/students/',          _tutor("students")(tp.tutor_students),       name='tuition_tutor_students'),
+    path('my/timetable/',         _tutor("timetable")(tp.tutor_timetable),     name='tuition_tutor_timetable'),
+    # Self-service: a tutor may always see their own pay (never the ledger).
+    path('my/earnings/',          _tutor("")(tp.tutor_earnings),               name='tuition_tutor_earnings'),
+    path('my/notifications/',     _tutor("")(tp.tutor_notifications),          name='tuition_tutor_notifications'),
+
+    # ── Student Learning Portal: dedicated routes ────────────────────────
+    path('learn/subjects/',                 _learn(tp.student_subjects),         name='tuition_student_subjects'),
+    path('learn/subjects/<int:pk>/',        _learn(tp.student_subject_detail),   name='tuition_student_subject_detail'),
+    path('learn/timetable/',                _learn(tp.student_timetable),        name='tuition_student_timetable'),
+    path('learn/sessions/',                 _learn(tp.student_sessions),         name='tuition_student_sessions'),
+    path('learn/assessments/',              _learn(tp.student_assessments),      name='tuition_student_assessments'),
+    path('learn/results/',                  _learn(tp.student_results),          name='tuition_student_results'),
+    path('learn/attendance/',               _learn(tp.student_attendance),       name='tuition_student_attendance'),
+    path('learn/live/',                     _learn(tp.student_live),             name='tuition_student_live'),
+    path('learn/live/<int:pk>/join/',       _learn(tp.student_live_join),        name='tuition_student_live_join'),    path('learn/notifications/',            _learn(tp.student_notifications),         name='tuition_student_notifications'),
 ]

@@ -32,6 +32,19 @@ def _home_for_role(user):
         # Control Tower staff must never land on a school dashboard — that is
         # a cross-tenant exposure, not just a wrong link.
         return "ceo_dashboard"
+    # Tuition identities resolve BEFORE the school role ladder. This helper is
+    # what the shared shell's home link, portal_login and the news redirect
+    # use, so it has to agree with login_view — otherwise a tuition tutor's
+    # role='teacher' wins and the first click takes them to the ordinary
+    # school Teacher Dashboard. Returns None for everyone else, which keeps
+    # the school behaviour below untouched.
+    try:
+        from .tuition_auth import tuition_home_for
+        tuition_home = tuition_home_for(user)
+    except Exception:
+        tuition_home = None
+    if tuition_home:
+        return tuition_home
     if role == "staff":
         # A staff member added as an Accountant lands directly on the
         # Accountant (finance) dashboard; other roles get the generic hub.

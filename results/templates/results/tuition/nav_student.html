@@ -1,0 +1,50 @@
+{# Student Learning Portal sidebar — rendered by base.html for tuition students. #}
+{# Items are retained for product navigation even when unavailable; those render  #}
+{# locked and open the restricted-feature modal rather than redirecting silently. #}
+<nav class="tr-nav">
+  <div class="tr-nav-label">My Learning</div>
+  <a href="{% url 'tuition_student_portal' %}" {% if section == 'student_home' %}class="active"{% endif %}><i class="bi bi-grid-1x2"></i><span>My Dashboard</span></a>
+  <a href="{% url 'tuition_student_subjects' %}" {% if section == 'student_subjects' %}class="active"{% endif %}><i class="bi bi-book"></i><span>My Subjects</span></a>
+  {% if tuition_features.timetable %}
+  <a href="{% url 'tuition_student_timetable' %}" {% if section == 'student_timetable' %}class="active"{% endif %}><i class="bi bi-calendar3"></i><span>My Timetable</span></a>
+  {% else %}
+  <a href="{% url 'tuition_student_timetable' %}" class="tr-nav-locked" data-lock="My Timetable"><i class="bi bi-calendar3"></i><span>My Timetable</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
+  {% endif %}
+
+  <div class="tr-nav-label">Learning Activities</div>
+  <a href="{% url 'tuition_student_sessions' %}" {% if section == 'student_sessions' %}class="active"{% endif %}><i class="bi bi-calendar-event"></i><span>My Tuition Sessions</span></a>
+  {% if tuition_features.exams %}
+  <a href="{% url 'tuition_student_assessments' %}" {% if section == 'student_assessments' %}class="active"{% endif %}><i class="bi bi-clipboard2-check"></i><span>Assessments</span></a>
+  {% else %}
+  <a href="{% url 'tuition_student_assessments' %}" class="tr-nav-locked" data-lock="Assessments"><i class="bi bi-clipboard2-check"></i><span>Assessments</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
+  {% endif %}
+  {% if tuition_features.results %}
+  <a href="{% url 'tuition_student_results' %}" {% if section == 'student_results' %}class="active"{% endif %}><i class="bi bi-bar-chart-line"></i><span>My Results</span></a>
+  {% else %}
+  <a href="{% url 'tuition_student_results' %}" class="tr-nav-locked" data-lock="My Results"><i class="bi bi-bar-chart-line"></i><span>My Results</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
+  {% endif %}
+  {% if tuition_features.attendance %}
+  <a href="{% url 'tuition_student_attendance' %}" {% if section == 'student_attendance' %}class="active"{% endif %}><i class="bi bi-check2-square"></i><span>Attendance</span></a>
+  {% else %}
+  <a href="{% url 'tuition_student_attendance' %}" class="tr-nav-locked" data-lock="Attendance"><i class="bi bi-check2-square"></i><span>Attendance</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
+  {% endif %}
+
+  <div class="tr-nav-label">Digital Classroom</div>
+  {% if tuition_features.classes %}
+  <a href="{% url 'tuition_student_live' %}" {% if section == 'student_live' %}class="active live-link"{% else %}class="live-link"{% endif %}><i class="bi bi-camera-video"></i><span>Live Classes</span><span class="live-pulse"></span></a>
+  {% else %}
+  <a href="{% url 'tuition_student_live' %}" class="tr-nav-locked" data-lock="Live Classes"><i class="bi bi-camera-video"></i><span>Live Classes</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
+  {% endif %}
+  {# Tuition library routes stay behind tuition_guard("can_manage_tuition"), so a #}
+  {# student cannot enter them today — surface them honestly as restricted.      #}
+  <a href="{% url 'tuition_library' %}" class="tr-nav-locked" data-lock="Learning Resources"><i class="bi bi-journal-bookmark"></i><span>Learning Resources</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
+  <a href="{% url 'tuition_library_kiosk' %}" class="tr-nav-locked" data-lock="Student Library Kiosk"><i class="bi bi-qr-code-scan"></i><span>Student Library Kiosk</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
+
+  <div class="tr-nav-label">Communication</div>
+  <a href="{% url 'tuition_student_notifications' %}" {% if section == 'student_notifications' %}class="active"{% endif %}><i class="bi bi-bell"></i><span>Notifications</span></a>
+
+  <div class="tr-nav-label">Achievements</div>
+
+  <div class="tr-nav-label">My Account</div>
+  <a href="{% url 'edit_profile' %}"><i class="bi bi-person-circle"></i><span>My Profile</span></a>
+</nav>

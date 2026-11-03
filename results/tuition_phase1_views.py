@@ -465,8 +465,19 @@ def tuition_student_portal(request):
         raise Http404()
     school = _school(request.user)
     st = _tuition_student_for_user(request.user)
-    ctx = {"school": school, "student": st, "tuition_role_badge": "Student"}
+    if st is None:
+        # No linked tuition student yet: render the portal's built-in
+        # empty state ("No student profile linked yet"). A learner must
+        # never be bounced to the admin provisioning screen.
+        return render(request, "results/tuition/student_portal.html", {
+            "school": school, "student": None, "section": "student_home",
+            "tuition_role_badge": "Student",
+        })
+    ctx = {"school": school, "student": st, "section": "student_home",
+           "tuition_role_badge": "Student"}
     if st:
+        from .models import (TuitionLiveClass, TuitionRoomAssessment,
+                              TuitionRoomTeacher)
         today = timezone.now().date()
         sessions = st.sessions.select_related("subject", "teacher").order_by("-date")
         next_session = sessions.filter(date__gte=today).order_by("date").first()
@@ -474,13 +485,34 @@ def tuition_student_portal(request):
         att = TuitionAttendanceRecord.objects.filter(student=st)
         att_total = att.count()
         att_present = att.filter(status="Present").count()
+        subjects = TuitionRoomSubject.objects.filter(
+            school=school, sessions__enrolled_students=st).distinct()
+        upcoming_assessments = TuitionRoomAssessment.objects.filter(
+            school=school, assigned_students=st, date__gte=today)
+        live_now = TuitionLiveClass.objects.filter(
+            school=school, students=st).exclude(
+            status__in=("ended", "cancelled")).order_by("-date", "-start_time")[:4]
         ctx.update({
             "my_sessions": sessions[:25],
             "next_session": next_session,
             "results": results,
             "attendance_rate": round(att_present / att_total * 100, 1) if att_total else None,
             "attendance_total": att_total,
-            "subjects": TuitionRoomSubject.objects.filter(school=school, sessions__enrolled_students=st).distinct(),
+            "subjects": subjects,
+            # ── Student Learning Portal summary cards (Part 5B) ────────────
+            "today": today,
+            "n_subjects": subjects.count(),
+            "n_upcoming": sessions.filter(date__gte=today).count(),
+            "n_completed": sessions.filter(date__lt=today).count(),
+            "n_upcoming_assessments": upcoming_assessments.count(),
+            "n_results": results.count(),
+            "live_classes": live_now,
+            # linked tutors for the profile card (spec §5M)
+            "linked_tutors": TuitionRoomTeacher.objects.filter(
+                school=school, sessions__enrolled_students=st).distinct(),
+            # linked tutors for the profile card (Part 5M)
+            "linked_tutors": TuitionRoomTeacher.objects.filter(
+                school=school, sessions__enrolled_students=st).distinct(),
         })
     return render(request, "results/tuition/student_portal.html", ctx)
 

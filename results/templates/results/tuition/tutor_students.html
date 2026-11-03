@@ -1,0 +1,97 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — My Students{% endblock %}
+{% block topbar_title %}My Students{% endblock %}
+{% block topbar_sub %}My Teaching{% endblock %}
+
+{% block content %}
+<div class="tp-hero">
+  <div>
+    <h1>👥 My Students</h1>
+    <p>Only the learners assigned to your classes — attendance, progress and upcoming work.</p>
+  </div>
+  <div class="tp-date">{{ total_students }} student{{ total_students|pluralize:"s" }}</div>
+</div>
+
+<div class="tp-sec">
+  <form class="tp-search" method="get" action="{% url 'tuition_tutor_students' %}">
+    <i class="bi bi-search" style="color:#94a3b8;"></i>
+    <input type="text" name="q" value="{{ q }}" placeholder="Search a student by name…" aria-label="Search students">
+    <button class="tp-btn primary" type="submit"><i class="bi bi-search"></i>Search</button>
+    {% if q %}<a class="tp-btn ghost" href="{% url 'tuition_tutor_students' %}">Clear</a>{% endif %}
+  </form>
+
+  {% if page_obj.object_list %}
+  <div class="table-responsive">
+    <table class="table tr-table mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Student</th><th>Subjects</th><th>Attendance</th>
+          <th>Latest result</th><th>Upcoming</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in page_obj.object_list %}
+        <tr>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <span style="width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#155EEF,#0CA678);
+                            color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.8rem;">
+                {{ s.name|truncatechars:2|upper }}</span>
+              <div>
+                <div style="font-weight:700;color:#12305A;">{{ s.name }}</div>
+                <div style="font-size:.74rem;color:#64748B;">{{ s.grade_level|default:"Tuition student" }}</div>
+              </div>
+            </div>
+          </td>
+          <td class="text-muted">{{ s.n_sessions }} session{{ s.n_sessions|pluralize:"es" }}</td>
+          <td>
+            {% if s.att_total %}
+              <div class="d-flex align-items-center gap-2">
+                <div class="tp-bar" style="width:70px;"><span style="width:{{ s.att_rate }}%;"></span></div>
+                <b style="font-size:.82rem;color:{% if s.att_rate >= 75 %}#087F5B{% elif s.att_rate >= 50 %}#B45309{% else %}#B91C1C{% endif %};">{{ s.att_rate }}%</b>
+              </div>
+              <div style="font-size:.72rem;color:#64748B;">{{ s.att_present }}/{{ s.att_total }} marked</div>
+            {% else %}
+              <span class="tp-chip grey">Not recorded</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if s.latest_result %}
+              <b style="color:#12305A;">{{ s.latest_result.score }}</b>
+              <div style="font-size:.72rem;color:#64748B;">{{ s.latest_result.assessment.name|truncatechars:26 }}</div>
+            {% else %}
+              <span class="tp-chip grey">No result yet</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if s.n_sessions %}<span class="tp-chip green">{{ s.n_sessions }} booked</span>{% else %}<span class="tp-chip grey">None</span>{% endif %}
+          </td>
+          <td class="text-end">
+            <a class="tp-btn ghost" href="{% url 'tuition_attendance' %}?student={{ s.pk }}"><i class="bi bi-check2-square"></i>Attendance</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page_obj.has_other_pages %}
+  <div class="tp-pager">
+    {% if page_obj.has_previous %}<a href="?q={{ q }}&page={{ page_obj.previous_page_number }}"><i class="bi bi-chevron-left"></i></a>{% endif %}
+    {% for n in page_obj.paginator.page_range %}
+      {% if page_obj.number == n %}<span class="cur">{{ n }}</span>
+      {% elif n > page_obj.number|add:'-3' and n < page_obj.number|add:'3' %}<a href="?q={{ q }}&page={{ n }}">{{ n }}</a>{% endif %}
+    {% endfor %}
+    {% if page_obj.has_next %}<a href="?q={{ q }}&page={{ page_obj.next_page_number }}"><i class="bi bi-chevron-right"></i></a>{% endif %}
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div class="tp-empty">
+    <i class="bi bi-people"></i>
+    {% if q %}<b>No student matches “{{ q }}”</b><span>Try a different name, or clear the search to see everyone assigned to you.</span>
+    {% else %}<b>No students assigned yet</b><span>You will see your learners here as soon as an administrator enrols them into your sessions.</span>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

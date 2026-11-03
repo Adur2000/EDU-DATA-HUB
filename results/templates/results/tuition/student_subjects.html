@@ -1,0 +1,50 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — My Subjects{% endblock %}
+{% block topbar_title %}My Subjects{% endblock %}
+{% block topbar_sub %}My Learning{% endblock %}
+
+{% block content %}
+<div class="tp-hero is-student">
+  <div>
+    <h1>📚 My Subjects</h1>
+    <p>The subjects you are enrolled in, your tutor, and the next time you meet.</p>
+  </div>
+  <div class="tp-date">{{ cards|length }} subject{{ cards|length|pluralize:"s" }}</div>
+</div>
+
+{% if cards %}
+<div class="tp-grid">
+  {% for c in cards %}
+  <div class="tp-card">
+    <div class="d-flex justify-content-between align-items-start gap-2">
+      <h3>{{ c.subject.name }}</h3>
+      {% if c.next %}<span class="tp-chip green"><i class="bi bi-calendar-check"></i>{{ c.next.date|date:"d M" }}</span>
+      {% else %}<span class="tp-chip grey">Nothing booked</span>{% endif %}
+    </div>
+
+    {% if c.tutor %}
+    <div class="tp-meta"><span><i class="bi bi-person-video3"></i> {{ c.tutor }}</span></div>
+    {% endif %}
+
+    <div class="tp-meta">
+      <span><i class="bi bi-calendar-event"></i> {{ c.n_upcoming }} upcoming session{{ c.n_upcoming|pluralize:"s" }}</span>
+      {% if c.latest %}
+      <span><i class="bi bi-bar-chart-line"></i> Last score {{ c.latest.score }}</span>
+      {% endif %}
+    </div>
+
+    <div class="tp-actions">
+      <a class="tp-btn primary" href="{% url 'tuition_student_subject_detail' c.subject.pk %}"><i class="bi bi-box-arrow-in-right"></i>Open subject</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="tp-sec"><div class="tp-empty">
+  <i class="bi bi-book"></i>
+  <b>No subjects yet</b>
+  <span>Your enrolled subjects will appear here once the tuition centre adds you
+        to a tuition session.</span>
+</div></div>
+{% endif %}
+{% endblock %}

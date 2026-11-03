@@ -54,15 +54,12 @@ def change_password_first_login(request):
         return redirect("login")
 
     def _home():
-        # A Tuition Room-only account (standalone tenant or a login created
-        # in the Admin Room) belongs in the Tuition Room, not the school or
-        # teacher dashboards it has no access to.
-        try:
-            from .tuition_auth import lands_in_tuition_room
-            if lands_in_tuition_room(request.user):
-                return redirect("tuition_dashboard")
-        except Exception:
-            pass
+        # _home_for_role is the single destination resolver. It asks
+        # tuition_auth.tuition_home_for first — Tuition Room, tuition student
+        # portal, tuition parent portal — then falls back to the unchanged
+        # school role ladder. Keeping a second tuition branch here used to
+        # mean two places to keep in step; the first-change-after-login flow
+        # now resolves exactly like every other caller.
         from .portal_views import _home_for_role
         try:
             return redirect(_home_for_role(request.user))

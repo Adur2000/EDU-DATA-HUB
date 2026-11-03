@@ -1,0 +1,98 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — My Attendance{% endblock %}
+{% block topbar_title %}My Attendance{% endblock %}
+{% block topbar_sub %}Learning Activities{% endblock %}
+
+{% block content %}
+<div class="tp-hero is-student">
+  <div>
+    <h1>✅ My Attendance</h1>
+    <p>Your presence record for every tuition session you were enrolled in.</p>
+  </div>
+  <div class="tp-date">{% if rate is not None %}{{ rate }}% present{% else %}No records yet{% endif %}</div>
+</div>
+
+<div class="row g-2 mb-3">
+  <div class="col-6 col-lg-3"><div class="tp-stat"><div class="n">{{ total }}</div><div class="l">Total sessions</div></div></div>
+  <div class="col-6 col-lg-3"><div class="tp-stat good"><div class="n">{{ present }}</div><div class="l">Present</div></div></div>
+  <div class="col-6 col-lg-3"><div class="tp-stat warn"><div class="n">{{ absent }}</div><div class="l">Absent</div></div></div>
+  <div class="col-6 col-lg-3">
+    <div class="tp-stat accent">
+      <div class="n">{% if rate is not None %}{{ rate }}%{% else %}—{% endif %}</div>
+      <div class="l">Attendance rate</div>
+      <div class="s">{% if rate is not None %}across {{ total }} recorded session{{ total|pluralize:"s" }}{% else %}nothing marked yet{% endif %}</div>
+    </div>
+  </div>
+</div>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-activity"></i> Recent trend
+    <span class="tp-right">most recent 20 marks</span></div>
+  {% if recent %}
+  <div style="padding:16px;">
+    <div style="display:flex;gap:5px;flex-wrap:wrap;">
+      {% for r in recent %}
+        {% if r.status == 'Present' %}
+          <span title="{{ r.date|date:'d M Y' }} — Present"
+                style="width:22px;height:22px;border-radius:6px;background:#0CA678;"></span>
+        {% else %}
+          <span title="{{ r.date|date:'d M Y' }} — Absent"
+                style="width:22px;height:22px;border-radius:6px;background:#FCA5A5;"></span>
+        {% endif %}
+      {% endfor %}
+    </div>
+    <div style="display:flex;gap:16px;font-size:.74rem;color:#64748B;margin-top:10px;">
+      <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#0CA678;"></span> Present</span>
+      <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#FCA5A5;"></span> Absent</span>
+      <span style="margin-left:auto;">oldest → newest</span>
+    </div>
+  </div>
+  {% else %}
+  <div class="tp-empty"><i class="bi bi-clipboard-x"></i>
+    <b>No attendance recorded yet</b>
+    <span>Once your tutor starts marking the register, your record will build up here.</span></div>
+  {% endif %}
+</div>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-list-check"></i> Attendance history
+    <span class="tp-right">{{ page_obj.paginator.count }} record{{ page_obj.paginator.count|pluralize:"s" }}</span></div>
+  {% if page_obj.object_list %}
+  <div class="table-responsive">
+    <table class="table tr-table mb-0 align-middle">
+      <thead><tr><th>Date</th><th>Session</th><th>Subject</th><th>Time band</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for r in page_obj.object_list %}
+        <tr>
+          <td><b style="color:#12305A;">{{ r.date|date:"d M Y" }}</b></td>
+          <td>{{ r.session.get_session_type_display|default:"—" }}</td>
+          <td>{{ r.session.subject.name|default:"—" }}</td>
+          <td class="text-muted">{{ r.session.time_range|default:"—" }}</td>
+          <td>
+            {% if r.status == 'Present' %}<span class="tp-chip green"><i class="bi bi-check-circle-fill"></i>Present</span>
+            {% else %}<span class="tp-chip red"><i class="bi bi-x-circle-fill"></i>Absent</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page_obj.has_other_pages %}
+  <div class="tp-pager">
+    {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}"><i class="bi bi-chevron-left"></i></a>{% endif %}
+    {% for n in page_obj.paginator.page_range %}
+      {% if page_obj.number == n %}<span class="cur">{{ n }}</span>
+      {% elif n > page_obj.number|add:'-3' and n < page_obj.number|add:'3' %}<a href="?page={{ n }}">{{ n }}</a>{% endif %}
+    {% endfor %}
+    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}"><i class="bi bi-chevron-right"></i></a>{% endif %}
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div class="tp-empty"><i class="bi bi-list-check"></i>
+    <b>Nothing to show yet</b>
+    <span>Your attendance history will appear here after your first marked session.</span></div>
+  {% endif %}
+</div>
+{% endblock %}

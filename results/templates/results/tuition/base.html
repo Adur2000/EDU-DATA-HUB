@@ -5,10 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tuition Room{% block page_title %}{% endblock %}</title>
-{# Vendored locally: same-origin assets remove a DNS+TLS round trip to a
-   third-party origin on every tuition page render (the shell is the first
-   thing these users load). Fonts are referenced relatively from the icon
-   stylesheet, so they resolve under the same vendored directory. #}
+{# Vendored locally: same-origin assets remove a DNS+TLS round trip to a third-party origin on every tuition page render (the shell is the first thing these users load). Fonts are referenced relatively from the icon stylesheet, so they resolve under the same vendored directory. #}
 <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
 <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
@@ -216,6 +213,135 @@
     /* Icon-only rail no longer needed — overlay carries labels */
     .tr-sidebar-header .tr-brand,.tr-nav a span,.tr-sidebar-footer a span,.tr-nav-label{display:block;}
   }
+
+  /* ── Portal accents: each portal keeps the shared system but owns its hue ── */
+  {% block portal_accent %}{% if portal_name == "student" %}
+  :root{--brand-grad:linear-gradient(135deg,#0CA678,#087F5B);
+        --sidebar-accent:#0CA678;--sidebar-hover:rgba(12,166,120,.14);}
+  .tr-nav a.active{background:var(--brand-grad);box-shadow:0 6px 16px rgba(12,166,120,.35);}
+  .tr-nav a.active .tr-lock{background:rgba(255,255,255,.22);}
+  {% elif portal_name == "tutor" %}
+  :root{--brand-grad:linear-gradient(135deg,#155EEF,#2878D0);}
+  {% endif %}{% endblock %}
+
+  /* ── Portal building blocks — shared by the Tutor Portal and the Student
+     Learning Portal so both stay inside one design system while each keeps
+     its own accent colour. */
+  .tp-hero{border-radius:16px;padding:20px 24px;color:#fff;margin-bottom:16px;
+    background:linear-gradient(135deg,#12305A 0%,#155EEF 100%);
+    display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;
+    box-shadow:0 10px 30px rgba(18,48,90,.25);}
+  .tp-hero.is-student{background:linear-gradient(135deg,#087F5B 0%,#0CA678 100%);
+    box-shadow:0 10px 30px rgba(8,127,91,.28);}
+  .tp-hero h1{margin:0;font-size:1.3rem;font-weight:800;letter-spacing:-.02em;}
+  .tp-hero p{margin:5px 0 0;font-size:.83rem;opacity:.92;}
+  .tp-date{font-size:.78rem;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);
+    border-radius:999px;padding:7px 15px;white-space:nowrap;font-weight:600;}
+  .tp-stat{background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:15px 17px;height:100%;
+    box-shadow:0 1px 2px rgba(16,24,40,.04);}
+  .tp-stat .n{font-size:1.5rem;font-weight:800;color:#12305A;line-height:1.15;}
+  .tp-stat .l{font-size:.68rem;text-transform:uppercase;letter-spacing:.09em;color:#64748B;
+    font-weight:700;margin-top:5px;}
+  .tp-stat .s{font-size:.74rem;color:#64748B;margin-top:6px;}
+  .tp-stat.accent .n{color:#155EEF;}
+  .tp-stat.good .n{color:#087F5B;}
+  .tp-stat.warn .n{color:#B45309;}
+  .tp-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));}
+  .tp-card{background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:16px;
+    box-shadow:0 1px 2px rgba(16,24,40,.04);transition:.18s;display:flex;flex-direction:column;gap:9px;}
+  .tp-card:hover{box-shadow:0 10px 24px rgba(16,24,40,.09);transform:translateY(-2px);border-color:#cfd9e6;}
+  .tp-card h3{margin:0;font-size:1rem;color:#12305A;font-weight:700;}
+  .tp-meta{font-size:.78rem;color:#64748B;display:flex;gap:12px;flex-wrap:wrap;}
+  .tp-meta i{color:#94A3B8;}
+  .tp-chip{display:inline-flex;align-items:center;gap:5px;font-size:.7rem;font-weight:700;
+    border-radius:999px;padding:3px 10px;background:#EEF4FF;color:#155EEF;border:1px solid #d6e4ff;
+    white-space:nowrap;}
+  .tp-chip.green{background:#E6F6F0;color:#087F5B;border-color:#c7ecdd;}
+  .tp-chip.amber{background:#FFF7E6;color:#B45309;border-color:#fde3b3;}
+  .tp-chip.grey{background:#F5F7FA;color:#64748B;border-color:#E2E8F0;}
+  .tp-chip.red{background:#FEF2F2;color:#B91C1C;border-color:#fecaca;}
+  .tp-empty{text-align:center;padding:40px 22px;color:#64748B;}
+  .tp-empty i{font-size:2.2rem;color:#cbd5e1;display:block;margin-bottom:11px;}
+  .tp-empty b{display:block;color:#12305A;font-size:1rem;margin-bottom:6px;}
+  .tp-empty span{font-size:.86rem;line-height:1.6;}
+  .tp-sec{background:#fff;border:1px solid #E2E8F0;border-radius:14px;margin-bottom:16px;overflow:hidden;}
+  .tp-sec-head{display:flex;align-items:center;gap:9px;padding:13px 16px;border-bottom:1px solid #EDF1F7;
+    background:#FBFCFE;font-weight:700;color:#12305A;font-size:.9rem;}
+  .tp-sec-head i{color:#155EEF;}
+  .tp-sec-head .tp-right{margin-left:auto;font-size:.75rem;font-weight:600;color:#64748B;}
+  .tp-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:4px;}
+  .tp-btn{font-size:.78rem;font-weight:600;border-radius:9px;padding:7px 13px;text-decoration:none;
+    display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;transition:.15s;cursor:pointer;}
+  .tp-btn.primary{background:#155EEF;color:#fff;}
+  .tp-btn.primary:hover{background:#0B4BC4;}
+  .tp-btn.ghost{background:#fff;color:#12305A;border-color:#E2E8F0;}
+  .tp-btn.ghost:hover{background:#F5F7FA;border-color:#cbd5e1;}
+  .tp-btn.green{background:#0CA678;color:#fff;}
+  .tp-btn.green:hover{background:#087F5B;}
+  .tp-btn[aria-disabled="true"]{background:#F1F5F9;color:#94A3B8;border-color:#E2E8F0;cursor:not-allowed;}
+  .tp-band{display:flex;gap:13px;align-items:flex-start;padding:12px 16px;border-bottom:1px solid #F1F5F9;}
+  .tp-band:last-child{border-bottom:0;}
+  .tp-band .time{min-width:104px;font-size:.75rem;font-weight:700;color:#155EEF;background:#EEF4FF;
+    border:1px solid #d6e4ff;border-radius:9px;padding:8px 9px;text-align:center;}
+  .tp-band .body{flex:1;min-width:0;}
+  .tp-band .t{font-weight:700;color:#12305A;font-size:.9rem;}
+  .tp-band .m{font-size:.77rem;color:#64748B;margin-top:4px;}
+  .tp-band.is-conflict{background:#FFF8F7;}
+  .tp-flag{display:inline-flex;align-items:center;gap:4px;font-size:.68rem;font-weight:700;color:#B91C1C;
+    background:#FEF2F2;border:1px solid #fecaca;border-radius:999px;padding:2px 8px;margin-left:8px;}
+  .tp-bar{height:7px;border-radius:999px;background:#E9EEF5;overflow:hidden;min-width:80px;}
+  .tp-bar > span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#0CA678,#087F5B);}
+  .tp-trend{display:flex;gap:5px;align-items:flex-end;height:56px;}
+  .tp-trend > div{flex:1;background:linear-gradient(180deg,#0CA678,#087F5B);border-radius:5px 5px 0 0;min-height:6px;}
+  .tp-search{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 16px;
+    border-bottom:1px solid #EDF1F7;background:#FBFCFE;}
+  .tp-search input[type=text]{flex:1;min-width:170px;border:1px solid #E2E8F0;border-radius:9px;
+    padding:8px 12px;font-size:.86rem;background:#fff;}
+  .tp-search input[type=text]:focus{outline:2px solid #155EEF;outline-offset:1px;border-color:#155EEF;}
+  .tp-pager{display:flex;gap:6px;justify-content:center;align-items:center;padding:14px;flex-wrap:wrap;}
+  .tp-pager a,.tp-pager span.cur{font-size:.8rem;font-weight:600;border-radius:8px;padding:6px 12px;
+    text-decoration:none;border:1px solid #E2E8F0;color:#12305A;background:#fff;}
+  .tp-pager span.cur{background:#155EEF;color:#fff;border-color:#155EEF;}
+
+  /* ── Locked nav items: visible, clearly marked, intercepted by the modal ── */
+  .tr-nav a.tr-nav-locked{color:#7f8fb0;opacity:.78;}
+  .tr-nav a.tr-nav-locked:hover{background:rgba(255,255,255,.07);color:#b7c4dc;opacity:1;}
+  .tr-nav a.tr-nav-locked > i:first-child{color:#6b7c9e;}
+  .tr-nav .tr-lock{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;
+    background:rgba(255,255,255,.16);border-radius:6px;padding:3px 5px;font-size:.66rem;line-height:1;}
+  .tr-nav a.tr-nav-locked .tr-lock{background:rgba(255,255,255,.10);color:#93a3c0;}
+  .tr-nav a.tr-nav-locked .tr-lock.live-pulse{display:none;}
+
+  /* ── Locked feature modal (Part 7) ───────────────────────────────────────
+     This is UI only. tuition_guard still denies direct URLs, POSTs and
+     exports server-side; the modal simply stops the user navigating there. */
+  .tr-modal-backdrop{position:fixed;inset:0;z-index:1200;background:rgba(8,20,44,.62);
+    backdrop-filter:blur(3px);opacity:0;visibility:hidden;pointer-events:none;
+    transition:opacity .18s ease,visibility .18s ease;}
+  .tr-modal-backdrop.show{opacity:1;visibility:visible;pointer-events:auto;}
+  .tr-modal{position:fixed;left:50%;top:50%;z-index:1201;width:min(440px,calc(100vw - 32px));
+    background:#fff;border-radius:20px;padding:32px 28px 26px;text-align:center;
+    box-shadow:0 30px 70px rgba(9,25,58,.38);opacity:0;visibility:hidden;pointer-events:none;
+    transform:translate(-50%,-46%) scale(.96);
+    transition:opacity .18s ease,transform .2s cubic-bezier(.2,.9,.3,1),visibility .18s ease;}
+  .tr-modal.show{opacity:1;visibility:visible;pointer-events:auto;transform:translate(-50%,-50%) scale(1);}
+  .tr-lock-icon{width:64px;height:64px;margin:0 auto 16px;border-radius:50%;display:flex;
+    align-items:center;justify-content:center;font-size:1.6rem;color:#fff;
+    background:linear-gradient(135deg,#155EEF,#2878D0);box-shadow:0 10px 26px rgba(21,94,239,.35);}
+  .tr-modal h3{margin:0 0 10px;font-size:1.16rem;color:#12305A;letter-spacing:-.01em;}
+  .tr-lock-feature{display:inline-flex;align-items:center;gap:6px;background:#F5F7FA;
+    border:1px solid #E2E8F0;border-radius:999px;padding:5px 14px;font-size:.8rem;
+    font-weight:600;color:#155EEF;margin-bottom:14px;}
+  .tr-lock-msg{margin:0 0 22px;font-size:.9rem;line-height:1.6;color:#64748B;}
+  .tr-lock-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
+  .tr-lock-actions a,.tr-lock-actions button{
+    font:inherit;font-size:.88rem;font-weight:600;border-radius:10px;padding:11px 20px;
+    cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:.16s;text-decoration:none;}
+  .tr-lock-actions a{background:#155EEF;color:#fff;border:1px solid #155EEF;
+    box-shadow:0 8px 20px rgba(21,94,239,.28);}
+  .tr-lock-actions a:hover{background:#0B4BC4;border-color:#0B4BC4;transform:translateY(-1px);}
+  .tr-lock-actions button{background:#fff;color:#12305A;border:1px solid #E2E8F0;}
+  .tr-lock-actions button:hover{background:#F5F7FA;border-color:#cbd5e1;}
 </style>
 </head>
 <body>
@@ -229,12 +355,12 @@
       <div style="width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,#155eef,#0ca678);display:flex;align-items:center;justify-content:center;font-size:1.3rem;">🎓</div>
     {% endif %}
     <div class="tr-brand">
-      <strong>Tuition Room</strong>
+      <strong>{% block portal_brand %}{{ portal_brand|default:"Tuition Room" }}{% endblock %}</strong>
       <span>{{ school.name|default:"Tuition Center" }}</span>
     </div>
   </div>
 
-  <nav class="tr-nav">
+  {% block portal_nav %}{% if portal_nav_template %}{% include portal_nav_template %}{% else %}<nav class="tr-nav">
     <div class="tr-nav-label">Overview</div>
     <a href="{% url 'tuition_dashboard' %}"  {% if section == 'dashboard'  %}class="active"{% endif %}><i class="bi bi-speedometer2"></i><span>Dashboard</span></a>
 
@@ -275,7 +401,7 @@
     <a href="{% url 'tuition_import' %}"     {% if section == 'import'   %}class="active"{% endif %}><i class="bi bi-arrow-down-up"></i><span>Import from School</span></a>
     {% endif %}
     <a href="{% url 'tuition_analytics' %}"  {% if section == 'analytics' %}class="active"{% endif %}><i class="bi bi-bar-chart-line"></i><span>Data Analytics</span></a>
-  </nav>
+  </nav>{% endif %}{% endblock %}
 
   <div class="tr-sidebar-footer">
     {% if is_full_school_tenant %}
@@ -297,7 +423,7 @@
       <button class="tr-hamburger" id="trMenuBtn" aria-label="Menu"><i class="bi bi-list"></i></button>
       <div style="min-width:0;">
         <div class="tr-page-title">{% block topbar_title %}Tuition Room{% endblock %}</div>
-        <div class="tr-breadcrumb">Tuition Room / <b>{% block topbar_sub %}{% endblock %}</b></div>
+        <div class="tr-breadcrumb">{{ portal_brand|default:"Tuition Room" }} / <b>{% block topbar_sub %}{% endblock %}</b></div>
       </div>
     </div>
     <div class="tr-topbar-right">
@@ -359,6 +485,23 @@
   </div>
 </div>
 
+<!-- ══ Locked feature modal — UI only, never a replacement for tuition_guard ══ -->
+<div class="tr-modal-backdrop" id="trLockBackdrop" aria-hidden="true"></div>
+<div class="tr-modal" id="trLockModal" role="dialog" aria-modal="true"
+     aria-labelledby="trLockTitle" aria-hidden="true">
+  <div class="tr-lock-icon"><i class="bi bi-lock-fill"></i></div>
+  <h3 id="trLockTitle">Feature Access Restricted</h3>
+  <div class="tr-lock-feature" id="trLockFeature"><i class="bi bi-shield-lock"></i><span>Feature</span></div>
+  <p class="tr-lock-msg">This feature is currently unavailable for your account.
+     Please contact your Tuition Administrator if you need access.</p>
+  <div class="tr-lock-actions">
+    <a id="trLockContact" href="mailto:?subject=Tuition%20access%20request">
+      <i class="bi bi-envelope"></i> Contact Administrator
+    </a>
+    <button type="button" id="trLockClose">Close</button>
+  </div>
+</div>
+
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 <script>
   (function(){
@@ -395,6 +538,40 @@
     document.addEventListener('keydown', function(e){
       if (e.key === 'Escape') setOpen(false);
     });
+  })();
+
+  /* Locked feature modal — click hijack for [data-lock]; guards stay server-side */
+  (function(){
+    var modal = document.getElementById('trLockModal');
+    var back  = document.getElementById('trLockBackdrop');
+    var feat  = document.getElementById('trLockFeature');
+    var name  = feat ? feat.querySelector('span') : null;
+    var link  = document.getElementById('trLockContact');
+    if (!modal || !back) return;
+    function open(label){
+      var feature = label || 'Restricted feature';
+      if (name) name.textContent = feature;
+      if (link) link.href = 'mailto:?subject=' + encodeURIComponent('Tuition access request — ' + feature);
+      modal.classList.add('show'); back.classList.add('show');
+      modal.setAttribute('aria-hidden','false'); back.setAttribute('aria-hidden','false');
+      document.documentElement.style.overflow = 'hidden';
+      var c = document.getElementById('trLockClose'); if (c) c.focus();
+    }
+    function close(){
+      modal.classList.remove('show'); back.classList.remove('show');
+      modal.setAttribute('aria-hidden','true'); back.setAttribute('aria-hidden','true');
+      document.documentElement.style.overflow = '';
+    }
+    document.addEventListener('click', function(e){
+      var el = e.target.closest('[data-lock]');
+      if (!el) return;
+      e.preventDefault();
+      open(el.getAttribute('data-lock'));
+    });
+    back.addEventListener('click', close);
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(); });
+    var c = document.getElementById('trLockClose');
+    if (c) c.addEventListener('click', close);
   })();
 </script>
 {% block extra_js %}{% endblock %}

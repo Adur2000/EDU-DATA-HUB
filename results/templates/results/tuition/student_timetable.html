@@ -1,0 +1,86 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — My Timetable{% endblock %}
+{% block topbar_title %}My Timetable{% endblock %}
+{% block topbar_sub %}My Learning{% endblock %}
+
+{% block content %}
+<div class="tp-hero is-student">
+  <div>
+    <h1>🗓️ My Timetable</h1>
+    <p>Your learning week, on the session time bands your centre uses.</p>
+  </div>
+  <div class="tp-date">{{ today|date:"l, j F Y" }}</div>
+</div>
+
+{% if conflicts %}
+<div class="tp-sec" style="border-color:#fecaca;background:#FEF2F2;">
+  <div class="tp-sec-head" style="background:#FEF2F2;color:#B91C1C;border-bottom-color:#fecaca;">
+    <i class="bi bi-exclamation-triangle-fill" style="color:#B91C1C;"></i> Clashing sessions
+    <span class="tp-right" style="color:#B91C1C;">two sessions share the same time band</span>
+  </div>
+  <div style="padding:12px 16px;font-size:.83rem;color:#7f1d1d;">
+    Clashing sessions are highlighted below — your centre will need to move one of them.
+  </div>
+</div>
+{% endif %}
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-sun"></i> Today
+    <span class="tp-right">{{ today_sessions|length }} session{{ today_sessions|length|pluralize:"s" }}</span></div>
+  {% if today_sessions %}
+    {% for row in today_sessions %}
+    <div class="tp-band{% if row.conflict %} is-conflict{% endif %}">
+      <div class="time">{{ row.s.time_range }}</div>
+      <div class="body">
+        <div class="t">{{ row.s.subject.name|default:"Tuition session" }}
+          {% if row.conflict %}<span class="tp-flag"><i class="bi bi-exclamation-circle"></i>Clash</span>{% endif %}</div>
+        <div class="m">{{ row.s.get_session_type_display }}
+          {% if row.s.teacher %} · {{ row.s.teacher.name }}{% endif %}
+          · {{ row.s.n_students }} student{{ row.s.n_students|pluralize:"s" }}</div>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="tp-empty"><i class="bi bi-cup-hot"></i>
+      <b>No sessions today</b><span>Your next classes are listed below.</span></div>
+  {% endif %}
+</div>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-calendar3"></i> Next 7 days
+    <span class="tp-right">{{ week|length }} session{{ week|length|pluralize:"s" }}</span></div>
+  {% if week %}
+    {% for row in week %}
+    <div class="tp-band{% if row.conflict %} is-conflict{% endif %}">
+      <div class="time">{{ row.s.date|date:"D d M" }}<br>{{ row.s.time_range }}</div>
+      <div class="body">
+        <div class="t">{{ row.s.subject.name|default:"Tuition session" }}
+          {% if row.conflict %}<span class="tp-flag"><i class="bi bi-exclamation-circle"></i>Clash</span>{% endif %}</div>
+        <div class="m">{{ row.s.get_session_type_display }}
+          {% if row.s.teacher %} · {{ row.s.teacher.name }}{% endif %}</div>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="tp-empty"><i class="bi bi-calendar"></i>
+      <b>Nothing scheduled this week</b><span>Sessions booked for the next seven days will show up here.</span></div>
+  {% endif %}
+</div>
+
+{% if later %}
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-arrow-right-circle"></i> Later</div>
+  {% for row in later %}
+  <div class="tp-band{% if row.conflict %} is-conflict{% endif %}">
+    <div class="time">{{ row.s.date|date:"D d M" }}<br>{{ row.s.time_range }}</div>
+    <div class="body">
+      <div class="t">{{ row.s.subject.name|default:"Tuition session" }}
+        {% if row.conflict %}<span class="tp-flag"><i class="bi bi-exclamation-circle"></i>Clash</span>{% endif %}</div>
+      <div class="m">{{ row.s.get_session_type_display }}
+        {% if row.s.teacher %} · {{ row.s.teacher.name }}{% endif %}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
