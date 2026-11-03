@@ -46,6 +46,7 @@
           <th>#</th>
           <th>Student</th>
           <th>Portal Username</th>
+          <th>Password</th>
           <th>Provisioned On</th>
         </tr>
       </thead>
@@ -55,12 +56,23 @@
           <td class="text-muted">{{ forloop.counter }}</td>
           <td><strong>{{ link.tuition_student.name }}</strong></td>
           <td><code>{{ link.student_user.username }}</code></td>
+          <td>
+            {% if link.provisioned_password %}
+            <span class="d-inline-flex align-items-center gap-1">
+              <code data-pw="{{ link.provisioned_password }}">{{ link.provisioned_password }}</code>
+              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1"
+                      onclick="var c=this.previousElementSibling;var open=c.textContent!==c.dataset.pw;c.textContent=open?c.dataset.pw:'••••••••••';this.textContent=open?'Hide':'Show';">Hide</button>
+            </span>
+            {% else %}
+            <span class="text-muted" title="Provisioned before passwords were stored — re-provision this student to issue a new one.">—</span>
+            {% endif %}
+          </td>
           <td class="text-muted">{{ link.created_at|date:"d M Y" }}</td>
         </tr>
         {% empty %}
-        <tr><td colspan="4" class="text-center text-muted py-5">
+        <tr><td colspan="5" class="text-center text-muted py-5">
           <i class="bi bi-mortarboard-fill" style="font-size:2rem;display:block;margin-bottom:8px;"></i>
-          No student portal accounts yet. Provision one below — credentials are shown once.
+          No student portal accounts yet. Provision one below — the credentials appear in this table.
         </td></tr>
         {% endfor %}
       </tbody>
@@ -86,12 +98,12 @@
         </select>
       </div>
       <div class="col-12 col-md-4">
-        <button type="submit" class="btn btn-tr-primary w-100" onclick="this.form.addEventListener('submit',()=>setTimeout(()=>alert('Save the credentials from the green banner — they are shown only once.'),100));">
+        <button type="submit" class="btn btn-tr-primary w-100">
           <i class="bi bi-key me-1"></i>Provision Account
         </button>
       </div>
       <div class="col-12">
-        <small class="text-muted"><i class="bi bi-info-circle me-1"></i>A login is created automatically (username <code>stu_xxxxxxxx</code> + a random password). The credentials appear in the success banner and are never shown again — relay them securely.</small>
+        <small class="text-muted"><i class="bi bi-info-circle me-1"></i>A login is created automatically (username <code>stu_xxxxxxxx</code> + a random password). Both stay visible in the table above, so you can relay them any time.</small>
       </div>
     </form>
     {% else %}

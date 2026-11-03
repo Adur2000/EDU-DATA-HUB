@@ -558,7 +558,12 @@ def tuition_student_provision(request):
     )
     TuitionStudentUserLink.objects.update_or_create(
         tuition_student=st,
-        defaults={"student_user": user, "created_by": request.user},
+        defaults={"student_user": user, "created_by": request.user,
+                  "provisioned_password": password},
     )
-    messages.success(request, f"Account created — username: {username}  password: {password}  (relay securely; shown once)")
+    messages.success(
+        request,
+        f"Account created — username: {username}  password: {password}  "
+        "(visible beside the username below)",
+    )
     return redirect("tuition_student_admin")

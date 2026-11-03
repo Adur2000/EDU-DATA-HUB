@@ -3844,6 +3844,10 @@ class TuitionStudentUserLink(models.Model):
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="created_tuition_links")
+    # The generated portal password, kept so the tuition admin can read it
+    # beside the username and relay it at any time. Blank for links made
+    # before this field existed (only the hash is known for those).
+    provisioned_password = models.CharField(max_length=128, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
