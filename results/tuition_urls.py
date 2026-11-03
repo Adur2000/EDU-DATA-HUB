@@ -30,6 +30,7 @@ from . import tuition_library as tl
 from . import tuition_views as tv
 from . import tuition_phase1_views as p1
 from . import tuition_portals as tp
+from . import tuition_settings as ts
 from .tuition_auth import tuition_access_denied, tuition_guard, tuition_portal_guard
 
 g = tuition_guard  # local shorthand for the section map below
@@ -108,6 +109,10 @@ urlpatterns = [
 
     # admin room
     path('admin-room/', g("admin")(tv.tuition_admin_room), name='tuition_admin_room'),
+
+    # settings — subscription billing (pays the Control Tower) + the centre's
+    # own client payment methods. can_admin only: tutors never see money here.
+    path('settings/', g("admin")(ts.tuition_settings), name='tuition_settings'),
 
     # analytics
     path('analytics/', g("analytics")(tv.tuition_analytics), name='tuition_analytics'),

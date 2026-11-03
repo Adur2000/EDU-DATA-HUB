@@ -9,7 +9,12 @@ touching the 34 individual views:
 - ``tuition_role_badge`` — friendly role label for the topbar avatar.
 - ``tuition_has_portals`` — flips the Portals nav section on now that the
   Parent/Student portal admin pages exist (Phase 1 STEP 8/9).
+- ``tuition_side_sub`` — plan + days-left card under the sidebar logo, the
+  same live countdown the school admin dashboard shows. Only computed for
+  Tuition Room requests so no other page pays for the extra query.
 """
+
+from django.utils import timezone
 
 #: Template the library module's shell should extend while the visitor is
 #: browsing the library *from* the Tuition Room (``base_library.html``
@@ -41,7 +46,73 @@ def tuition_context(request):
         "tuition_has_portals": True,  # Phase 1 portals are live
     }
     context.update(_portal_shell(user, school, role))
+    if _is_tuition_request(request) and not context.get("portal_name"):
+        # Admin shell only — students and tutors see their own portal chrome.
+        context["tuition_side_sub"] = sidebar_subscription(school)
     return context
+
+
+def _is_tuition_request(request):
+    """True only while the visitor is inside the Tuition Room."""
+    resolver = getattr(request, "resolver_match", None)
+    url_name = (getattr(resolver, "url_name", None) or "")
+    if url_name.startswith("tuition"):
+        return True
+    return (getattr(request, "path", "") or "").startswith("/tuition/")
+
+
+def sidebar_subscription(school):
+    """Plan, days left and urgency for the sidebar countdown card.
+
+    The platform subscription is the thing both the school admin and the
+    Control Tower treat as the billing relationship, so it wins when present.
+    A standalone centre without one still gets a countdown from its Tuition
+    product entitlement rather than an empty card.
+    """
+    if school is None:
+        return None
+    from .models import SchoolSubscription, TuitionEntitlement
+
+    today = timezone.localdate()
+    sub = (SchoolSubscription.objects.filter(school=school)
+           .select_related("plan").first())
+    if sub is not None:
+        end = sub.end_date
+        days = max((end - today).days, 0) if end else 0
+        valid = bool(end and sub.is_active and end >= today)
+        label = sub.plan.name if sub.plan else sub.get_plan_type_display()
+        return {
+            "kind": "subscription",
+            "plan_label": label,
+            "days_left": days,
+            "is_valid": valid,
+            "end_date": end,
+            "status": _urgency(valid, days),
+        }
+
+    ent = TuitionEntitlement.objects.filter(school=school).first()
+    if ent is None or ent.end_date is None:
+        return None
+    days = max((ent.end_date - today).days, 0)
+    valid = ent.effective_status() in ("active", "trial")
+    return {
+        "kind": "tuition",
+        "plan_label": f"Tuition · {ent.get_plan_display()}",
+        "days_left": days,
+        "is_valid": valid,
+        "end_date": ent.end_date,
+        "status": _urgency(valid, days),
+    }
+
+
+def _urgency(valid, days):
+    if not valid:
+        return "danger"
+    if days <= 7:
+        return "danger"
+    if days <= 30:
+        return "warn"
+    return "ok"
 
 
 #: Module switches a CEO can flip off per school. Students keep *seeing* the

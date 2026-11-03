@@ -54,6 +54,21 @@
   .tr-nav a.live-link.active{background:#087f5b;color:#fff;box-shadow:0 6px 16px rgba(8,127,91,.4);}
   .live-pulse{width:7px;height:7px;border-radius:50%;background:#22c55e;display:inline-block;margin-left:auto;box-shadow:0 0 0 0 rgba(34,197,94,.6);animation:lp 1.6s infinite;}
   @keyframes lp{70%{box-shadow:0 0 0 7px rgba(34,197,94,0);}100%{box-shadow:0 0 0 0 rgba(34,197,94,0);}}
+  /* ── Plan countdown, under the logo (mirrors the school admin dashboard) ── */
+  .tr-sub{
+    display:block;margin:10px 10px 0;padding:7px 10px;border-radius:10px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);
+    border-left:3px solid #22c55e;color:#dbe4f3;text-decoration:none;
+    position:relative;transition:.15s;flex-shrink:0;
+  }
+  .tr-sub:hover{background:rgba(255,255,255,.11);color:#fff;}
+  .tr-sub.warn{border-left-color:#f59e0b;}
+  .tr-sub.danger{border-left-color:#ef4444;}
+  .tr-sub-plan{font-size:.7rem;font-weight:700;color:#fff;display:flex;gap:5px;align-items:center;}
+  .tr-sub-count{font-size:.72rem;font-weight:600;margin-top:2px;}
+  .tr-sub.warn .tr-sub-count{color:#fcd34d;}
+  .tr-sub.danger .tr-sub-count{color:#fca5a5;}
+  .tr-sub-end{font-size:.64rem;color:#8ea0bd;margin-top:1px;}
   .tr-sidebar-footer{padding:12px 10px;position:relative;}
   .tr-sidebar-footer a,
   .tr-sidebar-footer .tr-logout{
@@ -363,6 +378,22 @@
     </div>
   </div>
 
+  {# Live plan countdown + a fast route to Settings (billing and client payment methods). #}
+  {% if tuition_side_sub %}
+  <a class="tr-sub {{ tuition_side_sub.status }}" href="{% url 'tuition_settings' %}"
+     title="Subscription and payment settings">
+    <span class="tr-sub-plan">💳 {{ tuition_side_sub.plan_label }}</span>
+    {% if tuition_side_sub.is_valid %}
+    <span class="tr-sub-count">⏳ {{ tuition_side_sub.days_left }} day{{ tuition_side_sub.days_left|pluralize }} left</span>
+    {% else %}
+    <span class="tr-sub-count">⛔ Subscription expired</span>
+    {% endif %}
+    {% if tuition_side_sub.end_date %}
+    <span class="tr-sub-end">ends {{ tuition_side_sub.end_date|date:"d M Y" }}</span>
+    {% endif %}
+  </a>
+  {% endif %}
+
   {% block portal_nav %}{% if portal_nav_template %}{% include portal_nav_template %}{% else %}<nav class="tr-nav">
     <div class="tr-nav-label">Overview</div>
     <a href="{% url 'tuition_dashboard' %}"  {% if section == 'dashboard'  %}class="active"{% endif %}><i class="bi bi-speedometer2"></i><span>Dashboard</span></a>
@@ -404,6 +435,9 @@
     <a href="{% url 'tuition_certificate_settings' %}" {% if section == 'certificate_settings' %}class="active"{% endif %}><i class="bi bi-patch-check"></i><span>Certificate Settings</span></a>
 
     <div class="tr-nav-label">Administration</div>
+    {% if tuition_sections.admin %}
+    <a href="{% url 'tuition_settings' %}" {% if section == 'settings' %}class="active"{% endif %}><i class="bi bi-gear"></i><span>Settings</span></a>
+    {% endif %}
     <a href="{% url 'tuition_admin_room' %}" {% if section == 'admin'    %}class="active"{% endif %}><i class="bi bi-shield-lock"></i><span>Access Management</span></a>
     {% if is_full_school_tenant %}
     <a href="{% url 'tuition_import' %}"     {% if section == 'import'   %}class="active"{% endif %}><i class="bi bi-arrow-down-up"></i><span>Import from School</span></a>

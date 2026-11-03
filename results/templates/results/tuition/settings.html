@@ -1,0 +1,228 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} · Settings{% endblock %}
+{% block topbar_title %}Settings{% endblock %}
+{% block topbar_sub %}Billing &amp; payments{% endblock %}
+
+{% block content %}
+<style>
+  .set-hero{background:linear-gradient(135deg,#12305a 0%,#155eef 55%,#087f5b 100%);
+    border-radius:14px;padding:16px 20px;color:#fff;margin-bottom:16px;
+    display:flex;align-items:center;justify-content:space-between;gap:14px;
+    box-shadow:0 8px 24px rgba(18,48,90,.32);position:relative;overflow:hidden;}
+  .set-hero::before{content:"";position:absolute;width:300px;height:300px;border-radius:50%;
+    background:radial-gradient(circle,rgba(34,211,238,.22),transparent 70%);right:-70px;top:-120px;}
+  .set-hero h1{font-size:1.1rem;font-weight:800;margin:0;}
+  .set-hero p{margin:5px 0 0;opacity:.88;font-size:.78rem;max-width:640px;}
+  .set-hero .set-ic{font-size:2rem;opacity:.3;position:relative;}
+  .set-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:16px;align-items:start;}
+  .set-card{background:#fff;border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 2px 10px rgba(15,23,42,.05);overflow:hidden;margin-bottom:16px;}
+  .set-head{padding:11px 14px;border-bottom:1px solid var(--line);display:flex;
+    align-items:center;gap:8px;font-weight:700;font-size:.84rem;color:#12305a;background:#fbfcfe;}
+  .set-head i{color:#155eef;}
+  .set-head .set-right{margin-left:auto;font-size:.72rem;font-weight:600;color:var(--mut);}
+  .set-body{padding:14px;}
+  .set-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;}
+  .set-kpi{background:#f8faff;border:1px solid var(--line);border-radius:10px;padding:9px 11px;}
+  .set-kpi small{display:block;font-size:.62rem;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--mut);font-weight:700;}
+  .set-kpi b{display:block;font-size:.95rem;color:#12305a;margin-top:3px;line-height:1.2;}
+  .set-kpi.ok b{color:#087f5b;} .set-kpi.warn b{color:#b45309;} .set-kpi.bad b{color:#b91c1c;}
+  .set-label{display:block;font-size:.66rem;font-weight:700;color:#475569;
+    text-transform:uppercase;letter-spacing:.05em;margin:10px 0 4px;}
+  .set-input,.set-select{width:100%;border:1px solid #dbe2f0;border-radius:9px;
+    padding:8px 10px;font-size:.83rem;background:#fff;color:var(--ink);font-family:inherit;}
+  .set-input:focus,.set-select:focus{outline:none;border-color:#155eef;
+    box-shadow:0 0 0 3px rgba(21,94,239,.18);}
+  .set-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .set-hint{font-size:.72rem;color:var(--mut);margin-top:8px;line-height:1.5;}
+  .set-check{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:.8rem;color:#334155;font-weight:600;}
+  .set-note{border-left:3px solid #f59e0b;background:#fffaf0;border-radius:8px;
+    padding:9px 11px;font-size:.78rem;color:#713f12;margin-bottom:12px;}
+  .set-muted{color:var(--mut);font-size:.8rem;}
+  .set-empty{padding:16px;text-align:center;color:var(--mut);font-size:.8rem;
+    border:1px dashed var(--line);border-radius:10px;}
+  @media(max-width:640px){ .set-kpis{grid-template-columns:1fr 1fr;} .set-row{grid-template-columns:1fr;} }
+</style>
+
+<div class="set-hero">
+  <div>
+    <h1>⚙️ Settings</h1>
+    <p>Pay the platform for your tuition subscription and set the payment methods
+       your own parents and students use to pay the centre.</p>
+  </div>
+  <i class="bi bi-gear-fill set-ic"></i>
+</div>
+
+{% if pending_notices %}
+<div class="set-note">
+  <b>⏳ Payment received — no plan matches this amount.</b>
+  {% for n in pending_notices %}
+  <div>KES {{ n.amount }}{% if n.invoice %} · invoice {{ n.invoice.invoice_number }}{% endif %}
+    — {{ n.notes|default:"recorded, waiting for the Control Tower to activate the plan" }}</div>
+  {% endfor %}
+  <div class="set-hint">Your money is recorded and safe; no action is needed from you.</div>
+</div>
+{% endif %}
+
+<div class="set-grid">
+  <!-- ── Subscription: pay the platform ─────────────────────────────── -->
+  <div>
+    <div class="set-card">
+      <div class="set-head"><i class="bi bi-credit-card-2-front"></i> Subscription
+        <span class="set-right">Control Tower billing</span></div>
+      <div class="set-body">
+        <div class="set-kpis">
+          <div class="set-kpi">
+            <small>Plan</small>
+            <b>{% if plan %}{{ plan.name }}{% elif subscription %}{{ subscription.get_plan_type_display }}{% else %}—{% endif %}</b>
+          </div>
+          <div class="set-kpi {% if side_sub.status == 'ok' %}ok{% elif side_sub.status == 'warn' %}warn{% else %}bad{% endif %}">
+            <small>Days left</small>
+            <b>{% if side_sub %}{{ side_sub.days_left }}{% else %}—{% endif %}</b>
+          </div>
+          <div class="set-kpi">
+            <small>Expires</small>
+            <b>{% if side_sub.end_date %}{{ side_sub.end_date|date:"d M Y" }}{% else %}No end date{% endif %}</b>
+          </div>
+        </div>
+
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="renew">
+          {% if daraja_available or kcb_available %}
+          <label class="set-label" for="payMethod">Pay with</label>
+          <select class="set-select" id="payMethod" name="payment_method">
+            {% if daraja_available %}<option value="mpesa_stk" selected>M-Pesa STK push</option>{% endif %}
+            {% if kcb_available %}<option value="kcb_stk" {% if not daraja_available %}selected{% endif %}>{{ kcb_label }} STK push</option>{% endif %}
+          </select>
+          {% endif %}
+          <div class="set-row">
+            <div>
+              <label class="set-label" for="payPhone">Phone for the prompt</label>
+              <input class="set-input" id="payPhone" type="text" name="phone_number"
+                     value="{{ renewal_settings.phone_number }}" placeholder="07XX XXX XXX" required>
+            </div>
+            <div>
+              <label class="set-label" for="payAmount">Amount (KES)</label>
+              <input class="set-input" id="payAmount" type="text" name="amount"
+                     value="{{ default_amount }}" placeholder="Plan price"
+                     {% if not plan %}disabled{% endif %}>
+            </div>
+          </div>
+          <p class="set-hint">Approve the STK push on your phone to renew. The new dates
+             are applied automatically once the payment confirms.</p>
+          <button class="btn btn-tr-primary" type="submit" style="margin-top:10px;"
+                  {% if not plan %}disabled title="The Control Tower has not attached a plan yet"{% endif %}>
+            <i class="bi bi-phone"></i> Pay / Renew subscription
+          </button>
+        </form>
+
+        <form method="post" style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="toggle_auto_renew">
+          <button class="btn btn-tr-ghost" type="submit">
+            Auto-renewal reminders: {% if renewal_settings.auto_renew_enabled %}ON — turn off{% else %}OFF — turn on{% endif %}
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="set-card" style="margin-bottom:0;">
+      <div class="set-head"><i class="bi bi-clock-history"></i> Payment history</div>
+      <div class="set-body" style="padding:0;">
+        {% if history %}
+        <table class="table tr-table" style="margin:0;">
+          <thead><tr><th>Date</th><th>Amount</th><th>Reference</th><th>Status</th></tr></thead>
+          <tbody>
+          {% for p in history %}
+            <tr>
+              <td>{{ p.created_at|date:"d M Y H:i" }}</td>
+              <td>KES {{ p.amount }}</td>
+              <td style="font-size:.74rem;">{{ p.reference }}</td>
+              <td>
+                {% if p.status == 'success' %}<span class="badge-active">{{ p.get_status_display }}</span>
+                {% elif p.status == 'failed' %}<span class="badge-inactive">{{ p.get_status_display }}</span>
+                {% else %}<span class="badge-due">{{ p.get_status_display }}</span>{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="set-body"><div class="set-empty">No subscription payments yet.</div></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Client payment methods ──────────────────────────────────────── -->
+  <div class="set-card" style="margin-bottom:0;">
+    <div class="set-head"><i class="bi bi-wallet2"></i> Client payment methods
+      <span class="set-right">Parents &amp; students</span></div>
+    <div class="set-body">
+      <p class="set-hint" style="margin-top:0;">These are the centre's own collection
+        details. Provider credentials stay with the platform — you only publish where
+        your clients should send money.</p>
+
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save_client_payments">
+
+        <div class="set-row">
+          <div>
+            <label class="set-label" for="clProvider">Provider</label>
+            <select class="set-select" id="clProvider" name="provider">
+              {% for value, label in providers %}
+              <option value="{{ value }}" {% if client_settings.provider == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="set-label" for="clShortcode">Business short code</label>
+            <input class="set-input" id="clShortcode" type="text" name="business_short_code"
+                   value="{{ client_settings.business_short_code }}" placeholder="Optional override">
+          </div>
+        </div>
+
+        <div class="set-row">
+          <div>
+            <label class="set-label" for="clPaybill">Paybill number</label>
+            <input class="set-input" id="clPaybill" type="text" name="paybill_number"
+                   value="{{ client_settings.paybill_number }}" placeholder="e.g. 522522">
+          </div>
+          <div>
+            <label class="set-label" for="clTill">Till number</label>
+            <input class="set-input" id="clTill" type="text" name="till_number"
+                   value="{{ client_settings.till_number }}" placeholder="e.g. 5123456">
+          </div>
+        </div>
+
+        <label class="set-label" for="clRef">Account reference format</label>
+        <input class="set-input" id="clRef" type="text" name="account_reference_format"
+               value="{{ client_settings.account_reference_format }}" placeholder="{student_id}">
+        <p class="set-hint" style="margin-top:4px;">Rendered per student — e.g.
+          <code>ADM-{student_id}</code>.</p>
+
+        <label class="set-label" for="clDesc">Default payment description</label>
+        <input class="set-input" id="clDesc" type="text" name="default_payment_description"
+               value="{{ client_settings.default_payment_description }}"
+               placeholder="Tuition fees payment">
+
+        <label class="set-label" for="clPrefix">Receipt prefix</label>
+        <input class="set-input" id="clPrefix" type="text" name="receipt_prefix" maxlength="10"
+               value="{{ client_settings.receipt_prefix }}" placeholder="e.g. BFC">
+
+        <label class="set-check">
+          <input type="checkbox" name="payments_enabled" {% if client_settings.payments_enabled %}checked{% endif %}>
+          Accept online payments from parents and students
+        </label>
+
+        <button class="btn btn-tr-success" type="submit" style="margin-top:12px;">
+          <i class="bi bi-check2-circle"></i> Save payment methods
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
