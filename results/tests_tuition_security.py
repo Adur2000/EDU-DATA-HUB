@@ -490,6 +490,9 @@ class ControlTowerTests(TuitionBase):
         body = first.content.decode()
         self.assertIn('id="actBody"', body)
         self.assertIn('aria-expanded="false"', body)
+        # The toggle script must come after the panel markup, otherwise it
+        # runs before the elements exist and never binds the click handler.
+        self.assertLess(body.index('id="actBody"'), body.index("actHead'"))
 
         page2 = self.client.get(reverse("ct_tuition") + "?act_page=2")
         self.assertEqual(page2.context["activity"].number, 2)

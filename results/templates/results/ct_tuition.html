@@ -65,24 +65,6 @@
     </section>
 
     <!-- ============ RENEWALS + RECENT ACTIVITY ============ -->
-    <script>
-    (function () {
-        var head = document.getElementById('actHead');
-        var body = document.getElementById('actBody');
-        var chev = document.getElementById('actChev');
-        if (!head || !body) return;
-        function toggle() {
-            var open = body.style.display !== 'none';
-            body.style.display = open ? 'none' : 'block';
-            head.setAttribute('aria-expanded', open ? 'false' : 'true');
-            chev.textContent = open ? '▸' : '▾';
-        }
-        head.addEventListener('click', toggle);
-        head.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
-        });
-    })();
-    </script>
     <div class="ct-gov-grid">
         <div class="ct-panel">
             <h3>📅 Upcoming renewals</h3>
@@ -152,6 +134,28 @@
             </div>
         </div>
     </div>
+
+    <script>
+    /* Bound after the panel markup exists; the initial state comes from the
+       stylesheet, so read the computed display rather than style.display. */
+    (function () {
+        var head = document.getElementById('actHead');
+        var body = document.getElementById('actBody');
+        var chev = document.getElementById('actChev');
+        if (!head || !body) return;
+        function isOpen() { return window.getComputedStyle(body).display !== 'none'; }
+        function toggle() {
+            var open = isOpen();
+            body.style.display = open ? 'none' : 'block';
+            head.setAttribute('aria-expanded', open ? 'false' : 'true');
+            if (chev) { chev.textContent = open ? '▸' : '▾'; }
+        }
+        head.addEventListener('click', toggle);
+        head.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+        });
+    })();
+    </script>
 
     <!-- ============ CUSTOMER TABLE ============ -->
     <div class="ct-panel">
