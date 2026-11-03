@@ -44,6 +44,7 @@
   <a href="{% url 'tuition_student_notifications' %}" {% if section == 'student_notifications' %}class="active"{% endif %}><i class="bi bi-bell"></i><span>Notifications</span></a>
 
   <div class="tr-nav-label">Achievements</div>
+  <a href="{% url 'tuition_student_certificates' %}" {% if section == 'student_certificates' %}class="active"{% endif %}><i class="bi bi-award"></i><span>My Certificates</span></a>
 
   <div class="tr-nav-label">My Account</div>
   <a href="{% url 'edit_profile' %}"><i class="bi bi-person-circle"></i><span>My Profile</span></a>

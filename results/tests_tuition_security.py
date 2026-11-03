@@ -933,3 +933,144 @@ class TutorPaymentTests(TuitionBase):
         row.refresh_from_db()
         self.assertFalse(row.is_taught)
         self.assertIsNone(row.taught_at)
+
+
+class RecordEditTests(TuitionBase):
+    """Admins can edit a student's and a tutor's details — inside their tenant.
+
+    The list pages open the edit dialog with ``?edit=<pk>``; the save routes
+    are ordinary guarded views, so a foreign pk is a 404 and the create-flow
+    guards (duplicate name, clashing session slot) apply here too.
+    """
+
+    def _student_url(self, student):
+        return reverse("tuition_student_edit", args=[student.pk])
+
+    def _teacher_url(self, teacher):
+        return reverse("tuition_teacher_edit", args=[teacher.pk])
+
+    # ── students ─────────────────────────────────────────────────────────
+    def test_admin_can_edit_a_students_details(self):
+        self.client.force_login(self.admin_a)
+        resp = self.client.post(self._student_url(self.student), {
+            "name": "Learner A Renamed", "gender": "Female",
+            "grade_level": "Form 3", "date_registered": "2026-01-15",
+            "teacher": self.tutor.pk, "sessions": [self.session.pk],
+        })
+        self.assertRedirects(resp, reverse("tuition_students"))
+
+        student = TuitionRoomStudent.objects.get(pk=self.student.pk)
+        self.assertEqual(student.name, "Learner A Renamed")
+        self.assertEqual(student.gender, "Female")
+        self.assertEqual(student.grade_level, "Form 3")
+        self.assertEqual(str(student.date_registered), "2026-01-15")
+        self.assertEqual(student.teacher_id, self.tutor.pk)
+        self.assertEqual(list(student.sessions.values_list("pk", flat=True)),
+                         [self.session.pk])
+
+    def test_student_edit_dialog_opens_prefilled_from_the_list(self):
+        self.client.force_login(self.admin_a)
+        html = self.client.get(reverse("tuition_students"),
+                               {"edit": self.student.pk}).content.decode()
+        self.assertIn("Edit Learner A", html)
+        self.assertIn('value="Learner A"', html)
+
+        # a foreign tenant's student never opens a dialog here
+        html = self.client.get(reverse("tuition_students"),
+                               {"edit": self.student_b.pk}).content.decode()
+        self.assertNotIn("editStudentModal", html)
+
+    def test_editing_another_tenants_student_is_a_404(self):
+        self.client.force_login(self.admin_a)
+        resp = self.client.post(self._student_url(self.student_b), {
+            "name": "Hijacked", "date_registered": "2026-01-15"})
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(
+            TuitionRoomStudent.objects.get(pk=self.student_b.pk).name, "B Learner")
+
+    def test_duplicate_name_on_edit_needs_an_explicit_override(self):
+        TuitionRoomStudent.objects.create(
+            school=self.school_a, name="Twin Learner", date_registered=TODAY)
+        self.client.force_login(self.admin_a)
+
+        blocked = self.client.post(self._student_url(self.student), {
+            "name": "Twin Learner", "date_registered": "2026-01-15"})
+        self.assertRedirects(blocked, reverse("tuition_students"))
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.name, "Learner A")
+
+        allowed = self.client.post(self._student_url(self.student), {
+            "name": "Twin Learner", "date_registered": "2026-01-15",
+            "allow_duplicate": "on"})
+        self.assertRedirects(allowed, reverse("tuition_students"))
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.name, "Twin Learner")
+
+    def test_edit_refuses_two_sessions_in_the_same_slot(self):
+        twin_slot = TuitionRoomSession.objects.create(
+            school=self.school_a, session_type=self.session.session_type,
+            subject=self.subject, teacher=self.tutor, date=self.session.date)
+        self.student.sessions.add(self.session)
+
+        self.client.force_login(self.admin_a)
+        resp = self.client.post(self._student_url(self.student), {
+            "name": "Learner A", "date_registered": "2026-01-15",
+            "sessions": [self.session.pk, twin_slot.pk]})
+        self.assertRedirects(resp, reverse("tuition_students"))
+        self.assertEqual(list(self.student.sessions.values_list("pk", flat=True)),
+                         [self.session.pk])
+
+    def test_tutor_cannot_edit_students(self):
+        self.client.force_login(self.tutor_user)
+        resp = self.client.post(self._student_url(self.student), {
+            "name": "Hijacked", "date_registered": "2026-01-15"})
+        self.assertEqual(resp.status_code, 302)
+        # turned away before the view runs — never left on the students page
+        self.assertFalse(resp["Location"].startswith("/tuition/students"))
+        self.assertEqual(
+            TuitionRoomStudent.objects.get(pk=self.student.pk).name, "Learner A")
+
+    # ── tutors ───────────────────────────────────────────────────────────
+    def test_admin_can_edit_a_tutors_details(self):
+        geometry = TuitionRoomSubject.objects.create(
+            school=self.school_a, name="Geometry")
+        self.client.force_login(self.admin_a)
+        resp = self.client.post(self._teacher_url(self.tutor), {
+            "name": "Tutor Renamed", "phone": "+254700000000",
+            "email": "renamed@tsa.test", "days_available": "4",
+            "subject_ids": [geometry.pk],
+        })
+        self.assertRedirects(resp, reverse("tuition_teachers"))
+
+        tutor = TuitionRoomTeacher.objects.get(pk=self.tutor.pk)
+        self.assertEqual(tutor.name, "Tutor Renamed")
+        self.assertEqual(tutor.phone, "+254700000000")
+        self.assertEqual(tutor.email, "renamed@tsa.test")
+        self.assertEqual(tutor.days_available, 4)
+        self.assertEqual(list(tutor.subjects.values_list("name", flat=True)),
+                         ["Geometry"])
+
+    def test_tutor_edit_dialog_opens_prefilled_from_the_list(self):
+        self.client.force_login(self.admin_a)
+        html = self.client.get(reverse("tuition_teachers"),
+                               {"edit": self.tutor.pk}).content.decode()
+        self.assertIn(f"Edit {self.tutor.name}", html)
+        self.assertIn(f'action="{self._teacher_url(self.tutor)}"', html)
+
+    def test_editing_another_tenants_tutor_is_a_404(self):
+        foreign = TuitionRoomTeacher.objects.create(
+            school=self.school_b, name="B Tutor")
+        self.client.force_login(self.admin_a)
+        resp = self.client.post(self._teacher_url(foreign), {
+            "name": "Hijacked", "days_available": "1"})
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(
+            TuitionRoomTeacher.objects.get(pk=foreign.pk).name, "B Tutor")
+
+    def test_teacher_edit_requires_a_name(self):
+        self.client.force_login(self.admin_a)
+        resp = self.client.post(self._teacher_url(self.tutor), {
+            "name": "   ", "days_available": "2"})
+        self.assertRedirects(resp, reverse("tuition_teachers"))
+        self.tutor.refresh_from_db()
+        self.assertNotEqual(self.tutor.name, "")

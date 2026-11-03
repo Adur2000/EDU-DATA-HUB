@@ -1,0 +1,150 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Create Certificate{% endblock %}
+{% block topbar_title %}Certificates{% endblock %}
+{% block topbar_sub %}Create Certificate{% endblock %}
+
+{% block content %}
+{% include "results/tuition/certificates/_cert_css.html" %}
+
+<div class="crt-head">
+  <div>
+    <h1>Create a certificate</h1>
+    <p>Preview the exact design, then issue it. The serial number is assigned on issue.</p>
+  </div>
+  <div class="crt-actions">
+    <a class="crt-btn" href="{% url 'tuition_certificate_dashboard' %}"><i class="bi bi-arrow-left"></i> Dashboard</a>
+    <a class="crt-btn" href="{% url 'tuition_certificate_register' %}"><i class="bi bi-journal-text"></i> Register</a>
+  </div>
+</div>
+
+{% if errors %}
+<div class="crt-note" style="border-color:#f3c9c9;background:#fef2f2;color:#b91c1c;">
+  <i class="bi bi-exclamation-triangle"></i>
+  {% for e in errors %}<div>{{ e }}</div>{% endfor %}
+</div>
+{% endif %}
+
+<div class="crt-card">
+  <div class="crt-card-head">
+    <h2><i class="bi bi-person-badge"></i> Certificate details</h2>
+    <span class="crt-monos">Serial series: {{ prefix }}-{% now "Y" %}-######</span>
+  </div>
+  <div class="crt-card-body">
+    <form method="post">
+      {% csrf_token %}
+      <div class="crt-form-row">
+        <div class="crt-field">
+          <label for="student">Student <span style="color:#b91c1c;">*</span></label>
+          <select id="student" name="student" required>
+            <option value="">Select a tuition student…</option>
+            {% for s in students %}
+            <option value="{{ s.pk }}" {% if values.student == s.pk|stringformat:"s" %}selected{% endif %}>
+              {{ s.name }}{% if s.grade_level %} — {{ s.grade_level }}{% endif %}
+            </option>
+            {% endfor %}
+          </select>
+          <small>{{ students|length }} student{{ students|length|pluralize }} available. Use the search below to narrow the list.</small>
+        </div>
+        <div class="crt-field">
+          <label for="certificate_type">Certificate type <span style="color:#b91c1c;">*</span></label>
+          <select id="certificate_type" name="certificate_type" required>
+            <option value="">Select a type…</option>
+            {% for t in types %}
+            <option value="{{ t.pk }}" {% if values.certificate_type == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>
+            {% endfor %}
+          </select>
+          <small>Manage types in <a href="{% url 'tuition_certificate_settings' %}">Certificate Settings</a>.</small>
+        </div>
+      </div>
+
+      <div class="crt-form-row">
+        <div class="crt-field">
+          <label for="subject">Subject</label>
+          <select id="subject" name="subject">
+            <option value="">— none (use programme below) —</option>
+            {% for s in subjects %}
+            <option value="{{ s.pk }}" {% if values.subject == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="crt-field">
+          <label for="programme_name">Programme / learning activity</label>
+          <input id="programme_name" name="programme_name" value="{{ values.programme_name }}"
+                 placeholder="e.g. Junior Secondary Mathematics (Term 2)" maxlength="120">
+          <small>Used when the programme is not one of your subjects.</small>
+        </div>
+        <div class="crt-field">
+          <label for="award_date">Award date <span style="color:#b91c1c;">*</span></label>
+          <input id="award_date" type="date" name="award_date" required
+                 value="{{ values.award_date }}">
+          <small>Cannot be in the future.</small>
+        </div>
+      </div>
+
+      <div class="crt-field">
+        <label for="achievement_statement">Achievement statement</label>
+        <textarea id="achievement_statement" name="achievement_statement" maxlength="800"
+                  placeholder="{{ statement_default }}">{{ values.achievement_statement }}</textarea>
+        <small>Leave blank to use the standard statement.</small>
+      </div>
+
+      <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:4px;">
+        <button class="crt-btn" type="submit" name="action" value="preview">
+          <i class="bi bi-eye"></i> Preview design
+        </button>
+        <button class="crt-btn primary" type="submit" name="action" value="issue">
+          <i class="bi bi-patch-check-fill"></i> Approve &amp; issue certificate
+        </button>
+      </div>
+      <p style="font-size:.75rem;color:#94a3b8;margin:10px 0 0;">
+        Issuing creates a permanent record with a unique serial number and a public
+        verification code. Issued certificates can be revoked, never re-numbered.
+      </p>
+    </form>
+  </div>
+</div>
+
+<div class="crt-card">
+  <div class="crt-card-head">
+    <h2><i class="bi bi-search"></i> Find a student</h2>
+  </div>
+  <div class="crt-card-body">
+    <form method="get" class="crt-filter">
+      <div style="grid-column:span 2;">
+        <label for="student_q">Search students</label>
+        <input id="student_q" type="search" name="student_q" value="{{ student_q }}" placeholder="Name or grade level">
+      </div>
+      <div><button class="crt-btn" type="submit" style="width:100%;justify-content:center;"><i class="bi bi-search"></i> Search</button></div>
+    </form>
+    <p style="font-size:.76rem;color:#94a3b8;margin:10px 0 0;">
+      The certificate dropdown lists {{ students|length }} student{{ students|length|pluralize }} matching this search.
+    </p>
+  </div>
+</div>
+
+{% if draft %}
+<div class="crt-card">
+  <div class="crt-card-head">
+    <h2><i class="bi bi-eye"></i> Live preview</h2>
+    <form method="post" style="margin:0;">
+      {% csrf_token %}
+      <input type="hidden" name="student" value="{{ values.student }}">
+      <input type="hidden" name="certificate_type" value="{{ values.certificate_type }}">
+      <input type="hidden" name="subject" value="{{ values.subject }}">
+      <input type="hidden" name="programme_name" value="{{ values.programme_name }}">
+      <input type="hidden" name="achievement_statement" value="{{ values.achievement_statement }}">
+      <input type="hidden" name="award_date" value="{{ values.award_date }}">
+      <button class="crt-btn primary" type="submit" name="action" value="issue">
+        <i class="bi bi-patch-check-fill"></i> Confirm &amp; issue
+      </button>
+    </form>
+  </div>
+  <div class="crt-card-body" style="background:#f3f5fb;">
+    {% include "results/tuition/certificates/_design.html" with institution_name=draft.institution_name tagline=draft.tagline location=draft.location logo_uri=draft.logo_uri seal_uri=draft.seal_uri serial=draft.serial type_name=draft.type_name student_name=draft.student_name subject_name=draft.subject_name statement=draft.statement award_date=draft.award_date status=draft.status signatories=draft.signatories verify_url=draft.verify_url qr_uri=draft.qr_uri %}
+    <p style="text-align:center;font-size:.76rem;color:#94a3b8;margin:12px 0 0;">
+      Preview only — the real serial is allocated when you confirm. The QR code appears once issued.
+    </p>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

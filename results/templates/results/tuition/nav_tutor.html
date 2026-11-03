@@ -56,6 +56,13 @@
   <div class="tr-nav-label">Communication</div>
   <a href="{% url 'tuition_tutor_notifications' %}" {% if section == 'tutor_notifications' %}class="active"{% endif %}><i class="bi bi-bell"></i><span>Notifications</span></a>
 
+  <div class="tr-nav-label">Achievements</div>
+  {% if tuition_features.students %}
+  <a href="{% url 'tuition_tutor_certificates' %}" {% if section == 'tutor_certificates' %}class="active"{% endif %}><i class="bi bi-award"></i><span>Student Certificates</span></a>
+  {% else %}
+  <a href="{% url 'tuition_tutor_certificates' %}" class="tr-nav-locked" data-lock="Student Certificates"><i class="bi bi-award"></i><span>Student Certificates</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
+  {% endif %}
+
   <div class="tr-nav-label">Account</div>
   <a href="{% url 'edit_profile' %}"><i class="bi bi-person-circle"></i><span>My Profile</span></a>
 </nav>

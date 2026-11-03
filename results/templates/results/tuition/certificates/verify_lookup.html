@@ -1,0 +1,46 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Certificate Verification{% endblock %}
+{% block topbar_title %}Certificates{% endblock %}
+{% block topbar_sub %}Certificate Verification{% endblock %}
+
+{% block content %}
+{% include "results/tuition/certificates/_cert_css.html" %}
+
+<div class="crt-head">
+  <div>
+    <h1>Verify a certificate</h1>
+    <p>Enter a serial number or verification reference to open its public verification page.</p>
+  </div>
+  <div class="crt-actions">
+    <a class="crt-btn" href="{% url 'tuition_certificate_dashboard' %}"><i class="bi bi-arrow-left"></i> Dashboard</a>
+    <a class="crt-btn" href="{% url 'tuition_certificate_register' %}"><i class="bi bi-journal-text"></i> Register</a>
+  </div>
+</div>
+
+<div class="crt-card">
+  <div class="crt-card-head"><h2><i class="bi bi-qr-code-scan"></i> Certificate lookup</h2></div>
+  <div class="crt-card-body">
+    <form method="get" class="crt-filter">
+      <div style="grid-column:span 2;">
+        <label for="entry">Serial number or verification reference</label>
+        <input id="entry" type="text" name="entry" value="{{ entry }}"
+               placeholder="e.g. BFC-2026-000001" autofocus>
+        <small style="display:block;margin-top:5px;font-size:.74rem;color:#94a3b8;">
+          Only certificates issued by {{ request.user.school.name|default:"your centre" }} can be looked up here.
+        </small>
+      </div>
+      <div>
+        <button class="crt-btn primary" type="submit" style="width:100%;justify-content:center;">
+          <i class="bi bi-search"></i> Verify
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="crt-note">
+  <i class="bi bi-info-circle"></i>
+  Scanning the QR code on a printed certificate opens the same page without logging in.
+  That page shows only the minimum details required to confirm authenticity.
+</div>
+{% endblock %}

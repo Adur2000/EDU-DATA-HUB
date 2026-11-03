@@ -1,0 +1,54 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — My Certificates{% endblock %}
+{% block topbar_title %}My Certificates{% endblock %}
+{% block topbar_sub %}Achievements{% endblock %}
+
+{% block content %}
+{% include "results/tuition/certificates/_cert_css.html" %}
+
+<div class="crt-head">
+  <div>
+    <h1>My certificates</h1>
+    <p>Certificates awarded to <b>{{ student.name }}</b> by {{ school.name }}. Download or print your own copies.</p>
+  </div>
+</div>
+
+{% if certificates %}
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;">
+  {% for c in certificates %}
+  <div class="crt-card" style="margin:0;">
+    <div style="height:6px;background:linear-gradient(90deg,#0F2A4A,#087F5B,#C9A227);"></div>
+    <div class="crt-card-body">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
+        <div>
+          <div style="font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:#94a3b8;font-weight:800;">{{ c.certificate_type_name }}</div>
+          <div style="font-family:Georgia,'Times New Roman',serif;font-size:1.12rem;font-weight:700;color:#0F2A4A;margin-top:4px;">{{ c.subject_name }}</div>
+        </div>
+        <i class="bi bi-award" style="font-size:1.5rem;color:#C9A227;"></i>
+      </div>
+      <div style="margin-top:12px;font-size:.8rem;color:#556070;">
+        <div><span style="color:#94a3b8;">Awarded:</span> <b>{{ c.award_date|date:"d F Y" }}</b></div>
+        <div style="margin-top:3px;"><span style="color:#94a3b8;">Serial:</span> <span class="crt-monos">{{ c.serial }}</span></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+        <a class="crt-btn primary sm" href="{% url 'tuition_student_certificate_pdf' c.pk %}?download=1">
+          <i class="bi bi-download"></i> Download PDF
+        </a>
+        <a class="crt-btn sm" href="{% url 'tuition_student_certificate_pdf' c.pk %}" target="_blank" rel="noopener">
+          <i class="bi bi-printer"></i> Print
+        </a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="crt-card">
+  <div class="crt-empty">
+    <i class="bi bi-award"></i>
+    <b>No certificates yet</b>
+    <span>When your tuition centre awards you a certificate, it will appear here for you to download and print.</span>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

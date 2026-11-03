@@ -17,7 +17,7 @@
     <span class="tp-right">{{ upcoming|length }} scheduled</span></div>
   {% if upcoming %}
     {% for a in upcoming %}
-    <div class="tp-band">
+    <a class="tp-band is-link" href="{% url 'tuition_student_assessment_detail' a.pk %}">
       <div class="time">{{ a.date|date:"d M" }}<br>{% if a.start_time %}{{ a.start_time|time:"H:i" }}{% else %}TBA{% endif %}</div>
       <div class="body">
         <div class="t">{{ a.name }}</div>
@@ -30,7 +30,8 @@
           <span class="tp-chip amber"><i class="bi bi-clock"></i>{{ a.state }}</span>
         </div>
       </div>
-    </div>
+      <i class="bi bi-chevron-right" style="color:#94A3B8;margin-top:2px;"></i>
+    </a>
     {% endfor %}
   {% else %}
     <div class="tp-empty"><i class="bi bi-clipboard2-check"></i>
@@ -45,7 +46,7 @@
     <span class="tp-right">{{ n_marked }} marked</span></div>
   {% if past %}
     {% for a in past %}
-    <div class="tp-band">
+    <a class="tp-band is-link" href="{% url 'tuition_student_assessment_detail' a.pk %}">
       <div class="time">{{ a.date|date:"d M" }}<br>{{ a.date|date:"Y" }}</div>
       <div class="body">
         <div class="t">{{ a.name }}</div>
@@ -55,12 +56,12 @@
           {% if a.is_marked %}<span class="tp-chip green"><i class="bi bi-check-circle-fill"></i>{{ a.state }}</span>
           {% else %}<span class="tp-chip grey"><i class="bi bi-hourglass-split"></i>{{ a.state }}</span>{% endif %}
           {% if a.is_marked %}
-          <a class="tp-btn ghost" style="padding:3px 10px;font-size:.72rem;margin-left:8px;"
-             href="{% url 'tuition_student_results' %}">See my result</a>
+          <span class="tp-btn ghost" style="padding:3px 10px;font-size:.72rem;margin-left:8px;">See my result</span>
           {% endif %}
         </div>
       </div>
-    </div>
+      <i class="bi bi-chevron-right" style="color:#94A3B8;margin-top:2px;"></i>
+    </a>
     {% endfor %}
   {% else %}
     <div class="tp-empty"><i class="bi bi-journal-text"></i>

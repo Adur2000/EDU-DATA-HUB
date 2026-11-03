@@ -1,0 +1,38 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Certificate branding — {{ school.name }}</title>
+<link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
+<link rel="stylesheet" href="{% static 'css/control_tower.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+</head>
+<body class="ct-body">
+{% include "partials/ct_bars.html" %}
+{% include "partials/ct_sidebar.html" with active="tuition" %}
+
+<main class="ct-main">
+    <div class="ct-topbar">
+        <div>
+            <h1>{% block topbar_title %}Certificate branding{% endblock %}</h1>
+            <p class="sub">{% block topbar_sub %}{{ school.name }} — institution logo, signatories and serial prefix.{% endblock %}</p>
+        </div>
+        <div class="ct-tools">
+            <a class="ct-btn ghost" href="{% url 'ct_tuition_detail' school.pk %}">← Back to tenant</a>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for m in messages %}
+        <div class="ct-msg {{ m.tags }}">{{ m }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <div style="padding:18px 22px;">
+        {% block content %}{% endblock %}
+    </div>
+</main>
+</body>
+</html>

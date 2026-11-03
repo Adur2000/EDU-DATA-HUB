@@ -1,0 +1,119 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Certificate Register{% endblock %}
+{% block topbar_title %}Certificates{% endblock %}
+{% block topbar_sub %}Issued Certificates{% endblock %}
+
+{% block content %}
+{% include "results/tuition/certificates/_cert_css.html" %}
+
+<div class="crt-head">
+  <div>
+    <h1>Certificate register</h1>
+    <p>Every certificate issued by <b>{{ school.name }}</b>, with its serial and status.</p>
+  </div>
+  <div class="crt-actions">
+    <a class="crt-btn primary" href="{% url 'tuition_certificate_create' %}"><i class="bi bi-plus-lg"></i> New certificate</a>
+    <a class="crt-btn" href="{% url 'tuition_certificate_export' %}?{{ qs_map }}"><i class="bi bi-filetype-csv"></i> Export CSV</a>
+    <a class="crt-btn" href="{% url 'tuition_certificate_dashboard' %}"><i class="bi bi-grid-1x2"></i> Dashboard</a>
+  </div>
+</div>
+
+<div class="crt-card">
+  <div class="crt-card-head">
+    <h2><i class="bi bi-funnel"></i> Filters</h2>
+    <span style="font-size:.76rem;color:#64748b;">{{ page.paginator.count }} certificate{{ page.paginator.count|pluralize }}</span>
+  </div>
+  <div class="crt-card-body">
+    <form method="get" class="crt-filter">
+      <div>
+        <label for="r-q">Student / serial</label>
+        <input id="r-q" type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Name, serial or subject">
+      </div>
+      <div>
+        <label for="r-type">Type</label>
+        <select id="r-type" name="type">
+          <option value="">All types</option>
+          {% for t in types %}
+          <option value="{{ t.pk }}" {% if request.GET.type == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="r-subject">Subject</label>
+        <select id="r-subject" name="subject">
+          <option value="">All subjects</option>
+          {% for s in subjects %}
+          <option value="{{ s.pk }}" {% if request.GET.subject == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="r-status">Status</label>
+        <select id="r-status" name="status">
+          <option value="">All statuses</option>
+          <option value="issued" {% if request.GET.status == "issued" %}selected{% endif %}>Issued</option>
+          <option value="revoked" {% if request.GET.status == "revoked" %}selected{% endif %}>Revoked</option>
+        </select>
+      </div>
+      <div>
+        <label for="r-from">From</label>
+        <input id="r-from" type="date" name="from" value="{{ request.GET.from|default:'' }}">
+      </div>
+      <div>
+        <label for="r-to">To</label>
+        <input id="r-to" type="date" name="to" value="{{ request.GET.to|default:'' }}">
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="crt-btn primary" type="submit" style="flex:1;justify-content:center;"><i class="bi bi-search"></i> Filter</button>
+        <a class="crt-btn" href="{% url 'tuition_certificate_register' %}">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="crt-card">
+  {% if page.object_list %}
+  <div style="overflow-x:auto;">
+    <table class="crt-table">
+      <thead>
+        <tr>
+          <th>Serial</th><th>Student</th><th>Type</th><th>Subject / programme</th>
+          <th>Awarded</th><th>Issued by</th><th>Status</th><th style="text-align:right;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in page.object_list %}
+        <tr>
+          <td class="crt-monos">{{ c.serial }}</td>
+          <td><b>{{ c.student_name }}</b></td>
+          <td>{{ c.certificate_type_name }}</td>
+          <td>{{ c.subject_name }}</td>
+          <td>{{ c.award_date|date:"d M Y" }}</td>
+          <td style="color:#64748b;">{{ c.issued_by.get_full_name|default:c.issued_by.username|default:"—" }}</td>
+          <td><span class="crt-chip {{ c.status }}">{{ c.get_status_display }}</span></td>
+          <td style="text-align:right;white-space:nowrap;">
+            <a class="crt-btn sm" href="{% url 'tuition_certificate_detail' c.pk %}">View</a>
+            <a class="crt-btn sm" href="{% url 'tuition_certificate_pdf' c.pk %}?download=1" title="Download PDF"><i class="bi bi-download"></i></a>
+            <a class="crt-btn sm" href="{% url 'tuition_certificate_pdf' c.pk %}" target="_blank" rel="noopener" title="Print"><i class="bi bi-printer"></i></a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page.has_other_pages %}
+  <div class="crt-pager">
+    {% if page.has_previous %}<a href="?{% if qs_map %}{{ qs_map }}&{% endif %}page={{ page.previous_page_number }}">← Previous</a>{% endif %}
+    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a href="?{% if qs_map %}{{ qs_map }}&{% endif %}page={{ page.next_page_number }}">Next →</a>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="crt-empty">
+    <i class="bi bi-journal-x"></i>
+    <b>No certificates in this view</b>
+    <span>Adjust the filters, or issue a new certificate.</span>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

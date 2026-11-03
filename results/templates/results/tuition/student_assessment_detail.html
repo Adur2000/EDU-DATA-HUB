@@ -1,0 +1,102 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — {{ assessment.name }}{% endblock %}
+{% block topbar_title %}Assessment{% endblock %}
+{% block topbar_sub %}{{ assessment.name }}{% endblock %}
+
+{% block content %}
+<div class="tp-hero is-student">
+  <div>
+    <h1>📝 {{ assessment.name }}</h1>
+    <p>
+      {{ assessment.subject.name|default:"General" }} ·
+      {{ assessment.date|date:"l, j F Y" }}
+      {% if assessment.start_time %} · {{ assessment.start_time|time:"H:i" }}{% if assessment.end_time %}–{{ assessment.end_time|time:"H:i" }}{% endif %}
+      {% else %} · time to be announced{% endif %}
+    </p>
+  </div>
+  <div class="tp-date">
+    {% if result %}Marked
+    {% elif is_upcoming %}Scheduled
+    {% else %}Awaiting result{% endif %}
+  </div>
+</div>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-info-circle"></i> Details</div>
+  <div style="padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;">
+    <div><div class="m" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Subject</div>
+      <div style="font-weight:700;color:#12305A;">{{ assessment.subject.name|default:"General" }}</div></div>
+    <div><div class="m" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Date</div>
+      <div style="font-weight:700;color:#12305A;">{{ assessment.date|date:"j M Y" }}</div></div>
+    <div><div class="m" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Time</div>
+      <div style="font-weight:700;color:#12305A;">{% if assessment.start_time %}{{ assessment.start_time|time:"H:i" }}{% if assessment.end_time %}–{{ assessment.end_time|time:"H:i" }}{% endif %}{% else %}To be announced{% endif %}</div></div>
+    <div><div class="m" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Examiner</div>
+      <div style="font-weight:700;color:#12305A;">{{ assessment.examiner_name|default:"—" }}</div></div>
+    <div><div class="m" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Invigilator</div>
+      <div style="font-weight:700;color:#12305A;">{{ assessment.invigilator.name|default:"—" }}</div></div>
+    <div><div class="m" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Paper</div>
+      <div style="font-weight:700;color:#12305A;">{{ questions|length }} question{{ questions|length|pluralize }}{% if total_marks %} · {{ total_marks }} mark{{ total_marks|pluralize }}{% endif %}</div></div>
+  </div>
+</div>
+
+{% if result %}
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-award"></i> My result
+    <span class="tp-right">Recorded by your tutor</span></div>
+  <div style="padding:16px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+    {% if result.is_absent %}
+      <span class="tp-chip amber"><i class="bi bi-x-circle"></i>Absent</span>
+      <span style="font-size:.85rem;color:#64748B;">You were marked absent for this assessment.</span>
+    {% else %}
+      <div style="font-size:2rem;font-weight:800;color:#087F5B;line-height:1;">
+        {{ result.score }}{% if total_marks %}<span style="font-size:1rem;color:#94A3B8;font-weight:600;"> / {{ total_marks }}</span>{% endif %}
+      </div>
+      <a class="tp-btn ghost" style="padding:6px 12px;font-size:.8rem;"
+         href="{% url 'tuition_student_results' %}">See all my results</a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-list-ol"></i> Paper
+    <span class="tp-right">{% if total_marks %}{{ total_marks }} marks{% else %}marks not set{% endif %}</span></div>
+  {% for q in questions %}
+  <div class="tp-band" style="display:block;">
+    <div style="display:flex;gap:10px;align-items:flex-start;">
+      <span class="tp-chip" style="flex:none;">Q{{ forloop.counter }}</span>
+      <div style="flex:1;min-width:0;">
+        <div class="t" style="white-space:pre-line;">{{ q.question_text }}</div>
+        <div class="m">{{ q.marks }} mark{{ q.marks|pluralize }} · {{ q.get_question_type_display }}</div>
+        {% if q.question_type == 'mcq' %}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px;margin-top:8px;">
+          {% if q.choice_a %}<div class="m">A. {{ q.choice_a }}</div>{% endif %}
+          {% if q.choice_b %}<div class="m">B. {{ q.choice_b }}</div>{% endif %}
+          {% if q.choice_c %}<div class="m">C. {{ q.choice_c }}</div>{% endif %}
+          {% if q.choice_d %}<div class="m">D. {{ q.choice_d }}</div>{% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="tp-empty"><i class="bi bi-list-check"></i>
+    <b>No questions published</b>
+    <span>Your tutor has not added the paper for this assessment yet. It will appear here once it is ready.</span></div>
+  {% endfor %}
+</div>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-info-circle"></i> How marking works</div>
+  <div style="padding:14px 16px;font-size:.84rem;color:#64748B;line-height:1.7;">
+    Answers are marked by your tutor — this page is for reading the paper only.
+    Once your score is recorded here it also appears on
+    <a href="{% url 'tuition_student_results' %}" style="color:#155EEF;">My Results</a>.
+  </div>
+</div>
+
+<div style="padding:4px 0 8px;">
+  <a class="tp-btn ghost" href="{% url 'tuition_student_assessments' %}">
+    <i class="bi bi-arrow-left"></i> Back to assessments</a>
+</div>
+{% endblock %}

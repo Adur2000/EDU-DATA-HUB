@@ -4645,3 +4645,139 @@ class PasswordResetLog(models.Model):
 
     def __str__(self):
         return f"{self.identifier} matched={self.matched}"
+
+
+# =========================================================
+# TUITION CERTIFICATES (tenant-branded, verifiable, revocable)
+#
+# The institution logo is School.logo (one upload per tenant, shared with
+# the rest of the product); the rows below add only the certificate-facing
+# pieces so a standalone centre can brand its own certificates without
+# touching another tenant's records.
+# =========================================================
+class TuitionCertificateBranding(models.Model):
+    """Certificate branding for exactly one tuition tenant."""
+
+    school = models.OneToOneField(
+        School, on_delete=models.CASCADE, related_name="certificate_branding")
+    tagline = models.CharField(max_length=160, blank=True)
+    location = models.CharField(max_length=160, blank=True)
+    certificate_prefix = models.CharField(
+        max_length=12, blank=True,
+        help_text="Serial prefix, e.g. BFC. Blank = derived from the institution name.")
+    signatory1_name = models.CharField(max_length=120, blank=True)
+    signatory1_designation = models.CharField(
+        max_length=120, blank=True, default="Head of Tuition")
+    signatory2_name = models.CharField(max_length=120, blank=True)
+    signatory2_designation = models.CharField(max_length=120, blank=True)
+    signature1 = models.ImageField(
+        upload_to="tuition_cert_signatures/", null=True, blank=True)
+    signature2 = models.ImageField(
+        upload_to="tuition_cert_signatures/", null=True, blank=True)
+    seal = models.ImageField(upload_to="tuition_cert_seals/", null=True, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="certificate_branding_updates")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Tuition certificate branding"
+
+    def __str__(self):
+        return f"Certificate branding — {self.school.name}"
+
+
+class TuitionCertificateType(models.Model):
+    """A tenant-managed certificate type (Achievement, Completion, …)."""
+
+    school = models.ForeignKey(
+        School, on_delete=models.CASCADE, related_name="certificate_types")
+    name = models.CharField(max_length=80)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        unique_together = ("school", "name")
+
+    def __str__(self):
+        return self.name
+
+
+class TuitionCertificateSequence(models.Model):
+    """Per-tenant, per-year serial counter.
+
+    Rows are locked with ``select_for_update`` during allocation so two
+    simultaneous issuances can never draw the same number.
+    """
+
+    school = models.ForeignKey(
+        School, on_delete=models.CASCADE, related_name="certificate_sequences")
+    year = models.PositiveIntegerField()
+    last_value = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        unique_together = ("school", "year")
+
+    def __str__(self):
+        return f"{self.school.name} {self.year}: {self.last_value}"
+
+
+class TuitionCertificate(models.Model):
+    """One issued certificate.
+
+    Issued rows are never deleted as an ordinary action: revocation flips
+    ``status`` and keeps the serial, the issuance record and the audit
+    trail so a number is never silently reused.
+    """
+
+    STATUS_CHOICES = [
+        ("issued", "Issued"),
+        ("revoked", "Revoked"),
+    ]
+
+    school = models.ForeignKey(
+        School, on_delete=models.CASCADE, related_name="tuition_certificates")
+    student = models.ForeignKey(
+        TuitionRoomStudent, on_delete=models.CASCADE, related_name="certificates")
+    student_name = models.CharField(max_length=150)          # snapshot
+    certificate_type = models.ForeignKey(
+        TuitionCertificateType, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="certificates")
+    certificate_type_name = models.CharField(max_length=80)  # snapshot
+    subject = models.ForeignKey(
+        TuitionRoomSubject, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="certificates")
+    subject_name = models.CharField(max_length=120)          # snapshot / programme
+    achievement_statement = models.TextField(blank=True)
+    award_date = models.DateField()
+    serial = models.CharField(max_length=40, unique=True)
+    verification_ref = models.CharField(max_length=64, unique=True, db_index=True)
+    status = models.CharField(
+        max_length=12, choices=STATUS_CHOICES, default="issued", db_index=True)
+    issued_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="issued_tuition_certificates")
+    issued_at = models.DateTimeField(auto_now_add=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="revoked_tuition_certificates")
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revocation_reason = models.TextField(blank=True)
+    # Institution name/logo/tagline/signatories captured at issuance, so a
+    # later branding change never rewrites an already-issued certificate.
+    branding_snapshot = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-issued_at"]
+        indexes = [
+            models.Index(fields=["school", "status"]),
+            models.Index(fields=["school", "award_date"]),
+        ]
+
+    def __str__(self):
+        return f"{self.serial} — {self.student_name}"
+
+    @property
+    def is_revoked(self):
+        return self.status == "revoked"

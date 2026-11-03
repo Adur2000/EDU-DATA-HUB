@@ -35,6 +35,7 @@ from .models import (
     TuitionLiveClass,
     TuitionNotification,
     TuitionRoomAssessment,
+    TuitionRoomQuestion,
     TuitionRoomSession,
     TuitionRoomStudent,
     TuitionRoomSubject,
@@ -426,6 +427,68 @@ class StudentPortalTests(TuitionBase):
         self.assertIn("Done — awaiting result", html)
         self.assertIn("Marked", html)
         self.assertIn("Marked Quiz", html)
+
+    def test_assessment_opens_a_read_only_detail_page(self):
+        TuitionRoomQuestion.objects.create(
+            assessment=self.assessment, question_text="Solve 2x + 3 = 11",
+            question_type="mcq", marks=2, choice_a="1", choice_b="2",
+            choice_c="3", choice_d="5", correct_answer="B")
+        self.assessment.assigned_students.add(self.pupil)
+
+        self.client.force_login(self.student_user_a)
+        detail_url = reverse("tuition_student_assessment_detail",
+                             args=[self.assessment.pk])
+        listing = self.client.get(
+            reverse("tuition_student_assessments")).content.decode()
+        self.assertIn(f'href="{detail_url}"', listing)
+
+        resp = self.client.get(detail_url)
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode()
+        self.assertIn("Algebra Quiz", html)
+        self.assertIn("Solve 2x + 3 = 11", html)
+        self.assertIn("Algebra", html)
+        # the paper is readable, the marking scheme is not
+        self.assertNotIn("✓", html)
+
+    def test_assessment_detail_is_404_unless_assigned(self):
+        unassigned = TuitionRoomAssessment.objects.create(
+            school=self.school_a, name="Not Mine", subject=self.subject,
+            date=TODAY)
+        foreign = TuitionRoomAssessment.objects.create(
+            school=self.school_b, name="B Only", date=TODAY)
+        foreign.assigned_students.add(self.pupil)  # assigned, wrong tenant
+
+        self.client.force_login(self.student_user_a)
+        for assessment in (unassigned, foreign):
+            resp = self.client.get(reverse(
+                "tuition_student_assessment_detail",
+                args=[assessment.pk]))
+            self.assertEqual(resp.status_code, 404, assessment.name)
+
+    def test_assessment_detail_shows_only_my_own_result(self):
+        self.assessment.assigned_students.add(self.pupil)
+        TuitionStudentResult.objects.create(
+            assessment=self.assessment, student=self.pupil,
+            score=Decimal("42.00"))
+        TuitionStudentResult.objects.create(
+            assessment=self.assessment, student=self.student,
+            score=Decimal("88.00"))
+
+        self.client.force_login(self.student_user_a)
+        html = self.client.get(reverse(
+            "tuition_student_assessment_detail",
+            args=[self.assessment.pk])).content.decode()
+        self.assertIn("42.00", html)
+        self.assertNotIn("88.00", html)
+
+    def test_assessment_detail_has_no_questions_message_before_the_paper_exists(self):
+        self.assessment.assigned_students.add(self.pupil)
+        self.client.force_login(self.student_user_a)
+        html = self.client.get(reverse(
+            "tuition_student_assessment_detail",
+            args=[self.assessment.pk])).content.decode()
+        self.assertIn("No questions published", html)
 
     # ── results ──────────────────────────────────────────────────────────
     def test_results_page_shows_only_my_own_scores(self):

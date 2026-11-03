@@ -1,0 +1,51 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Student Certificates{% endblock %}
+{% block topbar_title %}Student Certificates{% endblock %}
+{% block topbar_sub %}Achievements{% endblock %}
+
+{% block content %}
+{% include "results/tuition/certificates/_cert_css.html" %}
+
+<div class="crt-head">
+  <div>
+    <h1>Student certificates</h1>
+    <p>Certificates awarded to learners in your classes. Read-only — issuance is handled by the tuition administration.</p>
+  </div>
+</div>
+
+<div class="crt-card">
+  {% if page.object_list %}
+  <div style="overflow-x:auto;">
+    <table class="crt-table">
+      <thead>
+        <tr><th>Serial</th><th>Student</th><th>Subject / programme</th><th>Awarded</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for c in page.object_list %}
+        <tr>
+          <td class="crt-monos">{{ c.serial }}</td>
+          <td><b>{{ c.student_name }}</b></td>
+          <td>{{ c.subject_name }}</td>
+          <td>{{ c.award_date|date:"d M Y" }}</td>
+          <td><span class="crt-chip {{ c.status }}">{{ c.get_status_display }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page.has_other_pages %}
+  <div class="crt-pager">
+    {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">← Previous</a>{% endif %}
+    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next →</a>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="crt-empty">
+    <i class="bi bi-award"></i>
+    <b>No certificates for your students yet</b>
+    <span>Certificates issued by the tuition administration to your learners will be listed here.</span>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

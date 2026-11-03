@@ -381,3 +381,15 @@ def ct_tuition_feature(request, school_id):
         f"Tuition module {'enabled' if wanted else 'disabled'} for {school.name}.",
     )
     return redirect("ct_tuition_detail", school_id=school_id)
+
+
+def ct_tuition_branding(request, school_id):
+    """Control Tower: manage one tenant's certificate branding.
+
+    The school is resolved from the URL (an operator route already behind
+    ``control_tower_required``); the tenant never posts its own school id.
+    """
+    from .tuition_cert_views import certificate_settings
+
+    school = get_object_or_404(School, pk=school_id)
+    return certificate_settings(request, school=school, ct=True)

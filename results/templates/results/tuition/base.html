@@ -281,6 +281,9 @@
   .tp-btn[aria-disabled="true"]{background:#F1F5F9;color:#94A3B8;border-color:#E2E8F0;cursor:not-allowed;}
   .tp-band{display:flex;gap:13px;align-items:flex-start;padding:12px 16px;border-bottom:1px solid #F1F5F9;}
   .tp-band:last-child{border-bottom:0;}
+  .tp-band.is-link{text-decoration:none;color:inherit;transition:background .15s;}
+  .tp-band.is-link:hover{background:#F6F9FF;}
+  .tp-band.is-link:focus-visible{outline:2px solid #155EEF;outline-offset:-2px;}
   .tp-band .time{min-width:104px;font-size:.75rem;font-weight:700;color:#155EEF;background:#EEF4FF;
     border:1px solid #d6e4ff;border-radius:9px;padding:8px 9px;text-align:center;}
   .tp-band .body{flex:1;min-width:0;}
@@ -394,6 +397,11 @@
     <a href="{% url 'tuition_parent_admin' %}"  {% if section == 'parent_admin'  %}class="active"{% endif %}><i class="bi bi-people-fill"></i><span>Parent Portal</span></a>
     <a href="{% url 'tuition_student_admin' %}" {% if section == 'student_admin' %}class="active"{% endif %}><i class="bi bi-mortarboard-fill"></i><span>Student Portal</span></a>
     {% endif %}
+
+    <div class="tr-nav-label">Certificates</div>
+    <a href="{% url 'tuition_certificate_dashboard' %}" {% if section == 'certificates' %}class="active"{% endif %}><i class="bi bi-award"></i><span>Certificates</span></a>
+    <a href="{% url 'tuition_certificate_verify_lookup' %}" {% if section == 'certificate_verify' %}class="active"{% endif %}><i class="bi bi-qr-code-scan"></i><span>Certificate Verification</span></a>
+    <a href="{% url 'tuition_certificate_settings' %}" {% if section == 'certificate_settings' %}class="active"{% endif %}><i class="bi bi-patch-check"></i><span>Certificate Settings</span></a>
 
     <div class="tr-nav-label">Administration</div>
     <a href="{% url 'tuition_admin_room' %}" {% if section == 'admin'    %}class="active"{% endif %}><i class="bi bi-shield-lock"></i><span>Access Management</span></a>

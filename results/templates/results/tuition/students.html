@@ -47,7 +47,7 @@
   <div class="tr-card-header"><i class="bi bi-people"></i> Student List <span class="badge bg-white text-primary ms-2" style="font-size:.8rem;">{{ page.paginator.count }}</span></div>
   <div class="table-responsive">
     <table class="table tr-table mb-0">
-      <thead><tr><th>#</th><th>Student Name</th><th>Guardian / Portal</th><th>Sessions Registered</th><th>Attendance</th><th>Balance</th><th>Teacher</th><th>Registered</th></tr></thead>
+      <thead><tr><th>#</th><th>Student Name</th><th>Guardian / Portal</th><th>Sessions Registered</th><th>Attendance</th><th>Balance</th><th>Teacher</th><th>Registered</th><th>Action</th></tr></thead>
       <tbody>
         {% for r in rows %}
         {% with st=r.student %}
@@ -76,10 +76,16 @@
           </td>
           <td>{{ st.teacher|default:"—" }}</td>
           <td>{{ st.date_registered }}</td>
+          <td>
+            <a class="btn btn-light btn-sm" title="Edit student"
+               href="{% url 'tuition_students' %}?edit={{ st.pk }}&name={{ filter_name|urlencode }}&session={{ filter_session }}&flag={{ filter_flag }}">
+              <i class="bi bi-pencil-square"></i> Edit
+            </a>
+          </td>
         </tr>
         {% endwith %}
         {% empty %}
-        <tr><td colspan="8" class="text-center text-muted py-5">
+        <tr><td colspan="9" class="text-center text-muted py-5">
           <i class="bi bi-people" style="font-size:2rem;display:block;margin-bottom:8px;"></i>No students registered yet.
         </td></tr>
         {% endfor %}
@@ -155,4 +161,75 @@
     </div>
   </div>
 </div>
+
+{% if edit_student %}
+<!-- Edit Student Modal (opened by ?edit=<pk>) -->
+<div class="modal fade" id="editStudentModal" tabindex="-1" data-bs-backdrop="static">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#1e3a8a;color:#fff;">
+        <h5 class="modal-title"><i class="bi bi-pencil-square me-2"></i>Edit {{ edit_student.name }}</h5>
+        <a class="btn-close btn-close-white" href="{% url 'tuition_students' %}" aria-label="Close"></a>
+      </div>
+      <form method="post" action="{% url 'tuition_student_edit' edit_student.pk %}">
+        {% csrf_token %}
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Full Name <span class="text-danger">*</span></label>
+              <input type="text" name="name" class="form-control" value="{{ edit_student.name }}" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Gender</label>
+              <select name="gender" class="form-select">
+                <option value="">— Select —</option>
+                <option {% if edit_student.gender == "Male" %}selected{% endif %}>Male</option>
+                <option {% if edit_student.gender == "Female" %}selected{% endif %}>Female</option>
+                <option {% if edit_student.gender == "Other" %}selected{% endif %}>Other</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Grade Level</label>
+              <input type="text" name="grade_level" class="form-control" value="{{ edit_student.grade_level }}" placeholder="e.g. Grade 8, Form 2">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Date Registered <span class="text-danger">*</span></label>
+              <input type="date" name="date_registered" class="form-control" value="{{ edit_student.date_registered|date:'Y-m-d' }}" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Assign Teacher</label>
+              <select name="teacher" class="form-select">
+                <option value="">— Select Teacher —</option>
+                {% for t in teachers %}<option value="{{ t.pk }}" {% if edit_student.teacher_id == t.pk %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">Enrol in Sessions <small class="text-muted">(Ctrl/Cmd for multiple)</small></label>
+              <select name="sessions" multiple class="form-select" style="height:140px;">
+                {% for s in sessions %}<option value="{{ s.pk }}" {% if s in edit_student.sessions.all %}selected{% endif %}>{{ s }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-12 form-check ms-2">
+              <input type="checkbox" name="allow_duplicate" class="form-check-input" id="allowDupEdit">
+              <label class="form-check-label" for="allowDupEdit">Save anyway — this is a different person with the same name</label>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <a href="{% url 'tuition_students' %}" class="btn btn-light">Cancel</a>
+          <button type="submit" class="btn btn-tr-primary"><i class="bi bi-check-lg me-1"></i>Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if edit_student %}
+<script>
+  new bootstrap.Modal(document.getElementById('editStudentModal')).show();
+</script>
+{% endif %}
 {% endblock %}

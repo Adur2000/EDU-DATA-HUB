@@ -48,7 +48,11 @@
           <td>{{ t.phone|default:"—" }}</td>
           <td>{{ t.email|default:"—" }}</td>
           <td><span class="badge bg-primary bg-opacity-10 text-primary" style="font-size:.8rem;">{{ t.days_available }} days</span></td>
-          <td>
+          <td class="text-nowrap">
+            <a class="btn btn-light btn-sm" title="Edit teacher"
+               href="{% url 'tuition_teachers' %}?edit={{ t.pk }}&name={{ filter_name|urlencode }}&subject={{ filter_subject }}">
+              <i class="bi bi-pencil-square"></i> Edit
+            </a>
             <form method="post" action="{% url 'tuition_delete_teacher' t.pk %}" onsubmit="return confirm('Delete {{ t.name }}?');" class="d-inline">
               {% csrf_token %}
               <button class="btn btn-tr-danger btn-sm"><i class="bi bi-trash3"></i></button>
@@ -110,4 +114,59 @@
     </div>
   </div>
 </div>
+
+{% if edit_teacher %}
+<!-- Edit Teacher Modal (opened by ?edit=<pk>) -->
+<div class="modal fade" id="editTeacherModal" tabindex="-1" data-bs-backdrop="static">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#1e3a8a;color:#fff;">
+        <h5 class="modal-title"><i class="bi bi-pencil-square me-2"></i>Edit {{ edit_teacher.name }}</h5>
+        <a class="btn-close btn-close-white" href="{% url 'tuition_teachers' %}" aria-label="Close"></a>
+      </div>
+      <form method="post" action="{% url 'tuition_teacher_edit' edit_teacher.pk %}">
+        {% csrf_token %}
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Full Name <span class="text-danger">*</span></label>
+              <input type="text" name="name" class="form-control" value="{{ edit_teacher.name }}" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Phone Number</label>
+              <input type="text" name="phone" class="form-control" value="{{ edit_teacher.phone }}" placeholder="+254…">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Email Address</label>
+              <input type="email" name="email" class="form-control" value="{{ edit_teacher.email }}" placeholder="teacher@email.com">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Days Available</label>
+              <input type="number" name="days_available" class="form-control" min="0" value="{{ edit_teacher.days_available }}">
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-semibold">Subjects <small class="text-muted">(hold Ctrl/Cmd for multiple)</small></label>
+              <select name="subject_ids" multiple class="form-select" style="height:130px;">
+                {% for s in subjects %}<option value="{{ s.pk }}" {% if s in edit_teacher.subjects.all %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <a href="{% url 'tuition_teachers' %}" class="btn btn-light">Cancel</a>
+          <button type="submit" class="btn btn-tr-primary"><i class="bi bi-check-lg me-1"></i>Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if edit_teacher %}
+<script>
+  new bootstrap.Modal(document.getElementById('editTeacherModal')).show();
+</script>
+{% endif %}
 {% endblock %}

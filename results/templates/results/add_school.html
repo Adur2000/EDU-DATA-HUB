@@ -113,7 +113,10 @@
                 {% endif %}
 
                 <div class="f-row"><label>School Name *</label>{{ form.name }}</div>
-                <div class="f-row"><label>School Logo</label>{{ form.logo }}<div class="p-sub" style="margin-top:4px;">Optional — shown in the school's branding.</div></div>
+                <div class="f-row"><label>Institution Logo</label>{{ form.logo }}
+                    <img id="asLogoPreview" src="" alt="" style="display:none;height:54px;max-width:150px;object-fit:contain;background:#fff;border-radius:8px;padding:4px;margin-top:8px;">
+                    <div class="p-sub" style="margin-top:4px;">Optional — PNG, JPG/JPEG or WebP, max 2 MB. Appears on the school's branding and on its tuition certificates.</div>
+                </div>
                 <div class="f-row"><label>Address</label>{{ form.address }}</div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
                     <div class="f-row"><label>Phone Number</label>{{ form.phone }}</div>
@@ -136,6 +139,23 @@ document.querySelectorAll('.plan-opt input').forEach(function (r) {
         r.closest('.plan-opt').classList.add('sel');
     });
 });
+
+/* Institution logo — preview before saving */
+(function () {
+    var logoInput = document.querySelector('input[type="file"][name="logo"]');
+    var logoPreview = document.getElementById('asLogoPreview');
+    if (!logoInput || !logoPreview) return;
+    logoInput.addEventListener('change', function () {
+        var file = logoInput.files && logoInput.files[0];
+        if (!file) { logoPreview.style.display = 'none'; return; }
+        var reader = new FileReader();
+        reader.onload = function (e) {
+            logoPreview.src = e.target.result;
+            logoPreview.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+    });
+})();
 </script>
 </body>
 </html>

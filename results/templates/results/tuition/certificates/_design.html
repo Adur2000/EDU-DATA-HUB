@@ -1,0 +1,312 @@
+{% comment %}
+A4-landscape certificate artwork. Shared by the admin preview, the issued
+certificate page, print view and the branding sample so none of them drift.
+Branding comes from the issuance snapshot (or the live tenant branding for a
+draft preview) — never from a global logo.
+{% endcomment %}
+<style>
+  .cert-sheet{
+    container-type:inline-size;
+    width:100%;max-width:1100px;margin:0 auto;
+    aspect-ratio:297/210;
+    background:
+      radial-gradient(130% 100% at 50% 0%,#ffffff 0%,#FDFEFF 55%,#F6F9FD 100%);
+    box-shadow:0 18px 50px rgba(10,44,86,.18);
+    position:relative;color:#0A2C56;
+    font-family:Georgia,"Times New Roman",serif;
+    overflow:hidden;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact;
+  }
+
+  /* ── decorative waves ─────────────────────────────────────────────── */
+  .cert-waves{position:absolute;left:0;width:100%;pointer-events:none;}
+  .cert-waves-top{top:0;height:23cqw;}
+  .cert-waves-bottom{bottom:0;height:14cqw;}
+  .cert-ghost{
+    position:absolute;right:4.6cqw;top:33cqw;width:20cqw;opacity:.07;
+    pointer-events:none;
+  }
+  .cert-ghost-line{
+    position:absolute;left:-12cqw;top:40cqw;width:130cqw;height:30cqw;
+    background:radial-gradient(60% 100% at 50% 0%,rgba(10,44,86,.05),transparent 70%);
+    pointer-events:none;
+  }
+
+  /* ── header ───────────────────────────────────────────────────────── */
+  .cert-head{
+    position:absolute;top:2.5cqw;left:3.2cqw;right:3.2cqw;
+    display:flex;align-items:center;justify-content:space-between;gap:2cqw;
+  }
+  .cert-brand{display:flex;align-items:center;gap:1.5cqw;min-width:0;}
+  .cert-crest{height:10.2cqw;width:auto;max-width:15cqw;object-fit:contain;}
+  .cert-vrule{width:.09cqw;height:8.2cqw;background:#B9C8DA;flex:none;}
+  .cert-inst{
+    font-size:3.05cqw;font-weight:700;color:#0A2C56;line-height:1.12;
+    letter-spacing:.005em;
+  }
+  .cert-tag{
+    font-size:1.55cqw;font-style:italic;color:#41536B;margin-top:.35cqw;
+    letter-spacing:.02em;
+  }
+  .cert-serial-pill{
+    flex:none;border:.14cqw solid #A7B6C9;border-radius:.75cqw;
+    padding:.75cqw 1.5cqw;background:rgba(255,255,255,.9);
+    font-size:1.38cqw;color:#41536B;white-space:nowrap;
+    box-shadow:0 .14cqw .45cqw rgba(10,44,86,.06);
+  }
+  .cert-serial-pill b{color:#0A2C56;font-weight:700;letter-spacing:.01em;}
+
+  /* ── ribbon title ─────────────────────────────────────────────────── */
+  .cert-ribbon{
+    position:absolute;top:13.7cqw;left:13.5cqw;width:73cqw;height:8.4cqw;z-index:3;
+  }
+  .ribbon-band{
+    position:absolute;inset:0 2.6cqw;
+    background:linear-gradient(180deg,#164A85 0%,#0B3268 42%,#072A57 100%);
+    clip-path:polygon(3.4% 0,96.6% 0,100% 50%,96.6% 100%,3.4% 100%,0 50%);
+    box-shadow:0 .35cqw 1.1cqw rgba(7,42,87,.35);
+  }
+  .ribbon-band::before{
+    content:"";position:absolute;inset:.32cqw .55cqw;
+    border-top:.14cqw solid #D8B44C;border-bottom:.14cqw solid #C9A143;
+    clip-path:polygon(3.2% 0,96.8% 0,100% 50%,96.8% 100%,3.2% 100%,0 50%);
+  }
+  .ribbon-tail{
+    position:absolute;top:1.5cqw;width:2.9cqw;height:6.4cqw;background:#072A57;
+    box-shadow:0 .2cqw .5cqw rgba(7,42,87,.3);z-index:-1;
+  }
+  .ribbon-tail.l{left:.4cqw;clip-path:polygon(100% 0,100% 60%,18% 100%,0 82%,52% 46%,26% 0);}
+  .ribbon-tail.r{right:.4cqw;clip-path:polygon(0 0,0 60%,82% 100%,100% 82%,48% 46%,74% 0);}
+  .cert-title{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    color:#FFFFFF;font-style:italic;font-weight:700;letter-spacing:.015em;
+    text-align:center;padding:0 3.4cqw;text-shadow:0 .14cqw .3cqw rgba(4,26,54,.45);
+    white-space:nowrap;
+  }
+  .cert-laurel{
+    position:absolute;top:-.6cqw;width:5.2cqw;height:10.4cqw;pointer-events:none;
+  }
+  .cert-laurel.l{left:-2.2cqw;}
+  .cert-laurel.r{right:-2.2cqw;transform:scaleX(-1);}
+
+  /* ── body ─────────────────────────────────────────────────────────── */
+  .cert-body{
+    position:absolute;top:23.9cqw;left:6cqw;right:6cqw;text-align:center;
+  }
+  .cert-pre{font-size:1.95cqw;color:#0A2C56;margin:0;line-height:1.35;}
+  .cert-name{
+    font-size:4.35cqw;font-style:italic;font-weight:700;color:#0A2C56;
+    line-height:1.15;margin:.55cqw 0 0;padding:0 2cqw;
+  }
+  .cert-rule{
+    display:flex;align-items:center;justify-content:center;gap:.85cqw;
+    width:74%;margin:.95cqw auto 1.05cqw;
+  }
+  .cert-rule span{flex:1;height:.13cqw;background:linear-gradient(90deg,transparent,#C9A143,transparent);}
+  .cert-rule i{width:.95cqw;height:.95cqw;background:#C9A143;transform:rotate(45deg);flex:none;}
+  .cert-subject{
+    font-size:3.15cqw;font-weight:700;color:#0A2C56;margin:.5cqw 0 0;line-height:1.2;
+  }
+  .cert-statement{
+    font-size:1.65cqw;font-style:italic;color:#41536B;margin:.8cqw auto 0;
+    max-width:82%;line-height:1.5;
+  }
+  .cert-award{
+    display:inline-block;margin-top:1.35cqw;
+    background:#E8F1FB;border:.1cqw solid #B9D2EE;border-radius:.45cqw;
+    padding:.62cqw 2.2cqw;font-size:1.6cqw;color:#0A2C56;
+  }
+  .cert-award b{font-weight:700;}
+
+  /* ── signature / seal / QR zone ───────────────────────────────────── */
+  .cert-signzone{
+    position:absolute;left:5.5cqw;right:5.5cqw;bottom:8.9cqw;
+    display:flex;align-items:flex-end;justify-content:space-between;gap:1.4cqw;
+  }
+  .cert-sig{width:24cqw;display:flex;flex-direction:column;align-items:center;min-width:0;}
+  .cert-sig img{height:4.4cqw;max-width:13cqw;object-fit:contain;margin-bottom:.35cqw;}
+  .cert-sig .line{width:100%;height:.11cqw;background:#0A2C56;margin-bottom:.55cqw;}
+  .cert-sig b{font-size:1.65cqw;color:#0A2C56;letter-spacing:.01em;}
+  .cert-sig span{font-size:1.4cqw;color:#41536B;}
+
+  .cert-seal{width:12cqw;flex:none;display:flex;align-items:flex-end;justify-content:center;
+    margin-bottom:-1.6cqw;}
+  .cert-seal svg{width:100%;height:auto;}
+  .cert-seal img{width:100%;max-height:16cqw;object-fit:contain;}
+
+  .cert-qr{
+    width:12.6cqw;flex:none;background:#fff;border:.13cqw solid #0A2C56;
+    border-radius:.45cqw;overflow:hidden;box-shadow:0 .2cqw .6cqw rgba(10,44,86,.12);
+  }
+  .cert-qr img{display:block;width:100%;padding:.8cqw .8cqw 0;}
+  .cert-qr .cap{
+    background:#0A2C56;color:#fff;font-family:Arial,Helvetica,sans-serif;
+    font-size:.78cqw;line-height:1.5;text-align:center;padding:.5cqw .3cqw;
+    margin-top:.7cqw;
+  }
+
+  /* ── footer band ──────────────────────────────────────────────────── */
+  .cert-foot{
+    position:absolute;left:0;right:0;bottom:0;height:8.8cqw;
+    display:flex;align-items:center;justify-content:space-between;gap:2cqw;
+    padding:0 3.4cqw;color:#fff;
+  }
+  .cert-foot .who{min-width:0;}
+  .cert-foot .who b{display:block;font-size:1.95cqw;font-weight:700;letter-spacing:.01em;}
+  .cert-foot .who span{display:block;font-size:1.5cqw;color:#D3E1F2;margin-top:.15cqw;}
+  .cert-foot .tagline{
+    font-size:1.55cqw;font-style:italic;color:#E7EFF9;text-align:right;
+    max-width:44%;line-height:1.4;
+  }
+
+  /* ── states ───────────────────────────────────────────────────────── */
+  .cert-sheet.is-revoked .cert-body,
+  .cert-sheet.is-revoked .cert-signzone{opacity:.45;}
+  .cert-revoked-mark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;}
+  .cert-revoked-mark span{
+    transform:rotate(-22deg);font-family:Arial,Helvetica,sans-serif;font-weight:800;
+    font-size:8.6cqw;letter-spacing:.28em;color:rgba(190,18,60,.26);
+    border:.55cqw solid rgba(190,18,60,.26);padding:1.2cqw 3cqw;border-radius:.6cqw;
+  }
+
+  @media print{
+    @page{size:A4 landscape;margin:0;}
+    body{margin:0;background:#fff;}
+    .cert-sheet{max-width:none;width:100%;height:100vh;aspect-ratio:auto;box-shadow:none;}
+  }
+</style>
+
+<div class="cert-sheet{% if status == 'revoked' %} is-revoked{% endif %}">
+  <svg class="cert-waves cert-waves-top" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 0 H59 C42 .4 23.6 1.7 0 9.2 Z" fill="#0A2C56"/>
+    <path d="M0 9.2 C23.6 1.7 42 .4 59 0 H62.3 C43.8 .85 24.2 2.65 0 12 Z" fill="#0E7A54"/>
+  </svg>
+  <svg class="cert-waves cert-waves-bottom" viewBox="0 0 100 16" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 3.3 C30 9.5 70 9.5 100 1.5 L100 16 L0 16 Z" fill="#0E7A54"/>
+    <path d="M0 5.1 C30 11.1 70 11.1 100 4.3 L100 16 L0 16 Z" fill="#0A2C56"/>
+  </svg>
+
+  <svg class="cert-ghost" viewBox="0 0 120 90" aria-hidden="true">
+    <g fill="#0A2C56">
+      <path d="M60 8 L112 30 L60 52 L8 30 Z"/>
+      <path d="M30 42 L30 62 C30 70 44 78 60 78 C76 78 90 70 90 62 L90 42 L60 54 Z"/>
+      <rect x="108" y="30" width="3" height="34" rx="1.5"/>
+      <circle cx="109.5" cy="68" r="6"/>
+    </g>
+  </svg>
+  <div class="cert-ghost-line"></div>
+
+  {% if status == 'revoked' %}
+  <div class="cert-revoked-mark"><span>REVOKED</span></div>
+  {% endif %}
+
+  <!-- Header: crest + institution + serial -->
+  <div class="cert-head">
+    <div class="cert-brand">
+      {% if logo_uri %}<img class="cert-crest" src="{{ logo_uri }}" alt="{{ institution_name }} logo">{% endif %}
+      {% if logo_uri %}<span class="cert-vrule"></span>{% endif %}
+      <div>
+        <div class="cert-inst">{{ institution_name }}</div>
+        {% if tagline %}<div class="cert-tag">{{ tagline }}</div>{% endif %}
+      </div>
+    </div>
+    <div class="cert-serial-pill">Serial No: <b>{{ serial }}</b></div>
+  </div>
+
+  <!-- Ribbon title -->
+  <div class="cert-ribbon">
+    <div class="ribbon-tail l"></div>
+    <div class="ribbon-tail r"></div>
+    <div class="ribbon-band"></div>
+    <svg class="cert-laurel l" viewBox="0 0 44 110" aria-hidden="true">
+      <path d="M37 106 C19 92 11 74 14 56 C17 40 25 26 37 15" fill="none" stroke="#C8A143" stroke-width="1.7" stroke-linecap="round"/>
+      <g fill="#D9B44A">
+        <ellipse cx="29" cy="97" rx="7.4" ry="3.3" transform="rotate(-28 29 97)"/>
+        <ellipse cx="35" cy="83" rx="7.8" ry="3.4" transform="rotate(-52 35 83)"/>
+        <ellipse cx="33" cy="68" rx="7.8" ry="3.4" transform="rotate(-78 33 68)"/>
+        <ellipse cx="28" cy="54" rx="7.4" ry="3.3" transform="rotate(-104 28 54)"/>
+        <ellipse cx="29" cy="39" rx="7.4" ry="3.3" transform="rotate(-52 29 39)"/>
+        <ellipse cx="36" cy="27" rx="7.2" ry="3.2" transform="rotate(-32 36 27)"/>
+      </g>
+    </svg>
+    <svg class="cert-laurel r" viewBox="0 0 44 110" aria-hidden="true">
+      <path d="M37 106 C19 92 11 74 14 56 C17 40 25 26 37 15" fill="none" stroke="#C8A143" stroke-width="1.7" stroke-linecap="round"/>
+      <g fill="#D9B44A">
+        <ellipse cx="29" cy="97" rx="7.4" ry="3.3" transform="rotate(-28 29 97)"/>
+        <ellipse cx="35" cy="83" rx="7.8" ry="3.4" transform="rotate(-52 35 83)"/>
+        <ellipse cx="33" cy="68" rx="7.8" ry="3.4" transform="rotate(-78 33 68)"/>
+        <ellipse cx="28" cy="54" rx="7.4" ry="3.3" transform="rotate(-104 28 54)"/>
+        <ellipse cx="29" cy="39" rx="7.4" ry="3.3" transform="rotate(-52 29 39)"/>
+        <ellipse cx="36" cy="27" rx="7.2" ry="3.2" transform="rotate(-32 36 27)"/>
+      </g>
+    </svg>
+    <div class="cert-title"{% if type_name|length > 34 %} style="font-size:2.3cqw;"{% elif type_name|length > 27 %} style="font-size:2.8cqw;"{% else %} style="font-size:3.3cqw;"{% endif %}>{{ type_name }}</div>
+  </div>
+
+  <!-- Award text -->
+  <div class="cert-body">
+    <p class="cert-pre">This is to certify that</p>
+    <div class="cert-name"{% if student_name|length > 34 %} style="font-size:3.1cqw;"{% elif student_name|length > 26 %} style="font-size:3.7cqw;"{% endif %}>{{ student_name }}</div>
+    <div class="cert-rule"><span></span><i></i><span></span></div>
+    <p class="cert-pre">has successfully completed the tuition programme in</p>
+    <div class="cert-subject">{{ subject_name }}</div>
+    <p class="cert-statement">{{ statement }}</p>
+    <div class="cert-award">Awarded on: <b>{{ award_date|date:"jS F Y" }}</b></div>
+  </div>
+
+  <!-- Signatures, seal, QR -->
+  <div class="cert-signzone">
+    <div class="cert-sig">
+      {% if signatories.0.signature_uri %}<img src="{{ signatories.0.signature_uri }}" alt="">{% endif %}
+      <div class="line"></div>
+      <b>{{ signatories.0.name|default:"&nbsp;" }}</b>
+      <span>{{ signatories.0.designation|default:"" }}</span>
+    </div>
+
+    <div class="cert-seal">
+      {% if seal_uri %}
+        <img src="{{ seal_uri }}" alt="Official seal">
+      {% else %}
+        <svg viewBox="0 0 120 168" aria-hidden="true">
+          <defs>
+            <linearGradient id="certSealGold" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#F3DE9A"/>
+              <stop offset="38%" stop-color="#D9B44A"/>
+              <stop offset="100%" stop-color="#B8862A"/>
+            </linearGradient>
+          </defs>
+          <path d="M34 96 L20 158 L40 148 L50 164 L58 104 Z" fill="#0A2C56"/>
+          <path d="M86 96 L100 158 L80 148 L70 164 L62 104 Z" fill="#0A2C56"/>
+          <circle cx="60" cy="62" r="54" fill="url(#certSealGold)" stroke="#A97B22" stroke-width="2.4"/>
+          <circle cx="60" cy="62" r="45" fill="none" stroke="#FFF3C9" stroke-width="1.5" stroke-dasharray="2.5 3.4"/>
+          <g fill="#6B4A0F">
+            <path d="M60 34 L88 47 L60 60 L32 47 Z"/>
+            <path d="M44 52 L44 63 C44 69 51 74 60 74 C69 74 76 69 76 63 L76 52 L60 59 Z"/>
+            <rect x="86" y="47" width="2.6" height="17" rx="1.3"/>
+            <circle cx="87.3" cy="66" r="4"/>
+          </g>
+        </svg>
+      {% endif %}
+    </div>
+
+    <div class="cert-sig">
+      {% if signatories.1.signature_uri %}<img src="{{ signatories.1.signature_uri }}" alt="">{% endif %}
+      <div class="line"></div>
+      <b>{{ signatories.1.name|default:"&nbsp;" }}</b>
+      <span>{{ signatories.1.designation|default:"" }}</span>
+    </div>
+
+    <div class="cert-qr">
+      {% if qr_uri %}<img src="{{ qr_uri }}" alt="Certificate verification QR code">{% endif %}
+      <div class="cap">Verify this certificate<br>using the QR code</div>
+    </div>
+  </div>
+
+  <div class="cert-foot">
+    <div class="who">
+      <b>{{ institution_name }}</b>
+      {% if location %}<span>{{ location }}</span>{% endif %}
+    </div>
+    {% if tagline %}<div class="tagline">{{ tagline }}</div>{% endif %}
+  </div>
+</div>

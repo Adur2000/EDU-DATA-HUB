@@ -1,0 +1,76 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — {{ cert.serial }}{% endblock %}
+{% block topbar_title %}Certificates{% endblock %}
+{% block topbar_sub %}{{ cert.serial }}{% endblock %}
+
+{% block content %}
+{% include "results/tuition/certificates/_cert_css.html" %}
+
+<div class="crt-head no-print">
+  <div>
+    <h1>{{ cert.serial }}</h1>
+    <p>{{ cert.certificate_type_name }} · {{ cert.student_name }} · awarded {{ cert.award_date|date:"d F Y" }}</p>
+  </div>
+  <div class="crt-actions">
+    <a class="crt-btn" href="{% url 'tuition_certificate_register' %}"><i class="bi bi-arrow-left"></i> Register</a>
+    <a class="crt-btn" href="{% url 'tuition_certificate_pdf' cert.pk %}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf"></i> Preview PDF</a>
+    <a class="crt-btn primary" href="{% url 'tuition_certificate_pdf' cert.pk %}?download=1"><i class="bi bi-download"></i> Download PDF</a>
+    <button type="button" class="crt-btn" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+  </div>
+</div>
+
+{% if cert.status == "revoked" %}
+<div class="crt-note no-print" style="border-color:#f3c9c9;background:#fef2f2;color:#b91c1c;">
+  <i class="bi bi-x-octagon"></i>
+  <b>Revoked</b> {{ cert.revoked_at|date:"d M Y, H:i" }}
+  {% if cert.revoked_by %} by {{ cert.revoked_by.get_full_name|default:cert.revoked_by.username }}{% endif %}
+  — {{ cert.revocation_reason }}
+</div>
+{% endif %}
+
+<div class="crt-print-actions no-print" style="justify-content:space-between;">
+  <span class="crt-monos">{{ cert.serial }}</span>
+  <a class="crt-btn sm" href="{{ verify_url }}" target="_blank" rel="noopener"><i class="bi bi-qr-code-scan"></i> Public verification page</a>
+</div>
+
+<div style="background:#eef2f9;border:1px solid #e0e8f3;border-radius:16px;padding:clamp(10px,2vw,26px);margin-bottom:18px;">
+  {% include "results/tuition/certificates/_design.html" %}
+</div>
+
+<div class="crt-card no-print">
+  <div class="crt-card-head"><h2><i class="bi bi-info-circle"></i> Certificate record</h2></div>
+  <div class="crt-card-body">
+    <div class="crt-form-row" style="font-size:.85rem;">
+      <div><span style="display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:#94a3b8;font-weight:700;">Student</span><b>{{ cert.student_name }}</b></div>
+      <div><span style="display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:#94a3b8;font-weight:700;">Certificate type</span>{{ cert.certificate_type_name }}</div>
+      <div><span style="display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:#94a3b8;font-weight:700;">Subject / programme</span>{{ cert.subject_name }}</div>
+      <div><span style="display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:#94a3b8;font-weight:700;">Awarded</span>{{ cert.award_date|date:"d F Y" }}</div>
+      <div><span style="display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:#94a3b8;font-weight:700;">Issued by</span>{{ cert.issued_by.get_full_name|default:cert.issued_by.username|default:"—" }} <span style="color:#94a3b8;">· {{ cert.issued_at|date:"d M Y, H:i" }}</span></div>
+      <div><span style="display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:#94a3b8;font-weight:700;">Status</span><span class="crt-chip {{ cert.status }}">{{ cert.get_status_display }}</span></div>
+      <div><span style="display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:#94a3b8;font-weight:700;">Verification reference</span><code style="font-size:.74rem;word-break:break-all;">{{ cert.verification_ref }}</code></div>
+    </div>
+  </div>
+</div>
+
+{% if cert.status == "issued" %}
+<div class="crt-card no-print">
+  <div class="crt-card-head"><h2><i class="bi bi-x-octagon"></i> Revoke this certificate</h2></div>
+  <div class="crt-card-body">
+    <p style="font-size:.8rem;color:#64748b;margin-top:0;">
+      Revocation keeps the serial, the issuance record and the audit trail permanently.
+      The public verification page will report the certificate as revoked.
+    </p>
+    <form method="post" action="{% url 'tuition_certificate_revoke' cert.pk %}"
+          onsubmit="return confirm('Revoke {{ cert.serial }}? This cannot be undone.');">
+      {% csrf_token %}
+      <div class="crt-field" style="max-width:560px;">
+        <label for="revocation_reason">Reason for revocation <span style="color:#b91c1c;">*</span></label>
+        <textarea id="revocation_reason" name="revocation_reason" required minlength="3"
+                  maxlength="500" placeholder="e.g. Issued in error — wrong programme"></textarea>
+      </div>
+      <button class="crt-btn danger" type="submit"><i class="bi bi-x-octagon"></i> Revoke certificate</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

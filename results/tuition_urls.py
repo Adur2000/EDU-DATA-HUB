@@ -25,6 +25,7 @@ from functools import wraps
 
 from django.urls import path
 
+from . import tuition_cert_views as cv
 from . import tuition_library as tl
 from . import tuition_views as tv
 from . import tuition_phase1_views as p1
@@ -73,6 +74,7 @@ urlpatterns = [
     # teachers
     path('teachers/', g("teachers")(tv.tuition_teachers), name='tuition_teachers'),
     path('teachers/<int:pk>/delete/', g("teachers")(tv.tuition_delete_teacher), name='tuition_delete_teacher'),
+    path('teachers/<int:pk>/edit/', g("teachers")(tv.tuition_teacher_edit), name='tuition_teacher_edit'),
     path('teachers/by-subject/', g("teachers")(tv.tuition_teachers_by_subject), name='tuition_teachers_by_subject'),
 
     # sessions
@@ -82,6 +84,7 @@ urlpatterns = [
 
     # students
     path('students/', g("students")(tv.tuition_students), name='tuition_students'),
+    path('students/<int:pk>/edit/', g("students")(tv.tuition_student_edit), name='tuition_student_edit'),
     path('students/export/excel/', g("students")(tv.tuition_students_excel), name='tuition_students_excel'),
 
     # assessment
@@ -160,8 +163,27 @@ urlpatterns = [
     path('learn/timetable/',                _learn(tp.student_timetable),        name='tuition_student_timetable'),
     path('learn/sessions/',                 _learn(tp.student_sessions),         name='tuition_student_sessions'),
     path('learn/assessments/',              _learn(tp.student_assessments),      name='tuition_student_assessments'),
+    path('learn/assessments/<int:pk>/',     _learn(tp.student_assessment_detail), name='tuition_student_assessment_detail'),
     path('learn/results/',                  _learn(tp.student_results),          name='tuition_student_results'),
     path('learn/attendance/',               _learn(tp.student_attendance),       name='tuition_student_attendance'),
     path('learn/live/',                     _learn(tp.student_live),             name='tuition_student_live'),
     path('learn/live/<int:pk>/join/',       _learn(tp.student_live_join),        name='tuition_student_live_join'),    path('learn/notifications/',            _learn(tp.student_notifications),         name='tuition_student_notifications'),
+
+    # ── Certificates (tenant-branded, verifiable, revocable) ─────────────────
+    # Management is can_admin: tutors never issue certificates implicitly.
+    path('certificates/',                    g("admin")(cv.certificate_dashboard),        name='tuition_certificate_dashboard'),
+    path('certificates/new/',                g("admin")(cv.certificate_create),           name='tuition_certificate_create'),
+    path('certificates/register/',           g("admin")(cv.certificate_register),         name='tuition_certificate_register'),
+    path('certificates/register/export/',    g("admin")(cv.certificate_export),           name='tuition_certificate_export'),
+    path('certificates/settings/',           g("admin")(cv.certificate_settings),         name='tuition_certificate_settings'),
+    path('certificates/verify/',             g("admin")(cv.certificate_verify_lookup),    name='tuition_certificate_verify_lookup'),
+    path('certificates/<int:pk>/',           g("admin")(cv.certificate_detail),           name='tuition_certificate_detail'),
+    path('certificates/<int:pk>/pdf/',       g("admin")(cv.certificate_pdf),              name='tuition_certificate_pdf'),
+    path('certificates/<int:pk>/revoke/',    g("admin")(cv.certificate_revoke),           name='tuition_certificate_revoke'),
+    # Public verification: reached from the QR code, no login, minimum data.
+    path('certificate/verify/<str:ref>/',    cv.certificate_verify,                       name='tuition_certificate_verify'),
+    # Portals — the owner is proved by the link table inside each view.
+    path('learn/certificates/',              _learn(cv.student_certificates),             name='tuition_student_certificates'),
+    path('learn/certificates/<int:pk>/pdf/', _learn(cv.student_certificate_pdf),          name='tuition_student_certificate_pdf'),
+    path('my/certificates/',                 _tutor("students")(cv.tutor_certificates),   name='tuition_tutor_certificates'),
 ]

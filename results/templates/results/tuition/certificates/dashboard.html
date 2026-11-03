@@ -1,0 +1,181 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Certificates{% endblock %}
+{% block topbar_title %}Certificates{% endblock %}
+{% block topbar_sub %}Certificate Dashboard{% endblock %}
+
+{% block content %}
+{% include "results/tuition/certificates/_cert_css.html" %}
+
+<div class="crt-head">
+  <div>
+    <h1>Certificate Management</h1>
+    <p>Issue, verify and manage <b>{{ school.name }}</b> tuition certificates.</p>
+  </div>
+  <div class="crt-actions">
+    <a class="crt-btn primary" href="{% url 'tuition_certificate_create' %}"><i class="bi bi-plus-lg"></i> New certificate</a>
+    <a class="crt-btn" href="{% url 'tuition_certificate_register' %}"><i class="bi bi-journal-text"></i> Register</a>
+    <a class="crt-btn" href="{% url 'tuition_certificate_verify_lookup' %}"><i class="bi bi-qr-code-scan"></i> Verify</a>
+    <a class="crt-btn" href="{% url 'tuition_certificate_settings' %}"><i class="bi bi-patch-check"></i> Settings</a>
+  </div>
+</div>
+
+<div class="crt-kpis">
+  <div class="crt-kpi">
+    <div class="n">{{ total }}</div>
+    <div class="l">Certificates issued</div>
+    <div class="s">all time for this centre</div>
+  </div>
+  <div class="crt-kpi green">
+    <div class="n">{{ this_month }}</div>
+    <div class="l">This month</div>
+    <div class="s">issued since the 1st</div>
+  </div>
+  <div class="crt-kpi">
+    <div class="n">{{ this_year }}</div>
+    <div class="l">This year</div>
+    <div class="s">current calendar year</div>
+  </div>
+  <div class="crt-kpi gold">
+    <div class="n">{{ pending }}</div>
+    <div class="l">Pending</div>
+    <div class="s">eligible students with no certificate</div>
+  </div>
+  <div class="crt-kpi red">
+    <div class="n">{{ revoked_count }}</div>
+    <div class="l">Revoked</div>
+    <div class="s">withdrawn by the centre</div>
+  </div>
+</div>
+
+<div class="crt-card">
+  <div class="crt-card-head">
+    <h2><i class="bi bi-funnel"></i> Search &amp; filters</h2>
+    {% if page.paginator.count %}<span style="font-size:.76rem;color:#64748b;">{{ page.paginator.count }} match{{ page.paginator.count|pluralize:"es" }}</span>{% endif %}
+  </div>
+  <div class="crt-card-body">
+    <form method="get" class="crt-filter">
+      <div>
+        <label for="f-q">Student / serial</label>
+        <input id="f-q" type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Name, serial or subject">
+      </div>
+      <div>
+        <label for="f-type">Certificate type</label>
+        <select id="f-type" name="type">
+          <option value="">All types</option>
+          {% for t in types %}
+          <option value="{{ t.pk }}" {% if request.GET.type == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="f-subject">Subject / programme</label>
+        <select id="f-subject" name="subject">
+          <option value="">All subjects</option>
+          {% for s in subjects %}
+          <option value="{{ s.pk }}" {% if request.GET.subject == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="f-status">Status</label>
+        <select id="f-status" name="status">
+          <option value="">All statuses</option>
+          <option value="issued" {% if request.GET.status == "issued" %}selected{% endif %}>Issued</option>
+          <option value="revoked" {% if request.GET.status == "revoked" %}selected{% endif %}>Revoked</option>
+        </select>
+      </div>
+      <div>
+        <label for="f-from">Awarded from</label>
+        <input id="f-from" type="date" name="from" value="{{ request.GET.from|default:'' }}">
+      </div>
+      <div>
+        <label for="f-to">Awarded to</label>
+        <input id="f-to" type="date" name="to" value="{{ request.GET.to|default:'' }}">
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="crt-btn primary" type="submit" style="flex:1;justify-content:center;"><i class="bi bi-search"></i> Filter</button>
+        <a class="crt-btn" href="{% url 'tuition_certificate_dashboard' %}">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="crt-card">
+  <div class="crt-card-head">
+    <h2><i class="bi bi-clock-history"></i> Recently issued</h2>
+    <a class="crt-btn sm" href="{% url 'tuition_certificate_register' %}">Open full register</a>
+  </div>
+  {% if page.object_list %}
+  <div style="overflow-x:auto;">
+    <table class="crt-table">
+      <thead>
+        <tr>
+          <th>Serial</th><th>Student</th><th>Type</th><th>Subject / programme</th>
+          <th>Awarded</th><th>Status</th><th style="text-align:right;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in page.object_list %}
+        <tr>
+          <td class="crt-monos">{{ c.serial }}</td>
+          <td><b>{{ c.student_name }}</b></td>
+          <td>{{ c.certificate_type_name }}</td>
+          <td>{{ c.subject_name }}</td>
+          <td>{{ c.award_date|date:"d M Y" }}</td>
+          <td><span class="crt-chip {{ c.status }}">{{ c.get_status_display }}</span></td>
+          <td style="text-align:right;white-space:nowrap;">
+            <a class="crt-btn sm" href="{% url 'tuition_certificate_detail' c.pk %}">View</a>
+            <a class="crt-btn sm" href="{% url 'tuition_certificate_pdf' c.pk %}?download=1"><i class="bi bi-download"></i></a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page.has_other_pages %}
+  <div class="crt-pager">
+    {% if page.has_previous %}<a href="?{% if qs_map %}{{ qs_map }}&{% endif %}page={{ page.previous_page_number }}">← Previous</a>{% endif %}
+    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a href="?{% if qs_map %}{{ qs_map }}&{% endif %}page={{ page.next_page_number }}">Next →</a>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="crt-empty">
+    <i class="bi bi-award"></i>
+    {% if has_any %}
+      <b>No certificates match those filters</b>
+      <span>Clear the filters to see the full register.</span>
+    {% else %}
+      <b>No certificates issued yet</b>
+      <span>Issue the first certificate for {{ school.name }} — it gets a unique serial and a QR verification code automatically.</span>
+      <div style="margin-top:12px;"><a class="crt-btn primary" href="{% url 'tuition_certificate_create' %}"><i class="bi bi-plus-lg"></i> Create the first certificate</a></div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="crt-card">
+  <div class="crt-card-head"><h2><i class="bi bi-activity"></i> Issuance activity</h2></div>
+  <div class="crt-card-body">
+    {% if page.object_list %}
+      <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;">
+        {% for c in page.object_list|slice:":6" %}
+        <li style="display:flex;gap:10px;align-items:flex-start;font-size:.82rem;color:#475569;">
+          <span style="width:8px;height:8px;border-radius:50%;margin-top:5px;background:{% if c.status == 'revoked' %}#b91c1c{% else %}#087F5B{% endif %};flex:none;"></span>
+          <span>
+            {% if c.status == "revoked" %}
+              <b>{{ c.serial }}</b> revoked{% if c.revocation_reason %} — {{ c.revocation_reason|truncatechars:60 }}{% endif %}
+            {% else %}
+              <b>{{ c.serial }}</b> issued to {{ c.student_name }}
+            {% endif %}
+            <span style="color:#94a3b8;"> · {{ c.issued_at|date:"d M Y, H:i" }}</span>
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p style="margin:0;font-size:.82rem;color:#94a3b8;">Activity appears here as certificates are issued and revoked.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

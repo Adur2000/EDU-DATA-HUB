@@ -458,6 +458,39 @@ def student_assessments(request):
     })
 
 
+def student_assessment_detail(request, pk):
+    """One assessment this student is actually assigned to — read-only.
+
+    ``assigned_students=st`` is part of the lookup, so an assessment the
+    student was not assigned to (or one from another tenant) is a 404, not a
+    page. Questions are listed without their correct answers: marking is a
+    tutor action, and the portal has no submission workflow to fake.
+    """
+    school, st = _student_identity(request)
+    assessment = get_object_or_404(
+        TuitionRoomAssessment.objects
+        .select_related("subject", "invigilator")
+        .prefetch_related("questions"),
+        pk=pk, school=school, assigned_students=st)
+
+    questions = list(assessment.questions.all())
+    total_marks = sum(q.marks for q in questions)
+    result = assessment.results.filter(student=st).first()
+    today = timezone.now().date()
+
+    return render(request, "results/tuition/student_assessment_detail.html", {
+        "section": "student_assessments",
+        "school": school,
+        "student": st,
+        "assessment": assessment,
+        "questions": questions,
+        "total_marks": total_marks,
+        "result": result,
+        "is_upcoming": assessment.date >= today,
+        "today": today,
+    })
+
+
 def student_results(request):
     """The student's own recorded results — and nothing else.
 

@@ -50,6 +50,23 @@ def _get_school_obj(model, pk, school, field='school'):
         return None
 
 
+def _edit_target(model, pk, school, prefetch=None):
+    """The row a list page was asked to edit (``?edit=<pk>``), or None.
+
+    A pk from another tenant — or a non-numeric one — is ignored so the list
+    page still renders and nothing about foreign rows leaks.
+    """
+    if not pk:
+        return None
+    try:
+        qs = model.objects.filter(pk=pk, school=school)
+    except (ValueError, TypeError):
+        return None
+    if prefetch:
+        qs = qs.prefetch_related(prefetch)
+    return qs.first()
+
+
 def _wb_header(ws, headers, widths=None):
     hf    = Font(bold=True, color='FFFFFF')
     hfill = PatternFill('solid', fgColor='1F4788')
@@ -313,8 +330,44 @@ def tuition_teachers(request):
         'subjects':       TuitionRoomSubject.objects.filter(school=school),
         'filter_name':    fn,
         'filter_subject': fs,
+        'edit_teacher':   _edit_target(
+            TuitionRoomTeacher, request.GET.get('edit'), school, 'subjects'),
         'school':         school,
     })
+
+
+@login_required
+def tuition_teacher_edit(request, pk):
+    """Edit an existing tutor's own details (never another tenant's).
+
+    Only the fields the list page shows are editable; the tutor's portal
+    access flags stay in the Admin Room, where they already belong.
+    """
+    school = _school(request.user)
+    teacher = get_object_or_404(TuitionRoomTeacher, pk=pk, school=school)
+
+    if request.method != 'POST':
+        return redirect('tuition_teachers')
+
+    name = request.POST.get('name', '').strip()
+    if not name:
+        messages.error(request, 'A teacher needs a name.')
+        return redirect('tuition_teachers')
+
+    try:
+        days = int(request.POST.get('days_available') or 0)
+    except (TypeError, ValueError):
+        days = 0
+
+    teacher.name = name
+    teacher.phone = request.POST.get('phone', '').strip()
+    teacher.email = request.POST.get('email', '').strip()
+    teacher.days_available = max(days, 0)
+    teacher.save()
+    teacher.subjects.set(TuitionRoomSubject.objects.filter(
+        pk__in=request.POST.getlist('subject_ids'), school=school))
+    messages.success(request, f'Teacher "{name}" updated.')
+    return redirect('tuition_teachers')
 
 
 @login_required
@@ -523,8 +576,67 @@ def tuition_students(request):
         'filter_name':     fn,
         'filter_session':  fse,
         'filter_flag':     flag,
+        'edit_student':    _edit_target(
+            TuitionRoomStudent, request.GET.get('edit'), school, 'sessions'),
         'school':          school,
     })
+
+
+@login_required
+def tuition_student_edit(request, pk):
+    """Edit a tuition student's details.
+
+    The same guards the create flow already uses apply here: name and date
+    are required, a same-named colleague must be acknowledged, and two
+    sessions in one time slot are refused. The student row is looked up
+    inside the caller's own school, so a foreign pk is a 404.
+    """
+    school = _school(request.user)
+    student = get_object_or_404(TuitionRoomStudent, pk=pk, school=school)
+
+    if request.method != 'POST':
+        return redirect('tuition_students')
+
+    name = request.POST.get('name', '').strip()
+    date = request.POST.get('date_registered')
+    if not (name and date):
+        messages.error(request, 'A student needs a name and a registration date.')
+        return redirect('tuition_students')
+
+    duplicate = (TuitionRoomStudent.objects
+                 .filter(school=school, name__iexact=name)
+                 .exclude(pk=student.pk).first())
+    if duplicate is not None and not request.POST.get('allow_duplicate'):
+        messages.error(
+            request,
+            f'Another tuition student is already named "{name}". Edit that '
+            'record instead, or tick "Save anyway" if this is a different person.',
+        )
+        return redirect('tuition_students')
+
+    chosen = list(TuitionRoomSession.objects.filter(
+        pk__in=request.POST.getlist('sessions'), school=school))
+    slots = {}
+    for session in chosen:
+        slots.setdefault((session.date, session.session_type), []).append(session)
+    if any(len(v) > 1 for v in slots.values()):
+        messages.error(
+            request,
+            'Two of the selected sessions fall in the same time slot — '
+            'the student cannot attend both. Pick one per slot.',
+        )
+        return redirect('tuition_students')
+
+    student.name = name
+    student.gender = request.POST.get('gender', '')
+    student.grade_level = request.POST.get('grade_level', '').strip()
+    student.teacher = _get_school_obj(
+        TuitionRoomTeacher, request.POST.get('teacher'), school)
+    student.date_registered = date
+    student.save()
+    student.sessions.set(chosen)
+    messages.success(request, f'Student "{name}" updated.')
+    return redirect('tuition_students')
 
 
 @login_required

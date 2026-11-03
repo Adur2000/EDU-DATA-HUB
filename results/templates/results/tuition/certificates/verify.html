@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Certificate verification{% if serial %} — {{ serial }}{% endif %}</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    min-height:100vh;display:flex;align-items:center;justify-content:center;padding:26px;
+    font-family:'Inter','Segoe UI',system-ui,Arial,sans-serif;color:#0F2A4A;
+    background:
+      radial-gradient(900px 460px at 8% -10%,rgba(21,94,239,.18),transparent 60%),
+      radial-gradient(800px 420px at 100% 110%,rgba(8,127,91,.16),transparent 60%),
+      #0b1220;
+  }
+  .v-card{
+    width:100%;max-width:660px;background:#FFFDF7;border-radius:20px;overflow:hidden;
+    box-shadow:0 28px 70px rgba(2,8,23,.5);border:1px solid rgba(201,162,39,.5);
+  }
+  .v-top{
+    padding:26px 28px 22px;text-align:center;border-bottom:3px solid #C9A227;
+    background:linear-gradient(160deg,#0F2A4A,#123a63 70%,#0f3f39);
+    color:#fff;
+  }
+  .v-top img{height:58px;max-width:170px;object-fit:contain;margin-bottom:10px;background:rgba(255,255,255,.06);border-radius:10px;padding:5px;}
+  .v-inst{font-family:Georgia,'Times New Roman',serif;font-size:1.18rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;}
+  .v-tag{font-size:.78rem;color:#a9bcd6;margin-top:3px;font-style:italic;}
+  .v-label{font-size:.62rem;letter-spacing:.24em;text-transform:uppercase;color:#C9A227;margin-bottom:6px;font-weight:800;}
+  .v-body{padding:26px 28px 28px;}
+  .v-status{
+    display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;margin-bottom:20px;
+  }
+  .v-status.valid{background:#e8f7ef;border:1px solid #bfe7d2;}
+  .v-status.revoked{background:#fdeaea;border:1px solid #f6c9c9;}
+  .v-status.missing{background:#fff7e6;border:1px solid #f2ddb0;}
+  .v-status i{font-size:1.5rem;}
+  .v-status.valid i{color:#087F5B;}
+  .v-status.revoked i{color:#b91c1c;}
+  .v-status.missing i{color:#9a7a12;}
+  .v-status b{display:block;font-size:.95rem;letter-spacing:.02em;}
+  .v-status span{font-size:.78rem;color:#556070;}
+  .v-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;}
+  .v-item{padding:11px 13px;background:#fff;border:1px solid #e9eef6;border-radius:11px;}
+  .v-item .k{font-size:.6rem;letter-spacing:.16em;text-transform:uppercase;color:#94a3b8;font-weight:800;}
+  .v-item .val{font-size:.9rem;font-weight:700;margin-top:3px;word-break:break-word;}
+  .v-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.82rem;color:#12305A;}
+  .v-foot{padding:16px 28px 24px;text-align:center;font-size:.72rem;color:#8a97ab;line-height:1.6;}
+  .v-foot b{color:#556070;}
+  .v-rule{height:1px;background:linear-gradient(90deg,transparent,#E3D3A0,transparent);margin:18px 0 0;}
+  @media (max-width:520px){ .v-body{padding:20px;} .v-top{padding:22px 18px 18px;} }
+</style>
+</head>
+<body>
+<div class="v-card">
+  <div class="v-top">
+    {% if logo_uri %}<img src="{{ logo_uri }}" alt="{{ institution_name }} logo">{% endif %}
+    <div class="v-inst">{% if institution_name %}{{ institution_name }}{% else %}Certificate Verification{% endif %}</div>
+    {% if tagline %}<div class="v-tag">{{ tagline }}</div>{% endif %}
+    <div class="v-label" style="margin-top:14px;">Official Certificate Verification</div>
+  </div>
+
+  <div class="v-body">
+    {% if status == "not_found" %}
+    <div class="v-status missing">
+      <i>⚠️</i>
+      <div>
+        <b>No certificate found</b>
+        <span>This verification link is not valid, or the reference has been mistyped.</span>
+      </div>
+    </div>
+    <p style="font-size:.82rem;color:#556070;line-height:1.65;">
+      Check the QR code or the verification address printed on the certificate, then try
+      again. A certificate is only genuine when this page reports it as valid.
+    </p>
+    {% else %}
+    <div class="v-status {% if status == 'revoked' %}revoked{% else %}valid{% endif %}">
+      <i>{% if status == 'revoked' %}⛔{% else %}✅{% endif %}</i>
+      <div>
+        <b>{% if status == 'revoked' %}This certificate has been revoked{% else %}This certificate is valid{% endif %}</b>
+        <span>
+          {% if status == 'revoked' %}
+            Revoked{{ revoked_at|date:" d M Y" }}{% if revocation_reason %} — {{ revocation_reason }}{% endif %}.
+          {% else %}
+            Issued by the institution and recorded in its certificate register.
+          {% endif %}
+        </span>
+      </div>
+    </div>
+
+    <div class="v-grid">
+      <div class="v-item"><div class="k">Certificate serial</div><div class="val v-mono">{{ serial }}</div></div>
+      <div class="v-item"><div class="k">Certificate type</div><div class="val">{{ type_name }}</div></div>
+      <div class="v-item"><div class="k">Awarded to</div><div class="val">{{ student_name }}</div></div>
+      <div class="v-item"><div class="k">Programme / subject</div><div class="val">{{ subject_name }}</div></div>
+      <div class="v-item"><div class="k">Date awarded</div><div class="val">{{ award_date|date:"d F Y" }}</div></div>
+      <div class="v-item"><div class="k">Status</div><div class="val">{% if status == 'revoked' %}Revoked{% else %}Issued · Valid{% endif %}</div></div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="v-foot">
+    {% if institution_name %}<b>{{ institution_name }}</b>{% if location %} · {{ location }}{% endif %}<br>{% endif %}
+    Only the minimum information needed to confirm authenticity is shown here.
+    Personal contact details are never published.
+  </div>
+</div>
+</body>
+</html>

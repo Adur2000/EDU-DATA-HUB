@@ -1,0 +1,201 @@
+{% extends base_template %}
+{% block page_title %} — Certificate Settings{% endblock %}
+{% block topbar_title %}Certificate Settings{% endblock %}
+{% block topbar_sub %}Branding, signatories &amp; types{% endblock %}
+
+{% block content %}
+{% include "results/tuition/certificates/_cert_css.html" %}
+
+<div class="crt-head">
+  <div>
+    <h1>{% if ct %}Certificate branding — {{ school.name }}{% else %}Certificate settings{% endif %}</h1>
+    <p>These details appear on every certificate issued by <b>{{ school.name }}</b>. Other tenants are never affected.</p>
+  </div>
+  {% if not ct %}
+  <div class="crt-actions">
+    <a class="crt-btn" href="{% url 'tuition_certificate_dashboard' %}"><i class="bi bi-arrow-left"></i> Certificates</a>
+    <a class="crt-btn primary" href="{% url 'tuition_certificate_create' %}"><i class="bi bi-plus-lg"></i> New certificate</a>
+  </div>
+  {% endif %}
+</div>
+
+<div class="crt-card">
+  <div class="crt-card-head">
+    <h2><i class="bi bi-palette"></i> Institution branding</h2>
+    <span class="crt-monos">Serial series {{ prefix_preview }}-{{ year }}-000001</span>
+  </div>
+  <div class="crt-card-body">
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="branding">
+
+      <div class="crt-form-row">
+        <div class="crt-field">
+          <label for="logo">Institution logo</label>
+          {% if sample.logo_uri %}
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px;">
+            <img id="logoPreview" src="{{ sample.logo_uri }}" alt="Current logo"
+                 style="height:56px;max-width:150px;object-fit:contain;background:#fff;border:1px solid #e6ecf5;border-radius:8px;padding:4px;">
+            <label style="display:flex;align-items:center;gap:6px;font-size:.76rem;color:#b91c1c;text-transform:none;letter-spacing:0;font-weight:600;">
+              <input type="checkbox" name="logo_clear" value="1" style="width:auto;"> Remove current logo
+            </label>
+          </div>
+          {% else %}
+          <img id="logoPreview" src="" alt="" style="display:none;height:56px;max-width:150px;object-fit:contain;margin-bottom:6px;">
+          {% endif %}
+          <input id="logo" type="file" name="logo" accept=".png,.jpg,.jpeg,.webp">
+          <small>PNG, JPG or WebP · max 2 MB · shown on every certificate. Without a logo the institution name is used.</small>
+        </div>
+
+        <div class="crt-field">
+          <label for="tagline">Institution tagline</label>
+          <input id="tagline" name="tagline" maxlength="160" value="{{ branding.tagline }}"
+                 placeholder="e.g. Excellence in every lesson">
+          <label for="location" style="margin-top:8px;">Institution location</label>
+          <input id="location" name="location" maxlength="160" value="{{ branding.location }}"
+                 placeholder="e.g. 12 Adeola Street, Lagos">
+        </div>
+
+        <div class="crt-field">
+          <label for="certificate_prefix">Certificate prefix</label>
+          <input id="certificate_prefix" name="certificate_prefix" maxlength="12"
+                 value="{{ branding.certificate_prefix }}" placeholder="e.g. BFC">
+          <small>Letters and digits only. Next serial: <b>{{ prefix_preview }}-{{ year }}-000001</b></small>
+        </div>
+      </div>
+
+      <div class="crt-form-row">
+        <div class="crt-field">
+          <label for="signatory1_name">First signatory — name</label>
+          <input id="signatory1_name" name="signatory1_name" maxlength="120" value="{{ branding.signatory1_name }}" placeholder="e.g. Dr. Amaka Obi">
+          <label for="signatory1_designation" style="margin-top:8px;">Designation</label>
+          <input id="signatory1_designation" name="signatory1_designation" maxlength="120"
+                 value="{{ branding.signatory1_designation }}" placeholder="Head of Tuition">
+          <label for="signature1" style="margin-top:8px;">Signature image</label>
+          {% if sample.signatories.0.signature_uri %}
+          <img src="{{ sample.signatories.0.signature_uri }}" alt="Signature"
+               style="height:38px;max-width:130px;object-fit:contain;margin-bottom:4px;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:.76rem;color:#b91c1c;text-transform:none;letter-spacing:0;font-weight:600;">
+            <input type="checkbox" name="signature1_clear" value="1" style="width:auto;"> Remove signature
+          </label>
+          {% endif %}
+          <input id="signature1" type="file" name="signature1" accept=".png,.jpg,.jpeg,.webp">
+        </div>
+
+        <div class="crt-field">
+          <label for="signatory2_name">Second signatory — name (optional)</label>
+          <input id="signatory2_name" name="signatory2_name" maxlength="120" value="{{ branding.signatory2_name }}" placeholder="e.g. Mr. Tunde Bello">
+          <label for="signatory2_designation" style="margin-top:8px;">Designation</label>
+          <input id="signatory2_designation" name="signatory2_designation" maxlength="120"
+                 value="{{ branding.signatory2_designation }}" placeholder="Programme Director">
+          <label for="signature2" style="margin-top:8px;">Signature image</label>
+          {% if sample.signatories.1.signature_uri %}
+          <img src="{{ sample.signatories.1.signature_uri }}" alt="Signature"
+               style="height:38px;max-width:130px;object-fit:contain;margin-bottom:4px;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:.76rem;color:#b91c1c;text-transform:none;letter-spacing:0;font-weight:600;">
+            <input type="checkbox" name="signature2_clear" value="1" style="width:auto;"> Remove signature
+          </label>
+          {% endif %}
+          <input id="signature2" type="file" name="signature2" accept=".png,.jpg,.jpeg,.webp">
+        </div>
+
+        <div class="crt-field">
+          <label for="seal">Official seal</label>
+          {% if sample.seal_uri %}
+          <img src="{{ sample.seal_uri }}" alt="Official seal"
+               style="height:64px;max-width:64px;object-fit:contain;margin-bottom:4px;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:.76rem;color:#b91c1c;text-transform:none;letter-spacing:0;font-weight:600;">
+            <input type="checkbox" name="seal_clear" value="1" style="width:auto;"> Remove seal
+          </label>
+          {% endif %}
+          <input id="seal" type="file" name="seal" accept=".png,.jpg,.jpeg,.webp">
+          <small>Without an uploaded seal a gold “Official Seal” mark is printed.</small>
+        </div>
+      </div>
+
+      <button class="crt-btn primary" type="submit"><i class="bi bi-check2-circle"></i> Save branding</button>
+    </form>
+  </div>
+</div>
+
+<div class="crt-card">
+  <div class="crt-card-head">
+    <h2><i class="bi bi-award"></i> Certificate types</h2>
+    <form method="post" style="display:flex;gap:8px;margin:0;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_type">
+      <input name="name" maxlength="80" required placeholder="New type name"
+             style="padding:8px 10px;border:1px solid #dbe3ef;border-radius:9px;font-size:.82rem;font-family:inherit;">
+      <button class="crt-btn" type="submit"><i class="bi bi-plus-lg"></i> Add</button>
+    </form>
+  </div>
+  <div style="overflow-x:auto;">
+    <table class="crt-table">
+      <thead><tr><th>Type</th><th>Certificates</th><th>Status</th><th style="text-align:right;">Actions</th></tr></thead>
+      <tbody>
+        {% for t in types %}
+        <tr>
+          <td><b>{{ t.name }}</b></td>
+          <td>{{ t.used }}</td>
+          <td>
+            {% if t.is_active %}<span class="crt-chip issued">Active</span>
+            {% else %}<span class="crt-chip revoked">Hidden</span>{% endif %}
+          </td>
+          <td style="text-align:right;white-space:nowrap;">
+            <form method="post" style="display:inline;margin:0;">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="toggle_type">
+              <input type="hidden" name="type_id" value="{{ t.pk }}">
+              <button class="crt-btn sm" type="submit">{% if t.is_active %}Hide{% else %}Show{% endif %}</button>
+            </form>
+            <form method="post" style="display:inline;margin:0;"
+                  onsubmit="return confirm('Delete the “{{ t.name }}” type?');">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="delete_type">
+              <input type="hidden" name="type_id" value="{{ t.pk }}">
+              <button class="crt-btn sm danger" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="crt-empty" style="padding:22px;">No certificate types yet — add one above.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="crt-card-body" style="border-top:1px solid #eef2f8;">
+    <p style="margin:0;font-size:.76rem;color:#94a3b8;">
+      A type used by issued certificates can be hidden but never deleted, so historic
+      records keep their wording.
+    </p>
+  </div>
+</div>
+
+<div class="crt-card">
+  <div class="crt-card-head">
+    <h2><i class="bi bi-eye"></i> Live branding preview</h2>
+    <span style="font-size:.76rem;color:#94a3b8;">Saved branding — updates after you save</span>
+  </div>
+  <div class="crt-card-body" style="background:#eef2f9;">
+    {% include "results/tuition/certificates/_design.html" with institution_name=sample.institution_name tagline=sample.tagline location=sample.location logo_uri=sample.logo_uri seal_uri=sample.seal_uri serial=sample.serial type_name=sample.type_name student_name=sample.student_name subject_name=sample.subject_name statement=sample.statement award_date=sample.award_date status=sample.status signatories=sample.signatories verify_url=sample.verify_url qr_uri=sample.qr_uri %}
+  </div>
+</div>
+
+<script>
+  (function () {
+    var input = document.getElementById('logo');
+    var preview = document.getElementById('logoPreview');
+    if (!input || !preview) return;
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        preview.src = ev.target.result;
+        preview.style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    });
+  })();
+</script>
+{% endblock %}
