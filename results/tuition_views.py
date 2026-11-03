@@ -663,6 +663,36 @@ def tuition_students_excel(request):
 
 # ─── assessment ─────────────────────────────────────────────────────────────
 
+def _sitting_minutes(value):
+    """Whole minutes from a form field — 0/blank/garbage means "not set"."""
+    try:
+        minutes = int(str(value or '').strip())
+    except (TypeError, ValueError):
+        return 0
+    return max(0, minutes)
+
+
+def _pass_mark(value, default=50):
+    try:
+        mark = int(str(value or '').strip())
+    except (TypeError, ValueError):
+        return default
+    return min(100, max(0, mark))
+
+
+def _sitting_rules(post):
+    """(duration_minutes, extra_minutes, pass_mark) from the setup form.
+
+    ``untimed`` wins over any minutes left in the box: the paper is stored
+    with no duration at all so nothing downstream can invent a deadline.
+    """
+    if post.get('untimed') == 'on':
+        duration = None
+    else:
+        duration = _sitting_minutes(post.get('duration_minutes')) or None
+    return duration, _sitting_minutes(post.get('extra_minutes')), _pass_mark(post.get('pass_mark'))
+
+
 @login_required
 def tuition_assessment(request):
     school = _school(request.user)
@@ -673,6 +703,7 @@ def tuition_assessment(request):
         if name and date:
             subject     = _get_school_obj(TuitionRoomSubject, request.POST.get('subject'), school)
             invigilator = _get_school_obj(TuitionRoomTeacher, request.POST.get('invigilator'), school)
+            duration, extra, pass_mark = _sitting_rules(request.POST)
             a = TuitionRoomAssessment.objects.create(
                 school        = school, name=name,
                 subject       = subject,
@@ -681,6 +712,9 @@ def tuition_assessment(request):
                 date          = date,
                 start_time    = request.POST.get('start_time') or None,
                 end_time      = request.POST.get('end_time') or None,
+                duration_minutes = duration,
+                extra_minutes    = extra,
+                pass_mark        = pass_mark,
             )
             s_ids = request.POST.getlist('student_ids')
             if s_ids:
@@ -722,6 +756,26 @@ def tuition_assessment_detail(request, pk):
 
     if request.method == 'POST':
         action = request.POST.get('action', 'add_question')
+
+        if action == 'update_settings':
+            duration, extra, pass_mark = _sitting_rules(request.POST)
+            a.duration_minutes = duration
+            a.extra_minutes = extra
+            a.pass_mark = pass_mark
+            a.save(update_fields=['duration_minutes', 'extra_minutes', 'pass_mark'])
+            if a.is_timed:
+                messages.success(
+                    request,
+                    f'Sitting rules saved: {duration} min + {extra} min extra, '
+                    f'pass mark {pass_mark}%. New sittings use these; papers '
+                    'already in progress keep the deadline they started with.',
+                )
+            else:
+                messages.success(
+                    request,
+                    f'Sitting rules saved: no time limit, pass mark {pass_mark}%.',
+                )
+            return redirect('tuition_assessment_detail', pk=pk)
 
         if action == 'record_result':
             # Score entry: only students assigned to THIS assessment, only
@@ -777,12 +831,17 @@ def tuition_assessment_detail(request, pk):
 
     questions   = a.questions.all()
     total_marks = questions.aggregate(t=Sum('marks'))['t'] or 0
+    results     = a.results.select_related('student')
+    for r in results:
+        r.pct = r.percent()
+        r.passed = r.passed()
     return render(request, 'results/tuition/assessment_detail.html', {
         'section':      'assessment',
         'assessment':   a,
         'questions':    questions,
         'total_marks':  total_marks,
-        'results':      a.results.select_related('student'),
+        'results':      results,
+        'attempts':     a.attempts.select_related('student').order_by('-started_at')[:20],
         'school':       school,
     })
 

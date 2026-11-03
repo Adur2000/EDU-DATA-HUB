@@ -38,7 +38,7 @@
   <div class="table-responsive">
     <table class="table tr-table mb-0">
       <thead>
-        <tr><th>#</th><th>Assessment Name</th><th>Subject</th><th>Examiner</th><th>Invigilator</th><th>Status</th><th>Date</th><th>Start</th><th>End</th><th>Students</th><th>Action</th></tr>
+        <tr><th>#</th><th>Assessment Name</th><th>Subject</th><th>Examiner</th><th>Invigilator</th><th>Status</th><th>Date</th><th>Start</th><th>End</th><th>Time</th><th>Pass</th><th>Students</th><th>Action</th></tr>
       </thead>
       <tbody>
         {% for a in assessments %}
@@ -59,6 +59,8 @@
           <td>{{ a.date }}</td>
           <td style="font-size:.82rem;">{{ a.start_time }}</td>
           <td style="font-size:.82rem;">{{ a.end_time }}</td>
+          <td style="font-size:.78rem;">{% if a.is_timed %}{{ a.duration_minutes }}{% if a.extra_minutes %}+{{ a.extra_minutes }}{% endif %} min{% else %}Untimed{% endif %}</td>
+          <td style="font-size:.78rem;">{{ a.pass_mark }}%</td>
           <td><span class="badge bg-secondary bg-opacity-10 text-secondary" style="font-size:.8rem;">{{ a.n_assigned }}</span></td>
           <td>
             <a href="{% url 'tuition_assessment_detail' a.pk %}" class="btn btn-sm btn-outline-primary me-1" title="View questions">
@@ -67,7 +69,7 @@
           </td>
         </tr>
         {% empty %}
-        <tr><td colspan="11" class="text-center text-muted py-5">
+        <tr><td colspan="13" class="text-center text-muted py-5">
           <i class="bi bi-clipboard2" style="font-size:2rem;display:block;margin-bottom:8px;"></i>
           No assessments yet. Click <strong>Add Assessment</strong> to create one.
         </td></tr>
@@ -82,7 +84,7 @@
   <div class="tr-card-header"><i class="bi bi-trophy"></i> Results</div>
   <div class="table-responsive">
     <table class="table tr-table mb-0">
-      <thead><tr><th>#</th><th>Assessment</th><th>Student</th><th>Score</th><th>Absent</th></tr></thead>
+      <thead><tr><th>#</th><th>Assessment</th><th>Student</th><th>Score</th><th>Pass mark</th><th>Outcome</th></tr></thead>
       <tbody>
         {% for r in results %}
         <tr>
@@ -90,10 +92,16 @@
           <td>{{ r.assessment.name }}</td>
           <td>{{ r.student.name }}</td>
           <td><strong>{{ r.score }}</strong></td>
-          <td>{% if r.is_absent %}<span class="badge-absent">Absent</span>{% else %}<span class="badge-present">Present</span>{% endif %}</td>
+          <td>{{ r.assessment.pass_mark }}%</td>
+          <td>
+            {% if r.is_absent %}<span class="badge-absent">Absent</span>
+            {% elif r.passed %}<span class="badge-done">Pass</span>
+            {% elif r.passed is False %}<span class="badge-inactive">Fail</span>
+            {% else %}<span class="badge-due">Unmarked</span>{% endif %}
+          </td>
         </tr>
         {% empty %}
-        <tr><td colspan="5" class="text-center text-muted py-4">No results recorded yet.</td></tr>
+        <tr><td colspan="6" class="text-center text-muted py-4">No results recorded yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -145,6 +153,31 @@
             <div class="col-md-6">
               <label class="form-label fw-semibold">End Time</label>
               <input type="time" name="end_time" class="form-control">
+            </div>
+            <div class="col-12"><hr class="my-1"></div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">Time allowed (minutes)</label>
+              <input type="number" name="duration_minutes" class="form-control" min="0" placeholder="e.g. 45">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">Extra time (minutes)</label>
+              <input type="number" name="extra_minutes" class="form-control" min="0" value="0">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold">Pass mark (%)</label>
+              <input type="number" name="pass_mark" class="form-control" min="0" max="100" value="50">
+            </div>
+            <div class="col-12">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="untimed" id="newUntimed">
+                <label class="form-check-label" for="newUntimed">
+                  No time limit — students can sit this paper any time and take as long as they need
+                </label>
+              </div>
+              <div class="form-text" style="font-size:.76rem;">
+                Extra time is added automatically when the main duration runs out. After the
+                total time elapses the paper closes and no submission is accepted.
+              </div>
             </div>
             <div class="col-12">
               <label class="form-label fw-semibold">Assign Students <small class="text-muted">(Ctrl/Cmd for multiple)</small></label>

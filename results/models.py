@@ -3580,11 +3580,35 @@ class TuitionRoomAssessment(models.Model):
     end_time          = models.TimeField(null=True, blank=True)
     assigned_students = models.ManyToManyField('TuitionRoomStudent', blank=True,
                                                 related_name='assessments')
+
+    # ── Online sitting rules ────────────────────────────────────────────
+    #: Minutes a student gets from their own start. ``None`` (or 0) means the
+    #: paper is untimed — the tutor can allow unlimited time deliberately.
+    duration_minutes  = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text='Minutes allowed from the moment the student starts. Blank = no time limit.')
+    #: Grace minutes appended automatically once the main duration runs out.
+    extra_minutes     = models.PositiveIntegerField(
+        default=0, help_text='Extra minutes added after the main time elapses.')
+    #: Percentage of the paper's marks needed to pass (default 50%).
+    pass_mark         = models.PositiveSmallIntegerField(
+        default=50, help_text='Percentage required to pass, e.g. 50 for 50%.')
     created_at        = models.DateTimeField(auto_now_add=True)
 
     @property
     def status(self):
         return 'Done' if self.date < timezone.now().date() else 'Due'
+
+    @property
+    def is_timed(self):
+        return bool(self.duration_minutes and self.duration_minutes > 0)
+
+    @property
+    def total_allowed_minutes(self):
+        """Main duration plus extra time — 0 when the paper is untimed."""
+        if not self.is_timed:
+            return 0
+        return self.duration_minutes + (self.extra_minutes or 0)
 
     def __str__(self):
         return self.name
@@ -3687,8 +3711,82 @@ class TuitionStudentResult(models.Model):
     class Meta:
         unique_together = ('assessment', 'student')
 
+    def percent(self):
+        """Score as a percentage of the paper's marks, or None if unmarked."""
+        total = self.assessment.questions.aggregate(t=Sum('marks'))['t'] or 0
+        if not total:
+            return None
+        return round(float(self.score) / float(total) * 100, 1)
+
+    def passed(self):
+        """True/False against the assessment's pass mark; None when unknown."""
+        if self.is_absent:
+            return False
+        pct = self.percent()
+        if pct is None:
+            return None
+        return pct >= (self.assessment.pass_mark or 50)
+
     def __str__(self):
         return f"{self.student} — {self.assessment}: {self.score}"
+
+
+class TuitionAssessmentAttempt(models.Model):
+    """One student's online sitting of an assessment.
+
+    Created when the student starts the paper, so the timer runs from a
+    server-side timestamp (never from the browser) and questions unlock one
+    at a time. A submitted or expired attempt is final: the portal will not
+    reopen it, and no response can be written after this row leaves
+    ``in_progress``.
+    """
+
+    STATUS_CHOICES = [
+        ('in_progress', 'In progress'),
+        ('submitted', 'Submitted'),
+        ('expired', 'Time expired'),
+    ]
+
+    assessment   = models.ForeignKey(TuitionRoomAssessment, on_delete=models.CASCADE,
+                                     related_name='attempts')
+    student      = models.ForeignKey(TuitionRoomStudent, on_delete=models.CASCADE,
+                                     related_name='assessment_attempts')
+    status       = models.CharField(max_length=12, choices=STATUS_CHOICES,
+                                    default='in_progress')
+    started_at   = models.DateTimeField(auto_now_add=True)
+    #: Hard stop (duration + extra time). ``None`` when the paper is untimed.
+    expires_at   = models.DateTimeField(null=True, blank=True)
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    score        = models.DecimalField(max_digits=6, decimal_places=2, default=0)
+    total_marks  = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        unique_together = ('assessment', 'student')
+        ordering = ['-started_at']
+
+    def __str__(self):
+        return f"{self.student} — {self.assessment} ({self.status})"
+
+
+class TuitionAssessmentResponse(models.Model):
+    """One answer inside an attempt — a chosen letter or written text."""
+
+    attempt     = models.ForeignKey(TuitionAssessmentAttempt, on_delete=models.CASCADE,
+                                    related_name='responses')
+    question    = models.ForeignKey(TuitionRoomQuestion, on_delete=models.CASCADE,
+                                    related_name='responses')
+    choice      = models.CharField(max_length=1, blank=True)
+    answer_text = models.TextField(blank=True)
+    is_correct  = models.BooleanField(default=False)
+    awarded     = models.DecimalField(max_digits=6, decimal_places=2, default=0)
+    answered_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('attempt', 'question')
+        ordering = ['question__id']
+
+    def __str__(self):
+        return f"{self.attempt} — {self.question_id}"
 
 
 class TuitionAttendanceRecord(models.Model):

@@ -1,0 +1,103 @@
+{% extends "results/tuition/base.html" %}
+{% block page_title %} — Learning Resources{% endblock %}
+{% block topbar_title %}Learning Resources{% endblock %}
+{% block topbar_sub %}Library{% endblock %}
+
+{% block content %}
+<div class="tp-hero is-student">
+  <div>
+    <h1>📚 Learning Resources</h1>
+    <p>{{ school.name }} library · {{ n_books }} title{{ n_books|pluralize }}
+       · read-only catalogue</p>
+  </div>
+</div>
+
+<form method="get" class="tp-search" style="border-radius:12px;margin-bottom:14px;">
+  <input type="text" name="q" value="{{ q }}" placeholder="Search by title, subject or author…">
+  <button class="tp-btn primary" type="submit"><i class="bi bi-search"></i>Search</button>
+  {% if q %}<a class="tp-btn ghost" href="{% url 'tuition_student_library' %}">Clear</a>{% endif %}
+</form>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-book"></i> Books
+    <span class="tp-right">{{ n_books }} title{{ n_books|pluralize }}</span></div>
+  {% for book in books %}
+  <div class="tp-band">
+    <div class="time" style="min-width:64px;">
+      {% if book.available_copies %}{{ book.available_copies }}<div style="font-size:.62rem;font-weight:600;">available</div>
+      {% else %}0<div style="font-size:.62rem;font-weight:600;">available</div>{% endif %}
+    </div>
+    <div class="body">
+      <div class="t">{{ book.title }}</div>
+      <div class="m">
+        {% if book.author %}{{ book.author.name }}{% else %}Unknown author{% endif %}
+        {% if book.subject %} · {{ book.subject }}{% endif %}
+        · {{ book.get_category_display }}
+        {% if book.total_copies %} · {{ book.total_copies }} cop{{ book.total_copies|pluralize:"y,ies" }}{% endif %}
+      </div>
+      {% if book.description %}
+      <div class="m" style="margin-top:4px;">{{ book.description|truncatechars:180 }}</div>
+      {% endif %}
+    </div>
+  </div>
+  {% empty %}
+  <div class="tp-empty"><i class="bi bi-journal-x"></i>
+    <b>No books yet</b>
+    <span>{% if q %}Nothing matches “{{ q }}”.{% else %}The library catalogue is empty for now.{% endif %}</span>
+  </div>
+  {% endfor %}
+  {% if books.has_other_pages %}
+  <div class="tp-pager">
+    {% if books.has_previous %}<a href="?page={{ books.previous_page_number }}{% if q %}&amp;q={{ q }}{% endif %}">← Previous</a>{% endif %}
+    <span class="cur">Page {{ books.number }} of {{ books.paginator.num_pages }}</span>
+    {% if books.has_next %}<a href="?page={{ books.next_page_number }}{% if q %}&amp;q={{ q }}{% endif %}">Next →</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-play-btn"></i> E-books, videos &amp; audio
+    <span class="tp-right">{{ ebooks|length }}</span></div>
+  {% for item in ebooks %}
+  <div class="tp-band">
+    <div class="time" style="min-width:86px;">{{ item.get_resource_type_display }}</div>
+    <div class="body">
+      <div class="t">{{ item.title }}</div>
+      <div class="m">
+        {% if item.subject %}{{ item.subject }} · {% endif %}
+        {% if item.uploader %}by {{ item.uploader.get_full_name|default:item.uploader.username }}{% endif %}
+        · added {{ item.created_at|date:"j M Y" }}
+        {% if item.description %} · {{ item.description|truncatechars:120 }}{% endif %}
+      </div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="tp-empty"><i class="bi bi-camera-video-off"></i>
+    <b>Nothing published yet</b><span>E-books and videos shared by your tutors will appear here.</span></div>
+  {% endfor %}
+</div>
+
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-collection"></i> Centre resources
+    <span class="tp-right">{{ resources|length }}</span></div>
+  {% for res in resources %}
+  <div class="tp-band">
+    <div class="time" style="min-width:96px;">{{ res.get_resource_type_display|truncatechars:14 }}</div>
+    <div class="body">
+      <div class="t">{{ res.title }}</div>
+      <div class="m">
+        {% if res.details %}{{ res.details }} · {% endif %}{{ res.get_status_display }}
+      </div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="tp-empty"><i class="bi bi-box"></i>
+    <b>No resources listed</b><span>Periodicals, equipment and audio-visual items appear here.</span></div>
+  {% endfor %}
+</div>
+
+<div style="font-size:.78rem;color:#64748B;padding:0 4px 12px;">
+  Borrowing, reservations and fines are handled by the librarian. Ask at the desk with your
+  admission number.
+</div>
+{% endblock %}

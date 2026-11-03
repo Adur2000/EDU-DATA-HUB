@@ -169,6 +169,12 @@ urlpatterns = [
     path('learn/sessions/',                 _learn(tp.student_sessions),         name='tuition_student_sessions'),
     path('learn/assessments/',              _learn(tp.student_assessments),      name='tuition_student_assessments'),
     path('learn/assessments/<int:pk>/',     _learn(tp.student_assessment_detail), name='tuition_student_assessment_detail'),
+    # Sitting a paper: start fixes the server-side deadline, answer unlocks
+    # the next question, submit marks it. All three re-prove ownership.
+    path('learn/assessments/<int:pk>/start/',  _learn(tp.student_assessment_start),  name='tuition_student_assessment_start'),
+    path('learn/assessments/<int:pk>/answer/', _learn(tp.student_assessment_answer), name='tuition_student_assessment_answer'),
+    path('learn/assessments/<int:pk>/submit/', _learn(tp.student_assessment_submit), name='tuition_student_assessment_submit'),
+    path('learn/library/',                  _learn(tp.student_library),          name='tuition_student_library'),
     path('learn/results/',                  _learn(tp.student_results),          name='tuition_student_results'),
     path('learn/attendance/',               _learn(tp.student_attendance),       name='tuition_student_attendance'),
     path('learn/live/',                     _learn(tp.student_live),             name='tuition_student_live'),

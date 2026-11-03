@@ -350,9 +350,9 @@ class StudentPortalTests(TuitionBase):
         html = self.client.get(
             reverse("tuition_student_portal")).content.decode()
         self.assertIn(reverse("tuition_student_sessions"), html)
-        # product navigation is retained, but unavailable features are locked
-        self.assertIn('data-lock="Learning Resources"', html)
-        self.assertIn('data-lock="Student Library Kiosk"', html)
+        # Learning Resources is a real student page (not a locked teaser).
+        self.assertIn(reverse("tuition_student_library"), html)
+        self.assertNotIn('data-lock="Learning Resources"', html)
         self.assertNotIn(f'href="{reverse("tuition_finance")}"', html)
 
     def test_dashboard_counts_only_this_students_records(self):
@@ -428,12 +428,18 @@ class StudentPortalTests(TuitionBase):
         self.assertIn("Marked", html)
         self.assertIn("Marked Quiz", html)
 
-    def test_assessment_opens_a_read_only_detail_page(self):
+    def test_assessment_opens_one_question_at_a_time(self):
         TuitionRoomQuestion.objects.create(
             assessment=self.assessment, question_text="Solve 2x + 3 = 11",
             question_type="mcq", marks=2, choice_a="1", choice_b="2",
             choice_c="3", choice_d="5", correct_answer="B")
+        second = TuitionRoomQuestion.objects.create(
+            assessment=self.assessment, question_text="Name the cation in NaCl",
+            question_type="short", marks=1, correct_answer="Na+")
         self.assessment.assigned_students.add(self.pupil)
+        # Sit it today: a future-dated paper refuses to start by design.
+        self.assessment.date = TODAY
+        self.assessment.save(update_fields=["date"])
 
         self.client.force_login(self.student_user_a)
         detail_url = reverse("tuition_student_assessment_detail",
@@ -442,14 +448,29 @@ class StudentPortalTests(TuitionBase):
             reverse("tuition_student_assessments")).content.decode()
         self.assertIn(f'href="{detail_url}"', listing)
 
-        resp = self.client.get(detail_url)
-        self.assertEqual(resp.status_code, 200)
-        html = resp.content.decode()
+        # Before starting: the paper itself is not on the page.
+        html = self.client.get(detail_url).content.decode()
         self.assertIn("Algebra Quiz", html)
+        self.assertIn("2 questions", html)
+        self.assertIn("Ready to start", html)
+        self.assertNotIn("Name the cation in NaCl", html)
+        self.assertNotIn("✓", html)   # no marking scheme before submission
+
+        # Starting shows only question 1.
+        self.client.post(reverse("tuition_student_assessment_start",
+                                 args=[self.assessment.pk]))
+        html = self.client.get(detail_url).content.decode()
         self.assertIn("Solve 2x + 3 = 11", html)
-        self.assertIn("Algebra", html)
-        # the paper is readable, the marking scheme is not
-        self.assertNotIn("✓", html)
+        self.assertIn("Question 1 of 2", html)
+        self.assertNotIn("Name the cation in NaCl", html)
+
+        # Answering it unlocks the second, and hides the first.
+        self.client.post(reverse("tuition_student_assessment_answer",
+                                 args=[self.assessment.pk]),
+                         {"question_id": second.pk, "choice": "B"})
+        html = self.client.get(detail_url).content.decode()
+        self.assertIn("Solve 2x + 3 = 11", html)   # crafted-out answer rejected
+        self.assertNotIn("Name the cation in NaCl", html)
 
     def test_assessment_detail_is_404_unless_assigned(self):
         unassigned = TuitionRoomAssessment.objects.create(
@@ -604,3 +625,23 @@ class StudentPortalTests(TuitionBase):
         self.assertIn("Algebra", html)
         # another tenant's learner must never appear on my profile
         self.assertNotIn("B Learner", html)
+
+    def test_learning_resources_open_with_the_centres_catalogue(self):
+        """The library is a student page now — not a locked nav item."""
+        from modules.library.models import Book
+
+        Book.objects.create(school=self.school_a, title="Algebra Basics",
+                            subject="Mathematics")
+        Book.objects.create(school=self.school_b, title="Foreign Physics")
+
+        self.client.force_login(self.student_user_a)
+        resp = self.client.get(reverse("tuition_student_library"))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode()
+        self.assertIn("Algebra Basics", html)     # my tenant's catalogue
+        self.assertNotIn("Foreign Physics", html)  # another tenant's never
+
+        # The sidebar entry is a real link, and the page it lands on is not
+        # the restricted-feature modal.
+        self.assertIn(reverse("tuition_student_library"), html)
+        self.assertNotIn('data-lock="Learning Resources"', html)

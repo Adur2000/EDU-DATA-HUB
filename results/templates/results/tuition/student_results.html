@@ -7,7 +7,7 @@
 <div class="tp-hero is-student">
   <div>
     <h1>🏆 My Results</h1>
-    <p>Only your own recorded scores. Nothing is shown before your tutor records it.</p>
+    <p>Your own scores and outcomes — marked automatically when you submit a paper.</p>
   </div>
   <div class="tp-date">{{ n_results }} result{{ n_results|pluralize:"s" }}</div>
 </div>
@@ -35,7 +35,7 @@
   <div class="table-responsive">
     <table class="table tr-table mb-0 align-middle">
       <thead>
-        <tr><th>Assessment</th><th>Subject</th><th>Date</th><th>Status</th><th class="text-end">Score</th><th style="width:130px;">Relative</th></tr>
+        <tr><th>Assessment</th><th>Subject</th><th>Date</th><th>Outcome</th><th class="text-end">Score</th><th class="text-end">%</th><th style="width:120px;">Relative</th></tr>
       </thead>
       <tbody>
         {% for r in page_obj.object_list %}
@@ -44,8 +44,11 @@
           <td>{{ r.assessment.subject.name|default:"—" }}</td>
           <td class="text-muted">{{ r.assessment.date|date:"d M Y" }}</td>
           <td>{% if r.is_absent %}<span class="tp-chip red">Absent</span>
-              {% else %}<span class="tp-chip green">Recorded</span>{% endif %}</td>
+              {% elif r.passed %}<span class="tp-chip green">Pass</span>
+              {% elif r.passed is False %}<span class="tp-chip red">Fail</span>
+              {% else %}<span class="tp-chip grey">Recorded</span>{% endif %}</td>
           <td class="text-end"><b style="color:#087F5B;font-size:1rem;">{% if r.is_absent %}—{% else %}{{ r.score }}{% endif %}</b></td>
+          <td class="text-end">{% if r.pct is not None %}{{ r.pct }}%{% else %}—{% endif %}</td>
           <td><div class="tp-bar"><span style="width:{% if r.is_absent %}0{% else %}{{ r.share }}{% endif %}%;"></span></div></td>
         </tr>
         {% endfor %}
@@ -68,8 +71,8 @@
 <div class="tp-sec">
   <div class="tp-sec-head"><i class="bi bi-info-circle"></i> About these scores</div>
   <div style="padding:14px 16px;font-size:.84rem;color:#64748B;line-height:1.7;">
-    Scores are shown exactly as your tutor recorded them. No grade is calculated,
-    because this tuition centre has not configured a grading scale — the bar beside
+    Pass or fail is decided against the pass mark your tutor set when preparing the
+    paper, using your score as a percentage of the paper's total marks. The bar beside
     each score only compares it against your own best result, not against anyone else.
   </div>
 </div>

@@ -17,14 +17,16 @@ student can never reach another student's results.
 
 from datetime import datetime, timedelta
 
+from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Count, Min, Q
 from django.http import Http404
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from .models import (
     TR_SESSION_TIME_DATA,
+    TuitionAssessmentAttempt,
     TuitionAttendanceRecord,
     TuitionLiveClass,
     TuitionNotification,
@@ -37,6 +39,16 @@ from .models import (
     TuitionTutorPayment,
 )
 from .tuition_auth import linked_tutor
+from .tuition_exams import (
+    current_question,
+    is_expired,
+    progress,
+    record_response,
+    remaining_seconds,
+    start_attempt,
+    submit as submit_attempt,
+    sync_attempt,
+)
 
 
 # ─── identity (resolved server-side, never from a querystring) ───────────────
@@ -441,11 +453,24 @@ def student_assessments(request):
     marked = set(TuitionStudentResult.objects
                  .filter(student=st, assessment__school=school)
                  .values_list("assessment_id", flat=True))
+    attempts = {att.assessment_id: att for att in TuitionAssessmentAttempt.objects
+                .filter(student=st, assessment__school=school)}
 
     for a in assessments:
         a.is_marked = a.pk in marked
-        a.state = ("Marked" if a.is_marked else
-                   "Done — awaiting result" if a.date < today else "Scheduled")
+        attempt = attempts.get(a.pk)
+        if attempt is not None:
+            attempt = sync_attempt(attempt)
+        if a.is_marked or (attempt and attempt.status == "submitted"):
+            a.state = "Marked"
+        elif attempt and attempt.status == "in_progress":
+            a.state = "In progress"
+        elif attempt and attempt.status == "expired":
+            a.state = "Time up"
+        elif a.date < today:
+            a.state = "Done — awaiting result"
+        else:
+            a.state = "Scheduled"
 
     return render(request, "results/tuition/student_assessments.html", {
         "section": "student_assessments",
@@ -458,25 +483,43 @@ def student_assessments(request):
     })
 
 
-def student_assessment_detail(request, pk):
-    """One assessment this student is actually assigned to — read-only.
+def _assigned_assessment(pk, school, st):
+    """The assessment this student was assigned to in *this* tenant, or 404.
 
     ``assigned_students=st`` is part of the lookup, so an assessment the
-    student was not assigned to (or one from another tenant) is a 404, not a
-    page. Questions are listed without their correct answers: marking is a
-    tutor action, and the portal has no submission workflow to fake.
+    student was not assigned to (or one from another tenant) is a 404.
     """
-    school, st = _student_identity(request)
-    assessment = get_object_or_404(
+    return get_object_or_404(
         TuitionRoomAssessment.objects
         .select_related("subject", "invigilator")
         .prefetch_related("questions"),
         pk=pk, school=school, assigned_students=st)
 
-    questions = list(assessment.questions.all())
+
+def student_assessment_detail(request, pk):
+    """The sitting page: start card, the one open question, or the result.
+
+    The paper is served one question at a time — the next question does not
+    reach the page until the current one has been answered — and the timer
+    counts against a server-side deadline (``expires_at``), never the
+    browser's clock. Correct answers are never rendered while a sitting is
+    open, only in the result summary after submission.
+    """
+    school, st = _student_identity(request)
+    assessment = _assigned_assessment(pk, school, st)
+
+    questions = sorted(assessment.questions.all(), key=lambda q: q.pk)
     total_marks = sum(q.marks for q in questions)
     result = assessment.results.filter(student=st).first()
-    today = timezone.now().date()
+    attempt = (TuitionAssessmentAttempt.objects
+               .filter(assessment=assessment, student=st).first())
+    if attempt is not None:
+        attempt = sync_attempt(attempt)
+
+    today = timezone.localdate()
+    in_progress = bool(attempt and attempt.status == "in_progress")
+    active_q = current_question(questions, attempt) if in_progress else None
+    answered = (attempt.responses.count() if attempt is not None else 0)
 
     return render(request, "results/tuition/student_assessment_detail.html", {
         "section": "student_assessments",
@@ -486,9 +529,126 @@ def student_assessment_detail(request, pk):
         "questions": questions,
         "total_marks": total_marks,
         "result": result,
-        "is_upcoming": assessment.date >= today,
+        "attempt": attempt,
+        "in_progress": in_progress,
+        "active_q": active_q,
+        "answered": answered,
+        "progress": progress(questions, attempt) if in_progress else None,
+        "remaining": remaining_seconds(attempt) if in_progress else None,
+        "is_open_today": assessment.date <= today,
         "today": today,
     })
+
+
+def student_assessment_start(request, pk):
+    """Open the sitting (POST only) and fix the deadline server-side."""
+    school, st = _student_identity(request)
+    assessment = _assigned_assessment(pk, school, st)
+    back = redirect("tuition_student_assessment_detail", pk=assessment.pk)
+    if request.method != "POST":
+        return back
+
+    if assessment.date > timezone.localdate():
+        messages.error(
+            request,
+            f"This paper opens on {assessment.date:%d %b %Y}. "
+            "Come back then to sit it.")
+        return back
+    if not assessment.questions.exists():
+        messages.error(request, "This paper has no questions yet.")
+        return back
+
+    attempt = start_attempt(assessment, st)
+    if attempt.status == "expired":
+        messages.error(request, "The time for this paper has already run out.")
+    return back
+
+
+def student_assessment_answer(request, pk):
+    """Save the answer to the one unlocked question, then show the next.
+
+    Everything is re-proved here: the caller's own student link, the
+    assessment's tenant, that the sitting is still open, that the clock has
+    not run out, and that the submitted question is exactly the current one
+    (so a crafted POST cannot answer ahead or reopen a locked question).
+    """
+    school, st = _student_identity(request)
+    assessment = _assigned_assessment(pk, school, st)
+    back = redirect("tuition_student_assessment_detail", pk=assessment.pk)
+    if request.method != "POST":
+        return back
+
+    attempt = (TuitionAssessmentAttempt.objects
+               .filter(assessment=assessment, student=st).first())
+    if attempt is None:
+        messages.error(request, "Start the assessment before answering.")
+        return back
+    attempt = sync_attempt(attempt)
+    if attempt.status != "in_progress":
+        messages.error(
+            request,
+            "Time is up — this paper can no longer accept answers.")
+        return back
+
+    questions = sorted(assessment.questions.all(), key=lambda q: q.pk)
+    active_q = current_question(questions, attempt)
+    if active_q is None:
+        return back
+    try:
+        submitted_pk = int(request.POST.get("question_id") or 0)
+    except (TypeError, ValueError):
+        submitted_pk = 0
+    if submitted_pk != active_q.pk:
+        messages.error(
+            request, "That question is not open yet. Answer them in order.")
+        return back
+
+    if active_q.question_type == "mcq":
+        choice = (request.POST.get("choice") or "").strip().upper()
+        if choice not in ("A", "B", "C", "D"):
+            messages.error(request, "Choose one of the options.")
+            return back
+        record_response(attempt, active_q, choice=choice)
+    else:
+        text = (request.POST.get("answer_text") or "").strip()
+        if not text:
+            messages.error(request, "Write your answer before continuing.")
+            return back
+        record_response(attempt, active_q, answer_text=text)
+
+    return back
+
+
+def student_assessment_submit(request, pk):
+    """Close the sitting. Refused (with a warning) once time has run out."""
+    school, st = _student_identity(request)
+    assessment = _assigned_assessment(pk, school, st)
+    back = redirect("tuition_student_assessment_detail", pk=assessment.pk)
+    if request.method != "POST":
+        return back
+
+    attempt = (TuitionAssessmentAttempt.objects
+               .filter(assessment=assessment, student=st).first())
+    if attempt is None:
+        messages.error(request, "Start the assessment before submitting it.")
+        return back
+    attempt = sync_attempt(attempt)
+    if attempt.status == "expired":
+        messages.error(
+            request,
+            "Time is up. This assessment can no longer be submitted — "
+            "your answers were not accepted. Contact your tutor.")
+        return back
+    if attempt.status == "submitted":
+        messages.info(request, "This paper has already been submitted.")
+        return back
+
+    questions = sorted(assessment.questions.all(), key=lambda q: q.pk)
+    submit_attempt(attempt, questions)
+    messages.success(
+        request,
+        "Assessment submitted and marked. Your result is below.")
+    return back
 
 
 def student_results(request):
@@ -504,11 +664,14 @@ def student_results(request):
                        .select_related("assessment", "assessment__subject")
                        .order_by("-assessment__date", "-id"))
 
-    # A bar length relative to the student's own best score — real data only,
-    # and no grade is derived because tuition has no configured grading scale.
+    # A bar length relative to the student's own best score, plus the real
+    # outcome: percentage of the paper and pass/fail against the assessment's
+    # pass mark (set by the tutor when the paper is prepared).
     best = max((float(r.score) for r in all_results), default=0)
     for r in all_results:
         r.share = round(float(r.score) / best * 100) if best else 0
+        r.pct = r.percent()
+        r.passed = r.passed()
 
     return render(request, "results/tuition/student_results.html", {
         "section": "student_results",
@@ -541,6 +704,43 @@ def student_attendance(request):
         "absent": absent,
         "rate": rate,
         "recent": records[:20],
+    })
+
+
+def student_library(request):
+    """The tenant's library, read-only for the signed-in student.
+
+    This is the student-facing side of the same library the school side uses:
+    books and their availability, e-books/videos, and the centre's resource
+    list. Nothing here can borrow, reserve, fine or edit — those stay behind
+    the librarian's permissions — but the catalogue is no longer shown as a
+    locked feature.
+    """
+    school, st = _student_identity(request)
+
+    from modules.library.models import Book, EBook, LibraryResource
+
+    books = (Book.objects.filter(school=school)
+             .select_related("author", "publisher")
+             .prefetch_related("copies"))
+    ebooks = EBook.objects.filter(school=school).select_related("uploader")
+    resources = LibraryResource.objects.filter(school=school)
+
+    q = (request.GET.get("q") or "").strip()
+    if q:
+        books = books.filter(Q(title__icontains=q) | Q(subject__icontains=q)
+                             | Q(author__name__icontains=q))
+        ebooks = ebooks.filter(Q(title__icontains=q) | Q(subject__icontains=q))
+
+    return render(request, "results/tuition/student_library.html", {
+        "section": "student_library",
+        "school": school,
+        "student": st,
+        "books": _paginate(request, books.order_by("title")),
+        "ebooks": ebooks.order_by("title"),
+        "resources": resources.order_by("resource_type", "title"),
+        "q": q,
+        "n_books": books.count(),
     })
 
 

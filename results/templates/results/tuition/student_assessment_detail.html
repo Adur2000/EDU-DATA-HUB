@@ -1,56 +1,126 @@
 {% extends "results/tuition/base.html" %}
+{% load formula_tags %}
 {% block page_title %} — {{ assessment.name }}{% endblock %}
 {% block topbar_title %}Assessment{% endblock %}
 {% block topbar_sub %}{{ assessment.name }}{% endblock %}
 
 {% block content %}
+<style>
+  .exam-clock{display:inline-flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;
+    font-weight:800;font-size:1.05rem;border-radius:999px;padding:7px 16px;
+    background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);color:#fff;}
+  .exam-clock.low{background:#b91c1c;border-color:#ef4444;animation:examPulse 1.2s infinite;}
+  @keyframes examPulse{50%{opacity:.72}}
+  .exam-q{font-size:1rem;line-height:1.65;color:#12305A;font-weight:600;}
+  .exam-choice{display:flex;gap:10px;align-items:flex-start;border:1px solid #E2E8F0;border-radius:12px;
+    padding:11px 13px;background:#fff;cursor:pointer;transition:.15s;font-size:.88rem;color:#1E293B;}
+  .exam-choice:hover{border-color:#155EEF;background:#F6F9FF;}
+  .exam-choice input{margin-top:3px;}
+  .exam-choice b{color:#155EEF;}
+  .exam-textarea{width:100%;border:1px solid #E2E8F0;border-radius:12px;padding:12px;
+    font-size:.9rem;font-family:inherit;min-height:120px;background:#fff;}
+  .exam-textarea:focus{outline:2px solid #155EEF;outline-offset:1px;border-color:#155EEF;}
+  .exam-progress{height:8px;border-radius:999px;background:#E9EEF5;overflow:hidden;}
+  .exam-progress > span{display:block;height:100%;border-radius:999px;
+    background:linear-gradient(90deg,#155EEF,#087F5B);transition:width .3s;}
+  .exam-warn{border-left:4px solid #EF4444;background:#FEF2F2;border-radius:10px;
+    padding:12px 14px;color:#7F1D1D;font-size:.86rem;margin-bottom:14px;}
+  .exam-result-score{font-size:2.4rem;font-weight:800;line-height:1;color:#087F5B;}
+  .exam-chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:4px 12px;
+    font-size:.74rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;}
+  .exam-chip.pass{background:#E6F6F0;color:#087F5B;border:1px solid #c7ecdd;}
+  .exam-chip.fail{background:#FEF2F2;color:#B91C1C;border:1px solid #fecaca;}
+  .frm-frac{display:inline-flex;flex-direction:column;vertical-align:middle;margin:0 2px;
+    text-align:center;font-size:.92em;line-height:1.1;}
+  .frm-num{border-bottom:1px solid currentColor;padding:0 3px;}
+  .frm-den{padding:0 3px;}
+</style>
+
 <div class="tp-hero is-student">
   <div>
     <h1>📝 {{ assessment.name }}</h1>
     <p>
       {{ assessment.subject.name|default:"General" }} ·
       {{ assessment.date|date:"l, j F Y" }}
-      {% if assessment.start_time %} · {{ assessment.start_time|time:"H:i" }}{% if assessment.end_time %}–{{ assessment.end_time|time:"H:i" }}{% endif %}
-      {% else %} · time to be announced{% endif %}
+      · {{ questions|length }} question{{ questions|length|pluralize }}
+      {% if total_marks %} · {{ total_marks }} mark{{ total_marks|pluralize }}{% endif %}
+      {% if assessment.is_timed %}
+        · {{ assessment.total_allowed_minutes }} min
+        {% if assessment.extra_minutes %}(incl. {{ assessment.extra_minutes }} min extra){% endif %}
+      {% else %} · no time limit{% endif %}
     </p>
   </div>
-  <div class="tp-date">
-    {% if result %}Marked
-    {% elif is_upcoming %}Scheduled
-    {% else %}Awaiting result{% endif %}
+  {% if in_progress and remaining is not None %}
+  <div class="exam-clock" id="examClock" data-remaining="{{ remaining }}"
+       data-review-url="{% url 'tuition_student_assessment_detail' assessment.pk %}">
+    <i class="bi bi-stopwatch"></i><span id="examClockText">--:--</span>
   </div>
+  {% else %}
+  <div class="tp-date">
+    {% if result and not result.is_absent %}{% if result.passed %}Pass{% elif result.passed is False %}Fail{% else %}Marked{% endif %}
+    {% elif attempt and attempt.status == 'expired' %}Time up
+    {% elif attempt and attempt.status == 'submitted' %}Submitted
+    {% elif is_open_today %}Open
+    {% else %}Scheduled{% endif %}
+  </div>
+  {% endif %}
 </div>
 
 <div class="tp-sec">
   <div class="tp-sec-head"><i class="bi bi-info-circle"></i> Details</div>
-  <div style="padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;">
-    <div><div class="m" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Subject</div>
+  <div style="padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;">
+    <div><div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Subject</div>
       <div style="font-weight:700;color:#12305A;">{{ assessment.subject.name|default:"General" }}</div></div>
-    <div><div class="m" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Date</div>
+    <div><div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Date</div>
       <div style="font-weight:700;color:#12305A;">{{ assessment.date|date:"j M Y" }}</div></div>
-    <div><div class="m" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Time</div>
-      <div style="font-weight:700;color:#12305A;">{% if assessment.start_time %}{{ assessment.start_time|time:"H:i" }}{% if assessment.end_time %}–{{ assessment.end_time|time:"H:i" }}{% endif %}{% else %}To be announced{% endif %}</div></div>
-    <div><div class="m" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Examiner</div>
-      <div style="font-weight:700;color:#12305A;">{{ assessment.examiner_name|default:"—" }}</div></div>
-    <div><div class="m" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Invigilator</div>
-      <div style="font-weight:700;color:#12305A;">{{ assessment.invigilator.name|default:"—" }}</div></div>
-    <div><div class="m" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Paper</div>
-      <div style="font-weight:700;color:#12305A;">{{ questions|length }} question{{ questions|length|pluralize }}{% if total_marks %} · {{ total_marks }} mark{{ total_marks|pluralize }}{% endif %}</div></div>
+    <div><div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Questions</div>
+      <div style="font-weight:700;color:#12305A;">{{ questions|length }}</div></div>
+    <div><div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Marks</div>
+      <div style="font-weight:700;color:#12305A;">{{ total_marks|default:"—" }}</div></div>
+    <div><div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Time allowed</div>
+      <div style="font-weight:700;color:#12305A;">
+        {% if assessment.is_timed %}{{ assessment.duration_minutes }} min{% if assessment.extra_minutes %} + {{ assessment.extra_minutes }} extra{% endif %}
+        {% else %}No time limit{% endif %}</div></div>
+    <div><div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#94A3B8;">Pass mark</div>
+      <div style="font-weight:700;color:#12305A;">{{ assessment.pass_mark }}%</div></div>
   </div>
 </div>
+
+{% if attempt and attempt.status == 'expired' %}
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-exclamation-octagon"></i> Time is up</div>
+  <div style="padding:16px;">
+    <div class="exam-warn" style="margin-bottom:0;">
+      The time allowed for this paper — {{ assessment.total_allowed_minutes }} minutes including the
+      {{ assessment.extra_minutes }}-minute extra time — has elapsed, so this attempt could not be
+      submitted and no result was recorded. Please speak to your tutor about a resit.
+    </div>
+  </div>
+</div>
+{% endif %}
 
 {% if result %}
 <div class="tp-sec">
   <div class="tp-sec-head"><i class="bi bi-award"></i> My result
-    <span class="tp-right">Recorded by your tutor</span></div>
+    <span class="tp-right">Marked automatically on submission</span></div>
   <div style="padding:16px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
     {% if result.is_absent %}
-      <span class="tp-chip amber"><i class="bi bi-x-circle"></i>Absent</span>
+      <span class="exam-chip fail"><i class="bi bi-x-circle"></i>Absent</span>
       <span style="font-size:.85rem;color:#64748B;">You were marked absent for this assessment.</span>
     {% else %}
-      <div style="font-size:2rem;font-weight:800;color:#087F5B;line-height:1;">
+      <div class="exam-result-score">
         {{ result.score }}{% if total_marks %}<span style="font-size:1rem;color:#94A3B8;font-weight:600;"> / {{ total_marks }}</span>{% endif %}
       </div>
+      {% with pct=result.percent %}
+      {% if pct is not None %}
+        <div>
+          <div style="font-weight:800;color:#12305A;font-size:1.05rem;">{{ pct }}%</div>
+          <div style="font-size:.75rem;color:#64748B;">pass mark {{ assessment.pass_mark }}%</div>
+        </div>
+      {% endif %}
+      {% endwith %}
+      {% if result.passed %}<span class="exam-chip pass"><i class="bi bi-check2-circle"></i>Pass</span>
+      {% elif result.passed is False %}<span class="exam-chip fail"><i class="bi bi-x-circle"></i>Fail</span>{% endif %}
       <a class="tp-btn ghost" style="padding:6px 12px;font-size:.8rem;"
          href="{% url 'tuition_student_results' %}">See all my results</a>
     {% endif %}
@@ -58,40 +128,134 @@
 </div>
 {% endif %}
 
+{% if in_progress and active_q %}
 <div class="tp-sec">
-  <div class="tp-sec-head"><i class="bi bi-list-ol"></i> Paper
-    <span class="tp-right">{% if total_marks %}{{ total_marks }} marks{% else %}marks not set{% endif %}</span></div>
-  {% for q in questions %}
-  <div class="tp-band" style="display:block;">
-    <div style="display:flex;gap:10px;align-items:flex-start;">
-      <span class="tp-chip" style="flex:none;">Q{{ forloop.counter }}</span>
-      <div style="flex:1;min-width:0;">
-        <div class="t" style="white-space:pre-line;">{{ q.question_text }}</div>
-        <div class="m">{{ q.marks }} mark{{ q.marks|pluralize }} · {{ q.get_question_type_display }}</div>
-        {% if q.question_type == 'mcq' %}
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px;margin-top:8px;">
-          {% if q.choice_a %}<div class="m">A. {{ q.choice_a }}</div>{% endif %}
-          {% if q.choice_b %}<div class="m">B. {{ q.choice_b }}</div>{% endif %}
-          {% if q.choice_c %}<div class="m">C. {{ q.choice_c }}</div>{% endif %}
-          {% if q.choice_d %}<div class="m">D. {{ q.choice_d }}</div>{% endif %}
-        </div>
-        {% endif %}
-      </div>
-    </div>
+  <div class="tp-sec-head">
+    <i class="bi bi-pencil-square"></i>
+    Question {{ progress.current_number }} of {{ progress.total }}
+    <span class="tp-right">{{ progress.done }} answered · {{ active_q.marks }} mark{{ active_q.marks|pluralize }}</span>
   </div>
-  {% empty %}
+  <div style="padding:14px 16px 4px;">
+    <div class="exam-progress"><span style="width:{{ progress.percent }}%;"></span></div>
+  </div>
+  <div style="padding:14px 16px;">
+    <div class="exam-q">{{ active_q.question_text|formula }}</div>
+    <div style="font-size:.74rem;color:#64748B;margin-top:4px;">
+      {{ active_q.get_question_type_display }} ·
+      {% if active_q.question_type == 'mcq' %}choose the correct option{% else %}write your answer{% endif %}
+    </div>
+
+    <form method="post" action="{% url 'tuition_student_assessment_answer' assessment.pk %}"
+          style="margin-top:14px;" id="examAnswerForm">
+      {% csrf_token %}
+      <input type="hidden" name="question_id" value="{{ active_q.pk }}">
+
+      {% if active_q.question_type == 'mcq' %}
+        <div style="display:grid;gap:8px;">
+          {% if active_q.choice_a %}
+          <label class="exam-choice"><input type="radio" name="choice" value="A" required>
+            <span><b>A.</b> {{ active_q.choice_a|formula }}</span></label>{% endif %}
+          {% if active_q.choice_b %}
+          <label class="exam-choice"><input type="radio" name="choice" value="B" required>
+            <span><b>B.</b> {{ active_q.choice_b|formula }}</span></label>{% endif %}
+          {% if active_q.choice_c %}
+          <label class="exam-choice"><input type="radio" name="choice" value="C" required>
+            <span><b>C.</b> {{ active_q.choice_c|formula }}</span></label>{% endif %}
+          {% if active_q.choice_d %}
+          <label class="exam-choice"><input type="radio" name="choice" value="D" required>
+            <span><b>D.</b> {{ active_q.choice_d|formula }}</span></label>{% endif %}
+        </div>
+      {% else %}
+        <textarea class="exam-textarea" name="answer_text" required
+          placeholder="Write your answer. Formulas: H_2O, x^2, \frac{a}{b}, \sqrt{x}"></textarea>
+        <div style="font-size:.74rem;color:#64748B;margin-top:6px;">
+          Type formulas the way you would write them — <code>H_2O</code>, <code>x^2</code>,
+          <code>\frac{a}{b}</code> and <code>\sqrt{x}</code> are formatted automatically.
+        </div>
+      {% endif %}
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+        <button class="tp-btn primary" type="submit">
+          <i class="bi bi-arrow-right-circle"></i>
+          {% if progress.current_number < progress.total %}Save &amp; next question{% else %}Save answer{% endif %}
+        </button>
+      </div>
+    </form>
+
+    <form method="post" action="{% url 'tuition_student_assessment_submit' assessment.pk %}"
+          style="margin-top:10px;border-top:1px solid #EDF1F7;padding-top:10px;"
+          onsubmit="return confirm('Submit now? Unanswered questions score zero and the paper cannot be reopened.');">
+      {% csrf_token %}
+      <button class="tp-btn green" type="submit"><i class="bi bi-send-check"></i>Submit assessment</button>
+      <span style="font-size:.74rem;color:#64748B;margin-left:8px;">
+        {{ progress.done }} of {{ progress.total }} answered — unanswered questions score zero.
+      </span>
+    </form>
+  </div>
+</div>
+
+{% elif in_progress %}
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-check2-all"></i> All questions answered</div>
+  <div style="padding:16px;">
+    <p style="font-size:.88rem;color:#334155;line-height:1.7;margin:0 0 14px;">
+      You have answered all {{ progress.total }} question{{ progress.total|pluralize }}.
+      Submit now to have the paper marked — your score and pass/fail appear straight away.
+    </p>
+    <form method="post" action="{% url 'tuition_student_assessment_submit' assessment.pk %}">
+      {% csrf_token %}
+      <button class="tp-btn green" type="submit"><i class="bi bi-send-check"></i>Submit assessment</button>
+    </form>
+  </div>
+</div>
+
+{% elif not attempt and questions %}
+<div class="tp-sec">
+  <div class="tp-sec-head"><i class="bi bi-play-circle"></i> Ready to start</div>
+  <div style="padding:16px;">
+    <p style="font-size:.88rem;color:#334155;line-height:1.7;margin:0 0 10px;">
+      This paper has <b>{{ questions|length }} question{{ questions|length|pluralize }}</b>
+      worth <b>{{ total_marks }} mark{{ total_marks|pluralize }}</b>.
+      Questions appear <b>one at a time</b> — answering the open question unlocks the next one.
+      You cannot go back to change an answer once it is saved.
+    </p>
+    <p style="font-size:.88rem;color:#334155;line-height:1.7;margin:0 0 14px;">
+      {% if assessment.is_timed %}
+        You have <b>{{ assessment.duration_minutes }} minutes</b>{% if assessment.extra_minutes %}
+        plus <b>{{ assessment.extra_minutes }} minutes extra</b>{% endif %} from the moment you
+        start. When the total time runs out the paper is closed and cannot be submitted.
+      {% else %}
+        This paper is <b>not time limited</b> — take as long as you need.
+      {% endif %}
+      You need <b>{{ assessment.pass_mark }}%</b> to pass.
+    </p>
+    {% if not is_open_today %}
+      <div class="exam-warn">This paper opens on {{ assessment.date|date:"l, j F Y" }}.</div>
+    {% else %}
+    <form method="post" action="{% url 'tuition_student_assessment_start' assessment.pk %}">
+      {% csrf_token %}
+      <button class="tp-btn primary" type="submit"><i class="bi bi-play-fill"></i>Start assessment</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{% elif not attempt %}
+<div class="tp-sec">
   <div class="tp-empty"><i class="bi bi-list-check"></i>
     <b>No questions published</b>
     <span>Your tutor has not added the paper for this assessment yet. It will appear here once it is ready.</span></div>
-  {% endfor %}
 </div>
+{% endif %}
 
 <div class="tp-sec">
   <div class="tp-sec-head"><i class="bi bi-info-circle"></i> How marking works</div>
   <div style="padding:14px 16px;font-size:.84rem;color:#64748B;line-height:1.7;">
-    Answers are marked by your tutor — this page is for reading the paper only.
-    Once your score is recorded here it also appears on
+    Your paper is marked automatically when you submit: multiple-choice answers are checked
+    against the correct option and written answers against the expected answer. Your score,
+    percentage and pass/fail appear here straight away and on
     <a href="{% url 'tuition_student_results' %}" style="color:#155EEF;">My Results</a>.
+    Your tutor can still review or adjust a score afterwards.
   </div>
 </div>
 
@@ -99,4 +263,41 @@
   <a class="tp-btn ghost" href="{% url 'tuition_student_assessments' %}">
     <i class="bi bi-arrow-left"></i> Back to assessments</a>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var clock = document.getElementById('examClock');
+  if (!clock) return;
+  var text = document.getElementById('examClockText');
+  var left = parseInt(clock.getAttribute('data-remaining'), 10) || 0;
+  var reviewUrl = clock.getAttribute('data-review-url');
+
+  function paint() {
+    var m = Math.floor(left / 60), s = left % 60;
+    text.textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    if (left <= 60) clock.classList.add('low');
+  }
+  paint();
+  var timer = setInterval(function () {
+    left -= 1;
+    if (left <= 0) {
+      clearInterval(timer);
+      text.textContent = '00:00';
+      clock.classList.add('low');
+      var form = document.getElementById('examAnswerForm');
+      if (form) {
+        Array.prototype.forEach.call(form.querySelectorAll('input,button,textarea'), function (el) {
+          el.disabled = true;
+        });
+      }
+      alert('Time is up. This paper can no longer be submitted — returning to the assessment page.');
+      window.location = reviewUrl;
+      return;
+    }
+    paint();
+  }, 1000);
+})();
+</script>
 {% endblock %}

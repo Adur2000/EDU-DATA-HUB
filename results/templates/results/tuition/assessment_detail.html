@@ -1,4 +1,5 @@
 {% extends "results/tuition/base.html" %}
+{% load formula_tags %}
 {% block page_title %} — Assessment Detail{% endblock %}
 {% block topbar_title %}Assessment Detail{% endblock %}
 {% block topbar_sub %}{{ assessment.name }}{% endblock %}
@@ -19,10 +20,17 @@
       </div>
       <div class="col-md-3"><small class="text-muted d-block">Total Marks</small><strong>{{ total_marks }}</strong></div>
       <div class="col-md-3"><small class="text-muted d-block">Students Assigned</small><strong>{{ assessment.assigned_students.count }}</strong></div>
+      <div class="col-md-3"><small class="text-muted d-block">Time allowed</small>
+        <strong>{% if assessment.is_timed %}{{ assessment.duration_minutes }} min{% if assessment.extra_minutes %} + {{ assessment.extra_minutes }} extra{% endif %}{% else %}No time limit{% endif %}</strong>
+      </div>
+      <div class="col-md-3"><small class="text-muted d-block">Pass mark</small><strong>{{ assessment.pass_mark }}%</strong></div>
     </div>
-    <div class="mt-3 d-flex gap-2">
+    <div class="mt-3 d-flex gap-2 flex-wrap">
       <button class="btn btn-tr-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addQuestionModal">
         <i class="bi bi-plus-lg me-1"></i>Add Question
+      </button>
+      <button class="btn btn-tr-ghost btn-sm" data-bs-toggle="modal" data-bs-target="#sittingRulesModal">
+        <i class="bi bi-stopwatch me-1"></i>Sitting rules
       </button>
       <a href="{% url 'tuition_assessment' %}" class="btn btn-light btn-sm"><i class="bi bi-arrow-left me-1"></i>Back</a>
     </div>
@@ -38,7 +46,7 @@
       <div class="d-flex justify-content-between align-items-start">
         <div class="fw-semibold" style="font-size:.92rem;">
           <span class="badge bg-primary me-2" style="font-size:.75rem;">Q{{ forloop.counter }}</span>
-          {{ q.question_text }}
+          {{ q.question_text|formula }}
           <span class="text-muted ms-2" style="font-size:.8rem;">({{ q.marks }} mark{{ q.marks|pluralize }})</span>
         </div>
         <form method="post" action="{% url 'tuition_delete_question' q.pk %}" onsubmit="return confirm('Delete this question?');" class="ms-2">
@@ -48,13 +56,13 @@
       </div>
       {% if q.question_type == 'mcq' %}
       <div class="row g-2 mt-2">
-        {% if q.choice_a %}<div class="col-md-6"><small class="{% if q.correct_answer == 'A' %}fw-bold text-success{% else %}text-muted{% endif %}">A. {{ q.choice_a }}{% if q.correct_answer == 'A' %} ✓{% endif %}</small></div>{% endif %}
-        {% if q.choice_b %}<div class="col-md-6"><small class="{% if q.correct_answer == 'B' %}fw-bold text-success{% else %}text-muted{% endif %}">B. {{ q.choice_b }}{% if q.correct_answer == 'B' %} ✓{% endif %}</small></div>{% endif %}
-        {% if q.choice_c %}<div class="col-md-6"><small class="{% if q.correct_answer == 'C' %}fw-bold text-success{% else %}text-muted{% endif %}">C. {{ q.choice_c }}{% if q.correct_answer == 'C' %} ✓{% endif %}</small></div>{% endif %}
-        {% if q.choice_d %}<div class="col-md-6"><small class="{% if q.correct_answer == 'D' %}fw-bold text-success{% else %}text-muted{% endif %}">D. {{ q.choice_d }}{% if q.correct_answer == 'D' %} ✓{% endif %}</small></div>{% endif %}
+        {% if q.choice_a %}<div class="col-md-6"><small class="{% if q.correct_answer == 'A' %}fw-bold text-success{% else %}text-muted{% endif %}">A. {{ q.choice_a|formula }}{% if q.correct_answer == 'A' %} ✓{% endif %}</small></div>{% endif %}
+        {% if q.choice_b %}<div class="col-md-6"><small class="{% if q.correct_answer == 'B' %}fw-bold text-success{% else %}text-muted{% endif %}">B. {{ q.choice_b|formula }}{% if q.correct_answer == 'B' %} ✓{% endif %}</small></div>{% endif %}
+        {% if q.choice_c %}<div class="col-md-6"><small class="{% if q.correct_answer == 'C' %}fw-bold text-success{% else %}text-muted{% endif %}">C. {{ q.choice_c|formula }}{% if q.correct_answer == 'C' %} ✓{% endif %}</small></div>{% endif %}
+        {% if q.choice_d %}<div class="col-md-6"><small class="{% if q.correct_answer == 'D' %}fw-bold text-success{% else %}text-muted{% endif %}">D. {{ q.choice_d|formula }}{% if q.correct_answer == 'D' %} ✓{% endif %}</small></div>{% endif %}
       </div>
       {% else %}
-      <div class="mt-2"><small class="text-muted">Short answer. Expected: </small><small class="text-success fw-semibold">{{ q.correct_answer|default:"—" }}</small></div>
+      <div class="mt-2"><small class="text-muted">Short answer. Expected: </small><small class="text-success fw-semibold">{{ q.correct_answer|formula|default:"—" }}</small></div>
       {% endif %}
     </div>
     {% empty %}
@@ -76,17 +84,24 @@
   </div>
   <div class="table-responsive">
     <table class="table tr-table mb-0">
-      <thead><tr><th>#</th><th>Student</th><th>Score</th><th>Absent</th></tr></thead>
+      <thead><tr><th>#</th><th>Student</th><th>Score</th><th>%</th><th>Outcome</th><th>Submitted</th></tr></thead>
       <tbody>
         {% for r in results %}
         <tr>
           <td>{{ forloop.counter }}</td>
           <td>{{ r.student.name }}</td>
           <td><strong>{{ r.score }}</strong> / {{ total_marks }}</td>
-          <td>{% if r.is_absent %}<span class="badge-absent">Absent</span>{% else %}<span class="badge-present">Attended</span>{% endif %}</td>
+          <td>{% if r.pct is not None %}{{ r.pct }}%{% else %}—{% endif %}</td>
+          <td>
+            {% if r.is_absent %}<span class="badge-absent">Absent</span>
+            {% elif r.passed %}<span class="badge-done">Pass</span>
+            {% elif r.passed is False %}<span class="badge-inactive">Fail</span>
+            {% else %}<span class="badge-due">—</span>{% endif %}
+          </td>
+          <td style="font-size:.78rem;">{{ r.submitted_at|date:"d M Y H:i" }}</td>
         </tr>
         {% empty %}
-        <tr><td colspan="4" class="text-center text-muted py-4">No results recorded yet.</td></tr>
+        <tr><td colspan="6" class="text-center text-muted py-4">No results recorded yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -130,6 +145,58 @@
   </div>
 </div>
 
+<!-- Sitting rules — duration, extra time, no-limit, pass mark -->
+<div class="modal fade" id="sittingRulesModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#1e3a8a;color:#fff;">
+        <h5 class="modal-title"><i class="bi bi-stopwatch me-2"></i>Sitting rules</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="update_settings">
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Time allowed (minutes)</label>
+              <input type="number" name="duration_minutes" class="form-control" min="0"
+                     value="{{ assessment.duration_minutes|default_if_none:'' }}" placeholder="e.g. 45">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Extra time (minutes)</label>
+              <input type="number" name="extra_minutes" class="form-control" min="0"
+                     value="{{ assessment.extra_minutes|default:0 }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Pass mark (%)</label>
+              <input type="number" name="pass_mark" class="form-control" min="0" max="100"
+                     value="{{ assessment.pass_mark }}">
+            </div>
+          </div>
+          <div class="form-check mt-3">
+            <input class="form-check-input" type="checkbox" name="untimed" id="untimedChk"
+                   {% if not assessment.is_timed %}checked{% endif %}>
+            <label class="form-check-label" for="untimedChk">
+              No time limit — students may sit this paper at any time, for as long as they need
+            </label>
+          </div>
+          <div class="alert alert-light border mt-3 mb-0" style="font-size:.8rem;">
+            Extra time is added automatically after the main duration runs out.
+            When the total (duration + extra) elapses the paper is closed and no
+            submission is accepted. Papers already in progress keep the deadline
+            they started with.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-tr-primary"><i class="bi bi-check-lg me-1"></i>Save rules</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <!-- Add Question Modal -->
 <div class="modal fade" id="addQuestionModal" tabindex="-1">
   <div class="modal-dialog modal-lg">
@@ -143,7 +210,22 @@
         <div class="modal-body">
           <div class="mb-3">
             <label class="form-label fw-semibold">Question Text <span class="text-danger">*</span></label>
-            <textarea name="question_text" class="form-control" rows="3" placeholder="Enter question here. Mathematical formulas: use text notation e.g. x^2 + 2x = 0" required></textarea>
+            <div class="d-flex gap-1 flex-wrap mb-2" id="formulaToolbar">
+              <button type="button" class="btn btn-sm btn-light border" data-insert="^{}" title="Superscript">x<sup>2</sup></button>
+              <button type="button" class="btn btn-sm btn-light border" data-insert="_{}" title="Subscript">x<sub>2</sub></button>
+              <button type="button" class="btn btn-sm btn-light border" data-insert="\frac{}{}" title="Fraction">a/b</button>
+              <button type="button" class="btn btn-sm btn-light border" data-insert="\sqrt{}" title="Square root">√</button>
+              <button type="button" class="btn btn-sm btn-light border" data-insert="-&gt;" title="Arrow">→</button>
+            </div>
+            <textarea name="question_text" id="questionText" class="form-control" rows="3"
+              placeholder="Type the question. Maths and chemistry are formatted automatically:&#10;  H_2SO_4   → H₂SO₄&#10;              x^2 + 2x = 0   → x² + 2x = 0&#10;  \frac{a}{b}, \sqrt{x}"
+              required></textarea>
+            <div class="form-text" style="font-size:.76rem;">
+              Formulas: <code>H_2O</code> subscript, <code>x^2</code> superscript,
+              <code>\frac{a}{b}</code> fraction, <code>\sqrt{x}</code> root,
+              <code>-&gt;</code> arrow. Use braces for multi-character parts, e.g.
+              <code>Ca(OH)_{2}</code> or <code>x^{n+1}</code>.
+            </div>
           </div>
           <div class="row g-3 mb-3">
             <div class="col-md-6">
@@ -206,6 +288,27 @@
 
 {% block extra_js %}
 <script>
+/* Formula toolbar: inserts notation at the caret of the question box */
+(function () {
+  var bar = document.getElementById('formulaToolbar');
+  var box = document.getElementById('questionText');
+  if (!bar || !box) return;
+  bar.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-insert]');
+    if (!btn) return;
+    var text = btn.getAttribute('data-insert');
+    var start = box.selectionStart || 0;
+    var end = box.selectionEnd || 0;
+    box.value = box.value.slice(0, start) + text + box.value.slice(end);
+    // Put the caret between the braces so typing continues inside the markup.
+    var caret = text.indexOf('{}') >= 0
+      ? start + text.indexOf('{}') + 1
+      : start + text.length;
+    box.focus();
+    box.setSelectionRange(caret, caret);
+  });
+})();
+
 document.getElementById('qTypeSelect').addEventListener('change', function() {
   const isMCQ = this.value === 'mcq';
   document.getElementById('mcqFields').style.display = isMCQ ? '' : 'none';

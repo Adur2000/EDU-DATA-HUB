@@ -35,10 +35,11 @@
   {% else %}
   <a href="{% url 'tuition_student_live' %}" class="tr-nav-locked" data-lock="Live Classes"><i class="bi bi-camera-video"></i><span>Live Classes</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
   {% endif %}
-  {# Tuition library routes stay behind tuition_guard("can_manage_tuition"), so a #}
-  {# student cannot enter them today — surface them honestly as restricted.      #}
-  <a href="{% url 'tuition_library' %}" class="tr-nav-locked" data-lock="Learning Resources"><i class="bi bi-journal-bookmark"></i><span>Learning Resources</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
-  <a href="{% url 'tuition_library_kiosk' %}" class="tr-nav-locked" data-lock="Student Library Kiosk"><i class="bi bi-qr-code-scan"></i><span>Student Library Kiosk</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
+  {% if tuition_features.library %}
+  <a href="{% url 'tuition_student_library' %}" {% if section == 'student_library' %}class="active"{% endif %}><i class="bi bi-journal-bookmark"></i><span>Learning Resources</span></a>
+  {% else %}
+  <a href="{% url 'tuition_student_library' %}" class="tr-nav-locked" data-lock="Learning Resources"><i class="bi bi-journal-bookmark"></i><span>Learning Resources</span><span class="tr-lock"><i class="bi bi-lock-fill"></i></span></a>
+  {% endif %}
 
   <div class="tr-nav-label">Communication</div>
   <a href="{% url 'tuition_student_notifications' %}" {% if section == 'student_notifications' %}class="active"{% endif %}><i class="bi bi-bell"></i><span>Notifications</span></a>
