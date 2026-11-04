@@ -1,0 +1,246 @@
+{# Single source of truth for both printable certificate designs — the reference artwork rebuilt with layout tables, generated gold foil, seal and QR. #}
+<style>
+  .crt-sheet{
+    background:#ffffff;color:#12233a;max-width:760px;margin:0 auto;padding:10px;
+    font-family:"Helvetica","DejaVu Sans",Arial,sans-serif;
+  }
+  .crt-frame{border:3px solid #0d2b45;padding:6px;background:#ffffff}
+  .crt-frame-inner{border:1px solid #c69e2d;padding:0}
+  .crt-bars{width:100%;border-collapse:collapse}
+  .crt-bars td{padding:0;height:11px;font-size:1px;line-height:0}
+  .crt-bars .b1{background:#0d2b45;width:52%}
+  .crt-bars .b2{background:#137a52;width:26%}
+  .crt-bars .b3{background:#c69e2d;width:22%}
+  .crt-body-pad{padding:22px 30px 14px}
+  .crt-head{width:100%;border-collapse:collapse}
+  .crt-head td{vertical-align:middle;padding:0}
+  .crt-crest{width:78px}
+  .crt-crest img{display:block}
+  .crt-school-name{font-size:16pt;font-weight:bold;color:#0d2b45;line-height:1.15}
+  .crt-school-tag{font-size:8pt;font-style:italic;color:#137a52;letter-spacing:.04em;margin-top:3px}
+  .crt-school-sub{font-size:7pt;color:#64748b;letter-spacing:.12em;margin-top:2px}
+  .crt-serial-cell{width:118px;text-align:right}
+  .crt-serial-badge{background:#c69e2d;border:1px solid #a37f1c;padding:7px 9px;text-align:center;color:#ffffff}
+  .crt-serial-label{font-size:6pt;letter-spacing:.16em;color:#fff8e1}
+  .crt-serial-value{font-size:9.5pt;font-weight:bold;letter-spacing:.02em;margin-top:3px;color:#ffffff}
+  .crt-serial-year{font-size:7pt;color:#fff8e1;margin-top:2px}
+  .crt-divider{height:2px;background:#c69e2d;margin:16px 0 0}
+  .crt-divider-thin{height:1px;background:#0d2b45;margin:2px 0 0}
+
+  .crt-title-top{text-align:center;font-size:30pt;font-weight:bold;color:#0d2b45;letter-spacing:.10em;margin:18px 0 0;line-height:1.05}
+  .crt-title-main{text-align:center;font-size:30pt;font-weight:bold;color:#137a52;letter-spacing:.08em;line-height:1.05}
+  .crt-title-sub{text-align:center;font-size:11pt;font-weight:bold;color:#0d2b45;letter-spacing:.42em;margin:8px 0 0}
+  .crt-title-flourish{text-align:center;font-size:10pt;color:#c69e2d;margin:6px 0 0}
+
+  .crt-certify{text-align:center;font-size:11pt;color:#334155;margin:20px 0 0}
+  .crt-name{text-align:center;font-family:"Times New Roman","Times",serif;font-style:italic;
+    font-size:28pt;color:#16456b;margin:8px 0 0;line-height:1.15}
+  .crt-name-rule{width:60%;height:1px;background:#c8d6e2;margin:8px auto 0}
+  .crt-diamond{text-align:center;font-size:7pt;color:#c69e2d;margin:2px 0 0}
+  .crt-lede{text-align:center;font-size:10pt;color:#334155;margin:12px auto 0;max-width:82%;line-height:1.5}
+  .crt-ribbon{width:86%;margin:12px auto 0;border-collapse:collapse}
+  .crt-ribbon td{background:#0d2b45;border-top:2px solid #c69e2d;border-bottom:2px solid #c69e2d;
+    color:#ffffff;text-align:center;font-size:13pt;font-weight:bold;letter-spacing:.18em;padding:7px 10px}
+  .crt-context{text-align:center;font-size:10pt;color:#334155;margin:10px 0 0}
+  .crt-citation{text-align:center;font-size:9pt;font-style:italic;color:#475569;margin:10px auto 0;max-width:80%;line-height:1.55}
+
+  .crt-signs{width:100%;border-collapse:collapse;margin-top:22px}
+  .crt-signs td{vertical-align:bottom;text-align:center;padding:0 8px}
+  .crt-sign-line{height:1px;background:#94a3b8;margin:0 4px 6px}
+  .crt-sign-name{font-size:9pt;font-weight:bold;color:#0d2b45;line-height:1.25}
+  .crt-sign-role{font-size:7.5pt;color:#64748b;margin-top:2px}
+  .crt-seal-cell{width:132px}
+  .crt-seal-cell img{display:block;margin:0 auto}
+  .crt-awarded{font-size:8pt;color:#334155;margin-top:4px}
+
+  .crt-foot{width:100%;border-collapse:collapse;margin-top:18px}
+  .crt-foot td{vertical-align:bottom;padding:0}
+  .crt-tagline{font-size:12pt;font-style:italic;color:#0d2b45}
+  .crt-qr-cell{width:112px;text-align:right}
+  .crt-qr-cell img{display:block;margin-left:auto;border:1px solid #c8d6e2}
+  .crt-qr-cap{font-size:6pt;color:#475569;margin-top:3px;line-height:1.35;text-align:center}
+  .crt-serial-line{font-size:7pt;color:#64748b;margin-top:10px;text-align:center;letter-spacing:.04em}
+
+  /* ── Design 2 — Modern sports excellence ─────────────────────────── */
+  .crt-exc .crt-frame{border:2px solid #c69e2d;padding:5px}
+  .crt-exc .crt-frame-inner{border:1px solid #c8d6e2;padding:0}
+  .crt-exc .crt-bars .b1{background:#0d2b45;width:40%}
+  .crt-exc .crt-bars .b2{background:#1d5f8a;width:22%}
+  .crt-exc .crt-bars .b3{background:#c69e2d;width:38%}
+  .crt-exc-head{background:#0d2b45;padding:12px 20px}
+  .crt-exc-head table{width:100%;border-collapse:collapse}
+  .crt-exc-head td{vertical-align:middle}
+  .crt-exc .crt-school-name{color:#ffffff;font-size:14pt}
+  .crt-exc .crt-school-tag{color:#a7f3d0}
+  .crt-exc .crt-serial-cell{width:120px;text-align:right}
+  .crt-exc-serial{color:#ffffff;font-size:7pt;line-height:1.5}
+  .crt-exc-serial b{font-size:9pt;letter-spacing:.02em}
+  .crt-exc-serial .lab{color:#c69e2d;letter-spacing:.14em;font-size:6pt}
+  .crt-trophy{text-align:center;margin:14px 0 0}
+  .crt-trophy img{display:block;margin:0 auto}
+  .crt-banner{width:88%;margin:2px auto 0;border-collapse:collapse}
+  .crt-banner td{background:#0d2b45;border-top:3px solid #c69e2d;border-bottom:3px solid #c69e2d;
+    color:#ffffff;text-align:center;padding:9px 8px}
+  .crt-banner .l1{font-size:9pt;letter-spacing:.34em;color:#f7e4a3}
+  .crt-banner .l2{font-size:18pt;font-weight:bold;letter-spacing:.10em;margin-top:3px}
+  .crt-exc .crt-name{font-size:27pt;color:#16456b}
+  .crt-activity{text-align:center;font-size:14pt;font-weight:bold;color:#137a52;letter-spacing:.05em;margin:10px 0 0}
+  .crt-tagline-band{background:#0d2b45;color:#ffffff;text-align:center;font-size:10pt;
+    font-style:italic;letter-spacing:.08em;padding:7px 6px;margin-top:14px}
+  .crt-exc .crt-foot{margin-top:12px}
+
+  @media(max-width:760px){
+    .crt-sheet{padding:4px}
+    .crt-body-pad{padding:14px 12px 10px}
+    .crt-title-top,.crt-title-main{font-size:20pt}
+    .crt-name{font-size:20pt}
+    .crt-ribbon td{font-size:10pt;letter-spacing:.1em}
+    .crt-signs td{padding:0 3px}
+    .crt-seal-cell{width:90px}
+  }
+  @media print{ .crt-sheet{max-width:none;padding:0} body{background:#fff} }
+</style>
+
+<div class="crt-sheet {% if certificate.template == 'excellence' %}crt-exc{% else %}crt-inst{% endif %}">
+  <div class="crt-frame"><div class="crt-frame-inner">
+
+    <table class="crt-bars" role="presentation"><tr>
+      <td class="b1"></td><td class="b2"></td><td class="b3"></td>
+    </tr></table>
+
+    {% if certificate.template == 'excellence' %}
+    <!-- ══ Design 2 — sports excellence ══ -->
+    <div class="crt-exc-head">
+      <table role="presentation"><tr>
+        <td style="width:70px"><img src="{{ crest_src }}" width="52" height="58" alt=""></td>
+        <td>
+          <div class="crt-school-name">{{ school.name|default:"EduData Hub School" }}</div>
+          <div class="crt-school-tag">Learn &middot; Practice &middot; Excel</div>
+        </td>
+        <td class="crt-serial-cell">
+          <div class="crt-exc-serial">
+            <div class="lab">SERIAL NO.</div>
+            <b>{{ certificate.serial }}</b>
+          </div>
+        </td>
+      </tr></table>
+    </div>
+
+    <div class="crt-body-pad">
+      <div class="crt-trophy"><img src="{{ trophy_src }}" width="212" height="152" alt=""></div>
+
+      <table class="crt-banner" role="presentation"><tr><td>
+        <div class="l1">CERTIFICATE OF</div>
+        <div class="l2">{{ certificate.heading_main }}</div>
+      </td></tr></table>
+
+      <div class="crt-certify">This is to certify that</div>
+      <div class="crt-name">{{ certificate.student.name }}</div>
+      <div class="crt-name-rule"></div>
+      <div class="crt-lede">has successfully participated in</div>
+      <div class="crt-activity">{{ certificate.title|upper }}</div>
+      <div class="crt-lede">for dedication, teamwork and sportsmanship.</div>
+      {% if certificate.detail %}<div class="crt-citation">{{ certificate.detail }}</div>{% endif %}
+
+      <table class="crt-signs" role="presentation"><tr>
+        <td>
+          <div class="crt-sign-line"></div>
+          <div class="crt-sign-name">Class Teacher / Patron</div>
+          <div class="crt-sign-role">Co-Curricular Committee</div>
+        </td>
+        <td class="crt-seal-cell">
+          <img src="{{ seal_src }}" width="104" height="104" alt="">
+          <div class="crt-awarded">Awarded on {{ certificate.date|date:"jS F Y" }}</div>
+        </td>
+        <td>
+          <div class="crt-sign-line"></div>
+          <div class="crt-sign-name">{{ signatory|default:"Sports Coordinator" }}</div>
+          <div class="crt-sign-role">{{ school.name|default:"School" }}</div>
+        </td>
+      </tr></table>
+
+      <table class="crt-foot" role="presentation"><tr>
+        <td class="crt-qr-cell">
+          <img src="{{ qr_src }}" width="72" height="72" alt="Certificate QR code">
+          <div class="crt-qr-cap">Verify this certificate<br>using the QR code</div>
+        </td>
+        <td></td>
+      </tr></table>
+
+      <div class="crt-tagline-band">Play &middot; Compete &middot; Achieve</div>
+    </div>
+
+    {% else %}
+    <!-- ══ Design 1 — academic & institutional ══ -->
+    <div class="crt-body-pad">
+      <table class="crt-head" role="presentation"><tr>
+        <td class="crt-crest"><img src="{{ crest_src }}" width="64" height="72" alt=""></td>
+        <td>
+          <div class="crt-school-name">{{ school.name|default:"EduData Hub School" }}</div>
+          <div class="crt-school-tag">Co-Curricular &amp; Sports Department</div>
+          <div class="crt-school-sub">SPORTS DAY {{ certificate.date|date:"Y" }}</div>
+        </td>
+        <td class="crt-serial-cell">
+          <div class="crt-serial-badge">
+            <div class="crt-serial-label">SERIAL NO.</div>
+            <div class="crt-serial-value">{{ certificate.serial }}</div>
+            <div class="crt-serial-year">{{ certificate.date|date:"Y" }}</div>
+          </div>
+        </td>
+      </tr></table>
+
+      <div class="crt-divider"></div>
+      <div class="crt-divider-thin"></div>
+
+      <div class="crt-title-top">{{ certificate.heading_top }}</div>
+      <div class="crt-title-main">{{ certificate.heading_main }}</div>
+      <div class="crt-title-sub">CERTIFICATE</div>
+      <div class="crt-title-flourish">&#10022; &nbsp;&#10022; &nbsp;&#10022;</div>
+
+      <div class="crt-certify">This is to certify that</div>
+      <div class="crt-name">{{ certificate.student.name }}</div>
+      <div class="crt-name-rule"></div>
+      <div class="crt-diamond">&#10022;</div>
+      <div class="crt-lede">
+        {% if certificate.is_participation %}has successfully participated in
+        {% else %}has been awarded this certificate for outstanding performance in{% endif %}
+      </div>
+
+      <table class="crt-ribbon" role="presentation"><tr><td>{{ certificate.title|upper }}</td></tr></table>
+
+      <div class="crt-context">at {{ school.name|default:"the school" }}{% if certificate.detail %} &middot; {{ certificate.detail }}{% endif %}</div>
+      {% if certificate.citation %}<div class="crt-citation">&ldquo;{{ certificate.citation }}&rdquo;</div>{% endif %}
+
+      <table class="crt-signs" role="presentation"><tr>
+        <td>
+          <div class="crt-sign-line"></div>
+          <div class="crt-sign-name">Class Teacher / Patron</div>
+          <div class="crt-sign-role">Co-Curricular Committee</div>
+        </td>
+        <td class="crt-seal-cell">
+          <img src="{{ seal_src }}" width="112" height="112" alt="">
+          <div class="crt-awarded">Awarded on {{ certificate.date|date:"jS F Y" }}</div>
+        </td>
+        <td>
+          <div class="crt-sign-line"></div>
+          <div class="crt-sign-name">{{ signatory|default:"Head of Co-Curricular" }}</div>
+          <div class="crt-sign-role">{{ school.name|default:"School" }}</div>
+        </td>
+      </tr></table>
+
+      <table class="crt-foot" role="presentation"><tr>
+        <td class="crt-tagline">Sport Builds Character</td>
+        <td class="crt-qr-cell">
+          <img src="{{ qr_src }}" width="72" height="72" alt="Certificate QR code">
+          <div class="crt-qr-cap">Verify this certificate<br>using the QR code</div>
+        </td>
+      </tr></table>
+    </div>
+
+    <table class="crt-bars" role="presentation"><tr>
+      <td class="b3"></td><td class="b2"></td><td class="b1"></td>
+    </tr></table>
+    {% endif %}
+
+  </div></div>
+</div>

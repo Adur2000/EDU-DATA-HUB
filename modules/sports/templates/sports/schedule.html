@@ -1,0 +1,65 @@
+{% extends "sports/base_sports.html" %}
+{% block sport_actions %}
+  <a class="sport-btn ghost" href="{% url 'module_sports:events' %}">📅 School calendar</a>
+{% endblock %}
+
+{% block sport_content %}
+<div class="sport-card">
+  <div class="sp-section-head">
+    <h2>🗓️ Sports schedule</h2>
+    <span class="muted-sm">{{ from_date|date:"d M Y" }} → {{ to_date|date:"d M Y" }}</span>
+  </div>
+  <p class="sp-card-sub">Training, fixtures, club meetings, tournaments and facility bookings in one timeline. The School Events Calendar remains separate.</p>
+
+  <form method="get" class="sport-search">
+    <label style="flex:1 1 130px;font-size:.74rem;font-weight:700;color:#475569">From
+      <input type="date" name="from" value="{{ from_date|date:'Y-m-d' }}"></label>
+    <label style="flex:1 1 130px;font-size:.74rem;font-weight:700;color:#475569">To
+      <input type="date" name="to" value="{{ to_date|date:'Y-m-d' }}"></label>
+    <select name="kind" aria-label="Event type">
+      <option value="">All activity</option>
+      <option value="match" {% if kind == 'match' %}selected{% endif %}>Matches</option>
+      <option value="meeting" {% if kind == 'meeting' %}selected{% endif %}>Club meetings</option>
+      <option value="event" {% if kind == 'event' %}selected{% endif %}>Events</option>
+      <option value="tournament" {% if kind == 'tournament' %}selected{% endif %}>Tournaments</option>
+      <option value="booking" {% if kind == 'booking' %}selected{% endif %}>Facility bookings</option>
+    </select>
+    <select name="sport" aria-label="Sport">
+      <option value="">All sports</option>
+      {% for value,label in sport_choices %}<option value="{{ value }}" {% if sport == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="team_id" aria-label="Team">
+      <option value="">All teams</option>
+      {% for team in teams %}<option value="{{ team.id }}" {% if team_id == team.id %}selected{% endif %}>{{ team.name }}</option>{% endfor %}
+    </select>
+    <select name="club_id" aria-label="Club">
+      <option value="">All clubs</option>
+      {% for club in clubs %}<option value="{{ club.id }}" {% if club_id == club.id %}selected{% endif %}>{{ club.name }}</option>{% endfor %}
+    </select>
+    <button class="sport-btn secondary">Apply</button>
+  </form>
+
+  {% if rows %}
+  <div class="sp-table-wrap"><table class="sport-table">
+    <thead><tr><th>Date</th><th>Time</th><th>Type</th><th>Activity</th><th>Sport</th><th>Venue</th><th>Coach / lead</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td><strong>{{ row.date|date:"d M" }}</strong><br><span class="muted-sm">{{ row.date|date:"D" }}</span></td>
+        <td>{% if row.time %}{{ row.time|time:"H:i" }}{% else %}All day{% endif %}</td>
+        <td><span class="badge {% if row.kind == 'Match' %}b-green{% elif row.kind == 'Club meeting' %}b-blue{% elif row.kind == 'Tournament' %}b-yellow{% else %}b-gray{% endif %}">{{ row.kind }}</span></td>
+        <td><a href="{{ row.url }}" style="color:inherit;text-decoration:none"><strong>{{ row.title }}</strong>{% if row.subtitle %}<br><span class="muted-sm">{{ row.subtitle }}</span>{% endif %}</a></td>
+        <td>{{ row.sport }}</td>
+        <td>{{ row.venue|default:"—" }}</td>
+        <td>{{ row.coach|default:"—" }}</td>
+        <td><span class="badge {{ row.badge }}">{{ row.status }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="sp-empty"><span class="sp-empty-ic">🗓️</span><strong>Nothing scheduled in this window</strong>
+    <p>Widen the date range, clear the filters, or add a fixture, meeting or booking.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

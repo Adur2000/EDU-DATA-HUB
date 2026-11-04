@@ -1,74 +1,105 @@
 {% extends "sports/base_sports.html" %}
-
 {% block sport_actions %}
+  {% if user.is_superuser or user.role == "admin" or user.role == "ceo" %}
   <button class="sport-btn primary" onclick="openSportModal('itemModal')">➕ Add equipment</button>
-  <button class="sport-btn secondary" onclick="openSportModal('checkoutModal')">↪️ Check out</button>
+  {% endif %}
+  <button class="sport-btn secondary" onclick="openSportModal('checkoutModal')">📤 Check out</button>
 {% endblock %}
 
 {% block sport_content %}
+{% if overdue %}
+<div class="sp-notice danger">⏰ <div><strong>{{ overdue|length }} overdue return{{ overdue|length|pluralize }}.</strong>
+  {% for checkout in overdue|slice:":4" %}{{ checkout.item.name }}{% if checkout.student %} ({{ checkout.student.name }}){% endif %} · due {{ checkout.due_return|date:"d M" }}{% if not forloop.last %}; {% endif %}{% endfor %}</div></div>
+{% endif %}
+
 <div class="sport-kpis">
-  <div class="sport-kpi"><strong>{{ items.count }}</strong><span>Equipment items</span></div>
-  <div class="sport-kpi green"><strong>{{ available_total }}</strong><span>Units available</span></div>
-  <div class="sport-kpi red"><strong>{{ checkouts|length }}</strong><span>Currently out</span></div>
+  <div class="sport-kpi green"><strong>{{ available_total }}</strong><span>Units available now</span></div>
+  <div class="sport-kpi blue"><strong>{{ items|length }}</strong><span>Item types tracked</span></div>
+  <div class="sport-kpi yellow"><strong>{{ checkouts|length }}</strong><span>Active checkouts</span></div>
+  <div class="sport-kpi red"><strong>{{ overdue|length }}</strong><span>Overdue returns</span></div>
 </div>
 
-<div class="sport-grid">
-  <div class="sport-card">
-    <h2>🧤 Equipment inventory</h2>
-    <div style="overflow:auto"><table class="sport-table">
-      <thead><tr><th>Item</th><th>Category</th><th>Total</th><th>Out</th><th>Available</th><th>Condition</th></tr></thead>
-      <tbody>
-      {% for item in items %}
-        <tr>
-          <td><strong>{{ item.name }}</strong><br><span class="muted-sm">{{ item.notes|truncatechars:50 }}</span></td>
-          <td><span class="badge b-blue">{{ item.get_category_display }}</span></td>
-          <td>{{ item.quantity }}</td>
-          <td class="muted">{{ item.out_count }}</td>
-          <td>{% if item.out_count >= item.quantity %}<span class="badge b-red">None left</span>{% else %}<span class="badge b-green">In stock</span>{% endif %}</td>
-          <td>
-            {% if item.condition == "good" %}<span class="badge b-green">Good</span>
-            {% elif item.condition == "fair" %}<span class="badge b-yellow">Fair</span>
-            {% else %}<span class="badge b-red">Poor</span>{% endif %}
-          </td>
-        </tr>
-      {% empty %}<tr><td colspan="6" style="text-align:center;padding:24px">No equipment recorded.</td></tr>{% endfor %}
-      </tbody>
-    </table></div>
+<div class="sport-card">
+  <div class="sp-section-head">
+    <h2>🧤 Equipment register</h2>
+    <div class="tabs" style="margin:0">
+      <a class="tab {% if status == 'all' %}active{% endif %}" href="?status=all">All</a>
+      <a class="tab {% if status == 'available' %}active{% endif %}" href="?status=available">Available</a>
+      <a class="tab {% if status == 'out' %}active{% endif %}" href="?status=out">Checked out</a>
+      <a class="tab {% if status == 'maintenance' %}active{% endif %}" href="?status=maintenance">Damaged</a>
+    </div>
   </div>
-
-  <div class="sport-card">
-    <h2>↪️ Active checkouts</h2>
-    <ul class="mini-list">
-      {% for c in checkouts %}
-        <li>
-          <div>
-            <strong>{{ c.item.name }}</strong> ×{{ c.quantity }}<br>
-            <span class="muted-sm">{{ c.student.name|default:c.borrower_name }}{% if c.due_return %} · due {{ c.due_return }}{% endif %}</span>
-          </div>
-          <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="return"><input type="hidden" name="checkout_id" value="{{ c.id }}"><button class="sport-btn success" style="padding:5px 9px;font-size:.72rem">Return</button></form>
-        </li>
-      {% empty %}<li class="muted" style="justify-content:center">Nothing checked out right now.</li>{% endfor %}
-    </ul>
-  </div>
+  {% if items %}
+  <div class="sp-table-wrap"><table class="sport-table">
+    <thead><tr><th>Item</th><th>Category</th><th>Condition</th><th class="num">Total</th><th class="num">Out</th><th class="num">Available</th><th></th></tr></thead>
+    <tbody>
+    {% for item in items %}
+      <tr>
+        <td><strong>{{ item.name }}</strong>{% if item.notes %}<br><span class="muted-sm">{{ item.notes }}</span>{% endif %}</td>
+        <td><span class="badge b-blue">{{ item.get_category_display }}</span></td>
+        <td><span class="badge {% if item.condition == 'good' %}b-green{% elif item.condition == 'fair' %}b-yellow{% else %}b-red{% endif %}">{{ item.get_condition_display }}</span></td>
+        <td class="num">{{ item.quantity }}</td>
+        <td class="num">{{ item.out_count }}</td>
+        <td class="num"><strong>{{ item.available_count }}</strong></td>
+        <td><button class="sport-btn sm secondary" onclick="spCheckout({{ item.id }}, '{{ item.name|escapejs }}')">Check out</button></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="sp-empty"><span class="sp-empty-ic">🧤</span><strong>No equipment in this view</strong><p>Add kit to the register, or switch the filter to see checked-out items.</p></div>
+  {% endif %}
 </div>
 
-<div id="itemModal" class="modal"><div class="modal-box"><h3>Add equipment item</h3>
+<div class="sport-card">
+  <h2>📤 Active checkouts</h2>
+  {% if checkouts %}
+  <div class="sp-table-wrap"><table class="sport-table">
+    <thead><tr><th>Item</th><th>Borrower</th><th class="num">Qty</th><th>Checked out</th><th>Due</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for checkout in checkouts %}
+      <tr>
+        <td><strong>{{ checkout.item.name }}</strong></td>
+        <td>{% if checkout.student %}{{ checkout.student.name }}{% else %}{{ checkout.borrower_name|default:"—" }}{% endif %}</td>
+        <td class="num">{{ checkout.quantity }}</td>
+        <td>{{ checkout.checked_out_at|date:"d M Y" }}</td>
+        <td>{% if checkout.due_return %}{{ checkout.due_return|date:"d M Y" }}{% if checkout.due_return < today %} <span class="badge b-red">Overdue</span>{% endif %}{% else %}—{% endif %}</td>
+        <td><span class="badge {% if checkout.status == 'out' %}b-blue{% else %}b-green{% endif %}">{{ checkout.get_status_display }}</span></td>
+        <td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="return"><input type="hidden" name="checkout_id" value="{{ checkout.id }}"><button class="sport-btn sm success">Mark returned</button></form></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="sp-empty"><span class="sp-empty-ic">📤</span><strong>Nothing is out</strong><p>All equipment is in the store. Check out kit for training or fixtures from the register above.</p></div>
+  {% endif %}
+</div>
+
+<div id="itemModal" class="modal"><div class="modal-box"><h3>Add equipment</h3>
 <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="add_item">
-  <label class="full">Name *<input name="name" required placeholder="e.g. Training footballs"></label>
-  <label>Category<select name="category">{% for v,l in category_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
-  <label>Quantity<input type="number" name="quantity" value="1" min="1"></label>
-  <label class="full">Condition<select name="condition"><option value="good">Good</option><option value="fair">Fair</option><option value="poor">Poor</option></select></label>
+  <label class="full">Item name *<input name="name" required maxlength="120"></label>
+  <label>Category<select name="category">{% for value,label in category_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+  <label>Quantity<input type="number" name="quantity" min="1" value="1"></label>
+  <label>Condition<select name="condition"><option value="good">Good</option><option value="fair">Fair</option><option value="poor">Poor / damaged</option></select></label>
   <label class="full">Notes<textarea name="notes" rows="2"></textarea></label>
   <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Add item</button></div>
 </form></div></div>
 
 <div id="checkoutModal" class="modal"><div class="modal-box"><h3>Check out equipment</h3>
 <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="checkout">
-  <label class="full">Item *<select name="item_id" required>{% for item in items %}<option value="{{ item.id }}">{{ item.name }} ({{ item.quantity }} available)</option>{% endfor %}</select></label>
-  <label>Student<select name="student_id"><option value="">— none (walk-in) —</option>{% for s in students %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
-  <label>Borrower name<input name="borrower_name" placeholder="If no student selected"></label>
-  <label>Quantity<input type="number" name="quantity" value="1" min="1"></label>
-  <label class="full">Due return<input type="date" name="due_return"></label>
+  <label class="full">Item *<select name="item_id" id="checkoutItem" required>{% for item in items %}<option value="{{ item.id }}">{{ item.name }} ({{ item.quantity }} in store)</option>{% endfor %}</select></label>
+  <label>Student<select name="student_id"><option value="">— staff / external —</option>{% for student in students %}<option value="{{ student.id }}">{{ student.name }}</option>{% endfor %}</select></label>
+  <label>Borrower name<input name="borrower_name" maxlength="120" placeholder="Used when no student is selected"></label>
+  <label>Quantity<input type="number" name="quantity" min="1" value="1"></label>
+  <label>Due return<input type="date" name="due_return"></label>
   <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Check out</button></div>
 </form></div></div>
+
+<script>
+function spCheckout(id, name){
+  var select = document.getElementById('checkoutItem');
+  if (select) { select.value = String(id); }
+  openSportModal('checkoutModal');
+}
+</script>
 {% endblock %}

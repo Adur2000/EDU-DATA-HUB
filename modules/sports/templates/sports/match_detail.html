@@ -1,62 +1,87 @@
 {% extends "sports/base_sports.html" %}
-
 {% block sport_actions %}
-  <a class="sport-btn ghost" href="{% url 'module_sports:matches' %}">← Matches</a>
+  <a class="sport-btn ghost" href="{% url 'module_sports:matches' %}">← Fixtures</a>
+  <a class="sport-btn secondary" href="{% url 'module_sports:team_detail' match.team.id %}">Team profile</a>
 {% endblock %}
 
 {% block sport_content %}
-<div class="sport-kpis">
-  <div class="sport-kpi"><strong>{{ match.team.name }}</strong><span>vs {{ match.opponent }} · {{ match.date|date:"d M Y" }}</span></div>
-  <div class="sport-kpi {% if match.status == 'live' %}red{% endif %}"><strong>{% if match.home_score is not None %}{{ match.home_score }} – {{ match.away_score }}{% else %}—{% endif %}</strong><span>Score · {{ match.get_status_display }}</span></div>
-  <div class="sport-kpi green"><strong>{{ match.team.get_sport_display }}</strong><span>{{ match.get_match_type_display }}{% if match.venue %} · {{ match.venue }}{% endif %}</span></div>
+<div class="sp-scoreboard">
+  <div class="side">{{ match.team.name }}<br><span style="font-weight:600;font-size:.72rem;color:#cfe0ee">{{ match.team.get_sport_display }}</span></div>
+  <div class="score">{% if match.home_score is not None %}{{ match.home_score }} – {{ match.away_score }}{% else %}vs{% endif %}</div>
+  <div class="side">{{ match.opponent }}<br><span style="font-weight:600;font-size:.72rem;color:#cfe0ee">{{ match.get_match_type_display }}</span></div>
 </div>
+
+<div class="sport-kpis">
+  <div class="sport-kpi"><strong>{{ match.date|date:"d M" }}</strong><span>{{ match.date|date:"Y" }}{% if match.time %} · {{ match.time|time:"H:i" }}{% endif %}</span></div>
+  <div class="sport-kpi green"><strong>{{ match.get_status_display }}</strong><span>Match status</span></div>
+  <div class="sport-kpi blue"><strong>{{ match.venue|default:"TBC" }}</strong><span>Venue</span></div>
+  <div class="sport-kpi"><strong>{{ match.result|default:"—" }}</strong><span>Result</span></div>
+  <div class="sport-kpi yellow"><strong>{% if match.mom %}{{ match.mom.student.name }}{% else %}—{% endif %}</strong><span>Player of the match</span></div>
+</div>
+
+{% if match.tournament %}
+<div class="sp-notice info">🏆 Tournament fixture — <a href="{% url 'module_sports:tournament_detail' match.tournament.id %}" style="color:inherit;font-weight:800">{{ match.tournament.name }}</a></div>
+{% endif %}
 
 <div class="sport-grid">
   <div>
     <div class="sport-card">
-      <h2>📋 Record result</h2>
-      <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="result">
-        <label>Our score<input type="number" name="home_score" min="0" value="{{ match.home_score|default:0 }}"></label>
-        <label>Opponent score<input type="number" name="away_score" min="0" value="{{ match.away_score|default:0 }}"></label>
-        <label>Man of the match<select name="mom_id"><option value="">—</option>{% for m in members %}<option value="{{ m.id }}" {% if match.mom_id == m.id %}selected{% endif %}>{{ m.student.name }}</option>{% endfor %}</select></label>
-        <div class="modal-actions full"><button class="sport-btn primary">Save result (marks completed)</button></div>
-      </form>
-      {% if match.status != "live" %}<form method="post" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="action" value="live"><button class="sport-btn warning">▶️ Mark as live (updates can be entered)</button></form>{% endif %}
+      <h2>⏱️ Match events</h2>
+      {% if events %}
+      <div class="sp-table-wrap"><table class="sport-table">
+        <thead><tr><th class="num">Min</th><th>Event</th><th>Player</th><th>Notes</th></tr></thead>
+        <tbody>
+        {% for event in events %}
+          <tr><td class="num">{{ event.minute|default:"—" }}'</td>
+            <td><span class="badge {% if event.event_type == 'goal' %}b-green{% elif event.event_type == 'red_card' %}b-red{% elif event.event_type == 'yellow_card' %}b-yellow{% else %}b-gray{% endif %}">{{ event.get_event_type_display }}</span></td>
+            <td>{{ event.member.student.name }}</td><td class="muted-sm">{{ event.notes }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}<div class="sp-empty"><span class="sp-empty-ic">⏱️</span><strong>No events recorded</strong><p>Goals, assists and cards recorded during the match appear here.</p></div>{% endif %}
     </div>
 
     <div class="sport-card">
-      <h2>🧾 Match events (goals, assists, cards)</h2>
-      <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="event">
-        <label>Player<select name="member_id" required>{% for m in members %}<option value="{{ m.id }}">{{ m.student.name }}</option>{% endfor %}</select></label>
-        <label>Event<select name="event_type">{% for v,l in event_type_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
-        <label>Minute<input type="number" name="minute" min="0" max="130"></label>
-        <label class="full">Notes<input name="notes"></label>
-        <div class="modal-actions full"><button class="sport-btn success">Add event</button></div>
-      </form>
-      <table class="sport-table" style="margin-top:10px">
-        <thead><tr><th>Player</th><th>Event</th><th>Min</th></tr></thead>
-        <tbody>
-        {% for event in events %}
-          <tr><td>{{ event.member.student.name }}</td><td><span class="badge {% if event.event_type == 'goal' %}b-green{% elif 'card' in event.event_type %}b-red{% else %}b-blue{% endif %}">{{ event.get_event_type_display }}</span></td><td>{{ event.minute|default:"—" }}</td></tr>
-        {% empty %}<tr><td colspan="3" style="text-align:center;padding:16px">No events recorded yet.</td></tr>{% endfor %}
-        </tbody>
-      </table>
+      <h2>👥 Lineup &amp; minutes</h2>
+      {% if lineup %}
+      <div class="sp-table-wrap"><table class="sport-table">
+        <thead><tr><th>Player</th><th class="num">Minutes</th></tr></thead>
+        <tbody>{% for row in lineup %}<tr><td>{{ row.member.student.name }}</td><td class="num">{{ row.minutes_played }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="muted">No lineup recorded yet — add players below to track appearances.</p>{% endif %}
     </div>
   </div>
 
   <div>
     <div class="sport-card">
-      <h2>📝 Lineup &amp; minutes</h2>
-      <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="lineup">
-        <label>Player<select name="member_id" required>{% for m in members %}<option value="{{ m.id }}">{{ m.student.name }}</option>{% endfor %}</select></label>
-        <label>Minutes played<input type="number" name="minutes" min="0" max="130"></label>
-        <div class="modal-actions full"><button class="sport-btn secondary">Add to lineup</button></div>
+      <h2>📝 Record result</h2>
+      <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="result">
+        <label>Our score<input type="number" name="home_score" min="0" value="{{ match.home_score|default_if_none:'' }}"></label>
+        <label>Opponent score<input type="number" name="away_score" min="0" value="{{ match.away_score|default_if_none:'' }}"></label>
+        <label class="full">Player of the match<select name="mom_id"><option value="">— none —</option>{% for member in members %}<option value="{{ member.id }}" {% if match.mom_id == member.id %}selected{% endif %}>{{ member.student.name }}</option>{% endfor %}</select></label>
+        <div class="modal-actions full" style="margin-top:4px"><button class="sport-btn success">Save result</button></div>
       </form>
-      <ul class="mini-list">
-        {% for entry in lineup %}
-          <li><span>{{ entry.member.student.name }}</span><span class="badge b-gray">{{ entry.minutes_played }} min</span></li>
-        {% empty %}<li class="muted">No lineup entries yet.</li>{% endfor %}
-      </ul>
+      <form method="post" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="action" value="live"><button class="sport-btn warning" style="width:100%;justify-content:center">Mark as live</button></form>
+    </div>
+
+    <div class="sport-card">
+      <h2>➕ Add match event</h2>
+      <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="event">
+        <label class="full">Player<select name="member_id" required>{% for member in members %}<option value="{{ member.id }}">{{ member.student.name }}{% if member.jersey_number %} · #{{ member.jersey_number }}{% endif %}</option>{% endfor %}</select></label>
+        <label>Event<select name="event_type">{% for value,label in event_type_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+        <label>Minute<input type="number" name="minute" min="1" max="120"></label>
+        <label class="full">Notes<input name="notes" maxlength="160" placeholder="e.g. Header from corner"></label>
+        <div class="modal-actions full" style="margin-top:4px"><button class="sport-btn primary">Record event</button></div>
+      </form>
+    </div>
+
+    <div class="sport-card">
+      <h2>👟 Record appearance</h2>
+      <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="lineup">
+        <label class="full">Player<select name="member_id" required>{% for member in members %}<option value="{{ member.id }}">{{ member.student.name }}</option>{% endfor %}</select></label>
+        <label class="full">Minutes played<input type="number" name="minutes" min="0" max="120" value="90"></label>
+        <div class="modal-actions full" style="margin-top:4px"><button class="sport-btn secondary">Save appearance</button></div>
+      </form>
     </div>
   </div>
 </div>

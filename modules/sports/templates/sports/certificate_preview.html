@@ -1,0 +1,36 @@
+{% extends "sports/base_sports.html" %}
+{% block sport_actions %}
+  {% if not is_sample %}
+    <a class="sport-btn primary" href="{% url 'module_sports:certificate_pdf' certificate.id %}" target="_blank">⬇️ Download PDF</a>
+  {% endif %}
+  <button class="sport-btn secondary" onclick="window.print()">🖨️ Print</button>
+  <a class="sport-btn ghost" href="{% url 'module_sports:certification_centre' %}">← Certification Centre</a>
+{% endblock %}
+
+{% block sport_content %}
+{% if is_sample %}
+<div class="sp-notice info">👁️ <div><strong>Design preview.</strong> Nothing has been issued — the serial shown is a placeholder. Choose students and issue when you are happy with the design.</div></div>
+{% endif %}
+
+<div class="sport-card" style="background:#eef3f8;padding:18px">
+  {% include "sports/certificate_design.html" %}
+</div>
+
+<div class="sport-card">
+  <h2>Certificate details</h2>
+  <div class="sp-table-wrap"><table class="sport-table">
+    <tbody>
+      <tr><td><strong>Serial</strong></td><td>{{ certificate.serial }}</td></tr>
+      <tr><td><strong>Student</strong></td><td>{{ certificate.student.name }}</td></tr>
+      <tr><td><strong>Type</strong></td><td>{{ certificate.get_certificate_type_display }}</td></tr>
+      <tr><td><strong>Category</strong></td><td>{{ certificate.get_category_display }}</td></tr>
+      <tr><td><strong>Activity</strong></td><td>{{ certificate.title }}</td></tr>
+      {% if certificate.detail %}<tr><td><strong>Achievement</strong></td><td>{{ certificate.detail }}</td></tr>{% endif %}
+      <tr><td><strong>Issued</strong></td><td>{{ certificate.date|date:"j F Y" }}</td></tr>
+      {% if not is_sample %}
+      <tr><td><strong>Verification</strong></td><td><a href="{% url 'module_sports:verify_certificate' certificate.serial %}" target="_blank">/modules/sports/verify/{{ certificate.serial }}/</a></td></tr>
+      {% endif %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

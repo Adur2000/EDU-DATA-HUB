@@ -1,49 +1,47 @@
 {% extends "sports/base_sports.html" %}
-
 {% block sport_actions %}
-  <button class="sport-btn primary" onclick="openSportModal('scoutModal')">🔭 Add scout report</button>
+  <button class="sport-btn primary" onclick="openSportModal('scoutModal')">➕ New scout report</button>
 {% endblock %}
 
 {% block sport_content %}
 <div class="sport-kpis">
-  <div class="sport-kpi"><strong>{{ reports.count }}</strong><span>Scout reports</span></div>
-  <div class="sport-kpi green"><strong>{{ high_potential }}</strong><span>High potential</span></div>
-  <div class="sport-kpi blue"><strong>{{ consent_count }}</strong><span>Consent to share</span></div>
+  <div class="sport-kpi"><strong>{{ reports|length }}</strong><span>Talent reports</span></div>
+  <div class="sport-kpi green"><strong>{{ high_potential }}</strong><span>High-potential athletes</span></div>
+  <div class="sport-kpi blue"><strong>{{ consent_count }}</strong><span>With sharing consent</span></div>
 </div>
 
 <div class="sport-card">
-  <h2>🔭 Scouting &amp; talent identification</h2>
-  <div style="overflow:auto"><table class="sport-table">
-    <thead><tr><th>Student</th><th>Sport</th><th>Potential</th><th>Strengths</th><th>Coach comments</th><th>Consent</th><th>Reported</th></tr></thead>
+  <div class="sp-section-head"><h2>🔭 Talent identification</h2><span class="muted-sm">Only share reports externally with recorded consent</span></div>
+  {% if reports %}
+  <div class="sp-table-wrap"><table class="sport-table">
+    <thead><tr><th>Student</th><th>Sport</th><th>Potential</th><th>Strengths</th><th>Consent</th><th>Recorded</th></tr></thead>
     <tbody>
-    {% for r in reports %}
+    {% for report in reports %}
       <tr>
-        <td><strong>{{ r.student.name }}</strong><br><span class="muted-sm">{{ r.student.student_id }}</span></td>
-        <td><span class="badge b-green">{{ r.get_sport_display }}</span></td>
-        <td>
-          {% if r.potential == "high" %}<span class="badge b-green">High</span>
-          {% elif r.potential == "medium" %}<span class="badge b-yellow">Medium</span>
-          {% else %}<span class="badge b-gray">Low</span>{% endif %}
-        </td>
-        <td class="muted">{{ r.strengths|truncatechars:70 }}</td>
-        <td class="muted">{{ r.coach_comments|truncatechars:70 }}</td>
-        <td>{% if r.consent_given %}<span class="badge b-blue">Yes</span>{% else %}<span class="badge b-gray">No</span>{% endif %}</td>
-        <td class="muted">{{ r.created_at|date:"d M Y" }}</td>
+        <td><strong>{{ report.student.name }}</strong></td>
+        <td>{{ report.get_sport_display }}</td>
+        <td><span class="badge {% if report.potential == 'high' %}b-green{% elif report.potential == 'medium' %}b-blue{% else %}b-gray{% endif %}">{{ report.get_potential_display }}</span></td>
+        <td class="muted-sm">{{ report.strengths|default:report.skills|truncatechars:90 }}</td>
+        <td>{% if report.consent_given %}<span class="badge b-green">Granted</span>{% else %}<span class="badge b-red">Not granted</span>{% endif %}</td>
+        <td class="muted-sm">{{ report.created_at|date:"d M Y" }}</td>
       </tr>
-    {% empty %}<tr><td colspan="7" style="text-align:center;padding:24px">No scout reports yet — identify your first talent.</td></tr>{% endfor %}
+    {% endfor %}
     </tbody>
   </table></div>
+  {% else %}
+  <div class="sp-empty"><span class="sp-empty-ic">🔭</span><strong>No scout reports yet</strong><p>Record skills, strengths and potential to build a talent pathway for your athletes.</p></div>
+  {% endif %}
 </div>
 
-<div id="scoutModal" class="modal"><div class="modal-box"><h3>Add a scout report</h3>
+<div id="scoutModal" class="modal"><div class="modal-box"><h3>New scout report</h3>
 <form class="sport-form" method="post">{% csrf_token %}
-  <label class="full">Student *<select name="student_id" required>{% for s in students %}<option value="{{ s.id }}">{{ s.name }} ({{ s.student_id }})</option>{% endfor %}</select></label>
-  <label>Sport<select name="sport">{% for v,l in sport_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
-  <label>Potential<select name="potential">{% for v,l in potential_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
-  <label>Skills<textarea name="skills" rows="2" placeholder="e.g. dribbling, pace, vision"></textarea></label>
-  <label class="full">Strengths<textarea name="strengths" rows="2" placeholder="Key strengths on the field"></textarea></label>
+  <label class="full">Student *<select name="student_id" required>{% for student in students %}<option value="{{ student.id }}">{{ student.name }} ({{ student.student_id }})</option>{% endfor %}</select></label>
+  <label>Sport<select name="sport">{% for value,label in sport_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+  <label>Potential<select name="potential">{% for value,label in potential_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+  <label class="full">Skills<textarea name="skills" rows="2" placeholder="Technical, tactical, physical…"></textarea></label>
+  <label class="full">Strengths<textarea name="strengths" rows="2"></textarea></label>
   <label class="full">Coach comments<textarea name="coach_comments" rows="2"></textarea></label>
-  <label class="full" style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" name="consent_given" style="width:auto;margin:0"> Parent/guardian consent to share with external scouts</label>
+  <label class="sp-check full"><input type="checkbox" name="consent_given"> Consent recorded to share with external scouts</label>
   <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Save report</button></div>
 </form></div></div>
 {% endblock %}

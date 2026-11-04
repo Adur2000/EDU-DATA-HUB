@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Certificate verification — EduData Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--navy:#0d2b45;--green:#137a52;--ink:#0f172a;--muted:#64748b;--line:#dfe7ef}
+  *{box-sizing:border-box}
+  body{margin:0;background:#eef3f8;font-family:"Inter",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);
+    min-height:100vh;display:flex;align-items:center;justify-content:center;padding:26px 16px}
+  .card{background:#fff;border-radius:16px;border:1px solid var(--line);max-width:560px;width:100%;
+    box-shadow:0 18px 48px rgba(13,43,69,.12);overflow:hidden}
+  .head{background:linear-gradient(120deg,#0d2b45,#16456b 60%,#137a52);color:#fff;padding:22px 26px}
+  .head p{margin:0 0 4px;font-size:.66rem;letter-spacing:.2em;text-transform:uppercase;color:#a7f3d0;font-weight:800}
+  .head h1{margin:0;font-size:1.24rem;letter-spacing:-.01em}
+  .body{padding:24px 26px}
+  .state{display:flex;align-items:center;gap:10px;font-weight:800;font-size:.95rem;border-radius:10px;
+    padding:12px 14px;margin-bottom:18px}
+  .state.ok{background:#e8f5ef;color:#0b5c3c;border:1px solid #c7e6d8}
+  .state.bad{background:#fbe9e7;color:#8f2318;border:1px solid #f3c9c3}
+  .state span{font-size:1.2rem}
+  table{width:100%;border-collapse:collapse;font-size:.86rem}
+  td{padding:9px 0;border-bottom:1px solid #eef2f7;vertical-align:top}
+  td:first-child{color:var(--muted);font-weight:600;width:42%}
+  td:last-child{font-weight:700;color:var(--navy)}
+  .foot{padding:16px 26px 22px;font-size:.72rem;color:var(--muted);line-height:1.6}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="head">
+      <p>EduData Hub · Certificate register</p>
+      <h1>Certificate verification</h1>
+    </div>
+    <div class="body">
+      {% if certificate %}
+        <div class="state ok"><span>✓</span> This certificate is valid and was issued by the school below.</div>
+        <table>
+          <tr><td>Certificate serial</td><td>{{ certificate.serial }}</td></tr>
+          <tr><td>Student name</td><td>{{ certificate.student.name }}</td></tr>
+          <tr><td>Certificate type</td><td>{{ certificate.get_certificate_type_display }}</td></tr>
+          <tr><td>Activity</td><td>{{ certificate.title }}</td></tr>
+          <tr><td>Issuing school</td><td>{{ certificate.school.name }}</td></tr>
+          <tr><td>Issue year</td><td>{{ certificate.date|date:"Y" }}</td></tr>
+        </table>
+      {% else %}
+        <div class="state bad"><span>✕</span> No certificate matches that serial number.</div>
+        <p style="font-size:.86rem;color:var(--muted);margin:0">
+          Check the serial printed on the certificate, including the EDH-SPT prefix and digits.
+          Contact the issuing school if the serial still cannot be found.
+        </p>
+      {% endif %}
+    </div>
+    <div class="foot">Only the details printed on the certificate are shown here. No other student records are exposed.</div>
+  </div>
+</body>
+</html>

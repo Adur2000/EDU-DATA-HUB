@@ -1,70 +1,141 @@
 {% extends "sports/base_sports.html" %}
-
-{% block sport_content %}
-<div class="sport-card">
-  <h2>🎓 Student view</h2>
-  <p class="muted" style="margin:0 0 12px">Pick a student to see their teams, matches, clubs, achievements and certificates.</p>
-  <form method="get" class="sport-search" style="grid-template-columns:1fr auto;max-width:560px">
-    <select name="student_id">
-      <option value="">— choose a student —</option>
+{% block sport_actions %}
+  {% if not portal and students|length > 1 %}
+  <form method="get" class="sport-search" style="margin:0">
+    <select name="student_id" onchange="this.form.submit()" aria-label="Choose a student">
       {% for s in students %}<option value="{{ s.id }}" {% if student and student.id == s.id %}selected{% endif %}>{{ s.name }} ({{ s.student_id }})</option>{% endfor %}
     </select>
-    <button class="sport-btn primary">View profile</button>
   </form>
+  {% endif %}
+  <a class="sport-btn ghost" href="{% url 'module_sports:schedule' %}">🗓️ Schedule</a>
+{% endblock %}
+
+{% block sport_content %}
+{% if not student %}
+  <div class="sport-card"><div class="sp-empty"><span class="sp-empty-ic">🎓</span>
+    <strong>No sports profile linked</strong>
+    <p>There is no sports record for this account yet. Speak to the games teacher if you have joined a team or club.</p></div></div>
+{% else %}
+<div class="sport-card" style="background:linear-gradient(120deg,#0d2b45 0%,#16456b 60%,#137a52 100%);border:0;color:#fff">
+  <p style="margin:0 0 6px;font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;color:#a7f3d0;font-weight:800">
+    {% if portal %}{% if is_parent_portal %}Linked child{% else %}My sports profile{% endif %}{% else %}Student sports profile{% endif %} · {{ student.student_id }}</p>
+  <h2 style="margin:0;color:#fff;font-size:1.5rem">{{ student.name }}</h2>
+  <p style="margin:8px 0 0;color:#d7e3ee;font-size:.85rem">
+    {{ student.student_class.name|default:"Class not set" }}
+    {% for membership in memberships %} · {{ membership.team.name }}{% endfor %}
+  </p>
 </div>
 
-{% if student %}
 <div class="sport-kpis">
-  <div class="sport-kpi"><strong>{{ memberships|length }}</strong><span>Team memberships</span></div>
-  <div class="sport-kpi green"><strong>{{ clubs|length }}</strong><span>Clubs</span></div>
-  <div class="sport-kpi blue"><strong>{{ achievements|length }}</strong><span>Achievements</span></div>
+  <div class="sport-kpi"><strong>{{ stats.teams }}</strong><span>Teams</span></div>
+  <div class="sport-kpi green"><strong>{{ stats.clubs }}</strong><span>Clubs &amp; societies</span></div>
+  <div class="sport-kpi blue"><strong>{% if attendance_rate is not None %}{{ attendance_rate }}%{% else %}—{% endif %}</strong><span>Club attendance</span></div>
   <div class="sport-kpi yellow"><strong>{{ certificates|length }}</strong><span>Certificates</span></div>
+  <div class="sport-kpi purple"><strong>{{ stats.appearances }}</strong><span>Match appearances</span></div>
 </div>
 
 <div class="sport-grid">
-  <div class="sport-card">
-    <h2>🏃 Teams</h2>
-    <ul class="mini-list">
-      {% for m in memberships %}
-        <li>
-          <div><strong>{{ m.team.name }}</strong><br><span class="muted-sm">{{ m.team.get_sport_display }} · {{ m.get_position_display }}{% if m.jersey_number %} · #{{ m.jersey_number }}{% endif %}</span></div>
-          {% if m.is_captain %}<span class="badge b-yellow">Captain</span>{% endif %}
-        </li>
-      {% empty %}<li class="muted" style="justify-content:center">Not in any team yet.</li>{% endfor %}
-    </ul>
-    <h2 style="margin-top:18px">⚽ Upcoming matches</h2>
-    <ul class="mini-list">
-      {% for match in matches %}
-        <li>
-          <div><strong>{{ match.team.name }} vs {{ match.opponent }}</strong><br><span class="muted-sm">{{ match.date }}{% if match.time %} {{ match.time|time:"H:i" }}{% endif %} · {{ match.venue|default:"venue TBD" }}</span></div>
-          {% if match.status == "completed" %}<span class="badge b-purple">{{ match.home_score }}–{{ match.away_score }}</span>
-          {% elif match.status == "live" %}<span class="badge b-red">LIVE</span>
-          {% else %}<span class="badge b-gray">{{ match.get_status_display }}</span>{% endif %}
-        </li>
-      {% empty %}<li class="muted" style="justify-content:center">No matches scheduled.</li>{% endfor %}
-    </ul>
+  <div>
+    <div class="sport-card">
+      <h2>🏃 My teams</h2>
+      <ul class="mini-list">
+        {% for membership in memberships %}
+          <li>
+            <span><strong>{{ membership.team.name }}</strong><br>
+              <span class="muted-sm">{{ membership.team.get_sport_display }} · {{ membership.get_position_display }}{% if membership.jersey_number %} · #{{ membership.jersey_number }}{% endif %}{% if membership.team.coach %} · Coach {{ membership.team.coach.full_name }}{% endif %}</span></span>
+            {% if membership.is_captain %}<span class="badge b-yellow">Captain</span>{% else %}<span class="badge b-green">{{ membership.get_status_display }}</span>{% endif %}
+          </li>
+        {% empty %}<li class="muted" style="justify-content:center">Not in a team yet.</li>{% endfor %}
+      </ul>
+    </div>
+
+    <div class="sport-card">
+      <h2>📅 My schedule</h2>
+      <ul class="sp-timeline">
+        {% for match in matches|slice:":8" %}
+          <li>
+            <span class="t">{{ match.date|date:"d M" }}<small>{{ match.time|time:"H:i"|default:"TBC" }}</small></span>
+            <span class="m"><b>{{ match.team.name }} vs {{ match.opponent }}</b><span>{{ match.venue|default:"Venue TBC" }}{% if match.tournament %} · {{ match.tournament.name }}{% endif %}</span></span>
+            <span class="sp-time-status">
+              {% if match.status == "completed" %}<span class="badge b-green">{{ match.home_score }}–{{ match.away_score }}</span>
+              {% elif match.status == "live" %}<span class="badge b-red">LIVE</span>
+              {% else %}<span class="badge b-blue">{{ match.get_status_display }}</span>{% endif %}
+            </span>
+          </li>
+        {% endfor %}
+        {% for meeting in meetings|slice:":4" %}
+          <li>
+            <span class="t">{{ meeting.date|date:"d M" }}<small>{{ meeting.time|time:"H:i"|default:"TBC" }}</small></span>
+            <span class="m"><b>{{ meeting.club.name }} meeting</b><span>{{ meeting.venue|default:meeting.club.meeting_venue|default:"Venue TBC" }}</span></span>
+            <span class="sp-time-status"><span class="badge b-blue">Club</span></span>
+          </li>
+        {% endfor %}
+        {% for event in events|slice:":4" %}
+          <li>
+            <span class="t">{{ event.start_date|date:"d M" }}<small>All day</small></span>
+            <span class="m"><b>{{ event.title }}</b><span>{{ event.get_category_display }}{% if event.venue %} · {{ event.venue }}{% endif %}</span></span>
+            <span class="sp-time-status"><span class="badge b-purple">Event</span></span>
+          </li>
+        {% endfor %}
+        {% if not matches and not meetings and not events %}
+          <li><span class="m muted" style="grid-column:1/-1">Nothing scheduled yet — training and fixtures appear here.</span></li>
+        {% endif %}
+      </ul>
+    </div>
+
+    <div class="sport-card">
+      <h2>🎭 My clubs</h2>
+      <ul class="mini-list">
+        {% for membership in clubs %}
+          <li><span><strong>{{ membership.club.name }}</strong><br>
+            <span class="muted-sm">{{ membership.club.get_club_type_display }}{% if membership.role != "member" %} · {{ membership.get_role_display }}{% endif %}{% if membership.club.patron_teacher %} · {{ membership.club.patron_teacher.full_name }}{% endif %}</span></span>
+            <span class="badge {% if membership.status == 'active' %}b-green{% else %}b-yellow{% endif %}">{{ membership.get_status_display }}</span></li>
+        {% empty %}<li class="muted" style="justify-content:center">Not in a club yet.</li>{% endfor %}
+      </ul>
+    </div>
   </div>
 
-  <div class="sport-card">
-    <h2>🎭 Clubs</h2>
-    <ul class="mini-list">
-      {% for m in clubs %}
-        <li>
-          <div><strong>{{ m.club.name }}</strong><br><span class="muted-sm">{{ m.club.get_club_type_display }}{% if m.role != "member" %} · {{ m.get_role_display }}{% endif %}</span></div>
-          <span class="badge b-green">{{ m.get_status_display }}</span>
-        </li>
-      {% empty %}<li class="muted" style="justify-content:center">Not in any club yet.</li>{% endfor %}
-    </ul>
-    <h2 style="margin-top:18px">🏅 Achievements &amp; certificates</h2>
-    <ul class="mini-list">
-      {% for a in achievements %}
-        <li><div><strong>{{ a.tournament.name }}</strong><br><span class="muted-sm">{{ a.get_placement_display }}{% if a.award %} · {{ a.award }}{% endif %}</span></div></li>
-      {% empty %}<li class="muted" style="justify-content:center">No achievements yet.</li>{% endfor %}
-      {% for c in certificates %}
-        <li><div><strong>{{ c.title }}</strong><br><span class="muted-sm">{{ c.get_certificate_type_display }} · {{ c.date }}</span></div>
-          <a class="sport-btn secondary" style="padding:4px 8px;font-size:.72rem" href="{% url 'module_sports:certificate_pdf' c.id %}" target="_blank">PDF</a></li>
-      {% empty %}{% if not achievements %}<li class="muted" style="justify-content:center">No certificates yet.</li>{% endif %}{% endfor %}
-    </ul>
+  <div>
+    <div class="sport-card">
+      <h2>📈 My performance</h2>
+      {% if stats.appearances or stats.goals or stats.assists %}
+      <div class="sp-table-wrap"><table class="sport-table">
+        <tbody>
+          <tr><td>Appearances</td><td class="num"><strong>{{ stats.appearances }}</strong></td></tr>
+          <tr><td>Minutes played</td><td class="num"><strong>{{ stats.minutes }}</strong></td></tr>
+          <tr><td>Goals</td><td class="num"><strong>{{ stats.goals }}</strong></td></tr>
+          <tr><td>Assists</td><td class="num"><strong>{{ stats.assists }}</strong></td></tr>
+          <tr><td>Club attendance</td><td class="num"><strong>{% if attendance_rate is not None %}{{ attendance_rate }}%{% else %}—{% endif %}</strong></td></tr>
+        </tbody>
+      </table></div>
+      {% else %}
+      <div class="sp-empty"><span class="sp-empty-ic">📈</span><strong>No match statistics yet</strong>
+        <p>Statistics are recorded by coaches during fixtures — only real, recorded data is shown.</p></div>
+      {% endif %}
+    </div>
+
+    <div class="sport-card">
+      <h2>🏅 Achievements</h2>
+      <ul class="mini-list">
+        {% for achievement in achievements %}
+          <li><span><strong>{{ achievement.tournament.name }}</strong><br><span class="muted-sm">{{ achievement.get_placement_display }}{% if achievement.award %} · {{ achievement.award }}{% endif %}</span></span>
+            <span class="badge b-green">{{ achievement.get_placement_display }}</span></li>
+        {% empty %}<li class="muted" style="justify-content:center">No achievements yet.</li>{% endfor %}
+      </ul>
+    </div>
+
+    <div class="sport-card">
+      <h2>📜 My certificates</h2>
+      <ul class="mini-list">
+        {% for certificate in certificates %}
+          <li><span><strong>{{ certificate.title }}</strong><br><span class="muted-sm">{{ certificate.get_certificate_type_display }} · {{ certificate.date|date:"d M Y" }} · {{ certificate.serial }}</span></span>
+            <span style="display:flex;gap:5px">
+              <a class="sport-btn sm secondary" href="{% url 'module_sports:certificate_preview' certificate.id %}">View</a>
+              <a class="sport-btn sm ghost" href="{% url 'module_sports:certificate_pdf' certificate.id %}" target="_blank">PDF</a>
+            </span></li>
+        {% empty %}<li class="muted" style="justify-content:center">No certificates yet — they appear here once issued.</li>{% endfor %}
+      </ul>
+    </div>
   </div>
 </div>
 {% endif %}

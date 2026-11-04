@@ -1,43 +1,71 @@
 {% extends "sports/base_sports.html" %}
-
 {% block sport_actions %}
   <button class="sport-btn primary" onclick="openSportModal('matchModal')">➕ Schedule match</button>
+  <a class="sport-btn ghost" href="{% url 'module_sports:schedule' %}">🗓️ Schedule</a>
 {% endblock %}
 
 {% block sport_content %}
-<div class="tabs">
-  <a class="tab {% if tab == 'upcoming' %}active{% endif %}" href="?tab=upcoming">Upcoming</a>
-  <a class="tab {% if tab == 'completed' %}active{% endif %}" href="?tab=completed">Completed</a>
-  <a class="tab {% if tab == 'all' %}active{% endif %}" href="?tab=all">All</a>
-</div>
-
 <div class="sport-card">
-  <h2>⚽ Matches &amp; results</h2>
-  <div style="overflow:auto"><table class="sport-table">
-    <thead><tr><th>Team</th><th>Opponent</th><th>Date / time</th><th>Venue</th><th>Type</th><th>Score</th><th>Status</th><th></th></tr></thead>
+  <div class="sp-section-head">
+    <h2>⚽ Fixtures &amp; results</h2>
+    <div class="tabs" style="margin:0">
+      <a class="tab {% if tab == 'upcoming' %}active{% endif %}" href="?tab=upcoming">Upcoming</a>
+      <a class="tab {% if tab == 'live' %}active{% endif %}" href="?tab=live">Live</a>
+      <a class="tab {% if tab == 'completed' %}active{% endif %}" href="?tab=completed">Results</a>
+      <a class="tab {% if tab == 'all' %}active{% endif %}" href="?tab=all">All</a>
+    </div>
+  </div>
+  <form method="get" class="sport-search">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <select name="sport" aria-label="Filter by sport">
+      <option value="">All sports</option>
+      {% for value,label in sport_choices %}<option value="{{ value }}" {% if selected_sport == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="sport-btn secondary">Filter</button>
+  </form>
+
+  {% if page_obj %}
+  <div class="sp-table-wrap"><table class="sport-table">
+    <thead><tr><th>Date</th><th>Team</th><th>Opponent</th><th>Competition</th><th>Venue</th><th class="num">Score</th><th>Status</th><th></th></tr></thead>
     <tbody>
-    {% for match in matches %}
+    {% for match in page_obj %}
       <tr>
-        <td><strong>{{ match.team.name }}</strong></td>
+        <td><strong>{{ match.date|date:"d M Y" }}</strong>{% if match.time %}<br><span class="muted-sm">{{ match.time|time:"H:i" }}</span>{% endif %}</td>
+        <td><a href="{% url 'module_sports:team_detail' match.team.id %}" style="color:inherit;text-decoration:none">{{ match.team.name }}</a></td>
         <td>{{ match.opponent }}</td>
-        <td>{{ match.date|date:"d M Y" }}{% if match.time %} · {{ match.time|time:"H:i" }}{% endif %}</td>
-        <td>{{ match.venue|default:"—" }}</td>
-        <td><span class="badge b-blue">{{ match.get_match_type_display }}</span></td>
-        <td>{% if match.home_score is not None %}<strong>{{ match.home_score }} – {{ match.away_score }}</strong>{% else %}—{% endif %}</td>
-        <td><span class="badge {% if match.status == 'completed' %}b-green{% elif match.status == 'live' %}b-red{% else %}b-gray{% endif %}">{{ match.get_status_display }}</span></td>
-        <td><a class="sport-btn secondary" style="padding:5px 9px;font-size:.74rem" href="{% url 'module_sports:match_detail' match.id %}">{% if match.status == 'completed' %}View / edit{% else %}Manage{% endif %}</a></td>
+        <td>{{ match.tournament.name|default:match.get_match_type_display }}</td>
+        <td>{{ match.venue|default:"TBC" }}</td>
+        <td class="num">{% if match.home_score is not None %}<strong>{{ match.home_score }} – {{ match.away_score }}</strong>{% else %}—{% endif %}</td>
+        <td><span class="badge {% if match.status == 'live' %}b-red{% elif match.status == 'completed' %}b-green{% elif match.status == 'cancelled' %}b-gray{% else %}b-blue{% endif %}">{{ match.get_status_display }}</span></td>
+        <td><a class="sport-btn sm secondary" href="{% url 'module_sports:match_detail' match.id %}">Match centre</a></td>
       </tr>
-    {% empty %}<tr><td colspan="8" style="text-align:center;padding:24px">No matches in this view.</td></tr>{% endfor %}
+    {% endfor %}
     </tbody>
   </table></div>
+  {% else %}
+  <div class="sp-empty"><span class="sp-empty-ic">⚽</span><strong>No fixtures here</strong>
+    <p>{% if tab == 'completed' %}Results appear once a match has been played and scored.{% else %}Schedule the next fixture to get started.{% endif %}</p>
+    <button class="sport-btn primary" style="margin-top:14px" onclick="openSportModal('matchModal')">Schedule a match</button></div>
+  {% endif %}
+
+  {% if page_obj.has_other_pages %}
+  <div class="sp-pager">
+    {% if page_obj.has_previous %}<a href="?tab={{ tab }}&page={{ page_obj.previous_page_number }}">← Previous</a>{% endif %}
+    <span class="current">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a href="?tab={{ tab }}&page={{ page_obj.next_page_number }}">Next →</a>{% endif %}
+  </div>
+  {% endif %}
 </div>
 
 <div id="matchModal" class="modal"><div class="modal-box"><h3>Schedule a match</h3>
 <form class="sport-form" method="post" action="{% url 'module_sports:matches' %}">{% csrf_token %}
-  <label class="full">Team<select name="team_id" required>{% for team in teams %}<option value="{{ team.id }}">{{ team.name }}</option>{% endfor %}</select></label>
-  <label>Opponent *<input name="opponent" required></label><label>Type<select name="match_type">{% for v,l in match_type_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
-  <label>Date *<input type="date" name="date" required></label><label>Time<input type="time" name="time"></label>
-  <label>Venue<input name="venue"></label><label class="full">Notes<textarea name="notes" rows="2"></textarea></label>
-  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Schedule</button></div>
+  <label class="full">Team *<select name="team_id" required>{% for team in teams %}<option value="{{ team.id }}">{{ team.name }} · {{ team.get_sport_display }}</option>{% endfor %}</select></label>
+  <label>Opponent *<input name="opponent" required placeholder="e.g. St. Mary's School"></label>
+  <label>Date<input type="date" name="date" value="{{ today|date:'Y-m-d' }}"></label>
+  <label>Kick-off time<input type="time" name="time"></label>
+  <label>Venue<input name="venue" placeholder="e.g. Main pitch"></label>
+  <label>Competition<select name="match_type">{% for value,label in match_type_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+  <label class="full">Notes<textarea name="notes" rows="2" placeholder="Kit, transport, officials…"></textarea></label>
+  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Schedule match</button></div>
 </form></div></div>
 {% endblock %}

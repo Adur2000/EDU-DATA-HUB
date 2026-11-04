@@ -1,0 +1,37 @@
+{% extends "sports/base_sports.html" %}
+{% block sport_content %}
+<div class="sp-notice info">🔒 <div><strong>Control Tower view.</strong> Aggregate module adoption across every school. No learner records are exposed and school users can never reach this page.</div></div>
+
+<div class="sport-kpis">
+  <div class="sport-kpi"><strong>{{ totals.schools }}</strong><span>Schools on the platform</span></div>
+  <div class="sport-kpi green"><strong>{{ totals.with_sports_enabled }}</strong><span>Schools with Sports enabled</span></div>
+  <div class="sport-kpi blue"><strong>{{ totals.active_schools }}</strong><span>Schools actively using it</span></div>
+  <div class="sport-kpi"><strong>{{ totals.teams }}</strong><span>Teams platform-wide</span></div>
+  <div class="sport-kpi yellow"><strong>{{ totals.clubs }}</strong><span>Clubs &amp; societies</span></div>
+  <div class="sport-kpi purple"><strong>{{ totals.tournaments }}</strong><span>Tournaments</span></div>
+  <div class="sport-kpi green"><strong>{{ totals.certificates }}</strong><span>Certificates issued</span></div>
+  <div class="sport-kpi blue"><strong>{{ totals.matches }}</strong><span>Fixtures recorded</span></div>
+</div>
+
+<div class="sport-card">
+  <div class="sp-section-head"><h2>🏫 Adoption by school</h2><span class="muted-sm">Ordered by teams created</span></div>
+  <div class="sp-table-wrap"><table class="sport-table">
+    <thead><tr><th>School</th><th class="num">Teams</th><th class="num">Clubs</th><th class="num">Fixtures</th><th class="num">Tournaments</th><th class="num">Certificates</th><th>State</th></tr></thead>
+    <tbody>
+    {% for school in rows %}
+      <tr>
+        <td><strong>{{ school.name }}</strong>{% if school.code %}<br><span class="muted-sm">{{ school.code }}</span>{% endif %}</td>
+        <td class="num">{{ school.teams }}</td>
+        <td class="num">{{ school.clubs }}</td>
+        <td class="num">{{ school.matches }}</td>
+        <td class="num">{{ school.tournaments }}</td>
+        <td class="num">{{ school.certificates }}</td>
+        <td>{% if school.teams or school.clubs or school.matches %}<span class="badge b-green">Active</span>{% else %}<span class="badge b-gray">Not using yet</span>{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="muted" style="text-align:center;padding:20px">No schools on the platform yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

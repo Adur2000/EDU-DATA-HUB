@@ -1,79 +1,203 @@
 {% extends "sports/base_sports.html" %}
-
 {% block sport_actions %}
   <button class="sport-btn primary" onclick="openSportModal('matchModal')">➕ Schedule match</button>
-  <a class="sport-btn secondary" href="{% url 'module_sports:events' %}">📅 Event calendar</a>
+  <a class="sport-btn secondary" href="{% url 'module_sports:schedule' %}">🗓️ Full schedule</a>
+  <a class="sport-btn ghost" href="{% url 'module_sports:certification_centre' %}">🏆 Certificates</a>
 {% endblock %}
 
 {% block sport_content %}
+{% if overdue %}
+<div class="sp-notice">⚠️ <div><strong>{{ overdue|length }} equipment item{{ overdue|length|pluralize }} overdue.</strong>
+  Chase returns from the equipment desk to keep kits available.
+  <a href="{% url 'module_sports:equipment' %}" style="color:inherit;font-weight:800">Open equipment →</a></div></div>
+{% endif %}
+
 <div class="sport-kpis">
-  <div class="sport-kpi"><strong>{{ teams_count }}</strong><span>Sports teams</span><a href="{% url 'module_sports:teams' %}">Teams →</a></div>
-  <div class="sport-kpi green"><strong>{{ players }}</strong><span>Registered players</span></div>
-  <div class="sport-kpi"><strong>{{ matches_count }}</strong><span>Matches all-time</span><a href="{% url 'module_sports:matches' %}">Fixtures →</a></div>
+  <div class="sport-kpi"><strong>{{ teams_count }}</strong><span>Active teams</span><a href="{% url 'module_sports:teams' %}">Manage teams →</a></div>
+  <div class="sport-kpi green"><strong>{{ players }}</strong><span>Registered student athletes</span></div>
+  <div class="sport-kpi blue"><strong>{{ clubs }}</strong><span>Clubs &amp; societies</span><a href="{% url 'module_sports:clubs' %}">Open clubs →</a></div>
+  <div class="sport-kpi"><strong>{{ upcoming_matches|length }}</strong><span>Upcoming fixtures</span><a href="{% url 'module_sports:matches' %}">Fixtures →</a></div>
   <div class="sport-kpi {% if live_count %}red{% else %}yellow{% endif %}"><strong>{{ live_count }}</strong><span>Live right now</span></div>
-  <div class="sport-kpi blue"><strong>{{ clubs }}</strong><span>Clubs &amp; societies</span><a href="{% url 'module_sports:clubs' %}">Clubs →</a></div>
-  <div class="sport-kpi green"><strong>{{ club_members }}</strong><span>Club members</span></div>
-  <div class="sport-kpi purple"><strong>{{ events_count }}</strong><span>Upcoming events</span><a href="{% url 'module_sports:events' %}">Calendar →</a></div>
-  <div class="sport-kpi yellow"><strong>{{ participation }}%</strong><span>Students in co-curriculars ({{ students_total }})</span><a href="{% url 'module_sports:reports' %}">Reports →</a></div>
+  <div class="sport-kpi purple"><strong>{{ active_tournaments|length }}</strong><span>Tournaments in progress</span><a href="{% url 'module_sports:tournaments' %}">Tournaments →</a></div>
+  <div class="sport-kpi green"><strong>{{ participation }}%</strong><span>Participation · {{ students_total }} learners</span><a href="{% url 'module_sports:reports' %}">Reports →</a></div>
+  <div class="sport-kpi yellow"><strong>{{ certificate_count }}</strong><span>Certificates issued</span><a href="{% url 'module_sports:certification_centre' %}">Certification →</a></div>
 </div>
+
+<div class="sport-card">
+  <div class="sp-section-head">
+    <h2>🕐 Today's sports schedule</h2>
+    <span class="muted-sm">{{ today|date:"l, j F Y" }}</span>
+  </div>
+  {% if today_rows %}
+  <div class="sp-table-wrap"><table class="sport-table">
+    <thead><tr><th>Time</th><th>Sport</th><th>Team / event</th><th>Venue</th><th>Coach</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for row in today_rows %}
+      <tr>
+        <td><strong>{{ row.time|time:"H:i"|default:"All day" }}</strong></td>
+        <td>{{ row.sport }}</td>
+        <td><a href="{{ row.url }}" style="color:inherit;text-decoration:none;font-weight:700">{{ row.title }}</a></td>
+        <td>{{ row.venue }}</td>
+        <td>{{ row.coach }}</td>
+        <td><span class="badge {% if row.status_key == 'live' %}b-red{% elif row.status_key == 'completed' %}b-green{% else %}b-blue{% endif %}">{{ row.status }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="sp-empty"><span class="sp-empty-ic">🗓️</span><strong>Nothing scheduled today</strong>
+    <p>Training, fixtures and club meetings appear here on the day. Use “Schedule match” or the calendar to add one.</p></div>
+  {% endif %}
+</div>
+
+{% if live_matches %}
+<div class="sport-card">
+  <h2><span class="sp-live-dot">Live</span> Match centre</h2>
+  <p class="sp-card-sub">Scores and events update as coaches record them — no automatic polling.</p>
+  {% for match in live_matches %}
+    <div class="sp-scoreboard">
+      <div class="side">{{ match.team.name }}</div>
+      <div class="score">{{ match.home_score|default:0 }} – {{ match.away_score|default:0 }}</div>
+      <div class="side">{{ match.opponent }}</div>
+    </div>
+    <div class="sp-table-wrap" style="margin-bottom:14px"><table class="sport-table">
+      <thead><tr><th>Minute</th><th>Event</th><th>Player</th></tr></thead>
+      <tbody>
+      {% for event in match.events.all %}
+        <tr><td>{{ event.minute|default:"—" }}'</td><td><span class="badge {% if event.event_type == 'goal' %}b-green{% elif event.event_type == 'red_card' %}b-red{% elif event.event_type == 'yellow_card' %}b-yellow{% else %}b-gray{% endif %}">{{ event.get_event_type_display }}</span></td><td>{{ event.member.student.name }}</td></tr>
+      {% empty %}
+        <tr><td colspan="3" class="muted">No events recorded yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <a class="sport-btn sm secondary" href="{% url 'module_sports:match_detail' match.id %}">Open match centre →</a>
+  {% endfor %}
+</div>
+{% endif %}
 
 <div class="sport-grid">
   <div>
     <div class="sport-card">
-      <h2>📅 Upcoming matches</h2>
-      <div style="overflow:auto"><table class="sport-table">
-        <thead><tr><th>Team</th><th>Opponent</th><th>Date / time</th><th>Venue</th><th>Status</th></tr></thead>
+      <div class="sp-section-head">
+        <h2>⚽ Upcoming fixtures</h2>
+        <a class="sport-btn sm ghost" href="{% url 'module_sports:matches' %}">All fixtures</a>
+      </div>
+      {% if upcoming_fixtures %}
+      <div class="sp-table-wrap"><table class="sport-table">
+        <thead><tr><th>Date</th><th>Fixture</th><th>Competition</th><th>Venue</th><th>Status</th></tr></thead>
         <tbody>
-        {% for match in upcoming_matches %}
+        {% for match in upcoming_fixtures %}
           <tr>
-            <td><a href="{% url 'module_sports:team_detail' match.team.id %}" style="text-decoration:none;color:inherit"><strong>{{ match.team.name }}</strong></a></td>
-            <td>{{ match.opponent }}</td>
-            <td>{{ match.date|date:"d M Y" }}{% if match.time %} · {{ match.time|time:"H:i" }}{% endif %}</td>
-            <td>{{ match.venue|default:"—" }}</td>
+            <td><strong>{{ match.date|date:"d M" }}</strong><br><span class="muted-sm">{{ match.time|time:"H:i"|default:"TBC" }}</span></td>
+            <td><a href="{% url 'module_sports:match_detail' match.id %}" style="color:inherit;text-decoration:none"><strong>{{ match.team.name }}</strong><br><span class="muted-sm">vs {{ match.opponent }}</span></a></td>
+            <td>{{ match.tournament.name|default:match.get_match_type_display }}</td>
+            <td>{{ match.venue|default:"TBC" }}</td>
             <td><span class="badge {% if match.status == 'live' %}b-red{% else %}b-blue{% endif %}">{{ match.get_status_display }}</span></td>
           </tr>
-        {% empty %}<tr><td colspan="5" style="text-align:center;padding:22px">No upcoming matches — schedule one.</td></tr>{% endfor %}
+        {% endfor %}
         </tbody>
       </table></div>
+      {% else %}
+      <div class="sp-empty"><span class="sp-empty-ic">⚽</span><strong>No upcoming fixtures</strong><p>Schedule the next fixture and it will appear here with the venue and competition.</p></div>
+      {% endif %}
     </div>
 
     <div class="sport-card">
-      <h2>🥇 Top scorers</h2>
-      <ul class="mini-list">
-        {% for row in top_scorers %}
-          <li><span><strong>{{ row.student.name }}</strong><br><small>{{ row.team.name }}</small></span><span class="badge b-green">{{ row.goals }} goal{{ row.goals|pluralize }}</span></li>
-        {% empty %}<li>Goals will appear once match events are recorded.</li>{% endfor %}
-      </ul>
+      <div class="sp-section-head">
+        <h2>📊 League standings</h2>
+        <form method="get" style="display:flex;gap:6px">
+          <select name="sport" onchange="this.form.submit()" style="padding:6px 9px;border:1px solid #cfdae6;border-radius:7px;font-size:.78rem">
+            <option value="">All sports</option>
+            {% for value,label in sport_choices %}<option value="{{ value }}" {% if selected_sport == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </form>
+      </div>
+      {% if standings %}
+      <div style="overflow-x:auto"><div class="sp-standings">
+        <div class="row head"><span class="pos">#</span><span>Team</span><span class="num">P</span><span class="num">W</span><span class="num">D</span><span class="num">L</span><span class="num">GF</span><span class="num">GA</span><span class="num">GD</span><span class="pts">Pts</span></div>
+        {% for row in standings %}
+        <div class="row">
+          <span class="pos">{{ row.position }}</span>
+          <span class="team"><a href="{% url 'module_sports:team_detail' row.team.id %}" style="color:inherit;text-decoration:none">{{ row.team.name }}</a>
+            <span class="sp-form-dots" style="margin-left:6px">{% for f in row.form %}<i class="{{ f.token|lower }}" title="{{ f.match.opponent }}">{{ f.token }}</i>{% endfor %}</span></span>
+          <span class="num">{{ row.played }}</span><span class="num">{{ row.wins }}</span><span class="num">{{ row.draws }}</span><span class="num">{{ row.losses }}</span>
+          <span class="num">{{ row.gf }}</span><span class="num">{{ row.ga }}</span><span class="num">{{ row.gd }}</span>
+          <span class="pts">{{ row.points }}</span>
+        </div>
+        {% endfor %}
+      </div></div>
+      {% else %}
+      <div class="sp-empty"><span class="sp-empty-ic">🏁</span><strong>No standings yet</strong><p>Complete a fixture with a score and the league table builds itself.</p></div>
+      {% endif %}
     </div>
   </div>
 
   <div>
     <div class="sport-card">
-      <h2>🏆 Standings (league)</h2>
-      {% for row in standings %}
-        <div class="standings-row">
-          <span>{{ row.position }}. {{ row.team.name }}</span>
-          <span><span class="badge b-green">{{ row.points }} pts</span> W{{ row.wins }} D{{ row.draws }} L{{ row.losses }}</span>
-        </div>
-      {% empty %}<p class="muted">No standings yet — completed matches generate them.</p>{% endfor %}
+      <h2>🥇 Top performers</h2>
+      <p class="sp-card-sub">Derived from recorded match events only.</p>
+      <ul class="mini-list">
+        {% for row in top_scorers %}
+          <li><span><strong>{{ row.student.name }}</strong><br><span class="muted-sm">{{ row.team.name }}</span></span><span class="badge b-green">{{ row.goals }} goal{{ row.goals|pluralize }}</span></li>
+        {% empty %}
+          <li class="muted" style="justify-content:center">Goals appear once match events are recorded.</li>
+        {% endfor %}
+      </ul>
+      {% if top_assists %}
+      <h2 style="margin-top:16px">🅰️ Most assists</h2>
+      <ul class="mini-list">
+        {% for row in top_assists %}
+          <li><span><strong>{{ row.student.name }}</strong><br><span class="muted-sm">{{ row.team.name }}</span></span><span class="badge b-blue">{{ row.assists }}</span></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if most_active %}
+      <h2 style="margin-top:16px">🏃 Most active</h2>
+      <ul class="mini-list">
+        {% for row in most_active %}
+          <li><span><strong>{{ row.student.name }}</strong><br><span class="muted-sm">{{ row.team.name }}</span></span><span class="badge b-gray">{{ row.apps }} apps · {{ row.minutes|default:0 }}′</span></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
     </div>
+
     <div class="sport-card">
-      <h2>🏅 Recent achievements</h2>
+      <h2>🏆 Recent achievements</h2>
       <ul class="mini-list">
         {% for achievement in recent_achievements %}
-          <li><span><strong>{{ achievement.tournament.name }}</strong><br><small>{% if achievement.student %}{{ achievement.student.name }}{% elif achievement.team %}{{ achievement.team.name }}{% else %}—{% endif %}</small></span><span class="badge b-purple">{{ achievement.get_placement_display }}</span></li>
-        {% empty %}<li>Record achievements from the tournament pages.</li>{% endfor %}
+          <li><span><strong>{{ achievement.tournament.name }}</strong><br>
+            <span class="muted-sm">{% if achievement.student %}{{ achievement.student.name }}{% elif achievement.team %}{{ achievement.team.name }}{% endif %}</span></span>
+            <span class="badge {% if achievement.placement == 'champion' %}b-green{% elif achievement.placement == 'runner_up' %}b-blue{% else %}b-gray{% endif %}">{{ achievement.get_placement_display }}</span></li>
+        {% empty %}
+          <li class="muted" style="justify-content:center">Record a tournament result to start the honours board.</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="sport-card">
+      <h2>🎭 Clubs at a glance</h2>
+      <ul class="mini-list">
+        <li><span><strong>{{ club_members }}</strong><br><span class="muted-sm">Active club members</span></span>
+          <a class="sport-btn sm secondary" href="{% url 'module_sports:clubs' %}">Open</a></li>
+        <li><span><strong>{{ events_count }}</strong><br><span class="muted-sm">Upcoming calendar events</span></span>
+          <a class="sport-btn sm secondary" href="{% url 'module_sports:events' %}">Calendar</a></li>
+        <li><span><strong>{{ matches_count }}</strong><br><span class="muted-sm">Matches on record</span></span>
+          <a class="sport-btn sm secondary" href="{% url 'module_sports:schedule' %}">Schedule</a></li>
       </ul>
     </div>
   </div>
 </div>
 
 <div id="matchModal" class="modal"><div class="modal-box"><h3>Schedule a match</h3>
+<p class="sp-modal-sub">Fixtures appear on the dashboard, team page and module schedule immediately.</p>
 <form class="sport-form" method="post" action="{% url 'module_sports:matches' %}">{% csrf_token %}
-  <label class="full">Team<select name="team_id" required>{% for team in teams_list %}<option value="{{ team.id }}">{{ team.name }} ({{ team.get_sport_display }})</option>{% endfor %}</select></label>
-  <label>Opponent *<input name="opponent" required></label><label>Type<select name="match_type">{% for v,l in match_type_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
-  <label>Date *<input type="date" name="date" required></label><label>Time<input type="time" name="time"></label>
-  <label>Venue<input name="venue"></label><label class="full">Notes<textarea name="notes" rows="2"></textarea></label>
-  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Schedule</button></div>
+  <label class="full">Team *<select name="team_id" required>{% for team in teams_list %}<option value="{{ team.id }}">{{ team.name }} · {{ team.get_sport_display }}</option>{% endfor %}</select></label>
+  <label>Opponent *<input name="opponent" required placeholder="e.g. St. Mary's School"></label>
+  <label>Date<input type="date" name="date" value="{{ today|date:'Y-m-d' }}"></label>
+  <label>Kick-off time<input type="time" name="time"></label>
+  <label>Venue<input name="venue" placeholder="e.g. Main pitch"></label>
+  <label>Competition<select name="match_type">{% for value,label in match_type_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+  <label class="full">Notes<textarea name="notes" rows="2" placeholder="Kit, transport, officials…"></textarea></label>
+  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Schedule match</button></div>
 </form></div></div>
 {% endblock %}

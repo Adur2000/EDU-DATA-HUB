@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ certificate.get_certificate_type_display }} — {{ certificate.student.name }}</title>
+<style>
+  @page { size: A4 portrait; margin: 7mm; }
+  body { margin: 0; background: #ffffff; }
+</style>
+</head>
+<body>
+  {% include "sports/certificate_design.html" %}
+</body>
+</html>

@@ -1,105 +1,151 @@
 {% extends "sports/base_sports.html" %}
-
 {% block sport_actions %}
   <button class="sport-btn primary" onclick="openSportModal('memberModal')">➕ Add member</button>
-  <button class="sport-btn secondary" onclick="openSportModal('meetingModal')">📅 Schedule meeting</button>
+  <button class="sport-btn secondary" onclick="openSportModal('meetingModal')">🗓️ Schedule meeting</button>
   <a class="sport-btn ghost" href="{% url 'module_sports:clubs' %}">← Clubs</a>
 {% endblock %}
 
 {% block sport_content %}
+<div class="sport-card" style="background:linear-gradient(120deg,#0d2b45 0%,#16456b 60%,#137a52 100%);border:0;color:#fff">
+  <p style="margin:0 0 6px;font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;color:#a7f3d0;font-weight:800">{{ club.get_club_type_display }}{% if club.category %} · {{ club.category }}{% endif %}</p>
+  <h2 style="margin:0;color:#fff;font-size:1.5rem">{{ club.name }}</h2>
+  <p style="margin:8px 0 0;color:#d7e3ee;font-size:.86rem">
+    Patron <strong style="color:#fff">{{ club.patron_teacher.full_name|default:"Unassigned" }}</strong>
+    {% if club.meeting_day %} · Meets <strong style="color:#fff">{{ club.meeting_day }}{% if club.meeting_time %} {{ club.meeting_time|time:"H:i" }}{% endif %}</strong>{% endif %}
+    {% if club.meeting_venue %} · {{ club.meeting_venue }}{% endif %}
+  </p>
+  {% if club.description %}<p style="margin:10px 0 0;color:#cfe0ee;font-size:.83rem;max-width:70ch">{{ club.description }}</p>{% endif %}
+</div>
+
 <div class="sport-kpis">
-  <div class="sport-kpi"><strong>{{ club.name }}</strong><span>{{ club.get_club_type_display }}{% if club.category %} · {{ club.category }}{% endif %}</span></div>
-  <div class="sport-kpi green"><strong>{{ club.member_count }}/{{ club.capacity }}</strong><span>Active members</span></div>
-  <div class="sport-kpi yellow"><strong>{{ club.waiting_count }}</strong><span>Waitlist</span></div>
-  <div class="sport-kpi blue"><strong>KES {{ club.budget_balance|floatformat:0 }}</strong><span>Budget balance</span></div>
+  <div class="sport-kpi green"><strong>{{ active_members|length }}</strong><span>Active members</span></div>
+  <div class="sport-kpi yellow"><strong>{{ waiting_members|length }}</strong><span>On the waitlist</span></div>
+  <div class="sport-kpi"><strong>{{ club.capacity }}</strong><span>Membership capacity</span></div>
+  <div class="sport-kpi blue"><strong>{% if attendance_rate is not None %}{{ attendance_rate }}%{% else %}—{% endif %}</strong><span>Meeting attendance</span></div>
+  <div class="sport-kpi purple"><strong>{{ club.budget_balance }}</strong><span>Budget balance</span></div>
 </div>
 
 <div class="sport-grid">
   <div>
     <div class="sport-card">
-      <h2>👥 Members</h2>
-      <ul class="mini-list">
+      <div class="sp-section-head"><h2>👥 Members</h2><span class="muted-sm">{{ active_members|length }} active · {{ waiting_members|length }} waiting</span></div>
+      {% if members %}
+      <div class="sp-table-wrap"><table class="sport-table">
+        <thead><tr><th>Student</th><th>Role</th><th>Status</th><th>Joined</th><th></th></tr></thead>
+        <tbody>
         {% for member in members %}
-          <li><span><strong>{{ member.student.name }}</strong> · {{ member.get_role_display }}{% if member.status == 'waiting' %} <span class="badge b-yellow">waitlist</span>{% endif %}</span><small>{{ member.joined_at|date:"d M Y" }}</small></li>
-        {% empty %}<li>No members yet.</li>{% endfor %}
-      </ul>
+          <tr>
+            <td><strong>{{ member.student.name }}</strong><br><span class="muted-sm">{{ member.student.student_id }}</span></td>
+            <td>{{ member.get_role_display }}</td>
+            <td><span class="badge {% if member.status == 'active' %}b-green{% else %}b-yellow{% endif %}">{{ member.get_status_display }}</span></td>
+            <td>{{ member.joined_at|date:"d M Y" }}</td>
+            <td>{% if member.status == 'waiting' %}
+              <form method="post">{% csrf_token %}<input type="hidden" name="action" value="approve_waitlist"><input type="hidden" name="member_id" value="{{ member.id }}"><button class="sport-btn sm success">Approve</button></form>
+            {% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}
+      <div class="sp-empty"><span class="sp-empty-ic">👥</span><strong>No members yet</strong><p>Add learners to the club — once capacity is reached new joiners are waitlisted.</p></div>
+      {% endif %}
     </div>
 
     <div class="sport-card">
-      <h2>📅 Meetings &amp; attendance</h2>
-      {% for meeting in meetings %}
-        <div style="border:1px solid #e5eaf2;border-radius:8px;padding:10px;margin-bottom:10px">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <strong>{{ meeting.date|date:"d M Y" }}{% if meeting.time %} · {{ meeting.time|time:"H:i" }}{% endif %} <span class="badge b-green">{{ meeting.attendance_count }} present</span></strong>
+      <div class="sp-section-head"><h2>🗓️ Meetings &amp; attendance</h2><button class="sport-btn sm secondary" onclick="openSportModal('meetingModal')">Schedule meeting</button></div>
+      {% if meetings %}
+        {% for meeting in meetings %}
+        <div style="border:1px solid #dfe7ef;border-radius:10px;padding:12px 14px;margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <div><strong>{{ meeting.date|date:"d M Y" }}</strong>{% if meeting.time %} · {{ meeting.time|time:"H:i" }}{% endif %}
+              <div class="muted-sm">{{ meeting.venue|default:club.meeting_venue|default:"Venue TBC" }}{% if meeting.agenda %} · {{ meeting.agenda }}{% endif %}</div></div>
+            <span class="badge b-blue">{{ meeting.attendance.count }} record{{ meeting.attendance.count|pluralize }}</span>
           </div>
-          {% if meeting.agenda %}<p class="muted-sm" style="margin:4px 0">{{ meeting.agenda }}</p>{% endif %}
-          {% if meeting.minutes %}<p class="muted-sm">{{ meeting.minutes }}</p>{% endif %}
-          <form method="post" style="margin-top:6px">{% csrf_token %}<input type="hidden" name="action" value="attendance"><input type="hidden" name="meeting_id" value="{{ meeting.id }}">
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              {% for attendance in meeting.attendance.all %}
-                <label style="font-size:.74rem;font-weight:500;display:flex;align-items:center;gap:3px"><input type="checkbox" name="present" value="{{ attendance.student_id }}" {% if attendance.present %}checked{% endif %}> {{ attendance.student.name }}</label>
+          <form method="post" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="action" value="attendance"><input type="hidden" name="meeting_id" value="{{ meeting.id }}">
+            <div style="display:flex;flex-wrap:wrap;gap:10px">
+              {% for record in meeting.attendance.all %}
+                <label style="display:flex;align-items:center;gap:6px;font-size:.78rem;font-weight:600">
+                  <input type="checkbox" name="present" value="{{ record.student_id }}" {% if record.present %}checked{% endif %}> {{ record.student.name }}
+                </label>
               {% endfor %}
             </div>
-            <button class="sport-btn secondary" style="padding:4px 8px;font-size:.72rem;margin-top:6px">Save attendance</button>
+            <button class="sport-btn sm secondary" style="margin-top:10px">Save attendance</button>
           </form>
         </div>
-      {% empty %}<p class="muted">No meetings yet.</p>{% endfor %}
+        {% endfor %}
+      {% else %}
+      <div class="sp-empty"><span class="sp-empty-ic">🗓️</span><strong>No meetings recorded</strong><p>Schedule the first meeting — members are marked present by default and you can adjust the register.</p></div>
+      {% endif %}
     </div>
   </div>
 
   <div>
     <div class="sport-card">
-      <h2>🏅 Activities, events &amp; achievements</h2>
-      <button class="sport-btn secondary" style="margin-bottom:10px" onclick="openSportModal('activityModal')">➕ Log activity</button>
+      <h2>🏅 Activities &amp; achievements</h2>
       <ul class="mini-list">
         {% for activity in activities %}
-          <li><span><strong>{{ activity.title }}</strong><br><small>{{ activity.get_activity_type_display }}{% if activity.outcome %} · {{ activity.outcome }}{% endif %}</small></span><small>{{ activity.date|date:"d M Y"|default:"—" }}</small></li>
-        {% empty %}<li>No activities logged yet.</li>{% endfor %}
+          <li><span><strong>{{ activity.title }}</strong><br><span class="muted-sm">{{ activity.get_activity_type_display }}{% if activity.date %} · {{ activity.date|date:"d M Y" }}{% endif %}{% if activity.outcome %} · {{ activity.outcome }}{% endif %}</span></span></li>
+        {% empty %}<li class="muted" style="justify-content:center">No activities logged yet.</li>{% endfor %}
       </ul>
+      <button class="sport-btn sm secondary" style="margin-top:12px" onclick="openSportModal('activityModal')">Log activity</button>
     </div>
+
     <div class="sport-card">
       <h2>💰 Budget</h2>
-      <button class="sport-btn secondary" style="margin-bottom:10px" onclick="openSportModal('budgetModal')">➕ Add entry</button>
       <ul class="mini-list">
         {% for entry in budget %}
-          <li><span>{{ entry.description }}</span><span><span class="badge {% if entry.category == 'allocation' %}b-green{% else %}b-red{% endif %}">{{ entry.get_category_display }} · KES {{ entry.amount|floatformat:0 }}</span></span></li>
-        {% empty %}<li>No budget entries yet.</li>{% endfor %}
+          <li><span><strong>{{ entry.description|default:entry.get_category_display }}</strong><br><span class="muted-sm">{{ entry.get_category_display }} · {{ entry.date|date:"d M Y" }}</span></span>
+            <span class="badge {% if entry.category == 'allocation' %}b-green{% else %}b-gray{% endif %}">{{ entry.amount }}</span></li>
+        {% empty %}<li class="muted" style="justify-content:center">No budget entries yet.</li>{% endfor %}
       </ul>
+      <button class="sport-btn sm secondary" style="margin-top:12px" onclick="openSportModal('budgetModal')">Add entry</button>
+    </div>
+
+    <div class="sport-card">
+      <h2>📜 Club certificates</h2>
+      <ul class="mini-list">
+        {% for certificate in certificates %}
+          <li><span><strong>{{ certificate.student.name }}</strong><br><span class="muted-sm">{{ certificate.get_certificate_type_display }} · {{ certificate.serial }}</span></span>
+            <a class="sport-btn sm secondary" href="{% url 'module_sports:certificate_preview' certificate.id %}">View</a></li>
+        {% empty %}<li class="muted" style="justify-content:center">No club certificates issued yet.</li>{% endfor %}
+      </ul>
+      <a class="sport-btn sm primary" style="margin-top:12px" href="{% url 'module_sports:certification_centre' %}?category=clubs">Certification Centre</a>
     </div>
   </div>
 </div>
 
 <div id="memberModal" class="modal"><div class="modal-box"><h3>Add member — {{ club.name }}</h3>
 <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="add_member">
-  <label class="full">Student<select name="student_id" required>{% for s in students %}<option value="{{ s.id }}">{{ s.name }} ({{ s.student_id }})</option>{% endfor %}</select></label>
-  <label>Role<select name="role"><option value="member">Member</option><option value="leader">Leader</option><option value="secretary">Secretary</option></select></label>
+  <label class="full">Student *<select name="student_id" required>{% for student in students %}<option value="{{ student.id }}">{{ student.name }} ({{ student.student_id }})</option>{% endfor %}</select></label>
+  <label class="full">Role<select name="role"><option value="member">Member</option><option value="chairperson">Chairperson</option><option value="secretary">Secretary</option><option value="treasurer">Treasurer</option></select></label>
   <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Add member</button></div>
 </form></div></div>
 
-<div id="meetingModal" class="modal"><div class="modal-box"><h3>Schedule meeting — {{ club.name }}</h3>
+<div id="meetingModal" class="modal"><div class="modal-box"><h3>Schedule a meeting</h3>
 <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="meeting">
-  <label>Date *<input type="date" name="date" required></label><label>Time<input type="time" name="time"></label>
-  <label>Venue<input name="venue"></label>
+  <label>Date<input type="date" name="date" value="{{ today|date:'Y-m-d' }}"></label>
+  <label>Time<input type="time" name="time"></label>
+  <label class="full">Venue<input name="venue" value="{{ club.meeting_venue }}" maxlength="120"></label>
   <label class="full">Agenda<textarea name="agenda" rows="2"></textarea></label>
   <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Schedule</button></div>
 </form></div></div>
 
-<div id="activityModal" class="modal"><div class="modal-box"><h3>Log activity / achievement</h3>
+<div id="activityModal" class="modal"><div class="modal-box"><h3>Log activity or achievement</h3>
 <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="activity">
-  <label class="full">Title *<input name="title" required></label>
-  <label>Type<select name="activity_type">{% for v,l in activity_type_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
-  <label>Date<input type="date" name="date"></label>
-  <label class="full">Outcome / award<input name="outcome" placeholder="e.g. 1st place in Regional Science Fair"></label>
+  <label class="full">Title *<input name="title" required maxlength="160"></label>
+  <label>Type<select name="activity_type">{% for value,label in activity_type_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+  <label>Date<input type="date" name="date" value="{{ today|date:'Y-m-d' }}"></label>
   <label class="full">Description<textarea name="description" rows="2"></textarea></label>
-  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Log</button></div>
+  <label class="full">Outcome<input name="outcome" maxlength="160" placeholder="e.g. Regional finalists"></label>
+  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Save</button></div>
 </form></div></div>
 
-<div id="budgetModal" class="modal"><div class="modal-box"><h3>Budget entry</h3>
+<div id="budgetModal" class="modal"><div class="modal-box"><h3>Add budget entry</h3>
 <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="budget">
   <label>Category<select name="category"><option value="allocation">Allocation</option><option value="expense">Expense</option></select></label>
-  <label>Amount (KES) *<input type="number" step="0.01" name="amount" required></label>
-  <label class="full">Description *<input name="description" required placeholder="e.g. T-shirts, equipment, transport"></label>
-  <label>Date<input type="date" name="date"></label>
-  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Save</button></div>
+  <label>Amount<input type="number" step="0.01" name="amount" required></label>
+  <label class="full">Description<input name="description" maxlength="200"></label>
+  <label class="full">Date<input type="date" name="date" value="{{ today|date:'Y-m-d' }}"></label>
+  <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Save entry</button></div>
 </form></div></div>
 {% endblock %}

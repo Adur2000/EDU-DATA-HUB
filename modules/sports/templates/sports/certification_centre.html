@@ -1,0 +1,157 @@
+{% extends "sports/base_sports.html" %}
+{% block sport_actions %}
+  <button class="sport-btn primary" onclick="document.getElementById('issueForm').scrollIntoView({behavior:'smooth'})">➕ Issue certificates</button>
+  <button class="sport-btn ghost" onclick="spPreview()">👁️ Preview design</button>
+{% endblock %}
+
+{% block sport_content %}
+<div class="sport-kpis">
+  <div class="sport-kpi"><strong>{{ stats.total }}</strong><span>Certificates issued</span></div>
+  <div class="sport-kpi green"><strong>{{ stats.sports }}</strong><span>Sports certificates</span></div>
+  <div class="sport-kpi blue"><strong>{{ stats.clubs }}</strong><span>Club &amp; society certificates</span></div>
+  <div class="sport-kpi yellow"><strong>{{ stats.this_year }}</strong><span>Issued this year</span></div>
+</div>
+
+<div class="sport-grid">
+  <div class="sport-card" id="issueForm">
+    <h2>🖊️ Issue certificates</h2>
+    <p class="sp-card-sub">Issue one or many at once. Students who already hold the same certificate are skipped — never duplicated.</p>
+    <form class="sport-form" method="post" id="certForm">{% csrf_token %}<input type="hidden" name="action" value="issue">
+      <label>Category<select name="category" id="certCategory" onchange="spFilterActivities()">
+        <option value="sports">Sports</option>
+        <option value="clubs">Clubs &amp; Societies</option>
+      </select></label>
+      <label>Certificate type<select name="certificate_type" id="certType">
+        {% for value,label in cert_type_choices %}<option value="{{ value }}" {% if value == 'participation' %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label>
+      <label class="full">Activity / event *<select id="certTitle" onchange="spCustomTitle()">
+        <option value="">— select an activity —</option>
+        {% for activity in activities %}<option value="{{ activity.value }}" data-category="{{ activity.category }}">{{ activity.label }}</option>{% endfor %}
+      </select>
+        <input name="title" id="certCustomTitle" required placeholder="…or type a custom activity name" style="margin-top:7px"></label>
+      <label>Issue date<input type="date" name="date" value="{{ today|date:'Y-m-d' }}"></label>
+      <label>Design<select name="template" id="certTemplate">
+        {% for value,label in template_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select></label>
+      <label class="full">Authorised signatory<input name="signatory" maxlength="120" placeholder="e.g. Principal J. Otieno"></label>
+      <label class="full">Achievement / detail<input name="detail" maxlength="200" placeholder="e.g. Champions · undefeated season"></label>
+      <label class="full">Citation (optional)<textarea name="citation" rows="2" placeholder="A short line printed on the certificate"></textarea></label>
+      <div class="full">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap">
+          <strong style="font-size:.78rem;color:#334155">Students</strong>
+          <label style="display:flex;align-items:center;gap:6px;font-size:.75rem;font-weight:700;color:#475569">
+            <input type="checkbox" onchange="spToggleAll(this,'student_ids')" style="width:auto;margin:0"> Select all
+          </label>
+        </div>
+        <select name="student_ids" multiple size="8" style="width:100%;padding:9px 11px;border:1px solid #cfdae6;border-radius:8px;font:inherit;font-size:.86rem">
+          {% for student in students %}<option value="{{ student.id }}">{{ student.name }} ({{ student.student_id }})</option>{% endfor %}
+        </select>
+        <p class="sp-hint">Ctrl/Cmd-click to choose several students, or tick “Select all”.</p>
+      </div>
+      <div class="modal-actions full">
+        <button type="button" class="sport-btn secondary" onclick="spPreview()">Preview design</button>
+        <button class="sport-btn primary">Issue certificates</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="sport-card">
+    <h2>📜 Register</h2>
+    <p class="sp-card-sub">Every certificate carries a unique, never-reused serial that can be verified publicly.</p>
+    <ul class="mini-list">
+      {% for row in stats.by_type|slice:":8" %}
+        <li><span>{{ row.certificate_type|title }}</span><span class="badge b-gray">{{ row.n }}</span></li>
+      {% empty %}
+        <li class="muted" style="justify-content:center">No certificates issued yet.</li>
+      {% endfor %}
+    </ul>
+    <div class="sp-notice info" style="margin-top:14px">🔎 <div>Serial format <strong>EDH-SPT-YYYY-NNNNNN</strong>. Anyone with the serial can verify authenticity without seeing other student data.</div></div>
+  </div>
+</div>
+
+<div class="sport-card">
+  <div class="sp-section-head">
+    <h2>🗂️ Issued certificates</h2>
+    <form method="get" class="sport-search" style="margin:0">
+      <input name="q" value="{{ query }}" placeholder="Search student, activity or serial" aria-label="Search certificates">
+      <select name="category" aria-label="Category filter">
+        <option value="">All categories</option>
+        <option value="sports" {% if selected_category == 'sports' %}selected{% endif %}>Sports</option>
+        <option value="clubs" {% if selected_category == 'clubs' %}selected{% endif %}>Clubs &amp; Societies</option>
+      </select>
+      <select name="type" aria-label="Type filter">
+        <option value="">All types</option>
+        {% for value,label in cert_type_choices %}<option value="{{ value }}" {% if selected_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <button class="sport-btn secondary">Filter</button>
+    </form>
+  </div>
+
+  {% if page_obj %}
+  <form method="get" action="{% url 'module_sports:certificate_bulk_pdf' %}">
+    <div class="sp-table-wrap"><table class="sport-table">
+      <thead><tr><th style="width:34px"><input type="checkbox" onchange="spToggleAll(this,'certificate_ids')" aria-label="Select all certificates"></th><th>Serial</th><th>Student</th><th>Activity</th><th>Type</th><th>Design</th><th>Issued</th><th></th></tr></thead>
+      <tbody>
+      {% for certificate in page_obj %}
+        <tr>
+          <td><input type="checkbox" name="certificate_ids" value="{{ certificate.id }}" aria-label="Select {{ certificate.serial }}"></td>
+          <td><strong style="font-variant-numeric:tabular-nums">{{ certificate.serial }}</strong></td>
+          <td>{{ certificate.student.name }}</td>
+          <td>{{ certificate.title }}{% if certificate.detail %}<br><span class="muted-sm">{{ certificate.detail }}</span>{% endif %}</td>
+          <td><span class="badge {% if certificate.category == 'clubs' %}b-blue{% else %}b-green{% endif %}">{{ certificate.get_certificate_type_display }}</span></td>
+          <td class="muted-sm">{{ certificate.get_template_display }}</td>
+          <td>{{ certificate.date|date:"d M Y" }}</td>
+          <td style="white-space:nowrap">
+            <a class="sport-btn sm secondary" href="{% url 'module_sports:certificate_preview' certificate.id %}">Preview</a>
+            <a class="sport-btn sm ghost" href="{% url 'module_sports:certificate_pdf' certificate.id %}" target="_blank">PDF</a>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <div class="modal-actions" style="justify-content:flex-start">
+      <button class="sport-btn primary">⬇️ Download selected (ZIP)</button>
+    </div>
+  </form>
+
+  {% if page_obj.has_other_pages %}
+  <div class="sp-pager">
+    {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">← Previous</a>{% endif %}
+    <span class="current">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Next →</a>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="sp-empty"><span class="sp-empty-ic">📜</span><strong>No certificates match this view</strong>
+    <p>Issue participation, achievement, leadership or championship certificates from the form above.</p></div>
+  {% endif %}
+</div>
+
+<script>
+function spFilterActivities(){
+  var category = document.getElementById('certCategory').value;
+  var title = document.getElementById('certTitle');
+  Array.prototype.forEach.call(title.options, function(option){
+    if (!option.value){ return; }
+    var match = option.getAttribute('data-category') === category;
+    option.hidden = !match;
+    option.disabled = !match;
+    if (!match && title.value === option.value){ title.value = ''; }
+  });
+}
+function spCustomTitle(){
+  var title = document.getElementById('certTitle');
+  var custom = document.getElementById('certCustomTitle');
+  if (title.value){ custom.value = title.value; }
+}
+function spPreview(){
+  var params = new URLSearchParams({
+    template: document.getElementById('certTemplate').value,
+    category: document.getElementById('certCategory').value,
+    certificate_type: document.getElementById('certType').value,
+    title: document.getElementById('certCustomTitle').value || document.getElementById('certTitle').value || 'Inter-House Athletics 2026'
+  });
+  window.open("{% url 'module_sports:certificate_sample' %}?" + params.toString(), '_blank');
+}
+</script>
+{% endblock %}

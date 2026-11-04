@@ -412,28 +412,132 @@ class Tournament(models.Model):
     @property
     def champion(self):
         if self.format == "knockout":
-            finals = self.tournament_matches.filter(round__gt=0).order_by("-round")
+            finals = self.tournament_matches.select_related("match__team").filter(round__gt=0).order_by("-round")
             final = finals.first()
-            if final and final.match.status == "completed" and final.match.home_score is not None:
+            if final and final.match is not None and final.match.status == "completed" and final.match.home_score is not None:
                 return final.match.team if final.match.home_score > (final.match.away_score or 0) else None
             return None
         # League: top of standings
         standings = sorted(self.teams.all(), key=lambda t: (t.points, t.goals_for - t.goals_against), reverse=True)
         return standings[0] if standings else None
 
+    @property
+    def champion_label(self):
+        """Champion's name, including a visiting school's side (for display)."""
+        if self.format == "knockout":
+            final = self.tournament_matches.select_related("match__team").order_by(
+                "-round", "position").first()
+            if final is None:
+                return ""
+            if final.match_id:
+                if final.match.status == "completed" and final.match.home_score is not None:
+                    if final.match.home_score > (final.match.away_score or 0):
+                        return final.home_name
+                    if final.match.home_score < (final.match.away_score or 0):
+                        return final.away_name
+                    return ""
+                return ""
+            if final.winner_label:
+                return final.winner_label
+            if final.home_score is not None and final.away_score is not None:
+                if final.home_score > final.away_score:
+                    return final.home_name
+                if final.away_score > final.home_score:
+                    return final.away_name
+            return ""
+        standings_rows = sorted(
+            self.teams.all(), key=lambda t: (t.points, t.goals_for - t.goals_against), reverse=True)
+        return standings_rows[0].name if standings_rows else ""
+
+
+class TournamentEntry(models.Model):
+    """A tournament participant.
+
+    Either one of our own teams (``team`` set) or a visiting school's side
+    (``team`` empty, ``school_name`` filled). Keeping both in one table lets
+    inter-school invitations use the same bracket, fixtures and honours board
+    without ever exposing another school's records.
+    """
+
+    tournament = models.ForeignKey(Tournament, on_delete=models.CASCADE, related_name="entries")
+    team = models.ForeignKey(SportTeam, on_delete=models.SET_NULL, null=True, blank=True,
+                             related_name="tournament_entries")
+    name = models.CharField(max_length=120, help_text="Team name as it appears on the draw")
+    school_name = models.CharField(max_length=160, blank=True)
+    contact_name = models.CharField(max_length=120, blank=True)
+    contact_phone = models.CharField(max_length=40, blank=True)
+    seed = models.PositiveSmallIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["seed", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["tournament", "name"], name="unique_tournament_entry_name"),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.school_name})" if self.school_name else self.name
+
+    @property
+    def is_external(self):
+        return self.team_id is None
+
+    @property
+    def school_label(self):
+        if self.school_name:
+            return self.school_name
+        return self.team.school.name if self.team_id and self.team.school_id else ""
+
 
 class TournamentMatch(models.Model):
     tournament = models.ForeignKey(Tournament, on_delete=models.CASCADE, related_name="tournament_matches")
-    match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="tournament_matches")
+    match = models.ForeignKey(Match, on_delete=models.CASCADE, null=True, blank=True,
+                              related_name="tournament_matches")
     round = models.PositiveSmallIntegerField(default=1)
     position = models.PositiveSmallIntegerField(default=0)
     bracket_label = models.CharField(max_length=20, blank=True)
+    #: Names captured at draw time, so a tie still displays when neither side
+    #: is one of our teams (visiting schools) and when a team is later removed.
+    home_label = models.CharField(max_length=120, blank=True)
+    away_label = models.CharField(max_length=120, blank=True)
+    #: Scores for ties between two visiting sides (no Match row to attach to).
+    home_score = models.PositiveSmallIntegerField(null=True, blank=True)
+    away_score = models.PositiveSmallIntegerField(null=True, blank=True)
+    winner_label = models.CharField(max_length=120, blank=True)
 
     class Meta:
         ordering = ["round", "position"]
 
     def __str__(self):
         return f"{self.tournament.name} R{self.round} #{self.position}"
+
+    @property
+    def home_name(self):
+        return self.home_label or (self.match.team.name if self.match_id else "TBC")
+
+    @property
+    def away_name(self):
+        return self.away_label or (self.match.opponent if self.match_id else "TBC")
+
+    @property
+    def display_home_score(self):
+        if self.match_id:
+            return self.match.home_score
+        return self.home_score
+
+    @property
+    def display_away_score(self):
+        if self.match_id:
+            return self.match.away_score
+        return self.away_score
+
+    @property
+    def display_status(self):
+        if self.match_id:
+            return self.match.get_status_display()
+        if self.home_score is not None and self.away_score is not None:
+            return "Completed"
+        return "Scheduled"
 
 
 class TournamentAchievement(models.Model):
@@ -457,23 +561,122 @@ class TournamentAchievement(models.Model):
         return f"{self.tournament.name} · {who} · {self.get_placement_display()}"
 
 
+CERTIFICATE_PREFIX = "EDH-SPT"
+
+
+def next_certificate_serial(year=None):
+    """Allocate the next human-readable certificate serial.
+
+    Format: ``EDH-SPT-2026-000001``. Serials are compared as zero-padded
+    strings so ``order_by("-serial")`` yields the highest sequence number;
+    the unique constraint is the real guarantee, and callers retry on a
+    collision (see :meth:`Certificate.save`).
+    """
+    year = year or timezone.localdate().year
+    prefix = f"{CERTIFICATE_PREFIX}-{year}-"
+    last = (
+        Certificate.objects.filter(serial__startswith=prefix)
+        .order_by("-serial")
+        .values_list("serial", flat=True)
+        .first()
+    )
+    seq = 1
+    if last:
+        tail = last.rsplit("-", 1)[-1]
+        if tail.isdigit():
+            seq = int(tail) + 1
+    return f"{prefix}{seq:06d}"
+
+
 class Certificate(models.Model):
-    CERT_TYPE_CHOICES = [("participation", "Participation"), ("award", "Award")]
+    CERT_TYPE_CHOICES = [
+        ("participation", "Certificate of Participation"),
+        ("achievement", "Certificate of Achievement"),
+        ("excellence", "Certificate of Excellence"),
+        ("champion", "Tournament Champion"),
+        ("runner_up", "Tournament Runner-Up"),
+        ("leadership", "Leadership Award"),
+        ("mvp", "Most Valuable Player"),
+        ("contribution", "Outstanding Contribution"),
+        # Legacy value kept so older certificates still render correctly.
+        ("award", "Award"),
+    ]
+    CATEGORY_CHOICES = [("sports", "Sports"), ("clubs", "Clubs & Societies")]
+    TEMPLATE_CHOICES = [
+        ("institutional", "Academic & Institutional"),
+        ("excellence", "Sports Excellence"),
+    ]
 
     school = models.ForeignKey("results.School", on_delete=models.CASCADE, related_name="sports_certificates")
     student = models.ForeignKey("results.Student", on_delete=models.CASCADE, related_name="sports_certificates")
-    certificate_type = models.CharField(max_length=14, choices=CERT_TYPE_CHOICES)
+    serial = models.CharField(max_length=32, unique=True, blank=True, db_index=True,
+                              help_text="System-generated, never reused (EDH-SPT-YYYY-NNNNNN)")
+    certificate_type = models.CharField(max_length=32, choices=CERT_TYPE_CHOICES)
+    category = models.CharField(max_length=10, choices=CATEGORY_CHOICES, default="sports")
     title = models.CharField(max_length=200, help_text="Event / tournament / activity name")
     detail = models.CharField(max_length=200, blank=True, help_text="Achievement, placement or award")
+    citation = models.TextField(blank=True, help_text="Optional citation shown on the certificate")
+    signatory = models.CharField(max_length=120, blank=True, help_text="Authorised signatory")
+    template = models.CharField(max_length=16, choices=TEMPLATE_CHOICES, default="institutional")
     date = models.DateField(default=timezone.localdate)
     issued_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["-date"]
+        ordering = ["-date", "-id"]
 
     def __str__(self):
         return f"{self.student.name} · {self.title}"
+
+    def save(self, *args, **kwargs):
+        """Assign a unique serial on first save (retrying on collisions)."""
+        if self.serial:
+            return super().save(*args, **kwargs)
+        from django.db import IntegrityError, transaction
+
+        for _ in range(20):
+            self.serial = next_certificate_serial(self.date.year if self.date else None)
+            try:
+                with transaction.atomic():
+                    return super().save(*args, **kwargs)
+            except IntegrityError:
+                # Another certificate took this serial between allocation and
+                # insert — take the next one. Any other integrity failure is a
+                # real error and is re-raised untouched.
+                taken = Certificate.objects.filter(serial=self.serial).exists()
+                self.serial = ""
+                if not taken:
+                    raise
+        raise IntegrityError("Could not allocate a unique certificate serial.")
+
+    @property
+    def verify_path_serial(self):
+        return self.serial or ""
+
+    #: Headline words used by the printable designs.
+    HEADING_WORDS = {
+        "participation": "PARTICIPATION",
+        "achievement": "ACHIEVEMENT",
+        "excellence": "EXCELLENCE",
+        "champion": "CHAMPION",
+        "runner_up": "RUNNER-UP",
+        "leadership": "LEADERSHIP",
+        "mvp": "MOST VALUABLE PLAYER",
+        "contribution": "OUTSTANDING CONTRIBUTION",
+        "award": "ACHIEVEMENT",
+    }
+
+    @property
+    def heading_top(self):
+        return "SPORTS" if self.category == "sports" else "CLUBS & SOCIETIES"
+
+    @property
+    def heading_main(self):
+        return self.HEADING_WORDS.get(self.certificate_type, "ACHIEVEMENT")
+
+    @property
+    def is_participation(self):
+        return self.certificate_type == "participation"
 
 
 # =========================================================
@@ -501,6 +704,11 @@ class EquipmentItem(models.Model):
     @property
     def out_count(self):
         return self.checkouts.filter(status="out").aggregate(total=models.Sum("quantity"))["total"] or 0
+
+    @property
+    def available_count(self):
+        """Units currently in the store (never negative)."""
+        return max(self.quantity - self.out_count, 0)
 
 
 class EquipmentCheckout(models.Model):

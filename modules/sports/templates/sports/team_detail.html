@@ -1,5 +1,4 @@
 {% extends "sports/base_sports.html" %}
-
 {% block sport_actions %}
   <button class="sport-btn primary" onclick="openSportModal('memberModal')">➕ Add player</button>
   <button class="sport-btn secondary" onclick="openSportModal('photoModal')">📷 Upload photo</button>
@@ -7,90 +6,229 @@
 {% endblock %}
 
 {% block sport_content %}
-<div class="sport-kpis">
-  <div class="sport-kpi"><strong>{{ team.name }}</strong><span>{{ team.get_sport_display }} · {{ team.get_age_group_display }} · {{ team.get_gender_display }} · {{ team.season }}</span></div>
-  <div class="sport-kpi green"><strong>{{ team.roster_count }}</strong><span>Active players</span></div>
-  <div class="sport-kpi"><strong>{{ team.played }}</strong><span>Matches played</span></div>
-  <div class="sport-kpi green"><strong>{{ team.wins }}-{{ team.draws }}-{{ team.losses }}</strong><span>W-D-L · {{ team.points }} pts</span></div>
-  <div class="sport-kpi blue"><strong>{{ team.goals_for }}:{{ team.goals_against }}</strong><span>Goals for:against</span></div>
-</div>
-
-<div class="sport-grid">
-  <div>
-    <div class="sport-card">
-      <h2>👥 Roster &amp; player statistics</h2>
-      <div style="overflow:auto"><table class="sport-table">
-        <thead><tr><th>Player</th><th>Position</th><th>Jersey</th><th>Height/Weight</th><th>Apps</th><th>Goals</th><th>Assists</th><th>YC/RC</th><th>Minutes</th></tr></thead>
-        <tbody>
-        {% for row in stats %}
-          <tr>
-            <td><strong>{{ row.member.student.name }}</strong>{% if row.member.is_captain %} <span class="badge b-purple">C</span>{% endif %}</td>
-            <td>{{ row.member.get_position_display }}</td>
-            <td>{{ row.member.jersey_number|default:"—" }}</td>
-            <td>{{ row.member.height_cm|default:"—" }} / {{ row.member.weight_kg|default:"—" }}</td>
-            <td>{{ row.appearances }}</td>
-            <td><span class="badge b-green">{{ row.goals }}</span></td>
-            <td>{{ row.assists }}</td>
-            <td>{{ row.yellows }}/{{ row.reds }}</td>
-            <td>{{ row.minutes }}</td>
-          </tr>
-        {% empty %}<tr><td colspan="9" style="text-align:center;padding:22px">No players yet — add the first one.</td></tr>{% endfor %}
-        </tbody>
-      </table></div>
+<div class="sport-card" style="background:linear-gradient(120deg,#0d2b45 0%,#16456b 62%,#137a52 100%);border:0;color:#fff">
+  <div style="display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:flex-start">
+    <div>
+      <p style="margin:0 0 6px;font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;color:#a7f3d0;font-weight:800">{{ team.get_sport_display }} · {{ team.get_age_group_display }} · {{ team.get_gender_display }} · Season {{ team.season }}</p>
+      <h2 style="margin:0;color:#fff;font-size:1.55rem">{{ team.name }}</h2>
+      <p style="margin:8px 0 0;color:#d7e3ee;font-size:.86rem">
+        Coach <strong style="color:#fff">{{ team.coach.full_name|default:"Unassigned" }}</strong>
+        {% if members %}{% for member in members %}{% if member.is_captain %} · Captain <strong style="color:#fff">{{ member.student.name }}</strong>{% endif %}{% endfor %}{% endif %}
+      </p>
+      {% if team.description %}<p style="margin:10px 0 0;color:#cfe0ee;font-size:.83rem;max-width:70ch">{{ team.description }}</p>{% endif %}
     </div>
-
-    <div class="sport-card">
-      <h2>⚽ Match history</h2>
-      <div style="overflow:auto"><table class="sport-table">
-        <thead><tr><th>Opponent</th><th>Date</th><th>Type</th><th>Score</th><th>Status</th><th></th></tr></thead>
-        <tbody>
-        {% for match in matches %}
-          <tr>
-            <td>{{ match.opponent }}</td>
-            <td>{{ match.date|date:"d M Y" }}</td>
-            <td><span class="badge b-blue">{{ match.get_match_type_display }}</span></td>
-            <td>{% if match.home_score is not None %}<strong>{{ match.home_score }} – {{ match.away_score }}</strong>{% else %}—{% endif %}</td>
-            <td><span class="badge {% if match.status == 'completed' %}b-green{% elif match.status == 'live' %}b-red{% else %}b-gray{% endif %}">{{ match.get_status_display }}</span></td>
-            <td><a class="sport-btn secondary" style="padding:4px 8px;font-size:.72rem" href="{% url 'module_sports:match_detail' match.id %}">Details</a></td>
-          </tr>
-        {% empty %}<tr><td colspan="6" style="text-align:center;padding:20px">No matches yet.</td></tr>{% endfor %}
-        </tbody>
-      </table></div>
-    </div>
-  </div>
-  <div>
-    <div class="sport-card">
-      <h2>🏆 Standings</h2>
-      {% for row in standings %}
-        <div class="standings-row"><span>{{ row.position }}. {{ row.team.name }}</span><span><span class="badge b-green">{{ row.points }} pts</span></span></div>
-      {% endfor %}
-    </div>
-    <div class="sport-card">
-      <h2>📷 Photo gallery</h2>
-      <div class="photo-grid">
-        {% for photo in photos %}
-          <div><img src="{{ photo.image.url }}" alt=""><p class="muted-sm">{{ photo.caption }}</p></div>
-        {% empty %}<p class="muted">No photos yet — upload team or action shots.</p>{% endfor %}
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <div style="background:rgba(255,255,255,.12);border-radius:10px;padding:10px 14px;text-align:center">
+        <strong style="display:block;font-size:1.3rem">{{ team.wins }}-{{ team.draws }}-{{ team.losses }}</strong>
+        <span style="font-size:.68rem;color:#d7e3ee;text-transform:uppercase;letter-spacing:.08em">W-D-L</span>
+      </div>
+      <div style="background:rgba(255,255,255,.12);border-radius:10px;padding:10px 14px;text-align:center">
+        <strong style="display:block;font-size:1.3rem">{{ team.points }}</strong>
+        <span style="font-size:.68rem;color:#d7e3ee;text-transform:uppercase;letter-spacing:.08em">Points</span>
+      </div>
+      <div style="background:rgba(255,255,255,.12);border-radius:10px;padding:10px 14px;text-align:center">
+        <strong style="display:block;font-size:1.3rem">{{ team.goals_for }}:{{ team.goals_against }}</strong>
+        <span style="font-size:.68rem;color:#d7e3ee;text-transform:uppercase;letter-spacing:.08em">Goals</span>
       </div>
     </div>
   </div>
 </div>
 
+<div class="tabs" role="tablist">
+  <a class="tab active" href="#overview" onclick="spTab(event,'overview')">Overview</a>
+  <a class="tab" href="#squad" onclick="spTab(event,'squad')">Squad ({{ members|length }})</a>
+  <a class="tab" href="#fixtures" onclick="spTab(event,'fixtures')">Fixtures</a>
+  <a class="tab" href="#stats" onclick="spTab(event,'stats')">Statistics</a>
+  <a class="tab" href="#honours" onclick="spTab(event,'honours')">Achievements</a>
+  <a class="tab" href="#media" onclick="spTab(event,'media')">Media</a>
+</div>
+
+<div class="sp-pane" id="pane-overview">
+  <div class="sport-grid">
+    <div class="sport-card">
+      <h2>📋 Team profile</h2>
+      <div class="sp-table-wrap"><table class="sport-table">
+        <tbody>
+          <tr><td><strong>Sport</strong></td><td>{{ team.get_sport_display }}</td></tr>
+          <tr><td><strong>Age group</strong></td><td>{{ team.get_age_group_display }}</td></tr>
+          <tr><td><strong>Category</strong></td><td>{{ team.get_gender_display }}</td></tr>
+          <tr><td><strong>Coach</strong></td><td>{{ team.coach.full_name|default:"Unassigned" }}</td></tr>
+          <tr><td><strong>Captain</strong></td><td>{% for member in members %}{% if member.is_captain %}{{ member.student.name }}{% endif %}{% empty %}—{% endfor %}</td></tr>
+          <tr><td><strong>Season</strong></td><td>{{ team.season }}</td></tr>
+          <tr><td><strong>Status</strong></td><td>{% if team.is_active %}<span class="badge b-green">Active</span>{% else %}<span class="badge b-gray">Inactive</span>{% endif %}</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="sport-card">
+      <h2>📈 Recent form</h2>
+      {% if form %}
+      <div class="sp-form-dots" style="margin-bottom:12px">
+        {% for f in form %}<i class="{{ f.token|lower }}" title="{{ f.match.opponent }} · {{ f.match.home_score }}-{{ f.match.away_score }}">{{ f.token }}</i>{% endfor %}
+      </div>
+      <ul class="mini-list">
+        {% for f in form reversed %}
+          <li><span>{{ f.match.opponent }}<br><span class="muted-sm">{{ f.match.date|date:"d M Y" }}</span></span>
+            <span class="badge {% if f.token == 'W' %}b-green{% elif f.token == 'L' %}b-red{% else %}b-gray{% endif %}">{{ f.match.home_score }}–{{ f.match.away_score }}</span></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="sp-empty"><span class="sp-empty-ic">📈</span><strong>No results yet</strong><p>Form appears after the first completed fixture.</p></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="sp-pane" id="pane-squad" style="display:none">
+  <div class="sport-card">
+    <div class="sp-section-head"><h2>👥 Squad</h2><span class="muted-sm">{{ members|length }} registered</span></div>
+    {% if members %}
+    <div class="sp-table-wrap"><table class="sport-table">
+      <thead><tr><th>Player</th><th>Position</th><th class="num">Jersey</th><th>Captain</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for member in members %}
+        <tr>
+          <td><strong>{{ member.student.name }}</strong><br><span class="muted-sm">{{ member.student.student_id }}</span></td>
+          <td>{{ member.get_position_display }}</td>
+          <td class="num">{{ member.jersey_number|default:"—" }}</td>
+          <td>{% if member.is_captain %}<span class="badge b-yellow">Captain</span>{% else %}—{% endif %}</td>
+          <td><span class="badge {% if member.status == 'active' %}b-green{% else %}b-gray{% endif %}">{{ member.get_status_display }}</span></td>
+          <td style="white-space:nowrap">
+            {% if not member.is_captain %}
+            <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="set_captain"><input type="hidden" name="member_id" value="{{ member.id }}"><button class="sport-btn sm ghost" title="Make captain">C</button></form>
+            {% endif %}
+            <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="toggle_member"><input type="hidden" name="member_id" value="{{ member.id }}"><button class="sport-btn sm {% if member.status == 'active' %}warning{% else %}success{% endif %}">{% if member.status == 'active' %}Deactivate{% else %}Activate{% endif %}</button></form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="sp-empty"><span class="sp-empty-ic">👥</span><strong>No players yet</strong><p>Add learners to build the roster and unlock player statistics.</p>
+      <button class="sport-btn primary" style="margin-top:14px" onclick="openSportModal('memberModal')">Add player</button></div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="sp-pane" id="pane-fixtures" style="display:none">
+  <div class="sport-card">
+    <h2>⚽ Upcoming fixtures</h2>
+    {% if upcoming_matches %}
+    <div class="sp-table-wrap"><table class="sport-table">
+      <thead><tr><th>Date</th><th>Opponent</th><th>Competition</th><th>Venue</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for match in upcoming_matches %}
+        <tr><td>{{ match.date|date:"d M Y" }}{% if match.time %} · {{ match.time|time:"H:i" }}{% endif %}</td>
+          <td><strong>{{ match.opponent }}</strong></td>
+          <td>{{ match.tournament.name|default:match.get_match_type_display }}</td>
+          <td>{{ match.venue|default:"TBC" }}</td>
+          <td><span class="badge {% if match.status == 'live' %}b-red{% else %}b-blue{% endif %}">{{ match.get_status_display }}</span></td>
+          <td><a class="sport-btn sm secondary" href="{% url 'module_sports:match_detail' match.id %}">Open</a></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<div class="sp-empty"><span class="sp-empty-ic">📅</span><strong>No fixtures scheduled</strong><p>Add a fixture from the Matches page and it appears here.</p></div>{% endif %}
+  </div>
+  <div class="sport-card">
+    <h2>✅ Results</h2>
+    {% if past_matches %}
+    <div class="sp-table-wrap"><table class="sport-table">
+      <thead><tr><th>Date</th><th>Opponent</th><th class="num">Score</th><th>Result</th><th></th></tr></thead>
+      <tbody>
+      {% for match in past_matches %}
+        <tr><td>{{ match.date|date:"d M Y" }}</td><td>{{ match.opponent }}</td>
+          <td class="num"><strong>{{ match.home_score }} – {{ match.away_score }}</strong></td>
+          <td><span class="badge {% if match.result == 'Win' %}b-green{% elif match.result == 'Loss' %}b-red{% else %}b-gray{% endif %}">{{ match.result|default:"—" }}</span></td>
+          <td><a class="sport-btn sm secondary" href="{% url 'module_sports:match_detail' match.id %}">Summary</a></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<div class="sp-empty"><span class="sp-empty-ic">✅</span><strong>No results recorded</strong><p>Record the score from the match centre to build the league table.</p></div>{% endif %}
+  </div>
+</div>
+
+<div class="sp-pane" id="pane-stats" style="display:none">
+  <div class="sport-card">
+    <div class="sp-section-head"><h2>📊 Player statistics</h2><span class="muted-sm">From recorded lineups and match events</span></div>
+    <div class="sp-table-wrap"><table class="sport-table">
+      <thead><tr><th>Player</th><th class="num">Apps</th><th class="num">Minutes</th><th class="num">Goals</th><th class="num">Assists</th><th class="num">YC</th><th class="num">RC</th></tr></thead>
+      <tbody>
+      {% for row in stats %}
+        <tr><td><strong>{{ row.member.student.name }}</strong>{% if row.member.is_captain %} <span class="badge b-yellow">C</span>{% endif %}</td>
+          <td class="num">{{ row.appearances }}</td><td class="num">{{ row.minutes }}</td>
+          <td class="num"><span class="badge b-green">{{ row.goals }}</span></td>
+          <td class="num">{{ row.assists }}</td><td class="num">{{ row.yellows }}</td><td class="num">{{ row.reds }}</td></tr>
+      {% empty %}
+        <tr><td colspan="7" class="muted" style="text-align:center;padding:22px">Statistics appear once players are added and matches are recorded.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</div>
+
+<div class="sp-pane" id="pane-honours" style="display:none">
+  <div class="sport-grid two">
+    <div class="sport-card">
+      <h2>🏆 Team achievements</h2>
+      <ul class="mini-list">
+        {% for achievement in achievements %}
+          <li><span><strong>{{ achievement.tournament.name }}</strong><br><span class="muted-sm">{{ achievement.get_placement_display }}{% if achievement.award %} · {{ achievement.award }}{% endif %}</span></span>
+            <span class="badge b-green">{{ achievement.get_placement_display }}</span></li>
+        {% empty %}<li class="muted" style="justify-content:center">No tournament honours recorded for this team yet.</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="sport-card">
+      <h2>📜 Certificates</h2>
+      <ul class="mini-list">
+        {% for certificate in certificates %}
+          <li><span><strong>{{ certificate.student.name }}</strong><br><span class="muted-sm">{{ certificate.get_certificate_type_display }} · {{ certificate.serial }}</span></span>
+            <a class="sport-btn sm secondary" href="{% url 'module_sports:certificate_preview' certificate.id %}">View</a></li>
+        {% empty %}<li class="muted" style="justify-content:center">No certificates issued for this team yet.</li>{% endfor %}
+      </ul>
+      <a class="sport-btn sm primary" style="margin-top:12px" href="{% url 'module_sports:certification_centre' %}">Open Certification Centre</a>
+    </div>
+  </div>
+</div>
+
+<div class="sp-pane" id="pane-media" style="display:none">
+  <div class="sport-card">
+    <div class="sp-section-head"><h2>📷 Team media</h2><button class="sport-btn sm secondary" onclick="openSportModal('photoModal')">Upload photo</button></div>
+    {% if photos %}
+    <div class="photo-grid">
+      {% for photo in photos %}
+        <figure style="margin:0"><img src="{{ photo.image.url }}" alt="{{ photo.caption|default:team.name }}" loading="lazy"><figcaption class="sp-photo-cap">{{ photo.caption }}</figcaption></figure>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="sp-empty"><span class="sp-empty-ic">📷</span><strong>No photos yet</strong><p>Upload team and action shots to build the gallery.</p></div>
+    {% endif %}
+  </div>
+</div>
+
 <div id="memberModal" class="modal"><div class="modal-box"><h3>Add player — {{ team.name }}</h3>
+<p class="sp-modal-sub">Only learners from your school can be added to this roster.</p>
 <form class="sport-form" method="post">{% csrf_token %}<input type="hidden" name="action" value="add_member">
-  <label class="full">Student<select name="student_id" required>{% for s in students %}<option value="{{ s.id }}">{{ s.name }} ({{ s.student_id }})</option>{% endfor %}</select></label>
-  <label>Position<select name="position">{% for v,l in position_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
-  <label>Jersey no.<input type="number" name="jersey_number" min="1" max="99"></label>
+  <label class="full">Student *<select name="student_id" required>{% for student in students %}<option value="{{ student.id }}">{{ student.name }} ({{ student.student_id }})</option>{% endfor %}</select></label>
+  <label>Position<select name="position">{% for value,label in position_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+  <label>Jersey number<input type="number" name="jersey_number" min="1" max="99"></label>
   <label>Height (cm)<input type="number" step="0.1" name="height_cm" min="80" max="250"></label>
   <label>Weight (kg)<input type="number" step="0.1" name="weight_kg" min="20" max="200"></label>
-  <label class="full"><input type="checkbox" name="is_captain"> Team captain</label>
+  <label class="sp-check full"><input type="checkbox" name="is_captain"> Team captain</label>
   <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Add player</button></div>
 </form></div></div>
 
 <div id="photoModal" class="modal"><div class="modal-box"><h3>Upload team photo</h3>
 <form class="sport-form" method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="upload_photo">
   <label class="full">Photo *<input type="file" name="image" accept="image/*" required></label>
-  <label class="full">Caption<input name="caption" placeholder="e.g. Match day vs St. Mary's"></label>
+  <label class="full">Caption<input name="caption" maxlength="200" placeholder="e.g. Match day vs St. Mary's"></label>
   <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Upload</button></div>
 </form></div></div>
+
+<script>
+function spTab(event, name){
+  event.preventDefault();
+  document.querySelectorAll('.sp-pane').forEach(function(p){p.style.display = p.id === 'pane-'+name ? 'block' : 'none';});
+  document.querySelectorAll('.tabs .tab').forEach(function(t){t.classList.remove('active');});
+  event.currentTarget.classList.add('active');
+}
+</script>
 {% endblock %}

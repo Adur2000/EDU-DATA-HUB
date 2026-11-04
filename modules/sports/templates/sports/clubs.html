@@ -1,42 +1,63 @@
 {% extends "sports/base_sports.html" %}
-
 {% block sport_actions %}
   <button class="sport-btn primary" onclick="openSportModal('clubModal')">➕ Create club</button>
 {% endblock %}
 
 {% block sport_content %}
 <div class="sport-card">
-  <h2>🎭 Clubs &amp; societies</h2>
-  <div style="overflow:auto"><table class="sport-table">
-    <thead><tr><th>Club</th><th>Type</th><th>Category</th><th>Patron</th><th>Meetings</th><th>Members</th><th>Waitlist</th><th>Budget</th><th></th></tr></thead>
+  <div class="sp-section-head">
+    <h2>🎭 Clubs &amp; societies</h2>
+    <span class="muted-sm">{{ page_obj.paginator.count }} club{{ page_obj.paginator.count|pluralize }}</span>
+  </div>
+  <form method="get" class="sport-search">
+    <input name="q" value="{{ query }}" placeholder="Search clubs" aria-label="Search clubs">
+    <button class="sport-btn secondary">Search</button>
+  </form>
+
+  {% if page_obj %}
+  <div class="sp-table-wrap"><table class="sport-table">
+    <thead><tr><th>Club</th><th>Type</th><th>Patron</th><th>Meets</th><th class="num">Members</th><th class="num">Capacity</th><th class="num">Budget</th><th></th></tr></thead>
     <tbody>
-    {% for club in clubs %}
+    {% for club in page_obj %}
       <tr>
-        <td><a href="{% url 'module_sports:club_detail' club.id %}" style="text-decoration:none;color:inherit"><strong>{{ club.name }}</strong></a></td>
-        <td><span class="badge b-purple">{{ club.get_club_type_display }}</span></td>
-        <td>{{ club.category|default:"—" }}</td>
-        <td>{{ club.patron_teacher.full_name|default:"—" }}</td>
-        <td>{% if club.meeting_day %}{{ club.meeting_day }}{% if club.meeting_time %} · {{ club.meeting_time|time:"H:i" }}{% endif %}{% else %}—{% endif %}</td>
-        <td>{{ club.member_count }}/{{ club.capacity }}</td>
-        <td>{% if club.waiting_count %}<span class="badge b-yellow">{{ club.waiting_count }}</span>{% else %}0{% endif %}</td>
-        <td>KES {{ club.budget_balance|floatformat:0 }}</td>
-        <td><a class="sport-btn secondary" style="padding:5px 9px;font-size:.74rem" href="{% url 'module_sports:club_detail' club.id %}">Manage</a></td>
+        <td><a href="{% url 'module_sports:club_detail' club.id %}" style="color:inherit;text-decoration:none"><strong>{{ club.name }}</strong></a>{% if club.category %}<br><span class="muted-sm">{{ club.category }}</span>{% endif %}</td>
+        <td><span class="badge b-blue">{{ club.get_club_type_display }}</span></td>
+        <td>{{ club.patron_teacher.full_name|default:"Unassigned" }}</td>
+        <td>{{ club.meeting_day|default:"—" }}{% if club.meeting_time %}<br><span class="muted-sm">{{ club.meeting_time|time:"H:i" }}</span>{% endif %}</td>
+        <td class="num">{{ club.member_count }}{% if club.waiting_count %}<br><span class="muted-sm">{{ club.waiting_count }} waiting</span>{% endif %}</td>
+        <td class="num">{{ club.capacity }}</td>
+        <td class="num">{{ club.budget_balance }}</td>
+        <td><a class="sport-btn sm secondary" href="{% url 'module_sports:club_detail' club.id %}">Open</a></td>
       </tr>
-    {% empty %}<tr><td colspan="9" style="text-align:center;padding:26px">No clubs yet — create the first one.</td></tr>{% endfor %}
+    {% endfor %}
     </tbody>
   </table></div>
+  {% else %}
+  <div class="sp-empty"><span class="sp-empty-ic">🎭</span><strong>No clubs yet</strong>
+    <p>Create a club or society with a patron, meeting schedule and membership capacity.</p>
+    <button class="sport-btn primary" style="margin-top:14px" onclick="openSportModal('clubModal')">Create a club</button></div>
+  {% endif %}
+
+  {% if page_obj.has_other_pages %}
+  <div class="sp-pager">
+    {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">← Previous</a>{% endif %}
+    <span class="current">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Next →</a>{% endif %}
+  </div>
+  {% endif %}
 </div>
 
-<div id="clubModal" class="modal"><div class="modal-box"><h3>Create a club / society</h3>
+<div id="clubModal" class="modal"><div class="modal-box"><h3>Create a club or society</h3>
+<p class="sp-modal-sub">Members above capacity are automatically waitlisted.</p>
 <form class="sport-form" method="post" action="{% url 'module_sports:clubs' %}">{% csrf_token %}
-  <label class="full">Club name *<input name="name" required placeholder="e.g. Debate Club"></label>
-  <label>Type<select name="club_type">{% for v,l in club_type_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
-  <label>Category<input name="category" placeholder="e.g. Debate, Science, Music, Rotary"></label>
-  <label>Patron teacher<select name="patron_id"><option value="">— none —</option>{% for t in teachers %}<option value="{{ t.id }}">{{ t.full_name }}</option>{% endfor %}</select></label>
-  <label>Capacity<input type="number" name="capacity" value="30" min="1"></label>
-  <label>Meeting day<input name="meeting_day" placeholder="e.g. Tuesday"></label>
+  <label class="full">Club name *<input name="name" required maxlength="120" placeholder="e.g. Debate Society"></label>
+  <label>Type<select name="club_type">{% for value,label in club_type_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
+  <label>Category<input name="category" maxlength="80" placeholder="e.g. Humanities"></label>
+  <label>Patron / teacher in charge<select name="patron_id"><option value="">— unassigned —</option>{% for teacher in teachers %}<option value="{{ teacher.id }}">{{ teacher.full_name }}</option>{% endfor %}</select></label>
+  <label>Capacity<input type="number" name="capacity" min="1" value="30"></label>
+  <label>Meeting day<input name="meeting_day" placeholder="e.g. Wednesday"></label>
   <label>Meeting time<input type="time" name="meeting_time"></label>
-  <label>Meeting venue<input name="meeting_venue"></label>
+  <label class="full">Meeting venue<input name="meeting_venue" placeholder="e.g. Library annex"></label>
   <label class="full">Description<textarea name="description" rows="2"></textarea></label>
   <div class="modal-actions full"><button type="button" class="sport-btn secondary" onclick="closeSportModals()">Cancel</button><button class="sport-btn primary">Create club</button></div>
 </form></div></div>
