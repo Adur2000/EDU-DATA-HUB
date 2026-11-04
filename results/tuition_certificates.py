@@ -273,6 +273,104 @@ def _ordinal(day):
     return f"{day}{suffix}"
 
 
+def _draw_default_crest(c, top, navy, gold, gold_light, white, mm):
+    """The built-in crest used when the centre has not uploaded a logo.
+
+    Mirrors the HTML artwork: a navy shield with a gold outline, an open book,
+    a gold star and a laurel wreath around it — so a certificate from a centre
+    with no uploaded logo still looks finished.
+    """
+    from reportlab.lib.colors import HexColor
+
+    # Design space: 32 mm wide × 27 mm tall, anchored at (26 mm, 11 mm from
+    # the top edge) — it must finish above the ribbon, which starts at 39 mm.
+    ox, oy = 26.0, 11.0
+
+    def X(value):
+        return (ox + value) * mm
+
+    def Y(value):
+        return top((oy + value) * mm)
+
+    mid = X(16)
+
+    # laurel wreath (beaded arcs either side of the shield)
+    c.setFillColor(gold_light)
+    for sign in (-1, 1):
+        for step in range(5):
+            c.circle(X(16 + sign * (13.0 + step * 0.3)),
+                     Y(24.6 - step * 4.4), 1.1 * mm, stroke=0, fill=1)
+    c.setStrokeColor(gold)
+    c.setLineWidth(1.0)
+    for sign in (-1, 1):
+        path = c.beginPath()
+        path.moveTo(X(16 + sign * 9.4), Y(26))
+        path.curveTo(X(16 + sign * 15), Y(20), X(16 + sign * 15), Y(11),
+                     X(16 + sign * 11.6), Y(4))
+        c.drawPath(path, stroke=1, fill=0)
+
+    # shield
+    path = c.beginPath()
+    path.moveTo(X(0), Y(4))
+    path.lineTo(mid, Y(0.4))
+    path.lineTo(X(32), Y(4))
+    path.lineTo(X(32), Y(16))
+    path.curveTo(X(32), Y(22), X(24), Y(25.4), mid, Y(27))
+    path.curveTo(X(8), Y(25.4), X(0), Y(22), X(0), Y(16))
+    path.close()
+    c.setFillColor(navy)
+    c.setStrokeColor(gold)
+    c.setLineWidth(1.7)
+    c.drawPath(path, stroke=1, fill=1)
+
+    path = c.beginPath()
+    path.moveTo(X(2.2), Y(5.6))
+    path.lineTo(mid, Y(2.2))
+    path.lineTo(X(29.8), Y(5.6))
+    path.lineTo(X(29.8), Y(15.6))
+    path.curveTo(X(29.8), Y(20.8), X(23.4), Y(24), mid, Y(25.2))
+    path.curveTo(X(8.6), Y(24), X(2.2), Y(20.8), X(2.2), Y(15.6))
+    path.close()
+    c.setStrokeColor(gold_light)
+    c.setLineWidth(0.6)
+    c.drawPath(path, stroke=1, fill=0)
+
+    # star
+    import math
+    c.setFillColor(HexColor("#E7C766"))
+    star = c.beginPath()
+    for i in range(10):
+        angle = -math.pi / 2 + i * math.pi / 5
+        radius = 2.9 * mm if i % 2 == 0 else 1.25 * mm
+        sx = mid + radius * math.cos(angle)
+        sy = Y(8.4) + radius * math.sin(angle)
+        star.moveTo(sx, sy) if i == 0 else star.lineTo(sx, sy)
+    star.close()
+    c.drawPath(star, stroke=0, fill=1)
+
+    # open book
+    c.setFillColor(white)
+    for sign in (-1, 1):
+        page = c.beginPath()
+        page.moveTo(mid, Y(13.6))
+        page.curveTo(X(16 + sign * 3.2), Y(12.2), X(16 + sign * 6.4), Y(12.2),
+                     X(16 + sign * 7.4), Y(13.6))
+        page.lineTo(X(16 + sign * 7.4), Y(20.2))
+        page.curveTo(X(16 + sign * 6.4), Y(18.8), X(16 + sign * 3.2), Y(18.8),
+                     mid, Y(20.2))
+        page.close()
+        c.drawPath(page, stroke=0, fill=1)
+    c.setStrokeColor(navy)
+    c.setLineWidth(0.8)
+    c.line(mid, Y(13.6), mid, Y(20.2))
+
+    # gold bars under the book
+    c.setStrokeColor(gold)
+    c.setLineWidth(1.2)
+    c.line(X(12), Y(22.6), X(20), Y(22.6))
+    c.line(X(13.4), Y(24.2), X(18.6), Y(24.2))
+
+
 def render_certificate_pdf(cert, verify_url):
     """Return the certificate as print-ready PDF bytes (A4 landscape).
 
@@ -398,7 +496,15 @@ def render_certificate_pdf(cert, verify_url):
         except Exception:
             logo = b""
 
-    name_size = _fit_size(ctx["institution_name"], "Times-Bold", 25,
+    if not logo:
+        # No uploaded logo: use the built-in crest and indent the name past it.
+        _draw_default_crest(c, top, navy, gold, gold_light, white, mm)
+        text_x = 64 * mm
+        c.setStrokeColor(HexColor("#9FB6D2"))
+        c.setLineWidth(0.9)
+        c.line(text_x - 5 * mm, top(13 * mm), text_x - 5 * mm, top(38 * mm))
+
+    name_size = _fit_size(ctx["institution_name"], "Times-Bold", 26,
                           205 * mm - text_x, minimum=13)
     c.setFillColor(navy)
     c.setFont("Times-Bold", name_size)
@@ -461,8 +567,8 @@ def render_certificate_pdf(cert, verify_url):
     c.line(band_l + notch + 2.5 * mm, band_top - band_h + 2.2 * mm,
            band_r - notch - 2.5 * mm, band_top - band_h + 2.2 * mm)
 
-    title_size = _fit_size(ctx["type_name"], "Times-BoldItalic", 30,
-                           (band_r - band_l) - 30 * mm, minimum=14)
+    title_size = _fit_size(ctx["type_name"], "Times-BoldItalic", 34,
+                           (band_r - band_l) - 26 * mm, minimum=14)
     c.setFillColor(white)
     c.setFont("Times-BoldItalic", title_size)
     c.drawCentredString(band_ctr, band_top - band_h / 2 - title_size * 0.34,
@@ -496,10 +602,10 @@ def render_certificate_pdf(cert, verify_url):
 
     # ── award text ─────────────────────────────────────────────────────
     c.setFillColor(navy)
-    c.setFont("Times-Roman", 15.5)
+    c.setFont("Times-Roman", 16.5)
     c.drawCentredString(cx, top(79 * mm), "This is to certify that")
 
-    name_size = _fit_size(ctx["student_name"], "Times-BoldItalic", 36,
+    name_size = _fit_size(ctx["student_name"], "Times-BoldItalic", 38,
                           245 * mm, minimum=18)
     c.setFont("Times-BoldItalic", name_size)
     c.drawCentredString(cx, top(93 * mm), ctx["student_name"])
@@ -524,15 +630,15 @@ def render_certificate_pdf(cert, verify_url):
     c.drawCentredString(cx, top(110 * mm),
                         "has successfully completed the tuition programme in")
 
-    subject_size = _fit_size(ctx["subject_name"], "Times-Bold", 24,
+    subject_size = _fit_size(ctx["subject_name"], "Times-Bold", 26,
                              225 * mm, minimum=12)
     c.setFont("Times-Bold", subject_size)
     c.drawCentredString(cx, top(123.5 * mm), ctx["subject_name"])
 
     statement = " ".join((ctx["statement"] or "").split())
-    lines = simpleSplit(statement, "Times-Italic", 11.5, 225 * mm)[:2]
+    lines = simpleSplit(statement, "Times-Italic", 12.5, 235 * mm)[:2]
     c.setFillColor(muted)
-    c.setFont("Times-Italic", 11.5)
+    c.setFont("Times-Italic", 12.5)
     line_y = top(133 * mm)
     for line in lines:
         c.drawCentredString(cx, line_y, line)

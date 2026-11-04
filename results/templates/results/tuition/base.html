@@ -142,6 +142,30 @@
   .tr-hamburger{display:none;background:#fff;border:1px solid var(--line);width:40px;height:40px;border-radius:10px;align-items:center;justify-content:center;color:#334155;font-size:1.1rem;}
   .tr-backdrop{display:none;}
 
+  /* ── Top ticker + scheduled-update notice (same source as every other
+     dashboard: SystemSetting, maintained in the Control Tower) ───────── */
+  .tr-ticker{
+    display:flex;align-items:center;gap:10px;flex-shrink:0;
+    background:#0b1220;color:#e2e8f0;padding:0 14px;height:32px;overflow:hidden;
+    border-bottom:1px solid rgba(255,255,255,.07);
+  }
+  .tr-ticker > .bi{color:#22c55e;font-size:.9rem;flex:none;}
+  .tr-ticker-track{flex:1;overflow:hidden;white-space:nowrap;min-width:0;}
+  .tr-ticker-text{
+    display:inline-block;padding-left:100%;font-size:.78rem;font-weight:600;
+    letter-spacing:.02em;animation:tr-scroll-left 18s linear infinite;
+  }
+  .tr-ticker:hover .tr-ticker-text{animation-play-state:paused;}
+  @keyframes tr-scroll-left{0%{transform:translateX(0);}100%{transform:translateX(-100%);}}
+  @keyframes tr-scroll-right{0%{transform:translateX(-100%);}100%{transform:translateX(0);}}
+  .tr-update-bar{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex-shrink:0;
+    background:linear-gradient(90deg,#b45309,#d97706 60%,#b45309);color:#fff;
+    padding:7px 14px;font-size:.78rem;font-weight:600;line-height:1.45;
+  }
+  .tr-update-bar .su-ic{font-size:.9rem;flex:none;}
+  .tr-update-bar .su-when{font-size:.72rem;opacity:.95;font-weight:700;}
+
   /* ── Alerts ── */
   .tr-alerts{position:fixed;top:14px;right:14px;z-index:9999;width:330px;}
 
@@ -522,6 +546,27 @@
 
 <!-- ══ MAIN ══ -->
 <div class="tr-main">
+  {% if ticker and ticker.enabled %}
+  <div class="tr-ticker" role="marquee" aria-label="Announcements">
+    <i class="bi bi-megaphone-fill"></i>
+    <div class="tr-ticker-track">
+      <span class="tr-ticker-text" style="animation-duration:{{ ticker.speed }}s;{% if ticker.direction == 'right' %}animation-name:tr-scroll-right;{% endif %}">
+        {% if ticker.text %}{{ ticker.text }}{% else %}TUITION ROOM | ANNOUNCEMENTS AND SYSTEM UPDATES APPEAR HERE{% endif %}
+      </span>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if update_notice %}
+  <div class="tr-update-bar" role="status">
+    <span class="su-ic">🛠️</span>
+    <span class="su-text">{{ update_notice.title }}{% if update_notice.message %} — {{ update_notice.message }}{% endif %}</span>
+    {% if update_notice.scheduled_at %}
+    <span class="su-when">📅 {{ update_notice.scheduled_at|date:"D, d M Y \a\t H:i" }}{% if update_notice.show_until %} · visible until {{ update_notice.show_until|date:"d M Y H:i" }}{% endif %}</span>
+    {% endif %}
+  </div>
+  {% endif %}
+
   <div class="tr-topbar">
     <div style="display:flex;align-items:center;gap:12px;min-width:0;">
       <button class="tr-hamburger" id="trMenuBtn" aria-label="Menu"><i class="bi bi-list"></i></button>
