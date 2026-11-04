@@ -132,6 +132,7 @@
       <div class="set-head"><i class="bi bi-clock-history"></i> Payment history</div>
       <div class="set-body" style="padding:0;">
         {% if history %}
+        <div class="table-responsive">
         <table class="table tr-table" style="margin:0;">
           <thead><tr><th>Date</th><th>Amount</th><th>Reference</th><th>Status</th></tr></thead>
           <tbody>
@@ -149,6 +150,7 @@
           {% endfor %}
           </tbody>
         </table>
+        </div>
         {% else %}
         <div class="set-body"><div class="set-empty">No subscription payments yet.</div></div>
         {% endif %}

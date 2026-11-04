@@ -184,8 +184,11 @@
           <div class="alert alert-light border mt-3 mb-0" style="font-size:.8rem;">
             Extra time is added automatically after the main duration runs out.
             When the total (duration + extra) elapses the paper is closed and no
-            submission is accepted. Papers already in progress keep the deadline
-            they started with.
+            submission is accepted.
+            <strong>Changes apply immediately</strong> — students already sitting
+            this paper are re-timed from when they started, and a sitting that
+            ran out under the old, shorter window reopens. Papers already
+            submitted keep the result they were given.
           </div>
         </div>
         <div class="modal-footer">
@@ -324,5 +327,8 @@ document.getElementById('addQuestionForm').addEventListener('submit', function()
     hidden.value = document.getElementById('correctAnswerMCQ').value;
   }
 });
+{% if request.GET.rules %}/* Arrived from the list's time link — open the rules sheet */
+new bootstrap.Modal(document.getElementById('sittingRulesModal')).show();
+{% endif %}
 </script>
 {% endblock %}

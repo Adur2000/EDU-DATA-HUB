@@ -108,6 +108,7 @@
             <label class="form-check-label fw-semibold" for="selAllS">Select all</label>
           </div>
           {% if students %}
+          <div class="table-responsive">
           <table class="tr-table w-100" style="margin-bottom:6px;">
             <thead>
               <tr>
@@ -140,6 +141,7 @@
               {% endfor %}
             </tbody>
           </table>
+          </div>
           {% else %}
           <div class="text-center text-muted py-4"><i class="bi bi-inbox me-1"></i>No students found in the school records.</div>
           {% endif %}

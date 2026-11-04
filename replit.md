@@ -15,6 +15,10 @@ shared models, with new features added as independent apps under
 - `SchoolSubscription` is the source of truth for subscriptions
 - Feature gating: `SchoolFeatureAccess` (per school) + `ModulePermission` (per user)
 - Migrations to core must stay additive/non-breaking (nullable or defaulted fields)
+- Tuition Room assessments: students sit online at `/tuition/learn/assessments/`
+  (one question at a time, auto-marked, pass/fail). Timing lives in
+  `results/tuition_exams.py`; rules (duration, extra time, no limit, pass mark)
+  are editable at any time by admin or tutor and re-base unfinished sittings.
 - Curriculum Intelligence: `/modules/curriculum/` handles curriculum PDF parsing,
   academic weeks, grounded schemes of work, lesson plans, approvals, and DOCX/PDF exports.
 

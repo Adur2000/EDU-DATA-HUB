@@ -589,8 +589,17 @@ def admin_activity_log(request):
     })
 
 
+_PERM_RECORD_UNSET = object()
+
+
 def _perm_record_for(user):
     """The TeacherPermission/StaffPermission row backing this login user.
+
+    Memoised on the user instance: the resolved record does not change while
+    a request is being served, and a page can ask a dozen times (nav,
+    sidebar, guards, template tags). Each miss cost up to three queries, so
+    caching it saved most of the per-page query budget for students, parents
+    and unlinked staff — the accounts with no teacher row to find.
 
     Resolution order: the explicit user FK link first (Teacher.user /
     StaffRecord.user), then the email fallback. Looking up by email alone
@@ -599,6 +608,16 @@ def _perm_record_for(user):
     """
     if not user.is_authenticated:
         return None
+    cached = getattr(user, "_perm_record_cache", _PERM_RECORD_UNSET)
+    if cached is not _PERM_RECORD_UNSET:
+        return cached
+    record = _resolve_perm_record(user)
+    user._perm_record_cache = record
+    return record
+
+
+def _resolve_perm_record(user):
+    """Uncached lookup behind :func:`_perm_record_for`."""
     try:
         t = user.teacher
     except Exception:

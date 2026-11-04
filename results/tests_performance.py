@@ -40,6 +40,19 @@ BUDGETS = {
 }
 
 
+class AssetBudgetTests(TuitionBase):
+    """A 205 KB chart library must not ride along on pages that draw none."""
+
+    def test_chartjs_is_only_loaded_where_a_chart_is_drawn(self):
+        self.client.force_login(self.admin_a)
+        for name in ("tuition_dashboard", "tuition_assessment",
+                     "tuition_students", "tuition_finance"):
+            html = self.client.get(reverse(name)).content.decode()
+            self.assertNotIn("chart.umd", html, f"{name} loads Chart.js")
+        analytics = self.client.get(reverse("tuition_analytics")).content.decode()
+        self.assertIn("chart.umd", analytics)
+
+
 class PerformanceBudgetTests(TuitionBase):
     """Page-render query budgets on data volumes a real tuition centre hits."""
 

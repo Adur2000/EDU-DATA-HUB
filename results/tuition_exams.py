@@ -153,6 +153,37 @@ def submit(attempt, questions):
     return attempt
 
 
+def reschedule_attempts(assessment):
+    """Re-base every unfinished sitting on the assessment's current rules.
+
+    The tutor or admin may change the time allowed at any point — before the
+    paper opens, while students are sitting it, or after the clock ran out.
+    Unfinished sittings are measured again from the moment each student
+    actually started, so an extension takes effect immediately; a sitting
+    whose new window has not yet passed is reopened (it only ever closed
+    because the old, shorter window expired). Submitted papers are never
+    touched, and their published results stand.
+
+    Returns the number of sittings that changed.
+    """
+    now = timezone.now()
+    changed = 0
+    for attempt in TuitionAssessmentAttempt.objects.filter(
+            assessment=assessment, status__in=["in_progress", "expired"]):
+        deadline = deadline_for(assessment, attempt.started_at)
+        reopen = attempt.status == "expired" and (
+            deadline is None or deadline > now)
+        if attempt.expires_at == deadline and not reopen:
+            continue
+        attempt.expires_at = deadline
+        if reopen:
+            attempt.status = "in_progress"
+            attempt.submitted_at = None
+        attempt.save(update_fields=["expires_at", "status", "submitted_at"])
+        changed += 1
+    return changed
+
+
 def start_attempt(assessment, student):
     """Open (or resume) this student's sitting, fixing the deadline once."""
     attempt = TuitionAssessmentAttempt.objects.filter(

@@ -260,6 +260,104 @@ class SetupTests(ExamSittingBase):
         self.assertEqual(self.exam.pass_mark, 40)
 
 
+class LiveRulesTests(ExamSittingBase):
+    """Rules are adjustable while the paper is being sat, not frozen at setup."""
+
+    def _update(self, **rules):
+        payload = {"action": "update_settings", "pass_mark": "50"}
+        payload.update(rules)
+        return self.client.post(
+            reverse("tuition_assessment_detail", args=[self.exam.pk]), payload)
+
+    def _expire(self, attempt):
+        past = timezone.now() - timedelta(minutes=1)
+        TuitionAssessmentAttempt.objects.filter(pk=attempt.pk).update(
+            started_at=past - timedelta(minutes=25), expires_at=past)
+
+    def test_an_admin_can_extend_a_sitting_already_in_progress(self):
+        attempt = self._start()
+        started = attempt.started_at
+        self.client.force_login(self.admin_a)
+        self._update(duration_minutes="60", extra_minutes="10")
+        attempt.refresh_from_db()
+        allowed = (attempt.expires_at - started).total_seconds() / 60
+        self.assertAlmostEqual(allowed, 70, delta=1)
+
+    def test_a_tutor_with_assessment_access_can_change_the_time(self):
+        from .models import TuitionTeacherAccess
+        TuitionTeacherAccess.objects.filter(
+            pk=self.tutor_access.pk).update(can_assessment=True)
+        self.client.force_login(self.tutor_user)
+        resp = self._update(duration_minutes="90")
+        self.assertEqual(resp.status_code, 302)
+        self.exam.refresh_from_db()
+        self.assertEqual(self.exam.duration_minutes, 90)
+
+    def test_extra_time_reopens_a_paper_that_ran_out(self):
+        attempt = self._start()
+        self._expire(attempt)
+        self._answer(self.q1, choice="B")          # refused, closes the attempt
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.status, "expired")
+
+        self.client.force_login(self.admin_a)
+        self._update(duration_minutes="60")
+
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.status, "in_progress")
+        self.client.force_login(self.student_user_a)
+        self._answer(self.q1, choice="B")
+        self.assertTrue(TuitionAssessmentResponse.objects
+                        .filter(attempt=attempt, question=self.q1).exists())
+
+    def test_shortening_time_closes_a_sitting_on_the_next_read(self):
+        attempt = self._start()
+        # Ten minutes into the paper the old 25-minute window is still open…
+        TuitionAssessmentAttempt.objects.filter(pk=attempt.pk).update(
+            started_at=timezone.now() - timedelta(minutes=10))
+        attempt.refresh_from_db()
+        self.client.force_login(self.student_user_a)
+        self.client.get(self.detail_url)
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.status, "in_progress")
+
+        # …until the tutor cuts the paper to one minute, measured from that
+        # same start: the deadline is now nine minutes ago.
+        self.client.force_login(self.admin_a)
+        self._update(duration_minutes="1", extra_minutes="0")
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.expires_at, attempt.started_at + timedelta(minutes=1))
+
+        self.client.force_login(self.student_user_a)
+        self.client.get(self.detail_url)
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.status, "expired")
+
+    def test_marked_papers_and_their_results_are_not_touched(self):
+        attempt = self._start()
+        self._answer(self.q1, choice="B")
+        self._answer(self.q2, answer_text="H2O")
+        self.client.post(self.submit_url)
+        result = TuitionStudentResult.objects.get(
+            assessment=self.exam, student=self.student_user_record)
+        score = result.score
+
+        self.client.force_login(self.admin_a)
+        self._update(duration_minutes="5", extra_minutes="0")
+
+        attempt.refresh_from_db()
+        result.refresh_from_db()
+        self.assertEqual(attempt.status, "submitted")
+        self.assertEqual(result.score, score)
+
+    def test_switching_to_untimed_clears_every_open_deadline(self):
+        attempt = self._start()
+        self.client.force_login(self.admin_a)
+        self._update(untimed="on")
+        attempt.refresh_from_db()
+        self.assertIsNone(attempt.expires_at)
+
+
 class FormulaTests(TestCase):
     def test_subscripts_superscripts_and_arrows(self):
         html = str(render_formula("H_2O + x^2 -> Ca(OH)_{2}"))

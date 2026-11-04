@@ -758,23 +758,26 @@ def tuition_assessment_detail(request, pk):
         action = request.POST.get('action', 'add_question')
 
         if action == 'update_settings':
+            from .tuition_exams import reschedule_attempts
             duration, extra, pass_mark = _sitting_rules(request.POST)
             a.duration_minutes = duration
             a.extra_minutes = extra
             a.pass_mark = pass_mark
             a.save(update_fields=['duration_minutes', 'extra_minutes', 'pass_mark'])
-            if a.is_timed:
-                messages.success(
-                    request,
-                    f'Sitting rules saved: {duration} min + {extra} min extra, '
-                    f'pass mark {pass_mark}%. New sittings use these; papers '
-                    'already in progress keep the deadline they started with.',
-                )
-            else:
-                messages.success(
-                    request,
-                    f'Sitting rules saved: no time limit, pass mark {pass_mark}%.',
-                )
+            # The rules are live, not frozen at creation: sittings still open
+            # are re-based on the new window (and a sitting that only closed
+            # because the old window was short reopens). Submitted papers and
+            # their results are untouched.
+            rescheduled = reschedule_attempts(a)
+            rules = (f'{duration} min + {extra} min extra' if a.is_timed
+                     else 'no time limit')
+            tail = (f' {rescheduled} sitting{rescheduled == 1 and "" or "s"} '
+                    'in progress updated.' if rescheduled else
+                    ' No sittings were in progress.')
+            messages.success(
+                request,
+                f'Sitting rules saved: {rules}, pass mark {pass_mark}%.{tail}',
+            )
             return redirect('tuition_assessment_detail', pk=pk)
 
         if action == 'record_result':

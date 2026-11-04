@@ -59,7 +59,14 @@
           <td>{{ a.date }}</td>
           <td style="font-size:.82rem;">{{ a.start_time }}</td>
           <td style="font-size:.82rem;">{{ a.end_time }}</td>
-          <td style="font-size:.78rem;">{% if a.is_timed %}{{ a.duration_minutes }}{% if a.extra_minutes %}+{{ a.extra_minutes }}{% endif %} min{% else %}Untimed{% endif %}</td>
+          <td style="font-size:.78rem;">
+            <a href="{% url 'tuition_assessment_detail' a.pk %}?rules=1"
+               class="text-decoration-none" title="Change time allowed and pass mark"
+               style="white-space:nowrap;">
+              {% if a.is_timed %}{{ a.duration_minutes }}{% if a.extra_minutes %}+{{ a.extra_minutes }}{% endif %} min{% else %}Untimed{% endif %}
+              <i class="bi bi-pencil" style="font-size:.68rem;opacity:.55;"></i>
+            </a>
+          </td>
           <td style="font-size:.78rem;">{{ a.pass_mark }}%</td>
           <td><span class="badge bg-secondary bg-opacity-10 text-secondary" style="font-size:.8rem;">{{ a.n_assigned }}</span></td>
           <td>

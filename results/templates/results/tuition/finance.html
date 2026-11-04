@@ -47,6 +47,7 @@
           </form>
           <!-- Fee items table -->
           {% if session.fee_structures.all %}
+          <div class="table-responsive">
           <table class="table table-sm tr-table mb-0">
             <thead><tr><th>#</th><th>Item</th><th>Amount (KES)</th><th>Action</th></tr></thead>
             <tbody>
@@ -71,6 +72,7 @@
               </tr>
             </tbody>
           </table>
+          </div>
           {% else %}
           <div class="text-muted" style="font-size:.85rem;">No fee items yet. Use the form above to add one.</div>
           {% endif %}

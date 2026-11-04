@@ -66,6 +66,60 @@ after the PostgreSQL migration.
 
 Live verification: `python scripts/verify_password_reset.py`
 
+## Tuition Room — online assessments
+
+Students sit a paper in the portal (`/tuition/learn/assessments/`), one question
+at a time: the next question unlocks only when the open one is answered, and the
+server refuses any attempt to answer ahead or reopen a locked answer. The total
+question count, marks, time allowed and a countdown are shown on the page.
+
+**Sitting rules are editable at any time** by the admin *or* a tutor holding the
+`assessment` section flag — from the assessment page (**Sitting rules**) or the
+pencil beside the Time column on the Assessments list:
+
+| Rule | Effect |
+| --- | --- |
+| Time allowed (minutes) | Countdown starts when the student presses *Start*, not at the scheduled time |
+| Extra time (minutes) | Added automatically once the main duration runs out; the total is the hard stop |
+| No time limit | Stores no duration at all — the paper never expires |
+| Pass mark (%) | Percentage needed for **Pass**; shown on the result and in My Results |
+
+Edits are **live**, not frozen at creation. `results.tuition_exams.reschedule_attempts()`
+re-bases every unfinished sitting on the new window from that student's own
+`started_at`, so an extension takes effect immediately; a sitting that only
+closed because the old window was shorter is reopened. Submitted papers and
+their published results are never touched.
+
+When duration + extra has elapsed the paper is closed: answers and submissions
+are refused, the attempt is recorded as expired, and no result row is created.
+
+Marking is automatic on submission — the chosen letter for multiple choice, the
+normalised text (trimmed, caseless, `_`/`^` ignored) for written answers — and
+`TuitionStudentResult` publishes score, percentage and pass/fail straight away.
+A tutor can still override any score from the Assessment Room.
+
+Questions, choices and answers accept chemistry/maths notation through
+`results/templatetags/formula_tags.py` (`H_2O`, `x^2`, `\frac{a}{b}`, `\sqrt{x}`,
+`->`). Input is HTML-escaped before formatting and there is no CDN dependency;
+the question editor has an insert toolbar.
+
+The student **Learning Resources** page (`/tuition/learn/library/`) lists the
+centre's own books, e-books and resources read-only.
+
+## Mobile layout & load speed
+
+- The Tuition Room shell is responsive: below 768px the sidebar becomes an
+off-screen drawer with a backdrop, heroes stack, grids collapse to one column,
+schedule rows drop their time chip under the title, tables scroll horizontally
+inside `.table-responsive`, and modals fit the viewport. A 420px breakpoint
+covers small phones (compact topbar, narrower table cells, full-width buttons).
+- Chart.js is loaded only on the Data Analytics page; every other tuition page
+skips the 205 KB library.
+- `_perm_record_for()` memoises the teacher/staff permission row on the request's
+user, removing repeated lookups from sidebar, nav and guard code on every page.
+- Bootstrap, Bootstrap Icons and brand tokens are vendored locally (no
+third-party origin on first paint), and `GZipMiddleware` compresses HTML.
+
 ## SQLite → PostgreSQL migration toolkit
 
 The migration is rehearsed end-to-end against a disposable PostgreSQL
