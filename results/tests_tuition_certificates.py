@@ -171,6 +171,59 @@ class IssuanceTests(CertificateTestCase):
                             "Brand new tagline")
 
 
+class SignatureBlockTests(CertificateTestCase):
+    """Both ruled signatures must always be readable — Head of Tuition and
+    Programme Director — even before a centre fills in people's names."""
+
+    def test_default_roles_are_printed_when_only_designations_exist(self):
+        self._issue()
+        ctx = engine.certificate_context(self._cert())
+        self.assertEqual([s["label"] for s in ctx["signatories"]],
+                         ["Head of Tuition", "Programme Director"])
+        self.assertEqual([s["role"] for s in ctx["signatories"]],
+                         ["Authorised signatory", "Authorised signatory"])
+
+    def test_configured_names_replace_the_role_labels(self):
+        engine.get_branding(self.school_a)
+        TuitionCertificateBranding.objects.filter(school=self.school_a).update(
+            signatory1_name="Dr. James Mwangi",
+            signatory1_designation="Head of Tuition",
+            signatory2_name="Mrs. Grace Njoroge",
+            signatory2_designation="Programme Director")
+        self._issue()
+        ctx = engine.certificate_context(self._cert())
+        self.assertEqual([(s["label"], s["role"]) for s in ctx["signatories"]],
+                         [("Dr. James Mwangi", "Head of Tuition"),
+                          ("Mrs. Grace Njoroge", "Programme Director")])
+
+    def test_pdf_carries_both_signature_roles(self):
+        from pypdf import PdfReader
+
+        self._issue()
+        resp = self.client.get(reverse("tuition_certificate_pdf",
+                                       args=[self._cert().pk]))
+        text = "\n".join(page.extract_text() or ""
+                         for page in PdfReader(BytesIO(resp.content)).pages)
+        self.assertIn("Head of Tuition", text)
+        self.assertIn("Programme Director", text)
+
+    def test_issued_page_shows_both_signature_roles(self):
+        self._issue()
+        resp = self.client.get(reverse("tuition_certificate_detail",
+                                       args=[self._cert().pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Head of Tuition")
+        self.assertContains(resp, "Programme Director")
+
+    def test_branding_defaults_fill_both_designations(self):
+        branding = TuitionCertificateBranding.objects.create(school=self.school_a)
+        TuitionCertificateBranding.objects.filter(pk=branding.pk).update(
+            signatory1_designation="", signatory2_designation="")
+        branding = engine.get_branding(self.school_a)
+        self.assertEqual(branding.signatory1_designation, "Head of Tuition")
+        self.assertEqual(branding.signatory2_designation, "Programme Director")
+
+
 class VerificationTests(CertificateTestCase):
     def test_valid_certificate_verifies_publicly(self):
         self._issue()

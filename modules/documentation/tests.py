@@ -256,3 +256,49 @@ class DocumentationSystemTests(TestCase):
     def test_extract_headings(self):
         headings = extract_headings("# Title\n## Section One\n### Deep\nplain")
         self.assertEqual(headings, [(1, "Title"), (2, "Section One"), (3, "Deep")])
+
+    def test_client_payment_methods_save_for_own_school(self):
+        from modules.payments.models import SchoolPaymentSettings
+
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"end_date": date.today() + timedelta(days=30), "is_active": True},
+        )
+        url = reverse("module_documentation:payment_settings")
+
+        self.client.force_login(self.admin)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Client Payment Methods")
+
+        response = self.client.post(url, {
+            "action": "save_client_payments",
+            "provider": "mpesa_daraja",
+            "payments_enabled": "on",
+            "paybill_number": "174379",
+            "business_short_code": "174379",
+            "account_reference_format": "ADM-{student_id}",
+            "default_payment_description": "School fees payment",
+            "receipt_prefix": "DTS",
+        })
+        self.assertEqual(response.status_code, 302)
+
+        row = SchoolPaymentSettings.objects.get(school=self.school)
+        self.assertTrue(row.payments_enabled)
+        self.assertEqual(row.paybill_number, "174379")
+        self.assertEqual(row.account_reference_format, "ADM-{student_id}")
+        self.assertEqual(row.receipt_prefix, "DTS")
+        self.assertEqual(row.updated_by, self.admin)
+
+        # A second tenant saving its own details never touches the first row.
+        self.client.force_login(self.other_admin)
+        self.client.post(url, {
+            "action": "save_client_payments", "provider": "mpesa_daraja",
+            "paybill_number": "999999",
+        })
+        self.assertEqual(
+            SchoolPaymentSettings.objects.get(school=self.school).paybill_number,
+            "174379")
+        self.assertEqual(
+            SchoolPaymentSettings.objects.get(
+                school=self.other_admin.school).paybill_number, "999999")

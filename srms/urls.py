@@ -48,6 +48,10 @@ urlpatterns = [
     # Platform health check (Railway / Cloudflare monitors)
     path("healthz", lambda request: HttpResponse("ok"), name="healthz"),
 
+    # EduSport — the multi-tenant sports platform layer. Mounted before the
+    # core app so the tenant workspace owns its own namespace.
+    path("edusport/", include("modules.edusport.urls")),
+
     # Admin
     path("admin/", admin.site.urls),
    

@@ -93,3 +93,38 @@ urls change. Migrations for core (`results`) must remain additive and
 non-breaking (nullable/defaulted fields only).
 
 `modules/example/` is a minimal working reference.
+
+## EduSport tenancy layer (`modules/edusport`)
+
+EduSport is the sports product on top of the existing Sports & Clubs engine.
+The dependency runs **one way**: `modules.sports` may import and FK
+`modules.edusport`, never the reverse at module level.
+
+- **Tenant root:** `SportsOrganisation` (type, parent hierarchy, country,
+  currency, time zone, status) + `SportsOrganisationMembership` (per-tenant
+  roles), `…Branding`, `…Settings`, `OrganisationPlan`,
+  `SportsOrganisationSubscription`, `…Invitation`, `…AuditLog`,
+  `…Integration` and `SportsOrganisationSchoolLink`.
+- **School route:** every school gets one tenant and one link
+  (`signals.py` provisions new schools; migration `edusport/0003` backfilled
+  existing ones). Activation needs the school code + a hashed, single-use
+  entry code issued from the Control Tower (`/edusport/platform/`), with
+  lockout, expiry and audit. `SchoolSubscription` and
+  `SchoolFeatureAccess.sports` still gate school-linked tenants.
+- **Engine link:** `SportTeam`, `Club`, `Match`, `Tournament`, `Certificate`,
+  `EquipmentItem`, `Facility` and `CoCurricularEvent` inherit
+  `sports.models.OrganisationScoped`, which stamps `organisation` from the
+  row's school on save (existing rows were backfilled in
+  `module_sports/0006`). `school` remains the source of truth for school
+  scoping, so no existing query or permission changed.
+- **Entitlements:** `modules.edusport.entitlements` resolves features and
+  limits from the tenant's subscription. Views never branch on plan names.
+- **Access:** `modules.edusport.access.org_access(*roles, feature=…)` resolves
+  the tenant, verifies membership, applies the school gate and plan feature,
+  then renders `edusport/denied.html` (403) on refusal.
+- **Design tokens:** `modules/edusport/templates/edusport/_tokens.html` owns
+  the `--es-*` palette, components and dark-mode values;
+  `sports/base_sports.html` aliases its legacy `--sp-*` variables to them.
+- **URLs:** `/edusport/` (workspace, activation, settings, members, audit,
+  platform console) with namespace `edusport`. Existing
+  `/modules/sports/` routes are unchanged.

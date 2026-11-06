@@ -23,10 +23,37 @@ AGE_GROUP_CHOICES = [("U14", "U14"), ("U16", "U16"), ("U19", "U19"), ("open", "O
 GENDER_CHOICES = [("boys", "Boys"), ("girls", "Girls"), ("mixed", "Mixed")]
 
 
+class OrganisationScoped(models.Model):
+    """Links an engine record to the EduSport tenant that owns it.
+
+    ``school`` stays the source of truth for school tenancy (every existing
+    query and permission keeps working); ``organisation`` adds the platform
+    layer so standalone organisations and school workspaces share one engine.
+    New rows inherit the organisation from their school automatically, so a
+    create path can never forget to stamp it.
+    """
+
+    organisation = models.ForeignKey(
+        "edusport.SportsOrganisation", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+", db_index=True,
+        help_text="EduSport tenant that owns this record.",
+    )
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if self.organisation_id is None and self.school_id:
+            from modules.edusport.services import organisation_for_school
+
+            self.organisation = organisation_for_school(self.school)
+        super().save(*args, **kwargs)
+
+
 # =========================================================
 # SPORTS TEAMS
 # =========================================================
-class SportTeam(models.Model):
+class SportTeam(OrganisationScoped):
     school = models.ForeignKey("results.School", on_delete=models.CASCADE, related_name="sports_teams")
     name = models.CharField(max_length=120)
     sport = models.CharField(max_length=20, choices=SPORT_CHOICES)
@@ -114,7 +141,7 @@ class TeamMember(models.Model):
         return f"{self.student.name} · {self.team.name}"
 
 
-class Match(models.Model):
+class Match(OrganisationScoped):
     MATCH_TYPE_CHOICES = [("friendly", "Friendly"), ("league", "League"), ("tournament", "Tournament")]
     STATUS_CHOICES = [("scheduled", "Scheduled"), ("live", "Live"), ("completed", "Completed"),
                       ("cancelled", "Cancelled")]
@@ -200,7 +227,7 @@ class TeamPhoto(models.Model):
 # =========================================================
 # CLUBS & SOCIETIES
 # =========================================================
-class Club(models.Model):
+class Club(OrganisationScoped):
     CLUB_TYPE_CHOICES = [("academic", "Academic"), ("arts", "Arts"), ("social", "Social")]
 
     school = models.ForeignKey("results.School", on_delete=models.CASCADE, related_name="sports_clubs")
@@ -330,7 +357,7 @@ class ClubBudget(models.Model):
 # =========================================================
 # SCHOOL EVENTS CALENDAR
 # =========================================================
-class CoCurricularEvent(models.Model):
+class CoCurricularEvent(OrganisationScoped):
     CATEGORY_CHOICES = [("sports", "Sports"), ("clubs", "Clubs"), ("academic", "Academic"),
                         ("cultural", "Cultural"), ("administrative", "Administrative"),
                         ("holiday", "Holiday")]
@@ -389,7 +416,7 @@ class EventPhoto(models.Model):
 # =========================================================
 # TOURNAMENTS & COMPETITIONS
 # =========================================================
-class Tournament(models.Model):
+class Tournament(OrganisationScoped):
     FORMAT_CHOICES = [("knockout", "Knockout"), ("league", "League")]
     STATUS_CHOICES = [("draft", "Draft"), ("active", "Active"), ("completed", "Completed")]
 
@@ -588,7 +615,7 @@ def next_certificate_serial(year=None):
     return f"{prefix}{seq:06d}"
 
 
-class Certificate(models.Model):
+class Certificate(OrganisationScoped):
     CERT_TYPE_CHOICES = [
         ("participation", "Certificate of Participation"),
         ("achievement", "Certificate of Achievement"),
@@ -682,7 +709,7 @@ class Certificate(models.Model):
 # =========================================================
 # RESOURCES & EQUIPMENT
 # =========================================================
-class EquipmentItem(models.Model):
+class EquipmentItem(OrganisationScoped):
     CATEGORY_CHOICES = [("ball", "Balls"), ("jersey", "Jerseys"), ("cones", "Cones"),
                         ("equipment", "Equipment"), ("other", "Other")]
 
@@ -731,7 +758,7 @@ class EquipmentCheckout(models.Model):
         return f"{self.item.name} → {who}"
 
 
-class Facility(models.Model):
+class Facility(OrganisationScoped):
     FACILITY_TYPE_CHOICES = [("field", "Sports field"), ("court", "Court"), ("hall", "Hall"),
                              ("pool", "Swimming pool"), ("other", "Other")]
 

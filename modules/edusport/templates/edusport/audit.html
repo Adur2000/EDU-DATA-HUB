@@ -1,0 +1,41 @@
+{% extends "edusport/base_edusport.html" %}
+
+{% block es_content %}
+<div class="es-head">
+  <div>
+    <p class="es-kicker">Governance</p>
+    <h1>Audit trail</h1>
+    <p>Every activation attempt, branding change, membership and plan change for {{ organisation.name }}.</p>
+  </div>
+  <div class="es-actions">
+    <a class="es-btn ghost" href="{% url 'edusport:workspace' %}">Back to dashboard</a>
+  </div>
+</div>
+
+<div class="es-card flush">
+  <div class="es-table-wrap" style="border:0">
+    <table class="es-table">
+      <thead>
+        <tr><th>When</th><th>Action</th><th>Actor</th><th>Target</th><th>Detail</th><th>IP</th></tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}
+        <tr>
+          <td class="es-muted">{{ entry.created_at|date:"d M Y H:i" }}</td>
+          <td><span class="es-badge blue">{{ entry.action }}</span></td>
+          <td>{% if entry.actor %}{{ entry.actor.get_full_name|default:entry.actor.username }}{% else %}<span class="es-muted">System</span>{% endif %}</td>
+          <td class="es-muted">{{ entry.target_type }}{% if entry.target_id %} #{{ entry.target_id }}{% endif %}</td>
+          <td class="es-mono">{{ entry.detail_summary }}</td>
+          <td class="es-muted es-mono">{{ entry.ip_address|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6"><div class="es-empty"><span class="ic">🗂️</span><strong>No audit entries yet</strong><p>Actions in this workspace will appear here.</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<p class="es-note">
+  Audit rows are append-only: the workspace never edits or deletes them, and they are retained independently of the tenant’s own records.
+</p>
+{% endblock %}

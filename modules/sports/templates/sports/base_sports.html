@@ -1,12 +1,17 @@
 {# Persistent shell: portal roles get the sidebar + topbar; admins keep base.html. #}
 {% extends shell_base|default:"base.html" %}
 {% block portal_content %}{% block content %}
+{# Shared EduSport design tokens keep the sports shell on the product palette. #}
+{% include "edusport/_tokens.html" %}
 <style>
   /* ── EduData Hub Sports & Clubs design system (navy + green) ───────── */
   .sport-wrap{
-    --sp-navy:#0d2b45; --sp-navy-2:#16456b; --sp-navy-soft:#eaf1f8;
-    --sp-green:#137a52; --sp-green-2:#0f6544; --sp-green-soft:#e8f5ef;
-    --sp-ink:#0f172a; --sp-muted:#64748b; --sp-line:#dfe7ef; --sp-bg:#f5f8fb;
+    /* Palette is owned by edusport/_tokens.html — aliased here so every
+       existing Sports & Clubs page inherits the EduSport identity without
+       a template-by-template rewrite. */
+    --sp-navy:var(--es-navy); --sp-navy-2:var(--es-navy-700); --sp-navy-soft:var(--es-blue-soft);
+    --sp-green:var(--es-emerald); --sp-green-2:var(--es-emerald-700); --sp-green-soft:var(--es-emerald-soft);
+    --sp-ink:var(--es-ink); --sp-muted:var(--es-muted); --sp-line:var(--es-line); --sp-bg:var(--es-bg);
     max-width:1480px;margin:0 auto;padding:22px 22px 56px;color:var(--sp-ink);
   }
   .sport-wrap *{box-sizing:border-box}
@@ -22,7 +27,7 @@
     transition:filter .15s ease,transform .15s ease;line-height:1.1;font-family:inherit}
   .sport-btn:hover{filter:brightness(1.06)}
   .sport-btn:active{transform:translateY(1px)}
-  .sport-btn.primary{background:var(--sp-navy);color:#fff}
+  .sport-btn.primary{background:var(--es-blue);color:#fff}
   .sport-btn.secondary{background:var(--sp-navy-soft);color:var(--sp-navy)}
   .sport-btn.success{background:var(--sp-green);color:#fff}
   .sport-btn.danger{background:#b42318;color:#fff}

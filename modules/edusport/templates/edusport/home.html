@@ -1,0 +1,174 @@
+{% extends "edusport/base_edusport.html" %}
+
+{% block es_content %}
+<section class="es-hero">
+  <p class="es-kicker">Manage · Compete · Develop · Win</p>
+  <h1>EduSport</h1>
+  <p>
+    {% if link.is_activated %}
+      {{ link.organisation.name }} is live for {{ school.name }}. Open the workspace to manage the
+      sports programme — students, teachers and Sports &amp; Clubs records stay exactly where they are.
+    {% elif link %}
+      {{ school.name }} has its own EduSport workspace ready to activate. Activation links this school
+      to its sports tenant — no duplicate students, no second account.
+    {% else %}
+      The digital operating system for sports organisations. Federations, leagues, clubs,
+      academies and schools run their competitions, athletes and certificates in one place.
+    {% endif %}
+  </p>
+  <ul class="es-pill-list">
+    <li>Multi-organisation</li>
+    <li>Fixtures &amp; standings</li>
+    <li>Athlete development</li>
+    <li>Certification centre</li>
+    <li>Public portals</li>
+  </ul>
+  {% if link.is_activated %}
+  <div class="es-hero-actions">
+    <a class="es-btn primary" href="{% url 'edusport:workspace' %}">Open workspace →</a>
+  </div>
+  {% endif %}
+</section>
+
+<div class="es-split">
+  <div class="es-stack">
+    {% if link %}
+      {% if link.is_revoked %}
+      <div class="es-card">
+        <h2>EduSport access is restricted</h2>
+        <p class="es-sub">The link between {{ school.name }} and its EduSport workspace has been revoked.</p>
+        <div class="es-alert warning">
+          Contact the EduSport platform team to review this school’s access before it can be activated again.
+        </div>
+      </div>
+      {% elif link.is_activated %}
+      <div class="es-card">
+        <h2>Workspace activated</h2>
+        <p class="es-sub">{{ link.organisation.name }} is active for {{ school.name }}.</p>
+        <a class="es-btn primary" href="{% url 'edusport:workspace' %}">Open workspace →</a>
+      </div>
+      {% elif is_school_admin %}
+      <div class="es-card">
+        <div class="es-card-head">
+          <div>
+            <h2>Activate EduSport</h2>
+            <p class="es-sub">Enter the two codes issued for {{ school.name }}. You must be signed in as this school’s administrator.</p>
+          </div>
+          <span class="es-badge blue">One step</span>
+        </div>
+
+        <form method="post" action="{% url 'edusport:activate' %}" class="es-form" autocomplete="off">
+          {% csrf_token %}
+          <div class="es-field">
+            <label for="school_code">School code</label>
+            <input id="school_code" name="school_code" value="{{ school.code|default:'' }}"
+                   spellcheck="false" required placeholder="e.g. SCH0001">
+            <span class="es-help">Shown in your School Admin sidebar next to the school name.</span>
+          </div>
+          <div class="es-field">
+            <label for="entry_code">EduSport entry code</label>
+            <input id="entry_code" name="entry_code" spellcheck="false" required
+                   placeholder="ESP-XXXX-XXXX-XXXX">
+            <span class="es-help">
+              {% if link.can_activate %}Issued by the EduSport platform team. Expires {{ link.entry_code_expires_at|date:"d M Y" }}.
+              {% elif link.is_locked %}Temporarily locked after repeated incorrect attempts.
+              {% elif link.entry_code_expired %}The current code has expired — request a new one.
+              {% else %}No entry code is active for this school yet — request one from the platform team.{% endif %}
+            </span>
+          </div>
+          <div class="es-form-actions">
+            <button type="submit" class="es-btn primary">Activate EduSport</button>
+            <a class="es-btn ghost" href="{% url 'school_admin_dashboard' %}">Back to school dashboard</a>
+          </div>
+        </form>
+
+        <p class="es-note">
+          🔐 The codes are checked against this signed-in account and this school only. Codes are stored hashed,
+          are single-use, and every attempt is recorded in the platform audit trail.
+        </p>
+      </div>
+      {% else %}
+      <div class="es-card">
+        <h2>Ask your school administrator</h2>
+        <p class="es-sub">{{ school.name }} has an EduSport workspace that has not been activated yet.</p>
+        <p class="es-note">Only a school administrator can activate EduSport for this school.</p>
+      </div>
+      {% endif %}
+    {% elif school %}
+      <div class="es-card">
+        <h2>EduSport is not open for this school yet</h2>
+        <p class="es-sub">{{ school.name }} needs an EduSport tenant before activation can start.</p>
+        <p class="es-note">Contact the EduSport platform team — they will prepare the workspace and issue an entry code.</p>
+      </div>
+    {% else %}
+      <div class="es-card">
+        <h2>Standalone organisations</h2>
+        <p class="es-sub">Federations, leagues, clubs, academies and tournament organisers run on the same platform.</p>
+        <p class="es-note">
+          Organisation self-registration and the setup wizard arrive with the standalone onboarding release.
+          Until then the EduSport platform team creates and configures new organisations from the Control Tower.
+        </p>
+        <div class="es-form-actions">
+          <a class="es-btn ghost" href="{% url 'dashboard' %}">Back to my dashboard</a>
+        </div>
+      </div>
+    {% endif %}
+
+    {% if memberships %}
+    <div class="es-card">
+      <h2>Your organisations</h2>
+      <p class="es-sub">You hold an active EduSport membership in more than one place.</p>
+      <div class="es-table-wrap">
+        <table class="es-table">
+          <thead><tr><th>Organisation</th><th>Type</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {% for membership in memberships %}
+            <tr>
+              <td><strong>{{ membership.organisation.name }}</strong></td>
+              <td>{{ membership.organisation.get_org_type_display }}</td>
+              <td><span class="es-badge {% if membership.organisation.status == 'active' or membership.organisation.status == 'trial' %}green{% else %}warn{% endif %}">{{ membership.organisation.get_status_display }}</span></td>
+              <td>
+                <form method="post" action="{% url 'edusport:switch' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="organisation_id" value="{{ membership.organisation.pk }}">
+                  <button class="es-btn ghost sm" type="submit">Open</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="es-stack">
+    {% if plans %}
+    <div class="es-card">
+      <h2>Plans</h2>
+      <p class="es-sub">Every tenant runs on one explicit plan — no hidden feature switches.</p>
+      <ul class="es-list">
+        {% for plan in plans %}
+        <li>
+          <span><strong>{{ plan.name }}</strong><br><span class="es-muted">{{ plan.description }}</span></span>
+          <span class="es-mono">{% if plan.monthly_price %}KES {{ plan.monthly_price|floatformat:0 }}/mo{% else %}Custom{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <div class="es-card">
+      <h2>What stays untouched</h2>
+      <ul class="es-list">
+        <li><span>Students &amp; teachers</span><span class="es-badge green">Reused</span></li>
+        <li><span>Sports &amp; Clubs records</span><span class="es-badge green">Kept</span></li>
+        <li><span>School subscription &amp; plan</span><span class="es-badge green">Respected</span></li>
+        <li><span>School permissions</span><span class="es-badge green">Enforced</span></li>
+      </ul>
+      <p class="es-note">Activation never creates a second student registry or a separate login.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

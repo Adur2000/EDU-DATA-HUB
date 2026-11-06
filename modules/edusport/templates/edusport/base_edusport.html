@@ -1,0 +1,59 @@
+{% extends shell_base|default:"base.html" %}
+{% block portal_content %}{% block content %}
+{% include "edusport/_tokens.html" %}
+<div class="es-scope">
+  {% with url_name=request.resolver_match.url_name %}
+  <header class="es-topbar">
+    <div class="es-brand">
+      <span class="es-mark" aria-hidden="true">ES</span>
+      <div>
+        <b>EduSport</b>
+        <small>{% if organisation %}{{ organisation.name }}{% else %}Sports operating system{% endif %}</small>
+      </div>
+    </div>
+
+    {% if edusport_switcher|length > 1 %}
+    <form class="es-org-switch" method="post" action="{% url 'edusport:switch' %}">
+      {% csrf_token %}
+      <label for="es-org-select" class="es-sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Organisation</label>
+      <select id="es-org-select" name="organisation_id" onchange="this.form.submit()" aria-label="Switch organisation">
+        {% for candidate in edusport_switcher %}
+        <option value="{{ candidate.pk }}" {% if organisation and candidate.pk == organisation.pk %}selected{% endif %}>{{ candidate.name }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    {% endif %}
+
+    <div class="es-topbar-actions">
+      {% if organisation %}
+      <span class="es-badge {% if organisation.status == 'active' or organisation.status == 'trial' %}green{% else %}warn{% endif %}">{{ organisation.get_status_display }}</span>
+      {% endif %}
+      <button type="button" class="es-btn ghost sm" onclick="if(window.toggleTheme){toggleTheme();}else{document.body.classList.toggle('dark-mode');}" aria-label="Toggle dark mode">🌓 Theme</button>
+    </div>
+  </header>
+
+  {% if organisation %}
+  <nav class="es-tabs" aria-label="EduSport sections">
+    <a href="{% url 'edusport:workspace' %}" class="{% if url_name == 'workspace' %}active{% endif %}">Dashboard</a>
+    <a href="{% url 'edusport:members' %}" class="{% if url_name == 'members' %}active{% endif %}">Members</a>
+    <a href="{% url 'edusport:settings' %}" class="{% if url_name == 'settings' %}active{% endif %}">Organisation</a>
+    <a href="{% url 'edusport:audit' %}" class="{% if url_name == 'audit' %}active{% endif %}">Audit trail</a>
+    {% if organisation.is_school_linked %}<a href="{% url 'module_sports:dashboard' %}">Sports &amp; Clubs ↗</a>{% endif %}
+    {% if request.user.is_superuser or request.user.role == 'ceo' or request.user.role == 'super_admin' %}
+    <a href="{% url 'edusport:platform' %}" class="es-tab-spacer {% if url_name == 'platform' or url_name == 'platform_org' %}active{% endif %}">Platform console</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+  {% endwith %}
+
+  {% if messages %}
+  <div class="es-messages" role="status">
+    {% for message in messages %}
+    <div class="es-alert {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% block es_content %}{% endblock %}
+</div>
+{% endblock %}{% endblock %}

@@ -270,6 +270,8 @@
     <li><a href="#" onclick="event.preventDefault(); comingSoon('Boardroom &amp; Meetings');">🎥 Boardroom &amp; Meetings <span class="cs-mini">soon</span></a></li>
     {% if sidebar_perms.erp %}<li><a href="{% url 'module_erp:dashboard' %}">🏭 ERP &amp; Operations</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'erp' %}" class="locked-link">🏭 ERP &amp; Operations <span class="lock-ic">🔒</span></a></li>{% endif %}
     {% if sidebar_perms.sports %}<li><a href="{% url 'module_sports:dashboard' %}">⚽ Sports &amp; Clubs</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'sports' %}" class="locked-link">⚽ Sports &amp; Clubs <span class="lock-ic">🔒</span></a></li>{% endif %}
+    {# EduSport tenant entry: Activate / Open / Restricted states come from the edusport context processor. #}
+    {% if sidebar_perms.sports and edusport_entry %}<li><a href="{{ edusport_entry.url }}" title="EduSport workspace">🏟️ EduSport{% if edusport_entry.badge %} <span class="cs-mini">{{ edusport_entry.badge }}</span>{% endif %}</a></li>{% endif %}
 
     <li class="nav-divider" role="separator"></li>
     <!-- ⚙️ Settings — subscription & payment management (Payment Settings inside) -->

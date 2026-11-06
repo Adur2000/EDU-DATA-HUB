@@ -1,0 +1,188 @@
+{% extends "edusport/base_edusport.html" %}
+
+{% block es_content %}
+<div class="es-head">
+  <div>
+    <p class="es-kicker">Organisation</p>
+    <h1>Identity &amp; settings</h1>
+    <p>Everything here is scoped to {{ organisation.name }} only — branding, region and workspace rules.</p>
+  </div>
+  <div class="es-actions">
+    <a class="es-btn ghost" href="{% url 'edusport:workspace' %}">Back to dashboard</a>
+  </div>
+</div>
+
+<div class="es-grid cols-2">
+  <div class="es-card">
+    <h2>Branding</h2>
+    <p class="es-sub">Used across the workspace, certificates and the public organisation site.</p>
+    <form method="post" enctype="multipart/form-data" class="es-form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="branding">
+      <div class="es-field full">
+        <label for="display_name">Display name</label>
+        <input id="display_name" name="display_name" maxlength="200" value="{{ branding.display_name }}"
+               placeholder="{{ organisation.name }}">
+      </div>
+      <div class="es-field">
+        <label for="primary_color">Primary colour</label>
+        <div class="es-colour">
+          <input type="color" id="primary_color" name="primary_color" value="{{ branding.primary_color }}">
+          <span class="es-mono">{{ branding.primary_color }}</span>
+        </div>
+      </div>
+      <div class="es-field">
+        <label for="secondary_color">Secondary colour</label>
+        <div class="es-colour">
+          <input type="color" id="secondary_color" name="secondary_color" value="{{ branding.secondary_color }}">
+          <span class="es-mono">{{ branding.secondary_color }}</span>
+        </div>
+      </div>
+      <div class="es-field">
+        <label for="accent_color">Accent colour</label>
+        <div class="es-colour">
+          <input type="color" id="accent_color" name="accent_color" value="{{ branding.accent_color }}">
+          <span class="es-mono">{{ branding.accent_color }}</span>
+        </div>
+      </div>
+      <div class="es-field">
+        <label for="logo">Logo</label>
+        <input type="file" id="logo" name="logo" accept="image/*">
+        {% if branding.logo %}<span class="es-help">Current: {{ branding.logo.name }}</span>{% endif %}
+      </div>
+      <div class="es-field">
+        <label for="crest">Crest / badge</label>
+        <input type="file" id="crest" name="crest" accept="image/*">
+        {% if branding.crest %}<span class="es-help">Current: {{ branding.crest.name }}</span>{% endif %}
+      </div>
+      <div class="es-field">
+        <label for="signatory_name">Certificate signatory</label>
+        <input id="signatory_name" name="signatory_name" maxlength="120" value="{{ branding.signatory_name }}">
+      </div>
+      <div class="es-field">
+        <label for="signatory_title">Signatory title</label>
+        <input id="signatory_title" name="signatory_title" maxlength="120" value="{{ branding.signatory_title }}">
+      </div>
+      <div class="es-field">
+        <label for="contact_email">Contact email</label>
+        <input type="email" id="contact_email" name="contact_email" value="{{ branding.contact_email }}">
+      </div>
+      <div class="es-field">
+        <label for="contact_phone">Contact phone</label>
+        <input id="contact_phone" name="contact_phone" maxlength="40" value="{{ branding.contact_phone }}">
+      </div>
+      <div class="es-form-actions full">
+        <button type="submit" class="es-btn primary">Save branding</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="es-stack">
+    <div class="es-card">
+      <h2>Organisation profile</h2>
+      <p class="es-sub">Region settings drive currency, dates and competition rules.</p>
+      <form method="post" class="es-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="profile">
+        <div class="es-field full">
+          <label for="name">Organisation name</label>
+          <input id="name" name="name" maxlength="200" value="{{ organisation.name }}" required>
+        </div>
+        <div class="es-field">
+          <label for="org_type">Type</label>
+          <select id="org_type" name="org_type">
+            {% for key, label in org_types %}
+            <option value="{{ key }}" {% if organisation.org_type == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="es-field">
+          <label for="country">Country (ISO-2)</label>
+          <input id="country" name="country" maxlength="2" value="{{ organisation.country }}">
+        </div>
+        <div class="es-field">
+          <label for="currency">Currency</label>
+          <input id="currency" name="currency" maxlength="3" value="{{ organisation.currency }}">
+        </div>
+        <div class="es-field">
+          <label for="time_zone">Time zone</label>
+          <input id="time_zone" name="time_zone" maxlength="64" value="{{ organisation.time_zone }}">
+        </div>
+        <div class="es-field">
+          <label for="locale">Language</label>
+          <input id="locale" name="locale" maxlength="10" value="{{ organisation.locale }}">
+        </div>
+        <div class="es-field">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" value="{{ organisation.email }}">
+        </div>
+        <div class="es-field">
+          <label for="phone">Phone</label>
+          <input id="phone" name="phone" maxlength="40" value="{{ organisation.phone }}">
+        </div>
+        <div class="es-field full">
+          <label for="website">Website</label>
+          <input id="website" name="website" maxlength="200" value="{{ organisation.website }}">
+        </div>
+        <div class="es-field full">
+          <label for="address">Address</label>
+          <input id="address" name="address" maxlength="255" value="{{ organisation.address }}">
+        </div>
+        <div class="es-form-actions full">
+          <button type="submit" class="es-btn primary">Save profile</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="es-card">
+      <h2>Workspace settings</h2>
+      <p class="es-sub">Registration rules, visibility and certificate identity.</p>
+      <form method="post" class="es-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="settings">
+        <div class="es-field">
+          <label for="default_sport">Default sport</label>
+          <select id="default_sport" name="default_sport">
+            {% for key, label in sports %}
+            <option value="{{ key }}" {% if settings.default_sport == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="es-field">
+          <label for="certificate_prefix">Certificate prefix</label>
+          <input id="certificate_prefix" name="certificate_prefix" maxlength="8" value="{{ settings.certificate_prefix }}">
+          <span class="es-help">Serial example: {{ settings.certificate_prefix }}-2027-FOOT-000001</span>
+        </div>
+        <div class="es-field full">
+          <label>Enabled sports</label>
+          <div class="es-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:2px">
+            {% for key, label in sports %}
+            <label class="es-check">
+              <input type="checkbox" name="enabled_sports" value="{{ key }}"
+                     {% if key in settings.enabled_sports or not settings.enabled_sports %}checked{% endif %}>
+              {{ label }}
+            </label>
+            {% endfor %}
+          </div>
+          <span class="es-help">Leave all unticked to keep the full sport catalogue available.</span>
+        </div>
+        <div class="es-field full">
+          <label class="es-check"><input type="checkbox" name="registration_requires_approval" {% if settings.registration_requires_approval %}checked{% endif %}> Registrations need administrator approval</label>
+          <label class="es-check"><input type="checkbox" name="public_portal_enabled" {% if settings.public_portal_enabled %}checked{% endif %}> Enable the public organisation portal</label>
+          <label class="es-check"><input type="checkbox" name="public_show_athletes" {% if settings.public_show_athletes %}checked{% endif %}> Show athlete profiles publicly (consent required)</label>
+          <label class="es-check"><input type="checkbox" name="allow_cross_organisation_competitions" {% if settings.allow_cross_organisation_competitions %}checked{% endif %}> Allow competitions with other organisations</label>
+        </div>
+        <div class="es-field">
+          <label for="data_retention_months">Data retention (months)</label>
+          <input type="number" min="0" id="data_retention_months" name="data_retention_months"
+                 value="{{ settings.data_retention_months|default_if_none:'' }}">
+          <span class="es-help">Blank = keep records indefinitely.</span>
+        </div>
+        <div class="es-form-actions full">
+          <button type="submit" class="es-btn primary">Save settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -109,7 +109,7 @@ class MpesaDarajaProvider(PaymentProvider):
             "PartyA": transaction.parent_phone,
             "PartyB": school_settings.till_number or school_settings.paybill_number,
             "PhoneNumber": transaction.parent_phone,
-            "CallBKURL": platform_config.callback_url,
+            "CallBackURL": platform_config.callback_url,
             "AccountReference": school_settings.account_reference_for(transaction.student),
             "TransactionDesc": (school_settings.default_payment_description or "School fees")[:100],
         }

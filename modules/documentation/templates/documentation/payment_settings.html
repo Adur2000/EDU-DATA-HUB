@@ -19,7 +19,10 @@
     .badge{display:inline-block;border-radius:99px;padding:4px 12px;font-weight:700;font-size:12px}
     .badge.active{background:#e5f6ec;color:var(--ok)}.badge.inactive{background:#fff3dc;color:var(--warn)}.badge.expired{background:#fde8e8;color:var(--bad)}
     label{display:block;font-size:12px;font-weight:700;color:#40516c;margin:10px 0 5px}
-    input[type=text]{width:100%;max-width:340px;border:1px solid #cbd7e6;border-radius:9px;padding:10px;background:#fff}
+    input[type=text],select{width:100%;max-width:340px;border:1px solid #cbd7e6;border-radius:9px;padding:10px;background:#fff;font:inherit}
+    .grid2{display:flex;gap:14px;flex-wrap:wrap}
+    .grid2>div{flex:1;min-width:220px}
+    .check{display:flex;gap:9px;align-items:flex-start;font-size:13px;font-weight:600;color:#40516c;margin-top:12px}
     .btn{border:0;border-radius:10px;padding:11px 18px;background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;font-weight:700;cursor:pointer}
     .btn.green{background:#10804a}
     .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
@@ -113,6 +116,71 @@
       <button class="btn ghost">
         Auto-renewal reminders: {% if renewal_settings.auto_renew_enabled %}ON — turn off{% else %}OFF — turn on{% endif %}
       </button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>💠 Client Payment Methods</h2>
+    <p class="hint" style="margin-top:0;">These are your school's own collection details —
+      where your parents and students send fees. Daraja credentials stay with the
+      platform, so only the public identifiers appear here.
+      {% if daraja_available %}<span class="pill ok" style="margin-left:6px;">M-Pesa ready</span>
+      {% else %}<span class="pill warn" style="margin-left:6px;">M-Pesa not configured</span>{% endif %}</p>
+
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_client_payments">
+
+      <div class="grid2">
+        <div>
+          <label for="clProvider">Provider</label>
+          <select id="clProvider" name="provider">
+            {% for value, label in providers %}
+            <option value="{{ value }}" {% if client_settings.provider == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="clShortcode">Business short code</label>
+          <input id="clShortcode" type="text" name="business_short_code"
+                 value="{{ client_settings.business_short_code|default_if_none:'' }}" placeholder="Optional override">
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <label for="clPaybill">Paybill number</label>
+          <input id="clPaybill" type="text" name="paybill_number"
+                 value="{{ client_settings.paybill_number|default_if_none:'' }}" placeholder="e.g. 522522">
+        </div>
+        <div>
+          <label for="clTill">Till number</label>
+          <input id="clTill" type="text" name="till_number"
+                 value="{{ client_settings.till_number|default_if_none:'' }}" placeholder="e.g. 5123456">
+        </div>
+      </div>
+
+      <label for="clRef">Account reference format</label>
+      <input id="clRef" type="text" name="account_reference_format"
+             value="{{ client_settings.account_reference_format|default_if_none:'{student_id}' }}" placeholder="{student_id}">
+      <div class="hint">Rendered per student — e.g. <code>ADM-{student_id}</code>, so every
+        payment lands on the right account automatically.</div>
+
+      <label for="clDesc">Default payment description</label>
+      <input id="clDesc" type="text" name="default_payment_description"
+             value="{{ client_settings.default_payment_description|default_if_none:'' }}"
+             placeholder="School fees payment">
+
+      <label for="clPrefix">Receipt prefix</label>
+      <input id="clPrefix" type="text" name="receipt_prefix" maxlength="10"
+             value="{{ client_settings.receipt_prefix|default_if_none:'' }}" placeholder="e.g. BFC">
+
+      <label class="check">
+        <input type="checkbox" name="payments_enabled" {% if client_settings.payments_enabled %}checked{% endif %}>
+        <span>Accept online payments from parents and students</span>
+      </label>
+
+      <button class="btn green" style="margin-top:14px">Save payment methods</button>
     </form>
   </div>
 

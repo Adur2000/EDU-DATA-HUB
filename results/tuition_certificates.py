@@ -49,13 +49,46 @@ MAX_INLINE_BYTES = 2_000_000  # 2 MB per embedded image
 
 # ── branding ────────────────────────────────────────────────────────────────
 
+#: Printed under each signature rule when the centre has not renamed the role.
+DEFAULT_SIGNATORY_DESIGNATIONS = ("Head of Tuition", "Programme Director")
+
+
 def get_branding(school):
     """The tenant's certificate branding row (created on first use)."""
     branding, _ = TuitionCertificateBranding.objects.get_or_create(school=school)
-    if not branding.signatory1_designation:
-        branding.signatory1_designation = "Head of Tuition"
-        branding.save(update_fields=["signatory1_designation"])
+    changed = []
+    for index, default in enumerate(DEFAULT_SIGNATORY_DESIGNATIONS, start=1):
+        field = f"signatory{index}_designation"
+        if not getattr(branding, field):
+            setattr(branding, field, default)
+            changed.append(field)
+    if changed:
+        branding.save(update_fields=changed)
     return branding
+
+
+def build_signatories(snap, asset_uri=None):
+    """Both signature blocks, always printable.
+
+    The reference certificate always carries two ruled signatures — Head of
+    Tuition on the left and Programme Director on the right. When a centre has
+    not filled in a person's name the role itself is printed in bold (never a
+    blank block), and the smaller line reads "Authorised signatory".
+    """
+    asset_uri = asset_uri or asset_data_uri
+    rows = []
+    for index, default in enumerate(DEFAULT_SIGNATORY_DESIGNATIONS, start=1):
+        name = (snap.get(f"signatory{index}_name") or "").strip()
+        designation = (snap.get(f"signatory{index}_designation") or "").strip() or default
+        rows.append({
+            "name": name,
+            "designation": designation,
+            # What the two printed lines say, in order.
+            "label": name or designation,
+            "role": designation if name else "Authorised signatory",
+            "signature_uri": asset_uri(snap.get(f"signatory{index}_signature") or ""),
+        })
+    return rows
 
 
 def ensure_certificate_types(school):
@@ -212,8 +245,6 @@ def certificate_context(cert, verify_url=""):
         snap = branding_snapshot(school)
     logo_name = snap.get("logo") or ""
     seal_name = snap.get("seal") or ""
-    sig1_name = snap.get("signatory1_signature") or ""
-    sig2_name = snap.get("signatory2_signature") or ""
     return {
         "institution_name": snap.get("institution_name") or school.name,
         "tagline": snap.get("tagline") or "",
@@ -227,18 +258,7 @@ def certificate_context(cert, verify_url=""):
         "statement": cert.achievement_statement or DEFAULT_STATEMENT,
         "award_date": cert.award_date,
         "status": cert.status,
-        "signatories": [
-            {
-                "name": snap.get("signatory1_name") or "",
-                "designation": snap.get("signatory1_designation") or "",
-                "signature_uri": asset_data_uri(sig1_name),
-            },
-            {
-                "name": snap.get("signatory2_name") or "",
-                "designation": snap.get("signatory2_designation") or "",
-                "signature_uri": asset_data_uri(sig2_name),
-            },
-        ],
+        "signatories": build_signatories(snap),
         "verify_url": verify_url,
         "qr_uri": qr_data_uri(verify_url) if verify_url else "",
     }
@@ -435,23 +455,38 @@ def render_certificate_pdf(cert, verify_url):
     c.setFillColor(green)
     c.drawPath(path, stroke=0, fill=1)
 
+    # thin gold pin-line following the top sweep (as on the signed-off artwork)
+    c.setStrokeColor(gold)
+    c.setLineWidth(0.8)
+    pin = c.beginPath()
+    pin.moveTo(178 * mm, H)
+    pin.curveTo(127 * mm, top(2.4), 72 * mm, top(6.0), 0, top(28.2))
+    c.drawPath(pin, stroke=1, fill=0)
+
     path = c.beginPath()
-    path.moveTo(0, 33.0 * mm)
-    path.curveTo(90 * mm, 36.5 * mm, 205 * mm, 36.5 * mm, W, 30.8 * mm)
-    path.lineTo(W, 26.4 * mm)
-    path.curveTo(205 * mm, 32 * mm, 90 * mm, 32 * mm, 0, 28.4 * mm)
+    path.moveTo(0, 31.2 * mm)
+    path.curveTo(90 * mm, 34.4 * mm, 205 * mm, 34.4 * mm, W, 29.0 * mm)
+    path.lineTo(W, 24.8 * mm)
+    path.curveTo(205 * mm, 30.2 * mm, 90 * mm, 30.2 * mm, 0, 26.8 * mm)
     path.close()
     c.setFillColor(green)
     c.drawPath(path, stroke=0, fill=1)
 
     path = c.beginPath()
-    path.moveTo(0, 28.4 * mm)
-    path.curveTo(90 * mm, 32 * mm, 205 * mm, 32 * mm, W, 26.4 * mm)
+    path.moveTo(0, 26.8 * mm)
+    path.curveTo(90 * mm, 30.2 * mm, 205 * mm, 30.2 * mm, W, 24.8 * mm)
     path.lineTo(W, 0)
     path.lineTo(0, 0)
     path.close()
     c.setFillColor(navy)
     c.drawPath(path, stroke=0, fill=1)
+
+    c.setStrokeColor(gold)
+    c.setLineWidth(0.8)
+    pin = c.beginPath()
+    pin.moveTo(0, 31.2 * mm)
+    pin.curveTo(90 * mm, 34.4 * mm, 205 * mm, 34.4 * mm, W, 29.0 * mm)
+    c.drawPath(pin, stroke=1, fill=0)
 
     # ── faint graduation cap watermark ─────────────────────────────────
     c.saveState()
@@ -567,6 +602,19 @@ def render_certificate_pdf(cert, verify_url):
     c.line(band_l + notch + 2.5 * mm, band_top - band_h + 2.2 * mm,
            band_r - notch - 2.5 * mm, band_top - band_h + 2.2 * mm)
 
+    # folded ribbon tails behind both ends of the band
+    for sign, edge in ((-1, band_l), (1, band_r)):
+        outer = edge + sign * 15 * mm
+        tail = c.beginPath()
+        tail.moveTo(edge, band_top - 0.5 * mm)
+        tail.lineTo(outer, band_top - 5 * mm)
+        tail.lineTo(outer - sign * 6 * mm, band_top - band_h / 2)
+        tail.lineTo(outer, band_top - band_h - 3 * mm)
+        tail.lineTo(edge, band_top - band_h + 1 * mm)
+        tail.close()
+        c.setFillColor(navy_dark)
+        c.drawPath(tail, stroke=0, fill=1)
+
     title_size = _fit_size(ctx["type_name"], "Times-BoldItalic", 34,
                            (band_r - band_l) - 26 * mm, minimum=14)
     c.setFillColor(white)
@@ -603,14 +651,14 @@ def render_certificate_pdf(cert, verify_url):
     # ── award text ─────────────────────────────────────────────────────
     c.setFillColor(navy)
     c.setFont("Times-Roman", 16.5)
-    c.drawCentredString(cx, top(79 * mm), "This is to certify that")
+    c.drawCentredString(cx, top(76 * mm), "This is to certify that")
 
     name_size = _fit_size(ctx["student_name"], "Times-BoldItalic", 38,
                           245 * mm, minimum=18)
     c.setFont("Times-BoldItalic", name_size)
-    c.drawCentredString(cx, top(93 * mm), ctx["student_name"])
+    c.drawCentredString(cx, top(89.5 * mm), ctx["student_name"])
 
-    rule_y = top(101 * mm)
+    rule_y = top(97 * mm)
     c.setStrokeColor(gold)
     c.setLineWidth(0.9)
     c.line(cx - 95 * mm, rule_y, cx - 4 * mm, rule_y)
@@ -627,19 +675,19 @@ def render_certificate_pdf(cert, verify_url):
 
     c.setFillColor(navy)
     c.setFont("Times-Roman", 15)
-    c.drawCentredString(cx, top(110 * mm),
+    c.drawCentredString(cx, top(105.5 * mm),
                         "has successfully completed the tuition programme in")
 
     subject_size = _fit_size(ctx["subject_name"], "Times-Bold", 26,
                              225 * mm, minimum=12)
     c.setFont("Times-Bold", subject_size)
-    c.drawCentredString(cx, top(123.5 * mm), ctx["subject_name"])
+    c.drawCentredString(cx, top(116 * mm), ctx["subject_name"])
 
     statement = " ".join((ctx["statement"] or "").split())
     lines = simpleSplit(statement, "Times-Italic", 12.5, 235 * mm)[:2]
     c.setFillColor(muted)
     c.setFont("Times-Italic", 12.5)
-    line_y = top(133 * mm)
+    line_y = top(126.5 * mm)
     for line in lines:
         c.drawCentredString(cx, line_y, line)
         line_y -= 5.6 * mm
@@ -652,7 +700,7 @@ def render_certificate_pdf(cert, verify_url):
     value_w = stringWidth(value, "Times-Bold", 12)
     pill_w = label_w + value_w + 20 * mm
     pill_h = 9.6 * mm
-    pill_bottom = top(151 * mm)
+    pill_bottom = top(141 * mm)
     c.setFillColor(pale)
     c.setStrokeColor(pale_edge)
     c.setLineWidth(0.8)
@@ -666,35 +714,40 @@ def render_certificate_pdf(cert, verify_url):
     c.setFont("Times-Bold", 12)
     c.drawString(text_x + label_w, text_y, value)
 
-    # ── signatures ─────────────────────────────────────────────────────
-    line_y = top(165 * mm)
-    for idx, sig_x in ((0, 63 * mm), (1, 214 * mm)):
+    # ── signatures: Head of Tuition (left) · Programme Director (right) ─
+    line_y = top(160 * mm)
+    for idx, sig_x in ((0, 64 * mm), (1, 218 * mm)):
         sig = ctx["signatories"][idx]
         if sig["signature_uri"]:
             try:
                 raw = base64.b64decode(sig["signature_uri"].split(",", 1)[1])
                 img = ImageReader(BytesIO(raw))
                 iw, ih = img.getSize()
-                hh = 11 * mm
-                ww = min(hh * (iw / float(ih)) if ih else 30 * mm, 34 * mm)
-                c.drawImage(img, sig_x - ww / 2, line_y + 2.5 * mm,
+                hh = 12 * mm
+                ww = min(hh * (iw / float(ih)) if ih else 32 * mm, 38 * mm)
+                c.drawImage(img, sig_x - ww / 2, line_y + 2.2 * mm,
                             width=ww, height=hh, preserveAspectRatio=True,
                             mask="auto")
             except Exception:
                 pass
         c.setStrokeColor(navy)
-        c.setLineWidth(0.9)
-        c.line(sig_x - 29 * mm, line_y, sig_x + 29 * mm, line_y)
+        c.setLineWidth(1.1)
+        c.line(sig_x - 27 * mm, line_y, sig_x + 27 * mm, line_y)
+        label_size = _fit_size(sig["label"], "Times-Bold", 11.4, 56 * mm,
+                               minimum=8)
         c.setFillColor(navy)
-        c.setFont("Times-Bold", 9.8)
-        c.drawCentredString(sig_x, top(172 * mm), sig["name"] or " ")
-        c.setFillColor(muted)
-        c.setFont("Times-Roman", 8.6)
-        c.drawCentredString(sig_x, top(177 * mm), sig["designation"] or " ")
+        c.setFont("Times-Bold", label_size)
+        c.drawCentredString(sig_x, top(167 * mm), sig["label"])
+        if sig["role"]:
+            role_size = _fit_size(sig["role"], "Times-Roman", 9.6, 56 * mm,
+                                  minimum=7.5)
+            c.setFillColor(HexColor("#2F4459"))
+            c.setFont("Times-Roman", role_size)
+            c.drawCentredString(sig_x, top(172.4 * mm), sig["role"])
 
     # ── gold seal (uploaded seal wins, otherwise the drawn crest) ───────
-    seal_cx, seal_cy = cx, top(168 * mm)
-    seal_r = 14 * mm
+    seal_cx, seal_cy = cx, top(164.5 * mm)
+    seal_r = 13 * mm
     seal = asset_bytes(snap.get("seal") or "")
     if seal:
         try:

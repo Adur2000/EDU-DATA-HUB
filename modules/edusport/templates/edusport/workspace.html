@@ -1,0 +1,182 @@
+{% extends "edusport/base_edusport.html" %}
+
+{% block es_content %}
+<div class="es-head">
+  <div>
+    <p class="es-kicker">Organisation dashboard</p>
+    <h1>{{ organisation.name }}</h1>
+    <p>
+      {{ organisation.get_org_type_display }} · {{ organisation.country }} · {{ organisation.currency }}
+      · {{ organisation.time_zone }}
+      {% if school %} · linked to {{ school.name }}{% endif %}
+    </p>
+  </div>
+  <div class="es-actions">
+    {% if can_manage %}
+    <a class="es-btn ghost" href="{% url 'edusport:settings' %}">Manage organisation</a>
+    <a class="es-btn primary" href="{% url 'edusport:members' %}">Invite members</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if not is_live %}
+<div class="es-alert warning">
+  This organisation’s EduSport subscription is not active. Workspace settings stay available, but
+  competition and certificate features are paused until the plan is renewed.
+</div>
+{% endif %}
+
+<div class="es-kpis">
+  <div class="es-kpi"><strong>{{ usage.teams }}</strong><span>Teams</span></div>
+  <div class="es-kpi accent"><strong>{{ usage.athletes }}</strong><span>Athletes</span></div>
+  <div class="es-kpi"><strong>{{ usage.clubs }}</strong><span>Clubs</span></div>
+  <div class="es-kpi"><strong>{{ usage.competitions }}</strong><span>Competitions</span></div>
+  <div class="es-kpi"><strong>{{ usage.matches }}</strong><span>Matches</span></div>
+  <div class="es-kpi"><strong>{{ usage.certificates }}</strong><span>Certificates</span></div>
+</div>
+
+<div class="es-split">
+  <div class="es-stack">
+    <div class="es-card">
+      <div class="es-card-head">
+        <div>
+          <h2>Sports engine</h2>
+          <p class="es-sub">Live counts from the Sports &amp; Clubs module — no sample data.</p>
+        </div>
+        {% if organisation.is_school_linked %}
+        <a class="es-btn ghost sm" href="{% url 'module_sports:dashboard' %}">Open Sports &amp; Clubs ↗</a>
+        {% endif %}
+      </div>
+
+      {% if organisation.is_school_linked %}
+      <div class="es-table-wrap">
+        <table class="es-table">
+          <thead><tr><th>Area</th><th class="num">Records</th><th>Where</th></tr></thead>
+          <tbody>
+            <tr><td>Teams</td><td class="num">{{ usage.teams }}</td><td><a class="es-btn-link" href="{% url 'module_sports:teams' %}">Teams</a></td></tr>
+            <tr><td>Matches</td><td class="num">{{ usage.matches }}</td><td><a class="es-btn-link" href="{% url 'module_sports:matches' %}">Matches</a></td></tr>
+            <tr><td>Competitions / tournaments</td><td class="num">{{ usage.competitions }}</td><td><a class="es-btn-link" href="{% url 'module_sports:tournaments' %}">Tournaments</a></td></tr>
+            <tr><td>Clubs &amp; societies</td><td class="num">{{ usage.clubs }}</td><td><a class="es-btn-link" href="{% url 'module_sports:clubs' %}">Clubs</a></td></tr>
+            <tr><td>Certificates issued</td><td class="num">{{ usage.certificates }}</td><td><a class="es-btn-link" href="{% url 'module_sports:certification_centre' %}">Certification</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="es-note">
+        EduSport reads and writes the same records your Sports &amp; Clubs pages use, so results,
+        certificates and history never split into two systems.
+      </p>
+      {% else %}
+      <div class="es-empty">
+        <span class="ic">🏟️</span>
+        <strong>Standalone workspace</strong>
+        <p>
+          This organisation is not linked to a school, so it owns its own clubs, teams and competitions
+          as the standalone engine is enabled for your plan.
+        </p>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="es-card">
+      <div class="es-card-head">
+        <h2>Recent activity</h2>
+        <a class="es-btn ghost sm" href="{% url 'edusport:audit' %}">Full audit trail</a>
+      </div>
+      {% if recent_audit %}
+      <ul class="es-list">
+        {% for entry in recent_audit %}
+        <li>
+          <span>
+            <strong>{{ entry.action }}</strong>
+            {% if entry.actor %}<span class="es-muted"> · {{ entry.actor.get_full_name|default:entry.actor.username }}</span>{% endif %}
+            {% if entry.detail %}<br><span class="es-muted es-mono">{{ entry.detail_summary }}</span>{% endif %}
+          </span>
+          <span class="when">{{ entry.created_at|date:"d M Y H:i" }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="es-empty">
+        <span class="ic">🗂️</span>
+        <strong>Nothing recorded yet</strong>
+        <p>Activation, branding changes, members and plan changes all appear here.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="es-stack">
+    <div class="es-card">
+      <div class="es-card-head">
+        <h2>Plan &amp; usage</h2>
+        {% if subscription %}
+        <span class="es-badge {% if is_live %}green{% else %}warn{% endif %}">{{ subscription.get_status_display }}</span>
+        {% else %}
+        <span class="es-badge warn">No plan</span>
+        {% endif %}
+      </div>
+      <p class="es-sub">
+        {% if plan %}{{ plan.name }} · {{ subscription.get_billing_cycle_display }}{% else %}No plan assigned yet{% endif %}
+      </p>
+
+      {% if subscription %}
+      <ul class="es-list">
+        {% if subscription.trial_ends_at %}
+        <li><span>Trial ends</span><span class="when">{{ subscription.trial_ends_at|date:"d M Y" }}</span></li>
+        {% endif %}
+        {% if subscription.current_period_end %}
+        <li><span>Current period ends</span><span class="when">{{ subscription.current_period_end|date:"d M Y" }}</span></li>
+        {% endif %}
+        <li><span>Members</span><span class="es-mono">{{ member_count }}</span></li>
+      </ul>
+      {% endif %}
+
+      {% for row in limit_rows %}
+      <div style="margin-top:12px">
+        <div style="display:flex;justify-content:space-between;font-size:.78rem;font-weight:700">
+          <span>{{ row.label }}</span>
+          <span class="es-mono">{% if row.limit %}{{ row.used }} / {{ row.limit }}{% else %}{{ row.used }} · unlimited{% endif %}</span>
+        </div>
+        {% if row.limit %}
+        <div class="es-meter {% if row.percent >= 90 %}warn{% else %}green{% endif %}" style="margin-top:5px">
+          <i style="width:{{ row.percent }}%"></i>
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+
+      <p class="es-note">
+        Limits are enforced by the platform entitlement service, and plan changes are recorded in the audit trail.
+      </p>
+    </div>
+
+    <div class="es-card">
+      <h2>Feature access</h2>
+      <p class="es-sub">Resolved from this tenant’s plan on every request.</p>
+      <div class="es-grid" style="gap:6px">
+        {% for feature in feature_rows %}
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:.8rem;padding:4px 0;border-bottom:1px solid var(--es-line)">
+          <span>{{ feature.label }}</span>
+          {% if feature.enabled %}
+          <span class="es-badge green">On</span>
+          {% else %}
+          <span class="es-badge">Off</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="es-card">
+      <h2>Workspace</h2>
+      <ul class="es-list">
+        <li><span>Branding name</span><span>{{ branding.name }}</span></li>
+        <li><span>Primary</span><span class="es-mono"><i style="display:inline-block;width:11px;height:11px;border-radius:3px;background:{{ branding.primary_color }};vertical-align:-1px;margin-right:6px"></i>{{ branding.primary_color }}</span></li>
+        <li><span>Secondary</span><span class="es-mono"><i style="display:inline-block;width:11px;height:11px;border-radius:3px;background:{{ branding.secondary_color }};vertical-align:-1px;margin-right:6px"></i>{{ branding.secondary_color }}</span></li>
+        <li><span>Certificate prefix</span><span class="es-mono">{{ settings.certificate_prefix }}</span></li>
+        <li><span>Public portal</span><span class="es-badge {% if settings.public_portal_enabled %}green{% else %}warn{% endif %}">{% if settings.public_portal_enabled %}Enabled{% else %}Private{% endif %}</span></li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

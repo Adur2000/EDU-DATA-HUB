@@ -1,0 +1,20 @@
+from django.urls import path
+
+from . import views
+
+app_name = "edusport"
+
+urlpatterns = [
+    path("", views.home, name="home"),
+    path("activate/", views.activate, name="activate"),
+    path("workspace/", views.workspace, name="workspace"),
+    path("switch/", views.switch_organisation, name="switch"),
+    path("settings/", views.organisation_settings, name="settings"),
+    path("members/", views.members, name="members"),
+    path("invite/<str:token>/", views.accept_invite, name="accept_invite"),
+    path("audit/", views.audit_log, name="audit"),
+    # Control Tower — platform administration of every tenant.
+    path("platform/", views.platform_console, name="platform"),
+    path("platform/create/", views.platform_create, name="platform_create"),
+    path("platform/<int:org_id>/", views.platform_org, name="platform_org"),
+]

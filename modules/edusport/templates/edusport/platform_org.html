@@ -1,0 +1,190 @@
+{% extends "edusport/base_edusport.html" %}
+
+{% block es_content %}
+<div class="es-head">
+  <div>
+    <p class="es-kicker">Control Tower · {{ organisation.get_org_type_display }}</p>
+    <h1>{{ organisation.name }}</h1>
+    <p>
+      {{ organisation.slug }} · {{ organisation.country }} · {{ organisation.currency }}
+      · created {{ organisation.created_at|date:"d M Y" }}
+    </p>
+  </div>
+  <div class="es-actions">
+    <span class="es-badge {% if organisation.status == 'active' %}green{% elif organisation.status == 'trial' %}blue{% elif organisation.status == 'suspended' or organisation.status == 'expired' %}danger{% else %}warn{% endif %}">{{ organisation.get_status_display }}</span>
+    <a class="es-btn ghost" href="{% url 'edusport:platform' %}">All organisations</a>
+  </div>
+</div>
+
+{% if entry_code %}
+<div class="es-card" style="border-left:3px solid var(--es-emerald)">
+  <h2>Entry code generated — show once</h2>
+  <p class="es-sub">
+    Give this code to the school administrator together with the school code
+    {% if link %}<strong>{{ link.school.code }}</strong>{% endif %}. It expires
+    {{ link.entry_code_expires_at|date:"d M Y H:i" }} and is single-use.
+  </p>
+  <code class="es-code">{{ entry_code }}</code>
+  <p class="es-note">Only a hash is stored. Reloading this page will not show the code again — issue a new one if it is lost.</p>
+</div>
+{% endif %}
+
+<div class="es-grid cols-2">
+  <div class="es-card">
+    <h2>School link &amp; activation</h2>
+    <p class="es-sub">The only bridge between a school and this tenant.</p>
+
+    {% if link %}
+    <ul class="es-list">
+      <li><span>School</span><span><strong>{{ link.school.name }}</strong></span></li>
+      <li><span>School code</span><span class="es-mono">{{ link.school.code|default:"not set" }}</span></li>
+      <li>
+        <span>State</span>
+        <span>
+          {% if link.is_activated %}<span class="es-badge green">Activated {{ link.activated_at|date:"d M Y" }}</span>
+          {% elif link.is_revoked %}<span class="es-badge danger">Revoked</span>
+          {% else %}<span class="es-badge warn">Not activated</span>{% endif %}
+        </span>
+      </li>
+      <li>
+        <span>Entry code</span>
+        <span class="es-mono">
+          {% if link.has_entry_code %}••••-{{ link.entry_code_hint }} · expires {{ link.entry_code_expires_at|date:"d M Y" }}
+          {% else %}none{% endif %}
+        </span>
+      </li>
+      <li><span>Failed attempts</span><span class="es-mono">{{ link.failed_attempts }}</span></li>
+    </ul>
+
+    {% if not link.is_activated %}
+    <div class="es-actions" style="margin-top:14px">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="issue_code">
+        <button class="es-btn primary" type="submit">Generate entry code</button>
+      </form>
+      {% if not link.is_revoked %}
+      <form method="post" onsubmit="return confirm('Revoke this school link? Activation stops immediately.');">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="revoke_link">
+        <button class="es-btn ghost" type="submit">Revoke link</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% else %}
+    <p class="es-note">This organisation is standalone. Link it to an EduData Hub school when it belongs to one.</p>
+    <form method="post" class="es-form" style="grid-template-columns:1fr">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="link_school">
+      <div class="es-field">
+        <label for="school_code">School code</label>
+        <input id="school_code" name="school_code" placeholder="SCH0001" required>
+        <span class="es-help">Schools without a code are backfilled by the platform; ask for the code shown in the school’s sidebar.</span>
+      </div>
+      <div class="es-form-actions">
+        <button class="es-btn primary" type="submit">Link school</button>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+
+  <div class="es-stack">
+    <div class="es-card">
+      <h2>Status</h2>
+      <form method="post" class="es-form" style="grid-template-columns:1fr 1fr">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="set_status">
+        <div class="es-field">
+          <label for="status">Organisation status</label>
+          <select id="status" name="status">
+            {% for key, label in statuses %}
+            <option value="{{ key }}" {% if organisation.status == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="es-form-actions" style="align-self:end">
+          <button class="es-btn primary" type="submit">Save status</button>
+        </div>
+      </form>
+      <p class="es-note">Suspending blocks every tenant page for members while keeping the audit trail intact.</p>
+    </div>
+
+    <div class="es-card">
+      <h2>Plan</h2>
+      <p class="es-sub">
+        {% if subscription and subscription.plan %}
+          Current: {{ subscription.plan.name }} · {{ subscription.get_status_display }}
+          {% if subscription.current_period_end %}· renews {{ subscription.current_period_end|date:"d M Y" }}{% endif %}
+        {% else %}
+          No plan assigned — the tenant runs on the baseline feature set.
+        {% endif %}
+      </p>
+      <form method="post" class="es-form" style="grid-template-columns:1fr 1fr">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="set_plan">
+        <div class="es-field">
+          <label for="plan">Plan</label>
+          <select id="plan" name="plan">
+            {% for plan in plans %}
+            <option value="{{ plan.slug }}" {% if subscription.plan_id == plan.pk %}selected{% endif %}>{{ plan.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="es-field">
+          <label for="billing_cycle">Billing cycle</label>
+          <select id="billing_cycle" name="billing_cycle">
+            <option value="monthly" {% if subscription.billing_cycle == 'monthly' %}selected{% endif %}>Monthly</option>
+            <option value="annual" {% if subscription.billing_cycle == 'annual' %}selected{% endif %}>Annual</option>
+          </select>
+        </div>
+        <div class="es-form-actions">
+          <button class="es-btn primary" type="submit">Assign plan</button>
+        </div>
+      </form>
+      <form method="post" style="margin-top:10px">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="extend_trial">
+        <button class="es-btn ghost sm" type="submit">Extend trial 14 days</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="es-split" style="margin-top:16px">
+  <div class="es-card">
+    <h2>Audit trail</h2>
+    <div class="es-table-wrap" style="margin-top:10px">
+      <table class="es-table">
+        <thead><tr><th>When</th><th>Action</th><th>Actor</th><th>Detail</th></tr></thead>
+        <tbody>
+          {% for entry in audit %}
+          <tr>
+            <td class="es-muted">{{ entry.created_at|date:"d M Y H:i" }}</td>
+            <td><span class="es-badge blue">{{ entry.action }}</span></td>
+            <td>{% if entry.actor %}{{ entry.actor.username }}{% else %}<span class="es-muted">System</span>{% endif %}</td>
+            <td class="es-mono">{{ entry.detail_summary }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4"><span class="es-muted">No entries yet.</span></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="es-card">
+    <h2>Usage</h2>
+    <ul class="es-list">
+      <li><span>Teams</span><span class="es-mono">{{ usage.teams }}</span></li>
+      <li><span>Athletes</span><span class="es-mono">{{ usage.athletes }}</span></li>
+      <li><span>Clubs</span><span class="es-mono">{{ usage.clubs }}</span></li>
+      <li><span>Competitions</span><span class="es-mono">{{ usage.competitions }}</span></li>
+      <li><span>Matches</span><span class="es-mono">{{ usage.matches }}</span></li>
+      <li><span>Certificates</span><span class="es-mono">{{ usage.certificates }}</span></li>
+      <li><span>Members</span><span class="es-mono">{{ member_count }}</span></li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

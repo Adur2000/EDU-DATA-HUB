@@ -134,20 +134,7 @@ def _draft_context(request, school, student_name, type_name, subject_name,
         "statement": statement,
         "award_date": award_date or timezone.localdate(),
         "status": "issued",
-        "signatories": [
-            {
-                "name": snap.get("signatory1_name") or "",
-                "designation": snap.get("signatory1_designation") or "",
-                "signature_uri": engine.asset_data_uri(
-                    snap.get("signatory1_signature") or ""),
-            },
-            {
-                "name": snap.get("signatory2_name") or "",
-                "designation": snap.get("signatory2_designation") or "",
-                "signature_uri": engine.asset_data_uri(
-                    snap.get("signatory2_signature") or ""),
-            },
-        ],
+        "signatories": engine.build_signatories(snap),
         "verify_url": "",
         "qr_uri": "",
         "award_date_input": award_date,

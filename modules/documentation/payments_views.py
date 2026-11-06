@@ -1,10 +1,18 @@
 """Settings → Payment Settings.
 
-Shows the school's subscription card (plan, price, expiry, status), collects
-the billing phone number, and renews via the existing payments module's
-provider stack (M-Pesa STK push; KCB-compatible provider selection). The
-renewal is recorded as a SubscriptionPayment so history survives provider
-retries, and the school's SchoolSubscription dates advance on success.
+Two jobs on one page, both reusing the existing money stack instead of a
+second billing engine:
+
+* **Platform subscription** — plan, expiry, and renewal through
+  ``SubscriptionInvoice`` + ``PaymentOrchestrator`` (the M-Pesa/KCB STK push
+  path). The renewal is recorded as a SubscriptionPayment so history survives
+  provider retries, and the school's SchoolSubscription dates advance on
+  success.
+* **Client payment methods** — the school's own ``SchoolPaymentSettings`` row
+  (provider, paybill/till/short code, reference format, description, receipt
+  prefix) so its parents and students know where to send fees. Same form the
+  tuition centre's settings page uses; provider credentials always stay with
+  the platform.
 """
 import logging
 from decimal import Decimal
@@ -13,7 +21,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
-from results.models import AuditLog, SchoolSubscription, School
+from results.models import SchoolSubscription, School
 
 from .models import SubscriptionPayment, SubscriptionRenewalSettings
 
@@ -33,8 +41,14 @@ def payment_settings(request):
         messages.error(request, "Your account is not linked to a school.")
         return redirect("dashboard")
 
+    from modules.payments.models import SchoolPaymentSettings
+
     subscription = SchoolSubscription.objects.filter(school=school).select_related("plan").first()
     history = SubscriptionPayment.objects.filter(school=school).order_by("-created_at")[:20]
+    # The school's own collection details — always the signed-in tenant's row.
+    client_settings, _ = SchoolPaymentSettings.objects.get_or_create(
+        school=school, defaults={"created_by": request.user},
+    )
 
     # Which payment rails are actually usable right now — the form only
     # offers what is configured, and stale/default submissions fall back to
@@ -65,6 +79,10 @@ def payment_settings(request):
 
     if request.method == "POST":
         action = request.POST.get("action")
+        if action == "save_client_payments":
+            _save_client_payments(request, school, client_settings)
+            return redirect("module_documentation:payment_settings")
+
         if action == "toggle_auto_renew":
             profile = SubscriptionRenewalSettings.objects.get_or_create(school=school)[0]
             profile.auto_renew_enabled = not profile.auto_renew_enabled
@@ -183,4 +201,56 @@ def payment_settings(request):
         "kcb_label": kcb_label or "KCB Buni",
         "daraja_available": daraja_available,
         "pending_notices": pending_notices,
+        "client_settings": client_settings,
+        "providers": SchoolPaymentSettings.PROVIDER_CHOICES,
     })
+
+
+def _save_client_payments(request, school, row):
+    """Store the school's own collection details (no provider secrets here).
+
+    Mirrors the tuition centre's settings form: the tenant only publishes the
+    identifiers parents pay into, while credentials stay in the platform
+    payment configuration.
+    """
+    fields = (
+        "provider", "payments_enabled", "paybill_number", "till_number",
+        "business_short_code", "account_reference_format",
+        "default_payment_description", "receipt_prefix",
+    )
+    before = {name: getattr(row, name) for name in fields}
+
+    row.provider = (request.POST.get("provider") or row.provider).strip()
+    row.payments_enabled = request.POST.get("payments_enabled") == "on"
+    row.paybill_number = (request.POST.get("paybill_number") or "").strip()
+    row.till_number = (request.POST.get("till_number") or "").strip()
+    row.business_short_code = (request.POST.get("business_short_code") or "").strip()
+    row.account_reference_format = (
+        request.POST.get("account_reference_format") or "{student_id}").strip()
+    row.default_payment_description = (
+        request.POST.get("default_payment_description")
+        or "School fees payment").strip()
+    row.receipt_prefix = (request.POST.get("receipt_prefix") or "").strip()[:10]
+    row.is_active = True
+    row.updated_by = request.user
+    row.save()
+
+    after = {name: getattr(row, name) for name in fields}
+
+    from results.audit import EVENT_TYPE_UPDATE, log_event
+
+    event = log_event(
+        request.user, school, "Updated client payment methods",
+        action_type=EVENT_TYPE_UPDATE, module="payments",
+        model_name="SchoolPaymentSettings", object_id=row.pk, request=request,
+    )
+    if event is not None:
+        event.before = before
+        event.after = after
+        event.save(update_fields=["before", "after"])
+
+    messages.success(
+        request,
+        "Client payment methods saved. Parents and students will see these "
+        "details wherever your collection information is shown.",
+    )

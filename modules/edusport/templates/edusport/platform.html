@@ -1,0 +1,121 @@
+{% extends "edusport/base_edusport.html" %}
+
+{% block es_content %}
+<div class="es-head">
+  <div>
+    <p class="es-kicker">Control Tower</p>
+    <h1>EduSport organisations</h1>
+    <p>Every tenant on the platform: activation state, plan, school link and real usage.</p>
+  </div>
+  <div class="es-actions">
+    <a class="es-btn ghost" href="{% url 'ceo_dashboard' %}">Control Tower</a>
+  </div>
+</div>
+
+<div class="es-kpis">
+  <div class="es-kpi"><strong>{{ totals.all }}</strong><span>Organisations</span></div>
+  <div class="es-kpi accent"><strong>{{ totals.active }}</strong><span>Active</span></div>
+  <div class="es-kpi"><strong>{{ totals.trial }}</strong><span>Trials</span></div>
+  <div class="es-kpi warn"><strong>{{ totals.suspended }}</strong><span>Suspended</span></div>
+  <div class="es-kpi"><strong>{{ totals.schools }}</strong><span>School tenants</span></div>
+  <div class="es-kpi"><strong>{{ totals.members }}</strong><span>Members</span></div>
+  <div class="es-kpi"><strong>{{ totals.mrr|floatformat:0 }}</strong><span>MRR (KES)</span></div>
+</div>
+
+<div class="es-split">
+  <div class="es-card">
+    <div class="es-card-head">
+      <div>
+        <h2>Organisations</h2>
+        <p class="es-sub">{{ organisations|length }} shown</p>
+      </div>
+      <form method="get" class="es-actions">
+        <div class="es-field">
+          <input name="q" value="{{ query }}" placeholder="Search name, slug or school" style="min-width:220px">
+        </div>
+        <div class="es-field">
+          <select name="type">
+            <option value="">All types</option>
+            {% for key, label in org_types %}
+            <option value="{{ key }}" {% if selected_type == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="es-btn ghost sm" type="submit">Filter</button>
+      </form>
+    </div>
+
+    <div class="es-table-wrap">
+      <table class="es-table">
+        <thead>
+          <tr><th>Organisation</th><th>Type</th><th>Status</th><th>School</th><th>Plan</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for org in organisations %}
+          <tr>
+            <td><strong>{{ org.name }}</strong><br><span class="es-muted es-mono">{{ org.slug }}</span></td>
+            <td>{{ org.get_org_type_display }}</td>
+            <td>
+              <span class="es-badge {% if org.status == 'active' %}green{% elif org.status == 'trial' %}blue{% elif org.status == 'suspended' or org.status == 'expired' %}danger{% else %}warn{% endif %}">
+                {{ org.get_status_display }}
+              </span>
+            </td>
+            <td>
+              {% if org.is_school_linked %}
+                {{ org.school.name }}<br>
+                <span class="es-badge {% if org.school_link.is_activated %}green{% else %}warn{% endif %}">
+                  {% if org.school_link.is_activated %}Activated{% else %}Not activated{% endif %}
+                </span>
+              {% else %}
+                <span class="es-muted">Standalone</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if org.subscription and org.subscription.plan %}{{ org.subscription.plan.name }}{% else %}<span class="es-muted">—</span>{% endif %}
+            </td>
+            <td><a class="es-btn ghost sm" href="{% url 'edusport:platform_org' org.pk %}">Manage</a></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6"><div class="es-empty"><strong>No organisations match</strong><p>Adjust the filters or create a standalone organisation.</p></div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="es-card">
+    <h2>Create a standalone organisation</h2>
+    <p class="es-sub">For customer number two: organisations that do not use an EduData Hub school.</p>
+    <form method="post" action="{% url 'edusport:platform_create' %}" class="es-form" style="grid-template-columns:1fr">
+      {% csrf_token %}
+      <div class="es-field">
+        <label for="new_name">Name</label>
+        <input id="new_name" name="name" required placeholder="e.g. Nairobi County Football League">
+      </div>
+      <div class="es-field">
+        <label for="new_type">Organisation type</label>
+        <select id="new_type" name="org_type">
+          {% for key, label in org_types %}
+          <option value="{{ key }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="es-field">
+        <label for="new_country">Country (ISO-2)</label>
+        <input id="new_country" name="country" maxlength="2" value="KE">
+      </div>
+      <div class="es-field">
+        <label for="new_email">Contact email</label>
+        <input type="email" id="new_email" name="email" placeholder="admin@organisation.com">
+      </div>
+      <div class="es-form-actions">
+        <button class="es-btn primary" type="submit">Create organisation</button>
+      </div>
+    </form>
+    <p class="es-note">
+      New organisations start on the Starter trial with the administrator membership granted to you.
+      Every creation is written to the platform audit trail.
+    </p>
+  </div>
+</div>
+{% endblock %}

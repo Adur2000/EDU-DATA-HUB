@@ -1,0 +1,145 @@
+{% extends "edusport/base_edusport.html" %}
+
+{% block es_content %}
+<div class="es-head">
+  <div>
+    <p class="es-kicker">Members</p>
+    <h1>People &amp; roles</h1>
+    <p>Roles are per organisation — the same person can be a club administrator here and a coach elsewhere.</p>
+  </div>
+  <div class="es-actions">
+    <a class="es-btn ghost" href="{% url 'edusport:workspace' %}">Back to dashboard</a>
+  </div>
+</div>
+
+{% if new_invitation %}
+<div class="es-card" style="border-left:3px solid var(--es-emerald)">
+  <h2>Invitation ready</h2>
+  <p class="es-sub">Send this single-use link to {{ new_invitation.email }} ({{ new_invitation.role }}). It expires {{ new_invitation.expires_at|date:"d M Y H:i" }} and is shown only once.</p>
+  <code class="es-code">{{ new_invitation.url }}</code>
+  <p class="es-note">The person must sign in with that email address to accept it.</p>
+</div>
+{% endif %}
+
+<div class="es-split">
+  <div class="es-card">
+    <div class="es-card-head">
+      <div>
+        <h2>Active members</h2>
+        <p class="es-sub">{{ memberships|length }} membership{{ memberships|length|pluralize }}</p>
+      </div>
+    </div>
+    <div class="es-table-wrap">
+      <table class="es-table">
+        <thead>
+          <tr><th>Person</th><th>Role</th><th>Status</th><th>Joined</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for row in memberships %}
+          <tr>
+            <td>
+              <strong>{{ row.user.get_full_name|default:row.user.username }}</strong><br>
+              <span class="es-muted">{{ row.user.email|default:"no email on file" }}</span>
+            </td>
+            <td>{{ row.get_role_display }}</td>
+            <td>
+              <span class="es-badge {% if row.status == 'active' %}green{% elif row.status == 'suspended' %}danger{% else %}warn{% endif %}">
+                {{ row.get_status_display }}
+              </span>
+            </td>
+            <td class="es-muted">{{ row.joined_at|date:"d M Y" }}</td>
+            <td>
+              {% if row.user_id != request.user.id %}
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="membership_id" value="{{ row.pk }}">
+                {% if row.status == 'active' %}
+                <input type="hidden" name="action" value="suspend">
+                <button class="es-btn ghost sm" type="submit">Suspend</button>
+                {% else %}
+                <input type="hidden" name="action" value="reactivate">
+                <button class="es-btn ghost sm" type="submit">Reactivate</button>
+                {% endif %}
+              </form>
+              {% else %}
+              <span class="es-badge blue">You</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5"><div class="es-empty"><strong>No members yet</strong><p>Invite your first colleague with the form beside this table.</p></div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <h2 style="margin-top:22px">Pending invitations</h2>
+    <p class="es-sub">Links expire automatically; revoked links stop working immediately.</p>
+    <div class="es-table-wrap">
+      <table class="es-table">
+        <thead><tr><th>Email</th><th>Role</th><th>Expires</th><th></th></tr></thead>
+        <tbody>
+          {% for invitation in invitations %}
+          <tr>
+            <td>{{ invitation.email }}</td>
+            <td>{{ invitation.get_role_display }}</td>
+            <td class="es-muted">{{ invitation.expires_at|date:"d M Y H:i" }}</td>
+            <td>
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="revoke_invitation">
+                <input type="hidden" name="invitation_id" value="{{ invitation.pk }}">
+                <button class="es-btn ghost sm" type="submit">Revoke</button>
+              </form>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4"><span class="es-muted">No pending invitations.</span></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="es-stack">
+    <div class="es-card">
+      <h2>Invite someone</h2>
+      <p class="es-sub">We generate a secure single-use link you can send through your own channel.</p>
+      <form method="post" class="es-form" style="grid-template-columns:1fr">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="invite">
+        <div class="es-field">
+          <label for="invite_email">Email address</label>
+          <input type="email" id="invite_email" name="email" required placeholder="name@organisation.com">
+        </div>
+        <div class="es-field">
+          <label for="invite_role">Role</label>
+          <select id="invite_role" name="role">
+            {% for key, label in roles %}
+            <option value="{{ key }}" {% if key == 'coach' %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="es-form-actions">
+          <button class="es-btn primary" type="submit">Create invitation</button>
+        </div>
+      </form>
+      <p class="es-note">
+        Email delivery is not wired for invitations yet — copy the link and share it directly.
+      </p>
+    </div>
+
+    <div class="es-card">
+      <h2>Role guide</h2>
+      <ul class="es-list">
+        <li><span>Organisation administrator</span><span class="es-badge blue">Full</span></li>
+        <li><span>Competition administrator</span><span class="es-badge">Competitions</span></li>
+        <li><span>Club administrator</span><span class="es-badge">Club</span></li>
+        <li><span>Coach / team manager</span><span class="es-badge">Squads</span></li>
+        <li><span>Referee / match official</span><span class="es-badge">Matches</span></li>
+        <li><span>Athlete / guardian</span><span class="es-badge">Self only</span></li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -122,7 +122,8 @@ _URL_NAME_MODULES = {
     "module_transport:": "transport", "module_health:": "health",
     "module_communication:": "communication",
     "module_boardroom:": "boardroom", "module_erp:": "erp",
-    "module_sports:": "sports", "module_accommodation:": "accommodation",
+    "module_sports:": "sports", "edusport:": "sports",
+    "module_accommodation:": "accommodation",
     "module_discipline:": "discipline", "module_sms:": "communication",
     "module_email:": "communication",
     # settings

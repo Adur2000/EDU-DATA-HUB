@@ -4,9 +4,15 @@ Covers: initiation guards (config, duplicates, validation), callback
 finalisation with idempotency, ledger/receipt creation via the existing Fee
 engine, feed authorisation, and the parent "coming soon" flow.
 """
+import base64
+import json
+import os
 from decimal import Decimal
+from io import StringIO
+from unittest.mock import Mock, patch
 
-from django.test import TestCase
+from django.core.management import call_command
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from results.models import Fee, Invoice, Ledger, School, Student, User
@@ -509,3 +515,138 @@ class ControlTowerTests(PaymentsTestBase):
         self.settings_row.refresh_from_db()
         self.assertTrue(self.settings_row.payments_enabled)
         self.assertEqual(self.settings_row.paybill_number, "888880")
+
+
+class DarajaPayloadTests(PaymentsTestBase):
+    """The STK payload must be exactly what Daraja documents - notably
+    ``CallBackURL``, which a typo would silently break on every push."""
+
+    def setUp(self):
+        super().setUp()
+        self.config = PlatformPaymentConfiguration.objects.create(
+            provider="mpesa_daraja", environment="sandbox",
+            callback_url="https://example.test/modules/payments/callback/mpesa/",
+        )
+        self.config.set_consumer_key("test-key")
+        self.config.set_consumer_secret("test-secret")
+        self.config.set_passkey("test-passkey")
+        self.config.save()
+        self.tx = PaymentTransaction.objects.create(
+            school=self.school, student=self.student, parent=self.parent,
+            parent_phone="254711222333", amount=Decimal("1500.00"),
+            reference="EDU-PAY-900001", status="processing",
+        )
+
+    def _token_response(self):
+        response = Mock()
+        response.json.return_value = {"access_token": "tok", "expires_in": 3599}
+        response.raise_for_status.return_value = None
+        return response
+
+    def test_stk_payload_matches_daraja_contract(self):
+        from .providers import MpesaDarajaProvider
+
+        provider = MpesaDarajaProvider()
+        provider._token_cache.clear()
+        push = Mock()
+        push.json.return_value = {
+            "ResponseCode": "0", "CheckoutRequestID": "ws_CO_123",
+            "MerchantRequestID": "mr_456",
+        }
+        push.raise_for_status.return_value = None
+        with patch("requests.get", return_value=self._token_response()), \
+                patch("requests.post", return_value=push) as post:
+            data = provider.initiate_stk_push(
+                transaction=self.tx, school_settings=self.settings_row,
+                platform_config=self.config,
+            )
+
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(post.call_args.args[0],
+                         "https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest")
+        self.assertEqual(payload["CallBackURL"], self.config.callback_url)
+        self.assertNotIn("CallBKURL", payload)
+        self.assertEqual(payload["BusinessShortCode"], "123456")
+        self.assertEqual(payload["TransactionType"], "CustomerPayBillOnline")
+        self.assertEqual(payload["Amount"], 1500)
+        self.assertEqual(payload["PartyA"], "254711222333")
+        self.assertEqual(payload["PartyB"], "123456")
+        self.assertEqual(payload["AccountReference"], "ADM-1001")
+        decoded = base64.b64decode(payload["Password"]).decode()
+        self.assertTrue(decoded.startswith("123456test-passkey"))
+        self.assertTrue(decoded.endswith(payload["Timestamp"]))
+        self.assertEqual(data["checkout_request_id"], "ws_CO_123")
+        self.assertEqual(data["merchant_request_id"], "mr_456")
+
+    def test_till_uses_buy_goods_flow(self):
+        from .providers import MpesaDarajaProvider
+
+        self.settings_row.till_number = "555000"
+        self.settings_row.save()
+        provider = MpesaDarajaProvider()
+        provider._token_cache.clear()
+        push = Mock()
+        push.json.return_value = {"ResponseCode": "0", "CheckoutRequestID": "ws"}
+        push.raise_for_status.return_value = None
+        with patch("requests.get", return_value=self._token_response()), \
+                patch("requests.post", return_value=push) as post:
+            provider.initiate_stk_push(
+                transaction=self.tx, school_settings=self.settings_row,
+                platform_config=self.config,
+            )
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(payload["TransactionType"], "CustomerBuyGoodsOnline")
+        self.assertEqual(payload["PartyB"], "555000")
+
+
+@override_settings(PUBLIC_SITE_URL="https://schools.example.test")
+class ConfigureMpesaCommandTests(PaymentsTestBase):
+    """Credentials arrive from the environment, never from the repository."""
+
+    ENV = {
+        "DARAJA_CONSUMER_KEY": "env-consumer-key",
+        "DARAJA_CONSUMER_SECRET": "env-consumer-secret",
+        "DARAJA_PASSKEY": "env-passkey",
+        "DARAJA_ENVIRONMENT": "sandbox",
+        "DARAJA_SHORTCODE": "174379",
+        "DARAJA_SCHOOL_ID": "",
+    }
+
+    def _run(self, **overrides):
+        env = dict(self.ENV)
+        env["DARAJA_SCHOOL_ID"] = str(self.school.pk)
+        env.update(overrides)
+        out = StringIO()
+        with patch.dict(os.environ, env, clear=False):
+            call_command("configure_mpesa", stdout=out)
+        return out.getvalue()
+
+    def test_creates_config_and_enables_school(self):
+        PlatformPaymentConfiguration.objects.all().delete()
+        output = self._run()
+        config = PlatformPaymentConfiguration.objects.get(is_active=True)
+        self.assertEqual(config.consumer_key, "env-consumer-key")
+        self.assertEqual(config.consumer_secret, "env-consumer-secret")
+        self.assertEqual(config.passkey, "env-passkey")
+        self.assertEqual(config.environment, "sandbox")
+        self.assertEqual(config.callback_url,
+                         "https://schools.example.test/modules/payments/callback/mpesa/")
+        # Secrets are encrypted at rest and never echoed back.
+        self.assertNotIn("env-consumer-secret", config.consumer_secret_encrypted)
+        self.assertNotIn("env-passkey", output)
+        self.assertNotIn("env-consumer-secret", output)
+        self.settings_row.refresh_from_db()
+        self.assertTrue(self.settings_row.payments_enabled)
+        self.assertEqual(self.settings_row.paybill_number, "174379")
+
+    def test_rerun_without_secrets_keeps_existing_ones(self):
+        self._run()
+        self._run(DARAJA_CONSUMER_KEY="", DARAJA_CONSUMER_SECRET="", DARAJA_PASSKEY="")
+        config = PlatformPaymentConfiguration.objects.get(is_active=True)
+        self.assertEqual(config.consumer_key, "env-consumer-key")
+        self.assertEqual(config.passkey, "env-passkey")
+
+    def test_production_environment_is_selectable(self):
+        self._run(DARAJA_ENVIRONMENT="production")
+        config = PlatformPaymentConfiguration.objects.get(is_active=True)
+        self.assertEqual(config.environment, "production")
