@@ -264,13 +264,14 @@ class CallbackFinalizeTests(PaymentsTestBase):
 
 
 class ParentViewTests(PaymentsTestBase):
-    def test_parent_page_shows_coming_soon_when_disabled(self):
+    def test_parent_page_explains_when_disabled(self):
         self.settings_row.payments_enabled = False
         self.settings_row.save()
         self.client.force_login(self.parent)
         response = self.client.get(reverse("module_payments:parent_payment_home"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "coming soon")
+        self.assertContains(response, "are being activated")
+        self.assertNotContains(response, "Send STK Push</button>")
 
     def test_parent_page_enabled_shows_form(self):
         self.client.force_login(self.parent)
@@ -300,6 +301,138 @@ class ParentViewTests(PaymentsTestBase):
             "amount": "500", "phone": "0711222333",
         })
         self.assertEqual(response.status_code, 400)
+
+
+class StudentPaymentTests(PaymentsTestBase):
+    """Learners pay from their own portal, into their own school's PayBill."""
+
+    def setUp(self):
+        super().setUp()
+        self.learner_user = User.objects.create_user(
+            username="PAYSCH:S-2001", password="safe-test-password",
+            role="student", school=self.school,
+        )
+        self.learner = Student.objects.create(
+            school=self.school, student_id="S-2001", name="Paying Learner",
+            user=self.learner_user, parent_phone="0700111222",
+        )
+
+    def _config(self):
+        config = PlatformPaymentConfiguration.objects.create(
+            provider="mpesa_daraja", environment="sandbox",
+            callback_url="https://example.test/modules/payments/callback/mpesa/",
+        )
+        config.set_consumer_key("test-key")
+        config.set_consumer_secret("test-secret")
+        config.set_passkey("test-passkey")
+        config.save()
+        return config
+
+    def test_learner_resolves_their_own_record(self):
+        self.assertEqual(resolve_parent_student(self.learner_user), self.learner)
+
+    def test_learner_resolves_by_username_without_profile_link(self):
+        legacy = User.objects.create_user(
+            username="LEGACY:S-2001", password="safe-test-password",
+            role="student", school=self.school,
+        )
+        self.assertEqual(resolve_parent_student(legacy), self.learner)
+
+    def test_learner_cannot_pay_for_another_student(self):
+        # student_id in the POST is ignored for learners: always their own row.
+        self.assertEqual(
+            resolve_parent_student(self.learner_user, "ADM-1002"), self.learner)
+
+    def test_learner_owns_own_payments_only(self):
+        from .services import parent_owns_student
+
+        self.assertTrue(parent_owns_student(self.learner_user, self.learner))
+        self.assertFalse(parent_owns_student(self.learner_user, self.student2))
+        self.assertFalse(parent_owns_student(self.parent, self.learner))
+
+    def test_learner_page_shows_payment_form(self):
+        self.client.force_login(self.learner_user)
+        response = self.client.get(reverse("module_payments:parent_payment_home"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Send STK Push")
+        self.assertContains(response, "Paying for")
+
+    def test_missing_school_shortcode_explains_itself(self):
+        self.settings_row.paybill_number = ""
+        self.settings_row.business_short_code = ""
+        self.settings_row.save()
+        with self.assertRaises(Exception) as ctx:
+            initiate_payment(
+                parent_user=self.learner_user, student=self.learner,
+                amount="500", phone="0700111222",
+            )
+        self.assertIn("PayBill", str(ctx.exception))
+
+    def test_learner_stk_push_targets_their_school(self):
+        self._config()
+        token, push = Mock(), Mock()
+        token.json.return_value = {"access_token": "tok", "expires_in": 3599}
+        token.raise_for_status.return_value = None
+        push.json.return_value = {
+            "ResponseCode": "0", "CheckoutRequestID": "ws_CO_STUDENT",
+            "MerchantRequestID": "mr_student",
+        }
+        push.raise_for_status.return_value = None
+
+        from .providers import MpesaDarajaProvider
+        MpesaDarajaProvider._token_cache.clear()
+        with patch("requests.get", return_value=token), \
+                patch("requests.post", return_value=push) as post:
+            tx, _data = initiate_payment(
+                parent_user=self.learner_user, student=self.learner,
+                amount="2500", phone="0700111222",
+            )
+
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(payload["PartyB"], "123456")          # school's PayBill
+        self.assertEqual(payload["AccountReference"], "S-2001")
+        self.assertEqual(payload["Amount"], 2500)
+        self.assertEqual(payload["PhoneNumber"], "254700111222")
+        self.assertEqual(tx.school, self.school)
+        self.assertEqual(tx.status, "processing")
+        self.assertEqual(tx.parent, self.learner_user)
+
+    def test_learner_sees_own_status_and_receipt_only(self):
+        self._config()
+        mine = PaymentTransaction.objects.create(
+            school=self.school, student=self.learner, parent=self.learner_user,
+            amount=Decimal("500.00"), reference="EDU-PAY-700001",
+            status="success", mpesa_receipt_number="QK12345678",
+        )
+        other = PaymentTransaction.objects.create(
+            school=self.school, student=self.student2, parent=self.other_parent,
+            amount=Decimal("500.00"), reference="EDU-PAY-700002", status="success",
+        )
+        self.client.force_login(self.learner_user)
+        ok = self.client.get(
+            reverse("module_payments:parent_payment_status", args=[mine.reference]))
+        self.assertTrue(ok.json()["ok"])
+        self.assertIn("receipt_url", ok.json())
+        denied = self.client.get(
+            reverse("module_payments:parent_payment_status", args=[other.reference]))
+        self.assertEqual(denied.status_code, 404)
+
+    def test_learner_callback_posts_to_their_statement(self):
+        self._config()
+        tx = PaymentTransaction.objects.create(
+            school=self.school, student=self.learner, parent=self.learner_user,
+            amount=Decimal("3000.00"), reference="EDU-PAY-700003",
+            status="processing", checkout_request_id="ws_CO_STU",
+        )
+        finalize_payment(
+            checkout_request_id="ws_CO_STU", result_code=0,
+            result_description="ok", receipt_number="QK99887766",
+        )
+        tx.refresh_from_db()
+        self.assertEqual(tx.status, "success")
+        fee = Fee.objects.get(student=self.learner, transaction_code="QK99887766")
+        self.assertEqual(fee.amount, Decimal("3000.00"))
+        self.assertEqual(fee.school, self.school)
 
 
 class ParentReceiptTests(PaymentsTestBase):

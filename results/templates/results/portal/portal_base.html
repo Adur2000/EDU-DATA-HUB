@@ -1,5 +1,5 @@
 {# Shared authenticated portal layout: Teacher / Parent / Student #}
-{% load static %}
+{% load static portal_icons %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -19,16 +19,7 @@
     <link rel="stylesheet" href="{% static 'portal/portal.css' %}">
     <link rel="icon" href="{% static 'images/EduData Hub logo design.png' %}">
     <style>
-        /* ── Grouped sidebar (roles whose nav items carry a `group` key) ── */
-        .nav-group-label{font-size:.62rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
-            color:#64748b;padding:14px 14px 5px;}
-        .side-foot{margin-top:auto;padding:14px 16px;border-top:1px solid #e2e8f0;font-size:.72rem;color:#64748b;line-height:1.6;}
-        .side-foot b{color:#0f172a;font-size:.78rem;display:block;}
-        /* ── Visible-but-locked nav items: greyed, lock badge, popup on click ── */
-        .portal-sidebar a.locked-link{opacity:.55;cursor:pointer;}
-        .portal-sidebar a.locked-link:hover{opacity:.9;background:rgba(15,23,42,.04);}
-        .portal-sidebar a.locked-link .lock-ic{margin-left:auto;font-size:.72em;}
-        .portal-sidebar a{display:flex;align-items:center;gap:9px;}
+        /* Sidebar layout, groups and item states live in portal.css. */
         /* ── Header quick-nav buttons: Home / Back / Logout ── */
         .p-quicknav{display:flex;align-items:center;gap:6px;}
         .p-navbtn{display:inline-flex;align-items:center;gap:5px;background:#fff;border:1px solid #e2e8f0;
@@ -39,48 +30,100 @@
         .p-navbtn.p-logout{color:#b91c1c;border-color:#fecaca;background:#fef2f2;}
         .p-navbtn.p-logout:hover{background:#fee2e2;}
         .p-logoutform{display:inline;margin:0;}
+        /* ── Student skin: light sidebar, teal accents (teacher/parent unchanged) ── */
+        body.portal-student .portal-sidebar{--brand:#0f6b5f;--brand-light:#8fc9bf;
+            background:#fff;border-right:1px solid #e6ecef;color:#334155;}
+        body.portal-student .portal-sidebar .ps-scroll{scrollbar-color:rgba(15,23,42,.18) transparent;}
+        body.portal-student .portal-sidebar a.ps-item{color:#334155;}
+        body.portal-student .portal-sidebar a.ps-item:hover{background:#eef4f5;color:#0b4f46;}
+        body.portal-student .portal-sidebar a.ps-item.active{background:#e3f0ee;color:#0b4f46;font-weight:700;}
+        body.portal-student .portal-sidebar a.ps-item.active .ps-ic{color:#0f6b5f;}
+        body.portal-student .portal-sidebar .ps-group>summary{color:#64748b;}
+        body.portal-student .portal-sidebar .ps-group>summary:hover{color:#0f172a;}
+        body.portal-student .portal-sidebar .side-foot{border-top-color:#e6ecef;}
+        body.portal-student .portal-sidebar .side-foot b{color:#0f172a;}
+        body.portal-student .portal-sidebar .side-foot span{color:#64748b;}
+        body.portal-student .portal-sidebar .ps-badge{background:#eef4f5;color:#0f6b5f;}
+        body.portal-student .portal-sidebar a.ps-item.active .ps-badge{background:#0f6b5f;color:#fff;}
+        body.portal-student .portal-header{background:#fff;color:#0f172a;border-bottom:1px solid #e6ecef;}
+        body.portal-student .p-brand{background:#0f6b5f;color:#fff;padding:4px 12px;border-radius:9px;font-weight:700;}
+        body.portal-student .p-search input{background:#f1f5f7;border-color:#e2e8f0;color:#0f172a;}
+        body.portal-student .p-search input::placeholder{color:#94a3b8;}
+        body.portal-student .p-search input:focus{background:#fff;border-color:#bcd6d0;}
+        body.portal-student .p-bell{color:#334155;}
+        body.portal-student .p-bell:hover{background:#f1f5f7;}
+        body.portal-student .p-avatar{background:#0f6b5f;}
+        body.portal-student .p-user .meta b{color:#0f172a;}
+        body.portal-student .p-user .meta span{color:#64748b;}
+        body.portal-student .p-user:hover{background:#f1f5f7;}
+
+        /* Count/value pill on a sidebar row (e.g. Exams · 3 new, Fees · KES 27,000) */
+        .portal-sidebar .ps-badge{margin-left:auto;flex-shrink:0;background:rgba(255,255,255,.12);
+            color:#cdd9f7;font-size:10px;font-weight:800;letter-spacing:.02em;
+            padding:2px 7px;border-radius:999px;white-space:nowrap;line-height:1.5;}
+        .portal-sidebar a.ps-item.active .ps-badge{background:rgba(255,255,255,.22);color:#fff;}
         @media (max-width:768px){
             .p-navbtn span.txt{display:none;}
             .p-navbtn{padding:7px 9px;}
         }
     </style>
 </head>
-<body class="portal">
+<body class="portal{% if portal_role == 'teacher' %} portal-teacher{% elif portal_role == 'parent' %} portal-parent{% elif portal_role == 'student' %} portal-student{% endif %}">
 <div class="portal-shell">
 
     {% if nav %}
     <aside class="portal-sidebar" id="portalSidebar" aria-label="Main navigation">
-        {% if nav_grouped %}
-            {% for g in nav_grouped %}
-                <div class="nav-group-label">{{ g.label }}</div>
-                {% for item in g.items %}
+        {# 1. Nav — sections only; the header already carries the brand logo. #}
+        <nav class="ps-scroll" aria-label="Sections">
+            {% if nav_grouped %}
+                {% for g in nav_grouped %}
+                <details class="ps-group"{% if g.open %} open{% endif %}>
+                    <summary class="ps-group-label">
+                        <span>{{ g.label }}</span>
+                        <svg class="ps-chev" viewBox="0 0 24 24" width="14" height="14" fill="none"
+                             stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                             stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </summary>
+                    {% for item in g.items %}
+                        {% if item.locked %}
+                        <a href="{{ item.url }}" class="ps-item locked-link" title="Access denied — ask your school admin to enable this for you.">
+                            <span class="ps-ic-wrap">{% nav_icon item.icon %}</span>
+                            <span class="ps-label">{{ item.label }}</span>
+                            <span class="ps-lock">{% nav_icon "lock" %}</span>
+                        </a>
+                        {% else %}
+                        <a href="{{ item.url }}" class="ps-item{% if item.active %} active{% endif %}">
+                            <span class="ps-ic-wrap">{% nav_icon item.icon %}</span>
+                            <span class="ps-label">{{ item.label }}</span>
+                            {% if item.badge %}<span class="ps-badge">{{ item.badge }}</span>{% endif %}
+                        </a>
+                        {% endif %}
+                    {% endfor %}
+                </details>
+                {% endfor %}
+            {% else %}
+                {% for item in nav %}
                     {% if item.locked %}
-                    <a href="{{ item.url }}" class="locked-link" title="Access denied — ask your school admin to enable this for you.">
-                        <span class="ic">{{ item.icon }}</span><span>{{ item.label }}</span><span class="lock-ic">🔒</span>
+                    <a href="{{ item.url }}" class="ps-item locked-link" title="Access denied — ask your school admin to enable this for you.">
+                        <span class="ps-ic-wrap">{% nav_icon item.icon %}</span>
+                        <span class="ps-label">{{ item.label }}</span>
+                        <span class="ps-lock">{% nav_icon "lock" %}</span>
                     </a>
                     {% else %}
-                    <a href="{{ item.url }}"{% if item.active %} class="active"{% endif %}>
-                        <span class="ic">{{ item.icon }}</span><span>{{ item.label }}</span>
+                    <a href="{{ item.url }}" class="ps-item{% if item.active %} active{% endif %}">
+                        <span class="ps-ic-wrap">{% nav_icon item.icon %}</span>
+                        <span class="ps-label">{{ item.label }}</span>
+                        {% if item.badge %}<span class="ps-badge">{{ item.badge }}</span>{% endif %}
                     </a>
                     {% endif %}
                 {% endfor %}
-            {% endfor %}
-        {% else %}
-            {% for item in nav %}
-                {% if item.locked %}
-                <a href="{{ item.url }}" class="locked-link" title="Access denied — ask your school admin to enable this for you.">
-                    <span class="ic">{{ item.icon }}</span><span>{{ item.label }}</span><span class="lock-ic">🔒</span>
-                </a>
-                {% else %}
-                <a href="{{ item.url }}"{% if item.active %} class="active"{% endif %}>
-                    <span class="ic">{{ item.icon }}</span><span>{{ item.label }}</span>
-                </a>
-                {% endif %}
-            {% endfor %}
-        {% endif %}
+            {% endif %}
+        </nav>
+
+        {# 3. Footer — pinned at the bottom, never scrolls. #}
         <div class="side-foot">
             <b>{{ d.school.name|default:"EduData Hub" }}</b>
-            {% if d.term %}{{ d.term.name }} · {% endif %}Powered by EduData Hub
+            <span>{% if d.term %}{{ d.term.name }} · {% endif %}Powered by EduData Hub</span>
         </div>
     </aside>
     {% endif %}
@@ -90,7 +133,8 @@
         <header class="portal-header">
             <button class="p-hamburger" id="portalBurger" aria-label="Toggle navigation">☰</button>
             <a class="p-brand" href="{{ home_url }}">
-                <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub">
+                <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub"
+                     width="30" height="30" style="width:30px;height:30px;object-fit:contain;">
                 <span>EduData Hub</span>
             </a>
             <div class="p-search">
@@ -230,6 +274,27 @@
         }
         markActive();
         window.addEventListener('hashchange', markActive);
+
+        /* The group holding the current page is always expanded, even after a
+           reload where the server could not tell which section was open. */
+        function openActiveGroup() {
+            var active = document.querySelector('.portal-sidebar a.ps-item.active');
+            if (!active) return;
+            var group = active.closest('details.ps-group');
+            if (group) group.open = true;
+        }
+        openActiveGroup();
+        window.addEventListener('hashchange', openActiveGroup);
+
+        /* In-page links (e.g. #classes) close the drawer so the section is
+           visible instead of hidden behind the backdrop. */
+        document.querySelectorAll('.portal-sidebar a.ps-item').forEach(function (a) {
+            a.addEventListener('click', function () {
+                if (window.matchMedia('(max-width: 1079px)').matches) {
+                    document.body.classList.remove('sidebar-open');
+                }
+            });
+        });
     })();
 </script>
 

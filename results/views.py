@@ -173,7 +173,9 @@ _PERM_FIELDS = [
 # Keys not listed here fall back to the auto-generated title.
 _PERM_LABELS = {
     "communication": "Messages",
-    "sports": "Sports & Clubs",
+    # Sports & Clubs now lives inside EduSport, so the grant matches the
+    # single sidebar entry staff actually see.
+    "sports": "EduSport",
     "discipline": "Discipline",
 }
 
@@ -1052,7 +1054,9 @@ def login_view(request):
 
     if request.method == "POST":
 
-        username = request.POST.get("username")
+        # Surrounding whitespace from phone keyboards / copy-paste is never
+        # part of a username. The password is left exactly as typed.
+        username = (request.POST.get("username") or "").strip()
         password = request.POST.get("password")
 
         user = authenticate(request, username=username, password=password)
@@ -1101,7 +1105,27 @@ def login_view(request):
     if request.method == "POST":
         bound = AuthenticationForm(request, data=request.POST)
         bound.is_valid()
-        return render(request, "results/login.html", {"form": bound})
+        # "No password at all" is a different dead end from a wrong password;
+        # say which one so the account owner knows to ask for a reset.
+        login_error = ""
+        ident = (request.POST.get("username") or "").strip()
+        if ident:
+            candidates = list(User.objects.filter(username__iexact=ident)[:5])
+            if not candidates and "@" in ident:
+                candidates = list(User.objects.filter(email__iexact=ident)[:5])
+            # Only when *every* matching account is password-less: if any of
+            # them can be signed into, the generic message is the honest one.
+            # NB: Django reports has_usable_password() == True for an EMPTY
+            # hash ('' is not None and has no '!' prefix), so test it too.
+            if candidates and not any(
+                c.password and c.has_usable_password() for c in candidates
+            ):
+                login_error = (
+                    "This account has no password set yet, so it cannot be "
+                    "signed into. Ask your school administrator to reset it."
+                )
+        return render(request, "results/login.html",
+                      {"form": bound, "login_error": login_error})
     return render(request, "results/login.html", {"form": AuthenticationForm()})
 
 def logout_view(request):
@@ -1240,7 +1264,9 @@ def student_list(request):
     if stream_f:
         students = students.filter(student_class__stream_id=stream_f)
 
-    students = students.select_related("student_class", "student_class__stream").order_by("name")
+    students = students.select_related(
+        "student_class", "student_class__stream", "user"
+    ).order_by("name")
 
     # Gender Statistics (school-wide, independent of the filter)
     male_count = Student.objects.filter(
@@ -1266,9 +1292,11 @@ def student_list(request):
     exam_ranks = _latest_exam_rank_map(request.user.school, page_students)
 
     # Row-action payloads for the in-page edit/delete/view modals.
+    from .portal import student_login_credentials
     for _s in page_students:
         _fb = fee_balances.get(_s.id) or {}
         _xr = exam_ranks.get(_s.id) or {}
+        _login = student_login_credentials(_s)
         _s.edit_json = json.dumps({
             "id": _s.id, "name": _s.name, "student_id": _s.student_id,
             "gender": _s.gender, "student_class_id": _s.student_class_id,
@@ -1299,6 +1327,11 @@ def student_list(request):
             "in_credit": bool(_fb.get("in_credit")),
             "rank": _xr.get("rank"), "of": _xr.get("of"),
             "exam": _xr.get("exam"),
+            "login_username": _login["username"],
+            "login_password": _login["password"],
+            "login_default_password": _login["default_password"],
+            "login_state": _login["state"],
+            "login_url": reverse("login"),
             "detail_url": reverse("student_detail", args=[_s.id]),
         })
 
@@ -1324,12 +1357,17 @@ def student_list(request):
     else:
         paginator_count = paginator.count
 
+    # Widgets for the in-page edit modal (the row payloads fill them in).
+    edit_form = StudentForm()
+    edit_form.fields["student_class"].queryset = classes
+
     return render(
         request,
         "results/student_list.html",
         {
             "page_obj": page_obj,
             "students": page_students,
+            "edit_form": edit_form,
             "total_students": paginator_count,
             "male_count": male_count,
             "female_count": female_count,
@@ -1802,7 +1840,9 @@ def login_view(request):
 
     if request.method == "POST":
 
-        username = request.POST.get("username")
+        # Surrounding whitespace from phone keyboards / copy-paste is never
+        # part of a username. The password is left exactly as typed.
+        username = (request.POST.get("username") or "").strip()
         password = request.POST.get("password")
 
         user = authenticate(request, username=username, password=password)
@@ -1851,7 +1891,27 @@ def login_view(request):
     if request.method == "POST":
         bound = AuthenticationForm(request, data=request.POST)
         bound.is_valid()
-        return render(request, "results/login.html", {"form": bound})
+        # "No password at all" is a different dead end from a wrong password;
+        # say which one so the account owner knows to ask for a reset.
+        login_error = ""
+        ident = (request.POST.get("username") or "").strip()
+        if ident:
+            candidates = list(User.objects.filter(username__iexact=ident)[:5])
+            if not candidates and "@" in ident:
+                candidates = list(User.objects.filter(email__iexact=ident)[:5])
+            # Only when *every* matching account is password-less: if any of
+            # them can be signed into, the generic message is the honest one.
+            # NB: Django reports has_usable_password() == True for an EMPTY
+            # hash ('' is not None and has no '!' prefix), so test it too.
+            if candidates and not any(
+                c.password and c.has_usable_password() for c in candidates
+            ):
+                login_error = (
+                    "This account has no password set yet, so it cannot be "
+                    "signed into. Ask your school administrator to reset it."
+                )
+        return render(request, "results/login.html",
+                      {"form": bound, "login_error": login_error})
     return render(request, "results/login.html", {"form": AuthenticationForm()})
 
 def logout_view(request):
@@ -10062,13 +10122,57 @@ def download_weekly_overview(request):
     return response
 
 @login_required
+@require_perm("can_manage_students")
 def student_detail(request, pk):
     school = get_school(request.user)
     student = (get_object_or_404(Student, id=pk, school=school)
                if school else get_object_or_404(Student, id=pk))
 
+    from .portal import provision_student_account, student_login_credentials
+
+    # Portal login management: issue the account, or put the password back to
+    # the Student ID so the school can hand the credentials out again.
+    if request.method == "POST":
+        action = request.POST.get("action")
+
+        if action == "create_account":
+            user = provision_student_account(student)
+            messages.success(
+                request,
+                f"Portal login ready for {student.name} — username "
+                f"{user.username}, password {student.student_id}.",
+            )
+            AuditLog.objects.create(
+                user=request.user, school=student.school,
+                action="Created student portal login",
+                action_details=f"Created portal login for student: {user.username}",
+                model_name="User", object_id=str(user.id),
+            )
+
+        elif action == "reset_password" and student.user:
+            user = student.user
+            user.set_password(student.student_id)
+            user.must_change_password = True
+            user.is_active = True
+            user.save(update_fields=["password", "must_change_password", "is_active"])
+            messages.success(
+                request,
+                f"Password for {student.name} reset to the Student ID "
+                f"({student.student_id}). They must choose a new one at first sign-in.",
+            )
+            AuditLog.objects.create(
+                user=request.user, school=student.school,
+                action="Reset student portal password",
+                action_details=f"Reset portal password for student: {user.username}",
+                model_name="User", object_id=str(user.id),
+            )
+
+        return redirect("student_detail", pk=student.id)
+
     return render(request, "results/student_detail.html", {
-        "student": student
+        "student": student,
+        "login": student_login_credentials(student),
+        "login_url": request.build_absolute_uri(reverse("login")),
     })
 
 @login_required
@@ -12136,7 +12240,39 @@ def approval_dashboard(request):
     exams    = Exam.objects.filter(school=school).select_related("term").order_by("-year", "name")
     subjects = Subject.objects.filter(school=school).order_by("name")
 
+    # Teacher-portal mark submissions live in MarkEntryBatch, not in
+    # ResultApproval — without this list a teacher's "submitted for approval"
+    # never reaches the page the school admin actually opens.
+    from .models import MarkEntryBatch
+
+    from .models import Teacher
+
+    mark_batches = list(
+        MarkEntryBatch.objects.filter(school=school)
+        .exclude(status="draft")
+        .select_related("teacher", "school_class", "school_class__stream",
+                        "exam", "exam__term", "subject")
+        .order_by("-submitted_at", "-created_at")[:60]
+    )
+    # Teacher login accounts often carry no first/last name — show the staff
+    # record's full name so the admin recognises who submitted.
+    teacher_names = {
+        t.user_id: t.full_name
+        for t in Teacher.objects.filter(
+            school=school, user_id__in={b.teacher_id for b in mark_batches})
+    }
+    for batch in mark_batches:
+        batch.teacher_display = (
+            batch.teacher.get_full_name()
+            or teacher_names.get(batch.teacher_id)
+            or batch.teacher.username
+        )
+    pending_batches = [b for b in mark_batches if b.status == "submitted"]
+
     return render(request, "results/approval_dashboard.html", {
+        "mark_batches": mark_batches,
+        "pending_batches": pending_batches,
+        "pending_batch_count": len(pending_batches),
         "page_obj":        page_obj,
         "approvals":       page_obj,
         "total_count":     total_count,
@@ -13417,10 +13553,10 @@ def download_receipt_pdf(request, fee_id):
 
     fee = get_object_or_404(Fee, id=fee_id)
 
-    # Parents may only download receipts for their own children's payments
-    # (office/accountant flows are unchanged). Portal parents have their own
-    # payment endpoints; this guard closes the generic receipt URL for them.
-    if getattr(request.user, "role", "") == "parent":
+    # Portal users may only download receipts they own: a parent for their
+    # children's payments, a learner for their own. Office/accountant flows
+    # are unchanged. This closes the generic receipt URL by id.
+    if getattr(request.user, "role", "") in ("parent", "student"):
         from modules.payments.services import parent_owns_student
 
         if not (

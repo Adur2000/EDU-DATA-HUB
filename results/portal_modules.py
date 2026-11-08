@@ -35,7 +35,7 @@ from .models import (
     School, SchoolClass, Stream, Subject, Student, Teacher, Exam, Result,
     Attendance, TeacherAttendance, LearningMaterial, Timetable, Term,
     MarkEntry, MarkEntryBatch, ResultPublication, ResultNotification,
-    ResultApproval,
+    ResultApproval, Notification,
     MaterialDownloadLog, MemoReadReceipt, ModuleAccessLog, AuditLog,
 )
 from .portal import teacher_for_user
@@ -347,6 +347,18 @@ def teacher_marks_entry(request):
                     batch.save()
                 msg = "submitted for approval" if action == "submit" else "saved as draft"
                 messages.success(request, f"Marks {msg} ({students.count()} students).")
+                if action == "submit":
+                    # Put the submission in front of the school admin instead
+                    # of relying on them to open the marks queue by hand.
+                    try:
+                        Notification.objects.create(
+                            school=school, actor=user,
+                            message=(f"{user.get_full_name() or user.username} submitted "
+                                     f"{subject.name} marks for {klass.name} "
+                                     f"({exam.name}) — awaiting your approval."),
+                        )
+                    except Exception:  # noqa: BLE001 — never block a submission
+                        pass
             except ValueError as e:
                 messages.error(request, str(e))
             return redirect("teacher_marks_entry")
@@ -821,6 +833,8 @@ def admin_marks_entry(request):
                     batch.approved_at = now
                     batch.approved_by = user
                 batch.save()
+                if action == "approve":
+                    sync_batch_to_results(batch, approver=user)
             messages.success(request, "Marks saved.")
             stream_q = f"&stream={sel_stream}" if sel_stream else ""
             return redirect(f"{request.path}?tab=entry&class={klass.id}&exam={exam.id}&subject={subject.id}{stream_q}")
@@ -845,11 +859,14 @@ def admin_marks_batch_action(request, batch_id, action):
     batch = get_object_or_404(MarkEntryBatch, pk=batch_id, school=school)
     now = timezone.now()
     if action == "approve":
-        batch.status = "approved"
-        batch.approved_at = now
-        batch.approved_by = user
-        batch.entries.update(status="approved", approved_at=now, approved_by=user)
-        messages.success(request, "Batch approved ✓")
+        with transaction.atomic():
+            batch.status = "approved"
+            batch.approved_at = now
+            batch.approved_by = user
+            batch.entries.update(status="approved", approved_at=now, approved_by=user)
+            written = sync_batch_to_results(batch, approver=user)
+        messages.success(
+            request, f"Batch approved ✓ — {written} mark(s) now on the report cards.")
     elif action == "return":
         batch.status = "returned"
         batch.entries.update(status="returned")
@@ -875,10 +892,19 @@ def admin_marks_bulk_approve(request):
     school = _admin_school(request)
     ids = request.POST.getlist("batch")
     now = timezone.now()
-    qs = MarkEntryBatch.objects.filter(school=school, pk__in=ids, status="submitted")
-    count = qs.update(status="approved", approved_at=now, approved_by=user)
-    MarkEntry.objects.filter(batch__in=qs).update(status="approved", approved_at=now, approved_by=user)
-    messages.success(request, f"{count} batch(es) approved.")
+    batches = list(MarkEntryBatch.objects.filter(
+        school=school, pk__in=ids, status="submitted"))
+    written = 0
+    with transaction.atomic():
+        for batch in batches:
+            batch.status = "approved"
+            batch.approved_at = now
+            batch.approved_by = user
+            batch.save(update_fields=["status", "approved_at", "approved_by"])
+            batch.entries.update(status="approved", approved_at=now, approved_by=user)
+            written += sync_batch_to_results(batch, approver=user)
+    messages.success(
+        request, f"{len(batches)} batch(es) approved — {written} mark(s) published to report cards.")
     return redirect("/school-admin/marks-entry/?tab=queue")
 
 
@@ -1545,6 +1571,63 @@ def _publish_checklist(school, target_kind, target, exam):
     }
 
 
+def sync_batch_to_results(batch, approver=None):
+    """Write an approved marks batch into ``Result`` rows.
+
+    Structured marks entry (teacher portal) stores ``MarkEntry`` rows, while
+    report cards, publishing and the family portals all read ``Result``.
+    Approval is the point where the two meet — without this sync the marks
+    are approved but can never appear on a report card.
+
+    Returns the number of Result rows written.
+    """
+    from .grading import get_active_system
+
+    try:
+        grading_system = get_active_system(batch.school)
+    except Exception:  # noqa: BLE001 — legacy grading still works
+        grading_system = None
+
+    now = timezone.now()
+    written = 0
+    result_ids = []
+    entries = (batch.entries.exclude(score__isnull=True)
+               .select_related("student", "subject"))
+    for entry in entries:
+        result, created = Result.objects.get_or_create(
+            student=entry.student,
+            subject=entry.subject,
+            exam=batch.exam,
+            defaults={
+                "school": batch.school,
+                "marks": float(entry.score),
+                "is_submitted": True,
+                "grading_system": grading_system,
+            },
+        )
+        if not created:
+            Result.objects.filter(pk=result.pk).update(
+                marks=float(entry.score),
+                school=batch.school,
+                is_submitted=True,
+            )
+        else:
+            # Creating with submitted_by would raise a second, pending
+            # ResultApproval (post_save signal); the batch approval already
+            # IS the approval for these marks, so record provenance silently.
+            Result.objects.filter(pk=result.pk).update(submitted_by=batch.teacher)
+        result_ids.append(result.pk)
+        written += 1
+
+    if result_ids:
+        # Any pending legacy approval for the same marks is settled by the
+        # batch decision, so publishing is not blocked by a stale "pending".
+        ResultApproval.objects.filter(
+            result_id__in=result_ids, status="pending",
+        ).update(status="approved", approved_by=approver, approved_at=now)
+    return written
+
+
 def _publish_back_url(pub):
     """Redirect back to the Publish Results page for the publication's scope."""
     return f"/school-admin/publish-results/?class={pub.school_class_id}"
@@ -1816,17 +1899,21 @@ def parent_results(request):
         child = children.filter(pk=sel).first()
     child = child or children.first()
     card_ctx = None
+    card_html = ""
     if child:
-        klass = child.student_class
-        if klass and ResultPublication.is_published(child.school, klass):
-            from .report_cards import build_report_card_context
+        from .report_cards import build_report_card_context, latest_published_exam
+
+        exam = latest_published_exam(child)
+        if exam is not None:
             try:
-                card_ctx = build_report_card_context(
-                    child, _published_exam_for(child.school, klass), child.school)
+                card_ctx = build_report_card_context(child, exam, child.school)
             except Exception:
                 card_ctx = None
+    if card_ctx and card_ctx.get("rows"):
+        card_html = render_to_string("results/report_card_body.html", card_ctx)
     return render(request, "results/portal/parent_results.html", {
         "children": children, "child": child, "card": card_ctx,
+        "card_html": card_html,
         "page_title": "Results",
         "page_subtitle": "Published report cards for your children",
     })
@@ -1834,24 +1921,126 @@ def parent_results(request):
 
 @login_required
 def student_results(request):
+    """Every report card the school has published to this learner.
+
+    Published-only by construction: the exam list comes from
+    :func:`report_cards.published_exam_rows`, so an exam whose publication was
+    revoked (or never published) cannot be opened, listed or downloaded here.
+    """
     user = request.user
     if getattr(user, "role", None) != "student":
         return redirect("student_dashboard")
     student = getattr(user, "student_profile", None)
+
+    from .report_cards import (
+        ReportCardCache, build_report_card_context, published_exam_rows,
+    )
+
+    rows = published_exam_rows(student) if student else []
+    years = sorted({r["year"] for r in rows}, reverse=True)
+    terms = sorted({r["term"] for r in rows if r["term"]})
+
+    sel_year = (request.GET.get("year") or "").strip()
+    sel_term = (request.GET.get("term") or "").strip()
+    sel_exam = (request.GET.get("exam") or "").strip()
+
+    filtered = [
+        r for r in rows
+        if (not sel_year or str(r["year"]) == sel_year)
+        and (not sel_term or r["term"] == sel_term)
+    ]
+
+    # An explicit exam always wins (it is still gated by the published list);
+    # otherwise show the newest card matching the filters.
+    chosen = None
+    if sel_exam.isdigit():
+        chosen = next((r for r in rows if r["exam"].id == int(sel_exam)), None)
+    if chosen is None and filtered:
+        chosen = filtered[-1]
+
     card_ctx = None
-    if student and student.student_class and ResultPublication.is_published(
-            student.school, student.student_class):
-        from .report_cards import build_report_card_context
+    card_html = ""
+    if student and chosen:
         try:
+            # No request: the card's footer "Report URL" points at the
+            # school-admin screen, which a learner cannot open.
             card_ctx = build_report_card_context(
-                student, _published_exam_for(student.school, student.student_class),
-                student.school)
-        except Exception:
+                student, chosen["exam"], student.school)
+        except Exception:  # noqa: BLE001 - a bad card never breaks the page
             card_ctx = None
+    if card_ctx:
+        # Rendered here (not included in the page) because the card body owns
+        # names like `rows`/`sat` that the results page also uses; rendering
+        # separately keeps the page context out of the card entirely.
+        card_html = render_to_string("results/report_card_body.html", card_ctx)
+
+    # ---- progress across every published exam (filters do not hide progress)
+    cache = ReportCardCache()
+    trend = []
+    for r in rows:
+        avg = cache.avg_pct(student, r["exam"]) if student else None
+        trend.append({
+            "exam": r["exam"],
+            "term": r["term"],
+            "year": r["year"],
+            "avg": round(avg, 1) if avg is not None else None,
+            "selected": bool(chosen and r["exam"].id == chosen["exam"].id),
+        })
+    scored = [t for t in trend if t["avg"] is not None]
+    latest = scored[-1] if scored else None
+    previous = scored[-2] if len(scored) > 1 else None
+    best = max(scored, key=lambda t: t["avg"]) if scored else None
+    weakest = min(scored, key=lambda t: t["avg"]) if scored else None
+    delta = (
+        round(latest["avg"] - previous["avg"], 1)
+        if latest and previous else None
+    )
+
+    # ---- per-subject movement between the last two published exams
+    subject_moves = []
+    if len(scored) >= 2:
+        prev_exam, curr_exam = previous["exam"], latest["exam"]
+        prev_marks = {
+            r.subject_id: r for r in cache.results(student, prev_exam)
+        }
+        for r in cache.results(student, curr_exam):
+            before = prev_marks.get(r.subject_id)
+            if before is None:
+                continue
+            prev_pct = round(
+                before.marks / (prev_exam.max_score or 100) * 100, 1)
+            now_pct = round(r.marks / (curr_exam.max_score or 100) * 100, 1)
+            subject_moves.append({
+                "subject": r.subject.name,
+                "before": prev_pct,
+                "now": now_pct,
+                "diff": round(now_pct - prev_pct, 1),
+            })
+        subject_moves.sort(key=lambda m: m["diff"], reverse=True)
+
     return render(request, "results/portal/student_results.html", {
-        "student": student, "card": card_ctx,
+        "student": student,
+        "card": card_ctx,
+        "card_html": card_html,
+        "published_rows": filtered,
+        "all_rows": rows,
+        "years": years,
+        "terms": terms,
+        "sel_year": sel_year,
+        "sel_term": sel_term,
+        "sel_exam": chosen["exam"].id if chosen else "",
+        "sel_exam_str": str(chosen["exam"].id) if chosen else "",
+        "chosen": chosen,
+        "trend": trend,
+        "scored": scored,
+        "latest": latest,
+        "previous": previous,
+        "best": best,
+        "weakest": weakest,
+        "delta": delta,
+        "subject_moves": subject_moves,
         "page_title": "My Results",
-        "page_subtitle": "Your published report cards",
+        "page_subtitle": "Published report cards • Progress • Downloads",
     })
 
 
@@ -2112,7 +2301,7 @@ def teacher_hr_services(request):
     summary = hr_feedback.status_summary(
         school, submitted_by=user, source_portal="teacher_portal"
     )
-    ctx = _portal_ctx(user, {})
+    ctx = _portal_ctx(user, {}, request)
     ctx.update({
         "page_title": "HR & Staff Services",
         "page_subtitle": "Leave • Requests • Suggestions & Feedback",
@@ -2168,7 +2357,7 @@ def parent_feedback(request):
     )
     hr_feedback.mark_seen(user)  # opening the page clears the unread badge
 
-    ctx = _portal_ctx(user, {})
+    ctx = _portal_ctx(user, {}, request)
     ctx.update({
         "page_title": "Suggestions & Feedback",
         "page_subtitle": "Share an idea, a concern or a compliment",

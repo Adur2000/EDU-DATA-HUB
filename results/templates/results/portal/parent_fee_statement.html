@@ -290,7 +290,7 @@
         <h3>⚡ Quick Actions</h3>
         <div class="pp-qa" style="display:grid;gap:8px;">
           <a class="pill pill-primary" style="text-align:center;" href="{% url 'module_payments:parent_payment_home' %}">💳 Make Payment</a>
-          <a class="pill pill-outline" style="text-align:center;" href="{% url 'parent_dashboard' %}{% if child %}?child={{ child.student_id|urlencode }}{% endif %}">⌂ Back to Dashboard</a>
+          <a class="pill pill-outline" style="text-align:center;" href="{{ back_url|default:home_url }}">⌂ Back to Dashboard</a>
         </div>
         <div style="font-size:.68rem;color:#94a3b8;margin-top:10px;">Questions about a charge? Contact the school office — details in the footer.</div>
       </div>

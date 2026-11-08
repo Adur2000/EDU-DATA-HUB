@@ -1,0 +1,124 @@
+{% extends "results/portal/portal_base.html" %}
+{% load humanize %}
+
+{% block portal_content %}
+<style>
+  .sl{--ink:#0f172a;--muted:#64748b;--line:#e6ecef;--teal:#0f6b5f;color:var(--ink);max-width:960px;}
+  .sl-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
+  .sl-head h2{margin:0;font-size:1.1rem;font-weight:800;letter-spacing:-.01em;}
+  .sl-head p{margin:3px 0 0;font-size:.74rem;color:var(--muted);font-weight:600;}
+  .sl-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;}
+  .sl-kpi{background:#fff;border:1px solid var(--line);border-left:4px solid var(--teal);
+    border-radius:12px;padding:10px 13px;}
+  .sl-kpi.warn{border-left-color:#d1801c;}
+  .sl-kpi .lbl{display:block;font-size:.6rem;text-transform:uppercase;letter-spacing:.08em;
+    color:var(--muted);font-weight:800;}
+  .sl-kpi .num{display:block;font-size:1.15rem;font-weight:800;line-height:1.2;}
+  .sl-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;
+    box-shadow:0 1px 2px rgba(15,23,42,.05);margin-bottom:10px;}
+  .sl-card h3{margin:0 0 6px;font-size:.86rem;font-weight:800;}
+  .sl-row{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #f2f6f8;}
+  .sl-row:last-child{border-bottom:0;padding-bottom:0;}
+  .sl-row:first-child{padding-top:0;}
+  .sl-main{min-width:0;flex:1;}
+  .sl-main b{display:block;font-size:.82rem;font-weight:700;line-height:1.3;}
+  .sl-main small{display:block;font-size:.67rem;color:var(--muted);font-weight:600;}
+  .sl-chip{display:inline-block;font-size:.62rem;font-weight:800;padding:2px 8px;border-radius:999px;
+    background:#f1f5f7;color:var(--muted);white-space:nowrap;}
+  .sl-chip.ok{background:#e5f6ee;color:#0f7a4d;}
+  .sl-chip.warn{background:#fdeee0;color:#a3590b;}
+  .sl-empty{background:#f8fafb;border:1px dashed #d7e0e5;border-radius:12px;padding:18px;
+    text-align:center;color:var(--muted);font-size:.78rem;font-weight:600;margin:0;}
+  .sl-back{display:inline-flex;align-items:center;gap:6px;margin-top:14px;font-size:.74rem;
+    font-weight:800;color:var(--teal);text-decoration:none;}
+  .sl-back:hover{text-decoration:underline;}
+  @media (max-width:767px){
+    .sl-kpis{grid-template-columns:1fr 1fr;gap:8px;}
+    .sl-kpi .num{font-size:1rem;}
+    .sl-card{padding:11px 12px;}
+  }
+</style>
+
+<div class="sl">
+  <div class="sl-head">
+    <div>
+      <h2>My Library</h2>
+      <p>{{ student.name }} · {{ student.student_class.name|default:"—" }}{% if student.student_class.stream %} {{ student.student_class.stream.name }}{% endif %}</p>
+    </div>
+  </div>
+
+  <div class="sl-kpis">
+    <div class="sl-kpi">
+      <span class="lbl">Books on loan</span>
+      <span class="num">{{ active_loans|length }}</span>
+    </div>
+    <div class="sl-kpi">
+      <span class="lbl">Reservations</span>
+      <span class="num">{{ reservations|length }}</span>
+    </div>
+    <div class="sl-kpi{% if unpaid_total %} warn{% endif %}">
+      <span class="lbl">Unpaid fines</span>
+      <span class="num">{% if unpaid_total %}KSh {{ unpaid_total|floatformat:0|intcomma }}{% else %}None{% endif %}</span>
+    </div>
+  </div>
+
+  <div class="sl-card">
+    <h3>Loans</h3>
+    {% if loans %}
+      {% for ln in loans %}
+      <div class="sl-row">
+        <span class="sl-main">
+          <b>{{ ln.copy.book.title }}</b>
+          <small>Borrowed {{ ln.borrowed_at|date:"d M Y" }}{% if ln.due_date %} · due {{ ln.due_date|date:"d M Y" }}{% endif %} · {{ ln.copy.barcode }}</small>
+        </span>
+        {% if ln.status == "borrowed" %}
+          {% if ln.is_overdue %}
+            <span class="sl-chip warn">{{ ln.days_overdue }} days overdue</span>
+          {% else %}
+            <span class="sl-chip ok">On loan</span>
+          {% endif %}
+        {% elif ln.status == "lost" %}
+          <span class="sl-chip warn">Lost</span>
+        {% else %}
+          <span class="sl-chip">Returned</span>
+        {% endif %}
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="sl-empty">You have not borrowed any library books yet.</p>
+    {% endif %}
+  </div>
+
+  {% if reservations %}
+  <div class="sl-card">
+    <h3>Reservations</h3>
+    {% for r in reservations %}
+    <div class="sl-row">
+      <span class="sl-main">
+        <b>{{ r.book.title }}</b>
+        <small>Requested {{ r.created_at|date:"d M Y" }}</small>
+      </span>
+      <span class="sl-chip{% if r.status == 'ready' %} ok{% endif %}">{{ r.get_status_display }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if fines %}
+  <div class="sl-card">
+    <h3>Fines</h3>
+    {% for f in fines %}
+    <div class="sl-row">
+      <span class="sl-main">
+        <b>KSh {{ f.amount|floatformat:0|intcomma }}</b>
+        <small>{{ f.get_reason_display }}{% if f.loan %} · {{ f.loan.copy.book.title }}{% endif %} · {{ f.created_at|date:"d M Y" }}</small>
+      </span>
+      <span class="sl-chip{% if f.status == 'unpaid' %} warn{% endif %}">{{ f.get_status_display }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <a class="sl-back" href="{% url 'student_dashboard' %}">← Back to dashboard</a>
+</div>
+{% endblock %}

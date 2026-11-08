@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import datetime
 
+from django.contrib.auth import authenticate
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -22,6 +23,8 @@ from results.models import (
     Student,
     Subject,
     Teacher,
+    ResultPublication,
+    Term,
     TimeSlot,
     Timetable,
     User,
@@ -100,6 +103,29 @@ class PortalAuthTests(TestCase):
         resp = self.client.get(reverse("portal_login"))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "School code")
+
+    def test_plain_username_is_case_and_space_insensitive(self):
+        """Phone keyboards capitalise automatically — that must not reject a
+        correct password (regression: only the exact spelling worked)."""
+        admin = User.objects.create_user(
+            username="cynthia", password="x1234567", role="admin", school=self.school)
+        for typed in ("cynthia", "Cynthia", "CYNTHIA", "  cynthia  "):
+            self.assertEqual(
+                authenticate(username=typed, password="x1234567"), admin,
+                msg=f"typed username {typed!r} was rejected")
+
+    def test_login_accepts_the_email_on_file(self):
+        admin = User.objects.create_user(
+            username="boss2", password="x1234567", role="admin", school=self.school)
+        admin.email = "boss2@example.com"
+        admin.save(update_fields=["email"])
+        self.assertEqual(
+            authenticate(username="Boss2@Example.com", password="x1234567"), admin)
+
+    def test_wrong_password_rejected_on_the_tolerant_path(self):
+        User.objects.create_user(
+            username="cynthia2", password="x1234567", role="admin", school=self.school)
+        self.assertIsNone(authenticate(username="CYNTHIA2", password="nope"))
 
 
 class LoginRedirectTests(TestCase):
@@ -304,3 +330,127 @@ class ProvisionedPortalPasswordChangeTests(TestCase):
         resp = self.client.get(reverse("student_dashboard"))
         self.assertEqual(resp.status_code, 302)
         self.assertTrue(resp["Location"].startswith("/change-password/"))
+
+
+class StudentResultsPageTests(TestCase):
+    """My Results: published-only cards, past cards, filters, progress."""
+
+    def setUp(self):
+        from results.models import Exam
+
+        self.school = _mk_school(code="RESCH", name="Results School")
+        self.cls = _mk_class(self.school)
+        self.student = _mk_student(self.school, self.cls, "R-001", "Rita Learner")
+        self.user = provision_student_account(self.student)
+        self.user.must_change_password = False
+        self.user.save(update_fields=["must_change_password"])
+        self.maths = Subject.objects.create(school=self.school, name="Mathematics")
+        self.english = Subject.objects.create(school=self.school, name="English")
+        self.term1 = Term.objects.create(school=self.school, name="Term 1")
+        self.term2 = Term.objects.create(school=self.school, name="Term 2")
+        self.opener = Exam.objects.create(
+            school=self.school, name="Opener", year=2026, term=self.term1)
+        self.midterm = Exam.objects.create(
+            school=self.school, name="Midterm", year=2026, term=self.term2)
+        self.draft = Exam.objects.create(
+            school=self.school, name="Draft Exam", year=2026, term=self.term2)
+        for exam, maths, english in (
+            (self.opener, 50, 70),
+            (self.midterm, 80, 90),
+            (self.draft, 99, 99),
+        ):
+            _mk_result(self.school, self.student, self.maths, exam, maths)
+            _mk_result(self.school, self.student, self.english, exam, english)
+
+        def publish(exam, status="published"):
+            return ResultPublication.objects.create(
+                school=self.school, school_class=self.cls, exam=exam,
+                term=exam.term.name, year=exam.year, status=status,
+            )
+
+        publish(self.opener)
+        publish(self.midterm)
+        publish(self.draft, status="unpublished")
+
+    def _page(self, **params):
+        self.client.force_login(self.user)
+        return self.client.get(reverse("student_results"), params)
+
+    def test_only_published_exams_are_listed(self):
+        resp = self._page()
+        self.assertEqual(resp.status_code, 200)
+        names = [r["exam"].name for r in resp.context["all_rows"]]
+        self.assertEqual(names, ["Opener", "Midterm"])
+        self.assertNotContains(resp, "Draft Exam")
+
+    def test_unpublished_exam_cannot_be_opened_by_url(self):
+        resp = self._page(exam=self.draft.id)
+        self.assertEqual(resp.status_code, 200)
+        # Falls back to the newest published card, never the draft.
+        self.assertEqual(resp.context["chosen"]["exam"].id, self.midterm.id)
+        self.assertNotContains(resp, "Draft Exam")
+
+    def test_report_card_uses_the_school_admin_design(self):
+        resp = self._page()
+        html = resp.content.decode()
+        self.assertIn('id="report-sheet"', html)
+        self.assertIn("rc-school", html)          # shared report-card stylesheet
+        self.assertIn("rc-info", html)
+        self.assertIn('class="rc', html)
+
+    def test_old_card_can_be_selected_and_downloaded(self):
+        resp = self._page(exam=self.opener.id)
+        self.assertEqual(resp.context["chosen"]["exam"].id, self.opener.id)
+        self.assertIn("Opener", resp.content.decode())
+        pdf = self.client.get(
+            reverse("student_report_card_pdf"), {"exam": self.opener.id})
+        self.assertEqual(pdf.status_code, 200)
+        self.assertEqual(pdf["Content-Type"], "application/pdf")
+        self.assertGreater(len(pdf.content), 1000)
+
+    def test_pdf_cannot_download_an_unpublished_exam(self):
+        self.client.force_login(self.user)
+        pdf = self.client.get(
+            reverse("student_report_card_pdf"), {"exam": self.draft.id})
+        # Resolves to the newest published exam instead of the draft.
+        self.assertEqual(pdf.status_code, 200)
+        self.assertEqual(pdf["Content-Type"], "application/pdf")
+
+    def test_filters_by_term_and_year(self):
+        resp = self._page(term="Term 1", year="2026")
+        self.assertEqual(
+            [r["exam"].name for r in resp.context["published_rows"]], ["Opener"])
+        self.assertEqual(resp.context["chosen"]["exam"].id, self.opener.id)
+        resp = self._page(term="Term 2")
+        self.assertEqual(
+            [r["exam"].name for r in resp.context["published_rows"]], ["Midterm"])
+
+    def test_progress_analytics(self):
+        resp = self._page()
+        self.assertEqual(resp.context["latest"]["avg"], 85.0)   # (80+90)/2
+        self.assertEqual(resp.context["previous"]["avg"], 60.0)  # (50+70)/2
+        self.assertEqual(resp.context["delta"], 25.0)
+        self.assertEqual(len(resp.context["scored"]), 2)
+        moves = {m["subject"]: m["diff"] for m in resp.context["subject_moves"]}
+        self.assertEqual(moves["Mathematics"], 30.0)
+        self.assertEqual(moves["English"], 20.0)
+
+    def test_revoked_publication_hides_the_card_again(self):
+        ResultPublication.objects.create(
+            school=self.school, school_class=self.cls, exam=self.midterm,
+            term="Term 2", year=2026, status="unpublished",
+        )
+        rows = [r["exam"].name for r in self._page().context["all_rows"]]
+        self.assertEqual(rows, ["Opener"])
+
+    def test_unpublished_student_sees_no_card(self):
+        other = _mk_student(self.school, self.cls, "R-002", "No Cards")
+        user = provision_student_account(other)
+        user.must_change_password = False
+        user.save(update_fields=["must_change_password"])
+        _mk_result(self.school, other, self.maths, self.opener, 90)
+        ResultPublication.objects.all().delete()
+        self.client.force_login(user)
+        resp = self.client.get(reverse("student_results"))
+        self.assertContains(resp, "have not been published yet")
+        self.assertNotIn('id="report-sheet"', resp.content.decode())

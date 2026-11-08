@@ -115,7 +115,122 @@ body{
     border-radius:8px;
     text-decoration:none;
 }
+
+/* ---- Portal login card ---- */
+.login-card{
+    max-width:700px;
+    margin:40px auto 18px;
+    background:#fff;
+    border:1px solid #e5eaf0;
+    border-top:4px solid #0e6f66;
+    border-radius:14px;
+    padding:22px 26px 24px;
+    box-shadow:0 10px 25px rgba(15,23,42,.14);
+}
+.lc-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:4px;}
+.lc-head h3{margin:0;font-size:1.02rem;color:#0f172a;font-weight:800;}
+.lc-state{font-size:.7rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
+    padding:4px 10px;border-radius:999px;background:#f1f5f9;color:#475569;}
+.lc-state.ok{background:#ccfbf1;color:#0f766e;}
+.lc-state.warn{background:#fef3c7;color:#92400e;}
+.lc-state.bad{background:#fee2e2;color:#b91c1c;}
+.lc-sub{margin:2px 0 16px;font-size:.8rem;color:#64748b;}
+.lc-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.lc-field{background:#f8fafc;border:1px solid #e9eef5;border-radius:10px;padding:10px 12px;}
+.lc-field label{display:block;font-size:.66rem;letter-spacing:.07em;text-transform:uppercase;
+    color:#64748b;font-weight:800;margin-bottom:5px;}
+.lc-val{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92rem;font-weight:700;color:#0f172a;word-break:break-all;}
+.lc-copy{border:1px solid #cbd5e1;background:#fff;color:#0f766e;border-radius:6px;
+    font-size:.66rem;font-weight:800;padding:3px 7px;cursor:pointer;flex-shrink:0;}
+.lc-copy:hover{background:#ecfdf5;border-color:#5eead4;}
+.lc-phone{margin-top:12px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;
+    padding:10px 12px;font-size:.82rem;color:#78350f;display:flex;justify-content:space-between;gap:10px;}
+.lc-phone strong{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;}
+.lc-note{margin:14px 0 0;font-size:.78rem;color:#475569;line-height:1.55;}
+.lc-note a{color:#0f766e;font-weight:700;word-break:break-all;}
+.lc-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px;}
+.lc-btn{border:none;border-radius:8px;padding:9px 15px;font-size:.82rem;font-weight:800;cursor:pointer;}
+.lc-btn.primary{background:#0e6f66;color:#fff;}
+.lc-btn.primary:hover{background:#0b5b54;}
+.lc-btn.ghost{background:#fff;color:#334155;border:1px solid #e2e8f0;}
+.lc-btn.ghost:hover{border-color:#94a3b8;}
+@media(max-width:560px){.lc-grid{grid-template-columns:1fr;}.login-card{margin:20px 12px 14px;padding:18px;}}
 </style>
+
+<div class="login-card">
+    <div class="lc-head">
+        <h3>🔐 Portal Login</h3>
+        {% if login.state == "missing" %}
+            <span class="lc-state warn">No account yet</span>
+        {% elif login.state == "default" %}
+            <span class="lc-state ok">First sign-in password</span>
+        {% elif login.state == "inactive" %}
+            <span class="lc-state bad">Account disabled</span>
+        {% else %}
+            <span class="lc-state">Password set by student</span>
+        {% endif %}
+    </div>
+    <p class="lc-sub">Give these details to {{ student.name }} — they sign in and land on their own student dashboard.</p>
+
+    <div class="lc-grid">
+        <div class="lc-field">
+            <label>Username (Student ID)</label>
+            <div class="lc-val">
+                <span id="lcUser">{{ login.username }}</span>
+                <button type="button" class="lc-copy" onclick="copyCred('lcUser', this)">Copy</button>
+            </div>
+        </div>
+        <div class="lc-field">
+            <label>Password</label>
+            <div class="lc-val">
+                {% if login.state == "custom" %}
+                    <span style="color:#94a3b8;">••••••••</span>
+                    <span style="font-family:inherit;font-size:.7rem;font-weight:600;color:#94a3b8;text-align:right;">Changed by student</span>
+                {% elif login.state == "inactive" %}
+                    <span style="color:#94a3b8;">Account disabled</span>
+                {% else %}
+                    <span id="lcPass">{{ login.default_password }}</span>
+                    <button type="button" class="lc-copy" onclick="copyCred('lcPass', this)">Copy</button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="lc-phone">
+        <span>📞 Parent phone <strong>{{ login.parent_phone|default:"—" }}</strong></span>
+        {% if login.parent_phone %}<span><a href="tel:{{ login.parent_phone }}" style="color:#92400e;font-weight:800;">Call</a></span>{% endif %}
+    </div>
+
+    <p class="lc-note">
+        Sign in at <a href="{{ login_url }}" target="_blank" rel="noopener">{{ login_url }}</a>.
+        {% if login.state == "missing" %}
+            The account is created with the Student ID as the password and must be changed at first sign-in.
+        {% elif login.state == "default" %}
+            The Student ID is the current password; they will be asked to set their own when they sign in.
+        {% elif login.state == "inactive" %}
+            Sign-in is blocked for this account. Reset the password to re-enable it.
+        {% else %}
+            The student has already set their own password. Reset it to hand out the Student ID again.
+        {% endif %}
+    </p>
+
+    <div class="lc-actions">
+        {% if login.state == "missing" %}
+        <form method="post" style="display:inline;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_account">
+            <button type="submit" class="lc-btn primary">🔐 Create login account</button>
+        </form>
+        {% else %}
+        <form method="post" style="display:inline;" onsubmit="return confirm('Reset this student\'s password back to the Student ID?');">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="reset_password">
+            <button type="submit" class="lc-btn ghost">♻ Reset password to Student ID</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
 
 <div class="profile-card">
 
@@ -279,5 +394,30 @@ body{
     </div>
 
 </div>
+
+<script>
+function copyCred(id, btn){
+    var el = document.getElementById(id);
+    if(!el) return;
+    var text = el.textContent.trim();
+    var done = function(){
+        var old = btn.textContent;
+        btn.textContent = "Copied";
+        setTimeout(function(){ btn.textContent = old; }, 1200);
+    };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(done).catch(function(){ fallbackCopy(text, done); });
+    } else {
+        fallbackCopy(text, done);
+    }
+}
+function fallbackCopy(text, done){
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch(e) {}
+    document.body.removeChild(ta);
+}
+</script>
 
 {% endblock %}

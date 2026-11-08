@@ -1,7 +1,21 @@
 {% extends "results/portal/portal_base.html" %}
 {% block portal_content %}
+{# Same stylesheet the school-admin report card uses — one design, no fork. #}
+{% include "results/report_card_style.html" %}
 <style>
-  .pr-wrap{max-width:900px;margin:0 auto;}
+  .pr-wrap{max-width:1080px;margin:0 auto;}
+  .pr-sheet{background:#eef2f7;border-radius:12px;padding:14px;overflow-x:auto;}
+  #report-sheet{width:210mm;min-height:297mm;padding:8mm;margin:0 auto;background:#fff;
+    box-shadow:0 6px 22px rgba(6,78,137,.18);}
+  @media (max-width:1180px){
+    #report-sheet{width:100%;min-height:0;padding:10px;box-shadow:none;}
+  }
+  @media print{
+    .no-print,.portal-sidebar,.portal-header,.pr-tabs{display:none !important;}
+    .pr-sheet{background:#fff;padding:0;border-radius:0;}
+    #report-sheet{width:100%;padding:0;box-shadow:none;}
+    @page{size:A4 portrait;margin:8mm;}
+  }
   .pr-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
   .chip{padding:8px 16px;border-radius:999px;border:1px solid #dfe4ee;background:#fff;color:#334155;font-weight:600;font-size:9.5pt;text-decoration:none;}
   .chip.active{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;border-color:transparent;}
@@ -30,10 +44,10 @@
   {% endif %}
 
   {% if child %}
-    {% if card %}
-      <div class="card">
-        <h3 style="margin:0 0 12px;">Report Card — {{ child.name }}</h3>
-        {% include "results/report_card_body.html" with show_actions=1 %}
+    {% if card and card_html %}
+      <h3 style="margin:0 0 10px;font-size:15px;" class="no-print">Report Card — {{ child.name }}</h3>
+      <div class="pr-sheet">
+        <div id="report-sheet">{{ card_html|safe }}</div>
       </div>
     {% else %}
       <div class="empty">Results for this term have not been published yet.</div>

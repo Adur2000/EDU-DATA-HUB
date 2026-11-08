@@ -1,230 +1,449 @@
 {% extends "results/portal/portal_base.html" %}
+{% load humanize %}
 {% load static %}
 
 {% block portal_content %}
+<style>
+  /* ── Student portal dashboard (scoped: nothing here leaks into other portals) ── */
+  .sd{
+    --sd-ink:#0f172a; --sd-muted:#64748b; --sd-line:#e6ecef; --sd-soft:#f1f5f7;
+    --sd-teal:#0f6b5f; --sd-teal-2:#12907f; --sd-green:#0f7a4d; --sd-amber:#c2760f;
+    --sd-blue:#0d5aa7; --sd-radius:14px;
+    --sd-shadow:0 1px 2px rgba(15,23,42,.05), 0 10px 26px -22px rgba(15,23,42,.5);
+    color:var(--sd-ink);
+  }
+  .sd *{box-sizing:border-box;}
 
-{# ---------- Hero ---------- #}
-<div class="hero-banner">
-    <div class="hb-avatar">
-        {% if d.student.photo %}<img src="{{ d.student.photo.url }}" alt="">{% else %}🎓{% endif %}
+  /* Hero */
+  .sd-hero{display:flex;align-items:center;gap:14px;padding:15px 20px;border-radius:var(--sd-radius);
+    background:linear-gradient(100deg,#0a4c8f 0%,#1868b3 58%,#2b86cd 100%);color:#fff;
+    box-shadow:0 12px 28px -18px rgba(13,90,167,.75);margin-bottom:14px;}
+  .sd-ava{width:46px;height:46px;border-radius:50%;flex:0 0 46px;display:flex;align-items:center;
+    justify-content:center;font-weight:800;font-size:15px;letter-spacing:.02em;
+    background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.45);overflow:hidden;}
+  .sd-ava img{width:100%;height:100%;object-fit:cover;}
+  .sd-hero-body{min-width:0;flex:1;}
+  .sd-hero-body h1{margin:0;font-size:1.18rem;font-weight:800;letter-spacing:-.01em;line-height:1.25;}
+  .sd-hero-sub{margin:3px 0 0;font-size:.74rem;color:rgba(255,255,255,.82);font-weight:600;}
+  .sd-hero-right{text-align:right;font-size:.7rem;line-height:1.5;color:rgba(255,255,255,.86);
+    font-weight:600;white-space:nowrap;}
+
+  /* KPI strip */
+  .sd-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:14px;}
+  .sd-kpi{display:flex;flex-direction:column;justify-content:center;gap:1px;min-height:76px;
+    background:#fff;border:1px solid var(--sd-line);border-left:4px solid var(--sd-teal);
+    border-radius:12px;padding:9px 12px;box-shadow:var(--sd-shadow);}
+  .sd-kpi.t-blue{border-left-color:var(--sd-blue);}
+  .sd-kpi.t-teal{border-left-color:var(--sd-teal);}
+  .sd-kpi.t-green{border-left-color:var(--sd-green);}
+  .sd-kpi.t-amber{border-left-color:#d1801c;}
+  .sd-kpi .lbl{font-size:.63rem;text-transform:uppercase;letter-spacing:.08em;font-weight:800;color:var(--sd-muted);}
+  .sd-kpi .num{font-size:1.3rem;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums;}
+  .sd-kpi .sub{font-size:.63rem;color:var(--sd-muted);text-decoration:none;font-weight:600;}
+  .sd-kpi a.sub{color:var(--sd-blue);}
+  .sd-kpi a.sub:hover{text-decoration:underline;}
+  .k-classes{order:1;} .k-classmates{order:2;} .k-att{order:3;} .k-fees{order:4;} .k-clubs{order:5;}
+  .k-exams{order:6;display:none;}
+
+  /* Grid + cards */
+  .sd-grid{display:grid;grid-template-columns:1.42fr 1fr;gap:14px;align-items:start;}
+  .sd-col{display:grid;gap:14px;min-width:0;}
+  .sd-card{background:#fff;border:1px solid var(--sd-line);border-radius:var(--sd-radius);
+    padding:13px 15px;box-shadow:var(--sd-shadow);min-width:0;}
+  .sd-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;}
+  .sd-head h3{margin:0;font-size:.86rem;font-weight:800;letter-spacing:-.01em;}
+  .sd-head a{font-size:.68rem;font-weight:800;color:var(--sd-teal);text-decoration:none;white-space:nowrap;}
+  .sd-head a:hover{text-decoration:underline;}
+  .sd-chip{display:inline-block;font-size:.62rem;font-weight:800;padding:2px 8px;border-radius:999px;
+    background:var(--sd-soft);color:var(--sd-muted);white-space:nowrap;}
+  .sd-chip.ok{background:#e5f6ee;color:#0f7a4d;}
+  .sd-chip.warn{background:#fdeee0;color:#a3590b;}
+  .sd-line{margin:4px 0 0;font-size:.76rem;font-weight:600;line-height:1.5;display:flex;
+    align-items:center;gap:8px;flex-wrap:wrap;}
+  .sd-muted{color:var(--sd-muted);font-weight:600;}
+  .sd-small{font-size:.68rem;}
+  .sd-empty{margin:0;padding:10px 12px;border-radius:10px;background:#f8fafb;border:1px dashed #d7e0e5;
+    color:var(--sd-muted);font-size:.74rem;line-height:1.5;}
+
+  /* Generic rows (timetable / exams) */
+  .sd-row{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:10px;
+    padding:7px 0;border-bottom:1px solid #f2f6f8;}
+  .sd-row:last-child{border-bottom:0;padding-bottom:0;}
+  .sd-row:first-child{padding-top:0;}
+  .sd-time{font-size:.72rem;font-weight:800;font-variant-numeric:tabular-nums;color:var(--sd-ink);}
+  .sd-rowmain{min-width:0;}
+  .sd-rowmain b{display:block;font-size:.79rem;font-weight:700;line-height:1.3;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .sd-rowmain small{display:block;font-size:.65rem;color:var(--sd-muted);font-weight:600;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .sd-pill{font-size:.62rem;font-weight:800;padding:2px 9px;border-radius:999px;white-space:nowrap;}
+  .sd-pill.done{background:#e7f6ee;color:#12724a;}
+  .sd-pill.now{background:var(--sd-teal);color:#fff;}
+  .sd-pill.up{background:#e8f1fb;color:#12588f;}
+
+  /* Exams: term chip instead of a date (the school has no exam timetable table) */
+  .sd-date{width:46px;text-align:center;background:var(--sd-soft);border-radius:9px;padding:4px 0;}
+  .sd-date b{display:block;font-size:.72rem;font-weight:800;line-height:1.15;}
+  .sd-date span{display:block;font-size:.53rem;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--sd-muted);font-weight:800;}
+
+  /* Results */
+  .sd-res-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px;}
+  .sd-big{font-size:1.6rem;font-weight:800;letter-spacing:-.02em;line-height:1;}
+  .sd-grade{font-size:.62rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#e7f6ee;color:#0f7a4d;}
+  .sd-bar{display:grid;grid-template-columns:74px minmax(0,1fr) 34px;align-items:center;gap:8px;margin:6px 0;}
+  .sd-bar-lbl{font-size:.66rem;font-weight:700;color:var(--sd-muted);overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap;}
+  .sd-bar-val{font-size:.66rem;font-weight:800;text-align:right;font-variant-numeric:tabular-nums;}
+  .sd-track{display:block;height:7px;border-radius:999px;background:var(--sd-soft);overflow:hidden;}
+  .sd-fill{display:block;height:100%;border-radius:999px;
+    background:linear-gradient(90deg,#0f6b5f,#1aa08c);}
+  .sd-fill.amber{background:linear-gradient(90deg,#d98324,#eaa64b);}
+  .sd-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:11px;}
+  .sd-btn{display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 10px;
+    border:1px solid #cfe0dc;border-radius:9px;background:#fff;color:var(--sd-teal);
+    font-size:.72rem;font-weight:800;text-decoration:none;transition:background .15s,border-color .15s;}
+  .sd-btn:hover{background:#eef7f4;border-color:#a9cfc6;color:#0b544a;}
+  .sd-btn.solid{background:var(--sd-teal);border-color:var(--sd-teal);color:#fff;}
+  .sd-btn.solid:hover{background:#0b544a;}
+
+  /* This week */
+  .sd-week{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;}
+  .sd-day{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 0;
+    border-radius:9px;background:var(--sd-soft);}
+  .sd-day b{font-size:.62rem;font-weight:800;color:var(--sd-muted);text-transform:uppercase;letter-spacing:.04em;}
+  .sd-day span{font-size:.78rem;font-weight:800;}
+  .sd-week-note{margin:7px 0 0;font-size:.66rem;color:var(--sd-muted);font-weight:600;}
+
+  /* Attendance + fees */
+  .sd-att{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+  .sd-att-num{font-size:1.5rem;font-weight:800;line-height:1;letter-spacing:-.02em;}
+  .sd-att .sd-track{flex:1;}
+  .sd-att-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;}
+  .sd-att-stats div{background:#f8fafb;border-radius:9px;padding:5px 2px;}
+  .sd-att-stats b{display:block;font-size:.86rem;font-weight:800;font-variant-numeric:tabular-nums;}
+  .sd-att-stats span{display:block;font-size:.58rem;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--sd-muted);font-weight:800;}
+  .sd-fee-num{display:block;font-size:1.45rem;font-weight:800;letter-spacing:-.02em;color:#c02626;
+    line-height:1.1;margin:2px 0 8px;}
+  .sd-fee-num.clear{color:var(--sd-green);}
+  .sd-fee .sd-track{margin-bottom:8px;}
+  .sd-rowline{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+  .sd-fee .sd-btn{padding:6px 12px;}
+
+  /* Quote */
+  .sd-quote{margin-top:14px;padding:11px 16px;border-radius:12px;text-align:center;
+    background:linear-gradient(90deg,#e6f4ef,#d9efe8);color:#0b4f46;font-size:.76rem;
+    font-weight:700;font-style:italic;}
+
+  /* ── Responsive (phone ≤767px one column, tablet 768–1023px) ── */
+  @media (max-width:1023px){
+    .sd-grid{grid-template-columns:1fr;}
+    .sd-kpis{grid-template-columns:repeat(3,minmax(0,1fr));}
+  }
+  @media (max-width:767px){
+    .sd-hero{padding:11px 13px;gap:10px;}
+    .sd-ava{width:38px;height:38px;flex-basis:38px;font-size:.8rem;}
+    .sd-hero-body h1{font-size:.92rem;}
+    .sd-hero-sub{font-size:.66rem;}
+    .sd-hero-right{display:none;}
+    .sd-kpis{gap:8px;margin-bottom:11px;}
+    .sd-kpi{min-height:64px;padding:7px 9px;border-left-width:3px;}
+    .sd-kpi .lbl{font-size:.56rem;}
+    .sd-kpi .num{font-size:1.05rem;}
+    .sd-kpi .sub{font-size:.55rem;}
+    .k-exams{display:flex;}
+    .k-classes{order:1;} .k-att{order:2;} .k-fees{order:3;}
+    .k-classmates{order:4;} .k-clubs{order:5;} .k-exams{order:6;}
+    .sd-grid{gap:10px;}
+    .sd-col{gap:10px;}
+    .sd-card{padding:11px 12px;border-radius:12px;}
+    .sd-head{margin-bottom:7px;}
+    .sd-head h3{font-size:.8rem;}
+    .sd-head a{font-size:.64rem;}
+    .sd-row{grid-template-columns:42px minmax(0,1fr) auto;gap:8px;padding:6px 0;}
+    .sd-bar{grid-template-columns:62px minmax(0,1fr) 30px;margin:5px 0;}
+    .sd-big{font-size:1.35rem;}
+    .sd-btns{gap:7px;}
+    .sd-btn{font-size:.66rem;padding:6px 7px;}
+    .sd-week{gap:5px;}
+    .sd-quote{font-size:.68rem;padding:9px 12px;}
+  }
+  @media (min-width:1366px){
+    .sd-hero{padding:17px 22px;}
+    .sd-kpi{min-height:82px;padding:10px 14px;}
+    .sd-kpi .num{font-size:1.4rem;}
+    .sd-card{padding:15px 17px;}
+  }
+</style>
+
+<div class="sd" id="account">
+
+  {# ---------- Hero ---------- #}
+  <section class="sd-hero">
+    <div class="sd-ava">
+      {% if d.student.photo %}<img src="{{ d.student.photo.url }}" alt="{{ d.student.name }}">
+      {% else %}{{ d.initials }}{% endif %}
     </div>
-    <div>
-        <h2>{{ d.greeting }}, {{ d.student.name }} 👋</h2>
-        <p>{{ d.student.student_class|default:"—" }}{% if d.student.student_class.stream %} • {{ d.student.student_class.stream.name }} Stream{% endif %}{% if d.term %} • {{ d.term.name }}{% endif %}</p>
+    <div class="sd-hero-body">
+      <h1>{{ d.greeting }}, {{ d.student.name }}</h1>
+      <p class="sd-hero-sub">
+        {{ d.student.student_class.name|default:"—" }}{% if d.stream %} · {{ d.stream.name }} Stream{% endif %}
+        {% if d.term %} · {{ d.term.name }}{% endif %} · {{ d.student.student_id }}
+      </p>
     </div>
-    <div class="hb-right">
-        {{ d.today|date:"D, d M Y" }}<br>
-        {{ d.school.name }}
+    <div class="sd-hero-right">
+      <div>{% now "D, d M Y" %}</div>
+      <div>{{ d.school.name }}</div>
     </div>
+  </section>
+
+  {# ---------- KPI strip ---------- #}
+  <section class="sd-kpis">
+    <div class="sd-kpi t-blue k-classes">
+      <span class="lbl">Classes today</span>
+      <span class="num">{{ d.kpis.classes_today }}</span>
+    </div>
+    <div class="sd-kpi t-teal k-classmates">
+      <span class="lbl">Classmates</span>
+      <span class="num">{{ d.class_size }}</span>
+    </div>
+    <div class="sd-kpi t-green k-att">
+      <span class="lbl">My attendance</span>
+      <span class="num">{% if d.kpis.attendance_rate is None %}—{% else %}{{ d.kpis.attendance_rate|floatformat:0 }}%{% endif %}</span>
+      <span class="sub">{{ d.attendance_scope|default:"All year" }}</span>
+    </div>
+    <div class="sd-kpi t-amber k-fees">
+      <span class="lbl">Fee balance</span>
+      <span class="num">{% if d.fees.is_clear %}Cleared{% else %}KSh {{ d.fees.balance|floatformat:0|intcomma }}{% endif %}</span>
+      <a class="sub" href="{% url 'student_fees' %}">View statement</a>
+    </div>
+    <div class="sd-kpi t-teal k-clubs">
+      <span class="lbl">Teams / clubs</span>
+      <span class="num">{{ d.sports|length }} / {{ d.clubs|length }}</span>
+    </div>
+    <div class="sd-kpi t-blue k-exams">
+      <span class="lbl">Exams</span>
+      <span class="num">{{ d.exams_count }}</span>
+    </div>
+  </section>
+
+  <div class="sd-grid">
+    {# =================== LEFT COLUMN =================== #}
+    <div class="sd-col">
+
+      <section class="sd-card" id="timetable">
+        <div class="sd-head">
+          <h3>My Timetable, today</h3>
+          <a href="#week">Full week</a>
+        </div>
+        {% if d.schedule %}
+          {% for s in d.schedule %}
+          <div class="sd-row">
+            <span class="sd-time">{{ s.start }}</span>
+            <span class="sd-rowmain">
+              <b>{{ s.subject }}</b>
+              <small>{{ s.teacher|default:"—" }}{% if s.room and s.room != "—" %} · {{ s.room }}{% endif %}</small>
+            </span>
+            <span class="sd-pill {% if s.status == 'now' %}now{% elif s.status == 'done' %}done{% else %}up{% endif %}">
+              {% if s.status == 'now' %}Now{% elif s.status == 'done' %}Done{% else %}Upcoming{% endif %}
+            </span>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="sd-empty">No classes scheduled today.</p>
+        {% endif %}
+      </section>
+
+      <section class="sd-card" id="exams">
+        <div class="sd-head">
+          <h3>{% if d.exams_fallback %}Recent Exams{% else %}Upcoming Exams{% endif %}</h3>
+          <a href="{% url 'student_exams' %}">Exam timetable</a>
+        </div>
+        {% if d.exam_rows %}
+          {% for e in d.exam_rows %}
+          <div class="sd-row">
+            <span class="sd-date"><b>{{ e.chip }}</b><span>{{ e.chip_sub }}</span></span>
+            <span class="sd-rowmain">
+              <b>{{ e.name }}</b>
+              <small>{% if e.term %}{{ e.term }} · {% endif %}{{ e.year }} · max {{ e.max_score }}</small>
+            </span>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="sd-empty">No exams scheduled for this term yet.</p>
+        {% endif %}
+      </section>
+
+      <section class="sd-card" id="results">
+        <div class="sd-head">
+          <h3>My Results</h3>
+          <a href="{% url 'student_results' %}">Full report card</a>
+        </div>
+        {% if d.results_published %}
+          <div class="sd-res-top">
+            <b class="sd-big">{{ d.report.avg_pct|floatformat:1 }}%</b>
+            <span class="sd-grade">{{ d.grade_label|default:d.report.overall_pl }}</span>
+            <span class="sd-chip">{{ d.term_label|default:"This term" }} · Published</span>
+            <span class="sd-muted sd-small">{{ d.report.sat }} subject{{ d.report.sat|pluralize }}</span>
+          </div>
+          {% for r in d.report.rows|slice:":5" %}
+          <div class="sd-bar">
+            <span class="sd-bar-lbl">{{ r.subject }}</span>
+            <span class="sd-track"><span class="sd-fill{% if r.pct < 60 %} amber{% endif %}" style="width:{{ r.pct|floatformat:0 }}%;"></span></span>
+            <span class="sd-bar-val">{{ r.pct|floatformat:0 }}%</span>
+          </div>
+          {% endfor %}
+          <div class="sd-btns">
+            <a class="sd-btn" href="{% url 'student_results' %}">View report card</a>
+            <a class="sd-btn" href="{% url 'student_report_card_pdf' %}">Download PDF</a>
+          </div>
+        {% else %}
+          <p class="sd-empty">Your results for {{ d.term.name|default:"this term" }} have not been published yet — you'll get a notification the moment they are.</p>
+        {% endif %}
+      </section>
+
+      <section class="sd-card" id="week">
+        <div class="sd-head">
+          <h3>This Week</h3>
+          <a href="#timetable">Open timetable</a>
+        </div>
+        <div class="sd-week">
+          {% for w in d.week_days %}
+          <span class="sd-day"><b>{{ w.day }}</b><span>{{ w.count }}</span></span>
+          {% endfor %}
+        </div>
+        <p class="sd-week-note">{% if d.week_rows %}{{ d.week_rows|length }} period{{ d.week_rows|length|pluralize }} across Monday to Friday.{% else %}Timetable not published yet.{% endif %}</p>
+      </section>
+
+    </div>
+
+    {# =================== RIGHT COLUMN =================== #}
+    <div class="sd-col">
+
+      <section class="sd-card" id="attendance">
+        <div class="sd-head">
+          <h3>My Attendance</h3>
+          <span class="sd-chip">{{ d.attendance_scope|default:"All year" }}</span>
+        </div>
+        <div class="sd-att">
+          <b class="sd-att-num">{% if d.kpis.attendance_rate is None %}—{% else %}{{ d.kpis.attendance_rate|floatformat:0 }}%{% endif %}</b>
+          <span class="sd-track"><span class="sd-fill" style="width:{{ d.kpis.attendance_rate|default:0 }}%;"></span></span>
+        </div>
+        <div class="sd-att-stats">
+          <div><b>{{ d.kpis.attendance_counts.present }}</b><span>Present</span></div>
+          <div><b>{{ d.kpis.attendance_counts.late }}</b><span>Late</span></div>
+          <div><b>{{ d.kpis.attendance_counts.absent }}</b><span>Absent</span></div>
+        </div>
+      </section>
+
+      <section class="sd-card" id="fees">
+        <div class="sd-head">
+          <h3>Fees</h3>
+          <a href="{% url 'student_fees' %}">Statement</a>
+        </div>
+        <span class="sd-muted sd-small">Balance</span>
+        <b class="sd-fee-num{% if d.fees.is_clear %} clear{% endif %}">KSh {{ d.fees.balance|floatformat:0|intcomma }}</b>
+        <span class="sd-track"><span class="sd-fill{% if d.fees.paid_pct < 50 %} amber{% endif %}" style="width:{{ d.fees.paid_pct }}%;"></span></span>
+        <p class="sd-week-note">{{ d.fees.paid_pct }}% paid of KSh {{ d.fees.expected|floatformat:0|intcomma }}</p>
+        <a class="sd-btn" style="width:100%;margin-top:2px;" href="{% url 'student_fees' %}">View receipts</a>
+      </section>
+
+      <section class="sd-card" id="library">
+        <div class="sd-head">
+          <h3>Library</h3>
+          <a href="{% url 'student_library' %}">My loans</a>
+        </div>
+        {% if d.library.loans %}
+          {% with ln=d.library.loans.0 %}
+          <p class="sd-line">
+            {{ ln.copy.book.title }}
+            <span class="sd-chip{% if ln.is_overdue %} warn{% endif %}">Due {{ ln.due_date|date:"d M"|default:"—" }}</span>
+          </p>
+          {% endwith %}
+        {% else %}
+          <p class="sd-line sd-muted">No books on loan</p>
+        {% endif %}
+        <p class="sd-line">Fines
+          <span class="sd-chip{% if d.library.unpaid_fines %} warn{% endif %}">{% if d.library.unpaid_fines %}KSh {{ d.library.unpaid_fines|floatformat:0|intcomma }}{% else %}None{% endif %}</span>
+        </p>
+      </section>
+
+      <section class="sd-card" id="activities">
+        <div class="sd-head">
+          <h3>Sports &amp; Clubs</h3>
+          <a href="{% url 'module_sports:student_view' %}">View all</a>
+        </div>
+        <p class="sd-line">
+          {% for m in d.sports %}{{ m.team.name }}{% if not forloop.last %} · {% endif %}{% endfor %}
+          {% if d.sports and d.clubs %} · {% endif %}
+          {% for m in d.clubs %}{{ m.club.name }}{% if not forloop.last %} · {% endif %}{% endfor %}
+          {% if not d.sports and not d.clubs %}<span class="sd-muted">None yet</span>{% endif %}
+        </p>
+      </section>
+
+      <section class="sd-card" id="transport">
+        <div class="sd-head"><h3>My Transport</h3></div>
+        {% if d.transport %}
+          <p class="sd-line">
+            {{ d.transport.route.route_name|default:"School route" }}
+            {% if d.transport.vehicle.registration_number %} · Bus {{ d.transport.vehicle.registration_number }}{% endif %}
+            {% if d.transport.stop %} · Stop: {{ d.transport.stop.stop_name }}{% endif %}
+          </p>
+        {% else %}
+          <p class="sd-line sd-muted">No transport route assigned</p>
+        {% endif %}
+      </section>
+
+      <section class="sd-card" id="discipline">
+        <div class="sd-head"><h3>Discipline &amp; Standing</h3></div>
+        <p class="sd-line">
+          {% if d.discipline_count %}
+            <span class="sd-chip warn">{{ d.discipline_count }} open record{{ d.discipline_count|pluralize }}</span>
+            <span class="sd-muted sd-small">Please see your class teacher.</span>
+          {% else %}
+            <span class="sd-chip ok">Good standing</span>
+          {% endif %}
+        </p>
+      </section>
+
+      <section class="sd-card" id="events">
+        <div class="sd-head"><h3>Upcoming Events</h3></div>
+        {% if d.events %}
+          <p class="sd-line">{{ d.events.0.title }} <span class="sd-chip">{{ d.events.0.event_date|date:"d M" }}</span></p>
+        {% else %}
+          <p class="sd-line sd-muted">None</p>
+        {% endif %}
+      </section>
+
+      <section class="sd-card" id="resources">
+        <div class="sd-head"><h3>Learning Resources</h3></div>
+        {% if d.materials %}
+          <p class="sd-line">{{ d.materials.0.title }}
+            <a class="sd-chip" href="{{ d.materials.0.file.url }}">Open</a>
+          </p>
+        {% else %}
+          <p class="sd-line sd-muted">None yet</p>
+        {% endif %}
+      </section>
+
+      <section class="sd-card" id="notifications">
+        <div class="sd-head">
+          <h3>Notifications</h3>
+          <a href="{% url 'notifications' %}">All</a>
+        </div>
+        {% if d.notifications %}
+          <p class="sd-line">{{ d.notifications.0.title }}
+            <span class="sd-chip">{{ d.notifications.0.created_at|timesince }} ago</span>
+          </p>
+        {% else %}
+          <p class="sd-line sd-muted">None</p>
+        {% endif %}
+      </section>
+
+    </div>
+  </div>
+
+  <div class="sd-quote">“Success is the sum of small efforts repeated day after day.”</div>
 </div>
-
-{# ---------- KPIs ---------- #}
-<div class="kpi-grid">
-    <div class="kpi"><div class="kpi-ic ic-blue">📅</div><div><div class="kpi-num">{{ d.kpis.classes_today }}</div><div class="kpi-label">Classes Today</div></div></div>
-    <div class="kpi"><div class="kpi-ic ic-violet">📗</div><div><div class="kpi-num">{{ d.class_size }}</div><div class="kpi-label">Classmates</div></div></div>
-    <div class="kpi"><div class="kpi-ic ic-green">✅</div><div><div class="kpi-num">{% if d.kpis.attendance_rate is None %}—{% else %}{{ d.kpis.attendance_rate }}%{% endif %}</div><div class="kpi-label">My Attendance</div></div></div>
-    <div class="kpi"><div class="kpi-ic {% if d.fees.balance > 0 %}ic-red{% else %}ic-green{% endif %}">💰</div><div><div class="kpi-num">KSh {{ d.fees.balance|floatformat:0 }}</div><div class="kpi-label">Fee Balance</div></div></div>
-    <div class="kpi"><div class="kpi-ic ic-amber">🏅</div><div><div class="kpi-num">{{ d.sports|length }}/{{ d.clubs|length }}</div><div class="kpi-label">Teams / Clubs</div></div></div>
-</div>
-
-<div class="grid grid-31">
-    {# ---------- Left ---------- #}
-    <div class="grid">
-        <div class="card" id="timetable">
-            <div class="card-head"><h3>My Timetable — Today</h3><a href="#week">Full Week</a></div>
-            {% if d.schedule %}
-                <div class="tbl-wrap">
-                    <table class="p-table">
-                        <thead><tr><th>Time</th><th>Subject</th><th>Teacher</th><th>Room</th><th>Status</th></tr></thead>
-                        <tbody>
-                        {% for s in d.schedule %}
-                            <tr>
-                                <td><b>{{ s.start }}</b> – {{ s.end }}</td>
-                                <td>{{ s.subject }}</td>
-                                <td>{{ s.teacher|default:"—" }}</td>
-                                <td>{{ s.room }}</td>
-                                <td>
-                                    {% if s.status == 'now' %}<span class="badge b-green">● Now</span>
-                                    {% elif s.status == 'done' %}<span class="badge b-gray">Done</span>
-                                    {% else %}<span class="badge b-blue">Upcoming</span>{% endif %}
-                                </td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% else %}
-                <div class="empty"><span class="e-ic">🗓</span>No classes scheduled today.</div>
-            {% endif %}
-        </div>
-
-        <div class="card" id="results">
-            <div class="card-head"><h3>My Results{% if d.term %} — {{ d.term.name }}{% endif %}</h3><a href="#performance">Subject Performance</a></div>
-            {% if d.results_summary.average is not None %}
-                <div class="stat-inline" style="margin-bottom:14px;">
-                    <div><b>{{ d.results_summary.average }}%</b><span>Average</span></div>
-                    <div><b>{{ d.results_summary.count }}</b><span>Subjects Assessed</span></div>
-                    <div><b>{% if d.results_summary.average >= 75 %}A{% elif d.results_summary.average >= 65 %}B{% elif d.results_summary.average >= 50 %}C{% elif d.results_summary.average >= 40 %}D{% else %}E{% endif %}</b><span>Grade</span></div>
-                </div>
-            {% endif %}
-            {% if d.recent_results %}
-                <div class="tbl-wrap">
-                    <table class="p-table">
-                        <thead><tr><th>Exam</th><th>Subject</th><th>Marks</th><th>Date</th></tr></thead>
-                        <tbody>
-                        {% for r in d.recent_results %}
-                            <tr>
-                                <td>{{ r.exam.name }}</td>
-                                <td>{{ r.subject.name }}</td>
-                                <td><span class="badge {% if r.marks >= 50 %}b-green{% else %}b-red{% endif %}">{{ r.marks|floatformat:0 }}</span></td>
-                                <td class="muted small">{{ r.created_at|date:"d M Y" }}</td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% else %}
-                <div class="empty"><span class="e-ic">📊</span>No results published yet — check back after your next exam.</div>
-            {% endif %}
-        </div>
-
-        <div class="card" id="performance">
-            <div class="card-head"><h3>Subject Performance</h3></div>
-            {% if d.subject_avg %}
-                {% for s in d.subject_avg %}
-                    <div class="bar-row">
-                        <div class="bar-label">{{ s.name }}</div>
-                        <div class="bar-track"><div class="progress"><span style="width:{% widthratio s.avg 100 100 %}%"></span></div></div>
-                        <div class="bar-val">{{ s.avg }}%</div>
-                    </div>
-                {% endfor %}
-            {% else %}
-                <div class="empty"><span class="e-ic">📈</span>No performance data yet.</div>
-            {% endif %}
-        </div>
-
-        <div class="card" id="week">
-            <div class="card-head"><h3>This Week</h3></div>
-            {% if d.week_rows %}
-                <div class="tbl-wrap">
-                    <table class="p-table">
-                        <thead><tr><th>Day</th><th>Time</th><th>Subject</th><th>Room</th></tr></thead>
-                        <tbody>
-                        {% for w in d.week_rows %}
-                            <tr><td>{{ w.day }}</td><td><b>{{ w.start }}</b></td><td>{{ w.subject }}</td><td>{{ w.room }}</td></tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            {% else %}
-                <div class="empty"><span class="e-ic">🗓</span>Timetable not published yet.</div>
-            {% endif %}
-        </div>
-    </div>
-
-    {# ---------- Right ---------- #}
-    <div class="grid">
-        <div class="card" id="attendance">
-            <div class="card-head"><h3>My Attendance</h3></div>
-            <div class="stat-inline" style="flex-direction:column;gap:10px;">
-                <div><b style="color:var(--green);">{{ d.kpis.attendance_counts.present }}</b><span>✅ Present</span></div>
-                <div><b style="color:var(--amber);">{{ d.kpis.attendance_counts.late }}</b><span>⏰ Late</span></div>
-                <div><b style="color:var(--red);">{{ d.kpis.attendance_counts.absent }}</b><span>❌ Absent</span></div>
-            </div>
-            {% if d.kpis.attendance_rate is not None %}
-                <div style="margin-top:12px;">
-                    <div class="progress"><span style="width:{{ d.kpis.attendance_rate }}%"></span></div>
-                    <div class="small muted" style="margin-top:6px;">{{ d.kpis.attendance_rate }}% attendance rate</div>
-                </div>
-            {% else %}
-                <div class="empty">No attendance records yet.</div>
-            {% endif %}
-        </div>
-
-        <div class="card" id="transport">
-            <div class="card-head"><h3>My Transport</h3></div>
-            {% if d.transport %}
-                <div class="mini-list">
-                    <div class="row"><div class="grow"><b>{{ d.transport.route.route_name|default:"School route" }}</b><small>{{ d.transport.route.start_location|default:"" }} → {{ d.transport.route.end_location|default:"" }}</small></div></div>
-                    <div class="row"><div class="grow"><b>Vehicle {{ d.transport.vehicle.registration_number|default:"—" }}</b><small>Bus</small></div></div>
-                    {% if d.transport.stop %}<div class="row"><div class="grow"><b>{{ d.transport.stop.stop_name }}</b><small>My stop</small></div></div>{% endif %}
-                </div>
-            {% else %}
-                <div class="empty"><span class="e-ic">🚌</span>No transport route assigned.</div>
-            {% endif %}
-        </div>
-
-        <div class="card" id="activities">
-            <div class="card-head"><h3>Sports &amp; Clubs</h3></div>
-            {% if d.sports or d.clubs %}
-                <div class="mini-list">
-                    {% for m in d.sports %}
-                        <div class="row"><div class="grow"><b>🏅 {{ m.team.name }}</b><small>{{ m.team.get_sport_display }}{% if m.is_captain %} • Captain{% endif %}</small></div><span class="badge b-green">Member</span></div>
-                    {% endfor %}
-                    {% for m in d.clubs %}
-                        <div class="row"><div class="grow"><b>🧩 {{ m.club.name }}</b><small>{{ m.role|title }}</small></div><span class="badge b-blue">Member</span></div>
-                    {% endfor %}
-                </div>
-            {% else %}
-                <div class="empty"><span class="e-ic">🏅</span>Not joined any teams or clubs yet.</div>
-            {% endif %}
-        </div>
-
-        <div class="card">
-            <div class="card-head"><h3>Discipline &amp; Standing</h3></div>
-            {% if d.discipline_count %}
-                <div class="action-item"><span class="prio prio-medium"></span><span class="grow">{{ d.discipline_count }} open record(s) — please see your class teacher.</span></div>
-            {% else %}
-                <div class="mini-list">
-                    <div class="row"><span class="dot dot-g"></span><div class="grow"><b>Good Standing</b><small>No open behaviour records 🌟</small></div></div>
-                </div>
-            {% endif %}
-        </div>
-
-        <div class="card" id="events">
-            <div class="card-head"><h3>Upcoming Events</h3></div>
-            {% if d.events %}
-                <div class="mini-list">
-                    {% for e in d.events %}
-                        <div class="row"><div class="grow"><b>{{ e.title }}</b><small>{{ e.event_date|date:"D, d M — g:i A" }}</small></div></div>
-                    {% endfor %}
-                </div>
-            {% else %}
-                <div class="empty"><span class="e-ic">📅</span>No upcoming events.</div>
-            {% endif %}
-        </div>
-
-        <div class="card">
-            <div class="card-head"><h3>Learning Resources</h3></div>
-            {% if d.materials %}
-                <div class="mini-list">
-                    {% for m in d.materials %}
-                        <div class="row"><div class="grow"><b>{{ m.title }}</b><small>{{ m.get_material_type_display }} • {{ m.created_at|date:"d M" }}</small></div><a class="btn btn-sm" href="{{ m.file.url }}">Open</a></div>
-                    {% endfor %}
-                </div>
-            {% else %}
-                <div class="empty"><span class="e-ic">📚</span>No materials uploaded yet.</div>
-            {% endif %}
-        </div>
-
-        <div class="card">
-            <div class="card-head"><h3>Notifications</h3><a href="{% url 'notifications' %}">View All</a></div>
-            {% if d.notifications %}
-                <div class="mini-list">
-                    {% for n in d.notifications %}
-                        <div class="row">
-                            <span class="dot {% if n.notification_type == 'alert' %}dot-r{% elif n.notification_type == 'warning' %}dot-a{% else %}dot-b{% endif %}"></span>
-                            <div class="grow"><b>{{ n.title }}</b><small>{{ n.created_at|timesince }} ago</small></div>
-                        </div>
-                    {% endfor %}
-                </div>
-            {% else %}
-                <div class="empty"><span class="e-ic">🔔</span>No notifications.</div>
-            {% endif %}
-        </div>
-    </div>
-</div>
-
-<div class="quote">🏆 Small steps every day lead to big results.</div>
-
 {% endblock %}

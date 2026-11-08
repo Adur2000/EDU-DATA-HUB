@@ -111,7 +111,7 @@ th { background: rgba(255,255,255,0.1); }
         <a href="{% url 'grading_rules_view' %}">📖 Grading Rules</a>
         {% if sidebar_perms.curriculum %}<a href="{% url 'module_curriculum:dashboard' %}">🧠 Curriculum Intelligence</a>{% endif %}
         <li>
-    <a href="{% url 'module_sports:events' %}">
+    <a href="{% if edusport_entry %}{% url 'edusport:workspace' %}?panel=calendar{% else %}{% url 'module_sports:events' %}{% endif %}">
         📅 School Calendar
     </a>
 </li>

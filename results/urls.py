@@ -86,6 +86,11 @@ urlpatterns = [
     # ---- PORTAL RESULTS (Parts 11-12) ----
     path("parent/results/", portal_modules.parent_results, name="parent_results"),
     path("student/results/", portal_modules.student_results, name="student_results"),
+    path("student/results/pdf/", portal_views.student_report_card_pdf,
+         name="student_report_card_pdf"),
+    path("student/exams/", portal_views.student_exams, name="student_exams"),
+    path("student/fees/", portal_views.student_fees, name="student_fees"),
+    path("student/library/", portal_views.student_library, name="student_library"),
 
     # ---- MODULE LOCK / UPGRADE PAGE (Part 8) ----
     path("upgrade/<str:key>/", portal_modules.module_locked, name="module_locked"),

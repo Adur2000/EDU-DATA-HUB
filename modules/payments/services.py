@@ -58,9 +58,42 @@ def get_school_settings(school, provider="mpesa_daraja"):
     return settings_row
 
 
+def student_for_user(user):
+    """The ``results.Student`` behind a role=student portal account (or None).
+
+    The portal's student accounts are provisioned with a ``student_profile``
+    link; older accounts only carry the credentials as the username
+    (``SCHOOLCODE:ADMISSION``), so both are handled here.
+    """
+    if user is None or getattr(user, "role", "") != "student":
+        return None
+    student = getattr(user, "student_profile", None)
+    if student is not None:
+        return student
+
+    username = (user.username or "").strip()
+    if not username:
+        return None
+    # School-code logins look like "DEMO01:SA/2026/0001".
+    admission = username.split(":", 1)[1].strip() if ":" in username else username
+    if not admission:
+        return None
+    rows = Student.objects.filter(student_id__iexact=admission).select_related("school")
+    school = getattr(user, "school", None)
+    if school is not None:
+        rows = rows.filter(school=school)
+    return rows.first()
+
+
 def resolve_parent_student(parent_user, student_id=None):
-    """Resolve the student a parent is paying for: explicit link table first,
-    then a phone-number match against student records as fallback."""
+    """Resolve the student a portal user is paying for.
+
+    A student pays for their own record; a parent resolves a child through the
+    explicit link table first, then a phone-number match as fallback.
+    """
+    own = student_for_user(parent_user)
+    if own is not None:
+        return own
     links = StudentParentLink.objects.filter(parent=parent_user).select_related(
         "student", "student__school",
     )
@@ -78,10 +111,13 @@ def resolve_parent_student(parent_user, student_id=None):
 
 
 def parent_owns_student(user, student) -> bool:
-    """True when a portal user is linked to the student — via the explicit
-    link table, or the same phone-number fallback the payment flows use."""
-    if user is None or not getattr(user, "is_authenticated", False):
+    """True when a portal user may act for the student — the learner's own
+    account, the explicit parent link table, or the phone fallback."""
+    if user is None or not getattr(user, "is_authenticated", False) or student is None:
         return False
+    own = student_for_user(user)
+    if own is not None:
+        return own.pk == student.pk
     if StudentParentLink.objects.filter(parent=user, student=student).exists():
         return True
     phone = (user.username or "")[-9:]
@@ -215,6 +251,11 @@ def initiate_payment(*, parent_user, student, amount, phone):
         raise PaymentConfigurationError(
             "Online payments are not enabled for your school yet. Coming soon."
         )
+    if not school_settings.effective_short_code:
+        raise PaymentConfigurationError(
+            "Your school has not added its M-Pesa PayBill or Till number yet. "
+            "Please pay at the school office for now."
+        )
     provider = get_provider(school_settings.provider)
     platform_config = get_active_platform_config(school_settings.provider)
 
@@ -229,11 +270,17 @@ def initiate_payment(*, parent_user, student, amount, phone):
                 "A payment is already being processed for this student. "
                 "Try again in a few minutes."
             )
+        # A learner paying from their own portal is the payer: record the
+        # learner's name so receipts and the accountant feed read correctly.
+        is_learner = getattr(parent_user, "role", "") == "student"
         transaction_row = PaymentTransaction.objects.create(
             school=school,
             student=locked_student,
             parent=parent_user,
-            parent_name=parent_user.get_full_name() or parent_user.username,
+            parent_name=(
+                locked_student.name if is_learner
+                else (parent_user.get_full_name() or parent_user.username)
+            ),
             parent_phone=phone_digits,
             amount=amount_decimal,
             status="processing",

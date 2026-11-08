@@ -1,0 +1,79 @@
+{% extends "results/portal/portal_base.html" %}
+
+{% block portal_content %}
+<style>
+  .sx{--ink:#0f172a;--muted:#64748b;--line:#e6ecef;--teal:#0f6b5f;color:var(--ink);max-width:960px;}
+  .sx-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
+  .sx-head h2{margin:0;font-size:1.1rem;font-weight:800;letter-spacing:-.01em;}
+  .sx-head p{margin:3px 0 0;font-size:.74rem;color:var(--muted);font-weight:600;}
+  .sx-chip{display:inline-block;font-size:.62rem;font-weight:800;padding:3px 9px;border-radius:999px;
+    background:#f1f5f7;color:var(--muted);white-space:nowrap;}
+  .sx-chip.ok{background:#e5f6ee;color:#0f7a4d;}
+  .sx-chip.warn{background:#fdeee0;color:#a3590b;}
+  .sx-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;
+    box-shadow:0 1px 2px rgba(15,23,42,.05);margin-bottom:10px;}
+  .sx-list{display:grid;gap:8px;}
+  .sx-row{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #f2f6f8;}
+  .sx-row:last-child{border-bottom:0;padding-bottom:0;}
+  .sx-row:first-child{padding-top:0;}
+  .sx-badge{width:52px;flex:0 0 52px;text-align:center;background:#f1f5f7;border-radius:10px;padding:6px 0;}
+  .sx-badge b{display:block;font-size:.78rem;font-weight:800;line-height:1.1;}
+  .sx-badge span{display:block;font-size:.55rem;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--muted);font-weight:800;}
+  .sx-main{min-width:0;flex:1;}
+  .sx-main b{display:block;font-size:.84rem;font-weight:700;line-height:1.3;}
+  .sx-main small{display:block;font-size:.68rem;color:var(--muted);font-weight:600;}
+  .sx-empty{background:#f8fafb;border:1px dashed #d7e0e5;border-radius:12px;padding:22px;
+    text-align:center;color:var(--muted);font-size:.8rem;font-weight:600;}
+  .sx-back{display:inline-flex;align-items:center;gap:6px;margin-top:14px;font-size:.74rem;
+    font-weight:800;color:var(--teal);text-decoration:none;}
+  .sx-back:hover{text-decoration:underline;}
+  @media (max-width:767px){
+    .sx-card{padding:11px 12px;}
+    .sx-head h2{font-size:.98rem;}
+    .sx-main b{font-size:.8rem;}
+  }
+</style>
+
+<div class="sx">
+  <div class="sx-head">
+    <div>
+      <h2>My Exams</h2>
+      <p>{% if term %}{{ term.name }}{% else %}This term{% endif %} · {{ student.student_class.name|default:"—" }}{% if student.student_class.stream %} {{ student.student_class.stream.name }}{% endif %}</p>
+    </div>
+    {% if results_published %}
+      <span class="sx-chip ok">Results published</span>
+    {% else %}
+      <span class="sx-chip warn">Results not published</span>
+    {% endif %}
+  </div>
+
+  <div class="sx-card">
+    {% if exams %}
+      <div class="sx-list">
+        {% for e in exams %}
+        <div class="sx-row">
+          <span class="sx-badge">
+            <b>{% if e.term %}{{ e.term.name|slice:"-1:" }}{% else %}{{ e.year }}{% endif %}</b>
+            <span>{% if e.term %}Term{% else %}Year{% endif %}</span>
+          </span>
+          <span class="sx-main">
+            <b>{{ e.name }}</b>
+            <small>{{ e.year }} · {{ e.max_score }} marks per subject{% if e.term %} · {{ e.term.name }}{% endif %}</small>
+          </span>
+          {% if results_published %}
+            <span class="sx-chip ok">Published</span>
+          {% else %}
+            <span class="sx-chip">Awaiting marks</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="sx-empty">No exams have been scheduled for this term yet.</p>
+    {% endif %}
+  </div>
+
+  <a class="sx-back" href="{% url 'student_dashboard' %}">← Back to dashboard</a>
+</div>
+{% endblock %}

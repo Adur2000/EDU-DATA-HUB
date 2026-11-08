@@ -379,6 +379,9 @@ LOGIN_REDIRECT_URL = '/dashboard/'
 AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
     'results.portal.PortalBackend',
+    # Case-insensitive username + email fallback: phone keyboards capitalise
+    # the first letter, which used to reject a correct password.
+    'results.auth_backends.TolerantUsernameBackend',
 ]
 
 class SchoolAccessMiddleware:

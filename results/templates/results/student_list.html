@@ -3,8 +3,8 @@
 {% block content %}
 
 <style>
-.adm-wrap{max-width:1500px;margin:auto;padding:24px;color:#0f172a;}
-.adm-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:20px;}
+.adm-wrap{max-width:1500px;margin:auto;padding:18px 24px 24px;color:#0f172a;}
+.adm-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:14px;}
 .adm-head h2{margin:0;font-size:1.45rem;font-weight:800;color:#0f172a;}
 .adm-head p{margin:2px 0 0;font-size:.85rem;color:#64748b;}
 .adm-headactions{display:flex;gap:10px;flex-wrap:wrap;}
@@ -12,29 +12,29 @@
     font-weight:700;font-size:.85rem;text-decoration:none;cursor:pointer;transition:.15s;}
 .adm-btn.primary{background:#1d4ed8;color:#fff;} .adm-btn.primary:hover{background:#1e40af;}
 .adm-btn.ghost{background:#fff;color:#334155;border:1px solid #e2e8f0;} .adm-btn.ghost:hover{border-color:#94a3b8;}
-.adm-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:20px;}
+.adm-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px;}
 @media(min-width:700px){.adm-kpis{grid-template-columns:repeat(4,1fr);}}
-.adm-kpi{background:#fff;border:1px solid #e8edf7;border-radius:14px;padding:18px 20px;
-    box-shadow:0 2px 10px rgba(15,23,42,.06);display:flex;gap:14px;align-items:center;transition:.15s;}
+.adm-kpi{background:#fff;border:1px solid #e8edf7;border-radius:11px;padding:9px 12px;
+    box-shadow:0 2px 10px rgba(15,23,42,.06);display:flex;gap:9px;align-items:center;transition:.15s;}
 .adm-kpi:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(37,99,235,.10);}
-.adm-kpi .ic{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex:none;}
+.adm-kpi .ic{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.95rem;flex:none;}
 .adm-kpi .ic.blue{background:#eff6ff;} .adm-kpi .ic.green{background:#dcfce7;}
 .adm-kpi .ic.pink{background:#fce7f3;} .adm-kpi .ic.amber{background:#fef3c7;}
-.adm-kpi .num{font-size:1.5rem;font-weight:800;line-height:1.1;color:#0f172a;}
-.adm-kpi .lbl{font-size:.72rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-top:2px;}
-.adm-filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px;}
-.adm-filters select,.adm-filters input{padding:9px 12px;border:1px solid #dbe3ef;border-radius:9px;
+.adm-kpi .num{font-size:1.05rem;font-weight:800;line-height:1.15;color:#0f172a;}
+.adm-kpi .lbl{font-size:.6rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-top:1px;}
+.adm-filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;}
+.adm-filters select,.adm-filters input{padding:7px 10px;border:1px solid #dbe3ef;border-radius:8px;
     font:inherit;font-size:.85rem;background:#fff;color:#0f172a;}
 .adm-filters select:focus,.adm-filters input:focus{outline:none;border-color:#1d4ed8;box-shadow:0 0 0 3px rgba(29,78,216,.12);}
 .adm-tablecard{background:#fff;border:1px solid #e8edf7;border-radius:14px;box-shadow:0 2px 10px rgba(15,23,42,.06);overflow:hidden;}
 .adm-tablehead{display:flex;justify-content:space-between;align-items:center;gap:10px;
-    padding:16px 20px;border-bottom:1px solid #eef2f7;flex-wrap:wrap;}
-.adm-tablehead h3{margin:0;font-size:1rem;font-weight:800;color:#0f172a;}
-.adm-tablehead .count{font-size:.75rem;color:#64748b;font-weight:600;}
+    padding:10px 14px;border-bottom:1px solid #eef2f7;flex-wrap:wrap;}
+.adm-tablehead h3{margin:0;font-size:.92rem;font-weight:800;color:#0f172a;}
+.adm-tablehead .count{font-size:.72rem;color:#64748b;font-weight:600;}
 .adm-scroll{overflow-x:auto;}
-table.adm{width:100%;border-collapse:collapse;min-width:1150px;}
-table.adm thead th{background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff;font-size:.72rem;font-weight:800;
-    text-transform:uppercase;letter-spacing:.06em;padding:11px 14px;text-align:left;
+table.adm{width:100%;border-collapse:collapse;min-width:960px;}
+table.adm thead th{background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff;font-size:.65rem;font-weight:800;
+    text-transform:uppercase;letter-spacing:.05em;padding:7px 9px;text-align:left;
     border-bottom:2px solid #1e40af;white-space:nowrap;position:sticky;top:0;z-index:2;}
 table.adm thead th:first-child{border-top-left-radius:8px;}
 table.adm thead th:last-child{border-top-right-radius:8px;}
@@ -49,32 +49,32 @@ body.dark-mode table.adm thead th, body.dark-mode table.adm thead th {
     border-bottom-color: #334155 !important;
     font-weight: 800 !important;
 }
-table.adm tbody td{padding:11px 14px;font-size:.84rem;color:#1e293b;border-bottom:1px solid #f1f5f9;white-space:nowrap;}
+table.adm tbody td{padding:4px 9px;font-size:.78rem;color:#1e293b;border-bottom:1px solid #f1f5f9;white-space:nowrap;}
 table.adm tbody tr{transition:background .12s;}
 table.adm tbody tr:hover{background:#f8fbff;}
-.adm-who{display:flex;align-items:center;gap:10px;min-width:0;}
-.adm-ava{width:36px;height:36px;border-radius:50%;object-fit:cover;border:1px solid #e2e8f0;flex:none;}
-.adm-ava.ph{background:#e2e8f0;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:1rem;}
-.adm-name{font-weight:700;color:#0f172a;max-width:170px;overflow:hidden;text-overflow:ellipsis;}
-.adm-sid{font-size:.72rem;color:#94a3b8;font-weight:600;}
-.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;
-    font-size:.7rem;font-weight:800;white-space:nowrap;}
+.adm-who{display:flex;align-items:center;gap:7px;min-width:0;}
+.adm-ava{width:26px;height:26px;border-radius:50%;object-fit:cover;border:1px solid #e2e8f0;flex:none;}
+.adm-ava.ph{background:#e2e8f0;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:.8rem;}
+.adm-name{font-weight:700;color:#0f172a;font-size:.79rem;line-height:1.25;max-width:150px;overflow:hidden;text-overflow:ellipsis;}
+.adm-sid{font-size:.64rem;line-height:1.25;color:#94a3b8;font-weight:600;}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:999px;
+    font-size:.64rem;font-weight:800;white-space:nowrap;}
 .pill.male{background:#eff6ff;color:#1d4ed8;} .pill.female{background:#fce7f3;color:#be185d;}
 .pill.boarder{background:#eff6ff;color:#12305a;} .pill.day{background:#f0fdf4;color:#15803d;}
 .pill.cls{background:#f1f5f9;color:#334155;}
-.fee-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;
-    font-size:.72rem;font-weight:800;white-space:nowrap;}
+.fee-pill{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;border-radius:999px;
+    font-size:.65rem;font-weight:800;white-space:nowrap;}
 .fee-pill .amt{font-weight:800;}
 .fee-paid{background:#dcfce7;color:#166534;} .fee-partial{background:#fef3c7;color:#92400e;}
 .fee-unpaid{background:#fee2e2;color:#991b1b;} .fee-none{background:#f1f5f9;color:#94a3b8;}
-.rank-chip{display:inline-flex;align-items:center;justify-content:center;min-width:34px;
-    padding:4px 8px;border-radius:9px;font-size:.75rem;font-weight:800;background:#eff6ff;color:#1d4ed8;}
+.rank-chip{display:inline-flex;align-items:center;justify-content:center;min-width:24px;
+    padding:1px 6px;border-radius:7px;font-size:.66rem;font-weight:800;background:#eff6ff;color:#1d4ed8;}
 .rank-chip.top{background:#fef9c3;color:#854d0e;}
-.rank-sub{display:block;font-size:.66rem;color:#94a3b8;font-weight:600;margin-top:2px;}
+.rank-sub{display:block;font-size:.6rem;color:#94a3b8;font-weight:600;margin-top:1px;}
 .muted{color:#94a3b8;}
-.adm-actions{display:flex;gap:6px;}
-.adm-act{padding:6px 12px;border-radius:8px;font-size:.74rem;font-weight:800;text-decoration:none;
-    border:none;cursor:pointer;transition:.12s;}
+.adm-actions{display:flex;gap:4px;}
+.adm-act{padding:3px 9px;border-radius:6px;font-size:.68rem;font-weight:800;text-decoration:none;
+    line-height:1.5;border:none;cursor:pointer;transition:.12s;}
 .adm-act.view{background:#eff6ff;color:#1d4ed8;} .adm-act.view:hover{background:#dbeafe;}
 .adm-act.edit{background:#f0fdf4;color:#15803d;} .adm-act.edit:hover{background:#dcfce7;}
 .adm-act.del{background:#fef2f2;color:#b91c1c;} .adm-act.del:hover{background:#fee2e2;}
@@ -82,19 +82,19 @@ table.adm tbody tr:hover{background:#f8fbff;}
   /* Mobile-first: Android phone <768px, tablet 768-1365px, desktop >=1366px */
   @media (max-width: 767px) {
     /* Android phone ─ single column, stacked, touch-friendly */
-    .adm-kpis{grid-template-columns:repeat(2,1fr);gap:10px;}
-    .adm-kpi{padding:12px 14px;}
-    .adm-kpi .ic{width:40px;height:40px;font-size:1.1rem;}
-    .adm-kpi .num{font-size:1.25rem;}
-    .adm-kpi .lbl{font-size:.7rem;}
+    .adm-kpis{grid-template-columns:repeat(2,1fr);gap:8px;}
+    .adm-kpi{padding:8px 10px;}
+    .adm-kpi .ic{width:28px;height:28px;font-size:.9rem;}
+    .adm-kpi .num{font-size:1.05rem;}
+    .adm-kpi .lbl{font-size:.58rem;}
     .adm-filters{flex-direction:column;align-items:stretch;gap:8px;}
     .adm-filters select,.adm-filters input{max-width:100%;}
     .adm-filters .adm-btn{width:100%;}
-    table.adm{min-width:800px;}
-    table.adm thead th{padding:8px 10px;font-size:.68rem;}
-    table.adm tbody td{padding:8px 10px;font-size:.8rem;}
-    .adm-actions{flex-direction:column;gap:6px;}
-    .adm-act{padding:9px 12px;font-size:.8rem;width:100%;text-align:center;}
+    table.adm{min-width:760px;}
+    table.adm thead th{padding:6px 8px;font-size:.62rem;}
+    table.adm tbody td{padding:5px 8px;font-size:.75rem;}
+    .adm-actions{flex-direction:column;gap:3px;}
+    .adm-act{padding:3px 8px;font-size:.68rem;width:100%;text-align:center;}
     .adm-wrap{padding:14px;}
     .adm-head{margin-bottom:14px;}
     .adm-head h2{font-size:1.2rem;}
@@ -114,19 +114,18 @@ table.adm tbody tr:hover{background:#f8fbff;}
   }
   @media (min-width: 768px) and (max-width: 1365px) {
     /* Tablet (768-1365px) ─ 2-column grid, collapsible, touch-friendly */
-    .adm-kpis{grid-template-columns:repeat(2,1fr);gap:12px;}
-    .adm-kpi .ic{width:44px;height:44px;font-size:1.2rem;}
-    .adm-kpi .num{font-size:1.4rem;}
+    .adm-kpis{grid-template-columns:repeat(2,1fr);gap:10px;}
+    .adm-kpi .ic{width:30px;height:30px;font-size:.95rem;}
+    .adm-kpi .num{font-size:1.1rem;}
     .adm-filters{flex-wrap:wrap;gap:8px;}
     .adm-filters select,.adm-filters input{flex:1 1 45%;}
     .adm-filters .adm-btn{flex:1 1 100%;}
-    table.adm{min-width:1000px;}
-    table.adm thead th{padding:9px 12px;font-size:.7rem;}
-    table.adm tbody td{padding:9px 12px;font-size:.82rem;}
-    .adm-act{padding:8px 12px;font-size:.78rem;min-height:44px;}
-    .adm-act view{max-width:80px;}
+    table.adm{min-width:940px;}
+    table.adm thead th{padding:6px 9px;font-size:.63rem;}
+    table.adm tbody td{padding:5px 9px;font-size:.76rem;}
+    .adm-act{padding:3px 9px;font-size:.68rem;}
     .adm-name{max-width:140px;}
-    .adm-sid{font-size:.7rem;}
+    .adm-sid{font-size:.64rem;}
     .modal{max-width:92vw;}
     .modal-content{padding:20px;}
     .ef-grid{grid-template-columns:1fr 1fr;gap:14px;}
@@ -136,18 +135,18 @@ table.adm tbody tr:hover{background:#f8fbff;}
   }
   @media (min-width: 1366px) {
     /* Desktop (≥1366px) ─ full layout */
-    .adm-kpis{grid-template-columns:repeat(4,1fr);gap:14px;}
-    .adm-kpi .ic{width:46px;height:46px;font-size:1.3rem;}
-    .adm-kpi .num{font-size:1.5rem;}
+    .adm-kpis{grid-template-columns:repeat(4,1fr);gap:10px;}
+    .adm-kpi .ic{width:32px;height:32px;font-size:1rem;}
+    .adm-kpi .num{font-size:1.15rem;}
     .adm-filters{flex-wrap:wrap;gap:8px;}
     .adm-filters select,.adm-filters input{flex:1 1 200px;}
     .adm-filters .adm-btn{flex:1 1 150px;}
-    table.adm{min-width:1150px;}
-    table.adm thead th{padding:11px 14px;font-size:.72rem;}
-    table.adm tbody td{padding:11px 14px;font-size:.84rem;}
-    .adm-act{padding:10px 16px;font-size:.85rem;min-height:48px;}
-    .adm-name{max-width:170px;}
-    .adm-sid{font-size:.72rem;}
+    table.adm{min-width:980px;}
+    table.adm thead th{padding:7px 9px;font-size:.65rem;}
+    table.adm tbody td{padding:5px 9px;font-size:.78rem;}
+    .adm-act{padding:4px 10px;font-size:.7rem;}
+    .adm-name{max-width:150px;}
+    .adm-sid{font-size:.64rem;}
     .modal{max-width:760px;}
     .modal-content{padding:22px;}
     .ef-grid{grid-template-columns:1fr 1fr;gap:14px;}
@@ -161,7 +160,9 @@ table.adm tbody tr:hover{background:#f8fbff;}
     z-index:1000;align-items:flex-start;justify-content:center;overflow-y:auto;padding:32px 14px;}
 .modal-backdrop.open{display:flex;}
 .modal{background:#fff;border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,.25);
-    width:100%;max-width:760px;animation:pop .18s ease;}
+    width:100%;max-width:760px;animation:pop .18s ease;max-height:calc(100vh - 64px);
+    display:flex;flex-direction:column;}
+.modal > .modal-body{overflow-y:auto;}
 @keyframes pop{from{transform:translateY(14px);opacity:0;}to{transform:none;opacity:1;}}
 .modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;
     padding:18px 22px;border-bottom:1px solid #eef2f7;}
@@ -210,6 +211,28 @@ table.adm tbody tr:hover{background:#f8fbff;}
 .vp-rank{display:inline-flex;align-items:center;gap:6px;background:#eff6ff;color:#1d4ed8;
     padding:4px 12px;border-radius:999px;font-weight:800;font-size:.8rem;}
 .vp-rank.top{background:#fef9c3;color:#854d0e;}
+/* Login credentials block inside the view popup — first thing under the name */
+.vp-creds{background:#f0fdfa;border-bottom:1px solid #ccfbf1;padding:14px 20px 15px;}
+.vp-creds-head{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;font-weight:800;color:#0f766e;}
+.vp-state{font-size:.62rem;letter-spacing:.04em;padding:3px 8px;border-radius:999px;
+    background:#fff;color:#0f766e;border:1px solid #99f6e4;text-transform:none;}
+.vp-state.warn{background:#fffbeb;color:#92400e;border-color:#fde68a;}
+.vp-state.bad{background:#fef2f2;color:#b91c1c;border-color:#fecaca;}
+.vp-creds-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:10px;margin-top:9px;}
+@media(max-width:520px){.vp-creds-grid{grid-template-columns:1fr;}}
+.vp-cred{background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:8px 11px;}
+.vp-cred-k{display:block;font-size:.62rem;letter-spacing:.06em;text-transform:uppercase;
+    color:#64748b;font-weight:800;margin-bottom:3px;}
+.vp-cred-v{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:.9rem;font-weight:800;color:#0f172a;word-break:break-all;}
+.vp-cred-v.pass{color:#0f766e;}
+.vp-cred-v.muted{color:#94a3b8;font-size:.82rem;}
+.vp-login-note{margin-top:9px;font-size:.74rem;color:#0f5f58;line-height:1.45;display:flex;
+    align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.vp-copy{background:#0e6f66;color:#fff;border:none;border-radius:7px;padding:6px 11px;
+    font-size:.7rem;font-weight:800;cursor:pointer;white-space:nowrap;}
+.vp-copy:hover{background:#0b5b54;}
 /* Delete confirm */
 .del-box{text-align:center;padding:10px 4px 0;}
 .del-icon{width:64px;height:64px;border-radius:50%;background:#fef2f2;display:flex;
@@ -377,7 +400,7 @@ table.adm tbody tr:hover{background:#f8fbff;}
                     <td>
                         <div class="adm-actions">
                             <button type="button" class="adm-act view js-view"
-                                    data-student='{{ student.view_json|escapejs }}'>View</button>
+                                    data-student="{{ student.view_json }}">View</button>
                             <button type="button" class="adm-act edit js-edit"
                                     data-student="{{ student.edit_json }}">Edit</button>
                             <button type="button" class="adm-act del js-del"
@@ -414,6 +437,26 @@ table.adm tbody tr:hover{background:#f8fbff;}
                 <div class="vp-name" id="vpName">—</div>
                 <div class="vp-sub">Student Profile Information</div>
             </div>
+            <div class="vp-creds">
+                <div class="vp-creds-head">
+                    <span>🔐 Student portal login</span>
+                    <span class="vp-state" id="vpLoginState">—</span>
+                </div>
+                <div class="vp-creds-grid">
+                    <div class="vp-cred">
+                        <span class="vp-cred-k">Username</span>
+                        <span class="vp-cred-v" id="vpUser">—</span>
+                    </div>
+                    <div class="vp-cred">
+                        <span class="vp-cred-k">Password</span>
+                        <span class="vp-cred-v pass" id="vpPass">—</span>
+                    </div>
+                </div>
+                <div class="vp-login-note">
+                    <span id="vpLoginNote">—</span>
+                    <button type="button" class="vp-copy" id="vpCopyBtn">Copy credentials</button>
+                </div>
+            </div>
             <div class="vp-rows">
                 <div class="vp-row"><span class="vp-k">🆔 Student ID</span><span class="vp-v mono" id="vpSid">—</span></div>
                 <div class="vp-row"><span class="vp-k">👤 Full Name</span><span class="vp-v" id="vpFull">—</span></div>
@@ -431,7 +474,7 @@ table.adm tbody tr:hover{background:#f8fbff;}
         <div class="modal-foot">
             <button type="button" class="adm-btn btn-cancel" onclick="closeModal('viewBackdrop')">Close</button>
             <a id="vpEditLink" href="#" class="adm-btn primary" onclick="fromViewToEdit(event)">✏️ Edit This Student</a>
-            <a id="vpDetailLink" href="#" class="adm-btn ghost">Full Profile →</a>
+            <a id="vpDetailLink" href="#" class="adm-btn ghost">Manage login &amp; profile →</a>
         </div>
     </div>
 </div>
@@ -444,14 +487,14 @@ table.adm tbody tr:hover{background:#f8fbff;}
             <button type="button" class="modal-close" onclick="closeModal('editBackdrop')">✕</button>
         </div>
         <div class="modal-body">
-            <form method="post" action="" id="editForm"
-                  enctype="multipart/form-data" onsubmit="return submitEditModal(event);">
+            <form method="post" action="" id="editForm" enctype="multipart/form-data">
                 {% csrf_token %}
                 <div class="ef-grid">
                     <div class="ef-section">👤 Basic Information</div>
                     <div class="ef-field">
                         <label>🆔 Student ID</label>
-                        {{ edit_form.student_id }}
+                        <input type="text" id="editStudentId" class="form-control" readonly
+                               style="background:#f8fafc;color:#475569;font-weight:700;">
                     </div>
                     <div class="ef-field">
                         <label>👤 Full Name</label>
@@ -602,7 +645,8 @@ table.adm tbody tr:hover{background:#f8fbff;}
             }
             else { el.value = (val === null || val === undefined) ? "" : val; }
         };
-        set("student_id", s.student_id);
+        var sidInput = document.getElementById("editStudentId");
+        if(sidInput) sidInput.value = s.student_id || "";
         set("name", s.name);
         set("gender", s.gender);
         set("student_class", s.student_class_id);
@@ -777,6 +821,40 @@ table.adm tbody tr:hover{background:#f8fbff;}
                     (s.exam ? '<span class=\"rank-sub\">' + s.exam + "</span>" : "");
             } else { r.textContent = "—"; }
         }
+        /* Portal login credentials */
+        set("vpUser", s.login_username || "—");
+        var pw = document.getElementById("vpPass");
+        var note = document.getElementById("vpLoginNote");
+        var state = document.getElementById("vpLoginState");
+        if(pw){
+            pw.className = "vp-cred-v pass";
+            if(s.login_state === "custom"){
+                pw.textContent = "••••••••";
+                pw.className = "vp-cred-v muted";
+            } else if(s.login_state === "inactive"){
+                pw.textContent = "Disabled";
+                pw.className = "vp-cred-v muted";
+            } else {
+                pw.textContent = s.login_password || s.login_default_password || "—";
+            }
+        }
+        if(state){
+            state.className = "vp-state" + (s.login_state === "missing" || s.login_state === "inactive" ? " warn" : "");
+            state.textContent =
+                s.login_state === "custom" ? "Student changed it" :
+                s.login_state === "inactive" ? "Account disabled" :
+                s.login_state === "missing" ? "No account yet" : "First sign-in";
+        }
+        if(note){
+            if(s.login_state === "custom")
+                note.textContent = "Password set by the student — reset it from Manage login to hand out the Student ID again.";
+            else if(s.login_state === "inactive")
+                note.textContent = "Sign-in is blocked. Reset the password from Manage login to re-enable it.";
+            else if(s.login_state === "missing")
+                note.textContent = "No account yet — create it from Manage login; the password becomes the Student ID.";
+            else
+                note.textContent = "Sign in at " + (s.login_url || "/login/") + " — lands on the student dashboard.";
+        }
         var ph = document.getElementById("vpPhoto");
         var av = document.getElementById("vpAvatar");
         if(ph && av){
@@ -787,7 +865,41 @@ table.adm tbody tr:hover{background:#f8fbff;}
         if(el) el.href = "#";
         var dl = document.getElementById("vpDetailLink");
         if(dl) dl.href = s.detail_url || "#";
+        var vbody = document.querySelector("#viewBackdrop .modal-body");
+        if(vbody) vbody.scrollTop = 0;   // credentials sit at the top of the popup
         openModal("viewBackdrop");
+    }
+
+    /* Copy the sign-in details straight into WhatsApp/SMS for the parent. */
+    function copyText(text){
+        if(navigator.clipboard && navigator.clipboard.writeText){
+            navigator.clipboard.writeText(text).then(function(){ toast("Login details copied."); });
+            return;
+        }
+        var ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); toast("Login details copied."); } catch(e) {}
+        document.body.removeChild(ta);
+    }
+
+    var copyBtn = document.getElementById("vpCopyBtn");
+    if(copyBtn){
+        copyBtn.addEventListener("click", function(){
+            var s = currentView;
+            if(!s) return;
+            var lines = [
+                s.name + " — student portal login",
+                "Username: " + (s.login_username || ""),
+            ];
+            if(s.login_state === "custom" || s.login_state === "inactive"){
+                lines.push("Password: reset needed (open Manage login)");
+            } else {
+                lines.push("Password: " + (s.login_password || s.login_default_password || ""));
+            }
+            lines.push("Sign in: " + window.location.origin + (s.login_url || "/login/"));
+            copyText(lines.join("\n"));
+        });
     }
 
     window.fromViewToEdit = function(ev){
@@ -801,22 +913,23 @@ table.adm tbody tr:hover{background:#f8fbff;}
        One listener on document handles every row's View/Edit/Delete buttons,
        including rows re-rendered after filter changes. */
     document.addEventListener("click", function(e){
+        if(!e.target || !e.target.closest) return;
         var viewBtn = e.target.closest(".js-view");
         if(viewBtn){
             var v = parsePayload(viewBtn);
-            if(v) openViewModal(v);
+            if(v) openViewModal(v); else toast("Could not open this student — reload and try again.", true);
             return;
         }
         var editBtn = e.target.closest(".js-edit");
         if(editBtn){
             var s = parsePayload(editBtn);
-            if(s) openEditModal(s);
+            if(s) openEditModal(s); else toast("Could not open this student — reload and try again.", true);
             return;
         }
         var delB = e.target.closest(".js-del");
         if(delB){
             var d = parsePayload(delB);
-            if(d) openDeleteModal(d);
+            if(d) openDeleteModal(d); else toast("Could not open this student — reload and try again.", true);
         }
     });
 })();

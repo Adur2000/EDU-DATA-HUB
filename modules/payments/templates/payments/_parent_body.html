@@ -75,8 +75,8 @@
   {% if not student %}
     <div class="payx-card">
       <div class="pay-notice pay-notice--warn">
-        No student is linked to your account yet. Please contact the school office
-        to link your parent account to your child's record.
+        No student record is linked to this account yet. Please contact the school
+        office so your account can be linked before paying online.
       </div>
     </div>
   {% else %}
@@ -129,7 +129,16 @@
         <div class="payx-secure">🔒 Secured by Safaricom Daraja · Your PIN is never seen by the school</div>
       {% else %}
         <h3>📲 Online payments</h3>
-        <div class="hint">M-Pesa fee payments for <b>{{ student.school.name }}</b> are being activated.</div>
+        <div class="hint">
+          {% if blocked_reason %}{{ blocked_reason }}{% else %}M-Pesa fee payments for <b>{{ student.school.name }}</b> are being activated.{% endif %}
+        </div>
+        {% if school_settings.effective_short_code %}
+          <div class="pay-notice" style="margin-bottom:12px;">
+            You can still pay straight from your phone — M-Pesa menu →
+            <b>Lipa na M-Pesa</b> → <b>{% if school_settings.till_number %}Buy Goods{% else %}Pay Bill{% endif %}</b>,
+            business number <b>{{ school_settings.effective_short_code }}</b>{% if not school_settings.till_number %}, account <b>{{ student.student_id }}</b>{% endif %}.
+          </div>
+        {% endif %}
         <button id="pay-coming-soon-btn" class="payx-btn" type="button">💳 Pay Fees</button>
         <div class="payx-secure">Meanwhile, pay at the school office or via bank — every payment appears in your statement automatically.</div>
       {% endif %}
@@ -155,7 +164,7 @@
         {% else %}
           <div style="font-size:.8rem;color:#64748b;">Pay at the school office — cash, cheque or bank transfer.</div>
         {% endif %}
-        <a class="payx-btn" style="display:block;text-align:center;text-decoration:none;margin-top:12px;background:#f1f5f9;color:#0f172a;box-shadow:none;border:1px solid #e2e8f0;" href="{% url 'parent_fee_statement' %}{% if student %}?child={{ student.student_id|urlencode }}{% endif %}">🧾 View Fees Statement</a>
+        <a class="payx-btn" style="display:block;text-align:center;text-decoration:none;margin-top:12px;background:#f1f5f9;color:#0f172a;box-shadow:none;border:1px solid #e2e8f0;" href="{{ statement_url|default:"/" }}">🧾 View Fees Statement</a>
       </div>
     </div>
   </div>
@@ -196,12 +205,10 @@
      aria-labelledby="pay-coming-soon-title">
   <div class="pay-modal">
     <div class="pay-modal__icon">📱</div>
-    <h3 id="pay-coming-soon-title">Online payments are coming soon</h3>
+    <h3 id="pay-coming-soon-title">Online payments are not available yet</h3>
     <p>
-      We're putting the finishing touches on M-Pesa fee payments for
-      <strong>{{ student.school.name|default:"your school" }}</strong>. You'll be
-      able to pay directly from your phone with a simple prompt — no queues,
-      no manual receipts.
+      {% if blocked_reason %}{{ blocked_reason }}{% else %}M-Pesa fee payments for
+      <strong>{{ student.school.name|default:"your school" }}</strong> are being activated.{% endif %}
     </p>
     <p style="font-size:.9em;">
       Meanwhile, visit the school office or use the existing payment channels.

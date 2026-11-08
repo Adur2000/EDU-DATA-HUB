@@ -1,495 +1,367 @@
 {% extends "results/portal/portal_base.html" %}
-{% load static %}
+{% load portal_icons %}
 
+{# Teacher hub — layout: teal hero · 6 KPI tiles · 6 quick actions · paired cards · #}
+{# single-line cards · HR strip · quote. Same view, same links, same permission #}
+{# gates as before; only the arrangement and styling changed. #}
 {% block portal_content %}
 <style>
-  /* ═══════════ My Teaching Hub — executive styling ═══════════ */
-  .th-hero{
-    display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
-    background:linear-gradient(115deg,#1e3a8a 0%,#1d4ed8 45%,#2563eb 100%);
-    border-radius:18px;padding:26px 30px;color:#fff;position:relative;overflow:hidden;
-    box-shadow:0 14px 34px rgba(29,78,216,.35);margin-bottom:20px;
+  /* ══════════════ Teacher hub (teal) ══════════════ */
+  .tb{--tb-teal:#0f6b62;--tb-teal-2:#159b8b;--tb-ink:#111827;--tb-mute:#6b7280;
+      --tb-line:#e6e9ec;--tb-soft:#f7f8f9;
+      max-width:1120px;margin:0 auto;display:grid;gap:12px;}
+
+  /* ── hero ── */
+  .tb-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;
+      flex-wrap:wrap;background:linear-gradient(100deg,var(--tb-teal) 0%,var(--tb-teal-2) 100%);
+      border-radius:10px;padding:15px 20px;color:#fff;}
+  .tb-hero-id{display:flex;align-items:center;gap:14px;min-width:0;}
+  .tb-hero-av{width:42px;height:42px;border-radius:50%;flex-shrink:0;overflow:hidden;
+      display:flex;align-items:center;justify-content:center;
+      background:rgba(255,255,255,.22);border:1.5px solid rgba(255,255,255,.55);
+      font-weight:700;font-size:16px;letter-spacing:.5px;}
+  .tb-hero-av img{width:100%;height:100%;object-fit:cover;}
+  .tb-hero h1{margin:0;font-size:16.5px;font-weight:700;line-height:1.25;}
+  .tb-hero p{margin:2px 0 0;font-size:12px;color:rgba(255,255,255,.9);}
+  .tb-hero-when{text-align:right;font-size:12px;line-height:1.55;white-space:nowrap;}
+  .tb-hero-when b{display:block;font-weight:700;}
+
+  /* ── KPI tiles: coloured top rule, big number over label ── */
+  .tb-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;}
+  .tb-kpi{background:#fff;border:1px solid var(--tb-line);border-top:3px solid #2563eb;
+      border-radius:8px;padding:12px 14px 11px;min-width:0;}
+  .tb-kpi .v{font-size:21px;font-weight:700;line-height:1.1;color:var(--tb-ink);}
+  .tb-kpi .l{font-size:11.5px;color:var(--tb-mute);margin-top:3px;white-space:nowrap;
+      overflow:hidden;text-overflow:ellipsis;}
+  .tb-kpi.k-blue{border-top-color:#2563eb;}
+  .tb-kpi.k-sky{border-top-color:#0ea5e9;}
+  .tb-kpi.k-green{border-top-color:#16a34a;}
+  .tb-kpi.k-slate{border-top-color:#94a3b8;}
+  .tb-kpi.k-amber{border-top-color:#f59e0b;}
+  .tb-kpi.k-red{border-top-color:#dc2626;}
+
+  /* ── quick actions ── */
+  .tb-quick{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;}
+  .tb-q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+      background:#fff;border:1px solid var(--tb-line);border-radius:8px;
+      padding:15px 8px;font-size:11.5px;color:#374151;text-align:center;
+      transition:border-color .15s,box-shadow .15s,transform .15s;}
+  .tb-q:hover{border-color:#cbd5e1;box-shadow:0 4px 12px rgba(15,23,42,.07);transform:translateY(-1px);}
+  .tb-q .i{color:#64748b;display:flex;}
+  .tb-q .i .ps-ic{width:19px;height:19px;}
+  .tb-q.locked-link{opacity:.62;}
+  .tb-q.locked-link:hover{opacity:1;}
+
+  /* ── card grid ── */
+  .tb-2{display:grid;grid-template-columns:1.06fr 1fr;gap:12px;align-items:start;}
+  .tb-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+  .tb-card{background:#fff;border:1px solid var(--tb-line);border-radius:8px;padding:14px 16px;}
+  .tb-card > header{display:flex;align-items:center;justify-content:space-between;gap:12px;
+      margin-bottom:10px;}
+  .tb-card h2{margin:0;font-size:13.5px;font-weight:700;color:var(--tb-ink);}
+  .tb-card header a{font-size:11.5px;font-weight:600;color:#0f766e;white-space:nowrap;}
+  .tb-card header a:hover{text-decoration:underline;}
+  .tb-empty{margin:0;font-size:12px;color:var(--tb-mute);line-height:1.55;}
+
+  /* schedule rows */
+  .tb-sched{list-style:none;margin:0;padding:0;display:grid;gap:7px;}
+  .tb-sched li{display:flex;align-items:center;gap:10px;font-size:12px;
+      border-bottom:1px solid #f1f3f5;padding-bottom:7px;}
+  .tb-sched li:last-child{border-bottom:0;padding-bottom:0;}
+  .tb-sched .t{font-variant-numeric:tabular-nums;color:#0f766e;font-weight:600;
+      width:88px;flex-shrink:0;font-size:11.5px;}
+  .tb-sched .s{font-weight:600;color:var(--tb-ink);}
+  .tb-sched .c{color:var(--tb-mute);margin-left:auto;font-size:11.5px;white-space:nowrap;}
+
+  /* action rows */
+  .tb-acts{list-style:none;margin:0;padding:0;display:grid;gap:8px;}
+  .tb-acts a{display:flex;gap:9px;align-items:flex-start;font-size:12px;color:#374151;line-height:1.45;}
+  .tb-acts a:hover{color:#0f766e;}
+  .tb-dot{width:7px;height:7px;border-radius:50%;margin-top:5px;flex-shrink:0;background:#94a3b8;}
+  .tb-dot.high{background:#dc2626;} .tb-dot.medium{background:#f59e0b;} .tb-dot.low{background:#16a34a;}
+
+  /* class rows / subject bars */
+  .tb-cls{list-style:none;margin:0;padding:0;display:grid;gap:8px;}
+  .tb-cls li{display:flex;align-items:center;gap:9px;font-size:12px;}
+  .tb-cls .n{font-weight:600;color:var(--tb-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .tb-cls .m{color:var(--tb-mute);font-size:11.5px;margin-left:auto;white-space:nowrap;}
+  .tb-bar{height:5px;border-radius:999px;background:#eef1f3;overflow:hidden;flex:1;min-width:34px;}
+  .tb-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#0f766e,#2dd4bf);}
+
+  /* results table */
+  .tb-tbl{width:100%;border-collapse:collapse;font-size:12px;}
+  .tb-tbl th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;
+      color:#94a3b8;font-weight:700;padding:0 8px 7px;border-bottom:1px solid var(--tb-line);}
+  .tb-tbl td{padding:7px 8px;border-bottom:1px solid #f3f5f7;color:#374151;}
+  .tb-tbl tr:last-child td{border-bottom:0;}
+  .tb-tbl .score{font-variant-numeric:tabular-nums;font-weight:700;color:var(--tb-ink);}
+  .tb-tbl .dim{color:var(--tb-mute);white-space:nowrap;}
+
+  /* one-line summary cards */
+  .tb-line{display:flex;align-items:center;justify-content:space-between;gap:10px;
+      background:#fff;border:1px solid var(--tb-line);border-radius:8px;padding:12px 15px;
+      font-size:12.5px;}
+  .tb-line b{font-weight:600;color:var(--tb-ink);}
+  .tb-line .val{font-size:11.5px;color:#9aa3af;font-weight:600;white-space:nowrap;}
+  .tb-line .val.ok{color:#15803d;} .tb-line .val.warn{color:#b45309;} .tb-line .val.bad{color:#b91c1c;}
+
+  /* HR strip */
+  .tb-hr p{margin:0;font-size:12px;color:var(--tb-mute);line-height:1.6;}
+  .tb-hr p b{color:#374151;font-weight:600;}
+
+  /* quote */
+  .tb-quote{background:linear-gradient(100deg,var(--tb-teal) 0%,var(--tb-teal-2) 100%);
+      border-radius:8px;padding:13px 18px;color:#fff;font-size:12.5px;font-style:italic;
+      line-height:1.5;}
+
+  /* ── tablet ── */
+  @media (max-width:1080px){
+    .tb-kpis,.tb-quick{grid-template-columns:repeat(3,minmax(0,1fr));}
+    .tb-2{grid-template-columns:1fr;}
   }
-  .th-hero::before{content:"";position:absolute;width:420px;height:420px;border-radius:50%;
-    background:radial-gradient(circle,rgba(147,197,253,.28),transparent 68%);right:-90px;top:-150px;}
-  .th-hero::after{content:"";position:absolute;width:260px;height:260px;border-radius:50%;
-    background:radial-gradient(circle,rgba(255,255,255,.12),transparent 70%);left:34%;bottom:-140px;}
-  .th-hero-id{display:flex;align-items:center;gap:18px;position:relative;z-index:1;}
-  .th-avatar{width:76px;height:76px;border-radius:50%;overflow:hidden;flex-shrink:0;
-    border:3px solid rgba(255,255,255,.65);box-shadow:0 8px 22px rgba(2,8,23,.35);background:#fff;}
-  .th-avatar img{width:100%;height:100%;object-fit:cover;}
-  .th-hero h2{margin:0;font-size:1.5rem;font-weight:800;letter-spacing:.2px;}
-  .th-hero .sub{opacity:.92;font-size:.88rem;margin-top:3px;}
-  .th-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
-  .th-chip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);
-    border:1px solid rgba(255,255,255,.25);border-radius:20px;padding:5px 13px;font-size:.78rem;font-weight:600;}
-  .th-hero-date{text-align:right;position:relative;z-index:1;font-size:.85rem;line-height:1.9;opacity:.95;}
-  .th-hero-date .big{font-size:1.02rem;font-weight:700;}
-
-  .th-kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-bottom:20px;}
-  .th-kpi{background:#fff;border:1px solid #e8edf7;border-radius:16px;padding:16px 16px 14px;
-    box-shadow:0 3px 14px rgba(15,23,42,.06);position:relative;overflow:hidden;transition:.18s;}
-  .th-kpi:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(15,23,42,.1);}
-  .th-kpi .ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;
-    font-size:1.15rem;margin-bottom:10px;}
-  .ic-blue{background:#dbeafe;} .ic-green{background:#dcfce7;} .ic-amber{background:#fef3c7;}
-  .ic-violet{background:#ede9fe;} .ic-red{background:#fee2e2;} .ic-cyan{background:#cffafe;}
-  .th-kpi .num{font-size:1.65rem;font-weight:800;line-height:1.05;color:#0f172a;}
-  .th-kpi .lbl{font-size:.74rem;color:#64748b;font-weight:600;margin-top:2px;}
-  .th-kpi .delta{font-size:.72rem;font-weight:700;margin-top:7px;}
-  .delta.up{color:#16a34a;} .delta.down{color:#dc2626;}
-
-  .th-grid{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:16px;align-items:start;}
-  .th-col{display:grid;gap:16px;}
-  .th-card{background:#fff;border:1px solid #e8edf7;border-radius:16px;padding:18px 18px 16px;
-    box-shadow:0 3px 14px rgba(15,23,42,.06);}
-  .th-card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px;}
-  .th-card-head h3{margin:0;font-size:.98rem;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:8px;}
-  .th-card-head h3 .hic{width:30px;height:30px;border-radius:9px;background:#eff6ff;display:inline-flex;
-    align-items:center;justify-content:center;font-size:.95rem;}
-  .th-card-head a{font-size:.78rem;font-weight:700;color:#2563eb;text-decoration:none;}
-  .th-card-head a:hover{text-decoration:underline;}
-
-  .th-table{width:100%;border-collapse:collapse;font-size:.82rem;}
-  .th-table thead th{background:#f0f5ff;color:#3b5bdb;font-size:.68rem;text-transform:uppercase;
-    letter-spacing:.06em;font-weight:800;padding:8px 10px;text-align:left;border-bottom:2px solid #e3eaff;}
-  .th-table tbody td{padding:9px 10px;border-bottom:1px solid #f1f5f9;vertical-align:middle;}
-  .th-table tbody tr:hover{background:#f8faff;}
-  .subj-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;}
-  .dot-c1{background:#2563eb;} .dot-c2{background:#16a34a;} .dot-c3{background:#f59e0b;}
-  .dot-c4{background:#7c3aed;} .dot-c5{background:#dc2626;}
-  .pill{display:inline-block;padding:4px 12px;border-radius:8px;font-size:.73rem;font-weight:700;
-    text-decoration:none;border:1px solid transparent;white-space:nowrap;}
-  .pill-att{background:#2563eb;color:#fff;} .pill-att:hover{background:#1d4ed8;color:#fff;}
-  .pill-open{background:#fff;color:#2563eb;border-color:#c7d7fe;} .pill-open:hover{background:#eff6ff;color:#1d4ed8;}
-
-  .act-row{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid #f1f5f9;}
-  .act-row:last-child{border-bottom:none;}
-  .act-ic{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;}
-  .act-body{flex:1;min-width:0;}
-  .act-body b{display:block;font-size:.83rem;color:#0f172a;}
-  .act-body small{color:#64748b;font-size:.74rem;}
-  .act-meta{text-align:right;flex-shrink:0;}
-  .sev{font-size:.68rem;font-weight:800;padding:3px 10px;border-radius:20px;display:inline-block;}
-  .sev-high{background:#fee2e2;color:#b91c1c;} .sev-med{background:#fef3c7;color:#92400e;}
-  .sev-low{background:#dcfce7;color:#166534;}
-  .act-when{font-size:.7rem;color:#94a3b8;margin-top:3px;}
-
-  .qa-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
-  .qa{display:flex;flex-direction:column;align-items:center;gap:7px;padding:14px 6px 12px;border-radius:13px;
-    background:#f8faff;border:1px solid #e8edf7;text-decoration:none;transition:.15s;text-align:center;}
-  .qa:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(37,99,235,.13);border-color:#c7d7fe;}
-  .qa .qa-ic{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:1.05rem;}
-  .qa .lbl{font-size:.72rem;font-weight:700;color:#334155;}
-
-  .ring-row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;text-align:center;}
-  .ring{position:relative;width:62px;height:62px;margin:0 auto 6px;}
-  .ring svg{transform:rotate(-90deg);}
-  .ring .val{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-    font-size:.72rem;font-weight:800;color:#0f172a;}
-  .ring-lbl{font-size:.66rem;font-weight:700;color:#64748b;}
-
-  .disc-row{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid #f1f5f9;font-size:.8rem;}
-  .disc-row:last-child{border-bottom:none;}
-  .disc-row .who{flex:1;min-width:0;} .disc-row .who b{display:block;font-size:.8rem;}
-  .disc-row .who small{color:#64748b;font-size:.71rem;}
-  .disc-row .date{color:#94a3b8;font-size:.7rem;flex-shrink:0;}
-
-  .mini-row{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid #f1f5f9;}
-  .mini-row:last-child{border-bottom:none;}
-  .mini-row .av{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#155eef,#087f5b);
-    color:#fff;display:flex;align-items:center;justify-content:center;font-size:.68rem;font-weight:800;flex-shrink:0;}
-  .mini-row .grow{flex:1;min-width:0;}
-  .mini-row b{font-size:.8rem;display:block;}
-  .mini-row small{color:#64748b;font-size:.72rem;}
-  .when{font-size:.68rem;color:#94a3b8;flex-shrink:0;}
-
-  .th-empty{text-align:center;color:#94a3b8;padding:20px 0;font-size:.83rem;}
-
-  .th-quote{margin-top:18px;background:linear-gradient(115deg,#1e3a8a,#2563eb);border-radius:14px;
-    color:#fff;padding:16px 22px;font-size:.92rem;font-weight:600;display:flex;align-items:center;gap:12px;
-    box-shadow:0 10px 26px rgba(30,58,138,.3);}
-  .th-quote .qi{font-size:1.4rem;}
-
-  @media(max-width:1200px){
-    .th-kpis{grid-template-columns:repeat(3,1fr);}
-    .th-grid{grid-template-columns:1fr 1fr;}
-    .th-col:last-child{grid-column:span 2;}
-  }
-  @media(max-width:767px){
-    .th-kpis{grid-template-columns:repeat(2,1fr);}
-    .th-grid{grid-template-columns:1fr;}
-    .th-col:last-child{grid-column:auto;}
-    .th-hero{padding:20px;} .th-hero h2{font-size:1.2rem;}
-    .th-hero-date{display:none;}
-    .ring-row{grid-template-columns:repeat(3,1fr);row-gap:14px;}
-    .qa-grid{grid-template-columns:repeat(2,1fr);}
-  }
-
-  /* ── RESPONSIVE SYSTEM ── */
-  /* Mobile-first: Android phone <768px, tablet 768-1365px, desktop >=1366px */
-  @media (max-width: 767px) {
-    .th-kpis{grid-template-columns:repeat(2,1fr);}
-    .th-grid{grid-template-columns:1fr;}
-    .th-hero{padding:18px 20px;}
-    .th-hero h2{font-size:1.15rem;}
-    .th-hero .sub{font-size:.8rem;}
-    .th-hero .th-chips{margin-top:6px;}
-    .th-hero-date{display:none;}
-    .th-col{grid-column:auto;}
-    .th-card{padding:14px;}
-    .th-card-head{margin-bottom:10px;}
-    .th-table{font-size:.78rem;}
-    .th-table thead th{padding:7px 8px;font-size:.62rem;}
-    .th-table tbody td{padding:8px 8px;}
-    .act-row{padding:8px 4px;}
-    .act-ic{width:32px;height:32px;font-size:.9rem;}
-    .act-body b{font-size:.78rem;}
-    .act-body small{font-size:.7rem;}
-    .qa-grid{grid-template-columns:repeat(1,1fr);}
-    .qa{padding:10px 8px;}
-    .qa .qa-ic{width:32px;height:32px;font-size:.95rem;}
-    .qa .lbl{font-size:.68rem;}
-    .ring-row{grid-template-columns:repeat(2,1fr);}
-    .disc-row{padding:7px 2px;}
-    .disc-row .who b{font-size:.75rem;}
-    .mini-row{padding:7px 2px;}
-    .mini-row .av{width:28px;height:28px;font-size:.62rem;}
-    .mini-row b{font-size:.75rem;}
-    .when{font-size:.65rem;}
-    .th-empty{padding:16px 0;font-size:.8rem;}
-    .th-quote{padding:14px 18px;}
-  }
-  @media (min-width: 768px) and (max-width: 1365px) {
-    .th-kpis{grid-template-columns:repeat(3,1fr);}
-    .th-grid{grid-template-columns:1fr 1fr;}
-    .th-col:last-child{grid-column:span 2;}
-    .th-hero{padding:22px 24px;}
-    .th-hero h2{font-size:1.3rem;}
-    .th-hero-date{display:block;}
-    .th-card{padding:16px;}
-    .th-table{font-size:.8rem;}
-    .th-table thead th{padding:8px 10px;font-size:.66rem;}
-    .th-table tbody td{padding:9px 10px;}
-    .qa-grid{grid-template-columns:repeat(2,1fr);}
-  }
-  @media (min-width: 1366px) {
-    .th-kpis{grid-template-columns:repeat(6,1fr);}
-    .th-grid{grid-template-columns:1.35fr 1fr 1fr;}
-    .th-card{padding:18px 18px 16px;}
-    .th-table{font-size:.82rem;}
-    .th-table thead th{padding:8px 10px;font-size:.68rem;}
-    .th-table tbody td{padding:9px 10px;}
-    .qa-grid{grid-template-columns:repeat(3,1fr);}
+  /* ── phone: one column, 2-up KPIs, 3-up actions (as the mockups) ── */
+  @media (max-width:640px){
+    .tb{gap:10px;}
+    .tb-hero{padding:13px 15px;gap:8px;}
+    .tb-hero h1{font-size:15px;}
+    .tb-hero-when{text-align:left;font-size:11.5px;}
+    .tb-hero-when b{display:inline;}
+    .tb-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .tb-kpi .v{font-size:19px;}
+    .tb-quick{grid-template-columns:repeat(3,minmax(0,1fr));}
+    .tb-q{padding:13px 6px;font-size:11px;}
+    .tb-3{grid-template-columns:1fr;}
+    .tb-card{padding:13px 14px;}
+    .tb-sched .c{display:none;}
+    .tb-tbl .hide-sm{display:none;}
   }
 </style>
 
-{# ═══════════ HERO ═══════════ #}
-<div class="th-hero">
-  <div class="th-hero-id">
-    <div class="th-avatar">
-      {% if request.user.image %}<img src="{{ request.user.image.url }}" alt="">
-      {% else %}<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:2rem;background:linear-gradient(135deg,#93c5fd,#c4b5fd);">🧑‍🏫</div>{% endif %}
-    </div>
-    <div>
-      <h2>{{ d.greeting }}, {{ request.user.get_full_name|default:request.user.username }}</h2>
-      <div class="sub">My Teaching Hub • Plan • Teach • Assess • Inspire</div>
-      <div class="th-chips">
-        <span class="th-chip">🏫 {{ d.school.name|default:"—" }}</span>
-        {% if d.teacher and d.teacher.full_name %}<span class="th-chip">📘 Teacher</span>{% endif %}
-        {% if d.term %}<span class="th-chip">🗓 {{ d.term.name }}</span>{% endif %}
+<div class="tb">
+
+  {# ─────────── Hero ─────────── #}
+  <section class="tb-hero">
+    <div class="tb-hero-id">
+      <span class="tb-hero-av">
+        {% if request.user.image %}<img src="{{ request.user.image.url }}" alt="">
+        {% else %}{{ request.user.first_name|default:request.user.username|first|upper }}{% endif %}
+      </span>
+      <div>
+        <h1>{{ d.greeting }}, {{ request.user.get_full_name|default:request.user.username }}</h1>
+        <p>My Teaching Hub{% if d.school %} · {{ d.school.name }}{% endif %} · Teacher</p>
       </div>
     </div>
+    <div class="tb-hero-when">
+      <b>{{ d.today|date:"D, d M Y" }}</b>
+      <span id="tbClock">{% now "h:i A" %}</span>
+    </div>
+  </section>
+
+  {# ─────────── KPIs ─────────── #}
+  <div class="tb-kpis">
+    <div class="tb-kpi k-blue"><div class="v">{{ d.kpis.classes_today }}</div><div class="l">Classes today</div></div>
+    <div class="tb-kpi k-sky"><div class="v">{{ d.kpis.lessons_today }}</div><div class="l">Lessons today</div></div>
+    <div class="tb-kpi k-green"><div class="v">{{ d.actions|length }}</div><div class="l">Tasks pending</div></div>
+    <div class="tb-kpi k-slate"><div class="v">{% if d.kpis.attendance_rate is None %}—{% else %}{{ d.kpis.attendance_rate|floatformat:1 }}%{% endif %}</div><div class="l">Attendance</div></div>
+    <div class="tb-kpi k-amber"><div class="v">{{ d.kpis.students }}</div><div class="l">Students</div></div>
+    <div class="tb-kpi k-red"><div class="v">{{ d.kpis.attendance_unmarked }}</div><div class="l">Unmarked</div></div>
   </div>
-  <div class="th-hero-date">
-    <div class="big">📅 {{ d.today|date:"D, d M Y" }}</div>
-    <div>🕐 <span id="thClock">—</span></div>
-    {% if d.term %}<div>📚 {{ d.term.name }}</div>{% endif %}
+
+  {# ─────────── Quick actions (permission-gated exactly like the sidebar) ─────────── #}
+  <div class="tb-quick">
+    {% if sidebar_perms.attendance %}
+    <a class="tb-q" href="{% url 'teacher_attendance_tabs' %}?tab=students"><span class="i">{% nav_icon "check-circle" %}</span><span>Take Attendance</span></a>
+    {% else %}
+    <a class="tb-q locked-link" href="{% url 'module_locked' 'attendance' %}" title="Access denied — ask your school admin to enable this for you."><span class="i">{% nav_icon "check-circle" %}</span><span>Take Attendance 🔒</span></a>
+    {% endif %}
+    {% if sidebar_perms.upload %}
+    <a class="tb-q" href="{% url 'teacher_marks_entry' %}"><span class="i">{% nav_icon "pencil" %}</span><span>Upload Marks</span></a>
+    {% else %}
+    <a class="tb-q locked-link" href="{% url 'module_locked' 'marks' %}" title="Access denied — ask your school admin to enable this for you."><span class="i">{% nav_icon "pencil" %}</span><span>Upload Marks 🔒</span></a>
+    {% endif %}
+    {% if sidebar_perms.exams %}
+    <a class="tb-q" href="{% url 'manage_exams' %}"><span class="i">{% nav_icon "clipboard" %}</span><span>Record Assessment</span></a>
+    {% else %}
+    <a class="tb-q locked-link" href="{% url 'module_locked' 'exams' %}" title="Access denied — ask your school admin to enable this for you."><span class="i">{% nav_icon "clipboard" %}</span><span>Record Assessment 🔒</span></a>
+    {% endif %}
+    {% if sidebar_perms.curriculum %}
+    <a class="tb-q" href="{% url 'module_curriculum:teacher_dashboard' %}"><span class="i">{% nav_icon "book" %}</span><span>Lesson Plans</span></a>
+    {% else %}
+    <a class="tb-q locked-link" href="{% url 'module_locked' 'curriculum' %}" title="Access denied — ask your school admin to enable this for you."><span class="i">{% nav_icon "book" %}</span><span>Lesson Plans 🔒</span></a>
+    {% endif %}
+    {% if sidebar_perms.discipline %}
+    <a class="tb-q" href="{% url 'module_discipline:dashboard' %}"><span class="i">{% nav_icon "scale" %}</span><span>Record Behaviour</span></a>
+    {% else %}
+    <a class="tb-q locked-link" href="{% url 'module_locked' 'discipline' %}" title="Access denied — ask your school admin to enable this for you."><span class="i">{% nav_icon "scale" %}</span><span>Record Behaviour 🔒</span></a>
+    {% endif %}
+    {% if sidebar_perms.communication %}
+    <a class="tb-q" href="{% url 'module_communication:dashboard' %}"><span class="i">{% nav_icon "mail" %}</span><span>Message Parents</span></a>
+    {% else %}
+    <a class="tb-q locked-link" href="{% url 'module_locked' 'communication' %}" title="Access denied — ask your school admin to enable this for you."><span class="i">{% nav_icon "mail" %}</span><span>Message Parents 🔒</span></a>
+    {% endif %}
   </div>
-</div>
 
-{# ═══════════ KPI CARDS ═══════════ #}
-<div class="th-kpis">
-  <div class="th-kpi"><div class="ic ic-blue">👥</div>
-    <div class="num">{{ d.kpis.classes_today }}</div><div class="lbl">Classes Today</div>
-    <div class="delta up">▲ live timetable</div></div>
-  <div class="th-kpi"><div class="ic ic-green">📗</div>
-    <div class="num">{{ d.kpis.lessons_today }}</div><div class="lbl">Lessons Today</div>
-    <div class="delta up">▲ on schedule</div></div>
-  <div class="th-kpi"><div class="ic ic-amber">🗂</div>
-    <div class="num">{{ d.actions|length }}</div><div class="lbl">Tasks Pending</div>
-    <div class="delta {% if d.actions %}down{% else %}up{% endif %}">{% if d.actions %}▼ needs action{% else %}▲ all clear{% endif %}</div></div>
-  <div class="th-kpi"><div class="ic ic-cyan">✅</div>
-    <div class="num">{% if d.kpis.attendance_rate is None %}—{% else %}{{ d.kpis.attendance_rate }}%{% endif %}</div><div class="lbl">Attendance (All)</div>
-    <div class="delta up">▲ across my classes</div></div>
-  <div class="th-kpi"><div class="ic ic-violet">🎓</div>
-    <div class="num">{{ d.kpis.students }}</div><div class="lbl">Total Students</div>
-    <div class="delta up">▲ my classes</div></div>
-  <div class="th-kpi"><div class="ic ic-red">📝</div>
-    <div class="num">{{ d.kpis.attendance_unmarked }}</div><div class="lbl">Attendance Unmarked</div>
-    <div class="delta {% if d.kpis.attendance_unmarked %}down{% else %}up{% endif %}">{% if d.kpis.attendance_unmarked %}▼ mark today{% else %}▲ done{% endif %}</div></div>
-</div>
-
-{# ═══════════ MAIN GRID ═══════════ #}
-<div class="th-grid">
-
-  {# ---------- Column 1 ---------- #}
-  <div class="th-col">
-    <div class="th-card" id="schedule">
-      <div class="th-card-head">
-        <h3><span class="hic">📅</span>Today's Schedule</h3>
-        <a href="{% url 'timetable_grid' %}">View Full Timetable →</a>
-      </div>
+  {# ─────────── Today's schedule · Action center ─────────── #}
+  <div class="tb-2">
+    <section class="tb-card">
+      <header>
+        <h2>Today's Schedule</h2>
+        {% if sidebar_perms.timetable %}<a href="{% url 'timetable_grid' %}">Full timetable</a>
+        {% else %}<a class="locked-link" href="{% url 'module_locked' 'timetable' %}">Full timetable 🔒</a>{% endif %}
+      </header>
       {% if d.schedule %}
-      <div style="overflow-x:auto;">
-        <table class="th-table">
-          <thead><tr><th>Time</th><th>Subject</th><th>Class</th><th>Room</th><th>Actions</th></tr></thead>
-          <tbody>
-          {% for s in d.schedule %}
-            <tr>
-              <td><b>{{ s.start }}</b> – {{ s.end }}</td>
-              <td><span class="subj-dot {% cycle 'dot-c1' 'dot-c2' 'dot-c3' 'dot-c4' 'dot-c5' %}"></span>{{ s.subject }}</td>
-              <td>{{ s.class }}</td>
-              <td>{{ s.room }}</td>
-              <td style="white-space:nowrap;">
-                <a class="pill pill-att" href="{% url 'teacher_attendance_tabs' %}?tab=students">Attendance</a>
-                <a class="pill pill-open" href="{% url 'teacher_marks_entry' %}">Open Class</a>
-              </td>
-            </tr>
-          {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}<div class="th-empty">🗓 No classes scheduled today — enjoy the breather.</div>{% endif %}
-    </div>
-
-    <div class="th-card" id="classes">
-      <div class="th-card-head">
-        <h3><span class="hic">🎓</span>My Classes</h3>
-        <a href="{% url 'timetable_grid' %}">View All →</a>
-      </div>
-      {% if d.my_classes %}
-      <div style="overflow-x:auto;">
-        <table class="th-table">
-          <thead><tr><th>Class</th><th>Students</th><th>Attendance</th><th>Actions</th></tr></thead>
-          <tbody>
-          {% for c in d.my_classes %}
-            <tr>
-              <td><span class="subj-dot {% cycle 'dot-c1' 'dot-c2' 'dot-c3' 'dot-c4' 'dot-c5' %}"></span><b>{{ c.label }}</b></td>
-              <td>{{ c.count }}</td>
-              <td>{% if c.attendance is not None %}<span class="sev {% if c.attendance >= 90 %}sev-low{% elif c.attendance >= 80 %}sev-med{% else %}sev-high{% endif %}">{{ c.attendance }}%</span>{% else %}—{% endif %}</td>
-              <td style="white-space:nowrap;">
-                <a class="pill pill-att" href="{% url 'teacher_attendance_tabs' %}?tab=students">Attendance</a>
-                <a class="pill pill-open" href="{% url 'teacher_marks_results' %}">Results</a>
-              </td>
-            </tr>
-          {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}<div class="th-empty">🎓 No classes assigned yet — ask your school admin to assign you on the timetable.</div>{% endif %}
-    </div>
-
-    <div class="th-card">
-      <div class="th-card-head">
-        <h3><span class="hic">📈</span>Teaching Progress</h3>
-        <a href="{% url 'module_curriculum:teacher_dashboard' %}">Open Curriculum →</a>
-      </div>
-      {% if d.subject_avg %}
-        {% for s in d.subject_avg %}
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:9px;">
-          <div style="width:110px;font-size:.76rem;font-weight:700;color:#334155;flex-shrink:0;">{{ s.name }}</div>
-          <div style="flex:1;height:9px;background:#eef2fb;border-radius:6px;overflow:hidden;">
-            <div style="height:100%;width:{% widthratio s.avg 100 100 %}%;border-radius:6px;background:linear-gradient(90deg,#2563eb,#60a5fa);"></div>
-          </div>
-          <div style="width:42px;text-align:right;font-size:.76rem;font-weight:800;color:#0f172a;">{{ s.avg }}%</div>
-        </div>
+      <ul class="tb-sched">
+        {% for s in d.schedule %}
+        <li>
+          <span class="t">{{ s.start }}–{{ s.end }}</span>
+          <span class="s">{{ s.subject }}</span>
+          <span class="c">{{ s.class }}{% if s.room and s.room != "—" %} · {{ s.room }}{% endif %}</span>
+        </li>
         {% endfor %}
-        <div style="font-size:.72rem;color:#94a3b8;margin-top:4px;">Average score per subject across your classes (real results).</div>
-      {% else %}<div class="th-empty">📈 No results recorded yet.</div>{% endif %}
-    </div>
-  </div>
-
-  {# ---------- Column 2 ---------- #}
-  <div class="th-col">
-    <div class="th-card">
-      <div class="th-card-head">
-        <h3><span class="hic">⚡</span>Action Center</h3>
-        <a href="{% url 'teacher_dashboard' %}#schedule">View All →</a>
-      </div>
-      {% if d.actions %}
-        {% for a in d.actions|slice:":5" %}
-        <div class="act-row">
-          <div class="act-ic {% if a.priority == 'high' %}ic-red{% elif a.priority == 'medium' %}ic-amber{% else %}ic-green{% endif %}">
-            {% if a.priority == 'high' %}🔔{% elif a.priority == 'medium' %}📋{% else %}✅{% endif %}
-          </div>
-          <div class="act-body"><b>{{ a.label }}</b>
-            <small>{% if a.priority == 'high' %}High priority{% elif a.priority == 'medium' %}Medium priority{% else %}Low priority{% endif %}</small></div>
-          <div class="act-meta">
-            {% if a.url %}<a class="pill pill-open" href="{{ a.url }}">Open</a>{% endif %}
-          </div>
-        </div>
-        {% endfor %}
-      {% else %}<div class="th-empty">✅ You're all caught up!</div>{% endif %}
-    </div>
-
-    {# ---------- HR & Staff Services (real counts from hr_feedback) ---------- #}
-    <div class="th-card">
-      <div class="th-card-head">
-        <h3><span class="hic">🧑‍💼</span>HR & Staff Services</h3>
-        <a href="{% url 'teacher_hr_services' %}">Open →</a>
-      </div>
-      <div class="qa-grid">
-        <a class="qa" href="{% url 'teacher_hr_services' %}#fb-form"><span class="qa-ic ic-blue">💡</span><span class="lbl">Submit a Suggestion</span></a>
-        <a class="qa" href="{% url 'teacher_attendance_tabs' %}"><span class="qa-ic ic-amber">🌴</span><span class="lbl">Apply for Leave</span></a>
-      </div>
-      <div class="th-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:12px;">
-        <div style="background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:9px 11px;">
-          <div style="font-size:16pt;font-weight:800;color:#0f172a;line-height:1.1;">{{ d.hr_pending_leaves }}</div>
-          <div style="font-size:.62rem;color:#64748b;text-transform:uppercase;font-weight:700;">Pending leave</div>
-        </div>
-        <div style="background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:9px 11px;">
-          <div style="font-size:16pt;font-weight:800;color:#0f172a;line-height:1.1;">{{ d.hr_summary.open|default:0 }}</div>
-          <div style="font-size:.62rem;color:#64748b;text-transform:uppercase;font-weight:700;">My open requests</div>
-        </div>
-        <div style="background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:9px 11px;">
-          <div style="font-size:16pt;font-weight:800;color:#0f172a;line-height:1.1;">{{ d.hr_summary.awaiting|default:0 }}</div>
-          <div style="font-size:.62rem;color:#64748b;text-transform:uppercase;font-weight:700;">Awaiting clarification</div>
-        </div>
-        <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:9px 11px;">
-          <div style="font-size:16pt;font-weight:800;color:#991b1b;line-height:1.1;">{{ d.hr_unread }}</div>
-          <div style="font-size:.62rem;color:#991b1b;text-transform:uppercase;font-weight:700;">Unread HR replies</div>
-        </div>
-        <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:9px 11px;">
-          <div style="font-size:16pt;font-weight:800;color:#166534;line-height:1.1;">{{ d.hr_summary.resolved|default:0 }}</div>
-          <div style="font-size:.62rem;color:#166534;text-transform:uppercase;font-weight:700;">Resolved</div>
-        </div>
-      </div>
-      {% if d.hr_balances %}
-      <div style="margin-top:12px;font-size:9pt;color:#64748b;">
-        Leave balance:
-        {% for b in d.hr_balances %}<b style="color:#0f172a;">{{ b.label }} {{ b.remaining }}d</b>{% if not forloop.last %} · {% endif %}{% endfor %}
-        <a href="{% url 'teacher_hr_services' %}" style="margin-left:6px;">all →</a>
-      </div>
+      </ul>
+      {% else %}
+      <p class="tb-empty">No classes scheduled today. Enjoy the breather.</p>
       {% endif %}
-    </div>
+    </section>
 
-    <div class="th-card">
-      <div class="th-card-head">
-        <h3><span class="hic">⚡</span>Quick Actions</h3>
-      </div>
-      <div class="qa-grid">
-        {% if sidebar_perms.attendance %}
-        <a class="qa" href="{% url 'teacher_attendance_tabs' %}?tab=students"><span class="qa-ic ic-blue">✅</span><span class="lbl">Take Attendance</span></a>
-        {% else %}
-        <a class="qa locked-link" href="{% url 'module_locked' 'attendance' %}" title="Access denied — ask your school admin to enable this for you."><span class="qa-ic ic-blue">✅</span><span class="lbl">Take Attendance 🔒</span></a>
-        {% endif %}
-        {% if sidebar_perms.upload %}
-        <a class="qa" href="{% url 'teacher_marks_entry' %}"><span class="qa-ic ic-green">📝</span><span class="lbl">Upload Marks</span></a>
-        {% else %}
-        <a class="qa locked-link" href="{% url 'module_locked' 'marks' %}" title="Access denied — ask your school admin to enable this for you."><span class="qa-ic ic-green">📝</span><span class="lbl">Upload Marks 🔒</span></a>
-        {% endif %}
-        {% if sidebar_perms.exams %}
-        <a class="qa" href="{% url 'manage_exams' %}"><span class="qa-ic ic-amber">🗂</span><span class="lbl">Record Assessment</span></a>
-        {% else %}
-        <a class="qa locked-link" href="{% url 'module_locked' 'exams' %}" title="Access denied — ask your school admin to enable this for you."><span class="qa-ic ic-amber">🗂</span><span class="lbl">Record Assessment 🔒</span></a>
-        {% endif %}
-        {% if sidebar_perms.curriculum %}
-        <a class="qa" href="{% url 'module_curriculum:teacher_dashboard' %}"><span class="qa-ic ic-violet">📚</span><span class="lbl">Lesson Plans</span></a>
-        {% else %}
-        <a class="qa locked-link" href="{% url 'module_locked' 'curriculum' %}" title="Access denied — ask your school admin to enable this for you."><span class="qa-ic ic-violet">📚</span><span class="lbl">Lesson Plans 🔒</span></a>
-        {% endif %}
-        {% if sidebar_perms.discipline %}
-        <a class="qa" href="{% url 'module_discipline:dashboard' %}"><span class="qa-ic ic-red">⚖</span><span class="lbl">Record Behaviour</span></a>
-        {% else %}
-        <a class="qa locked-link" href="{% url 'module_locked' 'discipline' %}" title="Access denied — ask your school admin to enable this for you."><span class="qa-ic ic-red">⚖</span><span class="lbl">Record Behaviour 🔒</span></a>
-        {% endif %}
-        {% if sidebar_perms.communication %}
-        <a class="qa" href="{% url 'module_communication:dashboard' %}"><span class="qa-ic ic-cyan">✉</span><span class="lbl">Message Parents</span></a>
-        {% else %}
-        <a class="qa locked-link" href="{% url 'module_locked' 'communication' %}" title="Access denied — ask your school admin to enable this for you."><span class="qa-ic ic-cyan">✉</span><span class="lbl">Message Parents 🔒</span></a>
-        {% endif %}
-      </div>
-    </div>
+    <section class="tb-card">
+      <header>
+        <h2>Action Center</h2>
+        <a href="{% url 'notifications' %}">View all</a>
+      </header>
+      {% if d.actions %}
+      <ul class="tb-acts">
+        {% for a in d.actions|slice:":3" %}
+        <li><a href="{{ a.url|default:'#' }}"><span class="tb-dot {{ a.priority }}"></span><span>{{ a.label }}</span></a></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="tb-empty">✅ You're all caught up!</p>
+      {% endif %}
+    </section>
+  </div>
 
-    <div class="th-card">
-      <div class="th-card-head">
-        <h3><span class="hic">🏆</span>Recent Results</h3>
-        <a href="{% url 'upload_summary' %}">View All →</a>
-      </div>
-      {% if d.recent_results %}
+  {# ─────────── My classes · Teaching progress ─────────── #}
+  <div class="tb-2">
+    <section class="tb-card" id="classes">
+      <header>
+        <h2>My Classes</h2>
+        {% if sidebar_perms.timetable %}<a href="{% url 'timetable_grid' %}">View all</a>
+        {% else %}<a class="locked-link" href="{% url 'module_locked' 'timetable' %}">View all 🔒</a>{% endif %}
+      </header>
+      {% if d.my_classes %}
+      <ul class="tb-cls">
+        {% for c in d.my_classes|slice:":4" %}
+        <li>
+          <span class="n">{{ c.label }}</span>
+          <span class="tb-bar" aria-hidden="true"><i style="width:{{ c.attendance|default:0 }}%"></i></span>
+          <span class="m">{{ c.count }} student{{ c.count|pluralize }}{% if c.attendance %} · {{ c.attendance }}%{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="tb-empty">No classes assigned yet. Ask your school admin to assign you on the timetable.</p>
+      {% endif %}
+    </section>
+
+    <section class="tb-card">
+      <header>
+        <h2>Teaching Progress</h2>
+        {% if sidebar_perms.curriculum %}<a href="{% url 'module_curriculum:teacher_dashboard' %}">Open curriculum</a>
+        {% else %}<a class="locked-link" href="{% url 'module_locked' 'curriculum' %}">Open curriculum 🔒</a>{% endif %}
+      </header>
+      {% if d.subject_avg %}
+      <ul class="tb-cls">
+        {% for s in d.subject_avg|slice:":4" %}
+        <li>
+          <span class="n">{{ s.name }}</span>
+          <span class="tb-bar" aria-hidden="true"><i style="width:{{ s.avg }}%"></i></span>
+          <span class="m">{{ s.avg }}%</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="tb-empty">No results recorded yet.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  {# ─────────── Recent results ─────────── #}
+  <section class="tb-card">
+    <header>
+      <h2>Recent Results</h2>
+      {% if sidebar_perms.results %}<a href="{% url 'teacher_marks_results' %}">View all</a>
+      {% else %}<a class="locked-link" href="{% url 'module_locked' 'results' %}">View all 🔒</a>{% endif %}
+    </header>
+    {% if d.recent_results %}
+    <table class="tb-tbl">
+      <thead>
+        <tr><th>Student</th><th>Subject</th><th class="hide-sm">Assessment</th><th>Score</th><th class="hide-sm">Date</th></tr>
+      </thead>
+      <tbody>
         {% for r in d.recent_results %}
-        <div class="mini-row">
-          <div class="av">{{ r.student.name|slice:":2"|upper }}</div>
-          <div class="grow"><b>{{ r.student.name }} — {{ r.subject.name }}</b>
-            <small>{{ r.exam.name }}</small></div>
-          <span class="sev {% if r.marks >= 50 %}sev-low{% else %}sev-high{% endif %}">{{ r.marks|floatformat:0 }}</span>
-          <span class="when">{{ r.created_at|date:"d M" }}</span>
-        </div>
+        <tr>
+          <td>{{ r.student.name }}</td>
+          <td>{{ r.subject.name }}</td>
+          <td class="hide-sm dim">{{ r.exam.name|default:"—" }}</td>
+          <td class="score">{{ r.marks|floatformat:0 }}</td>
+          <td class="hide-sm dim">{{ r.created_at|date:"d M" }}</td>
+        </tr>
         {% endfor %}
-      {% else %}<div class="th-empty">📭 No results recorded yet.</div>{% endif %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="tb-empty">No results recorded yet.</p>
+    {% endif %}
+  </section>
+
+  {# ─────────── Three one-line summaries ─────────── #}
+  <div class="tb-3">
+    <a class="tb-line" href="{% url 'discipline_management' %}">
+      <b>Discipline</b>
+      {% with n=d.recent_discipline|length %}
+      <span class="val {% if n %}warn{% else %}ok{% endif %}">{% if n %}{{ n }} open{% else %}All clear{% endif %}</span>
+      {% endwith %}
+    </a>
+    <a class="tb-line" href="{% url 'notifications' %}">
+      <b>Notifications</b>
+      <span class="val {% if unread %}bad{% endif %}">{% if unread %}{{ unread }} new{% else %}None{% endif %}</span>
+    </a>
+    <div class="tb-line">
+      <b>Upcoming Events</b>
+      {% with n=d.events|length %}
+      <span class="val">{% if n %}{{ n }} scheduled{% else %}None{% endif %}</span>
+      {% endwith %}
     </div>
   </div>
 
-  {# ---------- Column 3 ---------- #}
-  <div class="th-col">
-    <div class="th-card">
-      <div class="th-card-head">
-        <h3><span class="hic">⚖</span>Discipline &amp; Behavior</h3>
-        <a href="{% url 'discipline_management' %}">View All →</a>
-      </div>
-      {% if d.recent_discipline %}
-        {% for dsc in d.recent_discipline %}
-        <div class="disc-row">
-          <div class="who"><b>{{ dsc.student.name }}</b>
-            <small>{{ dsc.offence|truncatechars:40 }}{% if dsc.incident_date %} • {{ dsc.incident_date|date:"d M" }}{% endif %}</small></div>
-          <span class="sev {% if dsc.status == 'Open' %}sev-med{% else %}sev-low{% endif %}">{{ dsc.status }}</span>
-        </div>
-        {% endfor %}
-      {% else %}<div class="th-empty">🌟 No discipline records — all clear.</div>{% endif %}
-    </div>
+  {# ─────────── HR & staff services ─────────── #}
+  <section class="tb-card tb-hr">
+    <header>
+      <h2>HR &amp; Staff Services</h2>
+      <a href="{% url 'teacher_hr_services' %}">Open</a>
+    </header>
+    <p>
+      <a href="{% url 'teacher_hr_services' %}#fb-form" style="color:#0f766e;font-weight:600;">Submit a suggestion</a> ·
+      <a href="{% url 'teacher_attendance_tabs' %}" style="color:#0f766e;font-weight:600;">Apply for leave</a> ·
+      <b>{{ d.hr_pending_leaves|default:0 }}</b> pending leave ·
+      <b>{{ d.hr_summary.open|default:0 }}</b> open requests ·
+      <b>{{ d.hr_unread|default:0 }}</b> unread HR replies{% for b in d.hr_balances %} · <b>{{ b.label }} {{ b.remaining }}d</b>{% endfor %}
+    </p>
+  </section>
 
-    <div class="th-card">
-      <div class="th-card-head">
-        <h3><span class="hic">🔔</span>Notifications</h3>
-        <a href="{% url 'notifications' %}">View All →</a>
-      </div>
-      {% if d.notifications %}
-        {% for n in d.notifications %}
-        <div class="mini-row">
-          <div class="av">{% if n.notification_type == 'alert' %}🚨{% elif n.notification_type == 'warning' %}⚠️{% else %}ℹ️{% endif %}</div>
-          <div class="grow"><b>{{ n.title }}</b><small>{{ n.created_at|timesince }} ago</small></div>
-        </div>
-        {% endfor %}
-      {% else %}<div class="th-empty">🔔 No notifications.</div>{% endif %}
-    </div>
-
-    <div class="th-card">
-      <div class="th-card-head">
-        <h3><span class="hic">📅</span>Upcoming Events</h3>
-      </div>
-      {% if d.events %}
-        {% for e in d.events %}
-        <div class="disc-row">
-          <div class="who"><b>{{ e.title }}</b>
-            <small>{{ e.event_date|date:"D, d M — g:i A" }}</small></div>
-        </div>
-        {% endfor %}
-      {% else %}<div class="th-empty">📅 No upcoming events.</div>{% endif %}
-    </div>
-  </div>
+  <div class="tb-quote">“A great teacher can inspire hope, ignite the imagination, and instill a love of learning.”</div>
 </div>
-
-<div class="th-quote"><span class="qi">💡</span> “A great teacher can inspire hope, ignite the imagination, and instill a love of learning.”</div>
 
 <script>
   (function () {
-    var clock = document.getElementById('thClock');
+    var clock = document.getElementById('tbClock');
     if (!clock) return;
     function tick() {
       clock.textContent = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
     }
-    tick(); setInterval(tick, 30000);
+    tick();
+    setInterval(tick, 30000);
   })();
 </script>
 {% endblock %}

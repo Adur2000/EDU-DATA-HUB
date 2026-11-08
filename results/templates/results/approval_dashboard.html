@@ -202,6 +202,77 @@ tr:hover td { background: #eef4fd; }
     </div>
     {% endfor %}
 
+    <!-- ════════════════════════════════════════════════
+         TEACHER MARKS SUBMISSIONS (structured marks entry)
+         Approved entries are written to Result rows, which is what the
+         report cards, publishing and the family portals read.
+    ════════════════════════════════════════════════ -->
+    <div class="card" style="margin-bottom:16px;{% if not pending_batches %}opacity:.9;{% endif %}">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div>
+                <h3 style="margin:0;font-size:15px;color:#185a9d;">
+                    ✏️ Teacher Mark Submissions
+                    {% if pending_batch_count %}
+                        <span class="badge" style="background:#fff3cd;color:#856404;margin-left:6px;">
+                            {{ pending_batch_count }} awaiting approval
+                        </span>
+                    {% endif %}
+                </h3>
+                <div style="font-size:9pt;color:#64748b;margin-top:4px;">
+                    Marks submitted from the teacher portal. Approving here publishes them to report cards.
+                </div>
+            </div>
+            <a class="btn btn-secondary" href="{% url 'admin_marks_entry' %}?tab=queue">Open full queue →</a>
+        </div>
+
+        {% if mark_batches %}
+        <div style="overflow-x:auto;margin-top:12px;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Teacher</th><th>Class</th><th>Subject</th><th>Exam</th>
+                        <th>Submitted</th><th>Status</th><th style="text-align:right;">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in mark_batches %}
+                    <tr>
+                        <td>{{ b.teacher_display|default:b.teacher.username }}</td>
+                        <td>{{ b.school_class.name }}{% if b.school_class.stream %} · {{ b.school_class.stream.name }}{% endif %}</td>
+                        <td>{{ b.subject.name }}</td>
+                        <td>{{ b.exam.name }}{% if b.exam.term %} <span style="color:#64748b;">({{ b.exam.term.name }}, {{ b.exam.year }})</span>{% endif %}</td>
+                        <td style="white-space:nowrap;">{% if b.submitted_at %}{{ b.submitted_at|date:"d M Y, g:i A" }}{% else %}—{% endif %}</td>
+                        <td>
+                            <span class="badge" style="{% if b.status == 'approved' %}background:#d4edda;color:#155724;{% elif b.status == 'returned' %}background:#f8d7da;color:#721c24;{% else %}background:#fff3cd;color:#856404;{% endif %}">
+                                {{ b.get_status_display }}
+                            </span>
+                        </td>
+                        <td style="text-align:right;white-space:nowrap;">
+                            {% if b.status == 'submitted' %}
+                                <form method="post" action="{% url 'admin_marks_batch_action' b.id 'approve' %}" style="display:inline;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-success btn-sm">✓ Approve</button>
+                                </form>
+                                <form method="post" action="{% url 'admin_marks_batch_action' b.id 'return' %}" style="display:inline;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-warning btn-sm">↩ Return</button>
+                                </form>
+                            {% else %}
+                                <a class="btn btn-secondary btn-sm" href="{% url 'admin_marks_entry' %}?tab=queue">View</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <div style="margin-top:10px;padding:12px 14px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;font-size:9.5pt;color:#64748b;">
+                No marks have been submitted from the teacher portal yet.
+            </div>
+        {% endif %}
+    </div>
+
     <!-- ── Tabs ── -->
     <div class="tab-nav">
         <button class="tab-btn active" onclick="showTab('results', this)">

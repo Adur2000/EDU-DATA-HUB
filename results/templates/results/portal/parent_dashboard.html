@@ -1,463 +1,395 @@
 {% extends "results/portal/portal_base.html" %}
-{% load static %}
+{% load static humanize %}
 
 {% block portal_content %}
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js">
 <style>
-  /* ═══════════ Parent Portal — sky design system ═══════════ */
-  .pp-wrap{font-size:13px;color:#0f172a;}
-  .pp-wrap h1{font-size:20px;font-weight:800;margin:0;}
+  /* ═══════════ Parent dashboard — teal reference layout ═══════════ */
+  .pp-wrap{
+    --pp-teal:#0f766e; --pp-teal-d:#0b544e; --pp-ink:#0f172a;
+    --pp-muted:#64748b; --pp-line:#e5eaf0; --pp-soft:#f5f8f7;
+    font-size:13px; color:var(--pp-ink);
+  }
+  .pp-wrap h1,.pp-wrap h2{margin:0;}
 
-  /* Hero — compact (≤80px) */
-  .pp-hero{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
-    background:linear-gradient(115deg,#12305a 0%,#155eef 60%,#0ca678 100%);
-    border-radius:14px;padding:14px 20px;color:#fff;margin-bottom:14px;
-    box-shadow:0 8px 22px rgba(14,165,233,.28);}
-  .pp-hero-id{display:flex;align-items:center;gap:12px;}
-  .pp-hero .av{width:46px;height:46px;border-radius:50%;overflow:hidden;flex-shrink:0;
-    border:2px solid rgba(255,255,255,.7);background:#fff;display:flex;align-items:center;justify-content:center;
-    font-weight:800;color:#12305a;font-size:1.1rem;}
-  .pp-hero .av img{width:100%;height:100%;object-fit:cover;}
-  .pp-hero h2{margin:0;font-size:1.05rem;font-weight:800;}
-  .pp-hero .sub{font-size:.78rem;opacity:.92;margin-top:1px;}
-  .pp-hero-date{text-align:right;font-size:.78rem;opacity:.95;line-height:1.6;}
+  /* Hero */
+  .pp-hero{
+    display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;
+    background:linear-gradient(100deg,#106a60 0%,#0b4f4a 100%);
+    border-radius:10px; padding:15px 20px; color:#fff; margin-bottom:12px;
+    box-shadow:0 6px 18px rgba(11,79,74,.18);
+  }
+  .pp-hero-id{display:flex; align-items:center; gap:12px; min-width:0;}
+  .pp-hero .av{
+    width:44px; height:44px; border-radius:50%; overflow:hidden; flex-shrink:0;
+    background:#fff; color:var(--pp-teal); display:flex; align-items:center; justify-content:center;
+    font-weight:800; font-size:1rem;
+  }
+  .pp-hero .av img{width:100%; height:100%; object-fit:cover;}
+  .pp-hero h1{font-size:1.02rem; font-weight:700; letter-spacing:-.01em;}
+  .pp-hero .sub{font-size:11.5px; color:#cdeae5; margin-top:2px;}
+  .pp-hero .when{text-align:right; font-size:11.5px; color:#d5f1ec; line-height:1.7;}
 
-  /* Child selector */
-  .pp-childstrip{margin-bottom:14px;}
-  .pp-childcards{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;}
-  .pp-childcard{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid #e2e8f0;
-    border-radius:14px;padding:10px 14px;text-decoration:none;flex-shrink:0;transition:.18s;min-width:200px;}
-  .pp-childcard:hover{border-color:#7dd3fc;box-shadow:0 6px 16px rgba(14,165,233,.14);transform:translateY(-1px);}
-  .pp-childcard.active{border-color:#155eef;background:#f0f9ff;box-shadow:0 6px 16px rgba(14,165,233,.18);}
-  .pp-childchip{display:inline-flex;align-items:center;gap:9px;background:#fff;border:1px solid #e2e8f0;
-    border-radius:20px;padding:7px 16px 7px 8px;box-shadow:0 2px 8px rgba(15,23,42,.05);}
-  .pp-childcard .c-avatar,.pp-childchip .c-avatar{width:34px;height:34px;border-radius:50%;overflow:hidden;
-    background:linear-gradient(135deg,#155eef,#087f5b);color:#fff;display:flex;align-items:center;justify-content:center;
-    font-weight:800;font-size:.8rem;flex-shrink:0;}
-  .pp-childcard .c-avatar img,.pp-childchip .c-avatar img{width:100%;height:100%;object-fit:cover;}
-  .pp-cc-body b{display:block;font-size:.8rem;color:#0f172a;}
-  .pp-cc-body small{font-size:.7rem;color:#64748b;}
+  /* Child switcher (only when more than one child is linked) */
+  .pp-kids{display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;}
+  .pp-kid{
+    display:inline-flex; align-items:center; gap:8px; padding:5px 12px 5px 6px;
+    border:1px solid var(--pp-line); background:#fff; border-radius:999px;
+    font-size:11.5px; font-weight:600; color:#334155; text-decoration:none;
+  }
+  .pp-kid .k-av{
+    width:22px; height:22px; border-radius:50%; background:var(--pp-soft); color:var(--pp-teal);
+    display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:800;
+    overflow:hidden;
+  }
+  .pp-kid .k-av img{width:100%; height:100%; object-fit:cover;}
+  .pp-kid.active{border-color:var(--pp-teal); color:var(--pp-teal); background:#effaf8;}
 
-  /* Cards */
-  .pp-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;
-    box-shadow:0 1px 3px rgba(15,23,42,.06);transition:box-shadow .2s;}
-  .pp-card:hover{box-shadow:0 6px 18px rgba(15,23,42,.09);}
-  .pp-card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
-  .pp-card-head h3{margin:0;font-size:14px;font-weight:700;color:#0f172a;}
-  .pp-card-head a{font-size:.75rem;font-weight:700;color:#155eef;text-decoration:none;}
-  .pp-card-head a:hover{text-decoration:underline;}
+  /* KPI tiles */
+  .pp-kpis{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:12px;}
+  .pp-kpi{
+    background:#fff; border:1px solid var(--pp-line); border-top:3px solid var(--pp-teal);
+    border-radius:9px; padding:11px 13px; box-shadow:0 1px 2px rgba(15,23,42,.04);
+    min-width:0;
+  }
+  .pp-kpi.amber{border-top-color:#f0a020;}
+  .pp-kpi.warn{border-top-color:#dc2626;}
+  .pp-kpi .lbl{font-size:11.5px; color:#475569;}
+  .pp-kpi .num{
+    font-size:1.62rem; font-weight:700; letter-spacing:-.02em; line-height:1.15;
+    margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .pp-kpi .ctx{font-size:11.5px; color:var(--pp-muted); margin-top:2px;}
+  .pp-kpi .ctx.red{color:#dc2626; font-weight:600;}
+  .pp-kpi .ctx a{color:#b91c1c; font-weight:700; text-decoration:none;}
+  .pp-kpi .ctx a:hover{text-decoration:underline;}
 
-  /* KPI strip */
-  .pp-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;}
-  .pp-kpi{position:relative;}
-  .pp-kpi .num{font-size:28px;font-weight:800;line-height:1.1;}
-  .pp-kpi .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#64748b;font-weight:700;margin-top:2px;}
-  .pp-kpi .delta{font-size:.72rem;font-weight:700;margin-top:6px;}
+  /* Two-column body */
+  .pp-grid{display:grid; grid-template-columns:minmax(0,1.62fr) minmax(0,1fr); gap:12px; align-items:start;}
+  .pp-col{display:grid; gap:12px; align-content:start; min-width:0;}
 
-  /* Grid */
-  .pp-grid{display:grid;grid-template-columns:2fr 1fr;gap:14px;align-items:start;}
-  .pp-col{display:grid;gap:14px;}
+  .pp-card{
+    background:#fff; border:1px solid var(--pp-line); border-radius:9px;
+    padding:13px 15px; box-shadow:0 1px 2px rgba(15,23,42,.04); min-width:0;
+  }
+  .pp-head{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px;}
+  .pp-head h2{font-size:13px; font-weight:700;}
+  .pp-head a{font-size:11.5px; font-weight:600; color:var(--pp-teal); text-decoration:none;}
+  .pp-head a:hover{text-decoration:underline;}
 
-  /* Bars */
-  .pp-bar-row{display:flex;align-items:center;gap:10px;margin-bottom:9px;}
-  .pp-bar-label{width:110px;font-size:.76rem;font-weight:600;color:#334155;flex-shrink:0;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .pp-bar-track{flex:1;height:10px;background:#f1f5f9;border-radius:6px;overflow:hidden;}
-  .pp-bar-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,#155eef,#4c8dff);
-    transition:width .4s cubic-bezier(.25,1,.5,1);}
-  .pp-bar-val{width:44px;text-align:right;font-size:.76rem;font-weight:800;color:#0f172a;}
+  /* Subject bars */
+  .pp-bar{margin-bottom:9px;}
+  .pp-bar:last-of-type{margin-bottom:4px;}
+  .pp-bar .top{display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-bottom:3px;}
+  .pp-bar .code{
+    font-size:10.5px; font-weight:700; letter-spacing:.05em; color:#334155;
+    text-transform:uppercase; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .pp-bar .pct{font-size:11px; font-weight:600; color:#334155; flex-shrink:0;}
+  .pp-bar .track{height:6px; background:#eef2f5; border-radius:999px; overflow:hidden;}
+  .pp-bar .fill{height:100%; border-radius:999px; background:var(--pp-teal); transition:width .45s ease;}
+  .pp-bar .fill.low{background:#e07a12;}
+  .pp-more{display:inline-block; margin-top:4px; font-size:11.5px; font-weight:600; color:var(--pp-teal); text-decoration:none;}
+  .pp-more:hover{text-decoration:underline;}
 
-  /* Tables */
-  .pp-table{width:100%;border-collapse:collapse;font-size:12px;}
-  .pp-table thead th{background:#f8fafc;color:#64748b;font-size:.66rem;text-transform:uppercase;
-    letter-spacing:.07em;font-weight:700;padding:8px 10px;text-align:left;border-bottom:1px solid #e2e8f0;}
-  .pp-table tbody td{padding:8px 10px;border-bottom:1px solid #f1f5f9;}
-  .pp-table tbody tr:hover{background:#f8fafc;}
-  .subj-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;}
-  .dot-c1{background:#155eef;} .dot-c2{background:#10b981;} .dot-c3{background:#f59e0b;}
-  .dot-c4{background:#8b5cf6;} .dot-c5{background:#ef4444;} .dot-c6{background:#14b8a6;}
-  .score{display:inline-block;padding:3px 10px;border-radius:8px;font-weight:800;font-size:.72rem;}
-  .score-hi{background:#d1fae5;color:#047857;} .score-mid{background:#fef3c7;color:#92400e;}
-  .score-lo{background:#fee2e2;color:#b91c1c;}
-  .pill{display:inline-block;padding:5px 14px;border-radius:9px;font-size:.75rem;font-weight:700;
-    text-decoration:none;border:1px solid transparent;white-space:nowrap;transition:.15s;}
-  .pill-primary{background:#155eef;color:#fff;} .pill-primary:hover{background:#12305a;color:#fff;}
-  .pill-outline{background:#fff;color:#155eef;border-color:#a9c9ff;} .pill-outline:hover{background:#f0f9ff;color:#12305a;}
+  /* Results table */
+  .pp-scroll{overflow-x:auto;}
+  .pp-table{width:100%; border-collapse:collapse; font-size:11.5px;}
+  .pp-table th{
+    text-align:left; font-size:10px; text-transform:uppercase; letter-spacing:.06em;
+    color:#64748b; font-weight:700; padding:6px 8px; background:#f7f9fb;
+    border-bottom:1px solid var(--pp-line); white-space:nowrap;
+  }
+  .pp-table td{padding:7px 8px; border-bottom:1px solid #f1f5f9; color:#1e293b;}
+  .pp-table tr:last-child td{border-bottom:none;}
+  .pp-mark{
+    display:inline-block; min-width:30px; text-align:center; padding:2px 7px;
+    border-radius:5px; font-weight:700; font-size:11px;
+  }
+  .pp-mark.hi{background:#dcfce7; color:#166534;}
+  .pp-mark.mid{background:#fef3c7; color:#92400e;}
+  .pp-mark.lo{background:#fee2e2; color:#b91c1c;}
+  .pp-table .pp-date{color:#94a3b8; white-space:nowrap;}
 
-  /* Fees */
-  .pp-fee-big{font-size:26px;font-weight:800;color:#0f172a;}
-  .pp-fee-row{display:flex;justify-content:space-between;font-size:.78rem;padding:5px 0;color:#475569;}
-  .pp-fee-row b{color:#0f172a;}
-  .pp-progress{height:9px;background:#f1f5f9;border-radius:6px;overflow:hidden;margin:10px 0 4px;}
-  .pp-progress-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,#10b981,#34d399);transition:width .4s ease-out;}
+  /* One-line summary rows */
+  .pp-line{
+    display:flex; align-items:center; justify-content:space-between; gap:14px;
+    background:#fff; border:1px solid var(--pp-line); border-radius:9px;
+    padding:11px 15px; font-size:12px; font-weight:600; color:#1e293b;
+    text-decoration:none; box-shadow:0 1px 2px rgba(15,23,42,.04);
+  }
+  a.pp-line:hover{border-color:#c9d6d3; background:#fcfefd;}
+  .pp-line-l{display:flex; align-items:center; gap:9px; min-width:0;}
+  .pp-line-l::before{
+    content:""; width:9px; height:9px; border-radius:2px; border:1.5px solid #94a3b8;
+    flex-shrink:0;
+  }
+  .pp-line-r{font-size:11.5px; font-weight:500; color:var(--pp-muted); text-align:right; min-width:0;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 
-  /* Mini rows */
-  .pp-row{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid #f1f5f9;}
-  .pp-row:last-child{border-bottom:none;}
-  .pp-row .av{width:32px;height:32px;border-radius:9px;background:#f0f9ff;display:flex;align-items:center;
-    justify-content:center;font-size:.95rem;flex-shrink:0;}
-  .pp-row .grow{flex:1;min-width:0;}
-  .pp-row b{font-size:.8rem;display:block;color:#0f172a;}
-  .pp-row small{color:#64748b;font-size:.72rem;}
-  .when{font-size:.68rem;color:#94a3b8;flex-shrink:0;}
+  /* Fees snapshot */
+  .pp-eyebrow{font-size:11.5px; color:var(--pp-muted);}
+  .pp-fee-amt{font-size:1.55rem; font-weight:700; letter-spacing:-.02em; margin:1px 0 8px;}
+  .pp-fee-row{display:flex; justify-content:space-between; gap:10px; font-size:11.5px; color:#475569; padding:3px 0;}
+  .pp-fee-row b{color:#0f172a; font-weight:600;}
+  .pp-fee-row b.ok{color:#15803d;}
+  .pp-fee-row b.due{color:#b91c1c;}
+  .pp-progress{height:6px; background:#eef2f5; border-radius:999px; overflow:hidden; margin:8px 0 4px;}
+  .pp-progress span{display:block; height:100%; background:#13807a; border-radius:999px;}
+  .pp-paid{font-size:10.5px; color:#94a3b8; text-align:right;}
 
-  /* Empty states */
-  .pp-empty{text-align:center;padding:22px 10px;}
-  .pp-empty-ic{font-size:32px;filter:grayscale(1);opacity:.55;animation:ppFade .5s ease;}
-  .pp-empty-title{font-size:13px;font-weight:600;color:#334155;margin-top:8px;}
-  .pp-empty-sub{font-size:11px;color:#64748b;margin-top:3px;}
-  .pp-empty-cta{display:inline-block;font-size:.75rem;font-weight:700;color:#155eef;text-decoration:none;margin-top:8px;}
-  .pp-empty-cta:hover{text-decoration:underline;}
-  @keyframes ppFade{from{opacity:0;transform:translateY(4px);}to{opacity:.55;transform:none;}}
+  .pp-btn{
+    display:block; text-align:center; padding:8px 14px; border-radius:7px;
+    font-size:12px; font-weight:700; text-decoration:none; border:1px solid transparent;
+    transition:background .15s,border-color .15s,color .15s;
+  }
+  .pp-btn.solid{background:#0e6f66; color:#fff;}
+  .pp-btn.solid:hover{background:#0b544e; color:#fff;}
+  .pp-btn.ghost{background:#fff; color:#0e6f66; border-color:#9ecfc8;}
+  .pp-btn.ghost:hover{background:#f1faf8;}
+  .pp-fees-actions{display:grid; gap:7px; margin-top:10px;}
+  .pp-note{font-size:10.5px; color:#94a3b8; margin-top:7px; line-height:1.5;}
+  .pp-note a{color:var(--pp-teal); font-weight:600; text-decoration:none;}
 
   /* Quick actions */
-  .pp-qa{display:flex;gap:10px;flex-wrap:wrap;}
-  .pp-qa .pill{padding:9px 18px;font-size:.8rem;}
-
-  /* Footer */
-  .portal-footer{margin-top:22px;padding:14px 4px;border-top:1px solid #e2e8f0;
-    font-size:.72rem;color:#94a3b8;text-align:center;}
-  .portal-footer b{color:#155eef;}
-
-  .pp-kpi, .pp-card{animation:ppIn .3s ease both;}
-  @keyframes ppIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
-
-  /* ── RESPONSIVE SYSTEM ── */
-  /* Mobile-first: Android phone <768px, tablet 768-1365px, desktop >=1366px */
-  @media (max-width: 767px) {
-    .pp-kpis{grid-template-columns:repeat(2,1fr);gap:9px;}
-    .pp-kpi .num{font-size:22px;}
-    .pp-qa .pill{flex:1;text-align:center;}
-    .pp-bar-label{width:84px;}
-    .pp-hero{padding:12px 14px;}
-    .pp-hero-date{display:none;}
-    .pp-card{padding:12px;}
-    .pp-card-head h3{font-size:13px;}
-    .pp-bar-row .pp-bar-label{width:72px;}
-    .pp-bar-row .pp-bar-val{width:34px;font-size:.7rem;}
-    .pp-row{padding:7px 2px;}
-    .pp-row .av{width:28px;height:28px;font-size:.85rem;}
-    .pp-row b{font-size:.75rem;}
-    .pp-row small{font-size:.68rem;}
-    .pp-childcards{padding-bottom:4px;}
+  .pp-chips{display:flex; flex-wrap:wrap; gap:7px;}
+  .pp-chip{
+    display:inline-block; padding:6px 12px; border-radius:999px; font-size:11.5px; font-weight:600;
+    background:#f0f7f5; color:#0e6f66; border:1px solid #d8e8e4; text-decoration:none;
   }
-  @media (min-width: 768px) and (max-width: 1365px) {
-    .pp-kpis{grid-template-columns:repeat(2,1fr);gap:10px;}
-    .pp-kpi .num{font-size:24px;}
+  .pp-chip:hover{background:#e3f2ee; color:#0b544e;}
+
+  /* Feedback mini stats */
+  .pp-mini-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:9px;}
+  .pp-mini{
+    border:1px solid var(--pp-line); border-radius:7px; padding:7px 10px;
+    display:flex; align-items:baseline; gap:6px;
+  }
+  .pp-mini b{font-size:1rem; font-weight:700; color:#0f172a;}
+  .pp-mini span{font-size:10.5px; color:var(--pp-muted); font-weight:600;}
+  .pp-mini.ok{background:#f4fcf6; border-color:#d9f0e0;}
+  .pp-mini.ok b{color:#15803d;}
+
+  .pp-none{font-size:11.5px; color:#94a3b8; padding:2px 0;}
+
+  /* ── Responsive ── */
+  @media (max-width: 1100px) {
     .pp-grid{grid-template-columns:1fr;}
-    .pp-col{gap:12px;}
-    .pp-card{padding:14px;}
-    .pp-card-head h3{font-size:13.5px;}
-    .pp-hero{padding:16px 18px;}
-    .pp-hero .av{width:42px;height:42px;font-size:1rem;}
-    .pp-hero h2{font-size:1.02rem;}
-    .pp-hero-date{font-size:.72rem;}
-    .pp-bar-row .pp-bar-label{width:96px;}
-    .pp-bar-row .pp-bar-val{width:40px;font-size:.75rem;}
-    .pp-row{padding:8px 2px;}
-    .pp-row .av{width:32px;height:32px;font-size:.9rem;}
-    .pp-row b{font-size:.78rem;}
-    .pp-row small{font-size:.7rem;}
-    .pp-qa .pill{padding:8px 14px;font-size:.78rem;}
-    .pp-childcards{padding-bottom:6px;}
+    .pp-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
   }
-  @media (min-width: 1366px) {
-    .pp-kpis{grid-template-columns:repeat(4,1fr);gap:12px;}
-    .pp-kpi .num{font-size:28px;}
-    .pp-grid{grid-template-columns:2fr 1fr;}
-    .pp-col{gap:14px;}
-    .pp-card{padding:16px;}
-    .pp-card-head h3{font-size:14px;}
-    .pp-hero{padding:18px 22px;}
-    .pp-hero .av{width:48px;height:48px;font-size:1.1rem;}
-    .pp-hero h2{font-size:1.1rem;}
-    .pp-hero-date{font-size:.78rem;}
-    .pp-bar-row .pp-bar-label{width:110px;}
-    .pp-bar-row .pp-bar-val{width:44px;font-size:.78rem;}
-    .pp-row{padding:9px 2px;}
-    .pp-row .av{width:34px;height:34px;font-size:.95rem;}
-    .pp-row b{font-size:.8rem;}
-    .pp-row small{font-size:.72rem;}
-    .pp-qa .pill{padding:9px 18px;font-size:.8rem;}
-    .pp-childcards{padding-bottom:8px;}
-    .pp-childcards .pp-childcard{min-width:220px;}
+  @media (max-width: 560px) {
+    .pp-hero{padding:12px 14px;}
+    .pp-hero .when{display:none;}
+    .pp-hero h1{font-size:.95rem;}
+    .pp-card{padding:11px 12px;}
+    .pp-kpi{padding:9px 11px;}
+    .pp-kpi .num{font-size:1.4rem;}
   }
 </style>
 
 <div class="pp-wrap">
 
-  {# ---------- No children linked ---------- #}
   {% if not d.children %}
     <div class="pp-card">
       {% include "results/portal/partials/empty_state.html" with icon="👨‍👩‍👧‍👦" title="No children linked to your account yet" sub="Ask the school office to link your phone number to your child's record." %}
     </div>
   {% else %}
 
-  {# ---------- 1. Compact welcome banner (child chip lives here) ---------- #}
+  {# ---------- Hero ---------- #}
   <div class="pp-hero" id="children">
     <div class="pp-hero-id">
       <div class="av">{% if d.child.photo %}<img src="{{ d.child.photo.url }}" alt="">{% else %}{{ d.child.name|first|upper }}{% endif %}</div>
-      <div>
-        <h2>{{ d.greeting }}, {{ request.user.get_full_name|default:request.user.username }}</h2>
-        <div class="sub">💙 {{ d.child.name }} — {{ d.child.student_class|default:"—" }}{% if d.child.student_class.stream %} {{ d.child.student_class.stream.name }}{% endif %} • Together we build brighter futures.</div>
+      <div style="min-width:0;">
+        <h1>{{ d.greeting }}, {{ request.user.get_full_name|default:request.user.username }}</h1>
+        <div class="sub">
+          {{ d.child.name }}{% if d.child.student_class %} · {{ d.child.student_class }}{% endif %} · Together we build brighter futures
+        </div>
       </div>
     </div>
-    <div class="pp-hero-date">
+    <div class="when">
       {{ d.today|date:"D, d M Y" }}<br>
-      {% if d.school %}{{ d.school.name }}{% endif %}{% if d.term %} • {{ d.term.name }}{% endif %}
+      {% if d.school %}{{ d.school.name }}{% endif %}{% if d.term %} · {{ d.term.name }}{% endif %}
     </div>
   </div>
 
-  {# ---------- 2. KPI strip (real data: latest-exam rank, invoice fees) ---------- #}
+  {# ---------- Child switcher (real links, only when needed) ---------- #}
+  {% if d.children|length > 1 %}
+  <div class="pp-kids">
+    {% for c in d.children %}
+      <a class="pp-kid{% if c.pk == d.child.pk %} active{% endif %}" href="?child={{ c.student_id|urlencode }}#children">
+        <span class="k-av">{% if c.photo %}<img src="{{ c.photo.url }}" alt="">{% else %}{{ c.name|first|upper }}{% endif %}</span>
+        {{ c.name }}
+      </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {# ---------- KPI tiles (all real values) ---------- #}
   <div class="pp-kpis">
-    {% include "results/portal/partials/parent_kpi_card.html" with icon="📈" tone="ic-blue" label="Academic Progress" value=academic_display context_text="Latest term average" %}
-    {% include "results/portal/partials/parent_kpi_card.html" with icon="✅" tone="ic-cyan" label="Attendance" value=attendance_display context_text=attendance_context %}
-    {% if position_exam %}
-    {% include "results/portal/partials/parent_kpi_card.html" with icon="🏆" tone="ic-violet" label="Class Position" value=position_display context_text=position_exam %}
-    {% else %}
-    {% include "results/portal/partials/parent_kpi_card.html" with icon="🏆" tone="ic-violet" label="Class Position" value=position_display %}
-    {% endif %}
-    {% include "results/portal/partials/parent_kpi_card.html" with icon="💰" tone=fee_tone label="Fee Outstanding (KES)" value=outstanding_display context_text=fee_context cta_href=pay_url cta_label="Pay Now" %}
+    <div class="pp-kpi">
+      <div class="lbl">Academic progress</div>
+      <div class="num">{{ academic_display }}</div>
+      <div class="ctx">Latest term average</div>
+    </div>
+    <div class="pp-kpi{% if 'Below' in attendance_context %} warn{% endif %}">
+      <div class="lbl">Attendance</div>
+      <div class="num">{{ attendance_display }}</div>
+      <div class="ctx{% if 'Below' in attendance_context %} red{% endif %}">{{ attendance_context }}</div>
+    </div>
+    <div class="pp-kpi">
+      <div class="lbl">Class position</div>
+      <div class="num">{{ position_display }}</div>
+      <div class="ctx">{% if position_exam %}{{ position_exam }}{% else %}No exam ranking yet{% endif %}</div>
+    </div>
+    <div class="pp-kpi{% if d.snap.fees.balance > 0 %} amber{% endif %}">
+      <div class="lbl">Fee outstanding (KES)</div>
+      <div class="num">{{ outstanding_display }}</div>
+      <div class="ctx{% if d.snap.fees.balance > 0 %} red{% endif %}">
+        {% if d.snap.fees.balance > 0 %}<a href="{{ pay_url }}">Pay Now</a> · due this term{% else %}{{ fee_context }}{% endif %}
+      </div>
+    </div>
   </div>
 
-  {# ---------- 4. Main grid ---------- #}
+  {# ---------- Two-column body ---------- #}
   <div class="pp-grid">
 
-    {# ===== LEFT (2/3) ===== #}
+    {# ===== LEFT ===== #}
     <div class="pp-col">
       <div class="pp-card" id="academics">
-        <div class="pp-card-head">
-          <h3>📊 Academic Performance</h3>
-          <a href="{% url 'parent_results' %}">All Results →</a>
+        <div class="pp-head">
+          <h2>Academic Performance</h2>
+          <a href="{% url 'parent_results' %}">All results</a>
         </div>
         {% if d.snap.subject_avg %}
           {% for s in d.snap.subject_avg|slice:":5" %}
-          <div class="pp-bar-row">
-            <div class="pp-bar-label">{{ s.name }}</div>
-            <div class="pp-bar-track"><div class="pp-bar-fill" style="width:{% widthratio s.avg 100 100 %}%"></div></div>
-            <div class="pp-bar-val">{{ s.avg }}%</div>
+          <div class="pp-bar">
+            <div class="top"><span class="code">{{ s.name }}</span><span class="pct">{{ s.avg }}%</span></div>
+            <div class="track"><div class="fill{% if s.avg < 60 %} low{% endif %}" style="width:{% widthratio s.avg 100 100 %}%"></div></div>
           </div>
           {% endfor %}
           {% if d.snap.subject_avg|length > 5 %}
-            <a href="{{ results_url }}" style="font-size:.75rem;font-weight:700;color:#155eef;text-decoration:none;">
-              + {{ d.snap.subject_avg|length|add:"-5" }} more subjects →</a>
+            <a class="pp-more" href="{{ results_url }}">+ {{ d.snap.subject_avg|length|add:"-5" }} more subject{{ d.snap.subject_avg|length|add:"-5"|pluralize }}</a>
           {% endif %}
         {% else %}
-          {% include "results/portal/partials/empty_state.html" with icon="📊" title="No results published yet" sub="Check back after your child's next exam." cta_href=results_url cta_label="View Results" %}
+          <div class="pp-none">No results published yet.</div>
         {% endif %}
       </div>
 
       <div class="pp-card">
-        <div class="pp-card-head">
-          <h3>📝 Recent Results</h3>
-          <a href="{% url 'parent_results' %}">View All →</a>
+        <div class="pp-head">
+          <h2>Recent Results</h2>
+          <a href="{% url 'parent_results' %}">View all</a>
         </div>
         {% if d.snap.recent_results %}
-          <div style="overflow-x:auto;">
+          <div class="pp-scroll">
             <table class="pp-table">
               <thead><tr><th>Exam</th><th>Subject</th><th>Marks</th><th>Grade</th><th>Date</th></tr></thead>
               <tbody>
-              {% for r in d.snap.recent_results %}
+              {% for r in d.snap.recent_results|slice:":4" %}
                 <tr>
                   <td>{{ r.exam.name }}</td>
-                  <td><span class="subj-dot {% cycle 'dot-c1' 'dot-c2' 'dot-c3' 'dot-c4' 'dot-c5' 'dot-c6' %}"></span>{{ r.subject.name }}</td>
-                  <td><span class="score {% if r.marks >= 70 %}score-hi{% elif r.marks >= 50 %}score-mid{% else %}score-lo{% endif %}">{{ r.marks|floatformat:0 }}</span></td>
+                  <td>{{ r.subject.name }}</td>
+                  <td><span class="pp-mark {% if r.marks >= 70 %}hi{% elif r.marks >= 60 %}mid{% else %}lo{% endif %}">{{ r.marks|floatformat:0 }}</span></td>
                   <td>{% if r.marks >= 70 %}A{% elif r.marks >= 60 %}B{% elif r.marks >= 50 %}C{% elif r.marks >= 40 %}D{% else %}E{% endif %}</td>
-                  <td class="when">{{ r.created_at|date:"d M Y" }}</td>
+                  <td class="pp-date">{{ r.created_at|date:"d M Y" }}</td>
                 </tr>
               {% endfor %}
               </tbody>
             </table>
           </div>
         {% else %}
-          {% include "results/portal/partials/empty_state.html" with icon="📝" title="No results published yet" sub="Check back after your child's next exam." cta_href=results_url cta_label="View Results" %}
+          <div class="pp-none">No results published yet.</div>
         {% endif %}
+      </div>
+
+      <div class="pp-line">
+        <span class="pp-line-l">Upcoming Events</span>
+        <span class="pp-line-r">{% if d.events %}{{ d.events.0.title|truncatechars:34 }}{% else %}None yet{% endif %}</span>
+      </div>
+
+      <div class="pp-line">
+        <span class="pp-line-l">Recent Updates</span>
+        <span class="pp-line-r">{% if d.announcements %}{{ d.announcements|length }} new update{{ d.announcements|length|pluralize }}{% else %}All caught up{% endif %}</span>
       </div>
 
       {% if d.snap.discipline %}
-      <div class="pp-card">
-        <div class="pp-card-head"><h3>⚖ Discipline &amp; Behavior</h3></div>
-        {% for rec in d.snap.discipline %}
-        <div class="pp-row">
-          <div class="av">⚖️</div>
-          <div class="grow"><b>{{ rec.offence }}</b>
-            <small>{{ rec.incident_date|date:"d M Y" }} • {{ rec.severity }} • {{ rec.status }}</small></div>
-        </div>
-        {% endfor %}
+      <div class="pp-line">
+        <span class="pp-line-l">Discipline &amp; Behaviour</span>
+        <span class="pp-line-r">{{ d.snap.discipline|length }} record{{ d.snap.discipline|length|pluralize }}</span>
       </div>
       {% endif %}
-
-      {# ---------- Fill the empty space: Events / Updates ---------- #}
-      <div class="pp-card" id="events">
-        <div class="pp-card-head"><h3>📅 Upcoming Events</h3></div>
-        {% if d.events %}
-          {% for e in d.events|slice:":3" %}
-          <div class="pp-row">
-            <div class="av" style="flex-direction:column;font-size:.62rem;font-weight:800;color:#155eef;line-height:1.1;">
-              {{ e.event_date|date:"d" }}<br>{{ e.event_date|date:"M" }}</div>
-            <div class="grow"><b>{{ e.title }}</b>
-              <small>{{ e.event_date|date:"D, d M — g:i A" }}</small></div>
-          </div>
-          {% endfor %}
-        {% else %}
-          {% include "results/portal/partials/empty_state.html" with icon="📅" title="No upcoming events" sub="School activities will appear here." %}
-        {% endif %}
-      </div>
-
-      <div class="pp-card">
-        <div class="pp-card-head"><h3>🔔 Recent Updates</h3><a href="{% url 'notifications' %}">View All →</a></div>
-        {% if d.announcements %}
-          {% for n in d.announcements|slice:":3" %}
-          <div class="pp-row">
-            <div class="av">{% if n.notification_type == 'alert' %}🚨{% elif n.notification_type == 'warning' %}⚠️{% else %}ℹ️{% endif %}</div>
-            <div class="grow"><b>{{ n.title }}</b><small>{{ n.created_at|timesince }} ago</small></div>
-          </div>
-          {% endfor %}
-        {% else %}
-          {% include "results/portal/partials/empty_state.html" with icon="🔔" title="You're all caught up" sub="New announcements will appear here." cta_href=notifications_url cta_label="View All Notifications" %}
-        {% endif %}
-      </div>
-
-      <div class="pp-card">
-        {% url 'parent_feedback' as feedback_url %}
-        <div class="pp-card-head"><h3>💬 Suggestions & Feedback</h3><a href="{% url 'parent_feedback' %}">Open →</a></div>
-        {% if d.feedback_summary %}
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;">
-          <div style="background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:9px 11px;">
-            <div style="font-size:15pt;font-weight:800;color:#0f172a;line-height:1.1;">{{ d.feedback_summary.total }}</div>
-            <div style="font-size:.6rem;color:#64748b;text-transform:uppercase;font-weight:700;">Submitted</div>
-          </div>
-          <div style="background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:9px 11px;">
-            <div style="font-size:15pt;font-weight:800;color:#0f172a;line-height:1.1;">{{ d.feedback_summary.open }}</div>
-            <div style="font-size:.6rem;color:#64748b;text-transform:uppercase;font-weight:700;">Open</div>
-          </div>
-          <div style="background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:9px 11px;">
-            <div style="font-size:15pt;font-weight:800;color:#0f172a;line-height:1.1;">{{ d.feedback_summary.with_response }}</div>
-            <div style="font-size:.6rem;color:#64748b;text-transform:uppercase;font-weight:700;">Responses</div>
-          </div>
-          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:9px 11px;">
-            <div style="font-size:15pt;font-weight:800;color:#166534;line-height:1.1;">{{ d.feedback_summary.resolved }}</div>
-            <div style="font-size:.6rem;color:#166534;text-transform:uppercase;font-weight:700;">Resolved</div>
-          </div>
-        </div>
-        {% if d.feedback_unread %}
-        <div style="margin-top:10px;background:#fef2f2;border:1px solid #fecaca;border-radius:9px;padding:8px 11px;font-size:.72rem;font-weight:700;color:#991b1b;">
-          ✉️ {{ d.feedback_unread }} unread response(s) from the school
-        </div>
-        {% endif %}
-        <div style="margin-top:12px;">
-          <a class="btn" href="{% url 'parent_feedback' %}" style="background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;padding:8px 15px;border-radius:8px;font-size:.72rem;font-weight:700;text-decoration:none;display:inline-block;">Share a Suggestion or Feedback</a>
-        </div>
-        {% else %}
-          {% include "results/portal/partials/empty_state.html" with icon="💬" title="No submissions yet" sub="Share an idea, concern or compliment with the school." cta_href=feedback_url cta_label="Share Feedback" %}
-        {% endif %}
-      </div>
     </div>
 
-    {# ===== RIGHT (1/3) ===== #}
+    {# ===== RIGHT ===== #}
     <div class="pp-col">
       <div class="pp-card" id="finance">
-        <div class="pp-card-head"><h3>💰 Fees Snapshot</h3></div>
-        <div class="pp-fee-big">Outstanding: KES {{ outstanding_display }}</div>
-        <div style="font-size:.72rem;color:#64748b;margin-top:2px;">
-          {% if d.snap.fees.credit and d.snap.fees.credit > 0 %}In credit by KES {{ d.snap.fees.credit }} — no payment needed{% elif d.snap.fees.balance > 0 %}Due this term{% else %}Fully paid 🎉{% endif %}
+        <div class="pp-head">
+          <h2>Fees Snapshot</h2>
+          <a href="{% url 'parent_fee_statement' %}{% if d.child %}?child={{ d.child.student_id|urlencode }}{% endif %}">Full statement</a>
         </div>
+        <div class="pp-eyebrow">Outstanding this term</div>
+        <div class="pp-fee-amt">KES {{ outstanding_display }}</div>
         {% with total=d.snap.fees.expected paid=d.snap.fees.paid %}
-        <div class="pp-fee-row" style="margin-top:10px;">
-          <span>Total Fees</span><b>KES {{ total|floatformat:0 }}</b></div>
-        <div class="pp-fee-row"><span>Paid</span><b style="color:#10b981;">KES {{ paid|floatformat:0 }}</b></div>
-        <div class="pp-fee-row"><span>Remaining</span><b style="color:#ef4444;">KES {{ outstanding_display }}</b></div>
+        <div class="pp-fee-row"><span>Total fees</span><b>{{ total|intcomma }}</b></div>
+        <div class="pp-fee-row"><span>Paid</span><b class="ok">{{ paid|intcomma }}</b></div>
+        <div class="pp-fee-row"><span>Remaining</span><b class="due">{{ outstanding_display }}</b></div>
         {% if total > 0 %}
-        <div class="pp-progress"><div class="pp-progress-fill" style="width:{% widthratio paid total 100 %}%;max-width:100%;"></div></div>
-        <div style="font-size:.68rem;color:#94a3b8;text-align:right;">{% widthratio paid total 100 %}% paid</div>
+        <div class="pp-progress"><span style="width:{% widthratio paid total 100 %}%;"></span></div>
+        <div class="pp-paid">{% widthratio paid total 100 %}% paid</div>
         {% endif %}
         {% endwith %}
-        <div style="display:grid;gap:8px;margin-top:12px;">
-          <a class="pill pill-primary" style="text-align:center;" href="{% url 'module_payments:parent_payment_home' %}">💳 Make Payment</a>
-          <a class="pill pill-outline" style="text-align:center;" href="{% url 'parent_fee_statement' %}{% if d.child %}?child={{ d.child.student_id|urlencode }}{% endif %}">🧾 View Breakdown</a>
+        <div class="pp-fees-actions">
+          <a class="pp-btn solid" href="{% url 'module_payments:parent_payment_home' %}">Make Payment</a>
+          <a class="pp-btn ghost" href="{% url 'parent_fee_statement' %}{% if d.child %}?child={{ d.child.student_id|urlencode }}{% endif %}">View Breakdown</a>
         </div>
-        <div style="font-size:.68rem;color:#94a3b8;margin-top:8px;">Paid via M-Pesa, bank or cash — updates in real time. <a href="{% url 'parent_fee_statement' %}{% if d.child %}?child={{ d.child.student_id|urlencode }}{% endif %}" style="color:#155eef;font-weight:700;text-decoration:none;">Full statement →</a></div>
-      </div>
-
-      <div class="pp-card" id="transport">
-        <div class="pp-card-head"><h3>🚌 Transport</h3></div>
-        {% if d.snap.transport %}
-          <div class="pp-row"><div class="av">📍</div>
-            <div class="grow"><b>{{ d.snap.transport.route.route_name|default:"School route" }}</b>
-              <small>{{ d.snap.transport.route.start_location|default:"—" }} → {{ d.snap.transport.route.end_location|default:"—" }}</small></div></div>
-          <div class="pp-row"><div class="av">🚐</div>
-            <div class="grow"><b>{{ d.snap.transport.vehicle.registration_number|default:"—" }}</b>
-              <small>{{ d.snap.transport.vehicle.make|default:"Bus" }} {{ d.snap.transport.vehicle.model|default:"" }}{% if d.snap.transport.seat_number %} • Seat {{ d.snap.transport.seat_number }}{% endif %}</small></div></div>
-          {% if driver_info %}
-          <div class="pp-row"><div class="av">🧑‍✈️</div>
-            <div class="grow"><b>{{ driver_info.name }}</b>
-              <small>Driver{% if driver_info.contact %} • 📞 {{ driver_info.contact }}{% endif %}</small></div></div>
-          {% endif %}
-          {% if d.snap.transport.stop %}
-          <div class="pp-row"><div class="av">🚏</div>
-            <div class="grow"><b>{{ d.snap.transport.stop.stop_name }}</b><small>Pick-up point</small></div></div>
-          {% endif %}
-          <a class="pill pill-primary" style="display:block;text-align:center;margin-top:10px;" href="{% url 'module_transport:parent_tracking' %}">🛰 Track Bus</a>
-        {% else %}
-          {% include "results/portal/partials/empty_state.html" with icon="🚌" title="No transport route assigned" sub="Contact the school office to enrol in the bus service." %}
-        {% endif %}
-      </div>
-
-      <div class="pp-card" id="structure">
-        <div class="pp-card-head"><h3>📋 Fee Structure</h3><a href="{% url 'parent_fee_statement' %}{% if d.child %}?child={{ d.child.student_id|urlencode }}{% endif %}">Full Statement →</a></div>
-        {% if d.fee_structure %}
-          <div class="pp-row">
-            <div class="av">🏫</div>
-            <div class="grow"><b>{{ d.fee_structure.academic_year }} — {{ d.fee_structure.term }}</b>
-              <small>
-                Day: KES {{ d.fee_structure.tuition_day_scholar|floatformat:0 }}
-                · Boarding: KES {{ d.fee_structure.tuition_boarding|floatformat:0 }}
-                · Weekly: KES {{ d.fee_structure.tuition_weekly_boarding|floatformat:0 }}
-              </small></div>
-          </div>
-        {% else %}
-          {% include "results/portal/partials/empty_state.html" with icon="📋" title="No fee structure published" sub="The school has not published fees for this class yet." %}
-        {% endif %}
+        <div class="pp-note">Paid via M-Pesa, bank or cash. Updates in real time.</div>
       </div>
 
       <div class="pp-card">
-        <div class="pp-card-head"><h3>⚡ Quick Actions</h3></div>
-        <div class="pp-qa">
-          <a class="pill pill-primary" href="{% url 'module_payments:parent_payment_home' %}">💳 Make Payment</a>
-          <a class="pill pill-outline" href="{% url 'parent_results' %}">📄 Download Report Card</a>
-          <a class="pill pill-outline" href="{% url 'send_message' %}">✉️ Contact Teacher</a>
+        <div class="pp-head"><h2>Quick Actions</h2></div>
+        <div class="pp-chips">
+          <a class="pp-chip" href="{% url 'module_payments:parent_payment_home' %}">Make Payment</a>
+          <a class="pp-chip" href="{% url 'parent_results' %}">Download Report Card</a>
+          <a class="pp-chip" href="{% url 'send_message' %}">Contact Teacher</a>
         </div>
+      </div>
+
+      <div class="pp-line">
+        <span class="pp-line-l">Transport</span>
+        <span class="pp-line-r">
+          {% if d.snap.transport %}{{ d.snap.transport.route.route_name|default:"School route" }}{% else %}No route{% endif %}
+        </span>
+      </div>
+
+      <div class="pp-line">
+        <span class="pp-line-l">Fee Structure</span>
+        <span class="pp-line-r">
+          {% if d.snap.fee_structure %}{{ d.snap.fee_structure.academic_year }} · {{ d.snap.fee_structure.term }}{% else %}Not published{% endif %}
+        </span>
+      </div>
+
+      <div class="pp-card">
+        <div class="pp-head">
+          <h2>Suggestions &amp; Feedback</h2>
+          <a href="{% url 'parent_feedback' %}">Open</a>
+        </div>
+        {% if d.feedback_summary %}
+          <div class="pp-mini-grid">
+            <div class="pp-mini"><b>{{ d.feedback_summary.total }}</b><span>Submitted</span></div>
+            <div class="pp-mini"><b>{{ d.feedback_summary.open }}</b><span>Open</span></div>
+            <div class="pp-mini"><b>{{ d.feedback_summary.with_response }}</b><span>Responses</span></div>
+            <div class="pp-mini ok"><b>{{ d.feedback_summary.resolved }}</b><span>Resolved</span></div>
+          </div>
+          {% if d.feedback_unread %}
+            <div class="pp-note" style="color:#b91c1c; font-weight:600;">{{ d.feedback_unread }} unread response{{ d.feedback_unread|pluralize }} from the school</div>
+          {% endif %}
+        {% else %}
+          <div class="pp-none" style="margin-bottom:9px;">No submissions yet.</div>
+        {% endif %}
+        <a class="pp-btn ghost" href="{% url 'parent_feedback' %}">Share a Suggestion or Feedback</a>
       </div>
     </div>
   </div>
 
-  {# ---------- Compact footer (in base) ---------- #}
   {% endif %}
 </div>
-
-<script>
-  (function () {
-    // Count-up animation for KPI numbers (200ms)
-    document.querySelectorAll('.pp-kpi .num').forEach(function (el) {
-      var raw = el.textContent.trim();
-      var m = raw.match(/^([\d.]+)(.*)$/);
-      if (!m || isNaN(parseFloat(m[1]))) return;
-      var target = parseFloat(m[1]), suffix = m[2], decimals = (m[1].split('.')[1] || '').length;
-      var t0 = null, dur = 200;
-      function step(ts) {
-        if (!t0) t0 = ts;
-        var p = Math.min((ts - t0) / dur, 1);
-        el.textContent = (target * p).toFixed(decimals) + suffix;
-        if (p < 1) requestAnimationFrame(step);
-        else el.textContent = raw;
-      }
-      requestAnimationFrame(step);
-    });
-    // Animate bars in
-    document.querySelectorAll('.pp-bar-fill').forEach(function (el, i) {
-      var w = el.style.width; el.style.width = '0%';
-      setTimeout(function () { el.style.width = w; }, 60 + i * 70);
-    });
-  })();
-</script>
 {% endblock %}

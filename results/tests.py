@@ -43,9 +43,9 @@ class TuitionSidebarLibraryLinksTests(TestCase):
 
 
 class SchoolAdminMainButtonsTests(TestCase):
-    """Buttons that duplicate sidebar items (Asset Management → Sports & Clubs)
-    must be gone from the main dashboard-button grid, while staying in the
-    sidebar, and the non-duplicate buttons must remain."""
+    """Buttons that duplicate sidebar items (Asset Management, ERP, Library,
+    Sports) must be gone from the main dashboard-button grid, while staying in
+    the sidebar, and the non-duplicate buttons must remain."""
 
     def setUp(self):
         # A School Admin (not a superuser — superusers get the CEO control tower)
@@ -71,10 +71,13 @@ class SchoolAdminMainButtonsTests(TestCase):
                      "module_library:dashboard", "module_sports:dashboard"]:
             self.assertNotContains(resp, f'href="{reverse(name)}" class="dashboard-button')
 
-        # …but they are still reachable via the sidebar menu
+        # …but they are still reachable via the sidebar menu. Sports & Clubs
+        # joined EduSport, so the sidebar now carries the EduSport tenant entry
+        # instead of a second, duplicate sports link.
         for name in ["asset_dashboard", "module_erp:dashboard",
-                     "module_library:dashboard", "module_sports:dashboard"]:
+                     "module_library:dashboard"]:
             self.assertContains(resp, f'href="{reverse(name)}"')
+        self.assertContains(resp, f'href="{reverse("edusport:home")}"')
 
 
 class SchoolAdminSidebarClassesSubmenuTests(TestCase):
@@ -1139,7 +1142,8 @@ class SidebarPermissionsTests(TestCase):
         page = self.client.get(reverse("school_admin_dashboard"))
         body = page.content.decode()
         self.assertIn("Transport &amp; Fleet", body)
-        self.assertIn("Sports &amp; Clubs", body)
+        self.assertIn("EduSport", body)
+        self.assertNotIn("Sports &amp; Clubs", body)
         self.assertIn("Payroll &amp; HR", body)
 
     def test_sidebar_perms_map_reflects_grants(self):

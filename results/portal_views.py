@@ -15,8 +15,16 @@ from django.db.models import Sum
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
-from .models import Fee, FeeStructure, Invoice, Student
+from .models import (
+    Exam,
+    Fee,
+    FeeStructure,
+    Invoice,
+    ResultPublication,
+    Student,
+)
 from .portal import (
+    _current_term,
     parent_children,
     parent_dashboard_data,
     portal_nav,
@@ -45,6 +53,16 @@ def _home_for_role(user):
         tuition_home = None
     if tuition_home:
         return tuition_home
+    if not getattr(user, "school_id", None) and role not in ("student", "parent"):
+        # An EduSport administrator created in the Control Tower has a login
+        # but no school of its own (standalone clubs). Their dashboard is the
+        # tenant workspace, not a school screen they cannot populate.
+        try:
+            from modules.edusport.access import memberships_for
+            if memberships_for(user).exists():
+                return "edusport:workspace"
+        except Exception:
+            pass
     if role == "staff":
         # A staff member added as an Accountant lands directly on the
         # Accountant (finance) dashboard; other roles get the generic hub.
@@ -64,7 +82,7 @@ def _home_for_role(user):
     }.get(role, "dashboard")
 
 
-def _portal_ctx(user, data):
+def _portal_ctx(user, data, request=None):
     """Shared template context: nav, role, unread badge."""
     role = getattr(user, "role", "")
     try:
@@ -76,8 +94,13 @@ def _portal_ctx(user, data):
         sidebar_perms = _sidebar_perms(user)
     except Exception:
         sidebar_perms = {}
+    nav = portal_nav(role, user)
     return {
-        "nav": portal_nav(role, user),
+        "nav": nav,
+        # Grouped sidebar (collapsible <details> in portal_base). Roles whose
+        # items carry no `group` keep the flat list.
+        "nav_grouped": _grouped_nav(
+            nav, getattr(request, "path", None), open_all=(role == "teacher")),
         "portal_role": role,
         "unread": data.get("unread", 0) if isinstance(data, dict) else 0,
         "home_url": home_url,
@@ -85,20 +108,46 @@ def _portal_ctx(user, data):
     }
 
 
-def _grouped_nav(nav):
-    """Group nav items by their optional `group` key for the grouped sidebar.
-    Items without a group land in a trailing ungrouped section."""
+def _grouped_nav(nav, current_path=None, open_all=False):
+    """Group nav items by their `group` key, never dropping one.
+
+    Items without a group land in a trailing "More" section rather than
+    disappearing. A group is marked ``open`` when it holds the page being
+    viewed, so the current section is never collapsed on arrival.
+    ``open_all`` seeds every section expanded (the teacher hub shows the
+    whole map at once, like the design).
+    """
     order, groups = [], {}
     for item in nav:
-        g = item.get("group")
+        g = item.get("group") or "More"
         if g not in groups:
             groups[g] = []
             order.append(g)
         groups[g].append(item)
-    return [
-        {"label": g if g else "Menu", "items": groups[g]}
-        for g in order if g is not None
-    ] or None
+    if not order:
+        return None
+
+    def paths(items, with_hash):
+        out = set()
+        for item in items:
+            url = item.get("url") or ""
+            has_hash = "#" in url
+            if has_hash != with_hash:
+                continue
+            path = url.split("#")[0]
+            if path:
+                out.add(path)
+        return out
+
+    exact = [bool(current_path) and current_path in paths(groups[g], False) for g in order]
+    any_match = any(exact)
+    grouped = []
+    for i, g in enumerate(order):
+        opens = True if open_all else exact[i]
+        if not opens and not any_match and current_path:
+            opens = current_path in paths(groups[g], True)
+        grouped.append({"label": g, "items": groups[g], "open": opens})
+    return grouped
 
 
 def _parent_display_helpers(data):
@@ -112,12 +161,12 @@ def _parent_display_helpers(data):
     cohort = rs.get("cohort_size")
     medals = {1: "\U0001F947", 2: "\U0001F948", 3: "\U0001F949"}
     if pos:
-        medal = medals.get(pos, "")
-        data["position_display"] = f"{pos} of {cohort} {medal}".strip() if cohort else str(pos)
+        data["position_display"] = f"{pos} of {cohort}" if cohort else str(pos)
     else:
         data["position_display"] = "—"
     data["position_exam"] = rs.get("exam_name") or None
-    data["position_medal"] = medals.get(pos) if pos else None
+    if pos:
+        data["position_medal"] = medals.get(pos)
     # Outstanding fee, always positive, "KES X" format — real Invoice data.
     fees = snap.get("fees") or {}
     bal = fees.get("balance") or 0
@@ -167,7 +216,7 @@ def parent_fee_statement(request):
         if selected:
             child = next((c for c in children if c.student_id == selected), None)
         child = child or children[0]
-    ctx = _portal_ctx(user, {})
+    ctx = _portal_ctx(user, {}, request)
     ctx.update({
         "children": children,
         "page_title": "Fees Statement",
@@ -216,7 +265,7 @@ def teacher_dashboard(request):
     if getattr(user, "role", None) not in ("teacher", "staff"):
         return redirect(_home_for_role(user))
     data = teacher_dashboard_data(user)
-    ctx = _portal_ctx(user, data)
+    ctx = _portal_ctx(user, data, request)
     ctx.update({
         "d": data,
         "page_title": "Teacher Dashboard",
@@ -237,7 +286,7 @@ def staff_dashboard(request):
     if getattr(user, "role", None) != "staff":
         return redirect(_home_for_role(user))
     data = teacher_dashboard_data(user)
-    ctx = _portal_ctx(user, data)
+    ctx = _portal_ctx(user, data, request)
     ctx.update({
         "d": data,
         "page_title": "Staff Dashboard",
@@ -260,7 +309,7 @@ def parent_dashboard(request):
     selected = request.GET.get("child") or None
     data = parent_dashboard_data(user, selected_student_id=selected)
     helpers = _parent_display_helpers(data)
-    ctx = _portal_ctx(user, data)
+    ctx = _portal_ctx(user, data, request)
     ctx.update({
         "d": helpers,
         # Derived display values also exposed top-level so partials can use
@@ -270,8 +319,6 @@ def parent_dashboard(request):
         "page_title": "Parent Dashboard",
         "page_subtitle": "Your Child's Journey • Academic • Wellbeing • Future",
     })
-    # Grouped sidebar for the parent nav + support contact for the footer.
-    ctx["nav_grouped"] = _grouped_nav(ctx["nav"])
     # URL helpers (additive) so partials can link without nested template tags.
     from django.urls import reverse as _rev
     try:
@@ -314,13 +361,192 @@ def student_dashboard(request):
     if data is None:
         messages.error(request, "No student profile is linked to this account yet.")
         return redirect("login")
-    ctx = _portal_ctx(user, data)
+    ctx = _portal_ctx(user, data, request)
     ctx.update({
         "d": data,
         "page_title": "Student Dashboard",
         "page_subtitle": "Learn • Grow • Achieve",
     })
     return render(request, "results/portal/student_dashboard.html", ctx)
+
+
+# ----------------------------------------------------------------------
+# Student portal — exams, fees, library, report card PDF
+# ----------------------------------------------------------------------
+def _student_or_redirect(request):
+    """``(student, None)`` for a signed-in student, else ``(None, redirect)``.
+
+    Every student page resolves the learner from the session, never from a
+    URL id, so a student can only ever read their own records.
+    """
+    user = request.user
+    if getattr(user, "role", None) != "student":
+        return None, redirect(_home_for_role(user))
+    student = getattr(user, "student_profile", None)
+    if student is None:
+        messages.error(request, "No student profile is linked to this account yet.")
+        return None, redirect("login")
+    return student, None
+
+
+@login_required
+def student_exams(request):
+    """The school's active papers for the current term and their state."""
+    student, bounce = _student_or_redirect(request)
+    if bounce:
+        return bounce
+    school = student.school
+    term = _current_term(school)
+    exams = Exam.objects.filter(school=school, is_active=True)
+    if term:
+        exams = exams.filter(term=term)
+    if not exams.exists():
+        exams = Exam.objects.filter(school=school, is_active=True)
+    published = bool(
+        student.student_class
+        and ResultPublication.is_published(school, student.student_class)
+    )
+    ctx = _portal_ctx(request.user, {}, request)
+    ctx.update({
+        "student": student,
+        "term": term,
+        "exams": exams.order_by("year", "id"),
+        "results_published": published,
+        "page_title": "My Exams",
+        "page_subtitle": "Papers and results for this term",
+    })
+    return render(request, "results/portal/student_exams.html", ctx)
+
+
+@login_required
+def student_fees(request):
+    """Fee statement for the signed-in learner (same data as the parent view)."""
+    student, bounce = _student_or_redirect(request)
+    if bounce:
+        return bounce
+    school = student.school
+    invoices = Invoice.objects.filter(student=student).order_by("-academic_year", "-id")
+    payments = Fee.objects.filter(student=student).order_by("-date_paid", "-id")[:50]
+    structures = FeeStructure.objects.filter(
+        school=school, student_class=student.student_class, is_active=True,
+    ).order_by("-academic_year", "-id")
+
+    billed = invoices.aggregate(t=Sum("grand_total"))["t"] or 0
+    paid = invoices.aggregate(t=Sum("paid_amount"))["t"] or 0
+    direct = (
+        Fee.objects.filter(student=student, invoice_id__isnull=True)
+        .aggregate(t=Sum("amount"))["t"] or 0
+    )
+    paid_total = paid + direct
+    balance = max(int(round(billed - paid_total)), 0)
+
+    ctx = _portal_ctx(request.user, {}, request)
+    ctx.update({
+        "child": student,
+        "children": [student],
+        "selected": None,
+        "invoices": invoices,
+        "payments": payments,
+        "structures": structures,
+        "billed": billed,
+        "paid_total": paid_total,
+        "balance": balance,
+        "paid_pct": int(round(100 * float(paid_total) / float(billed))) if billed else 0,
+        "back_url": reverse("student_dashboard"),
+        "page_title": "Fees Statement",
+        "page_subtitle": "Invoices • Payment History • Fee Structure",
+    })
+    return render(request, "results/portal/parent_fee_statement.html", ctx)
+
+
+@login_required
+def student_library(request):
+    """Own library position: loans, reservations and unpaid fines."""
+    student, bounce = _student_or_redirect(request)
+    if bounce:
+        return bounce
+    loans = reservations = fines = []
+    unpaid = 0
+    try:
+        from modules.library.models import BookFine, BookLoan, BookReservation
+
+        loans = list(
+            BookLoan.objects.filter(student=student)
+            .select_related("copy__book")
+            .order_by("-borrowed_at")[:40]
+        )
+        reservations = list(
+            BookReservation.objects.filter(student=student)
+            .select_related("book")
+            .exclude(status="cancelled")
+            .order_by("created_at")[:20]
+        )
+        fines = list(
+            BookFine.objects.filter(student=student).select_related("loan__copy__book")
+            .order_by("-created_at")[:20]
+        )
+        unpaid = sum(
+            (f.amount for f in fines if f.status == "unpaid"), start=0
+        )
+    except Exception:  # noqa: BLE001 — module optional
+        pass
+    ctx = _portal_ctx(request.user, {}, request)
+    ctx.update({
+        "student": student,
+        "loans": loans,
+        "reservations": reservations,
+        "fines": fines,
+        "unpaid_total": unpaid,
+        "active_loans": [ln for ln in loans if ln.status == "borrowed"],
+        "page_title": "My Library",
+        "page_subtitle": "Loans • Reservations • Fines",
+    })
+    return render(request, "results/portal/student_library.html", ctx)
+
+
+@login_required
+def student_report_card_pdf(request):
+    """Download the signed-in learner's own published report card as a PDF."""
+    from django.http import HttpResponse
+
+    student, bounce = _student_or_redirect(request)
+    if bounce:
+        return bounce
+    school = student.school
+    from .report_cards import published_exam_rows
+
+    # Only exams published to this learner's class can be downloaded — the
+    # ?exam= parameter can never open an unpublished one.
+    rows = published_exam_rows(student)
+    if not rows:
+        messages.warning(request, "Your results have not been published yet.")
+        return redirect("student_results")
+    wanted = (request.GET.get("exam") or "").strip()
+    exam = None
+    if wanted.isdigit():
+        exam = next(
+            (r["exam"] for r in rows if r["exam"].id == int(wanted)), None)
+    exam = exam or rows[-1]["exam"]
+
+    from .portal_modules import _render_report_pdf
+
+    pdf = _render_report_pdf(school, student, exam, request)
+    if pdf is None:
+        messages.warning(request, "Your report card could not be generated yet.")
+        return redirect("student_results")
+    try:
+        from .audit import EVENT_TYPE_REPORT_CARD, log_event
+
+        log_event(request.user, school, f"Downloaded own report card (PDF): {student.name}",
+                  action_type=EVENT_TYPE_REPORT_CARD, module="portal",
+                  model_name="ReportCard", object_id=student.id, request=request)
+    except Exception:  # noqa: BLE001 — audit never blocks the download
+        pass
+    resp = HttpResponse(pdf, content_type="application/pdf")
+    resp["Content-Disposition"] = (
+        f'attachment; filename="report_card_{student.student_id or student.id}.pdf"'
+    )
+    return resp
 
 
 # ----------------------------------------------------------------------

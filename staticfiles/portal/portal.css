@@ -80,31 +80,76 @@ a { text-decoration: none; color: inherit; }
 .p-user .meta b { display: block; font-size: 13px; }
 .p-user .meta span { font-size: 11px; color: rgba(255,255,255,.65); }
 
-/* ---------- Sidebar ---------- */
+/* ---------- Sidebar: 100vh flex column (brand / scrolling nav / pinned foot) ---------- */
 .portal-sidebar {
-  width: 232px; flex-shrink: 0;
+  --text-on-dark-muted: rgba(245, 247, 250, .55);
+  --brand: var(--brand-blue);
+  --brand-light: #BFD3FF;
+  width: 252px; flex-shrink: 0;
+  display: flex; flex-direction: column;
+  height: 100vh; max-height: 100vh;
   background: linear-gradient(180deg, var(--navy-900) 0%, var(--navy-800) 100%);
-  color: #dbe6ff;
-  padding: 14px 10px 24px;
-  overflow-y: auto;
-  max-height: 100vh;
+  color: var(--text-on-dark);
   position: sticky; top: 0;
+  overflow: hidden;
 }
-.portal-sidebar::-webkit-scrollbar { width: 6px; }
-.portal-sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 3px; }
-.portal-sidebar .group-label {
-  font-size: 10px; letter-spacing: .12em; text-transform: uppercase;
-  color: rgba(219,230,255,.45); margin: 16px 10px 6px;
+
+/* 1. Nav list — the only scrolling region (the header carries the brand) */
+.ps-scroll {
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  padding: 8px 8px 12px;
+  scrollbar-width: thin;              /* Firefox */
+  scrollbar-color: rgba(255,255,255,.22) transparent;
 }
-.portal-sidebar a {
+.ps-scroll::-webkit-scrollbar { width: 4px; }
+.ps-scroll::-webkit-scrollbar-track { background: transparent; }
+.ps-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,.22); border-radius: 999px; }
+.ps-scroll::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.38); }
+
+.ps-group { margin-bottom: 2px; }
+.ps-group > summary {
+  list-style: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 12px 6px; border-radius: 8px;
+  font-size: 11px; font-weight: 500; color: var(--text-on-dark-muted);
+}
+.ps-group > summary::-webkit-details-marker { display: none; }
+.ps-group > summary:hover { color: var(--text-on-dark); }
+.ps-chev { flex-shrink: 0; opacity: .7; transition: transform .18s ease; }
+.ps-group[open] > summary .ps-chev { transform: rotate(180deg); }
+
+/* 3. Footer — pinned, 1px top border */
+.portal-sidebar .side-foot {
+  flex-shrink: 0; margin-top: 0; padding: 12px 16px;
+  border-top: 1px solid rgba(255,255,255,.1);
+}
+.portal-sidebar .side-foot b {
+  display: block; font-size: 13px; font-weight: 500; color: var(--text-on-dark);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.portal-sidebar .side-foot span { display: block; margin-top: 2px; font-size: 11px; color: var(--text-on-dark-muted); }
+
+/* Item rows: one icon column, one padding, 44px minimum height */
+.portal-sidebar a.ps-item {
   display: flex; align-items: center; gap: 10px;
-  padding: 9px 12px; border-radius: 9px; margin-bottom: 2px;
-  color: #cdd9f7; font-size: 13.5px; transition: background .15s, color .15s;
+  min-height: 44px; padding: 0 12px; margin-bottom: 2px;
+  border-radius: 9px; text-align: left; text-decoration: none;
+  color: #CDD9F7; font-size: 13.5px; font-weight: 400;
+  transition: background .15s, color .15s;
 }
-.portal-sidebar a:hover { background: rgba(255,255,255,.08); color: #fff; }
-.portal-sidebar a.active { background: var(--blue-600); color: #fff; font-weight: 600; }
-.portal-sidebar a .ic { width: 20px; text-align: center; flex-shrink: 0; }
-.portal-sidebar .side-foot { margin-top: 22px; padding: 12px 10px; border-top: 1px solid rgba(255,255,255,.1); font-size: 11px; color: rgba(219,230,255,.55); }
+.portal-sidebar a.ps-item:hover { background: rgba(255,255,255,.07); color: #fff; }
+.portal-sidebar a.ps-item.active { background: var(--brand); color: #fff; font-weight: 500; }
+.ps-ic-wrap { width: 20px; height: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.ps-ic { width: 20px; height: 20px; display: block; color: inherit; }
+.portal-sidebar a.ps-item.active .ps-ic { color: var(--brand-light); }
+.ps-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-emoji { line-height: 1; }
+
+/* Locked (plan or permission) rows keep their place, dimmed, with a lock */
+.portal-sidebar a.ps-item.locked-link { opacity: .6; cursor: pointer; }
+.portal-sidebar a.ps-item.locked-link:hover { opacity: 1; background: rgba(255,255,255,.07); }
+.ps-lock { display: flex; align-items: center; flex-shrink: 0; }
+.ps-lock .ps-ic { width: 14px; height: 14px; }
 
 /* ---------- Page head ---------- */
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
@@ -351,12 +396,12 @@ body.dark-mode .portal-sidebar {
   background: var(--eh-navy-900);
   color: #cbd5e1;
 }
-body.dark-mode .portal-sidebar .group-label,
+body.dark-mode .portal-sidebar .side-foot b { color: var(--text-on-dark); }
 body.dark-mode .portal-sidebar .side-foot,
-body.dark-mode .portal-sidebar a.locked-link { color: #64748b; }
-body.dark-mode .portal-sidebar a:not(.locked-link) { color: #dbe6ff; }
-body.dark-mode .portal-sidebar a:not(.locked-link):hover,
-body.dark-mode .portal-sidebar a:not(.locked-link).active { color: #fff; background: rgba(255,255,255,.08); }
+body.dark-mode .ps-group > summary { color: rgba(245,247,250,.55); }
+body.dark-mode .portal-sidebar a.ps-item { color: #dbe6ff; }
+body.dark-mode .portal-sidebar a.ps-item:hover { color: #fff; background: rgba(255,255,255,.07); }
+body.dark-mode .portal-sidebar a.ps-item.active { color: #fff; background: var(--brand-blue); }
 body.dark-mode .portal-header { background: var(--eh-navy-900); }
 body.dark-mode .portal-content { background: #0b1220; }
 body.dark-mode .portal-footer { color: #64748b; }
@@ -631,3 +676,64 @@ img, video, canvas, svg, iframe { max-width: 100%; height: auto; }
   }
 }
 
+/* ---------- Teacher hub: teal shell (matches the teacher dashboard) ---------- */
+body.portal-teacher .portal-sidebar {
+  --brand: #0e7268;
+  --brand-light: #99f6e4;
+  --text-on-dark-muted: rgba(236, 253, 250, .55);
+  background: linear-gradient(180deg, #08343a 0%, #0d5b53 100%);
+  border-right: 1px solid rgba(153, 246, 228, .12);
+}
+body.portal-teacher .portal-sidebar .side-foot {
+  border-color: rgba(153, 246, 228, .18);
+}
+body.portal-teacher .portal-sidebar .ps-group > summary { color: rgba(204, 251, 241, .62); }
+body.portal-teacher .portal-sidebar .ps-group > summary:hover { color: #ecfdf5; }
+body.portal-teacher .portal-sidebar a.ps-item { color: #cdebe5; }
+body.portal-teacher .portal-sidebar a.ps-item:hover { background: rgba(153, 246, 228, .12); color: #fff; }
+body.portal-teacher .portal-sidebar a.ps-item.active {
+  background: #0e7268; color: #fff; font-weight: 600;
+  box-shadow: inset 3px 0 0 #5eead4;
+}
+
+/* Parent portal: same teal shell as the parent dashboard hero. */
+body.portal-parent .portal-sidebar {
+  --brand: #0e6f66;
+  --brand-light: #8fe3d6;
+  --text-on-dark-muted: rgba(236, 253, 250, .55);
+  background: linear-gradient(180deg, #0a3f3d 0%, #0e5f57 100%);
+  border-right: 1px solid rgba(143, 227, 214, .12);
+}
+body.portal-parent .portal-sidebar .side-foot { border-color: rgba(143, 227, 214, .18); }
+body.portal-parent .portal-sidebar .ps-group > summary { color: rgba(204, 251, 241, .62); }
+body.portal-parent .portal-sidebar .ps-group > summary:hover { color: #ecfdf5; }
+body.portal-parent .portal-sidebar a.ps-item { color: #cdebe5; }
+body.portal-parent .portal-sidebar a.ps-item:hover { background: rgba(143, 227, 214, .12); color: #fff; }
+body.portal-parent .portal-sidebar a.ps-item.active {
+  background: #0e6f66; color: #fff; font-weight: 600;
+  box-shadow: inset 3px 0 0 #5eead4;
+}
+
+/* ---------- Sidebar polish shared by every portal role ---------- */
+.portal-sidebar { width: 244px; border-right: 1px solid rgba(255, 255, 255, .06); }
+.ps-scroll { padding: 12px 10px 16px; }
+.ps-group { margin-bottom: 1px; }
+.ps-group > summary {
+  padding: 13px 10px 6px; font-size: 12px; font-weight: 600; letter-spacing: .01em;
+}
+.portal-sidebar a.ps-item,
+body.portal-teacher .portal-sidebar a.ps-item {
+  min-height: 38px; padding: 0 10px; margin-bottom: 1px;
+  border-radius: 8px; font-size: 13px;
+}
+.portal-sidebar a.ps-item .ps-ic { width: 18px; height: 18px; }
+.ps-ic-wrap { width: 18px; height: 18px; }
+.portal-sidebar .side-foot { padding: 12px 14px; }
+.portal-sidebar .side-foot b { font-size: 12.5px; }
+
+/* Sidebar needs to stay usable at short viewport heights (laptop 768/800). */
+@media (max-height: 780px) {
+  .portal-sidebar a.ps-item, body.portal-teacher .portal-sidebar a.ps-item { min-height: 34px; }
+  .ps-group > summary { padding: 9px 10px 5px; }
+  .ps-scroll { padding-top: 8px; }
+}

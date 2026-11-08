@@ -356,9 +356,9 @@
 
             <div class="access-pill">🛡️ Secure Portal Access</div>
 
-            {% if form.errors %}
+            {% if form.errors or login_error %}
                 <div class="login-error">
-                    Invalid username or password. Please try again.
+                    {% if login_error %}{{ login_error }}{% else %}Invalid username or password. Please try again.{% endif %}
                 </div>
             {% endif %}
 

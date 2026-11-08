@@ -524,3 +524,131 @@ class TeacherCreateAdminApproveTests(TestCase):
     def test_teacher_transport_nav_absent(self):
         nav = portal_nav("teacher", self.tuser)
         self.assertNotIn("Transport", [i["label"] for i in nav])
+
+
+class MarksApprovalFlowTests(TestCase):
+    """Teacher submits marks → school admin approves → report cards.
+
+    Regression: submissions lived only in MarkEntryBatch, which the admin's
+    approval page never read, and approval never wrote Result rows — so
+    approved marks could not reach a report card at all.
+    """
+
+    def setUp(self):
+        from .models import Notification
+
+        self.Notification = Notification
+        self.school = make_school(code="APPR1", name="Approval School")
+        self.admin = make_admin(self.school, username="appr-admin")
+        self.tuser = make_teacher_user(self.school, username="appr-teacher")
+        self.teacher = make_teacher(self.school, user=self.tuser, name="Mikelo O")
+        self.klass = SchoolClass.objects.create(
+            name="Grade 9", school=self.school, teacher=self.teacher)
+        self.subject = Subject.objects.create(school=self.school, name="English")
+        self.teacher.subjects.add(self.subject)
+        self.teacher.classes.add(self.klass)
+        self.exam = Exam.objects.create(name="End Year Exam", year=2026, school=self.school)
+        self.students = [
+            Student.objects.create(school=self.school, student_id=f"A{i:03d}",
+                                   name=f"Learner {i}", student_class=self.klass)
+            for i in range(3)
+        ]
+
+    def _submit(self, scores=(70, 55, 90)):
+        data = {
+            "class": self.klass.id, "exam": self.exam.id, "subject": self.subject.id,
+            "action": "submit",
+        }
+        for student, score in zip(self.students, scores):
+            data[f"score_{student.id}"] = str(score)
+        c = Client(); c.force_login(self.tuser)
+        c.post(reverse("teacher_marks_entry"), data)
+        return MarkEntryBatch.objects.get(
+            school_class=self.klass, exam=self.exam, subject=self.subject)
+
+    def test_submission_appears_on_the_admin_approval_page(self):
+        self._submit()
+        c = Client(); c.force_login(self.admin)
+        resp = c.get(reverse("approval_dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Teacher Mark Submissions")
+        self.assertContains(resp, "awaiting approval")
+        self.assertContains(resp, "English")
+        self.assertContains(resp, "Mikelo O")
+        self.assertEqual(resp.context["pending_batch_count"], 1)
+
+    def test_submission_notifies_the_school_admin(self):
+        self._submit()
+        note = self.Notification.objects.filter(school=self.school).last()
+        self.assertIsNotNone(note)
+        self.assertIn("awaiting your approval", note.message)
+        self.assertIn("English", note.message)
+
+    def test_approval_writes_marks_onto_report_cards(self):
+        from .report_cards import build_report_card_context
+
+        batch = self._submit()
+        c = Client(); c.force_login(self.admin)
+        resp = c.post(
+            reverse("admin_marks_batch_action", args=[batch.pk, "approve"]))
+        self.assertEqual(resp.status_code, 302)
+
+        batch.refresh_from_db()
+        self.assertEqual(batch.status, "approved")
+        self.assertTrue(all(e.status == "approved" for e in batch.entries.all()))
+
+        results = Result.objects.filter(exam=self.exam, subject=self.subject)
+        self.assertEqual(results.count(), 3)
+        self.assertEqual(
+            sorted(results.values_list("marks", flat=True)), [55.0, 70.0, 90.0])
+        self.assertTrue(all(r.submitted_by_id == self.tuser.id for r in results))
+
+        # …and the report card built for the learner now has subject rows.
+        card = build_report_card_context(self.students[0], self.exam, self.school)
+        self.assertEqual(len(card["rows"]), 1)
+        self.assertEqual(card["rows"][0]["marks"], 70)
+
+    def test_approval_does_not_leave_a_second_pending_approval(self):
+        from .models import ResultApproval
+
+        batch = self._submit()
+        c = Client(); c.force_login(self.admin)
+        c.post(reverse("admin_marks_batch_action", args=[batch.pk, "approve"]))
+        self.assertEqual(
+            ResultApproval.objects.filter(status="pending").count(), 0)
+
+    def test_bulk_approve_syncs_every_batch(self):
+        batch = self._submit()
+        c = Client(); c.force_login(self.admin)
+        resp = c.post(reverse("admin_marks_bulk_approve"), {"batch": [batch.pk]})
+        self.assertEqual(resp.status_code, 302)
+        batch.refresh_from_db()
+        self.assertEqual(batch.status, "approved")
+        self.assertEqual(
+            Result.objects.filter(exam=self.exam, subject=self.subject).count(), 3)
+
+    def test_returned_batch_writes_no_marks(self):
+        batch = self._submit()
+        c = Client(); c.force_login(self.admin)
+        c.post(reverse("admin_marks_batch_action", args=[batch.pk, "return"]))
+        batch.refresh_from_db()
+        self.assertEqual(batch.status, "returned")
+        self.assertEqual(
+            Result.objects.filter(exam=self.exam, subject=self.subject).count(), 0)
+
+    def test_approval_updates_marks_that_already_exist(self):
+        Result.objects.create(
+            school=self.school, student=self.students[0], subject=self.subject,
+            exam=self.exam, marks=10.0,
+        )
+        batch = self._submit(scores=(70, 55, 90))
+        c = Client(); c.force_login(self.admin)
+        c.post(reverse("admin_marks_batch_action", args=[batch.pk, "approve"]))
+        self.assertEqual(
+            Result.objects.get(
+                student=self.students[0], subject=self.subject, exam=self.exam
+            ).marks,
+            70.0,
+        )
+        self.assertEqual(
+            Result.objects.filter(exam=self.exam, subject=self.subject).count(), 3)

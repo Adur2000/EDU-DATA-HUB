@@ -40,6 +40,7 @@ from .models import (
     Invoice,
     LearningMaterial,
     Result,
+    ResultPublication,
     SchoolClass,
     SchoolEvent,
     Student,
@@ -249,12 +250,48 @@ class PortalBackend(ModelBackend):
 # 2. Account provisioning (school-managed credentials)
 # --------------------------------------------------------------------------
 
+def student_login_username(student):
+    """The username a student signs in with: SCHOOLCODE:STUDENTID.
+
+    Single source of truth — provisioning, the admissions list and the student
+    profile all read the login name from here.
+    """
+    return f"{(student.school.code or 'SCH').upper()}:{student.student_id}".upper()
+
+
+def student_login_credentials(student):
+    """What the school can hand a student: login name, issued password, state.
+
+    state is one of
+      missing  — no portal account yet (the password shown is what it will be)
+      default  — account exists and still uses the issued Student ID password
+      custom   — the student has changed it; only a reset restores the default
+      inactive — the account exists but sign-in is blocked
+    """
+    user = student.user
+    if user is None:
+        state = "missing"
+    elif not user.is_active:
+        state = "inactive"
+    elif user.must_change_password:
+        state = "default"
+    else:
+        state = "custom"
+    return {
+        "username": user.username if user else student_login_username(student),
+        "password": student.student_id if state in ("missing", "default") else "",
+        "default_password": student.student_id,
+        "state": state,
+        "parent_phone": student.parent_phone or "",
+    }
+
+
 def provision_student_account(student, raw_password=None):
     """Create/link the student portal user. Password defaults to the student ID."""
     if student.user:
         user = student.user
     else:
-        username = f"{(student.school.code or 'SCH').upper()}:{student.student_id}".upper()
+        username = student_login_username(student)
         user, created = User.objects.get_or_create(
             username__iexact=username,
             defaults={
@@ -372,6 +409,16 @@ def _items(rows):
     return [i for i in rows if i]
 
 
+def _grp(items, group):
+    """Tag nav items with their sidebar group (keeping order, never dropping)."""
+    out = []
+    for item in items:
+        if item:
+            item.setdefault("group", group)
+        out.append(item)
+    return out
+
+
 def _locked(user, key, label, icon):
     """Nav item for a plan-locked module: routes to the upgrade page."""
     try:
@@ -439,34 +486,45 @@ def portal_nav(role, user=None):
             _perms = None
     if role == "teacher":
         comm_dash = _r("module_communication:dashboard")
-        nav = [
-            {"label": "Dashboard", "icon": "⌂", "url": _r("teacher_dashboard")},
-            {"label": "My Classes", "icon": "🎓", "url": _r("teacher_dashboard") + "#classes"},
-            _perm_nav(user, "upload", "can_upload_marks", "Marks Entry", "✏️",
+        hub = _r("teacher_dashboard") or ""
+        nav = []
+        # Overview
+        nav += _grp([
+            {"label": "Dashboard", "icon": "home", "url": _r("teacher_dashboard")},
+            {"label": "Notifications", "icon": "bell", "url": _r("notifications")},
+        ], "Overview")
+        # Academics — every teaching surface, in the order a teacher works.
+        nav += _grp([
+            {"label": "My Classes", "icon": "users", "url": hub + "#classes"},
+            _perm_nav(user, "upload", "can_upload_marks", "Marks Entry", "pencil",
                       _r("teacher_marks_entry"), "marks", perms=_perms),
-            _perm_nav(user, "results", "can_view_results", "Results (Approved)", "📊",
-                      _r("teacher_marks_results"), "results"),
-            _perm_nav(user, "results", "can_view_results", "Report Cards", "📄",
+            _perm_nav(user, "results", "can_view_results", "Results (Approved)", "chart",
+                      _r("teacher_marks_results"), "results", perms=_perms),
+            _perm_nav(user, "results", "can_view_results", "Report Cards", "file",
                       _r("teacher_report_cards"), "results", perms=_perms),
-            _perm_nav(user, "attendance", "can_mark_attendance", "Attendance", "✅",
-                      _r("teacher_attendance_tabs"), "attendance", perms=_perms),
-            _perm_nav(user, "exams", "can_manage_exams", "Exams", "🗂",
+            _perm_nav(user, "exams", "can_manage_exams", "Exams", "clipboard",
                       _r("manage_exams"), "exams", perms=_perms),
-            _perm_nav(user, "timetable", "can_view_timetable", "Timetable", "🕐",
+            _perm_nav(user, "timetable", "can_view_timetable", "Timetable", "calendar",
                       _r("timetable_grid"), "timetable", perms=_perms),
-            {"label": "Learning Material", "icon": "📚", "url": _r("teacher_materials")},
-            {"label": "HR & Staff Services", "icon": "🧑‍💼", "url": _r("teacher_hr_services")},
-            _perm_nav(user, "communication", "can_access_communication", "Messages", "✉",
-                      comm_dash, "communication", perms=_perms),
-            {"label": "News Centre", "icon": "📰", "url": _r("module_communication:news_home")},
-            {"label": "Notifications", "icon": "🔔", "url": _r("notifications")},
-            _perm_nav(user, "analytics", "can_view_analytics", "Analytics", "📈",
+            {"label": "Learning Material", "icon": "book", "url": _r("teacher_materials")},
+            _perm_nav(user, "analytics", "can_view_analytics", "Analytics", "trending",
                       _r("teacher_analytics"), "analytics", perms=_perms),
+        ], "Academics")
+        # Attendance
+        nav += _grp([
+            _perm_nav(user, "attendance", "can_mark_attendance", "Attendance", "check-circle",
+                      _r("teacher_attendance_tabs"), "attendance", perms=_perms),
+        ], "Attendance")
+        # School life
+        school_life = [
+            _perm_nav(user, "communication", "can_access_communication", "Messages", "mail",
+                      comm_dash, "communication", perms=_perms),
+            {"label": "News Centre", "icon": "news", "url": _r("module_communication:news_home")},
         ]
         for key, label, icon in (
-            ("sports", "Sports & Clubs", "🏅"),
-            ("discipline", "Discipline", "⚖"),
-            ("library", "Library", "📚"),
+            ("sports", "Sports & Clubs", "trophy"),
+            ("discipline", "Discipline", "scale"),
+            ("library", "Library", "library"),
         ):
             item = _locked(user, key, label, icon) if user else None
             if item is None:
@@ -475,14 +533,19 @@ def portal_nav(role, user=None):
                             "library": "module_library:dashboard"}[key])
                 item = _perm_nav(user, key, f"can_access_{key}", label, icon,
                                  dash, key, perms=_perms)
-            nav.append(item)
-        nav.append({"label": "Settings", "icon": "⚙️", "url": _r("teacher_settings")})
+            school_life.append(item)
+        nav += _grp(school_life, "School life")
+        # Staff and account
+        nav += _grp([
+            {"label": "HR & Staff Services", "icon": "briefcase", "url": _r("teacher_hr_services")},
+            {"label": "Settings", "icon": "settings", "url": _r("teacher_settings")},
+        ], "Staff and account")
     elif role == "staff":
         # Non-teaching staff: a light workspace (teacher hub shell renders
         # an empty schedule when the account has no Teacher record).
         nav = [
-            {"label": "Dashboard", "icon": "⌂", "url": _r("staff_dashboard")},
-            {"label": "Notifications", "icon": "🔔", "url": _r("notifications")},
+            {"label": "Dashboard", "icon": "home", "url": _r("staff_dashboard")},
+            {"label": "Notifications", "icon": "bell", "url": _r("notifications")},
         ]
     elif role == "parent":
         pay = _r("module_payments:parent_payment_home")
@@ -506,17 +569,40 @@ def portal_nav(role, user=None):
             {"label": "Help Centre", "icon": "❓", "url": _r("module_documentation:help_home"), "group": "School Life"},
         ]
     elif role == "student":
+        # Badges mirror the dashboard: fee balance and papers in this term.
+        fee_badge = exam_badge = ""
+        student = getattr(user, "student_profile", None) if user is not None else None
+        if student is not None:
+            try:
+                balance = _fee_summary(student.school, [student])[0].get("balance") or 0
+                if balance:
+                    fee_badge = f"KES {int(balance):,}"
+            except Exception:  # noqa: BLE001
+                fee_badge = ""
+            try:
+                term = _current_term(student.school)
+                papers = Exam.objects.filter(school=student.school, is_active=True)
+                if term:
+                    papers = papers.filter(term=term)
+                if not papers.exists():
+                    papers = Exam.objects.filter(school=student.school, is_active=True)
+                if papers.count():
+                    exam_badge = f"{papers.count()} new"
+            except Exception:  # noqa: BLE001
+                exam_badge = ""
         nav = [
-            {"label": "Dashboard", "icon": "⌂", "url": _r("student_dashboard")},
-            {"label": "My Timetable", "icon": "🕐", "url": _r("student_dashboard") + "#timetable"},
-            {"label": "My Results", "icon": "📊", "url": _r("student_results")},
-            {"label": "Attendance", "icon": "✅", "url": _r("student_dashboard") + "#attendance"},
-            {"label": "Sports & Clubs", "icon": "🏅", "url": _r("module_sports:student_view")},
-            {"label": "Library", "icon": "📚", "url": _r("module_library:dashboard")},
-            {"label": "Transport", "icon": "🚌", "url": _r("student_dashboard") + "#transport"},
-            {"label": "School Events", "icon": "📅", "url": _r("student_dashboard") + "#events"},
-            {"label": "Notifications", "icon": "🔔", "url": _r("notifications")},
-            {"label": "My Account", "icon": "👤", "url": _r("student_dashboard") + "#account"},
+            {"label": "Dashboard", "icon": "home", "url": _r("student_dashboard")},
+            {"label": "My Timetable", "icon": "calendar", "url": _r("student_dashboard") + "#timetable"},
+            {"label": "My Results", "icon": "chart", "url": _r("student_results")},
+            {"label": "Exams", "icon": "clipboard", "url": _r("student_exams"), "badge": exam_badge},
+            {"label": "Attendance", "icon": "check-circle", "url": _r("student_dashboard") + "#attendance"},
+            {"label": "Fees", "icon": "wallet", "url": _r("student_fees"), "badge": fee_badge},
+            {"label": "Library", "icon": "book", "url": _r("student_library")},
+            {"label": "Sports & Clubs", "icon": "trophy", "url": _r("module_sports:student_view")},
+            {"label": "Transport", "icon": "bus", "url": _r("student_dashboard") + "#transport"},
+            {"label": "School Events", "icon": "calendar", "url": _r("student_dashboard") + "#events"},
+            {"label": "Notifications", "icon": "bell", "url": _r("notifications")},
+            {"label": "My Account", "icon": "user", "url": _r("student_dashboard") + "#account"},
         ]
 
     # Driver Tracking Mode entry point — only shown to accounts linked to an
@@ -528,8 +614,9 @@ def portal_nav(role, user=None):
             if Driver.objects.filter(user=user, status="active").exists():
                 nav.append({
                     "label": "Track My Bus",
-                    "icon": "🚍",
+                    "icon": "bus",
                     "url": _r("module_transport:driver_tracking"),
+                    "group": "School life",
                 })
         except Exception:
             pass
@@ -874,8 +961,27 @@ def student_dashboard_data(user):
         )
     ][:30]
 
-    # KPIs
-    att = Attendance.objects.filter(student=student)
+    # compact Mon–Fri strip for the "This week" card
+    _day_counts = {}
+    for _row in data["week_rows"]:
+        _day_counts[_row["day"]] = _day_counts.get(_row["day"], 0) + 1
+    data["week_days"] = [
+        {"day": d[:3], "full": d, "count": _day_counts.get(d, 0)} for d in DAYS
+    ]
+
+    # KPIs — attendance window is the current term when the school has one
+    term = data.get("term")
+    att_all = Attendance.objects.filter(student=student)
+    att = att_all
+    attendance_scope = "All year"
+    if term and term.start_date and term.end_date:
+        att = att_all.filter(date__gte=term.start_date, date__lte=term.end_date)
+        attendance_scope = term.name
+        if not att.exists():
+            # Nothing recorded inside the term window yet — show the full
+            # history, labelled honestly instead of a blank 0%.
+            att, attendance_scope = att_all, "All year"
+    data["attendance_scope"] = attendance_scope
     data["kpis"] = {
         "classes_today": len({s["subject"] for s in data["schedule"]}),
         "attendance_rate": _attendance_rate(att),
@@ -884,18 +990,98 @@ def student_dashboard_data(user):
             "absent": att.filter(status="Absent").count(),
             "late": att.filter(status="Late").count(),
         },
+        "attendance_total": att.count(),
     }
-    next_exam = Exam.objects.filter(school=school, is_active=True).order_by("year").first()
-    data["next_exam"] = next_exam
+    data["attendance_term"] = term
 
-    # results (own only)
-    results = Result.objects.filter(student=student, school=school).select_related("subject", "exam")
-    data["results_summary"] = _result_summary(results)
-    data["subject_avg"] = _subject_averages(results, limit=6)
-    data["recent_results"] = results.select_related("subject", "exam").order_by("-created_at")[:6]
+    # exams — the school's active papers for this term (no timetable model
+    # exists, so the list carries the exam + term/year rather than a date).
+    exams = Exam.objects.filter(school=school, is_active=True)
+    exams_fallback = False
+    if term:
+        exams = exams.filter(term=term)
+    if not exams.exists():
+        exams = Exam.objects.filter(school=school, is_active=True)
+        exams_fallback = True
+    data["exams"] = list(exams.order_by("-year", "-id")[:4])
+    data["exams_count"] = exams.count()
+    data["exams_fallback"] = exams_fallback
+    data["exam_rows"] = [
+        {
+            "name": e.name,
+            "year": e.year,
+            "max_score": e.max_score,
+            "term": e.term.name if e.term else "",
+            "chip": (e.term.name.replace("Term ", "T") if e.term else str(e.year)),
+            "chip_sub": "Term" if e.term else "Year",
+        }
+        for e in data["exams"]
+    ]
 
-    # fees (own)
+    # results — published report cards only (never unpublished marks)
+    data["report"] = None
+    data["results_published"] = False
+    data["report_exam"] = None
+    data["term_label"] = term.name if term else ""
+    if student.student_class:
+        try:
+            from .report_cards import build_report_card_context, latest_published_exam
+
+            # The newest exam actually published to this class — never the
+            # newest exam overall, which could still be awaiting publication.
+            exam = latest_published_exam(student)
+            if exam is not None:
+                card = build_report_card_context(student, exam, school)
+                if card and card.get("rows"):
+                    data["results_published"] = True
+                    data["report"] = card
+                    data["report_exam"] = exam
+                    data["term_label"] = card.get("term_label") or data["term_label"]
+                    _code = card.get("overall_pl") or ""
+                    # A–E systems read as "Grade B"; CBC codes read better as
+                    # their full name (ME1 → Meeting Expectations).
+                    data["grade_label"] = (
+                        f"Grade {_code}" if 0 < len(_code) <= 2
+                        else (card.get("overall_label") or _code)
+                    )
+        except Exception:  # noqa: BLE001 — a missing card never breaks the dashboard
+            data["report"] = None
+
+    # library — own loans, reservations and unpaid fines (module is optional)
+    data["library"] = {"loans": [], "loan_count": 0, "unpaid_fines": 0,
+                       "reservations": 0, "fine_count": 0}
+    try:
+        from modules.library.models import BookFine, BookLoan, BookReservation
+
+        loans = BookLoan.objects.filter(student=student, status="borrowed") \
+            .select_related("copy__book").order_by("due_date", "borrowed_at")
+        fines = BookFine.objects.filter(student=student, status="unpaid") \
+            .aggregate(total=Sum("amount"), n=Count("id"))
+        data["library"] = {
+            "loans": list(loans[:3]),
+            "loan_count": loans.count(),
+            "unpaid_fines": fines["total"] or 0,
+            "fine_count": fines["n"] or 0,
+            "reservations": BookReservation.objects.filter(
+                student=student, status__in=["waiting", "ready"]).count(),
+        }
+    except Exception:  # noqa: BLE001 — library module not installed
+        pass
+
+    # fees (own) + the paid percentage the student card shows
     data["fees"] = _fee_summary(school, [student])[0]
+    fees = data["fees"]
+    fees["paid_pct"] = (
+        int(round(100 * float(fees["paid"]) / float(fees["expected"])))
+        if fees.get("expected") else (100 if not fees.get("balance") else 0)
+    )
+    fees["is_clear"] = not fees.get("balance")
+
+    # identity bits the header and cards reuse
+    name_parts = (student.name or "").split()
+    data["first_name"] = name_parts[0] if name_parts else ""
+    data["initials"] = "".join(p[0] for p in name_parts[:2]).upper() or "🎓"
+    data["stream"] = getattr(student.student_class, "stream", None) if student.student_class else None
 
     # school life
     data["discipline_count"] = DisciplineRecord.objects.filter(student=student, status="Open").count()

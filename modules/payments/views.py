@@ -71,6 +71,23 @@ def parent_payment_home(request):
     )
     enabled = bool(school_settings and school_settings.payments_enabled
                    and school_settings.is_active)
+    # Say exactly what is missing instead of a vague "coming soon": the school
+    # can enable the switch but still have no PayBill/Till to collect into.
+    blocked_reason = ""
+    if student and not enabled:
+        blocked_reason = (
+            f"M-Pesa payments for {student.school.name} are being activated."
+        )
+    elif student and not school_settings.effective_short_code:
+        blocked_reason = (
+            f"{student.school.name} has not added its M-Pesa PayBill or Till "
+            "number yet."
+        )
+    elif student:
+        try:
+            services.get_active_platform_config(school_settings.provider)
+        except services.PaymentConfigurationError as exc:
+            blocked_reason = str(exc)
     transactions = []
     if student:
         transactions = PaymentTransaction.objects.filter(student=student)[:10]
@@ -96,20 +113,38 @@ def parent_payment_home(request):
             "in_credit": paid_total > billed,
             "percent": int(round(paid_total / billed * 100)) if billed else 0,
         }
-    return render(request, "payments/parent.html", {
+    # Learners reach this page from their own statement, so send the
+    # "View Fees Statement" button back to the page they came from.
+    if request.user.role == "student":
+        statement_url = reverse("student_fees")
+    else:
+        statement_url = reverse("parent_fee_statement")
+        if student:
+            statement_url += f"?child={student.student_id}"
+
+    context = {
         "student": student,
         "school_settings": school_settings,
         "enabled": enabled,
+        "blocked_reason": blocked_reason,
         "transactions": transactions,
         "fee_ctx": fee_ctx,
+        "statement_url": statement_url,
         "is_portal": is_portal,
+        "is_student": request.user.role == "student",
         "base_template": (
             "results/portal/portal_base.html"
             if is_portal else "base.html"
         ),
         "page_title": "Pay Fees",
         "page_subtitle": "Secure M-Pesa payments • Instant receipts",
-    })
+    }
+    if is_portal:
+        # Full portal chrome (sidebar, home link) for portal users.
+        from results.portal_views import _portal_ctx
+
+        context.update(_portal_ctx(request.user, {}, request))
+    return render(request, "payments/parent.html", context)
 
 
 @login_required
@@ -207,7 +242,9 @@ def _parent_transaction_for(request, reference):
     user = request.user
     if tx.parent_id == user.id:
         return tx
-    if user.role == "parent" and services.parent_owns_student(user, tx.student):
+    # Parents see their children's payments; a learner sees their own.
+    # Staff were never routed through this helper.
+    if user.role in ("parent", "student") and services.parent_owns_student(user, tx.student):
         return tx
     return None
 

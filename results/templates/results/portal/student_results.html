@@ -1,29 +1,288 @@
 {% extends "results/portal/portal_base.html" %}
 {% block portal_content %}
+{# The exact stylesheet the school-admin report card uses — one design, no fork. #}
+{% include "results/report_card_style.html" %}
 <style>
-  .sr-wrap{max-width:900px;margin:0 auto;}
-  .card{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:20px;margin-bottom:14px;}
-  .btn{display:inline-block;padding:8px 16px;border-radius:8px;font-size:9.5pt;font-weight:600;text-decoration:none;border:none;cursor:pointer;}
-  .btn-p{background:linear-gradient(135deg,#1e3c72,#2a5298);color:#fff;}
-  .empty{padding:26px;text-align:center;color:#94a3b8;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;}
+  .sr-wrap{max-width:1080px;margin:0 auto;}
+  .sr-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px;}
+  .sr-head h1{margin:0;font-size:22px;letter-spacing:-.01em;color:#0f172a;}
+  .sr-head p{margin:4px 0 0;font-size:.82rem;color:#64748b;}
 
-  /* ---- Android / phone (<768px) ---- */
-  @media (max-width:767px){
-    .sr-wrap{padding:0 4px;}
-    .card{padding:14px;}
+  .sr-card{background:#fff;border:1px solid #e5e9f0;border-radius:14px;padding:16px 18px;margin-bottom:14px;
+    box-shadow:0 1px 3px rgba(15,23,42,.05);}
+  .sr-card h2{margin:0 0 2px;font-size:14px;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:7px;}
+  .sr-card .hint{font-size:.75rem;color:#64748b;margin:0 0 12px;}
+
+  /* ---- filters ---- */
+  .sr-filters{display:flex;gap:9px;flex-wrap:wrap;align-items:flex-end;}
+  .sr-field{display:flex;flex-direction:column;gap:4px;min-width:150px;}
+  .sr-field label{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#64748b;}
+  .sr-field select{padding:9px 10px;border:1.5px solid #e2e8f0;border-radius:9px;font:inherit;font-size:13px;
+    background:#fff;color:#0f172a;min-height:40px;max-width:230px;}
+  .sr-field select:focus{outline:none;border-color:#0B63CE;box-shadow:0 0 0 3px rgba(11,99,206,.12);}
+  .sr-btn{display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:9px;border:none;
+    font:inherit;font-size:13px;font-weight:800;cursor:pointer;text-decoration:none;min-height:40px;}
+  .sr-btn.primary{background:linear-gradient(135deg,#064E89,#0B63CE);color:#fff;}
+  .sr-btn.ghost{background:#f1f5f9;color:#0f172a;border:1px solid #e2e8f0;}
+  .sr-btn.small{padding:6px 11px;font-size:12px;min-height:32px;}
+  .sr-btn:hover{opacity:.93;}
+
+  /* ---- KPI strip ---- */
+  .sr-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;}
+  .sr-kpi{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:13px 15px;position:relative;
+    box-shadow:0 1px 3px rgba(15,23,42,.05);}
+  .sr-kpi .lbl{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#64748b;font-weight:800;}
+  .sr-kpi .num{font-size:23px;font-weight:800;color:#0f172a;line-height:1.2;margin-top:3px;}
+  .sr-kpi .sub{font-size:.72rem;color:#94a3b8;margin-top:2px;}
+  .sr-kpi .ic{position:absolute;top:11px;right:12px;font-size:15px;opacity:.5;}
+  .sr-up{color:#2E9B55;}.sr-down{color:#E74C3C;}.sr-flat{color:#64748b;}
+
+  /* ---- trend bars ---- */
+  .sr-chart{display:flex;align-items:flex-end;gap:10px;height:132px;padding:8px 4px 0;
+    border-bottom:1px solid #e2e8f0;overflow-x:auto;}
+  .sr-bar{flex:1 1 0;min-width:44px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;}
+  .sr-bar .val{font-size:10.5px;font-weight:800;color:#0f172a;margin-bottom:3px;white-space:nowrap;}
+  .sr-bar .col{width:100%;border-radius:6px 6px 0 0;background:#dbe7f7;min-height:4px;
+    transition:height .35s ease,background .2s;}
+  .sr-bar.sel .col{background:linear-gradient(180deg,#0B63CE,#064E89);}
+  .sr-chart-labels{display:flex;gap:10px;padding:6px 4px 0;overflow-x:auto;}
+  .sr-chart-labels .lb{flex:1 1 0;min-width:44px;text-align:center;font-size:10px;color:#64748b;line-height:1.25;}
+  .sr-chart-labels .lb b{display:block;color:#0f172a;font-size:10.5px;}
+
+  /* ---- past results table ---- */
+  .sr-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  .sr-table th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#64748b;
+    padding:8px 6px;border-bottom:1.5px solid #e2e8f0;font-weight:800;white-space:nowrap;}
+  .sr-table td{padding:9px 6px;border-bottom:1px solid #f1f5f9;color:#0f172a;vertical-align:middle;}
+  .sr-table tr:hover td{background:#f8fafc;}
+  .sr-table tr.cur td{background:#f0f7ff;}
+  .sr-pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:800;}
+  .sr-pill.ok{background:#dcfce7;color:#166534;}
+  .sr-pill.good{background:#e0f2fe;color:#075985;}
+
+  /* ---- the report card itself (identical to the school admin screen) ---- */
+  .sr-sheet-wrap{background:#eef2f7;border-radius:12px;padding:14px;overflow-x:auto;}
+  #report-sheet{width:210mm;min-height:297mm;padding:8mm;margin:0 auto;background:#fff;
+    box-shadow:0 6px 22px rgba(6,78,137,.18);}
+  @media (max-width:1180px){
+    #report-sheet{width:100%;min-height:0;padding:10px;box-shadow:none;}
+  }
+  @media print{
+    .no-print,.portal-sidebar,.portal-topbar,.sr-head,.sr-card:not(.sr-print){display:none !important;}
+    .sr-sheet-wrap{background:#fff;padding:0;border-radius:0;}
+    #report-sheet{width:100%;padding:0;box-shadow:none;}
+    @page{size:A4 portrait;margin:8mm;}
+  }
+
+  .sr-empty{padding:30px;text-align:center;color:#94a3b8;background:#f8fafc;
+    border:1px dashed #cbd5e1;border-radius:12px;}
+  .sr-empty b{display:block;color:#0f172a;font-size:14px;margin-bottom:4px;}
+
+  @media (max-width:900px){.sr-kpis{grid-template-columns:repeat(2,1fr);}}
+  @media (max-width:640px){
+    .sr-wrap{padding:0 2px;}
+    .sr-kpis{grid-template-columns:1fr 1fr;}
+    .sr-field{flex:1 1 100%;}
+    .sr-field select{max-width:none;width:100%;}
+    .sr-card{padding:14px;}
+    .sr-chart{height:110px;}
   }
 </style>
 
 <div class="sr-wrap">
-  {% if card %}
-    <div class="card">
-      <h3 style="margin:0 0 12px;">My Report Card</h3>
-      {% include "results/report_card_body.html" %}
+  <div class="sr-head no-print">
+    <div>
+      <h1>My Results</h1>
+      <p>
+        {% if student %}{{ student.name }}{% if student.student_class %} · {{ student.student_class }}{% endif %}
+        · Report cards published by {{ student.school.name }}{% else %}Report cards{% endif %}
+      </p>
+    </div>
+    {% if chosen %}
+      <a class="sr-btn primary" href="{% url 'student_report_card_pdf' %}?exam={{ chosen.exam.id }}">
+        ⬇ Download this card (PDF)
+      </a>
+    {% endif %}
+  </div>
+
+  {% if not student %}
+    <div class="sr-empty"><b>No student profile linked</b>
+      Your portal account is not linked to a student record yet. Ask the school office to link it.</div>
+  {% elif not all_rows %}
+    <div class="sr-empty">
+      <b>Your results have not been published yet</b>
+      As soon as your school publishes a report card to the portal, the card, your past results
+      and your progress will all appear here — and your parents see the same, instantly.
     </div>
   {% else %}
-    <div class="empty">
-      {% if student %}Results for this term have not been published yet — you'll get a notification when they are.
-      {% else %}No student profile is linked to this account.{% endif %}
+
+    {# ---------- filters ---------- #}
+    <div class="sr-card no-print">
+      <h2>🔎 Filter results</h2>
+      <p class="hint">{{ all_rows|length }} published report card{{ all_rows|length|pluralize }} available.</p>
+      <form method="get" action="{% url 'student_results' %}" class="sr-filters">
+        <div class="sr-field">
+          <label for="f-exam">Exam</label>
+          <select name="exam" id="f-exam">
+            <option value="">All exams</option>
+            {% for r in all_rows %}
+              <option value="{{ r.exam.id }}" {% if sel_exam_str == r.exam.id|stringformat:"s" %}selected{% endif %}>
+                {{ r.exam.name }}{% if r.term %} — {{ r.term }}{% endif %}, {{ r.year }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="sr-field">
+          <label for="f-year">Year</label>
+          <select name="year" id="f-year">
+            <option value="">All years</option>
+            {% for y in years %}
+              <option value="{{ y }}" {% if sel_year == y|stringformat:"s" %}selected{% endif %}>{{ y }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="sr-field">
+          <label for="f-term">Term</label>
+          <select name="term" id="f-term">
+            <option value="">All terms</option>
+            {% for t in terms %}
+              <option value="{{ t }}" {% if sel_term == t %}selected{% endif %}>{{ t }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="sr-btn primary">Apply</button>
+        {% if sel_year or sel_term or sel_exam %}
+          <a class="sr-btn ghost" href="{% url 'student_results' %}">Clear</a>
+        {% endif %}
+      </form>
+    </div>
+
+    {# ---------- progress KPIs ---------- #}
+    {% if latest %}
+    <div class="sr-kpis no-print">
+      <div class="sr-kpi"><span class="ic">📈</span>
+        <span class="lbl">Latest average</span>
+        <div class="num">{{ latest.avg }}%</div>
+        <div class="sub">{{ latest.exam.name }}{% if latest.term %} · {{ latest.term }}{% endif %}</div>
+      </div>
+      <div class="sr-kpi"><span class="ic">{% if delta is None %}🆕{% elif delta > 0 %}⬆️{% elif delta < 0 %}⬇️{% else %}➖{% endif %}</span>
+        <span class="lbl">Change vs previous</span>
+        <div class="num {% if delta is None %}sr-flat{% elif delta > 0 %}sr-up{% elif delta < 0 %}sr-down{% else %}sr-flat{% endif %}">
+          {% if delta is None %}—{% else %}{% if delta > 0 %}+{% endif %}{{ delta }}%{% endif %}
+        </div>
+        <div class="sub">{% if previous %}vs {{ previous.exam.name }}{% else %}First published exam{% endif %}</div>
+      </div>
+      <div class="sr-kpi"><span class="ic">🏅</span>
+        <span class="lbl">Best average</span>
+        <div class="num">{{ best.avg }}%</div>
+        <div class="sub">{{ best.exam.name }}</div>
+      </div>
+      <div class="sr-kpi"><span class="ic">🎯</span>
+        <span class="lbl">{% if card and card.position_class %}Position in class{% else %}Average to beat{% endif %}</span>
+        <div class="num">
+          {% if card and card.position_class %}{{ card.position_class }}{% if card.class_size %}<span style="font-size:14px;color:#94a3b8;">/{{ card.class_size }}</span>{% endif %}
+          {% else %}{{ best.avg }}%{% endif %}
+        </div>
+        <div class="sub">{% if card and card.position_class %}{{ chosen.exam.name }}{% else %}Highest so far{% endif %}</div>
+      </div>
+    </div>
+    {% endif %}
+
+    {# ---------- trend ---------- #}
+    {% if scored|length > 1 %}
+    <div class="sr-card no-print">
+      <h2>📊 Your progress</h2>
+      <p class="hint">Average score across every exam published to you, oldest to newest.</p>
+      <div class="sr-chart">
+        {% for t in trend %}{% if t.avg is not None %}
+          <div class="sr-bar {% if t.selected %}sel{% endif %}" title="{{ t.exam.name }} — {{ t.avg }}%">
+            <span class="val">{{ t.avg }}%</span>
+            <span class="col" style="height:{{ t.avg }}%;"></span>
+          </div>
+        {% endif %}{% endfor %}
+      </div>
+      <div class="sr-chart-labels">
+        {% for t in trend %}{% if t.avg is not None %}
+          <span class="lb"><b>{{ t.exam.name|truncatechars:16 }}</b>{{ t.term|default:t.year }}{% if t.term %} {{ t.year }}{% endif %}</span>
+        {% endif %}{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {# ---------- subject movement ---------- #}
+    {% if subject_moves %}
+    <div class="sr-card no-print">
+      <h2>🔬 Subject movement</h2>
+      <p class="hint">{{ previous.exam.name }} → {{ latest.exam.name }} · percentage points per subject.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:7px;">
+        {% for m in subject_moves %}
+          <span class="sr-pill {% if m.diff < 0 %}good{% else %}ok{% endif %}"
+                style="{% if m.diff < 0 %}background:#fee2e2;color:#991b1b;{% endif %}">
+            {{ m.subject }} {{ m.now }}%
+            <b>{% if m.diff > 0 %}+{% endif %}{{ m.diff }}</b>
+          </span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {# ---------- the selected report card ---------- #}
+    {% if card and card.rows %}
+      <div class="sr-card sr-print no-print" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div>
+          <h2>📄 {{ chosen.exam.name }}{% if chosen.term %} · {{ chosen.term }}{% endif %}, {{ chosen.year }}</h2>
+          <p class="hint" style="margin:0;">Published {{ chosen.published_at|date:"d M Y, g:i A" }}</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a class="sr-btn ghost small" href="{% url 'student_report_card_pdf' %}?exam={{ chosen.exam.id }}">⬇ PDF</a>
+          <button type="button" class="sr-btn ghost small" onclick="window.print()">🖨️ Print</button>
+        </div>
+      </div>
+      <div class="sr-sheet-wrap">
+        <div id="report-sheet">{{ card_html|safe }}</div>
+      </div>
+    {% elif card is None and chosen %}
+      <div class="sr-empty"><b>This card cannot be built</b>
+        Marks for {{ chosen.exam.name }} are published but no report card could be generated. Please contact the school office.</div>
+    {% elif chosen %}
+      <div class="sr-empty"><b>No marks on this card</b>
+        {{ chosen.exam.name }} has no recorded marks for you yet.</div>
+    {% endif %}
+
+    {# ---------- past results ---------- #}
+    <div class="sr-card no-print" style="margin-top:14px;">
+      <h2>🗂️ Past report cards</h2>
+      <p class="hint">Everything published to your portal — open any card or download it as a PDF.</p>
+      {% if published_rows %}
+      <div style="overflow-x:auto;">
+        <table class="sr-table">
+          <thead>
+            <tr><th>Exam</th><th>Term</th><th>Year</th><th>Average</th><th>Published</th><th style="text-align:right;">Actions</th></tr>
+          </thead>
+          <tbody>
+            {% for r in published_rows reversed %}
+            <tr {% if chosen and r.exam.id == chosen.exam.id %}class="cur"{% endif %}>
+              <td><b>{{ r.exam.name }}</b></td>
+              <td>{{ r.term|default:"—" }}</td>
+              <td>{{ r.year }}</td>
+              <td>
+                {% for t in trend %}{% if t.exam.id == r.exam.id %}
+                  {% if t.avg is not None %}<b>{{ t.avg }}%</b>{% else %}—{% endif %}
+                {% endif %}{% endfor %}
+              </td>
+              <td style="white-space:nowrap;">{{ r.published_at|date:"d M Y" }}</td>
+              <td style="text-align:right;white-space:nowrap;">
+                <a class="sr-btn ghost small" href="{% url 'student_results' %}?exam={{ r.exam.id }}">View</a>
+                <a class="sr-btn ghost small" href="{% url 'student_report_card_pdf' %}?exam={{ r.exam.id }}">⬇ PDF</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <div class="sr-empty" style="padding:20px;">No published cards match these filters.</div>
+      {% endif %}
     </div>
   {% endif %}
 </div>

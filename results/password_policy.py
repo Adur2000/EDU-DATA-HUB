@@ -103,7 +103,7 @@ def change_password_first_login(request):
     # Portal shell context (nav, unread badge, home link).
     try:
         from .portal_views import _portal_ctx
-        ctx = _portal_ctx(request.user, {})
+        ctx = _portal_ctx(request.user, {}, request)
     except Exception:
         ctx = {}
     ctx["page_title"] = "Set Your New Password"

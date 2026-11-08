@@ -23,7 +23,7 @@
     {% if user.school and user.school.code %}
     <button type="button" class="side-code" id="sideCreds"
             data-copy="{{ user.school.code }}{% if user.school.import_secret %} {{ user.school.import_secret }}{% endif %}"
-            title="Click to copy the school code and secret key for the Tuition Room import lookup">
+            title="Click to copy the school code and secret key — used by the Tuition Room import lookup and by EduSport activation">
         <span class="sc-col">
             <span class="sc-lbl">School code</span>
             <span class="sc-val">{{ user.school.code }}</span>
@@ -218,7 +218,7 @@
         <li><a href="{% url 'academic_hub' %}">📚 Academic Hub</a></li>
         {% endif %}
         <li><a href="{% url 'module_curriculum:dashboard' %}">🧠 Curriculum &amp; Planning</a></li>
-        {% if sidebar_perms.events %}<li><a href="{% url 'module_sports:events' %}">📅 Calendar</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'sports' %}" class="locked-link">📅 Calendar <span class="lock-ic">🔒</span></a></li>{% endif %}
+        {% if edusport_entry %}<li><a href="{% url 'edusport:workspace' %}?panel=calendar">📅 Calendar</a></li>{% elif sidebar_perms.events %}<li><a href="{% url 'module_sports:events' %}">📅 Calendar</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'sports' %}" class="locked-link">📅 Calendar <span class="lock-ic">🔒</span></a></li>{% endif %}
         {% if sidebar_perms.alumni %}<li><a href="{% url 'module_alumni:dashboard' %}">🎓 Alumni &amp; Fundraising</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'alumni' %}" class="locked-link">🎓 Alumni &amp; Fundraising <span class="lock-ic">🔒</span></a></li>{% endif %}
 
         <li><a href="{% url 'admin_attendance_overview' %}">🗓 Attendance Overview</a></li>
@@ -269,8 +269,7 @@
     <li><a href="{% url 'module_communication:news_home' %}">📰 News Centre</a></li>
     <li><a href="#" onclick="event.preventDefault(); comingSoon('Boardroom &amp; Meetings');">🎥 Boardroom &amp; Meetings <span class="cs-mini">soon</span></a></li>
     {% if sidebar_perms.erp %}<li><a href="{% url 'module_erp:dashboard' %}">🏭 ERP &amp; Operations</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'erp' %}" class="locked-link">🏭 ERP &amp; Operations <span class="lock-ic">🔒</span></a></li>{% endif %}
-    {% if sidebar_perms.sports %}<li><a href="{% url 'module_sports:dashboard' %}">⚽ Sports &amp; Clubs</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'sports' %}" class="locked-link">⚽ Sports &amp; Clubs <span class="lock-ic">🔒</span></a></li>{% endif %}
-    {# EduSport tenant entry: Activate / Open / Restricted states come from the edusport context processor. #}
+    {# EduSport is the single sports & clubs centre — it hosts every sports service, so there is no separate entry. #}
     {% if sidebar_perms.sports and edusport_entry %}<li><a href="{{ edusport_entry.url }}" title="EduSport workspace">🏟️ EduSport{% if edusport_entry.badge %} <span class="cs-mini">{{ edusport_entry.badge }}</span>{% endif %}</a></li>{% endif %}
 
     <li class="nav-divider" role="separator"></li>
@@ -2075,6 +2074,9 @@ function openAcademicReportExport() {
     {% if sidebar_perms.approvals %}
     <a href="{% url 'approval_dashboard' %}" class="dashboard-button btn-blue">✔ Exam Approval</a>
     {% else %}<a href="{% url 'module_locked' 'approvals' %}" class="dashboard-button btn-blue locked-link">✔ Exam Approval <span class="lock-ic">🔒</span></a>{% endif %}
+    {% if sidebar_perms.approvals %}
+    <a href="{% url 'admin_marks_entry' %}?tab=queue" class="dashboard-button btn-teal">✏️ Marks Approvals</a>
+    {% else %}<a href="{% url 'module_locked' 'approvals' %}" class="dashboard-button btn-teal locked-link">✏️ Marks Approvals <span class="lock-ic">🔒</span></a>{% endif %}
 </div>
 
 

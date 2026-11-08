@@ -20,7 +20,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import grading
-from .models import Attendance, Exam, Result, Student
+from .models import Attendance, Exam, Result, ResultPublication, Student
 
 # Chart bars are rendered as absolute-mm table cells (not percentages) so the
 # same markup lays out deterministically in a browser and in xhtml2pdf.
@@ -150,6 +150,49 @@ class ReportCardCache:
                 )
                 self._subject_avg[key] = {r["subject_id"]: r["avg_m"] for r in rows}
         return self._subject_avg[key]
+
+
+def published_exam_rows(student):
+    """Every exam whose results an admin has published to this learner's class.
+
+    Returns oldest → newest dicts of ``{"exam", "term", "year", "published_at"}``.
+    A class accumulates one publication row per publish action, so the newest
+    row for each exam decides its state: publishing then un-publishing an exam
+    removes it again. This is the ONLY gate portals use to decide what a
+    learner (or parent) may see — an exam with no published row never appears.
+    """
+    klass = getattr(student, "student_class", None)
+    if student is None or klass is None:
+        return []
+    pubs = (
+        ResultPublication.objects
+        .filter(school=student.school, school_class=klass, exam__isnull=False)
+        .select_related("exam", "exam__term")
+        .order_by("-published_at")
+    )
+    newest = {}
+    for pub in pubs:
+        newest.setdefault(pub.exam_id, pub)
+
+    rows = []
+    for pub in newest.values():
+        if pub.status != "published":
+            continue
+        exam = pub.exam
+        rows.append({
+            "exam": exam,
+            "term": exam.term.name if exam.term else (pub.term or ""),
+            "year": exam.year or pub.year,
+            "published_at": pub.published_at,
+        })
+    rows.sort(key=lambda row: (row["year"], row["exam"].id))
+    return rows
+
+
+def latest_published_exam(student):
+    """The newest exam published to the learner's class, or ``None``."""
+    rows = published_exam_rows(student)
+    return rows[-1]["exam"] if rows else None
 
 
 def _fmt_date(d):
