@@ -54,7 +54,9 @@ class OrganisationScoped(models.Model):
 # SPORTS TEAMS
 # =========================================================
 class SportTeam(OrganisationScoped):
-    school = models.ForeignKey("results.School", on_delete=models.CASCADE, related_name="sports_teams")
+    #: Null for a standalone club or federation that is not attached to a school.
+    school = models.ForeignKey("results.School", on_delete=models.CASCADE, null=True,
+                               blank=True, related_name="sports_teams")
     name = models.CharField(max_length=120)
     sport = models.CharField(max_length=20, choices=SPORT_CHOICES)
     age_group = models.CharField(max_length=10, choices=AGE_GROUP_CHOICES, default="open")
@@ -146,7 +148,8 @@ class Match(OrganisationScoped):
     STATUS_CHOICES = [("scheduled", "Scheduled"), ("live", "Live"), ("completed", "Completed"),
                       ("cancelled", "Cancelled")]
 
-    school = models.ForeignKey("results.School", on_delete=models.CASCADE, related_name="sports_matches")
+    school = models.ForeignKey("results.School", on_delete=models.CASCADE, null=True,
+                               blank=True, related_name="sports_matches")
     team = models.ForeignKey(SportTeam, on_delete=models.CASCADE, related_name="matches")
     opponent = models.CharField(max_length=120)
     tournament = models.ForeignKey("Tournament", on_delete=models.SET_NULL, null=True, blank=True,
@@ -184,9 +187,13 @@ class MatchLineup(models.Model):
     match = models.ForeignKey(Match, on_delete=models.CASCADE, related_name="lineup")
     member = models.ForeignKey(TeamMember, on_delete=models.CASCADE, related_name="appearances")
     minutes_played = models.PositiveSmallIntegerField(default=0)
+    #: True for the starting eleven, False for a substitute who came on.
+    is_starter = models.BooleanField(default=False)
+    #: Shirt number worn in this match (copied from the squad plan at publish).
+    shirt_number = models.PositiveSmallIntegerField(null=True, blank=True)
 
     class Meta:
-        ordering = ["member__student__name"]
+        ordering = ["-is_starter", "member__student__name"]
         constraints = [models.UniqueConstraint(fields=["match", "member"], name="unique_match_lineup")]
 
     def __str__(self):
@@ -210,6 +217,103 @@ class MatchEvent(models.Model):
         return f"{self.get_event_type_display()} · {self.member.student.name}"
 
 
+# =========================================================
+# MATCHDAY SQUAD PLANNING
+# =========================================================
+SQUAD_STATUS_CHOICES = [
+    ("draft", "Draft"),
+    ("review", "Ready for review"),
+    ("confirmed", "Confirmed"),
+    ("locked", "Matchday locked"),
+]
+
+AVAILABILITY_CHOICES = [
+    ("available", "Available"),
+    ("injured", "Injured"),
+    ("suspended", "Suspended"),
+    ("unavailable", "Unavailable"),
+    ("pending", "Pending confirmation"),
+]
+
+FORMATION_CHOICES = [
+    ("4-3-3", "4-3-3"),
+    ("4-4-2", "4-4-2"),
+    ("4-2-3-1", "4-2-3-1"),
+    ("3-5-2", "3-5-2"),
+    ("3-4-3", "3-4-3"),
+    ("custom", "Custom shape"),
+]
+
+
+class MatchSquad(models.Model):
+    """A planned squad for one fixture.
+
+    This is *planning* data — the official record still lives in
+    :class:`MatchLineup` / :class:`MatchEvent`, which publishing copies into.
+    """
+
+    match = models.OneToOneField(Match, on_delete=models.CASCADE, related_name="squad")
+    formation = models.CharField(max_length=12, choices=FORMATION_CHOICES, default="4-3-3")
+    status = models.CharField(max_length=12, choices=SQUAD_STATUS_CHOICES, default="draft")
+    captain = models.ForeignKey(TeamMember, on_delete=models.SET_NULL, null=True, blank=True,
+                                related_name="captained_squads")
+    notes = models.TextField(blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+    published_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                     null=True, blank=True, related_name="+")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                   null=True, blank=True, related_name="+")
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                                   null=True, blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return f"Squad · {self.match}"
+
+    @property
+    def starting(self):
+        return [player for player in self.players.all() if player.role == "xi"]
+
+    @property
+    def bench(self):
+        return [player for player in self.players.all() if player.role == "sub"]
+
+    @property
+    def is_locked(self):
+        return self.status == "locked"
+
+
+class MatchSquadPlayer(models.Model):
+    """One player in a planned squad, with match-specific availability."""
+
+    ROLE_CHOICES = [("xi", "Starting XI"), ("sub", "Substitute")]
+
+    squad = models.ForeignKey(MatchSquad, on_delete=models.CASCADE, related_name="players")
+    member = models.ForeignKey(TeamMember, on_delete=models.CASCADE, related_name="squad_plans")
+    role = models.CharField(max_length=4, choices=ROLE_CHOICES, default="xi")
+    #: Pitch slot code from ``matchday.FORMATIONS`` (GK, LB, CM…).
+    slot = models.CharField(max_length=8, blank=True)
+    availability = models.CharField(max_length=12, choices=AVAILABILITY_CHOICES, default="available")
+    #: Short operational note ("late fitness test"). Never medical detail.
+    note = models.CharField(max_length=120, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["role", "slot", "member__jersey_number"]
+        constraints = [
+            models.UniqueConstraint(fields=["squad", "member"], name="unique_squad_player"),
+            models.UniqueConstraint(fields=["squad", "slot"], name="unique_squad_slot",
+                                    condition=~models.Q(slot="")),
+        ]
+
+    def __str__(self):
+        return f"{self.member.student.name} · {self.get_role_display()}"
+
+
 class TeamPhoto(models.Model):
     team = models.ForeignKey(SportTeam, on_delete=models.CASCADE, related_name="photos")
     image = models.ImageField(upload_to="sports/teams/")
@@ -230,7 +334,8 @@ class TeamPhoto(models.Model):
 class Club(OrganisationScoped):
     CLUB_TYPE_CHOICES = [("academic", "Academic"), ("arts", "Arts"), ("social", "Social")]
 
-    school = models.ForeignKey("results.School", on_delete=models.CASCADE, related_name="sports_clubs")
+    school = models.ForeignKey("results.School", on_delete=models.CASCADE, null=True,
+                               blank=True, related_name="sports_clubs")
     name = models.CharField(max_length=120)
     club_type = models.CharField(max_length=12, choices=CLUB_TYPE_CHOICES)
     category = models.CharField(max_length=60, blank=True,
@@ -362,7 +467,8 @@ class CoCurricularEvent(OrganisationScoped):
                         ("cultural", "Cultural"), ("administrative", "Administrative"),
                         ("holiday", "Holiday")]
 
-    school = models.ForeignKey("results.School", on_delete=models.CASCADE, related_name="sports_events")
+    school = models.ForeignKey("results.School", on_delete=models.CASCADE, null=True,
+                               blank=True, related_name="sports_events")
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default="sports")
@@ -420,7 +526,8 @@ class Tournament(OrganisationScoped):
     FORMAT_CHOICES = [("knockout", "Knockout"), ("league", "League")]
     STATUS_CHOICES = [("draft", "Draft"), ("active", "Active"), ("completed", "Completed")]
 
-    school = models.ForeignKey("results.School", on_delete=models.CASCADE, related_name="sports_tournaments")
+    school = models.ForeignKey("results.School", on_delete=models.CASCADE, null=True,
+                               blank=True, related_name="sports_tournaments")
     name = models.CharField(max_length=160)
     sport = models.CharField(max_length=20, choices=SPORT_CHOICES)
     format = models.CharField(max_length=12, choices=FORMAT_CHOICES, default="knockout")
@@ -428,6 +535,15 @@ class Tournament(OrganisationScoped):
     end_date = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="draft")
     teams = models.ManyToManyField(SportTeam, related_name="tournaments", blank=True)
+    #: Competition squad rules. Blank = the standard football defaults.
+    squad_size = models.PositiveSmallIntegerField(
+        null=True, blank=True, help_text="Players named in a squad (default 18).")
+    substitutes_limit = models.PositiveSmallIntegerField(
+        null=True, blank=True, help_text="Substitutes named on the bench (default 7).")
+    substitutions_allowed = models.PositiveSmallIntegerField(
+        null=True, blank=True, help_text="Substitutions permitted during the match (default 5).")
+    approval_required = models.BooleanField(
+        default=False, help_text="Squads must be reviewed and approved before matchday.")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -713,7 +829,8 @@ class EquipmentItem(OrganisationScoped):
     CATEGORY_CHOICES = [("ball", "Balls"), ("jersey", "Jerseys"), ("cones", "Cones"),
                         ("equipment", "Equipment"), ("other", "Other")]
 
-    school = models.ForeignKey("results.School", on_delete=models.CASCADE, related_name="sports_equipment")
+    school = models.ForeignKey("results.School", on_delete=models.CASCADE, null=True,
+                               blank=True, related_name="sports_equipment")
     name = models.CharField(max_length=120)
     category = models.CharField(max_length=12, choices=CATEGORY_CHOICES, default="equipment")
     quantity = models.PositiveIntegerField(default=1)
@@ -762,7 +879,8 @@ class Facility(OrganisationScoped):
     FACILITY_TYPE_CHOICES = [("field", "Sports field"), ("court", "Court"), ("hall", "Hall"),
                              ("pool", "Swimming pool"), ("other", "Other")]
 
-    school = models.ForeignKey("results.School", on_delete=models.CASCADE, related_name="sports_facilities")
+    school = models.ForeignKey("results.School", on_delete=models.CASCADE, null=True,
+                               blank=True, related_name="sports_facilities")
     name = models.CharField(max_length=120)
     facility_type = models.CharField(max_length=12, choices=FACILITY_TYPE_CHOICES, default="field")
     capacity = models.PositiveIntegerField(null=True, blank=True)

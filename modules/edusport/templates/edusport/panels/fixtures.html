@@ -1,0 +1,62 @@
+{% include "edusport/panels/generic.html" %}
+
+{% if can_write %}
+<div class="es-card" id="es-add">
+  <div class="es-card-head"><h2>Add a fixture</h2><span class="es-count">Then plan its squad in Matchday</span></div>
+  {% if panel.teams %}
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="fixtures">
+    <input type="hidden" name="action" value="create_fixture">
+    <div class="es-formrow">
+      <div><label for="fix-team">Our team</label>
+        <select id="fix-team" name="team" required>
+          {% for team in panel.teams %}<option value="{{ team.pk }}">{{ team.name }}</option>{% endfor %}
+        </select></div>
+      <div><label for="fix-opp">Opponent</label>
+        <input id="fix-opp" name="opponent" required maxlength="120" placeholder="Mombasa United" autocomplete="off"></div>
+      <div><label for="fix-date">Date</label><input id="fix-date" name="date" type="date" required></div>
+      <div><label for="fix-time">Kick-off</label><input id="fix-time" name="time" type="time"></div>
+      <div><label for="fix-venue">Venue</label>
+        <input id="fix-venue" name="venue" maxlength="120" placeholder="National Stadium" autocomplete="off"></div>
+      <div><label for="fix-type">Type</label>
+        <select id="fix-type" name="match_type">
+          <option value="friendly">Friendly</option><option value="league">League</option>
+          <option value="tournament">Tournament</option>
+        </select></div>
+      <div><button class="es-btn primary sm" type="submit">Add fixture</button></div>
+    </div>
+  </form>
+  {% else %}
+  <p class="es-note" style="margin-top:0">
+    A fixture belongs to a team. <a href="{% url 'edusport:workspace' %}?panel=teams#es-add" style="color:var(--es-blue-700)">Add a team first</a>.
+  </p>
+  {% endif %}
+</div>
+
+<div class="es-card">
+  <div class="es-card-head"><h2>Record a result</h2><span class="es-count">Marks the fixture completed</span></div>
+  {% if panel.pending %}
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="fixtures">
+    <input type="hidden" name="action" value="record_result">
+    <div class="es-formrow">
+      <div class="full"><label for="res-match">Fixture</label>
+        <select id="res-match" name="match" required>
+          {% for row in panel.pending %}
+          <option value="{{ row.pk }}">{{ row.date|date:"d M" }} · {{ row.team.name }} vs {{ row.opponent }}</option>
+          {% endfor %}
+        </select></div>
+      <div><label for="res-home">{{ panel.teams.0.name|default:"Our" }} score</label>
+        <input id="res-home" name="home_score" inputmode="numeric" maxlength="2" required></div>
+      <div><label for="res-away">Opponent score</label>
+        <input id="res-away" name="away_score" inputmode="numeric" maxlength="2" required></div>
+      <div><button class="es-btn primary sm" type="submit">Save result</button></div>
+    </div>
+  </form>
+  {% else %}
+  <p class="es-note" style="margin-top:0">No scheduled fixtures to score yet.</p>
+  {% endif %}
+</div>
+{% endif %}

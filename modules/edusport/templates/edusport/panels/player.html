@@ -1,0 +1,59 @@
+{% include "edusport/panels/generic.html" %}
+
+<div class="es-card" style="margin-bottom:12px">
+  <div class="es-profile-head">
+    <span class="av" aria-hidden="true">{{ panel.avatar }}</span>
+    <div class="main" style="min-width:0;flex:1">
+      <b style="display:block;font-size:1rem;color:var(--es-ink)">{{ panel.member.student.name }}</b>
+      <small style="color:var(--es-muted);font-size:.78rem">
+        #{{ panel.member.jersey_number|default:"–" }} · {{ panel.member.get_position_display }} ·
+        <a href="{{ panel.team_url }}" style="color:var(--es-blue-700)">{{ panel.member.team.name }}</a>
+      </small>
+    </div>
+    {% if panel.member.is_captain %}<span class="es-badge blue">Captain</span>{% endif %}
+  </div>
+  <div class="es-stat-grid">
+    <div class="es-stat"><b>{{ panel.stats.appearances|default:0 }}</b><span>Apps</span></div>
+    <div class="es-stat"><b>{{ panel.stats.starts|default:0 }}</b><span>Starts</span></div>
+    <div class="es-stat"><b>{{ panel.stats.minutes|default:0 }}</b><span>Minutes</span></div>
+    <div class="es-stat"><b>{{ panel.stats.goals|default:0 }}</b><span>Goals</span></div>
+    <div class="es-stat"><b>{{ panel.stats.assists|default:0 }}</b><span>Assists</span></div>
+    <div class="es-stat"><b>{{ panel.stats.yellow_cards|default:0 }}/{{ panel.stats.red_cards|default:0 }}</b><span>Cards</span></div>
+  </div>
+  {% if not panel.stats.assists %}
+  <p class="es-note" style="margin:10px 0 0">No recorded assists yet this season.</p>
+  {% endif %}
+</div>
+
+<div class="es-card" style="margin-bottom:12px">
+  <div class="es-card-head"><h2>Match history</h2><span class="es-count">From official line-ups</span></div>
+  {% for entry in panel.history %}
+  <div class="es-row">
+    <span class="main">
+      <b>{{ panel.member.team.name }} vs {{ entry.match.opponent }}</b>
+      <small>{{ entry.match.date|date:"d M Y" }} · {% if entry.started %}Started{% else %}Substitute{% endif %}
+        {% if entry.goals %} · {{ entry.goals }} goal{{ entry.goals|pluralize }}{% endif %}
+        {% if entry.assists %} · {{ entry.assists }} assist{{ entry.assists|pluralize }}{% endif %}
+        {% if entry.yellow %} · {{ entry.yellow }}Y{% endif %}{% if entry.red %} · {{ entry.red }}R{% endif %}</small>
+    </span>
+    <span class="val">{{ entry.minutes }}′</span>
+  </div>
+  {% empty %}
+  <p class="es-note">No match appearances recorded yet.</p>
+  {% endfor %}
+</div>
+
+<div class="es-card">
+  <div class="es-card-head"><h2>Achievements</h2></div>
+  {% for certificate in panel.certificates %}
+  <div class="es-row">
+    <span class="main">
+      <b>{{ certificate.get_certificate_type_display }}</b>
+      <small>{{ certificate.title }} · {{ certificate.date|date:"d M Y" }}</small>
+    </span>
+    <span class="val">{{ certificate.serial }}</span>
+  </div>
+  {% empty %}
+  <p class="es-note">No certificates issued to this athlete yet.</p>
+  {% endfor %}
+</div>

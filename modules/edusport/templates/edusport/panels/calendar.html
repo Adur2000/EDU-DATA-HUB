@@ -1,0 +1,25 @@
+{% include "edusport/panels/generic.html" %}
+
+{% if can_write %}
+<div class="es-card" id="es-add">
+  <div class="es-card-head"><h2>Add an event</h2><span class="es-count">Shows on the calendar and schedule</span></div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="calendar">
+    <input type="hidden" name="action" value="create_event">
+    <div class="es-formrow">
+      <div class="full"><label for="ev-title">Event</label>
+        <input id="ev-title" name="title" required maxlength="200" placeholder="County athletics meet" autocomplete="off"></div>
+      <div><label for="ev-cat">Category</label>
+        <select id="ev-cat" name="category">
+          <option value="sports">Sports</option><option value="clubs">Clubs</option>
+          <option value="academic">Academic</option><option value="cultural">Cultural</option>
+          <option value="administrative">Administrative</option><option value="holiday">Holiday</option>
+        </select></div>
+      <div><label for="ev-date">Date</label><input id="ev-date" name="start_date" type="date" required></div>
+      <div><label for="ev-venue">Venue</label><input id="ev-venue" name="venue" maxlength="120" autocomplete="off"></div>
+      <div><button class="es-btn primary sm" type="submit">Add event</button></div>
+    </div>
+  </form>
+</div>
+{% endif %}

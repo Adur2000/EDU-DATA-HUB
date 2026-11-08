@@ -107,9 +107,11 @@ The dependency runs **one way**: `modules.sports` may import and FK
   `…Integration` and `SportsOrganisationSchoolLink`.
 - **School route:** every school gets one tenant and one link
   (`signals.py` provisions new schools; migration `edusport/0003` backfilled
-  existing ones). Activation needs the school code + a hashed, single-use
-  entry code issued from the Control Tower (`/edusport/platform/`), with
-  lockout, expiry and audit. `SchoolSubscription` and
+  existing ones). Activation uses the **same pair as the Tuition Room
+  import**: the school code plus the secret key shown in the School Admin
+  sidebar (`School.import_secret`, compared with `hmac.compare_digest` in
+  `services.entry_code_matches`). Five failed attempts lock the school for 15
+  minutes; every attempt is audited. `SchoolSubscription` and
   `SchoolFeatureAccess.sports` still gate school-linked tenants.
 - **Engine link:** `SportTeam`, `Club`, `Match`, `Tournament`, `Certificate`,
   `EquipmentItem`, `Facility` and `CoCurricularEvent` inherit

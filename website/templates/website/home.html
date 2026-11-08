@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}{{ site_pages.home.seo_title|default:"EduData Hub — School Management, Curriculum Intelligence & Analytics" }}{% endblock %}
-{% block meta_description %}{{ site_pages.home.seo_description|default:"EduData Hub gives schools curriculum intelligence, academic results and report cards, fees and accounting, attendance, staff management and analytics in one secure platform." }}{% endblock %}
+{% block meta_description %}{{ site_pages.home.seo_description|default:"EduData Hub gives schools curriculum intelligence, academic results and report cards, fees and accounting, attendance, staff management, analytics and EduSport — the full sports & clubs centre — in one secure platform." }}{% endblock %}
 {% block social %}
 <meta property="og:title" content="EduData Hub — School Management Platform">
 <meta property="og:description" content="Curriculum intelligence, results, fees, attendance and analytics for schools — in one platform.">
@@ -118,6 +118,7 @@
                 <span>Runs on web & mobile — no installation</span>
                 <span>Role-based access for every user</span>
                 <span>Set up with your own curriculum & calendar</span>
+                <span>EduSport — sports, clubs &amp; certification included</span>
             </div>
         </div>
 
@@ -430,9 +431,9 @@
             <div class="card cat-card reveal">
                 <div class="icon-chip">🚌</div>
                 <h3>Support transport, activities, and wider school life.</h3>
-                <p>From the school run to the field — movement, teams and clubs managed alongside the school record.</p>
+                <p>From the school run to the field — movement and co-curricular life managed alongside the school record.</p>
                 <div class="chips">
-                    <span>Transport & fleet</span><span>Sports & clubs</span>
+                    <span>Transport & fleet</span><a href="#edusport" style="text-decoration:none"><span>EduSport</span></a>
                     <span>Pick-up records</span><span>Co-curricular events</span>
                 </div>
             </div>
@@ -441,6 +442,78 @@
             <a class="btn btn-purple" href="/tour/">Explore every service on the tour</a>
             <a class="btn btn-ghost" href="/book-demo/">Book a Demo</a>
         </p>
+    </div>
+</section>
+
+<!-- ============================ EDUSPORT ============================ -->
+<section class="alt" id="edusport">
+    <div class="wrap">
+        <div class="sec-head reveal">
+            <p class="kicker">EduSport</p>
+            <h2>One sports &amp; clubs centre — and every service inside it</h2>
+            <p>
+                EduSport is the school's whole co-curricular programme in a single workspace. It does
+                everything the old Sports &amp; Clubs pages did — nothing was left behind — and adds the
+                tenancy, plans, branding and role controls that make it safe for every school on the platform.
+            </p>
+        </div>
+        <div class="grid g3">
+            <div class="card reveal">
+                <div class="icon-chip">🏃</div>
+                <h3>Teams, squads &amp; coaches</h3>
+                <p>Register teams by sport, age group and stream, assign coaches and keep every roster current — the same records report cards and portals read.</p>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">⚽</div>
+                <h3>Fixtures, matches &amp; results</h3>
+                <p>Schedule matches, capture scoreboards and match sheets, and keep a running record of results and player participation.</p>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">🎭</div>
+                <h3>Clubs &amp; societies</h3>
+                <p>Club registers, patrons, meeting schedules and membership — the co-curricular side of school life in the same place as sport.</p>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">🏆</div>
+                <h3>Tournaments &amp; competitions</h3>
+                <p>Run internal and inter-school competitions with brackets, standings and published results, from a single term-long calendar.</p>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">🧤</div>
+                <h3>Equipment &amp; facilities</h3>
+                <p>Track kit inventory and issue/returns, and manage pitches, courts and halls with bookings that never double-book a venue.</p>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">🔭</div>
+                <h3>Talent scouting &amp; progression</h3>
+                <p>Trial notes, scouting observations and talent pipelines so promising learners are followed up, not forgotten between terms.</p>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">🏅</div>
+                <h3>Certification Centre</h3>
+                <p>Design certificates on your own branding, issue them in bulk and let anyone verify a serial number on a public page — no login needed.</p>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">🎓</div>
+                <h3>Student &amp; parent portals</h3>
+                <p>Learners see their own teams and fixtures; guardians see schedules, consent and progress — each view restricted to their own record.</p>
+            </div>
+            <div class="card reveal">
+                <div class="icon-chip">👥</div>
+                <h3>Members, roles &amp; reports</h3>
+                <p>Invite coaches and officials, set their roles, suspend access when needed, and export participation and performance reports.</p>
+            </div>
+        </div>
+        <div class="reveal" style="margin-top:26px;display:grid;gap:16px;justify-items:start">
+            <p class="cta-row" style="margin:0">
+                <a class="btn btn-purple btn-lg" href="{% url 'login' %}">Login to your dashboard</a>
+                <a class="btn btn-ghost btn-lg" href="/book-demo/">Book a Demo</a>
+            </p>
+            <p style="margin:0;color:var(--ink-soft);font-size:.92rem">
+                Use the same school code and secret key from your sidebar, and signing in takes you straight
+                to your own dashboard — school administrator, coach, learner or guardian.
+            </p>
+        </div>
     </div>
 </section>
 

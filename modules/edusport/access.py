@@ -38,6 +38,7 @@ def memberships_for(user):
         .select_related(
             "organisation",
             "organisation__branding",
+            "organisation__settings",
             "organisation__subscription__plan",
             "organisation__school_link__school",
         )
@@ -126,6 +127,18 @@ _DENIALS = {
         "EduSport access is suspended",
         "This organisation's EduSport workspace is currently suspended. "
         "Contact the EduSport platform team to restore access.",
+    ),
+    "access": (
+        "This service is switched off for your account",
+        "Your organisation includes this service, but your personal access was "
+        "switched off. Ask an organisation administrator or the EduSport platform "
+        "team to restore it.",
+    ),
+    "workspace": (
+        "This workspace has no records yet",
+        "Sports & Clubs keeps every roster, fixture and certificate against a "
+        "school. No school is linked to this organisation yet, so there is nothing "
+        "to open here. A platform administrator can link one from the Control Tower.",
     ),
     "school": (
         "Sports & Clubs is not enabled",

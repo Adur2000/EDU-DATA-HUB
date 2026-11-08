@@ -9,8 +9,8 @@
       {{ link.organisation.name }} is live for {{ school.name }}. Open the workspace to manage the
       sports programme — students, teachers and Sports &amp; Clubs records stay exactly where they are.
     {% elif link %}
-      {{ school.name }} has its own EduSport workspace ready to activate. Activation links this school
-      to its sports tenant — no duplicate students, no second account.
+      {{ school.name }} has its own EduSport workspace ready to activate. Activation uses the same
+      school code and secret key as the Tuition Room — no duplicate students, no second account.
     {% else %}
       The digital operating system for sports organisations. Federations, leagues, clubs,
       academies and schools run their competitions, athletes and certificates in one place.
@@ -52,7 +52,7 @@
         <div class="es-card-head">
           <div>
             <h2>Activate EduSport</h2>
-            <p class="es-sub">Enter the two codes issued for {{ school.name }}. You must be signed in as this school’s administrator.</p>
+            <p class="es-sub">Enter your school code and the secret key shown in your School Admin sidebar. You must be signed in as this school’s administrator.</p>
           </div>
           <span class="es-badge blue">One step</span>
         </div>
@@ -66,14 +66,13 @@
             <span class="es-help">Shown in your School Admin sidebar next to the school name.</span>
           </div>
           <div class="es-field">
-            <label for="entry_code">EduSport entry code</label>
-            <input id="entry_code" name="entry_code" spellcheck="false" required
-                   placeholder="ESP-XXXX-XXXX-XXXX">
+            <label for="entry_code">Secret key / entry code</label>
+            <input id="entry_code" name="entry_code" spellcheck="false" autocomplete="off" required
+                   placeholder="24-character key from your sidebar">
             <span class="es-help">
-              {% if link.can_activate %}Issued by the EduSport platform team. Expires {{ link.entry_code_expires_at|date:"d M Y" }}.
-              {% elif link.is_locked %}Temporarily locked after repeated incorrect attempts.
-              {% elif link.entry_code_expired %}The current code has expired — request a new one.
-              {% else %}No entry code is active for this school yet — request one from the platform team.{% endif %}
+              {% if link.is_locked %}Temporarily locked after repeated incorrect attempts.
+              {% else %}The <strong>Secret key</strong> sitting under the school code in your School Admin sidebar —
+              the same one the Tuition Room import uses. Click the code block there to copy both.{% endif %}
             </span>
           </div>
           <div class="es-form-actions">
@@ -83,8 +82,8 @@
         </form>
 
         <p class="es-note">
-          🔐 The codes are checked against this signed-in account and this school only. Codes are stored hashed,
-          are single-use, and every attempt is recorded in the platform audit trail.
+          🔐 Both values are checked against this signed-in account and this school only, compared in constant
+          time, and every attempt is recorded in the platform audit trail. The key never unlocks another school.
         </p>
       </div>
       {% else %}

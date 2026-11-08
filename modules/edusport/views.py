@@ -6,7 +6,7 @@ from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
 from modules.sports.access import is_platform_staff
@@ -20,6 +20,18 @@ from .access import (
     org_access,
     platform_staff_required,
     set_current_organisation,
+)
+from .dashboard import command_centre
+from .navigation import plans_by_feature
+from modules.sports.matchday import POSITION_LABELS
+
+from .panel_actions import handle_action, may_write
+from .permissions import member_can, member_features
+from .panels import (
+    PANEL_FEATURES,
+    SCHOOL_PANELS,
+    build_panel,
+    panel_meta,
 )
 from .entitlements import FEATURES, entitlements_for
 from .models import (
@@ -37,12 +49,111 @@ from .services import (
     activate_school,
     bootstrap_organisation,
     create_invitation,
+    create_org_admin,
+    entry_code_for,
     invitation_from_token,
-    issue_entry_code,
     record_audit,
+    reset_org_admin_password,
 )
 
 HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+
+#: Every Sports & Clubs service EduSport hosts. The engine's own routes are the
+#: single implementation — EduSport is the one place they are entered from.
+#: Every panel the workspace can open, with the counter we already measured.
+SPORTS_SERVICES = (
+    ("matchday", "📋", "Matchday Centre", "Pick a squad, shape and starting eleven.", None),
+    ("teams", "🏃", "Teams", "Squads, coaches, rosters and age groups.", "teams"),
+    ("fixtures", "⚽", "Fixtures & results", "Fixtures, results and match sheets.", "matches"),
+    ("clubs", "🎭", "Clubs & societies", "Club registers, patrons and membership.", "clubs"),
+    ("athletes", "🎓", "Athletes", "Player profiles, registration and availability.", None),
+    ("schedule", "🗓️", "Schedule", "Training sessions and venue slots across teams.", None),
+    ("calendar", "📅", "Calendar", "Co-curricular events on the school calendar.", None),
+    ("tournaments", "🏆", "Tournaments", "Competitions, brackets, standings and results.", "competitions"),
+    ("equipment", "🧤", "Equipment", "Kit inventory, issue and returns.", None),
+    ("facilities", "🏟️", "Facilities", "Pitches, courts, halls and bookings.", None),
+    ("scouting", "🔭", "Talent scouting", "Trial notes and talent pipelines.", None),
+    ("parent", "👨‍👩‍👧", "Parent access", "Guardian view of fixtures, consent and progress.", None),
+    ("certificates", "🏅", "Certification Centre", "Design, issue, verify and bulk-export certificates.", "certificates"),
+    ("reports", "🗂️", "Reports", "Participation, performance and spreadsheet exports.", None),
+)
+
+
+#: Panel -> entitlement key, so a plan-locked tile cannot be a link.
+SERVICE_FEATURES = {
+    "teams": "teams",
+    "fixtures": "matches",
+    "matchday": "matches",
+    "clubs": "clubs",
+    "athletes": "athletes",
+    "certificates": "certificates",
+    "reports": "reports",
+}
+
+
+def _sports_services(organisation, usage, entitlements, plan_for, allowed=None):
+    """Links into every engine service, with the counts we already measured.
+
+    A service the plan does not include stays discoverable but is rendered as a
+    lock, never as a link that would land on a 403.
+    """
+    services = []
+    for name, icon, label, blurb, count_key in SPORTS_SERVICES:
+        url = reverse("edusport:workspace") + f"?panel={name}"
+        feature = SERVICE_FEATURES.get(name)
+        if allowed is None:
+            on_plan = not feature or entitlements.can(feature)
+        else:
+            on_plan = not feature or feature in allowed
+        locked = not on_plan
+        services.append({
+            "icon": icon,
+            "label": label,
+            "blurb": blurb,
+            "url": url,
+            "count": usage.get(count_key) if count_key else None,
+            "locked": locked,
+            "lock": {
+                "label": label,
+                "description": blurb,
+                "plan": plan_for.get(feature, ""),
+            } if locked else None,
+        })
+    return services
+
+
+def _onboarding_steps(entitlements, plan_for, allowed=None):
+    """The four guided first steps, each honest about plan locks."""
+    spec = (
+        ("Step 1", "Add your first team", "Name a squad, pick the sport and age group.",
+         "teams", "teams"),
+        ("Step 2", "Create a competition", "League table or knockout bracket — or a friendly fixture.",
+         "tournaments", "competitions"),
+        ("Step 3", "Register athletes", "Add learners to squads so selection and certificates work.",
+         "athletes", "athletes"),
+        ("Step 4", "Plan the week", "Fixtures, training and facility bookings in one schedule.",
+         "schedule", None),
+    )
+    steps = []
+    for step, label, description, panel_key, feature in spec:
+        url = reverse("edusport:workspace") + f"?panel={panel_key}"
+        if allowed is None:
+            locked = bool(feature and not entitlements.can(feature))
+        else:
+            locked = bool(feature and feature not in allowed)
+        steps.append({
+            "step": step,
+            "label": label,
+            "description": description,
+            "url": url,
+            "locked": locked,
+            "lock": {
+                "label": label,
+                "description": description,
+                "plan": plan_for.get(feature, ""),
+            } if locked else None,
+        })
+    return steps
 
 
 def _colour(value, fallback):
@@ -124,6 +235,38 @@ def workspace(request):
     organisation = request.edusport_org
     entitlements = request.edusport_entitlements
     summary = entitlements.summary()
+    can_manage = can_manage_organisation(
+        request.user, organisation, request.edusport_membership,
+    )
+    panel_key = (request.GET.get("panel") or "command").strip()
+
+    # Panels write through the same tenant-scoped handlers as the workspace.
+    if request.method == "POST":
+        panel_key = (request.POST.get("panel") or "command").strip()
+        if may_write(request.edusport_membership, is_platform_staff(request.user)):
+            response = handle_action(request, organisation)
+            if response is not None:
+                return response
+        messages.error(request, "You cannot make that change in this workspace.")
+        return redirect(f"{request.path}?panel={panel_key}")
+
+    is_staff = is_platform_staff(request.user)
+    allowed = member_features(organisation, request.edusport_membership, is_staff=is_staff)
+
+    panel = None
+    if panel_key != "command":
+        feature = PANEL_FEATURES.get(panel_key)
+        if feature and feature not in allowed:
+            if entitlements.can(feature):
+                return access_denied(request, organisation, "access")
+            return access_denied(request, organisation, "plan")
+        if (panel_key in SCHOOL_PANELS and not organisation.is_school_linked
+                and not is_staff):
+            return access_denied(request, organisation, "workspace")
+        if panel_meta(panel_key) is None:
+            panel_key = "command"
+        else:
+            panel = build_panel(panel_key, request, organisation, entitlements)
 
     feature_rows = [
         {"key": key, "label": key.replace("_", " ").title(), "enabled": entitlements.can(key)}
@@ -142,6 +285,7 @@ def workspace(request):
         "organisation": organisation,
         "branding": branding,
         "settings": workspace_settings,
+        "entitlements": entitlements,
         "membership": request.edusport_membership,
         "subscription": summary["subscription"],
         "plan": summary["plan"],
@@ -149,14 +293,47 @@ def workspace(request):
         "usage": summary["usage"],
         "limit_rows": summary["rows"],
         "feature_rows": feature_rows,
-        "recent_audit": organisation.audit_logs.select_related("actor")[:10],
-        "school": organisation.school,
-        "can_manage": can_manage_organisation(
-            request.user, organisation, request.edusport_membership,
+        "command": command_centre(
+            organisation, entitlements,
+            user=request.user, membership=request.edusport_membership,
         ),
+        "onboarding_steps": _onboarding_steps(
+            entitlements, plans_by_feature(request), allowed),
+        "quick_actions": _quick_actions(organisation, entitlements, can_manage, allowed),
+        "recent_audit": organisation.audit_logs.select_related("actor")[:10],
+        "sports_services": _sports_services(
+            organisation, summary["usage"], entitlements, plans_by_feature(request),
+            allowed,
+        ),
+        "school": organisation.school,
+        "can_manage": can_manage,
         "member_count": summary["usage"]["members"],
+        "panel_key": panel_key,
+        "panel": panel,
+        "positions": POSITION_LABELS,
+        "allowed_features": allowed,
+        "can_write": may_write(request.edusport_membership, is_staff),
     }
     return render(request, "edusport/workspace.html", context)
+
+
+def _quick_actions(organisation, entitlements, can_manage, allowed=None):
+    """Header actions — only what this user may actually do."""
+    if not can_manage or not organisation.is_school_linked:
+        return []
+    actions = []
+    for label, feature, panel_key in (
+        ("+ Add team", "teams", "teams"),
+        ("+ Plan a squad", "matches", "matchday"),
+        ("+ Create competition", "competitions", "tournaments"),
+    ):
+        if (feature not in allowed) if allowed is not None else (not entitlements.can(feature)):
+            continue
+        actions.append({
+            "label": label,
+            "url": reverse("edusport:workspace") + f"?panel={panel_key}",
+        })
+    return actions
 
 
 # =========================================================
@@ -483,21 +660,13 @@ def platform_org(request, org_id):
     )
     link = SportsOrganisationSchoolLink.objects.select_related("school").filter(
         organisation=organisation).first()
-    entry_code = None
+    credentials = None
+    keep_form = False  # validation failed: re-render with the message + typed values
 
     if request.method == "POST":
         action = request.POST.get("action")
 
-        if action == "issue_code":
-            if link is None:
-                messages.error(request, "Link a school before issuing an entry code.")
-            elif link.is_activated:
-                messages.info(request, "This school has already activated EduSport.")
-            else:
-                entry_code = issue_entry_code(link, actor=request.user, request=request)
-                messages.success(request, "New entry code generated — copy it now, it is shown once.")
-
-        elif action == "set_status":
+        if action == "set_status":
             new_status = request.POST.get("status")
             if new_status in dict(SportsOrganisation.STATUSES):
                 before = organisation.status
@@ -531,6 +700,77 @@ def platform_org(request, org_id):
                                  "cycle": subscription.billing_cycle})
             messages.success(request, "Plan updated.")
 
+        elif action in ("set_features", "reset_features"):
+            entitlements = entitlements_for(organisation)
+            overrides = {}
+            if action == "set_features":
+                posted = set(request.POST.getlist("feature"))
+                for feature in FEATURES:
+                    desired = feature in posted
+                    if desired != (feature in entitlements.plan_features):
+                        overrides[feature] = desired
+            before = entitlements.overrides
+            organisation.feature_overrides = overrides
+            organisation.save(update_fields=["feature_overrides", "updated_at"])
+            record_audit(
+                organisation, request.user, "organisation.features_updated",
+                target=organisation, request=request,
+                detail={
+                    "locked": sorted(feature for feature, on in overrides.items() if not on),
+                    "unlocked": sorted(feature for feature, on in overrides.items() if on),
+                    "before": len(before), "after": len(overrides),
+                },
+            )
+            messages.success(
+                request,
+                "Feature switches reset to the plan." if action == "reset_features"
+                else "Feature switches saved for this organisation.",
+            )
+
+        elif action in ("set_member_access", "reset_member_access"):
+            membership = get_object_or_404(
+                SportsOrganisationMembership, pk=request.POST.get("membership_id"),
+                organisation=organisation,
+            )
+            if membership.user.is_superuser:
+                messages.error(
+                    request,
+                    "Platform superusers always keep full access — their access "
+                    "cannot be narrowed from a tenant console.",
+                )
+                return redirect("edusport:platform_org", org_id=organisation.pk)
+            organisation_entitlements = entitlements_for(organisation)
+            available = {f for f in FEATURES if organisation_entitlements.can(f)}
+            before = sorted(
+                key for key, value in (membership.feature_overrides or {}).items()
+                if value is False
+            )
+            if action == "reset_member_access":
+                membership.feature_overrides = {}
+            else:
+                posted = set(request.POST.getlist("feature"))
+                membership.feature_overrides = {
+                    feature: False for feature in available if feature not in posted
+                }
+            membership.save(update_fields=["feature_overrides", "updated_at"])
+            record_audit(
+                organisation, request.user, "membership.access_updated",
+                target=membership, request=request,
+                detail={
+                    "user": membership.user.username,
+                    "before": before,
+                    "after": sorted(
+                        key for key, value in membership.feature_overrides.items()
+                        if value is False
+                    ),
+                },
+            )
+            messages.success(
+                request,
+                "Access reset to the organisation default." if action == "reset_member_access"
+                else f"Access saved for {membership.user.get_full_name() or membership.user.username}.",
+            )
+
         elif action == "extend_trial":
             subscription, _ = SportsOrganisationSubscription.objects.get_or_create(
                 organisation=organisation,
@@ -559,34 +799,143 @@ def platform_org(request, org_id):
                 )
                 record_audit(organisation, request.user, "school.linked", target=link,
                              request=request, detail={"school": school.pk, "code": school.code})
-                messages.success(request, f"Linked to {school.name}. Generate an entry code next.")
+                messages.success(request, f"Linked to {school.name}. The school activates with its own sidebar key.")
 
         elif action == "revoke_link":
             if link is not None:
                 link.revoked_at = timezone.now()
-                link.entry_code_hash = ""
-                link.entry_code_hint = ""
-                link.entry_code_expires_at = None
-                link.save(update_fields=["revoked_at", "entry_code_hash", "entry_code_hint",
-                                         "entry_code_expires_at", "updated_at"])
+                link.save(update_fields=["revoked_at", "updated_at"])
                 record_audit(organisation, request.user, "school.link_revoked", target=link,
                              request=request)
                 messages.success(request, "School link revoked.")
             else:
                 messages.error(request, "There is no school link to revoke.")
 
+        elif action == "create_admin":
+            try:
+                user, password, created, password_applied = create_org_admin(
+                    organisation,
+                    email=request.POST.get("email", ""),
+                    full_name=request.POST.get("full_name", ""),
+                    username=request.POST.get("username", ""),
+                    password=request.POST.get("password", ""),
+                    actor=request.user,
+                    request=request,
+                )
+            except ValueError as exc:
+                messages.error(request, str(exc))
+                keep_form = True
+            else:
+                credentials = {
+                    "username": user.username,
+                    "email": user.email,
+                    "password": password,
+                    "created": created,
+                    "login_url": request.build_absolute_uri(reverse("login")),
+                }
+                if created:
+                    messages.success(request, f"Login created for {user.username}.")
+                elif password_applied:
+                    messages.success(
+                        request,
+                        f"{user.email} already had an account — its password was set to "
+                        "the one you typed and it now administers this tenant.",
+                    )
+                else:
+                    messages.info(
+                        request,
+                        f"{user.email} already had an account — added as an organisation "
+                        "administrator. Its password was left unchanged; use Reset "
+                        "password if it is unknown.",
+                    )
+
+        elif action == "reset_admin_password":
+            membership = get_object_or_404(
+                SportsOrganisationMembership, pk=request.POST.get("membership_id"),
+                organisation=organisation,
+            )
+            if membership.user.is_superuser:
+                # A tenant console must never be able to lock the platform
+                # owner out of their own account.
+                messages.error(
+                    request,
+                    f"{membership.user.username} is a platform superuser. Reset its "
+                    "password from its own account settings, not from a tenant "
+                    "console, so the platform owner cannot be locked out.",
+                )
+                return redirect("edusport:platform_org", org_id=organisation.pk)
+            temp = reset_org_admin_password(
+                membership.user, organisation=organisation,
+                actor=request.user, request=request,
+            )
+            credentials = {
+                "username": membership.user.username,
+                "email": membership.user.email,
+                "password": temp,
+                "created": False,
+                "login_url": request.build_absolute_uri(reverse("login")),
+            }
+            messages.success(
+                request,
+                f"New password issued for {membership.user.username}.",
+            )
+
         else:
             messages.error(request, "Unknown action.")
 
-        if action != "issue_code":
+        if credentials is None and not keep_form:
             return redirect("edusport:platform_org", org_id=organisation.pk)
+        # A brand-new password stays on screen — a flashed message is too easy
+        # to miss, and it is the only time the password is readable.
+
+    platform_entitlements = entitlements_for(organisation)
+    feature_rows = [
+        {
+            "key": feature,
+            "label": feature.replace("_", " ").title(),
+            "enabled": platform_entitlements.can(feature),
+            "in_plan": feature in platform_entitlements.plan_features,
+            "override": platform_entitlements.overrides.get(feature),
+        }
+        for feature in FEATURES
+    ]
+
+    member_access_rows = []
+    for membership in organisation.memberships.filter(status="active").select_related("user").order_by(
+            "role", "user__first_name", "user__username"):
+        denied = {
+            key for key, value in (membership.feature_overrides or {}).items()
+            if value is False
+        }
+        rows = [
+            {"key": feature, "label": feature.replace("_", " ").title(),
+             "in_plan": platform_entitlements.can(feature),
+             "enabled": feature in platform_entitlements.features and feature not in denied}
+            for feature in FEATURES
+        ]
+        member_access_rows.append({
+            "membership": membership,
+            "user": membership.user,
+            "denied": sorted(denied),
+            "allowed": sum(1 for row in rows if row["enabled"]),
+            "rows": rows,
+            "is_superuser": membership.user.is_superuser,
+        })
 
     context = {
         "organisation": organisation,
         "branding": getattr(organisation, "branding", None),
         "subscription": getattr(organisation, "subscription", None),
         "link": link,
-        "entry_code": entry_code,
+        "member_access_rows": member_access_rows,
+        # Same pair the school sees in its sidebar (and the Tuition import).
+        "school_entry_code": entry_code_for(link.school) if link is not None else "",
+        "admins": organisation.memberships.filter(
+            status="active", role__in=ORG_ADMIN_ROLES,
+        ).select_related("user").order_by("user__first_name", "user__username"),
+        "credentials": credentials,
+        "entitlements": platform_entitlements,
+        "feature_rows": feature_rows,
         "plans": OrganisationPlan.objects.filter(is_active=True),
         "statuses": SportsOrganisation.STATUSES,
         "audit": organisation.audit_logs.select_related("actor")[:30],

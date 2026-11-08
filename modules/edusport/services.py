@@ -1,10 +1,15 @@
-"""EduSport tenancy services — activation, entry codes, memberships, audit.
+"""EduSport tenancy services — activation, memberships, audit.
+
+Activation deliberately works exactly like the Tuition Room's "Import from
+School" lookup: the school code plus the **same key shown in the School Admin
+sidebar** (``School.import_secret``). One pair, one mental model, no
+platform-issued code to chase.
 
 Security notes for the school activation flow:
 
-* the signed-in user must already belong to the school they are activating;
-* the entry code is stored as a Django password hash (never plain text) and is
-  single-use — it is cleared the moment activation succeeds;
+* the signed-in user must already belong to the school they are activating,
+  so the key never grants access to another school;
+* the key is compared in constant time (``hmac.compare_digest``);
 * failed attempts are counted per school link and lock the school out for
   :data:`SportsOrganisationSchoolLink.LOCKOUT_MINUTES` after
   :data:`SportsOrganisationSchoolLink.MAX_FAILED_ATTEMPTS` misses;
@@ -12,6 +17,7 @@ Security notes for the school activation flow:
   form cannot be used to enumerate schools;
 * every attempt (success or failure) writes an audit row.
 """
+import hmac
 import re
 import secrets
 from datetime import timedelta
@@ -32,9 +38,6 @@ from .models import (
     SportsOrganisationSubscription,
 )
 
-#: Unambiguous alphabet (no 0/O/1/I/l) for human-typed entry codes.
-ENTRY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-
 GENERIC_FAILURE = (
     "That school code and EduSport entry code do not match. "
     "Check both codes and try again."
@@ -44,42 +47,48 @@ ADMIN_ROLES = ("admin",)
 
 
 # =========================================================
-# ENTRY CODES
+# ENTRY CODE (the school's sidebar key — same as Tuition import)
 # =========================================================
-def generate_entry_code(prefix="ESP"):
-    raw = "".join(secrets.choice(ENTRY_ALPHABET) for _ in range(12))
-    return f"{prefix}-{raw[:4]}-{raw[4:8]}-{raw[8:12]}"
+def entry_code_for(school):
+    """The EduSport entry code for a school.
+
+    This is the exact key the School Admin sidebar shows next to the school
+    code, and the same key the Tuition Room import lookup accepts. Minting is
+    handled by ``School.ensure_import_secret`` so both flows stay in step.
+    """
+    return school.ensure_import_secret()
 
 
-def issue_entry_code(link, *, days=30, actor=None, request=None):
-    """Mint a new single-use entry code; returns the plain code ONCE."""
-    if link.is_activated:
-        raise ValueError("This school is already activated.")
-    code = generate_entry_code()
-    link.entry_code_hash = make_password(code)
-    link.entry_code_hint = code[-4:]
-    link.entry_code_expires_at = timezone.now() + timedelta(days=days)
-    link.failed_attempts = 0
-    link.last_failed_at = None
-    link.revoked_at = None
-    link.save(update_fields=[
-        "entry_code_hash", "entry_code_hint", "entry_code_expires_at",
-        "failed_attempts", "last_failed_at", "revoked_at", "updated_at",
-    ])
-    record_audit(
-        link.organisation, actor, "school.entry_code_issued",
-        target=link, request=request,
-        detail={"hint": link.entry_code_hint, "expires_at": link.entry_code_expires_at.isoformat()},
+def _normalise_entry_code(value):
+    """Forgiving paste handling: ignore spaces/dashes, ignore letter case."""
+    return "".join((value or "").split()).replace("-", "").upper()
+
+
+def entry_code_matches(school, submitted):
+    """Constant-time comparison against the school's sidebar key."""
+    expected = entry_code_for(school)
+    return hmac.compare_digest(
+        expected.encode("utf-8"), _normalise_entry_code(submitted).encode("utf-8"),
     )
-    return code
 
 
 # =========================================================
 # ORGANISATION BOOTSTRAP
 # =========================================================
-def default_subscription_defaults():
+#: Plan a new tenant trials on, by organisation type. A federation or league
+#: cannot do its job on the Starter set — it has no athletes, competitions,
+#: officials, transfers, certificates or public portal.
+PLAN_FOR_ORG_TYPE = {
+    "federation": "federation",
+    "association": "federation",
+    "league": "league",
+    "tournament_organiser": "professional",
+}
+
+
+def default_subscription_defaults(org_type="club"):
     today = timezone.localdate()
-    plan = _starter_plan()
+    plan = _plan_for(org_type)
     return {
         "plan": plan,
         "status": "trialing",
@@ -88,10 +97,12 @@ def default_subscription_defaults():
     }
 
 
-def _starter_plan():
+def _plan_for(org_type):
     from .models import OrganisationPlan
 
-    return OrganisationPlan.objects.filter(slug="starter").first()
+    slug = PLAN_FOR_ORG_TYPE.get(org_type or "", "starter")
+    return (OrganisationPlan.objects.filter(slug=slug).first()
+            or OrganisationPlan.objects.filter(slug="starter").first())
 
 
 def ensure_tenant_records(organisation, *, actor=None, request=None):
@@ -103,7 +114,8 @@ def ensure_tenant_records(organisation, *, actor=None, request=None):
     )
     SportsOrganisationSettings.objects.get_or_create(organisation=organisation)
     SportsOrganisationSubscription.objects.get_or_create(
-        organisation=organisation, defaults=default_subscription_defaults(),
+        organisation=organisation,
+        defaults=default_subscription_defaults(organisation.org_type),
     )
     return organisation
 
@@ -137,6 +149,121 @@ def ensure_membership(organisation, user, role="coach", *, request=None, actor=N
         record_audit(organisation, actor or user, "membership.added",
                      target=membership, request=request, detail={"role": role})
     return membership
+
+
+#: Unambiguous characters for temporary passwords shown once in the console.
+TEMP_PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+
+
+def _temp_password(length=14):
+    from django.utils.crypto import get_random_string
+
+    return get_random_string(length, TEMP_PASSWORD_ALPHABET)
+
+
+def _username_for(email, requested=""):
+    """The username the administrator will actually type at the login page.
+
+    The Control Tower may choose it explicitly — that is the whole point: the
+    account must sign in with exactly what was written on the screen, not a
+    silently lower-cased variant of it.
+    """
+    from django.contrib.auth.validators import UnicodeUsernameValidator
+    from django.core.exceptions import ValidationError
+
+    candidate = (requested or "").strip()
+    if not candidate:
+        candidate = re.sub(r"[^A-Za-z0-9._-]", "", email.split("@")[0]) or "edusport"
+    if len(candidate) < 3:
+        raise ValueError("Use at least 3 characters for the username.")
+    try:
+        UnicodeUsernameValidator()(candidate)
+    except ValidationError:
+        raise ValueError(
+            "Usernames may only contain letters, digits and @ . + - _ characters."
+        )
+    return candidate[:150]
+
+
+def create_org_admin(organisation, *, email, full_name="", username="", password="",
+                     actor=None, request=None):
+    """Create (or reuse) a login that can administer one EduSport tenant.
+
+    Returns ``(user, password | None, created, password_applied)``. The password
+    is only ever returned to the caller once so the Control Tower can show it a
+    single time; ``must_change_password`` forces a change at first sign-in.
+    """
+    from django.contrib.auth import get_user_model
+
+    email = (email or "").strip().lower()
+    if "@" not in email or len(email) > 254:
+        raise ValueError("Enter a valid email address.")
+
+    supplied = (password or "").strip()
+    if supplied and len(supplied) < 8:
+        raise ValueError("Use at least 8 characters for the password.")
+
+    User = get_user_model()
+    existing = User.objects.filter(email__iexact=email).first()
+    if existing is not None:
+        # An account already has this email: do not mint a second one. If a
+        # password was typed, apply it — silently ignoring it is what makes
+        # "I set Otieno@2000 but login says invalid" happen.
+        password_applied = False
+        if supplied:
+            existing.set_password(supplied)
+            existing.must_change_password = True
+            existing.save(update_fields=["password", "must_change_password"])
+            password_applied = existing.check_password(supplied)
+            if not password_applied:  # pragma: no cover - defensive
+                raise ValueError("The password could not be set. Try a different one.")
+            record_audit(organisation, actor, "admin.password_set", target=existing,
+                         request=request, detail={"username": existing.username})
+        ensure_membership(organisation, existing, "org_admin", request=request, actor=actor)
+        record_audit(organisation, actor, "admin.login_linked", target=existing,
+                     request=request, detail={"email": email})
+        return existing, (supplied if password_applied else None), False, password_applied
+
+    chosen = _username_for(email, username)
+    clash = User.objects.filter(username__iexact=chosen).first()
+    if clash is not None:
+        raise ValueError(
+            f"The username '{clash.username}' is already taken (email "
+            f"{clash.email or 'none'}). Choose another one."
+        )
+
+    temp = supplied or _temp_password()
+    first, _, last = (full_name or "").strip().partition(" ")
+    school = organisation.school  # one lookup; None for standalone tenants
+
+    user = User.objects.create_user(
+        username=chosen,
+        email=email,
+        password=temp,
+        first_name=first[:150],
+        last_name=last.strip()[:150],
+        role="admin" if school is not None else "staff",
+        school=school,
+        must_change_password=True,
+    )
+    if not user.check_password(temp):  # guard: never hand over a password that fails
+        raise ValueError("The password could not be set. Try a different one.")
+    ensure_membership(organisation, user, "org_admin", request=request, actor=actor)
+    record_audit(organisation, actor, "admin.login_created", target=user,
+                 request=request, detail={"email": email, "username": chosen})
+    return user, temp, True, True
+
+
+def reset_org_admin_password(user, *, organisation=None, actor=None, request=None):
+    """Issue a fresh one-time password for an existing tenant administrator."""
+    temp = _temp_password()
+    user.set_password(temp)
+    user.must_change_password = True
+    user.save(update_fields=["password", "must_change_password"])
+    if organisation is not None:
+        record_audit(organisation, actor, "admin.password_reset", target=user,
+                     request=request, detail={"username": user.username})
+    return temp
 
 
 def ensure_school_tenant(school):
@@ -290,23 +417,7 @@ def activate_school(*, user, school_code, entry_code, request=None):
             f"Try again in {link.LOCKOUT_MINUTES} minutes."
         ), None
 
-    if not link.has_entry_code:
-        record_audit(organisation, user, "school.activation_failed",
-                     detail={"reason": "no_code"}, request=request)
-        return False, (
-            "EduSport activation is not open for this school yet. "
-            "Ask the EduSport platform team for an entry code."
-        ), None
-
-    if link.entry_code_expired:
-        record_audit(organisation, user, "school.activation_failed",
-                     detail={"reason": "expired_code"}, request=request)
-        return False, (
-            "This entry code has expired. "
-            "Ask the EduSport platform team to issue a new one."
-        ), None
-
-    if not check_password((entry_code or "").strip().upper(), link.entry_code_hash):
+    if not entry_code_matches(school, entry_code):
         link.failed_attempts += 1
         link.last_failed_at = timezone.now()
         link.save(update_fields=["failed_attempts", "last_failed_at", "updated_at"])
@@ -329,13 +440,9 @@ def activate_school(*, user, school_code, entry_code, request=None):
         link.activated_by = user
         link.failed_attempts = 0
         link.last_failed_at = None
-        # Single-use: the code cannot be replayed after success.
-        link.entry_code_hash = ""
-        link.entry_code_hint = ""
-        link.entry_code_expires_at = None
         link.save(update_fields=[
             "activated_at", "activated_by", "failed_attempts", "last_failed_at",
-            "entry_code_hash", "entry_code_hint", "entry_code_expires_at", "updated_at",
+            "updated_at",
         ])
         if organisation.status == "pending":
             organisation.status = "trial"

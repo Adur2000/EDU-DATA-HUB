@@ -251,9 +251,9 @@
 <div class="sport-wrap">
   <div class="sport-head">
     <div>
-      <p class="sp-kicker">Co-Curricular Programme</p>
-      <h1>{{ page_heading|default:"Sports & Clubs" }}</h1>
-      <p>{{ page_subheading|default:"Teams, fixtures, clubs, tournaments, certification and talent — one athletics workspace." }}</p>
+      <p class="sp-kicker">EduSport · Sports centre</p>
+      <h1>{{ page_heading|default:"Sports centre" }}</h1>
+      <p>{{ page_subheading|default:"Teams, fixtures, clubs, tournaments, certification and talent — one athletics workspace inside EduSport." }}</p>
     </div>
     <div class="sport-actions">{% block sport_actions %}{% endblock %}</div>
   </div>
@@ -262,6 +262,9 @@
   {% if url_name != 'events' and url_name != 'event_detail' %}
   {# The school-admin sidebar "Calendar" opens the events page as a standalone calendar — no module tabs there #}
   <nav class="sport-nav">
+    {% if user.is_superuser or user.role == 'admin' %}
+    <a href="{% url 'edusport:home' %}" class="sp-nav-accent">← EduSport</a>
+    {% endif %}
     <a href="{% url 'module_sports:dashboard' %}" class="{% if url_name == 'dashboard' %}active{% endif %}">📊 Dashboard</a>
     <a href="{% url 'module_sports:teams' %}" class="{% if url_name == 'teams' or url_name == 'team_detail' %}active{% endif %}">🏃 Teams</a>
     <a href="{% url 'module_sports:matches' %}" class="{% if url_name == 'matches' or url_name == 'match_detail' %}active{% endif %}">⚽ Matches</a>

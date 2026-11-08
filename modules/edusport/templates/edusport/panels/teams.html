@@ -1,0 +1,34 @@
+{% include "edusport/panels/generic.html" %}
+
+{% if can_write %}
+<div class="es-card" id="es-add">
+  <div class="es-card-head"><h2>Add a team</h2><span class="es-count">Opens no other page</span></div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="teams">
+    <input type="hidden" name="action" value="create_team">
+    <div class="es-formrow">
+      <div class="full"><label for="team-name">Team name</label>
+        <input id="team-name" name="name" required maxlength="120" placeholder="Nairobi County FC U19" autocomplete="off"></div>
+      <div><label for="team-sport">Sport</label>
+        <select id="team-sport" name="sport">
+          <option value="football">Football</option><option value="basketball">Basketball</option>
+          <option value="rugby">Rugby</option><option value="athletics">Athletics</option>
+          <option value="volleyball">Volleyball</option><option value="swimming">Swimming</option>
+          <option value="other">Other</option>
+        </select></div>
+      <div><label for="team-age">Age group</label>
+        <select id="team-age" name="age_group">
+          <option value="open">Open</option><option value="U14">U14</option>
+          <option value="U16">U16</option><option value="U19">U19</option>
+        </select></div>
+      <div><label for="team-gender">Category</label>
+        <select id="team-gender" name="gender">
+          <option value="mixed">Mixed</option><option value="boys">Boys</option>
+          <option value="girls">Girls</option>
+        </select></div>
+      <div><button class="es-btn primary sm" type="submit">Create team</button></div>
+    </div>
+  </form>
+</div>
+{% endif %}

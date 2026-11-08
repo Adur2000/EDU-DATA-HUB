@@ -82,6 +82,12 @@ class SportsOrganisation(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="edusport_organisations_created",
     )
+    #: Platform overrides on top of the plan — ``{"api": true, "finance": false}``.
+    #: Only differences from the plan are stored, so a plan change still applies.
+    feature_overrides = models.JSONField(
+        default=dict, blank=True,
+        help_text="Per-tenant feature switches layered over the plan (Control Tower).",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -133,10 +139,6 @@ class SportsOrganisationSchoolLink(models.Model):
         SportsOrganisation, on_delete=models.CASCADE, related_name="school_link",
     )
 
-    entry_code_hash = models.CharField(max_length=128, blank=True)
-    entry_code_hint = models.CharField(max_length=12, blank=True)
-    entry_code_expires_at = models.DateTimeField(null=True, blank=True)
-
     activated_at = models.DateTimeField(null=True, blank=True)
     activated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
@@ -169,14 +171,6 @@ class SportsOrganisationSchoolLink(models.Model):
         return self.revoked_at is not None
 
     @property
-    def has_entry_code(self):
-        return bool(self.entry_code_hash)
-
-    @property
-    def entry_code_expired(self):
-        return bool(self.entry_code_expires_at and self.entry_code_expires_at < timezone.now())
-
-    @property
     def is_locked(self):
         """True while the school is inside its failed-attempt lockout window."""
         if self.failed_attempts < self.MAX_FAILED_ATTEMPTS or not self.last_failed_at:
@@ -185,13 +179,13 @@ class SportsOrganisationSchoolLink(models.Model):
 
     @property
     def can_activate(self):
-        return (
-            not self.is_activated
-            and not self.is_revoked
-            and self.has_entry_code
-            and not self.entry_code_expired
-            and not self.is_locked
-        )
+        """Activation is possible until it succeeds, is revoked, or locks out.
+
+        The entry code itself is the school's sidebar key
+        (``School.import_secret``), exactly the pair the Tuition Room import
+        uses — see ``modules.edusport.services.entry_code_for``.
+        """
+        return not self.is_activated and not self.is_revoked and not self.is_locked
 
 
 class SportsOrganisationMembership(models.Model):
@@ -220,6 +214,9 @@ class SportsOrganisationMembership(models.Model):
     role = models.CharField(max_length=24, choices=ROLES, default="coach")
     status = models.CharField(max_length=10, choices=STATUSES, default="active")
     is_primary = models.BooleanField(default=False)
+    #: Per-person denials only (``{"teams": false}``). The organisation plan is
+    #: still the ceiling; this field can never grant more than the tenant has.
+    feature_overrides = models.JSONField(default=dict, blank=True)
     joined_at = models.DateTimeField(default=timezone.now)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

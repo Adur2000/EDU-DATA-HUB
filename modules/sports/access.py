@@ -35,15 +35,17 @@ MANAGER_ROLES = ("admin", "ceo", "super_admin")
 
 
 def is_platform_staff(user):
-    """Superusers and Control-Tower roles are never blocked by a school toggle."""
-    return bool(getattr(user, "is_superuser", False)) or getattr(user, "role", "") in (
-        "ceo",
-        "super_admin",
-    )
+    """Superusers and Control-Tower roles are never blocked by a school toggle.
+
+    Stored roles are not consistently cased (``CEO`` vs ``ceo``), so compare
+    case-insensitively — a platform owner must never be treated as a tenant user.
+    """
+    role = (getattr(user, "role", "") or "").lower()
+    return bool(getattr(user, "is_superuser", False)) or role in ("ceo", "super_admin")
 
 
 def is_manager(user):
-    return is_platform_staff(user) or getattr(user, "role", "") == "admin"
+    return is_platform_staff(user) or (getattr(user, "role", "") or "").lower() == "admin"
 
 
 def module_available(user):
@@ -87,6 +89,42 @@ def sports_home(user):
     return portal_home(user)
 
 
+#: Engine route names mapped to EduSport feature keys, so a platform switch
+#: (Control Tower → Feature & service switches) also closes the direct URL.
+ROUTE_FEATURES = {
+    "teams": "teams", "team_detail": "teams",
+    "matches": "matches", "match_detail": "matches",
+    "clubs": "clubs", "club_detail": "clubs",
+    "tournaments": "competitions", "tournament_detail": "competitions",
+    "certification_centre": "certificates", "certificate_preview": "certificates",
+    "certificate_pdf": "certificates", "issue_certificate": "certificates",
+    "reports": "reports",
+    "participation_excel": "exports", "certificate_bulk_pdf": "exports",
+    "certificate_sample": "certificates",
+}
+
+
+def organisation_for(user):
+    """The EduSport tenant behind a user (school link first, then membership)."""
+    from modules.edusport.models import (
+        SportsOrganisationMembership, SportsOrganisationSchoolLink,
+    )
+
+    school = get_school(user)
+    if school is not None:
+        link = (
+            SportsOrganisationSchoolLink.objects.filter(school=school)
+            .select_related("organisation").first()
+        )
+        if link is not None:
+            return link.organisation
+    membership = (
+        SportsOrganisationMembership.objects.filter(user=user, status="active")
+        .select_related("organisation").first()
+    )
+    return membership.organisation if membership is not None else None
+
+
 def access_denied(request, reason, status=403):
     """Professional Access-Denied page (never a raw 403/stack trace)."""
     messages = {
@@ -94,6 +132,12 @@ def access_denied(request, reason, status=403):
             "Sports & Clubs is not available",
             "This module is not enabled for your school. Please contact your "
             "school administrator if you believe you should have access.",
+        ),
+        "locked": (
+            "This service is switched off",
+            "An EduSport administrator has switched this service off for your "
+            "organisation. Contact your organisation administrator to have it "
+            "enabled again.",
         ),
         "permission": (
             "Feature access restricted",
@@ -136,6 +180,19 @@ def sports_access(*perms, portal=()):
 
             if not module_available(user):
                 return access_denied(request, "module")
+
+            # Platform switches (Control Tower) close the direct URL too — the
+            # sidebar lock is only the visible half of the rule.
+            feature = ROUTE_FEATURES.get(
+                getattr(getattr(request, "resolver_match", None), "url_name", ""),
+            )
+            if feature and not is_platform_staff(user):
+                organisation = organisation_for(user)
+                if organisation is not None:
+                    from modules.edusport.entitlements import entitlements_for
+
+                    if entitlements_for(organisation).overrides.get(feature) is False:
+                        return access_denied(request, "locked")
 
             role = getattr(user, "role", "")
             if role in PORTAL_ROLES:

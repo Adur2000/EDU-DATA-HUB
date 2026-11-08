@@ -1,0 +1,25 @@
+{% include "edusport/panels/generic.html" %}
+
+{% if can_write %}
+<div class="es-card" id="es-add">
+  <div class="es-card-head"><h2>Add kit</h2><span class="es-count">Stock on hand</span></div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="equipment">
+    <input type="hidden" name="action" value="create_equipment">
+    <div class="es-formrow">
+      <div class="full"><label for="eq-name">Item</label>
+        <input id="eq-name" name="name" required maxlength="120" placeholder="Match balls" autocomplete="off"></div>
+      <div><label for="eq-cat">Category</label>
+        <select id="eq-cat" name="category">
+          <option value="ball">Balls</option><option value="jersey">Jerseys</option>
+          <option value="cones">Cones</option><option value="equipment">Equipment</option>
+          <option value="other">Other</option>
+        </select></div>
+      <div><label for="eq-qty">Quantity</label>
+        <input id="eq-qty" name="quantity" inputmode="numeric" value="1" maxlength="4"></div>
+      <div><button class="es-btn primary sm" type="submit">Add to store</button></div>
+    </div>
+  </form>
+</div>
+{% endif %}

@@ -1,0 +1,31 @@
+{% include "edusport/panels/generic.html" %}
+
+{% if can_write %}
+<div class="es-card" id="es-add">
+  <div class="es-card-head"><h2>Quick fixture</h2><span class="es-count">Add a match to plan</span></div>
+  {% if not panel.teams %}
+  <p class="es-note" style="margin-top:0">
+    Add a team first, then create its next fixture here.
+    <a href="{% url 'edusport:workspace' %}?panel=teams#es-add" style="color:var(--es-blue-700)">Go to Teams</a>
+  </p>
+  {% else %}
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="matchday">
+    <input type="hidden" name="action" value="create_fixture">
+    <div class="es-formrow">
+      <div><label for="md-team">Our team</label>
+        <select id="md-team" name="team" required>
+          {% for team in panel.teams %}<option value="{{ team.pk }}">{{ team.name }}</option>{% endfor %}
+        </select></div>
+      <div><label for="md-opp">Opponent</label>
+        <input id="md-opp" name="opponent" required maxlength="120" placeholder="Mombasa United" autocomplete="off"></div>
+      <div><label for="md-date">Date</label><input id="md-date" name="date" type="date" required></div>
+      <div><label for="md-time">Kick-off</label><input id="md-time" name="time" type="time"></div>
+      <div><label for="md-venue">Venue</label><input id="md-venue" name="venue" maxlength="120" placeholder="National Stadium" autocomplete="off"></div>
+      <div><button class="es-btn primary sm" type="submit">Add &amp; plan</button></div>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endif %}

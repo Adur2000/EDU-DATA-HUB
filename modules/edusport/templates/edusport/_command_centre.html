@@ -1,0 +1,442 @@
+{# Command Centre body — included by workspace.html when no panel is open. #}
+<style>
+  .es-cc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap;margin-bottom:16px}
+  .es-cc-id{display:flex;gap:14px;align-items:center;min-width:0}
+  .es-cc-logo{width:52px;height:52px;border-radius:13px;flex:none;display:flex;align-items:center;
+    justify-content:center;font-weight:900;font-size:1.1rem;color:#fff;background:var(--es-navy);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+  .es-cc-id h1{margin:2px 0 0;font-size:1.5rem;line-height:1.15;letter-spacing:-.015em;color:var(--es-ink)}
+  .es-cc-meta{margin:6px 0 0;font-size:.82rem;color:var(--es-muted);display:flex;gap:8px;
+    flex-wrap:wrap;align-items:center}
+  .es-cc-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.1fr) minmax(0,.85fr);
+    gap:16px;align-items:start;margin-bottom:16px}
+  @media (max-width:1120px){.es-cc-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+  @media (max-width:820px){.es-cc-grid{grid-template-columns:minmax(0,1fr)}}
+  .es-fixture{display:flex;justify-content:space-between;gap:10px;padding:9px 0;
+    border-bottom:1px solid var(--es-line);font-size:.82rem}
+  .es-fixture:last-child{border-bottom:0}
+  .es-fixture .who{min-width:0}
+  .es-fixture .who b{display:block;color:var(--es-ink);font-size:.84rem;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  .es-fixture .when{font-size:.72rem;color:var(--es-muted);white-space:nowrap;text-align:right}
+  .es-score{font-family:var(--es-mono);font-weight:800;color:var(--es-ink)}
+  .es-alert-row{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--es-line);font-size:.8rem}
+  .es-alert-row:last-child{border-bottom:0}
+  .es-alert-row .dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex:none;background:var(--es-blue)}
+  .es-alert-row.warn .dot{background:var(--es-warn)}
+  .es-alert-row.danger .dot{background:var(--es-danger)}
+  .es-alert-row b{display:block;color:var(--es-ink);font-size:.82rem}
+  .es-alert-row small{color:var(--es-muted)}
+  .es-onboard{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:14px}
+  .es-onboard a,.es-onboard button{display:block;width:100%;text-align:left;font:inherit;
+    text-decoration:none;color:inherit;background:var(--es-surface-2);border:1px solid var(--es-line);
+    border-radius:var(--es-radius-sm);padding:12px 13px;cursor:pointer}
+  .es-onboard a:hover,.es-onboard button:hover{border-color:var(--es-blue)}
+  .es-onboard button.is-locked{color:var(--es-muted)}
+  .es-onboard button.is-locked:hover{border-color:var(--es-line-strong)}
+  .es-onboard .step{font-family:var(--es-mono);font-size:.7rem;color:var(--es-blue-700)}
+  .es-onboard b{display:block;margin-top:4px;color:var(--es-ink);font-size:.86rem}
+  .es-onboard small{display:block;margin-top:2px;color:var(--es-muted);font-size:.75rem;line-height:1.45}
+  .es-service-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:10px;margin-top:6px}
+  .es-service{display:block;width:100%;text-align:left;font:inherit;text-decoration:none;
+    color:inherit;background:var(--es-surface-2);border:1px solid var(--es-line);
+    border-radius:var(--es-radius-sm);padding:11px 12px;cursor:pointer;
+    transition:border-color .16s ease,transform .16s ease}
+  .es-service:hover{border-color:var(--es-blue);transform:translateY(-2px)}
+  .es-service.is-locked{color:var(--es-muted);background:transparent}
+  .es-service.is-locked:hover{border-color:var(--es-line-strong);transform:none}
+  .es-service .lock{font-size:.72rem}
+  .es-service .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .es-service .ic{font-size:1rem;line-height:1}
+  .es-service b{display:block;font-size:.85rem;margin-top:6px;color:var(--es-ink)}
+  .es-service small{display:block;font-size:.74rem;color:var(--es-muted);line-height:1.45;margin-top:2px}
+  .es-service .n{font-family:var(--es-mono);font-size:.7rem;color:var(--es-blue-700);
+    background:var(--es-blue-soft);border-radius:999px;padding:2px 8px}
+</style>
+
+<div class="es-cc-head">
+  <div class="es-cc-id">
+    <span class="es-cc-logo" aria-hidden="true">{% if branding.logo %}<img src="{{ branding.logo.url }}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">{% else %}{{ organisation.name|slice:":2"|upper }}{% endif %}</span>
+    <div>
+      <p class="es-kicker" style="margin:0">Command centre</p>
+      <h1>{{ organisation.name }}</h1>
+      <p class="es-cc-meta">
+        <span>{{ organisation.get_org_type_display }}</span>
+        <span>·</span><span>Season {{ command.season }}</span>
+        <span>·</span><span>{{ organisation.country }}</span>
+        {% if school %}<span>·</span><span>{{ school.name }}</span>{% endif %}
+        <span class="es-badge {% if is_live %}green{% else %}warn{% endif %}">
+          {% if plan %}{{ plan.name }} · {{ subscription.get_status_display }}{% else %}No plan{% endif %}
+        </span>
+      </p>
+    </div>
+  </div>
+  {% if quick_actions %}
+  <div class="es-actions">
+    {% for action in quick_actions %}
+    <a class="es-btn {% if forloop.first %}primary{% else %}ghost{% endif %}" href="{{ action.url }}">{{ action.label }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+{% if not is_live %}
+<div class="es-alert warning">
+  This organisation’s EduSport subscription is not active. Workspace settings stay available, but
+  competition and certificate features are paused until the plan is renewed.
+</div>
+{% endif %}
+
+{% if command.role_lens %}
+<div class="es-card" style="margin-bottom:16px">
+  <div class="es-card-head">
+    <h2>{{ command.role_lens.heading }}</h2>
+    {% if membership %}<span class="es-badge blue">{{ membership.get_role_display }}</span>{% endif %}
+  </div>
+  {% if command.role_lens.teams %}
+  <div class="es-onboard" style="margin-top:0">
+    {% for team in command.role_lens.teams %}
+    <a href="{% url 'edusport:workspace' %}?panel=team&team={{ team.pk }}">
+      <b>{{ team.name }}</b>
+      <small>{{ team.get_sport_display }}{% if team.age_group %} · {{ team.get_age_group_display }}{% endif %}</small>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="es-note" style="margin-top:0">{{ command.role_lens.empty }}</p>
+  {% endif %}
+
+  {% if command.role_lens.fixtures %}
+  <p class="es-note" style="margin-top:14px">Next fixtures</p>
+  {% for match in command.role_lens.fixtures %}
+  <div class="es-fixture">
+    <span class="who"><b>{{ match.team.name }} vs {{ match.opponent }}</b>
+      <span class="es-muted">{{ match.get_match_type_display }}</span>
+    </span>
+    <span class="when">{{ match.date|date:"d M" }}{% if match.time %}<br>{{ match.time|time:"H:i" }}{% endif %}</span>
+  </div>
+  {% endfor %}
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="es-kpis">
+  {% for kpi in command.kpis %}
+  <div class="es-kpi {% if kpi.accent %}accent{% endif %}">
+    <strong>{{ kpi.value }}</strong>
+    <span>{{ kpi.label }}</span>
+    {% if kpi.hint %}<small>{{ kpi.hint }}</small>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+{% if command.is_new %}
+<div class="es-card">
+  <div class="es-card-head">
+    <div>
+      <h2>Welcome to EduSport</h2>
+      <p class="es-sub">Start building your sports organisation. Each step takes a minute and everything
+        you add shows up here on the Command Centre.</p>
+    </div>
+    {% if can_manage %}<a class="es-btn ghost sm" href="{% url 'edusport:members' %}">Invite members</a>{% endif %}
+  </div>
+  <div class="es-onboard">
+    {% for step in onboarding_steps %}
+    {% if step.locked %}
+    <button type="button" class="is-locked" aria-haspopup="dialog"
+            data-lock-label="{{ step.lock.label }}"
+            data-lock-description="{{ step.lock.description }}"
+            data-lock-plan="{{ step.lock.plan }}"
+            data-lock-reason="plan">
+      <span class="step">{{ step.step }}</span><b>{{ step.label }} 🔒</b>
+      <small>{{ step.description }}</small>
+    </button>
+    {% else %}
+    <a href="{{ step.url }}">
+      <span class="step">{{ step.step }}</span><b>{{ step.label }}</b>
+      <small>{{ step.description }}</small>
+    </a>
+    {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% else %}
+<div class="es-cc-grid">
+  <section class="es-card">
+    <div class="es-card-head">
+      <h2>Today in sport</h2>
+      <span class="es-badge">{% if command.today %}{{ command.today|length }} today{% else %}Clear day{% endif %}</span>
+    </div>
+    {% if not command.school_linked %}
+    <div class="es-empty">
+      <span class="ic">🏟️</span>
+      <strong>No school link yet</strong>
+      <p>The Sports &amp; Clubs engine needs a linked school before it can store rosters, fixtures or results.</p>
+    </div>
+    {% else %}
+      {% for match in command.today %}
+      <div class="es-fixture">
+        <span class="who">
+          <b>{{ match.team.name }} vs {{ match.opponent }}</b>
+          <span class="es-muted">{% if match.venue %}{{ match.venue }} · {% endif %}{{ match.get_match_type_display }}</span>
+        </span>
+        <span class="when">
+          {% if match.time %}{{ match.time|time:"H:i" }}{% else %}All day{% endif %}<br>
+          <span class="es-badge {% if match.status == 'live' %}danger{% elif match.status == 'completed' %}green{% endif %}">{{ match.get_status_display }}</span>
+        </span>
+      </div>
+      {% empty %}
+        {% for event in command.events %}
+        <div class="es-fixture">
+          <span class="who"><b>{{ event.title }}</b>
+            <span class="es-muted">{{ event.get_category_display }}{% if event.venue %} · {{ event.venue }}{% endif %}</span>
+          </span>
+          <span class="when">Today</span>
+        </div>
+        {% empty %}
+        <div class="es-empty">
+          <span class="ic">☀️</span>
+          <strong>Nothing scheduled today</strong>
+          <p>{% if command.upcoming %}Next up: {{ command.upcoming.0.team.name }} vs {{ command.upcoming.0.opponent }} on {{ command.upcoming.0.date|date:"d M" }}.{% else %}Add a fixture or an event and it appears here.{% endif %}</p>
+        </div>
+        {% endfor %}
+      {% endfor %}
+
+      {% if command.upcoming %}
+      <p class="es-note" style="margin-top:12px">Next up</p>
+      {% for match in command.upcoming|slice:":3" %}
+      <div class="es-fixture">
+        <span class="who"><b>{{ match.team.name }} vs {{ match.opponent }}</b>
+          <span class="es-muted">{{ match.get_match_type_display }}</span>
+        </span>
+        <span class="when">{{ match.date|date:"d M" }}{% if match.time %}<br>{{ match.time|time:"H:i" }}{% endif %}</span>
+      </div>
+      {% endfor %}
+      {% endif %}
+    {% endif %}
+  </section>
+
+  <section class="es-card">
+    <div class="es-card-head">
+      <h2>Competition activity</h2>
+      <a class="es-btn ghost sm" href="{% url 'edusport:workspace' %}?panel=tournaments">All competitions</a>
+    </div>
+    {% for tournament in command.tournaments %}
+    <div class="es-fixture">
+      <span class="who">
+        <b><a href="{% url 'edusport:workspace' %}?panel=tournaments" style="color:inherit">{{ tournament.name }}</a></b>
+        <span class="es-muted">{{ tournament.get_sport_display }} · {{ tournament.get_format_display }}
+          {% if tournament.start_date %} · from {{ tournament.start_date|date:"d M" }}{% endif %}</span>
+      </span>
+      <span class="when">{{ tournament.played }}/{{ tournament.total }}<br>played</span>
+    </div>
+    {% empty %}
+    <div class="es-empty">
+      <span class="ic">🏆</span>
+      <strong>No running competitions</strong>
+      <p>Create a league or knockout to publish fixtures, results and standings.</p>
+    </div>
+    {% endfor %}
+
+    {% if command.results %}
+    <p class="es-note" style="margin-top:12px">Latest results</p>
+    {% for match in command.results|slice:":3" %}
+    <div class="es-fixture">
+      <span class="who"><b>{{ match.team.name }} vs {{ match.opponent }}</b>
+        <span class="es-muted">{{ match.date|date:"d M Y" }}</span>
+      </span>
+      <span class="when es-score">{{ match.home_score }}–{{ match.away_score }}
+        <br><span class="es-badge {% if match.result == 'Win' %}green{% elif match.result == 'Loss' %}danger{% endif %}">{{ match.result }}</span>
+      </span>
+    </div>
+    {% endfor %}
+    {% endif %}
+  </section>
+
+  <section class="es-card">
+    <div class="es-card-head">
+      <h2>Actions &amp; alerts</h2>
+      {% if command.alerts %}<span class="es-badge warn">{{ command.alerts|length }}</span>{% endif %}
+    </div>
+    {% for alert in command.alerts %}
+    <a class="es-alert-row {{ alert.tone }}" href="{% url alert.url_name %}{{ alert.url_query|default:'' }}" style="text-decoration:none;color:inherit">
+      <span class="dot" aria-hidden="true"></span>
+      <span><b>{{ alert.title }}</b><small>{{ alert.detail }}</small></span>
+    </a>
+    {% empty %}
+    <div class="es-empty">
+      <span class="ic">✅</span>
+      <strong>Nothing needs you</strong>
+      <p>Fixture confirmations, facility approvals and overdue kit land here.</p>
+    </div>
+    {% endfor %}
+
+    {% if can_manage %}
+    <p class="es-note" style="margin-top:14px">Organisation</p>
+    <ul class="es-list">
+      <li><span>Members</span><span class="es-mono">{{ member_count }}</span></li>
+      <li><span>Audit trail</span><a class="es-btn-link" href="{% url 'edusport:audit' %}">Open</a></li>
+      <li><span>Settings</span><a class="es-btn-link" href="{% url 'edusport:settings' %}">Manage</a></li>
+    </ul>
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+
+<div class="es-card" style="margin-bottom:16px">
+  <div class="es-card-head">
+    <div>
+      <h2>Sports centre</h2>
+      <p class="es-sub">Every Sports &amp; Clubs service, in one place.</p>
+    </div>
+    {% if organisation.is_school_linked %}
+    <a class="es-btn ghost sm" href="{% url 'edusport:workspace' %}?panel=matchday">Matchday Centre ↗</a>
+    {% endif %}
+  </div>
+  {% if organisation.is_school_linked %}
+  <div class="es-service-grid">
+    {% for service in sports_services %}
+    {% if service.locked %}
+    <button type="button" class="es-service is-locked" aria-haspopup="dialog"
+            data-lock-label="{{ service.lock.label }}"
+            data-lock-description="{{ service.lock.description }}"
+            data-lock-plan="{{ service.lock.plan }}"
+            data-lock-reason="plan">
+      <span class="top">
+        <span class="ic" aria-hidden="true">{{ service.icon }}</span>
+        <span class="lock" aria-label="Not included in this plan">🔒</span>
+      </span>
+      <b>{{ service.label }}</b>
+      <small>{{ service.blurb }}</small>
+    </button>
+    {% else %}
+    <a class="es-service" href="{{ service.url }}">
+      <span class="top">
+        <span class="ic" aria-hidden="true">{{ service.icon }}</span>
+        {% if service.count %}<span class="n">{{ service.count }}</span>{% endif %}
+      </span>
+      <b>{{ service.label }}</b>
+      <small>{{ service.blurb }}</small>
+    </a>
+    {% endif %}
+    {% endfor %}
+  </div>
+  <p class="es-note">
+    These open the same records the Sports &amp; Clubs pages used, so teams, fixtures, certificates
+    and history stay in one place — now reached only through EduSport.
+  </p>
+  {% else %}
+  <div class="es-empty">
+    <span class="ic">🏟️</span>
+    <strong>Standalone workspace</strong>
+    <p>
+      Sports &amp; Clubs keeps every roster, fixture and certificate against a school, and
+      this organisation has no school link yet — so there is nothing for the engine to open.
+      A platform administrator can link one from Control Tower → this organisation →
+      <strong>Linked school</strong>, or provision a standalone roster.
+    </p>
+  </div>
+  {% endif %}
+</div>
+
+<div class="es-split">
+  <div class="es-stack">
+    <div class="es-card">
+      <div class="es-card-head">
+        <h2>Recent activity</h2>
+        <a class="es-btn ghost sm" href="{% url 'edusport:audit' %}">Full audit trail</a>
+      </div>
+      {% if recent_audit %}
+      <ul class="es-list">
+        {% for entry in recent_audit|slice:":6" %}
+        <li>
+          <span>
+            <strong>{{ entry.action }}</strong>
+            {% if entry.actor %}<span class="es-muted"> · {{ entry.actor.get_full_name|default:entry.actor.username }}</span>{% endif %}
+            {% if entry.detail %}<br><span class="es-muted es-mono">{{ entry.detail_summary }}</span>{% endif %}
+          </span>
+          <span class="when">{{ entry.created_at|date:"d M H:i" }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="es-empty">
+        <span class="ic">🗂️</span>
+        <strong>Nothing recorded yet</strong>
+        <p>Activation, branding changes, members and plan changes all appear here.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="es-stack">
+    <div class="es-card">
+      <div class="es-card-head">
+        <h2>Plan &amp; usage</h2>
+        {% if subscription %}
+        <span class="es-badge {% if is_live %}green{% else %}warn{% endif %}">{{ subscription.get_status_display }}</span>
+        {% else %}
+        <span class="es-badge warn">No plan</span>
+        {% endif %}
+      </div>
+      <p class="es-sub">
+        {% if plan %}{{ plan.name }} · {{ subscription.get_billing_cycle_display }}{% else %}No plan assigned yet{% endif %}
+      </p>
+
+      {% if subscription %}
+      <ul class="es-list">
+        {% if subscription.trial_ends_at %}
+        <li><span>Trial ends</span><span class="when">{{ subscription.trial_ends_at|date:"d M Y" }}</span></li>
+        {% endif %}
+        {% if subscription.current_period_end %}
+        <li><span>Current period ends</span><span class="when">{{ subscription.current_period_end|date:"d M Y" }}</span></li>
+        {% endif %}
+        <li><span>Members</span><span class="es-mono">{{ member_count }}</span></li>
+      </ul>
+      {% endif %}
+
+      {% for row in limit_rows %}
+      <div style="margin-top:12px">
+        <div style="display:flex;justify-content:space-between;font-size:.78rem;font-weight:700">
+          <span>{{ row.label }}</span>
+          <span class="es-mono">{% if row.limit %}{{ row.used }} / {{ row.limit }}{% else %}{{ row.used }} · unlimited{% endif %}</span>
+        </div>
+        {% if row.limit %}
+        <div class="es-meter {% if row.percent >= 90 %}warn{% else %}green{% endif %}" style="margin-top:5px">
+          <i style="width:{{ row.percent }}%"></i>
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+
+      <details style="margin-top:14px">
+        <summary style="cursor:pointer;font-size:.8rem;font-weight:700;color:var(--es-blue)">Feature access</summary>
+        <p class="es-sub" style="margin-top:8px">
+          {% if plan %}From the <strong>{{ plan.name }}</strong> plan.{% else %}Baseline set — no plan assigned.{% endif %}
+          Locked items in the sidebar are not in this plan.
+        </p>
+        {% for feature in feature_rows %}
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:.8rem;padding:4px 0;border-bottom:1px solid var(--es-line)">
+          <span>{{ feature.label }}</span>
+          {% if feature.enabled %}
+          <span class="es-badge green">On</span>
+          {% else %}
+          <span class="es-badge">Off</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </details>
+    </div>
+
+    <div class="es-card">
+      <h2>Workspace</h2>
+      <ul class="es-list">
+        <li><span>Branding name</span><span>{{ branding.name }}</span></li>
+        <li><span>Primary</span><span class="es-mono"><i style="display:inline-block;width:11px;height:11px;border-radius:3px;background:{{ branding.primary_color }};vertical-align:-1px;margin-right:6px"></i>{{ branding.primary_color }}</span></li>
+        <li><span>Secondary</span><span class="es-mono"><i style="display:inline-block;width:11px;height:11px;border-radius:3px;background:{{ branding.secondary_color }};vertical-align:-1px;margin-right:6px"></i>{{ branding.secondary_color }}</span></li>
+        <li><span>Certificate prefix</span><span class="es-mono">{{ settings.certificate_prefix }}</span></li>
+        <li><span>Public portal</span><span class="es-badge {% if settings.public_portal_enabled %}green{% else %}warn{% endif %}">{% if settings.public_portal_enabled %}Enabled{% else %}Private{% endif %}</span></li>
+      </ul>
+    </div>
+  </div>
+</div>

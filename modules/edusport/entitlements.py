@@ -96,10 +96,28 @@ class Entitlements:
 
     # -- features ---------------------------------------------------------
     @property
-    def features(self):
+    def plan_features(self):
+        """What the plan alone allows, before tenant overrides."""
         if self.plan and self.plan.features:
             return set(self.plan.features)
         return set(BASELINE_FEATURES)
+
+    @property
+    def overrides(self):
+        """Control Tower switches for this tenant (feature -> bool)."""
+        raw = getattr(self.organisation, "feature_overrides", None) or {}
+        return {key: bool(value) for key, value in raw.items() if key in FEATURES}
+
+    @property
+    def features(self):
+        """Plan features with the platform's per-tenant overrides applied."""
+        features = set(self.plan_features)
+        for feature, allowed in self.overrides.items():
+            if allowed:
+                features.add(feature)
+            else:
+                features.discard(feature)
+        return features
 
     def can(self, feature):
         if feature not in FEATURES:

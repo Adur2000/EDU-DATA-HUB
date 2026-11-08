@@ -16,19 +16,6 @@
   </div>
 </div>
 
-{% if entry_code %}
-<div class="es-card" style="border-left:3px solid var(--es-emerald)">
-  <h2>Entry code generated — show once</h2>
-  <p class="es-sub">
-    Give this code to the school administrator together with the school code
-    {% if link %}<strong>{{ link.school.code }}</strong>{% endif %}. It expires
-    {{ link.entry_code_expires_at|date:"d M Y H:i" }} and is single-use.
-  </p>
-  <code class="es-code">{{ entry_code }}</code>
-  <p class="es-note">Only a hash is stored. Reloading this page will not show the code again — issue a new one if it is lost.</p>
-</div>
-{% endif %}
-
 <div class="es-grid cols-2">
   <div class="es-card">
     <h2>School link &amp; activation</h2>
@@ -47,22 +34,19 @@
         </span>
       </li>
       <li>
-        <span>Entry code</span>
-        <span class="es-mono">
-          {% if link.has_entry_code %}••••-{{ link.entry_code_hint }} · expires {{ link.entry_code_expires_at|date:"d M Y" }}
-          {% else %}none{% endif %}
-        </span>
+        <span>Entry code (sidebar key)</span>
+        <span class="es-mono">{{ school_entry_code }}</span>
       </li>
       <li><span>Failed attempts</span><span class="es-mono">{{ link.failed_attempts }}</span></li>
     </ul>
 
+    <p class="es-note">
+      The school administrator activates with its own code + this key, shown in the School Admin sidebar
+      (the same pair the Tuition Room import uses). Nothing needs to be issued from here.
+    </p>
+
     {% if not link.is_activated %}
     <div class="es-actions" style="margin-top:14px">
-      <form method="post">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="issue_code">
-        <button class="es-btn primary" type="submit">Generate entry code</button>
-      </form>
       {% if not link.is_revoked %}
       <form method="post" onsubmit="return confirm('Revoke this school link? Activation stops immediately.');">
         {% csrf_token %}
@@ -91,6 +75,94 @@
   </div>
 
   <div class="es-stack">
+    <div class="es-card">
+      <h2>Administrator logins</h2>
+      <p class="es-sub">
+        Credentials the school signs in with. Each administrator administers this tenant — Members,
+        invitations, branding and settings — and manages their own users from the EduSport dashboard.
+      </p>
+
+      {% if credentials %}
+      <div style="border:1px solid var(--es-emerald);border-left:4px solid var(--es-emerald);
+                  border-radius:10px;padding:12px 14px;background:var(--es-emerald-soft);margin-bottom:16px">
+        <strong style="display:block;font-size:.9rem">Login ready — copy it now</strong>
+        <p class="es-note" style="margin:4px 0 6px">
+          {% if credentials.password %}
+          This password is shown once and cannot be read again. They must choose a new one at first sign-in.
+          {% else %}
+          That email already had an account, so its password was left unchanged. Use “Reset password” below if it is unknown.
+          {% endif %}
+        </p>
+        <ul class="es-list">
+          <li><span>Sign-in page</span><a class="es-mono" href="{{ credentials.login_url }}">{{ credentials.login_url }}</a></li>
+          <li><span>Username</span><span class="es-mono"><strong>{{ credentials.username }}</strong></span></li>
+          <li><span>Email</span><span class="es-mono">{{ credentials.email|default:"not set" }}</span></li>
+          {% if credentials.password %}
+          <li><span>Password</span><span class="es-mono"><strong>{{ credentials.password }}</strong></span></li>
+          {% endif %}
+        </ul>
+        {% if credentials.password %}
+        <button type="button" class="es-btn primary sm" style="margin-top:10px"
+                data-copy="{{ credentials.username }} {{ credentials.password }}"
+                onclick="var t=this.getAttribute('data-copy');if(navigator.clipboard){navigator.clipboard.writeText(t);}this.textContent='Copied ✓';">
+          Copy username + password
+        </button>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      {% if admins %}
+      <ul class="es-list" style="margin-bottom:12px">
+        {% for m in admins %}
+        <li>
+          <span>
+            <strong>{{ m.user.get_full_name|default:m.user.username }}</strong><br>
+            <span class="es-muted">
+              {{ m.user.email|default:"no email" }} · {{ m.user.username }}
+              {% if m.user.last_login %} · last seen {{ m.user.last_login|date:"d M Y" }}{% endif %}
+            </span>
+          </span>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="reset_admin_password">
+            <input type="hidden" name="membership_id" value="{{ m.pk }}">
+            <button class="es-btn ghost sm" type="submit">Reset password</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="es-note" style="margin-bottom:12px">No administrator yet — create the first login below.</p>
+      {% endif %}
+
+      <form method="post" class="es-form" style="grid-template-columns:1fr">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create_admin">
+        <div class="es-field">
+          <label for="admin_name">Full name</label>
+          <input id="admin_name" name="full_name" placeholder="Grace Wanjiru">
+        </div>
+        <div class="es-field">
+          <label for="admin_email">Login email</label>
+          <input id="admin_email" name="email" type="email" required placeholder="admin@school.ac.ke">
+        </div>
+        <div class="es-field">
+          <label for="admin_username">Username (optional)</label>
+          <input id="admin_username" name="username" autocomplete="off" placeholder="otieno">
+          <span class="es-help">Exactly what they type at sign-in. Leave blank to use the part before @.</span>
+        </div>
+        <div class="es-field">
+          <label for="admin_password">Password (optional)</label>
+          <input id="admin_password" name="password" type="text" autocomplete="off"
+                 placeholder="Leave blank to generate a one-time password">
+          <span class="es-help">Shown once after saving. The administrator must change it at first sign-in.</span>
+        </div>
+        <div class="es-form-actions">
+          <button class="es-btn primary" type="submit">Create admin login</button>
+        </div>
+      </form>
+    </div>
+
     <div class="es-card">
       <h2>Status</h2>
       <form method="post" class="es-form" style="grid-template-columns:1fr 1fr">
@@ -148,6 +220,93 @@
         <input type="hidden" name="action" value="extend_trial">
         <button class="es-btn ghost sm" type="submit">Extend trial 14 days</button>
       </form>
+    </div>
+
+    <div class="es-card">
+      <h2>Feature &amp; service switches</h2>
+      <p class="es-sub">
+        Lock or unlock any capability for <strong>this organisation only</strong> — independent of
+        the plan. Changes apply immediately to the sidebar, direct URLs, exports and the API.
+      </p>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="set_features">
+        <div class="es-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:2px 16px">
+          {% for row in feature_rows %}
+          <label class="es-check" for="feat_{{ row.key }}">
+            <input type="checkbox" id="feat_{{ row.key }}" name="feature" value="{{ row.key }}" {% if row.enabled %}checked{% endif %}>
+            <span>{{ row.label }}
+              {% if row.override is True %}<span class="es-badge green">unlocked</span>{% endif %}
+              {% if row.override is False %}<span class="es-badge danger">locked</span>{% endif %}
+              {% if not row.in_plan %}<span class="es-badge">plan: no</span>{% endif %}
+            </span>
+          </label>
+          {% endfor %}
+        </div>
+        <div class="es-form-actions" style="margin-top:12px">
+          <button class="es-btn primary sm" type="submit">Save switches</button>
+        </div>
+      </form>
+      <form method="post" style="margin-top:8px"
+            onsubmit="return confirm('Reset every switch for this organisation back to its plan?');">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="reset_features">
+        <button class="es-btn ghost sm" type="submit">Reset all to the plan</button>
+      </form>
+      <p class="es-note">Unchecking hides a feature even when the plan includes it; checking one
+        grants it even when the plan does not. Every change is written to the audit trail.</p>
+    </div>
+
+    <div class="es-card">
+      <h2>Member access</h2>
+      <p class="es-sub">
+        Give one person access to specific sport services. The organisation switches above stay
+        the ceiling — this can narrow what someone opens, never widen it past the plan.
+      </p>
+      {% for row in member_access_rows %}
+      <details style="border-top:1px solid var(--es-line);padding:9px 0">
+        <summary style="cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <b style="color:var(--es-ink);font-size:.86rem">{{ row.user.get_full_name|default:row.user.username }}</b>
+          <span class="es-badge">{{ row.membership.get_role_display }}</span>
+          <span class="es-badge {% if row.denied %}warn{% else %}green{% endif %}">{{ row.allowed }} services</span>
+          {% if row.denied %}<span class="es-badge danger">{{ row.denied|length }} switched off</span>{% endif %}
+          {% if not row.user.is_active %}<span class="es-badge warn">Inactive login</span>{% endif %}
+        </summary>
+        <p class="es-note" style="margin:6px 0">{{ row.user.email|default:row.user.username }}</p>
+        {% if row.is_superuser %}
+        <p class="es-note">Platform superuser — always keeps full access.</p>
+        {% else %}
+        <form method="post" style="margin-top:6px">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="set_member_access">
+          <input type="hidden" name="membership_id" value="{{ row.membership.pk }}">
+          <div class="es-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:2px 14px">
+            {% for item in row.rows %}
+            <label class="es-check" for="ma_{{ row.membership.pk }}_{{ item.key }}">
+              <input type="checkbox" id="ma_{{ row.membership.pk }}_{{ item.key }}" name="feature"
+                     value="{{ item.key }}" {% if item.enabled %}checked{% endif %} {% if not item.in_plan %}disabled{% endif %}>
+              <span>{{ item.label }}
+                {% if not item.in_plan %}<span class="es-badge">plan: no</span>{% endif %}
+              </span>
+            </label>
+            {% endfor %}
+          </div>
+          <div class="es-form-actions" style="margin-top:10px">
+            <button class="es-btn primary sm" type="submit">Save access</button>
+          </div>
+        </form>
+        <form method="post" style="margin-top:6px"
+              onsubmit="return confirm('Reset this person back to the organisation default?');">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="reset_member_access">
+          <input type="hidden" name="membership_id" value="{{ row.membership.pk }}">
+          <button class="es-btn ghost sm" type="submit">Reset to organisation default</button>
+        </form>
+        {% endif %}
+      </details>
+      {% empty %}
+      <p class="es-note">No active members yet.</p>
+      {% endfor %}
     </div>
   </div>
 </div>

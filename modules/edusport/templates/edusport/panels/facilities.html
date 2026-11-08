@@ -1,0 +1,23 @@
+{% include "edusport/panels/generic.html" %}
+
+{% if can_write %}
+<div class="es-card" id="es-add">
+  <div class="es-card-head"><h2>Add a venue</h2><span class="es-count">Pitch, court or hall</span></div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="facilities">
+    <input type="hidden" name="action" value="create_facility">
+    <div class="es-formrow">
+      <div class="full"><label for="fac-name">Venue name</label>
+        <input id="fac-name" name="name" required maxlength="120" placeholder="Main pitch" autocomplete="off"></div>
+      <div><label for="fac-type">Type</label>
+        <select id="fac-type" name="facility_type">
+          <option value="field">Sports field</option><option value="court">Court</option>
+          <option value="hall">Hall</option><option value="pool">Swimming pool</option>
+          <option value="other">Other</option>
+        </select></div>
+      <div><button class="es-btn primary sm" type="submit">Add venue</button></div>
+    </div>
+  </form>
+</div>
+{% endif %}

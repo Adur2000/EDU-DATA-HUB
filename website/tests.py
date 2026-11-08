@@ -62,6 +62,22 @@ class PublicSiteTests(TestCase):
         self.assertIn("/book-demo/", html)
         self.assertIn(reverse("login"), html)
 
+    def test_home_describes_edusport_and_routes_login_to_dashboards(self):
+        """The site must tell visitors what EduSport does, then send them to
+        their dashboard through the normal login flow."""
+        res = self.client.get("/")
+        html = res.content.decode()
+        self.assertIn('id="edusport"', html)
+        for service in ("Teams, squads &amp; coaches", "Fixtures, matches &amp; results",
+                        "Clubs &amp; societies", "Tournaments &amp; competitions",
+                        "Equipment &amp; facilities", "Talent scouting &amp; progression",
+                        "Certification Centre", "Student &amp; parent portals",
+                        "Members, roles &amp; reports"):
+            self.assertIn(service, html, service)
+        self.assertIn(f'href="{reverse("login")}">Login to your dashboard</a>', html)
+        # The old separate Sports & Clubs entry is no longer advertised.
+        self.assertNotIn("Sports & clubs", html)
+
     def test_tour_privacy_terms_public(self):
         for url in ("/tour/", "/privacy/", "/terms/", "/sitemap.xml", "/robots.txt"):
             self.assertEqual(self.client.get(url).status_code, 200, url)

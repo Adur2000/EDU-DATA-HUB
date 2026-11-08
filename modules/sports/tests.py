@@ -255,8 +255,11 @@ class SportsModuleTests(TestCase):
         admin = User.objects.create_user(username="caladmin", password="x", role="admin", school=self.school)
         self.client.force_login(admin)
         resp = self.client.get(reverse("dashboard"))
-        self.assertContains(resp, "/modules/sports/events/")  # sidebar links to the unified calendar
+        body = resp.content.decode()
         self.assertContains(resp, "Calendar")
+        # The old module calendar page is retired: the sidebar opens the EduSport panel.
+        self.assertNotIn('href="/modules/sports/events/"', body)
+        self.assertIn("panel=calendar", body)
 
     # ---------------- Regression: student IDs unique per school -------------
     def test_student_id_unique_per_school(self):

@@ -1,0 +1,122 @@
+{% include "edusport/panels/generic.html" %}
+
+<nav class="es-tabs" aria-label="Team sections">
+  {% for key, label, url in panel.tab_links %}
+  <a class="es-tab {% if key == panel.tab %}is-active{% endif %}" href="{{ url }}">{{ label }}</a>
+  {% endfor %}
+</nav>
+
+{% if panel.tab == "overview" %}
+<div class="es-card" style="margin-bottom:12px">
+  <div class="es-card-head">
+    <h2>Season snapshot</h2>
+    <span class="es-count">{{ panel.team.get_age_group_display }} · {{ panel.team.get_gender_display }}</span>
+  </div>
+  <div class="es-row">
+    <span class="main"><b>Captain</b></span>
+    <span class="val">{{ panel.captain.student.name|default:"Not set" }}</span>
+  </div>
+  <div class="es-row">
+    <span class="main"><b>Win rate</b></span>
+    <span class="val">{% if panel.record.played %}{% widthratio panel.record.wins panel.record.played 100 %}%{% else %}—{% endif %}</span>
+  </div>
+  <div class="es-row">
+    <span class="main"><b>Goals for / against</b></span>
+    <span class="val">{{ panel.record.goals_for }} – {{ panel.record.goals_against }}</span>
+  </div>
+</div>
+
+<div class="es-card">
+  <div class="es-card-head"><h2>Next up</h2><a class="es-btn ghost sm" href="{% url 'edusport:workspace' %}?panel=matchday">Matchday Centre</a></div>
+  {% for match in panel.fixtures|slice:":3" %}
+  <div class="es-row">
+    <span class="main">
+      <b>{{ panel.team.name }} vs {{ match.opponent }}</b>
+      <small>{{ match.date|date:"D d M" }}{% if match.time %} · {{ match.time|date:"H:i" }}{% endif %}{% if match.venue %} · {{ match.venue }}{% endif %}</small>
+    </span>
+    {% if match.squad_plan %}<span class="es-badge {% if match.squad_plan.status == 'locked' %}green{% endif %}">{{ match.squad_plan.get_status_display }}</span>{% endif %}
+    <a class="es-btn primary sm" href="{{ match.plan_url }}">Plan squad</a>
+  </div>
+  {% empty %}
+  <p class="es-note">No upcoming fixtures. Add one from the Fixtures panel.</p>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if panel.tab == "squad" %}
+<div class="es-card">
+  <div class="es-card-head"><h2>Squad</h2><span class="es-count">{{ panel.roster|length }} registered</span></div>
+  {% for entry in panel.roster %}
+  <a class="es-row" href="{{ entry.url }}">
+    <span class="av" aria-hidden="true">{{ entry.member.student.name|slice:":2"|upper }}</span>
+    <span class="main">
+      <b>{% if entry.member.jersey_number %}#{{ entry.member.jersey_number }} · {% endif %}{{ entry.member.student.name }}</b>
+      <small>{{ entry.member.get_position_display }} · {{ entry.stats.appearances|default:0 }} apps · {{ entry.stats.goals|default:0 }} goals</small>
+    </span>
+    {% if entry.member.is_captain %}<span class="es-badge blue">Captain</span>{% endif %}
+    <span class="val">{{ entry.stats.minutes|default:0 }}′</span>
+  </a>
+  {% empty %}
+  <p class="es-note">No athletes registered. Add them from the Athletes panel.</p>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if panel.tab == "fixtures" or panel.tab == "matchday" %}
+<div class="es-card">
+  <div class="es-card-head">
+    <h2>{% if panel.tab == "matchday" %}Matchday Centre{% else %}Upcoming fixtures{% endif %}</h2>
+    <span class="es-count">Squad preparation</span>
+  </div>
+  {% for match in panel.fixtures %}
+  <div class="es-row">
+    <span class="main">
+      <b>{{ panel.team.name }} vs {{ match.opponent }}</b>
+      <small>{{ match.date|date:"D d M Y" }}{% if match.time %} · {{ match.time|date:"H:i" }}{% endif %}{% if match.venue %} · {{ match.venue }}{% endif %}{% if match.tournament %} · {{ match.tournament.name }}{% endif %}</small>
+    </span>
+    <span class="es-badge {% if match.squad_plan.status == 'locked' %}green{% elif match.squad_plan %}blue{% endif %}">
+      {% if match.squad_plan %}{{ match.squad_plan.get_status_display }}{% else %}No squad{% endif %}
+    </span>
+    <a class="es-btn {% if match.squad_plan %}ghost{% else %}primary{% endif %} sm" href="{{ match.plan_url }}">{% if match.squad_plan %}Open squad{% else %}Plan squad{% endif %}</a>
+  </div>
+  {% empty %}
+  <p class="es-note">No upcoming fixtures yet.</p>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if panel.tab == "results" %}
+<div class="es-card">
+  <div class="es-card-head"><h2>Results</h2></div>
+  {% for match in panel.results %}
+  <div class="es-row">
+    <span class="main">
+      <b>{{ panel.team.name }} vs {{ match.opponent }}</b>
+      <small>{{ match.date|date:"d M Y" }}{% if match.result %} · {{ match.result }}{% endif %}</small>
+    </span>
+    <span class="val">{{ match.home_score }}–{{ match.away_score }}</span>
+  </div>
+  {% empty %}
+  <p class="es-note">No results recorded.</p>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if panel.tab == "statistics" %}
+<div class="es-card">
+  <div class="es-card-head"><h2>Player statistics</h2><span class="es-count">From recorded line-ups and events</span></div>
+  <div class="es-rows">
+    {% for entry in panel.roster %}
+    <a class="es-row" href="{{ entry.url }}">
+      <span class="main">
+        <b>{{ entry.member.student.name }}</b>
+        <small>{{ entry.member.get_position_display }} · {{ entry.stats.starts|default:0 }} starts · {{ entry.stats.assists|default:0 }} assists · {{ entry.stats.yellow_cards|default:0 }}Y {{ entry.stats.red_cards|default:0 }}R</small>
+      </span>
+      <span class="val">{{ entry.stats.goals|default:0 }} ⚽ · {{ entry.stats.minutes|default:0 }}′</span>
+    </a>
+    {% empty %}
+    <p class="es-note">No players registered yet.</p>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}

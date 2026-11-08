@@ -1,0 +1,257 @@
+{% extends "edusport/base_edusport.html" %}
+
+{% block es_content %}
+<div class="es-panel-head">
+  <div>
+    <p class="es-kicker">Matchday Centre · {{ team.name }}</p>
+    <h1>{{ team.name }} vs {{ match.opponent }}</h1>
+    <p>
+      {{ match.date|date:"l · d M Y" }}{% if match.time %} · {{ match.time|date:"H:i" }} kick-off{% endif %}
+      {% if match.venue %} · {{ match.venue }}{% endif %}
+      {% if match.tournament %} · {{ match.tournament.name }}{% endif %}
+    </p>
+    <div class="es-panel-badges">
+      <span class="es-badge">{{ match.get_match_type_display }}</span>
+      <span class="es-badge">{{ match.get_status_display }}</span>
+      <span class="es-badge {% if md.squad.status == 'locked' %}green{% elif md.squad.status == 'confirmed' %}green{% elif md.squad.status == 'review' %}blue{% else %}warn{% endif %}">
+        Squad planning: {{ md.squad.get_status_display }}
+      </span>
+      <span class="es-badge">{{ md.named }} named / {{ md.rules.squad_size }}</span>
+    </div>
+  </div>
+  <div class="es-actions">
+    <a class="es-btn ghost sm" href="{% url 'edusport:workspace' %}?panel=team&team={{ team.pk }}&tab=matchday">Team matchday</a>
+    <a class="es-btn ghost sm" href="{% url 'edusport:workspace' %}?panel=matchday">All fixtures</a>
+  </div>
+</div>
+
+<div class="es-md">
+
+  <section class="es-card" aria-label="Available players">
+    <div class="es-card-head"><h2>Available players</h2><span class="es-count">{{ available|length }} eligible</span></div>
+
+    <form method="get" action="{{ builder_url }}" style="margin-bottom:8px">
+      <div class="es-formrow" style="margin-top:0">
+        <div class="full"><label for="md-q">Search</label>
+          <input id="md-q" name="q" value="{{ filters.q }}" placeholder="Name or student ID" autocomplete="off"></div>
+        <div><label for="md-pos">Position</label>
+          <select id="md-pos" name="position">
+            <option value="">Any</option>
+            {% for value, label in positions.items %}<option value="{{ value }}" {% if filters.position == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select></div>
+        <div><label for="md-sort">Sort</label>
+          <select id="md-sort" name="sort">
+            <option value="">Squad order</option>
+            <option value="appearances" {% if filters.sort == "appearances" %}selected{% endif %}>Appearances</option>
+            <option value="minutes" {% if filters.sort == "minutes" %}selected{% endif %}>Minutes</option>
+            <option value="goals" {% if filters.sort == "goals" %}selected{% endif %}>Goals</option>
+            <option value="name" {% if filters.sort == "name" %}selected{% endif %}>Name</option>
+          </select></div>
+        <div><label for="md-hide">Availability</label>
+          <select id="md-hide" name="hide_unavailable">
+            <option value="0">Show everyone</option>
+            <option value="1" {% if filters.hide_unavailable %}selected{% endif %}>Hide flagged</option>
+          </select></div>
+        <div><button class="es-btn ghost sm" type="submit">Apply</button></div>
+      </div>
+    </form>
+
+    <div style="max-height:520px;overflow:auto">
+      {% for entry in available %}
+      <div class="es-pick">
+        <span class="av" aria-hidden="true" style="width:30px;height:30px;border-radius:9px;background:var(--es-blue-soft);color:var(--es-blue-700);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.7rem">
+          {{ entry.member.jersey_number|default:"–" }}
+        </span>
+        <span class="main">
+          <b>{{ entry.member.student.name }}</b>
+          <small>{{ entry.member.get_position_display }} · {{ entry.stats.appearances|default:0 }} apps · {{ entry.stats.goals|default:0 }} goals
+            {% if entry.plan %} · {{ entry.plan.get_availability_display }}{% endif %}</small>
+        </span>
+        {% if entry.selected %}<span class="es-badge green">In squad</span>{% endif %}
+        {% if md.editable %}
+        <form method="post" action="{{ builder_url }}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="add_xi">
+          <input type="hidden" name="member" value="{{ entry.member.pk }}">
+          <button class="es-mini blue" type="submit" aria-label="Add {{ entry.member.student.name }} to the starting eleven">XI</button>
+        </form>
+        <form method="post" action="{{ builder_url }}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="add_bench">
+          <input type="hidden" name="member" value="{{ entry.member.pk }}">
+          <button class="es-mini" type="submit" aria-label="Add {{ entry.member.student.name }} to the bench">Bench</button>
+        </form>
+        {% endif %}
+      </div>
+      {% empty %}
+      <p class="es-note">No eligible players match this filter.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="es-card" aria-label="Starting eleven pitch">
+    <div class="es-card-head">
+      <h2>Starting XI — {{ md.starters|length }} / 11</h2>
+      {% if md.editable %}
+      <form method="post" action="{{ builder_url }}" style="margin:0">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="formation">
+        <label for="md-formation" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Formation</label>
+        <select id="md-formation" name="formation" onchange="this.form.submit()" class="es-mini" style="padding:5px 7px">
+          <option value="4-3-3" {% if md.squad.formation == "4-3-3" %}selected{% endif %}>4-3-3</option>
+          <option value="4-4-2" {% if md.squad.formation == "4-4-2" %}selected{% endif %}>4-4-2</option>
+          <option value="4-2-3-1" {% if md.squad.formation == "4-2-3-1" %}selected{% endif %}>4-2-3-1</option>
+          <option value="3-5-2" {% if md.squad.formation == "3-5-2" %}selected{% endif %}>3-5-2</option>
+          <option value="3-4-3" {% if md.squad.formation == "3-4-3" %}selected{% endif %}>3-4-3</option>
+          <option value="custom" {% if md.squad.formation == "custom" %}selected{% endif %}>Custom</option>
+        </select>
+      </form>
+      {% else %}
+      <span class="es-count">{{ md.squad.get_formation_display }}</span>
+      {% endif %}
+    </div>
+
+    <div class="es-pitch">
+      <span class="mark outer"></span>
+      <span class="mark half"></span>
+      <span class="mark circle"></span>
+      <span class="mark box"></span>
+      <span class="mark box top"></span>
+      {% for slot in md.markers %}
+      <a class="es-slot {% if not slot.player %}is-empty{% elif slot.player.availability != 'available' %}is-flagged{% endif %}"
+         style="left:{{ slot.x }}%;top:{{ slot.y }}%"
+         href="{% if slot.player %}{{ builder_url }}?player={{ slot.player.member_id }}{% else %}{{ builder_url }}{% endif %}"
+         {% if not slot.player %}aria-label="Empty {{ slot.code }} slot"{% else %}aria-label="{{ slot.player.member.student.name }}, {{ slot.position }}"{% endif %}>
+        <span class="code">{{ slot.code }}</span>
+        <span class="shirt">
+          {% if slot.player %}{{ slot.player.member.jersey_number|default:slot.player.member.student.name|slice:":2"|upper }}{% else %}+{% endif %}
+        </span>
+        <span class="nm">{% if slot.player %}{{ slot.player.member.student.name|truncatechars:15 }}{% else %}{{ slot.position|slice:":3"|upper }}{% endif %}</span>
+      </a>
+      {% endfor %}
+    </div>
+
+    <div style="margin-top:12px">
+      <div class="es-card-head" style="margin-bottom:4px">
+        <h2 style="font-size:.86rem">Substitutes — {{ md.bench|length }} / {{ md.rules.bench_size }}</h2>
+        <span class="es-count">{{ md.rules.source }}</span>
+      </div>
+      <div class="es-bench">
+        {% for player in md.bench %}
+        <div class="es-chip {% if player.availability != 'available' %}is-flagged{% endif %}">
+          <span class="n">{{ player.member.jersey_number|default:"–" }}</span>
+          {{ player.member.student.name|truncatechars:18 }}
+          {% if md.editable %}
+          <form method="post" action="{{ builder_url }}" style="margin:0">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="remove">
+            <input type="hidden" name="member" value="{{ player.member_id }}">
+            <button class="es-mini" type="submit" aria-label="Remove {{ player.member.student.name }}" style="padding:0 5px">×</button>
+          </form>
+          {% endif %}
+        </div>
+        {% empty %}
+        <span class="es-note">No substitutes selected yet.</span>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="es-card" aria-label="Squad actions">
+    {% if profile %}
+    <div class="es-profile-head">
+      <span class="av" aria-hidden="true">{{ profile.member.student.name|slice:":2"|upper }}</span>
+      <div style="min-width:0;flex:1">
+        <b style="display:block;font-size:.94rem;color:var(--es-ink)">{{ profile.member.student.name }}</b>
+        <small style="color:var(--es-muted);font-size:.74rem">
+          #{{ profile.member.jersey_number|default:"–" }} · {{ profile.member.get_position_display }} · {{ team.name }}
+        </small>
+      </div>
+      <a class="es-mini" href="{% url 'edusport:workspace' %}?panel=player&member={{ profile.member.pk }}">Profile</a>
+    </div>
+    <div class="es-stat-grid">
+      <div class="es-stat"><b>{{ profile.stats.appearances|default:0 }}</b><span>Apps</span></div>
+      <div class="es-stat"><b>{{ profile.stats.starts|default:0 }}</b><span>Starts</span></div>
+      <div class="es-stat"><b>{{ profile.stats.minutes|default:0 }}</b><span>Mins</span></div>
+      <div class="es-stat"><b>{{ profile.stats.goals|default:0 }}</b><span>Goals</span></div>
+      <div class="es-stat"><b>{{ profile.stats.assists|default:0 }}</b><span>Assists</span></div>
+      <div class="es-stat"><b>{{ profile.stats.yellow_cards|default:0 }}/{{ profile.stats.red_cards|default:0 }}</b><span>Cards</span></div>
+    </div>
+    {% if not profile.stats.assists %}
+    <p class="es-note" style="margin:8px 0 0">No recorded assists yet this season.</p>
+    {% endif %}
+
+    {% if md.editable and profile.selected %}
+    <form method="post" action="{{ builder_url }}" style="margin-top:10px">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="availability">
+      <input type="hidden" name="member" value="{{ profile.member.pk }}">
+      <div class="es-formrow" style="margin-top:0">
+        <div><label for="md-avail">Match availability</label>
+          <select id="md-avail" name="availability" onchange="this.form.submit()">
+            <option value="available" {% if profile.selected.availability == "available" %}selected{% endif %}>Available</option>
+            <option value="injured" {% if profile.selected.availability == "injured" %}selected{% endif %}>Injured</option>
+            <option value="suspended" {% if profile.selected.availability == "suspended" %}selected{% endif %}>Suspended</option>
+            <option value="unavailable" {% if profile.selected.availability == "unavailable" %}selected{% endif %}>Unavailable</option>
+            <option value="pending" {% if profile.selected.availability == "pending" %}selected{% endif %}>Pending confirmation</option>
+          </select></div>
+        <div class="full"><label for="md-note">Short note (no medical detail)</label>
+          <input id="md-note" name="note" maxlength="120" value="{{ profile.selected.note }}" placeholder="Late fitness test"></div>
+        <div><button class="es-mini" type="submit">Save</button></div>
+      </div>
+    </form>
+    <form method="post" action="{{ builder_url }}" style="margin-top:8px">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="remove">
+      <input type="hidden" name="member" value="{{ profile.member.pk }}">
+      <button class="es-mini" type="submit">Remove from squad</button>
+    </form>
+    {% endif %}
+    {% else %}
+    <div class="es-card-head"><h2>Squad actions</h2><span class="es-count">{{ md.squad.get_status_display }}</span></div>
+    <p class="es-note" style="margin-top:0">Select a player on the pitch or in the list to see the profile.</p>
+    {% endif %}
+
+    <hr style="border:0;border-top:1px solid var(--es-line);margin:12px 0">
+
+    {% for warning in md.warnings %}<div class="es-alert {% if warning.level == 'danger' %}danger{% elif warning.level == 'warn' %}warning{% else %}info{% endif %}">{{ warning.text }}</div>{% endfor %}
+    {% if not md.warnings %}<div class="es-alert success">Squad looks complete — ready to confirm.</div>{% endif %}
+
+    {% if md.editable %}
+    <form method="post" action="{{ builder_url }}" style="margin:-2px 0 10px">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="captain">
+      <div class="es-formrow" style="margin-top:0">
+        <div class="full"><label for="md-captain">Captain</label>
+          <select id="md-captain" name="member" onchange="this.form.submit()">
+            <option value="">— select captain —</option>
+            {% for player in md.starters %}<option value="{{ player.member_id }}" {% if md.captain_id == player.member_id %}selected{% endif %}>{{ player.member.student.name }}</option>{% endfor %}
+            {% for player in md.bench %}<option value="{{ player.member_id }}" {% if md.captain_id == player.member_id %}selected{% endif %}>{{ player.member.student.name }}</option>{% endfor %}
+          </select></div>
+      </div>
+    </form>
+
+    <div class="es-actions" style="flex-wrap:wrap;gap:6px">
+      {% if md.squad.status == "draft" %}
+      <form method="post" action="{{ builder_url }}">{% csrf_token %}<input type="hidden" name="action" value="status"><input type="hidden" name="status" value="review"><button class="es-btn ghost sm" type="submit">Ready for review</button></form>
+      {% endif %}
+      {% if md.squad.status == "draft" or md.squad.status == "review" %}
+      <form method="post" action="{{ builder_url }}">{% csrf_token %}<input type="hidden" name="action" value="status"><input type="hidden" name="status" value="confirmed"><button class="es-btn primary sm" type="submit">Confirm squad</button></form>
+      {% endif %}
+      {% if md.squad.status == "confirmed" or md.squad.status == "review" %}
+      <form method="post" action="{{ builder_url }}">{% csrf_token %}<input type="hidden" name="action" value="publish"><button class="es-btn primary sm" type="submit">Publish line-up</button></form>
+      {% endif %}
+      {% if md.squad.status == "locked" and can_manage %}
+      <form method="post" action="{{ builder_url }}">{% csrf_token %}<input type="hidden" name="action" value="unlock"><button class="es-btn ghost sm" type="submit">Unlock squad</button></form>
+      {% endif %}
+    </div>
+    {% if md.blocking %}
+    <p class="es-note" style="margin:8px 0 0">Publishing is blocked until: {{ md.blocking|join:" " }}</p>
+    {% endif %}
+    {% else %}
+    <p class="es-note" style="margin:0">Your role can view this squad but not change it.</p>
+    {% endif %}
+  </section>
+
+</div>
+{% endblock %}

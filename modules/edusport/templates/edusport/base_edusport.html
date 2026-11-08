@@ -1,11 +1,11 @@
 {% extends shell_base|default:"base.html" %}
+{% load edusport_nav %}
 {% block portal_content %}{% block content %}
 {% include "edusport/_tokens.html" %}
 <div class="es-scope">
-  {% with url_name=request.resolver_match.url_name %}
   <header class="es-topbar">
     <div class="es-brand">
-      <span class="es-mark" aria-hidden="true">ES</span>
+      {% if branding.logo %}<img class="es-mark-logo" src="{{ branding.logo.url }}" alt="">{% else %}<span class="es-mark" aria-hidden="true">ES</span>{% endif %}
       <div>
         <b>EduSport</b>
         <small>{% if organisation %}{{ organisation.name }}{% else %}Sports operating system{% endif %}</small>
@@ -32,28 +32,189 @@
     </div>
   </header>
 
-  {% if organisation %}
-  <nav class="es-tabs" aria-label="EduSport sections">
-    <a href="{% url 'edusport:workspace' %}" class="{% if url_name == 'workspace' %}active{% endif %}">Dashboard</a>
-    <a href="{% url 'edusport:members' %}" class="{% if url_name == 'members' %}active{% endif %}">Members</a>
-    <a href="{% url 'edusport:settings' %}" class="{% if url_name == 'settings' %}active{% endif %}">Organisation</a>
-    <a href="{% url 'edusport:audit' %}" class="{% if url_name == 'audit' %}active{% endif %}">Audit trail</a>
-    {% if organisation.is_school_linked %}<a href="{% url 'module_sports:dashboard' %}">Sports &amp; Clubs ↗</a>{% endif %}
-    {% if request.user.is_superuser or request.user.role == 'ceo' or request.user.role == 'super_admin' %}
-    <a href="{% url 'edusport:platform' %}" class="es-tab-spacer {% if url_name == 'platform' or url_name == 'platform_org' %}active{% endif %}">Platform console</a>
+  {% if organisation %}{% edusport_navigation as es_nav %}{% endif %}
+  {% if organisation %}<div class="es-shell"><aside class="es-side" aria-label="EduSport navigation">{% else %}<div class="es-shell plain">{% endif %}
+
+    {% if organisation %}
+      {% for group in es_nav %}
+      <div class="es-navgroup" role="navigation" aria-label="{{ group.label }}">
+        <p class="es-navgroup-label">{{ group.label }}</p>
+        {% for item in group.items %}
+        {% if item.locked %}
+        <button type="button" class="es-navlink is-locked"
+                data-lock-label="{{ item.lock.label }}"
+                data-lock-description="{{ item.lock.description }}"
+                data-lock-plan="{{ item.lock.plan }}"
+                data-lock-reason="{{ item.lock.reason }}"
+                data-lock-detail="{{ item.lock.detail|default:'' }}"
+                aria-haspopup="dialog">
+          <span class="ic" aria-hidden="true">{{ item.icon }}</span>
+          <span class="lbl">{{ item.label }}</span>
+          <span class="lock" aria-label="Not included in this plan">🔒</span>
+        </button>
+        {% else %}
+        <a class="es-navlink {% if item.active %}is-active{% endif %}" href="{{ item.url }}"
+           {% if item.active %}aria-current="page"{% endif %}>
+          <span class="ic" aria-hidden="true">{{ item.icon }}</span>
+          <span class="lbl">{{ item.label }}</span>
+        </a>
+        {% endif %}
+        {% endfor %}
+      </div>
+      {% endfor %}
+
+      {% if request.user.is_superuser or request.user.role == 'ceo' or request.user.role == 'super_admin' %}
+      <a class="es-navlink es-navlink-console" href="{% url 'edusport:platform' %}">
+        <span class="ic" aria-hidden="true">🛰️</span>
+        <span class="lbl">Platform console</span>
+      </a>
+      {% endif %}
+    </aside>
     {% endif %}
-  </nav>
-  {% endif %}
-  {% endwith %}
 
-  {% if messages %}
-  <div class="es-messages" role="status">
-    {% for message in messages %}
-    <div class="es-alert {{ message.tags }}">{{ message }}</div>
-    {% endfor %}
+    <main class="es-main">
+      {% if messages %}
+      <div class="es-messages" role="status">
+        {% for message in messages %}
+        <div class="es-alert {{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% block es_content %}{% endblock %}
+    </main>
   </div>
-  {% endif %}
 
-  {% block es_content %}{% endblock %}
+  {% if organisation %}
+  <div class="es-modal" id="es-lock-modal" role="dialog" aria-modal="true"
+       aria-labelledby="es-lock-title" hidden>
+    <div class="es-modal-card">
+      <div class="es-modal-head">
+        <span class="es-modal-lock" aria-hidden="true">🔒</span>
+        <h2 id="es-lock-title">Feature not included</h2>
+        <button type="button" class="es-modal-close" data-lock-close aria-label="Close">×</button>
+      </div>
+      <p class="es-modal-lede" data-lock-title-text></p>
+      <p class="es-modal-body" data-lock-description></p>
+      <p class="es-modal-plan" data-lock-plan></p>
+      <p class="es-modal-detail" data-lock-detail></p>
+      <div class="es-modal-actions">
+        <a class="es-btn ghost sm" data-lock-viewplan href="{% url 'edusport:settings' %}">View plan</a>
+        {% if branding.contact_email %}
+        <a class="es-btn ghost sm" href="mailto:{{ branding.contact_email }}">Contact administrator</a>
+        {% endif %}
+        <button type="button" class="es-btn primary sm" data-lock-close>Close</button>
+      </div>
+    </div>
+  </div>
+  <script>
+  (function () {
+    var modal = document.getElementById('es-lock-modal');
+    if (!modal) { return; }
+    var lastTrigger = null;
+    function fill(trigger) {
+      var label = trigger.getAttribute('data-lock-label') || 'This feature';
+      var reason = trigger.getAttribute('data-lock-reason');
+      var plan = trigger.getAttribute('data-lock-plan') || '';
+      var detail = trigger.getAttribute('data-lock-detail') || '';
+      modal.querySelector('[data-lock-title-text]').textContent =
+        label + (reason === 'plan' ? ' is not included in your plan.' : ' is not available in this workspace yet.');
+      modal.querySelector('[data-lock-description]').textContent =
+        trigger.getAttribute('data-lock-description') || '';
+      modal.querySelector('[data-lock-plan]').textContent = plan
+        ? 'Available on the ' + plan + ' plan — ask your organisation administrator or the EduSport platform team to move this tenant up.'
+        : '';
+      modal.querySelector('[data-lock-detail]').textContent = detail;
+      var viewPlan = modal.querySelector('[data-lock-viewplan]');
+      if (viewPlan) { viewPlan.hidden = reason !== 'plan'; }
+    }
+    function open(trigger) {
+      lastTrigger = trigger;
+      fill(trigger);
+      modal.hidden = false;
+      document.body.classList.add('es-modal-open');
+      var close = modal.querySelector('.es-modal-close');
+      if (close) { close.focus(); }
+    }
+    function close() {
+      modal.hidden = true;
+      document.body.classList.remove('es-modal-open');
+      if (lastTrigger) { lastTrigger.focus(); lastTrigger = null; }
+    }
+    document.querySelectorAll('[data-lock-label]').forEach(function (trigger) {
+      trigger.addEventListener('click', function () { open(trigger); });
+    });
+    modal.querySelectorAll('[data-lock-close]').forEach(function (button) {
+      button.addEventListener('click', close);
+    });
+    modal.addEventListener('click', function (event) {
+      if (event.target === modal) { close(); }
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && !modal.hidden) { close(); }
+    });
+  })();
+  </script>
+
+  <script>
+  /* In-place panel navigation: sidebar links swap the main column instead of
+     loading another page. Every link keeps a real href, so without JavaScript
+     (and for middle-click / new-tab) the same panel still loads normally. */
+  (function () {
+    var main = document.querySelector('.es-main');
+    if (!main || !window.fetch || !window.history.pushState) { return; }
+
+    function isPanelLink(anchor) {
+      if (!anchor || anchor.target || anchor.hasAttribute('download')) { return false; }
+      if (anchor.origin !== window.location.origin) { return false; }
+      if (anchor.pathname !== '/edusport/workspace/') { return false; }
+      return anchor.search.indexOf('panel=') !== -1;
+    }
+
+    function setActive(url) {
+      var panel = new URL(url, window.location.origin).searchParams.get('panel') || 'command';
+      document.querySelectorAll('.es-navlink').forEach(function (link) {
+        var target = new URL(link.href, window.location.origin).searchParams.get('panel') || 'command';
+        var on = target === panel;
+        link.classList.toggle('is-active', on);
+        if (on) { link.setAttribute('aria-current', 'page'); }
+        else { link.removeAttribute('aria-current'); }
+      });
+    }
+
+    function load(url, push) {
+      main.setAttribute('aria-busy', 'true');
+      fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(function (response) {
+          if (!response.ok) { throw new Error('panel'); }
+          return response.text();
+        })
+        .then(function (html) {
+          var doc = new DOMParser().parseFromString(html, 'text/html');
+          var next = doc.querySelector('.es-main');
+          if (!next) { throw new Error('panel'); }
+          main.innerHTML = next.innerHTML;
+          if (push) { window.history.pushState({ panel: true }, '', url); }
+          setActive(url);
+          main.removeAttribute('aria-busy');
+          window.scrollTo(0, 0);
+        })
+        .catch(function () { window.location.href = url; });
+    }
+
+    document.addEventListener('click', function (event) {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) { return; }
+      var anchor = event.target.closest('a');
+      if (!anchor || !isPanelLink(anchor)) { return; }
+      event.preventDefault();
+      if (anchor.href === window.location.href) { return; }
+      load(anchor.href, true);
+    });
+
+    window.addEventListener('popstate', function () {
+      load(window.location.href, false);
+    });
+  })();
+  </script>
+  {% endif %}
 </div>
 {% endblock %}{% endblock %}

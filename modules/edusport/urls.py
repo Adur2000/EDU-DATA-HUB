@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import matchday_views, views
 
 app_name = "edusport"
 
@@ -8,6 +8,7 @@ urlpatterns = [
     path("", views.home, name="home"),
     path("activate/", views.activate, name="activate"),
     path("workspace/", views.workspace, name="workspace"),
+    path("matchday/<int:match_id>/", matchday_views.matchday_centre, name="matchday"),
     path("switch/", views.switch_organisation, name="switch"),
     path("settings/", views.organisation_settings, name="settings"),
     path("members/", views.members, name="members"),

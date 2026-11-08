@@ -1,0 +1,56 @@
+{# Generic panel frame: header, KPI strip, sections of rows. #}
+<div class="es-panel-head">
+  <div>
+    <p class="es-kicker">{{ panel.kicker }}{% if panel.label %} · {{ panel.label }}{% endif %}</p>
+    <h1>{{ panel.title }}</h1>
+    {% if panel.subtitle %}<p>{{ panel.subtitle }}</p>{% endif %}
+    {% if panel.badges %}
+    <div class="es-panel-badges">
+      {% for badge in panel.badges %}<span class="es-badge">{{ badge }}</span>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% if panel.actions %}
+  <div class="es-actions">
+    {% for action in panel.actions %}
+    <a class="es-btn {% if action.tone %}{{ action.tone }}{% else %}ghost{% endif %} sm" href="{{ action.url }}">{{ action.label }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+{% if panel.kpis %}
+<div class="es-kpis">
+  {% for kpi in panel.kpis %}
+  <div class="es-kpi {% if kpi.tone %}{{ kpi.tone }}{% endif %}">
+    <b>{{ kpi.value }}</b><span>{{ kpi.label }}</span>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% for section in panel.sections %}
+<div class="es-card" style="margin-bottom:12px">
+  <div class="es-card-head">
+    <h2>{{ section.title }}</h2>
+    {% if section.hint %}<span class="es-count">{{ section.hint }}</span>{% endif %}
+  </div>
+  {% if section.rows %}
+  <div class="es-rows">
+    {% for row in section.rows %}
+    {% if row.url %}<a class="es-row" href="{{ row.url }}">{% else %}<div class="es-row">{% endif %}
+      {% if row.avatar %}<span class="av" aria-hidden="true">{{ row.avatar }}</span>{% endif %}
+      <span class="main">
+        <b>{{ row.title }}</b>
+        {% if row.meta %}<small>{{ row.meta }}</small>{% endif %}
+      </span>
+      {% if row.badge %}<span class="es-badge {% if row.tone %}{{ row.tone }}{% endif %}">{{ row.badge }}</span>{% endif %}
+      {% if row.value %}<span class="val">{{ row.value }}</span>{% endif %}
+    {% if row.url %}</a>{% else %}</div>{% endif %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="es-note">{{ section.empty|default:"Nothing here yet." }}</p>
+  {% endif %}
+</div>
+{% endfor %}

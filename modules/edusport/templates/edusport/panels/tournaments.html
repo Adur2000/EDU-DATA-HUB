@@ -1,0 +1,30 @@
+{% include "edusport/panels/generic.html" %}
+
+{% if can_write %}
+<div class="es-card" id="es-add">
+  <div class="es-card-head"><h2>Create a competition</h2></div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="tournaments">
+    <input type="hidden" name="action" value="create_competition">
+    <div class="es-formrow">
+      <div class="full"><label for="comp-name">Competition name</label>
+        <input id="comp-name" name="name" required maxlength="160" placeholder="County League 2026" autocomplete="off"></div>
+      <div><label for="comp-sport">Sport</label>
+        <select id="comp-sport" name="sport">
+          <option value="football">Football</option><option value="basketball">Basketball</option>
+          <option value="rugby">Rugby</option><option value="athletics">Athletics</option>
+          <option value="volleyball">Volleyball</option><option value="swimming">Swimming</option>
+          <option value="other">Other</option>
+        </select></div>
+      <div><label for="comp-format">Format</label>
+        <select id="comp-format" name="format">
+          <option value="league">League</option><option value="knockout">Knockout</option>
+        </select></div>
+      <div><label for="comp-start">Starts</label>
+        <input id="comp-start" name="start_date" type="date"></div>
+      <div><button class="es-btn primary sm" type="submit">Create competition</button></div>
+    </div>
+  </form>
+</div>
+{% endif %}

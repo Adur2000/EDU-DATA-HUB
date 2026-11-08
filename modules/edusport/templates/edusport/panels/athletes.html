@@ -1,0 +1,60 @@
+{% include "edusport/panels/generic.html" %}
+
+<div class="es-card" style="margin-bottom:12px">
+  <div class="es-card-head"><h2>Filter roster</h2></div>
+  <form method="get" action="{% url 'edusport:workspace' %}">
+    <input type="hidden" name="panel" value="athletes">
+    <div class="es-formrow">
+      <div class="full"><label for="ath-q">Name or student ID</label>
+        <input id="ath-q" name="q" value="{{ panel.filters.q }}" placeholder="Search this organisation" autocomplete="off"></div>
+      <div><label for="ath-team">Team</label>
+        <select id="ath-team" name="team">
+          <option value="">All teams</option>
+          {% for team in panel.teams %}<option value="{{ team.pk }}" {% if panel.filters.team == team.pk|stringformat:'s' %}selected{% endif %}>{{ team.name }}</option>{% endfor %}
+        </select></div>
+      <div><label for="ath-pos">Position</label>
+        <select id="ath-pos" name="position">
+          <option value="">Any position</option>
+          {% for value, label in positions.items %}<option value="{{ value }}" {% if panel.filters.position == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></div>
+      <div><button class="es-btn ghost sm" type="submit">Apply</button></div>
+    </div>
+  </form>
+</div>
+
+{% if can_write %}
+<div class="es-card" id="es-add">
+  <div class="es-card-head">
+    <h2>Register an athlete</h2>
+    <span class="es-count">Type a name — no dropdown required</span>
+  </div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="athletes">
+    <input type="hidden" name="action" value="add_athlete">
+    <div class="es-formrow">
+      <div><label for="ath-add-team">Team</label>
+        <select id="ath-add-team" name="team" required>
+          {% for team in panel.teams %}<option value="{{ team.pk }}">{{ team.name }}</option>{% endfor %}
+        </select></div>
+      <div class="full"><label for="ath-name">Full name</label>
+        <input id="ath-name" name="name" maxlength="255" placeholder="James Otieno" autocomplete="off"></div>
+      <div><label for="ath-sid">Student ID (optional)</label>
+        <input id="ath-sid" name="student_id" maxlength="30" placeholder="Auto if blank" autocomplete="off"></div>
+      <div><label for="ath-add-pos">Position</label>
+        <select id="ath-add-pos" name="position">
+          <option value="general">Squad member</option><option value="goalkeeper">Goalkeeper</option>
+          <option value="defender">Defender</option><option value="midfielder">Midfielder</option>
+          <option value="forward">Forward</option>
+        </select></div>
+      <div><label for="ath-jersey">Jersey</label>
+        <input id="ath-jersey" name="jersey_number" inputmode="numeric" maxlength="2" placeholder="10"></div>
+      <div><button class="es-btn primary sm" type="submit">Add to squad</button></div>
+    </div>
+    <p class="es-note" style="margin:8px 0 0">
+      Typing a name creates the athlete record in this organisation's school; entering an
+      existing student ID links the learner already on file instead of duplicating them.
+    </p>
+  </form>
+</div>
+{% endif %}

@@ -1,0 +1,24 @@
+{% include "edusport/panels/generic.html" %}
+
+{% if can_write %}
+<div class="es-card" id="es-add">
+  <div class="es-card-head"><h2>Create a club or society</h2></div>
+  <form method="post" action="{% url 'edusport:workspace' %}">
+    {% csrf_token %}
+    <input type="hidden" name="panel" value="clubs">
+    <input type="hidden" name="action" value="create_club">
+    <div class="es-formrow">
+      <div class="full"><label for="club-name">Name</label>
+        <input id="club-name" name="name" required maxlength="120" placeholder="Debate Club" autocomplete="off"></div>
+      <div><label for="club-type">Type</label>
+        <select id="club-type" name="club_type">
+          <option value="social">Social</option><option value="academic">Academic</option>
+          <option value="arts">Arts</option>
+        </select></div>
+      <div><label for="club-cat">Category</label>
+        <input id="club-cat" name="category" maxlength="60" placeholder="Debate, Music, Rotary…" autocomplete="off"></div>
+      <div><button class="es-btn primary sm" type="submit">Create club</button></div>
+    </div>
+  </form>
+</div>
+{% endif %}
