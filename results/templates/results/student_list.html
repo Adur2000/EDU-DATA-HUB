@@ -254,6 +254,7 @@ table.adm tbody tr:hover{background:#f8fbff;}
             <p>Admissions registry — records, fee position and academic standing.</p>
         </div>
         <div class="adm-headactions">
+            <a href="{% url 'id_cards' 'student' %}" class="adm-btn ghost">🪪 ID Card Generation</a>
             <a href="{% url 'download_students_pdf' %}" class="adm-btn ghost">⬇ Download PDF</a>
             <a href="{% url 'add_student' %}" class="adm-btn primary">➕ Add Student</a>
         </div>

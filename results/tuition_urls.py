@@ -77,6 +77,7 @@ urlpatterns = [
     path('teachers/<int:pk>/delete/', g("teachers")(tv.tuition_delete_teacher), name='tuition_delete_teacher'),
     path('teachers/<int:pk>/edit/', g("teachers")(tv.tuition_teacher_edit), name='tuition_teacher_edit'),
     path('teachers/by-subject/', g("teachers")(tv.tuition_teachers_by_subject), name='tuition_teachers_by_subject'),
+    path('id-cards/', g("teachers")(tv.tuition_id_cards), name='tuition_id_cards'),
 
     # sessions
     path('sessions/', g("sessions")(tv.tuition_sessions), name='tuition_sessions'),

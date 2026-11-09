@@ -337,6 +337,39 @@ def tuition_teachers(request):
 
 
 @login_required
+def tuition_id_cards(request):
+    """ID cards for the centre's tutors — front and back, ready to print."""
+    from django.urls import reverse
+
+    from .id_cards import tutor_cards
+
+    school = _school(request.user)
+    if school is None:
+        return redirect('tuition_dashboard')
+
+    q = request.GET.get('q', '').strip()
+    tutors = TuitionRoomTeacher.objects.filter(
+        school=school).prefetch_related('subjects')
+    if q:
+        tutors = tutors.filter(name__icontains=q)
+
+    return render(request, 'results/id_cards.html', {
+        'kind':           'tutor',
+        'kind_label':     'Tutors',
+        'show_kind_tabs': False,
+        'kinds':          [],
+        'cards':          tutor_cards(tutors.order_by('name'), school),
+        'q':              q,
+        'capped':         False,
+        'classes':        [],
+        'streams':        [],
+        'roles':          [],
+        'back_url':       reverse('tuition_teachers'),
+        'base_template':  'results/tuition/base.html',
+    })
+
+
+@login_required
 def tuition_teacher_edit(request, pk):
     """Edit an existing tutor's own details (never another tenant's).
 

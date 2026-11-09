@@ -15342,6 +15342,105 @@ def teachers_and_staff(request):
     })
 
 
+@login_required
+def id_cards(request, kind="student"):
+    """ID card generation — front and back for students, teachers and staff.
+
+    One page serves every directory in the dashboard: ``kind`` picks whose
+    cards are drawn, and the tabs at the top switch between them. Tuition
+    tutors get the same page from Tuition Management (see
+    ``tuition_views.tuition_id_cards``), because they are a separate tenant's
+    people.
+    """
+    from django.db.models import Q
+
+    from . import id_cards as card_builder
+    from .models import SchoolClass, StaffRecord, Teacher
+
+    if request.user.role != "admin" and not request.user.is_superuser:
+        return redirect("/")
+
+    school = get_school(request.user) or getattr(request.user, "school", None)
+    if not school:
+        return redirect("school_admin_dashboard")
+
+    # Tutors are handled by Tuition Management, so they are not a tab here.
+    kinds = [
+        (key, meta) for key, meta in card_builder.CARD_KINDS.items()
+        if key != "tutor"
+    ]
+    kind = kind if kind in dict(kinds) else "student"
+
+    q = request.GET.get("q", "").strip()
+    class_f = request.GET.get("class", "").strip()
+    stream_f = request.GET.get("stream", "").strip()
+    role_f = request.GET.get("role", "").strip()
+    limit = 200
+
+    cards, capped = [], False
+    if kind == "student":
+        people = Student.objects.filter(school=school)
+        if q:
+            people = people.filter(
+                Q(name__icontains=q) | Q(student_id__icontains=q))
+        if class_f:
+            people = people.filter(student_class_id=class_f)
+        if stream_f:
+            people = people.filter(student_class__stream_id=stream_f)
+        people = people.select_related(
+            "student_class", "student_class__stream",
+        ).order_by("student_class__name", "name")
+        capped = people.count() > limit
+        cards = card_builder.student_cards(people[:limit], school)
+    elif kind == "teacher":
+        people = Teacher.objects.filter(school=school).select_related(
+            "staff_record").prefetch_related("subjects")
+        if q:
+            people = people.filter(
+                Q(full_name__icontains=q) | Q(tsc_number__icontains=q))
+        people = people.order_by("full_name")
+        capped = people.count() > limit
+        cards = card_builder.teacher_cards(people[:limit], school)
+    else:
+        # Teachers already have their own tab (and their own model), so the
+        # staff directory here is the non-teaching side of the register.
+        people = StaffRecord.objects.filter(school=school).exclude(
+            role="Teacher").select_related("teacher")
+        if q:
+            people = people.filter(
+                Q(name__icontains=q) | Q(national_id__icontains=q)
+                | Q(payroll_number__icontains=q))
+        if role_f:
+            people = people.filter(role=role_f)
+        people = people.order_by("name")
+        capped = people.count() > limit
+        cards = card_builder.staff_cards(people[:limit], school)
+
+    return render(request, "results/id_cards.html", {
+        "kind": kind,
+        "kind_label": dict(kinds)[kind]["label"],
+        "kinds": kinds,
+        "show_kind_tabs": True,
+        "cards": cards,
+        "capped": capped,
+        "q": q,
+        "class_f": class_f,
+        "stream_f": stream_f,
+        "role_f": role_f,
+        "classes": SchoolClass.objects.filter(school=school).order_by("name"),
+        "streams": Stream.objects.filter(school=school).order_by("name"),
+        "roles": [
+            (value, label) for value, label in StaffRecord.ROLE_CHOICES
+            if value != "Teacher"
+        ],
+        "back_url": (
+            reverse("student_list") if kind == "student"
+            else reverse("teachers_and_staff")
+        ),
+        "base_template": "base.html",
+    })
+
+
 # =========================================================
 # STAFF MANAGEMENT
 # =========================================================

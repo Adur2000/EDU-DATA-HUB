@@ -1,0 +1,223 @@
+{% extends base_template|default:"base.html" %}
+{% block content %}
+<style>
+/* ── ID card generator ─────────────────────────────────────────────────────
+   Cards are drawn in millimetres at CR80 size (85.6 × 54 mm), so what is on
+   screen is what comes out of the printer. Front and back sit side by side.
+   ────────────────────────────────────────────────────────────────────────── */
+.idg-wrap{max-width:1400px;margin:16px auto;padding:0 16px 40px;}
+.idg-head{background:linear-gradient(135deg,#123d4e,#0f766e);color:#fff;border-radius:12px;
+    padding:16px 22px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;
+    flex-wrap:wrap;gap:12px;box-shadow:0 4px 16px rgba(15,61,78,.25);}
+.idg-head h2{margin:0;font-size:1.05rem;display:flex;align-items:center;gap:9px;}
+.idg-head p{margin:4px 0 0;font-size:.78rem;color:#c5e4e0;}
+.idg-actions{display:flex;gap:9px;flex-wrap:wrap;}
+.idg-btn{padding:8px 16px;border-radius:8px;border:none;font-size:.82rem;font-weight:700;cursor:pointer;
+    text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
+.idg-btn.primary{background:#0f766e;color:#fff;}
+.idg-btn.primary:hover{background:#0b5f58;}
+.idg-btn.ghost{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.28);}
+.idg-btn.ghost:hover{background:rgba(255,255,255,.24);}
+
+.idg-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+.idg-tab{padding:7px 15px;border-radius:8px;border:1px solid #dfe5ee;background:#fff;color:#374151;
+    font-weight:700;font-size:.8rem;text-decoration:none;white-space:nowrap;}
+.idg-tab.active{background:#0f766e;border-color:#0f766e;color:#fff;}
+
+.idg-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid #eef1f5;
+    border-radius:10px;padding:10px 12px;margin-bottom:12px;box-shadow:0 2px 8px rgba(15,23,42,.05);}
+.idg-filters input,.idg-filters select{padding:7px 10px;border:1px solid #d7dce5;border-radius:7px;
+    font-size:.8rem;background:#fff;color:#1f2937;min-width:140px;}
+.idg-filters .hint{font-size:.72rem;color:#8a94a6;margin-left:auto;}
+
+.idg-grid{display:flex;flex-wrap:wrap;gap:9mm;}
+.idpair{display:flex;gap:5mm;padding:3mm;background:#f6f8fb;border:1px solid #e9eef6;border-radius:3mm;
+    break-inside:avoid;page-break-inside:avoid;}
+
+/* ── The card itself ── */
+.idc{width:85.6mm;height:54mm;background:#fff;border-radius:2.4mm;overflow:hidden;
+    display:flex;flex-direction:column;position:relative;
+    font-family:"Segoe UI",Inter,system-ui,-apple-system,Arial,sans-serif;
+    box-shadow:0 2px 10px rgba(15,23,42,.14);border:0.25mm solid #e3e8f0;
+    -webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.idc-top{background:#123d4e;color:#fff;display:flex;align-items:center;gap:2.2mm;padding:1.9mm 2.8mm;}
+.idc-logo{width:6.6mm;height:6.6mm;border-radius:1.6mm;background:#0f766e;display:flex;
+    align-items:center;justify-content:center;font-size:3.4mm;flex:0 0 auto;overflow:hidden;}
+.idc-logo img{width:100%;height:100%;object-fit:cover;}
+.idc-school{font-size:3.05mm;font-weight:800;line-height:1.15;letter-spacing:.02mm;}
+.idc-kind{font-size:1.75mm;letter-spacing:.42mm;color:#a9d6d1;font-weight:700;margin-top:.4mm;}
+
+.idc-body{flex:1;display:flex;gap:3.4mm;padding:2.6mm 2.8mm 1.6mm;}
+.idc-photo{width:18mm;height:21mm;border:0.5mm solid #0f766e;border-radius:1.4mm;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;background:#f2fbfa;flex:0 0 auto;}
+.idc-photo img{width:100%;height:100%;object-fit:cover;}
+.idc-init{color:#0f766e;font-size:6.4mm;font-weight:800;letter-spacing:.3mm;}
+.idc-main{flex:1;min-width:0;}
+.idc-name{font-size:4.35mm;font-weight:800;color:#0b3b3c;line-height:1.1;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.idc-id{font-size:2.25mm;color:#7b8794;font-weight:700;letter-spacing:.28mm;margin-top:.7mm;}
+.idc-fields{display:grid;grid-template-columns:1fr 1fr;gap:1.5mm 3mm;margin-top:2.2mm;}
+.idc-f{min-width:0;}
+.idc-f .lbl{display:block;font-size:1.72mm;color:#94a3b8;font-weight:700;letter-spacing:.34mm;text-transform:uppercase;}
+.idc-f .val{display:block;font-size:2.3mm;color:#1f2937;font-weight:700;line-height:1.25;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+.idc-foot{background:#0f766e;color:#fff;display:flex;align-items:center;justify-content:space-between;
+    gap:2mm;padding:1.35mm 2.8mm;font-size:1.85mm;font-weight:800;letter-spacing:.4mm;text-transform:uppercase;}
+.idc-foot .rt{letter-spacing:.5mm;}
+
+/* ── Back ── */
+.idc-backbar{height:1.7mm;background:#0f766e;}
+.idc-backbody{flex:1;display:flex;gap:3.2mm;padding:2.5mm 2.8mm .8mm;}
+.idc-qr{width:21mm;flex:0 0 auto;text-align:center;}
+.idc-qr img{width:19mm;height:19mm;display:block;margin:0 auto;image-rendering:pixelated;}
+.idc-qr .cap{font-size:1.5mm;letter-spacing:.3mm;color:#6b7280;font-weight:700;margin-top:1mm;}
+.idc-contact{flex:1;min-width:0;}
+.idc-contact .lbl{font-size:1.72mm;color:#94a3b8;font-weight:700;letter-spacing:.34mm;text-transform:uppercase;}
+.idc-contact .nm{font-size:2.35mm;color:#111827;font-weight:800;line-height:1.2;margin:.4mm 0 1.3mm;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.idc-contact .lbl2{font-size:1.72mm;color:#94a3b8;font-weight:700;letter-spacing:.34mm;text-transform:uppercase;}
+.idc-contact .nm2{font-size:2.35mm;color:#111827;font-weight:800;line-height:1.2;margin-top:.4mm;}
+.idc-note{font-size:1.62mm;color:#6b7280;line-height:1.35;margin:1.6mm 0 0;}
+.idc-sign{display:flex;justify-content:space-between;gap:8mm;padding:0 4mm 1.9mm;}
+.idc-sign span{width:23mm;border-top:0.2mm solid #9ca3af;padding-top:.7mm;font-size:1.55mm;
+    color:#6b7280;text-align:center;}
+.idc-foot-back{font-size:1.55mm;letter-spacing:.18mm;text-transform:none;font-weight:600;}
+.idc-foot-back span:first-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.idc-foot-back .rt{letter-spacing:.2mm;font-weight:800;flex:0 0 auto;}
+
+.idg-empty{background:#fff;border:1px dashed #d7dce5;border-radius:12px;padding:44px 20px;text-align:center;
+    color:#8a94a6;font-size:.9rem;}
+
+/* ── Print: cards only, one holder per row, no chrome ── */
+@media print{
+    @page{size:A4;margin:7mm;}
+    body{background:#fff !important;}
+    .idg-head,.idg-tabs,.idg-filters,.no-print{display:none !important;}
+    .idg-wrap{margin:0;padding:0;max-width:none;}
+    .idg-grid{display:block;}
+    .idpair{padding:0;margin:0 0 5mm;border:0;background:none;border-radius:0;gap:4mm;}
+    .idc{box-shadow:none;border:0.2mm solid #d7dce5;}
+}
+@media(max-width:720px){
+    .idpair{flex-direction:column;align-items:center;}
+    .idg-filters .hint{margin-left:0;}
+}
+</style>
+
+<div class="idg-wrap">
+    <div class="idg-head">
+        <div>
+            <h2>🪪 ID Card Generation</h2>
+            <p>Front and back, CR80 size (85.6 × 54 mm) — print, laminate, hand out.</p>
+        </div>
+        <div class="idg-actions">
+            {% if back_url %}<a href="{{ back_url }}" class="idg-btn ghost">← Back</a>{% endif %}
+            <button type="button" class="idg-btn primary" onclick="window.print()"
+                    {% if not cards %}disabled style="opacity:.5;cursor:not-allowed;"{% endif %}>🖨 Print {{ cards|length }} card{{ cards|length|pluralize }}</button>
+        </div>
+    </div>
+
+    {% if show_kind_tabs %}
+    <div class="idg-tabs no-print">
+        {% for key, meta in kinds %}
+            <a class="idg-tab {% if key == kind %}active{% endif %}" href="?kind={{ key }}">{{ meta.label }}</a>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <form method="get" class="idg-filters no-print">
+        {% if kind and show_kind_tabs %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+        <input type="search" name="q" value="{{ q }}" placeholder="Search by name{% if kind == 'student' %} or admission no.{% endif %}">
+        {% if kind == 'student' %}
+        <select name="class">
+            <option value="">All classes</option>
+            {% for c in classes %}<option value="{{ c.id }}" {% if class_f == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+        <select name="stream">
+            <option value="">All streams</option>
+            {% for st in streams %}<option value="{{ st.id }}" {% if stream_f == st.id|stringformat:"s" %}selected{% endif %}>{{ st.name }}</option>{% endfor %}
+        </select>
+        {% elif kind == 'staff' %}
+        <select name="role">
+            <option value="">All roles</option>
+            {% for value, label in roles %}<option value="{{ value }}" {% if role_f == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        {% endif %}
+        <button type="submit" class="idg-btn primary">Filter</button>
+        {% if q or class_f or stream_f or role_f %}<a href="?{% if show_kind_tabs %}kind={{ kind }}{% endif %}" class="idg-tab">Clear</a>{% endif %}
+        <span class="hint">{{ cards|length }} card{{ cards|length|pluralize }} ready{% if capped %} — showing the first {{ cards|length }}, narrow the filters to see the rest{% endif %}</span>
+    </form>
+
+    {% if cards %}
+    <div class="idg-grid">
+        {% for c in cards %}
+        <div class="idpair">
+            <!-- FRONT -->
+            <div class="idc">
+                <div class="idc-top">
+                    <div class="idc-logo">
+                        {% if c.school.logo_url %}<img src="{{ c.school.logo_url }}" alt="">
+                        {% else %}🎓{% endif %}
+                    </div>
+                    <div>
+                        <div class="idc-school">{{ c.school.name }}</div>
+                        <div class="idc-kind">{{ c.role }} IDENTITY CARD</div>
+                    </div>
+                </div>
+                <div class="idc-body">
+                    <div class="idc-photo">
+                        {% if c.photo_url %}<img src="{{ c.photo_url }}" alt="{{ c.name }}">
+                        {% else %}<span class="idc-init">{{ c.initials }}</span>{% endif %}
+                    </div>
+                    <div class="idc-main">
+                        <div class="idc-name">{{ c.name }}</div>
+                        {% if c.id_number %}<div class="idc-id">{{ c.id_number }}</div>{% endif %}
+                        <div class="idc-fields">
+                            {% for label, value in c.fields %}
+                            <div class="idc-f"><span class="lbl">{{ label }}</span><span class="val">{{ value }}</span></div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                <div class="idc-foot">
+                    <span>Academic Year {{ c.year }}</span>
+                    <span class="rt">{{ c.role }}</span>
+                </div>
+            </div>
+
+            <!-- BACK -->
+            <div class="idc">
+                <div class="idc-backbar"></div>
+                <div class="idc-backbody">
+                    <div class="idc-qr">
+                        <img src="{{ c.qr }}" alt="ID verification code">
+                        <div class="cap">SCAN TO VERIFY</div>
+                    </div>
+                    <div class="idc-contact">
+                        <div class="lbl">{{ c.contact_label }}</div>
+                        <div class="nm">{{ c.contact_name }}</div>
+                        <div class="lbl2">{{ c.contact_value_label }}</div>
+                        <div class="nm2">{{ c.contact_value }}</div>
+                        <p class="idc-note">This card belongs to {{ c.school.name }}. If found, please return it to the school office.</p>
+                    </div>
+                </div>
+                <div class="idc-sign">
+                    <span>{{ c.signature_label }}</span>
+                    <span>Principal</span>
+                </div>
+                <div class="idc-foot idc-foot-back">
+                    <span>{{ c.school.address }}{% if c.school.address and c.school.phone %} · {% endif %}{{ c.school.phone }}{% if c.school.email %} · {{ c.school.email }}{% endif %}</span>
+                    <span class="rt">EduData Hub</span>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="idg-empty">
+        No {{ kind_label|lower }} to print yet{% if q or class_f or stream_f or role_f %} for this filter{% endif %}.
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

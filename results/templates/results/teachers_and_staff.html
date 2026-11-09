@@ -90,6 +90,7 @@ tr:hover td{background:#f5f8fd;}
             <div class="sub">Manage all school employees in one workspace{% if school_name %} — {{ school_name }}{% endif %}.</div>
         </div>
         <div class="hdr-actions">
+            <a href="{% if active_tab == 'teachers' %}{% url 'id_cards' 'teacher' %}{% else %}{% url 'id_cards' 'staff' %}{% endif %}" class="btn btn-primary">🪪 ID Cards</a>
             <button class="btn btn-staff" onclick="openModal('addStaffModal')">＋ Add Staff</button>
             <a href="{% url 'add_teacher' %}" class="btn btn-teacher">＋ Add Teacher</a>
         </div>

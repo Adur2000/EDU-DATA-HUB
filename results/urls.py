@@ -119,6 +119,7 @@ urlpatterns = [
 
     # SCHOOL ADMIN - TEACHERS
     path("school-admin/teachers/", views.teacher_list, name="teacher_list"),
+    path("school-admin/id-cards/<str:kind>/", views.id_cards, name="id_cards"),
     path("school-admin/teachers/add/", views.add_teacher, name="add_teacher"),
     path("school-admin/teachers/<int:id>/edit/", views.edit_teacher, name="edit_teacher"),
     path("school-admin/teachers/<int:id>/delete/", views.delete_teacher, name="delete_teacher"),
