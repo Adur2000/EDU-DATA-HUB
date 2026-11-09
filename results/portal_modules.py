@@ -1589,6 +1589,8 @@ def sync_batch_to_results(batch, approver=None):
         grading_system = None
 
     now = timezone.now()
+    term = getattr(batch.exam, "term", None)
+    exam_date = term.end_date if term else None
     written = 0
     result_ids = []
     entries = (batch.entries.exclude(score__isnull=True)
@@ -1603,14 +1605,20 @@ def sync_batch_to_results(batch, approver=None):
                 "marks": float(entry.score),
                 "is_submitted": True,
                 "grading_system": grading_system,
+                "exam_date": exam_date,
             },
         )
         if not created:
-            Result.objects.filter(pk=result.pk).update(
-                marks=float(entry.score),
-                school=batch.school,
-                is_submitted=True,
-            )
+            fields = {
+                "marks": float(entry.score),
+                "school": batch.school,
+                "is_submitted": True,
+            }
+            # The results list shows the sitting date; backfill it when the
+            # marks came from a batch and the row had none.
+            if exam_date and result.exam_date is None:
+                fields["exam_date"] = exam_date
+            Result.objects.filter(pk=result.pk).update(**fields)
         else:
             # Creating with submitted_by would raise a second, pending
             # ResultApproval (post_save signal); the batch approval already

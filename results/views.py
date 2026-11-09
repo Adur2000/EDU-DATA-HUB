@@ -5414,6 +5414,19 @@ def exam_history(request):
     paginator  = Paginator(results_for_page, 50)
     page_obj   = paginator.get_page(request.GET.get("page", 1))
 
+    # This list is ordered by approval, so the approval date has to be on it.
+    # It lives on ResultApproval, so attach it to the page's rows in one query.
+    page_rows = list(page_obj)
+    approval_dates = {
+        result_id: approved_at or updated_at
+        for result_id, approved_at, updated_at in ResultApproval.objects.filter(
+            result_id__in=[r.id for r in page_rows], status="approved",
+        ).values_list("result_id", "approved_at", "updated_at")
+    }
+    for row in page_rows:
+        row.approved_at = approval_dates.get(row.id)
+    page_obj.object_list = page_rows
+
     # Build a query string without 'page' and 'export' for pagination links
     _qp = request.GET.copy()
     _qp.pop("page",   None)

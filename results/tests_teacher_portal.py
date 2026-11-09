@@ -649,6 +649,12 @@ class MarksApprovalFlowTests(TestCase):
         self.assertIn(self.students[0].name, body)
         self.assertIn("70.0", body)
 
+        # …with the date it was approved, not a blank cell.
+        approval = ResultApproval.objects.filter(
+            result__student=self.students[0], status="approved").get()
+        approved_on = timezone.localtime(approval.approved_at).strftime("%d %b %Y")
+        self.assertIn(approved_on, body)
+
     def test_bulk_approve_syncs_every_batch(self):
         batch = self._submit()
         c = Client(); c.force_login(self.admin)

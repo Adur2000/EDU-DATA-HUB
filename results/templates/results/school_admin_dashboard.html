@@ -2074,9 +2074,6 @@ function openAcademicReportExport() {
     {% if sidebar_perms.approvals %}
     <a href="{% url 'approval_dashboard' %}" class="dashboard-button btn-blue">✔ Exam Approval</a>
     {% else %}<a href="{% url 'module_locked' 'approvals' %}" class="dashboard-button btn-blue locked-link">✔ Exam Approval <span class="lock-ic">🔒</span></a>{% endif %}
-    {% if sidebar_perms.approvals %}
-    <a href="{% url 'admin_marks_entry' %}?tab=queue" class="dashboard-button btn-teal">✏️ Marks Approvals</a>
-    {% else %}<a href="{% url 'module_locked' 'approvals' %}" class="dashboard-button btn-teal locked-link">✏️ Marks Approvals <span class="lock-ic">🔒</span></a>{% endif %}
 </div>
 
 

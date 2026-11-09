@@ -212,6 +212,7 @@ tr:hover td { background: #eef4fd; }
                 <th>Exam</th>
                 <th>Term</th>
                 <th>Submitted By</th>
+                <th>Approved</th>
                 <th>Year</th>
                 <th>Date</th>
             </tr>
@@ -241,12 +242,13 @@ tr:hover td { background: #eef4fd; }
                         {{ r.submitted_by.get_full_name|default:r.submitted_by.username }}
                     {% else %}—{% endif %}
                 </td>
+                <td style="white-space:nowrap;">{{ r.approved_at|date:"d M Y"|default:"—" }}</td>
                 <td>{{ r.exam.year }}</td>
                 <td>{{ r.exam_date|default:"—" }}</td>
             </tr>
         {% empty %}
             <tr>
-                <td colspan="13" style="padding:30px; color:#888; text-align:center;">
+                <td colspan="14" style="padding:30px; color:#888; text-align:center;">
                     {% if filters_active %}
                         No approved results match your filters.
                     {% else %}
