@@ -12269,6 +12269,19 @@ def approval_dashboard(request):
         )
     pending_batches = [b for b in mark_batches if b.status == "submitted"]
 
+    # The admin cannot approve what they cannot see, so each pending
+    # submission carries the students it is for (name, admission number,
+    # class, stream, marks). Only pending batches are expanded — approved
+    # history stays in the compact table.
+    for batch in pending_batches:
+        batch.entry_list = list(
+            batch.entries.select_related(
+                "student",
+                "student__student_class",
+                "student__student_class__stream",
+            ).order_by("student__name")
+        )
+
     return render(request, "results/approval_dashboard.html", {
         "mark_batches": mark_batches,
         "pending_batches": pending_batches,

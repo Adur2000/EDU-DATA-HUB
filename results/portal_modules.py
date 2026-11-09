@@ -1620,11 +1620,33 @@ def sync_batch_to_results(batch, approver=None):
         written += 1
 
     if result_ids:
-        # Any pending legacy approval for the same marks is settled by the
-        # batch decision, so publishing is not blocked by a stale "pending".
-        ResultApproval.objects.filter(
-            result_id__in=result_ids, status="pending",
-        ).update(status="approved", approved_by=approver, approved_at=now)
+        # The Exam Results list only reads results carrying an approved
+        # ResultApproval, so the batch decision has to leave one behind for
+        # every student — otherwise the marks are approved and still invisible
+        # in the results list. Pending ones are settled; missing ones created.
+        existing = {
+            a.result_id: a
+            for a in ResultApproval.objects.filter(result_id__in=result_ids)
+        }
+        for result_id in result_ids:
+            approval = existing.get(result_id)
+            if approval is None:
+                ResultApproval.objects.create(
+                    result_id=result_id,
+                    status="approved",
+                    submitted_by=batch.teacher,
+                    approved_by=approver,
+                    approved_at=now,
+                    remarks=(f"Approved with {batch.subject.name} marks batch "
+                             f"for {batch.school_class.name}."),
+                )
+            elif approval.status != "approved":
+                approval.status = "approved"
+                approval.approved_by = approver
+                approval.approved_at = now
+                approval.save(update_fields=[
+                    "status", "approved_by", "approved_at", "updated_at",
+                ])
     return written
 
 

@@ -219,7 +219,7 @@ tr:hover td { background: #eef4fd; }
                     {% endif %}
                 </h3>
                 <div style="font-size:9pt;color:#64748b;margin-top:4px;">
-                    Marks submitted from the teacher portal. Approving here publishes them to report cards.
+                    Marks submitted from the teacher portal. Approving here releases them into the Exam Results list and report cards.
                 </div>
             </div>
             <a class="btn btn-secondary" href="{% url 'admin_marks_entry' %}?tab=queue">Open full queue →</a>
@@ -262,6 +262,45 @@ tr:hover td { background: #eef4fd; }
                             {% endif %}
                         </td>
                     </tr>
+                    {% if b.status == 'submitted' %}
+                    <tr>
+                        <td colspan="7" style="padding:0;background:#f8fafc;border-top:none;">
+                            <details open>
+                                <summary style="cursor:pointer;padding:8px 12px;font-size:9.5pt;font-weight:600;color:#1d4ed8;">
+                                    {% if b.entry_list %}
+                                        {{ b.entry_list|length }} student{{ b.entry_list|length|pluralize }} in this submission
+                                    {% else %}
+                                        No student marks in this submission
+                                    {% endif %}
+                                </summary>
+                                {% if b.entry_list %}
+                                <div style="overflow-x:auto;">
+                                    <table style="width:100%;margin:0;font-size:9pt;">
+                                        <thead>
+                                            <tr>
+                                                <th>Adm No</th><th>Student</th><th>Class</th>
+                                                <th>Stream</th><th>Subject</th><th>Marks</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for e in b.entry_list %}
+                                            <tr>
+                                                <td style="white-space:nowrap;">{{ e.student.student_id }}</td>
+                                                <td>{{ e.student.name }}</td>
+                                                <td>{{ e.student.student_class.name|default:"—" }}</td>
+                                                <td>{{ e.student.student_class.stream.name|default:"" }}{% if not e.student.student_class.stream %}—{% endif %}</td>
+                                                <td>{{ e.subject.name }}</td>
+                                                <td>{% if e.score is not None %}{{ e.score|floatformat:"-2" }}{% else %}<span style="color:#b45309;">not entered</span>{% endif %}</td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                                {% endif %}
+                            </details>
+                        </td>
+                    </tr>
+                    {% endif %}
                     {% endfor %}
                 </tbody>
             </table>

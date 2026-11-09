@@ -617,6 +617,38 @@ class MarksApprovalFlowTests(TestCase):
         self.assertEqual(
             ResultApproval.objects.filter(status="pending").count(), 0)
 
+    def test_pending_submission_shows_student_details(self):
+        """The admin approves people, not tally marks: names and scores on page."""
+        self._submit(scores=(70, 55, 90))
+        c = Client(); c.force_login(self.admin)
+        resp = c.get(reverse("approval_dashboard"))
+        body = resp.content.decode()
+        for student, score in zip(self.students, (70, 55, 90)):
+            self.assertIn(student.name, body)
+            self.assertIn(student.student_id, body)
+            self.assertIn(str(score), body)
+
+    def test_approved_marks_appear_in_the_exam_results_list(self):
+        """Exam Results only reads approved ResultApprovals — approval must
+        leave one behind or the marks stay invisible after being approved."""
+        from .models import ResultApproval
+
+        batch = self._submit()
+        c = Client(); c.force_login(self.admin)
+        c.post(reverse("admin_marks_batch_action", args=[batch.pk, "approve"]))
+
+        results = Result.objects.filter(exam=self.exam, subject=self.subject)
+        self.assertEqual(results.count(), 3)
+        self.assertEqual(
+            ResultApproval.objects.filter(
+                result__in=results, status="approved").count(), 3)
+
+        resp = c.get(reverse("exam_history"))
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn(self.students[0].name, body)
+        self.assertIn("70.0", body)
+
     def test_bulk_approve_syncs_every_batch(self):
         batch = self._submit()
         c = Client(); c.force_login(self.admin)
