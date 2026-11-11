@@ -1,0 +1,597 @@
+<script>
+(function () {
+  "use strict";
+  var root = document.getElementById("sidf");
+  var dataEl = document.getElementById("sidf-data");
+  if (!root || !dataEl) return;
+
+  var DATA = JSON.parse(dataEl.textContent);
+  var ALNUM = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+  var $ = function (id) { return document.getElementById(id); };
+  var clone = function (value) { return JSON.parse(JSON.stringify(value)); };
+
+  var saved = clone(DATA.config);
+  var config = clone(DATA.config);
+  var editing = -1;
+  var dragIndex = -1;
+  var dragging = false;
+
+  function currentPreset() {
+    for (var i = 0; i < DATA.presets.length; i += 1) {
+      var preset = DATA.presets[i];
+      if (JSON.stringify(preset.blocks) === JSON.stringify(config.blocks)) {
+        return preset.key;
+      }
+    }
+    return "custom";
+  }
+
+  function presetByKey(key) {
+    for (var i = 0; i < DATA.presets.length; i += 1) {
+      if (DATA.presets[i].key === key) return DATA.presets[i];
+    }
+    return null;
+  }
+
+  /* ---------- value rendering (mirrors results/student_ids.py) ---------- */
+
+  function applyCase(text) {
+    if (config.letter_case === "lower") return String(text).toLowerCase();
+    if (config.letter_case === "as_typed") return String(text);
+    return String(text).toUpperCase();
+  }
+
+  function randomChars(length) {
+    var out = "";
+    for (var i = 0; i < length; i += 1) {
+      out += ALNUM.charAt(Math.floor(Math.random() * ALNUM.length));
+    }
+    return applyCase(out);
+  }
+
+  function blockValue(block, sequence) {
+    switch (block.type) {
+      case "text": return applyCase(block.value || "");
+      case "school_code":
+        return String(DATA.school.code || "SCH").replace(/[^A-Za-z0-9]/g, "");
+      case "year":
+        return block.format === "YY"
+          ? String(DATA.year).slice(-2)
+          : String(DATA.year);
+      case "level": return DATA.level || "F1";
+      case "number":
+        var digits = block.digits || 4;
+        var num = String(sequence);
+        while (num.length < digits) num = "0" + num;
+        return num;
+      case "random": return randomChars(block.length || 6);
+      default: return "";
+    }
+  }
+
+  function checkChar(text) {
+    var total = 0;
+    for (var i = 0; i < text.length; i += 1) {
+      var ch = text.charAt(i);
+      var value = /[0-9A-Za-z]/.test(ch) ? parseInt(ch, 36) : 0;
+      total += value * (i + 1);
+    }
+    return ALNUM.charAt(total % 36);
+  }
+
+  function renderId(sequence) {
+    if (!config.blocks.length) return "";
+    var values = config.blocks.map(function (block) {
+      return block.type === "check" ? null : blockValue(block, sequence);
+    });
+    var base = values.filter(function (value) { return value !== null; }).join("");
+    var digest = checkChar(base);
+    var out = values.map(function (value, index) {
+      return config.blocks[index].type === "check" ? digest : value;
+    }).join("");
+    if (!config.blocks.some(function (b) { return b.type === "check"; }) &&
+        config.check_digit) {
+      out += digest;
+    }
+    return out;
+  }
+
+  /* ---------- pattern ---------- */
+
+  function blockValueLabel(block) {
+    if (block.type === "text") return block.value || "—";
+    if (block.type === "year") return block.format || "YYYY";
+    if (block.type === "number") {
+      var zeros = "";
+      for (var i = 0; i < (block.digits || 4); i += 1) zeros += "0";
+      return zeros;
+    }
+    if (block.type === "school_code") {
+      return String(DATA.school.code || "SCH").replace(/[^A-Za-z0-9]/g, "");
+    }
+    if (block.type === "level") return DATA.level || "F1";
+    if (block.type === "random") {
+      var dots = "";
+      for (var j = 0; j < (block.length || 6); j += 1) dots += "•";
+      return dots;
+    }
+    if (block.type === "check") return "✓";
+    return "—";
+  }
+
+  function blockCaption(block) {
+    if (block.type === "text") return "Text";
+    if (block.type === "school_code") return "School code";
+    if (block.type === "year") return "Admission year";
+    if (block.type === "level") return "Level code";
+    if (block.type === "number") {
+      return "Number · " + (block.digits || 4) +
+        " digit" + ((block.digits || 4) === 1 ? "" : "s");
+    }
+    if (block.type === "random") {
+      return "Random · " + (block.length || 6) + " chars";
+    }
+    if (block.type === "check") return "Check digit";
+    return "";
+  }
+
+  function renderPattern() {
+    var wrap = $("sidfPattern");
+    if (!wrap) return;
+    wrap.innerHTML = "";
+
+    if (!config.blocks.length) {
+      var empty = document.createElement("span");
+      empty.className = "sidf-empty-pattern";
+      empty.textContent = "Blank pattern — add your first block below.";
+      wrap.appendChild(empty);
+    }
+
+    config.blocks.forEach(function (block, index) {
+      var chip = document.createElement("div");
+      chip.className = "sidf-block";
+      chip.draggable = true;
+      chip.dataset.index = String(index);
+      chip.setAttribute("role", "button");
+      chip.setAttribute("tabindex", "0");
+      chip.title = "Tap to edit · drag to reorder";
+
+      var val = document.createElement("span");
+      val.className = "val";
+      val.textContent = blockValueLabel(block);
+      if (block.type === "text" && config.letter_case === "upper" &&
+          /[a-z]/i.test(block.value || "")) {
+        var tag = document.createElement("span");
+        tag.className = "case";
+        tag.textContent = "AA";
+        val.appendChild(tag);
+      }
+      var cap = document.createElement("span");
+      cap.className = "cap";
+      cap.textContent = blockCaption(block);
+      chip.appendChild(val);
+      chip.appendChild(cap);
+
+      chip.addEventListener("click", function () {
+        if (dragging) return;
+        openBlock(index);
+      });
+      chip.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openBlock(index);
+        }
+      });
+      chip.addEventListener("dragstart", function (event) {
+        dragIndex = index;
+        dragging = true;
+        chip.classList.add("dragging");
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = "move";
+          try { event.dataTransfer.setData("text/plain", String(index)); } catch (e) {}
+        }
+      });
+      chip.addEventListener("dragend", function () {
+        chip.classList.remove("dragging");
+        dragging = false;
+      });
+      chip.addEventListener("dragover", function (event) {
+        event.preventDefault();
+      });
+      chip.addEventListener("drop", function (event) {
+        event.preventDefault();
+        if (dragIndex < 0 || dragIndex === index) return;
+        var moved = config.blocks.splice(dragIndex, 1)[0];
+        config.blocks.splice(index, 0, moved);
+        dragIndex = -1;
+        changed();
+      });
+
+      wrap.appendChild(chip);
+    });
+
+    var add = document.createElement("button");
+    add.type = "button";
+    add.className = "sidf-block add";
+    add.innerHTML = "<span>+</span> Add block";
+    add.addEventListener("click", function () {
+      if (config.blocks.length >= 8) {
+        toast("A pattern can hold up to 8 blocks.", true);
+        return;
+      }
+      config.blocks.push({ type: "text", value: "" });
+      changed();
+      openBlock(config.blocks.length - 1);
+    });
+    wrap.appendChild(add);
+  }
+
+  /* ---------- preview ---------- */
+
+  function previewBase() {
+    var shapeChanged =
+      JSON.stringify(config.blocks) !== JSON.stringify(saved.blocks) ||
+      Number(config.start_number) !== Number(saved.start_number) ||
+      config.restart !== saved.restart;
+    return shapeChanged ? Number(config.start_number || 1) : Number(DATA.nextNumber || 1);
+  }
+
+  function renderPreview() {
+    var start = previewBase();
+    var ids = [renderId(start), renderId(start + 1), renderId(start + 2)];
+    var code = $("sidfPreviewCode");
+    var list = $("sidfPreviewList");
+    var meta = $("sidfMeta");
+
+    if (!ids[0]) {
+      code.textContent = "—";
+      list.innerHTML = "<li>Add a block to start building IDs</li>";
+      meta.textContent = "Nothing to preview yet";
+      $("sidfSave").disabled = false;
+      return;
+    }
+
+    code.textContent = ids[0];
+    list.innerHTML = "";
+    ids.slice(1).forEach(function (value) {
+      var li = document.createElement("li");
+      li.textContent = value;
+      list.appendChild(li);
+    });
+
+    var length = ids[0].length;
+    var over = length > Number(DATA.maxLength);
+    var tooLong = length > Number(DATA.fieldMax);
+    meta.innerHTML = "Last issued: <b>" +
+      (DATA.lastIssued ? escapeHtml(DATA.lastIssued) : "—") +
+      "</b> · Length <b class=\"" + (over ? "over" : "") + "\">" + length +
+      "</b> of " + DATA.maxLength +
+      (tooLong ? " · <b class=\"over\">too long to save</b>" : "");
+    $("sidfSave").disabled = tooLong;
+  }
+
+  /* ---------- presets ---------- */
+
+  function renderPresets() {
+    var wrap = $("sidfPresets");
+    if (!wrap) return;
+    var active = currentPreset();
+    Array.prototype.forEach.call(wrap.children, function (button) {
+      var on = button.dataset.preset === active;
+      button.classList.toggle("selected", on);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-preset]"), function (button) {
+    button.addEventListener("click", function () {
+      var preset = presetByKey(button.dataset.preset);
+      if (!preset) return;
+      config.blocks = clone(preset.blocks);
+      changed();
+    });
+  });
+
+  /* ---------- rules ---------- */
+
+  function syncRules() {
+    config.start_number = Math.max(1, Math.min(999999,
+      parseInt($("sidfStart").value, 10) || 1));
+    config.restart = $("sidfRestart").value === "never" ? "never" : "year";
+    config.letter_case = $("sidfCase").value;
+    config.check_digit = $("sidfCheck").checked;
+    config.allow_manual = $("sidfManual").checked;
+  }
+
+  ["sidfStart", "sidfRestart", "sidfCase", "sidfCheck", "sidfManual"]
+    .forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      el.addEventListener("input", function () { syncRules(); renderPreview(); });
+      el.addEventListener("change", function () { syncRules(); renderPreview(); });
+    });
+
+  /* ---------- add / edit blocks ---------- */
+
+  function addBlock(kind) {
+    if (config.blocks.length >= 8) {
+      toast("A pattern can hold up to 8 blocks.", true);
+      return;
+    }
+    var block;
+    if (kind === "year") block = { type: "year", format: "YYYY" };
+    else if (kind === "number") block = { type: "number", digits: 4 };
+    else if (kind === "random") block = { type: "random", length: 6 };
+    else if (kind === "text") block = { type: "text", value: "" };
+    else block = { type: kind };
+    config.blocks.push(block);
+    changed();
+    if (kind === "text") {
+      openBlock(config.blocks.length - 1);
+    } else if (kind === "number" || kind === "random") {
+      openBlock(config.blocks.length - 1);
+    }
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-add]"), function (button) {
+    button.addEventListener("click", function () { addBlock(button.dataset.add); });
+  });
+
+  function openBlock(index) {
+    if (index < 0 || index >= config.blocks.length) return;
+    editing = index;
+    var block = config.blocks[index];
+    var title = $("sidfModalTitle");
+    var desc = $("sidfModalDesc");
+    var field = $("sidfModalField");
+    var note = $("sidfModalNote");
+    field.innerHTML = "";
+    note.style.display = "none";
+    note.textContent = "";
+
+    title.textContent = "Edit " + blockCaption(block).split(" · ")[0].toLowerCase();
+    desc.textContent = "This block is part of every new admission number.";
+
+    function addField(labelText, input) {
+      var label = document.createElement("label");
+      label.textContent = labelText;
+      label.setAttribute("for", input.id);
+      field.appendChild(label);
+      field.appendChild(input);
+    }
+
+    if (block.type === "text") {
+      desc.textContent = "Fixed text printed in every ID, for example SA, RCS or a slash.";
+      var input = document.createElement("input");
+      input.type = "text";
+      input.id = "sidfBValue";
+      input.maxLength = 10;
+      input.value = block.value || "";
+      input.placeholder = "SA";
+      addField("Text", input);
+      note.style.display = "";
+      note.textContent = "Letters, digits, /, - and _ only. This part never changes.";
+      input.addEventListener("input", function () {
+        block.value = input.value.replace(/[^A-Za-z0-9/_-]/g, "").slice(0, 10);
+        if (input.value !== block.value) input.value = block.value;
+        changed();
+      });
+      setTimeout(function () { input.focus(); }, 30);
+    } else if (block.type === "year") {
+      desc.textContent = "The year the learner is admitted.";
+      var select = document.createElement("select");
+      select.id = "sidfBFormat";
+      [["YYYY", "YYYY — 2026"], ["YY", "YY — 26"]].forEach(function (opt) {
+        var o = document.createElement("option");
+        o.value = opt[0];
+        o.textContent = opt[1];
+        if ((block.format || "YYYY") === opt[0]) o.selected = true;
+        select.appendChild(o);
+      });
+      addField("Format", select);
+      select.addEventListener("change", function () {
+        block.format = select.value;
+        changed();
+      });
+    } else if (block.type === "number") {
+      desc.textContent = "The running number every new admission receives.";
+      var digits = document.createElement("input");
+      digits.type = "number";
+      digits.id = "sidfBDigits";
+      digits.min = "1";
+      digits.max = "6";
+      digits.value = block.digits || 4;
+      addField("Digits (1–6)", digits);
+      note.style.display = "";
+      note.textContent = "4 digits gives 0001. This is the only part that changes from student to student.";
+      digits.addEventListener("input", function () {
+        block.digits = Math.max(1, Math.min(6, parseInt(digits.value, 10) || 4));
+        changed();
+      });
+    } else if (block.type === "random") {
+      desc.textContent = "Random letters and digits, useful for transfer or temporary numbers.";
+      var length = document.createElement("input");
+      length.type = "number";
+      length.id = "sidfBLength";
+      length.min = "2";
+      length.max = "10";
+      length.value = block.length || 6;
+      addField("Characters (2–10)", length);
+      length.addEventListener("input", function () {
+        block.length = Math.max(2, Math.min(10, parseInt(length.value, 10) || 6));
+        changed();
+      });
+    } else if (block.type === "school_code") {
+      desc.textContent = "Your school's short code, printed exactly as stored.";
+      note.style.display = "";
+      note.textContent = "Your code: " + (DATA.school.code || "not set") +
+        ". Change it in School Governance if needed.";
+    } else if (block.type === "level") {
+      desc.textContent = "A short code for the learner's class, for example F4.";
+      note.style.display = "";
+      note.textContent = "Level codes change class by class, so they are safe here — the rest of the ID stays fixed.";
+    } else if (block.type === "check") {
+      desc.textContent = "A single character calculated from the rest of the ID.";
+      note.style.display = "";
+      note.textContent = "It catches typing mistakes at the gate. You can also switch it on under Number and rules.";
+    }
+
+    $("sidfModal").classList.add("open");
+  }
+
+  function closeModal() {
+    $("sidfModal").classList.remove("open");
+    editing = -1;
+  }
+
+  function moveBlock(offset) {
+    if (editing < 0) return;
+    var target = editing + offset;
+    if (target < 0 || target >= config.blocks.length) return;
+    var moved = config.blocks.splice(editing, 1)[0];
+    config.blocks.splice(target, 0, moved);
+    editing = target;
+    changed();
+    openBlock(target);
+  }
+
+  $("sidfBlockDone").addEventListener("click", closeModal);
+  $("sidfBlockLeft").addEventListener("click", function () { moveBlock(-1); });
+  $("sidfBlockRight").addEventListener("click", function () { moveBlock(1); });
+  $("sidfBlockRemove").addEventListener("click", function () {
+    if (editing < 0) return;
+    config.blocks.splice(editing, 1);
+    closeModal();
+    changed();
+    if (!config.blocks.some(function (b) {
+      return b.type === "number" || b.type === "random";
+    })) {
+      config.blocks.push({ type: "number", digits: 4 });
+      changed();
+      toast("Added a running number so every ID stays unique.", false);
+    }
+  });
+  $("sidfModal").addEventListener("click", function (event) {
+    if (event.target === $("sidfModal")) closeModal();
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && $("sidfModal").classList.contains("open")) {
+      closeModal();
+    }
+  });
+
+  /* ---------- save / reset / toast ---------- */
+
+  function collect() {
+    syncRules();
+    return {
+      preset: currentPreset(),
+      blocks: clone(config.blocks),
+      start_number: Number(config.start_number || 1),
+      restart: config.restart,
+      letter_case: config.letter_case,
+      check_digit: !!config.check_digit,
+      allow_manual: !!config.allow_manual
+    };
+  }
+
+  function save() {
+    var button = $("sidfSave");
+    var errorBox = $("sidfError");
+    errorBox.classList.remove("show");
+    button.disabled = true;
+    var original = button.textContent;
+    button.textContent = "Saving…";
+
+    var body = new URLSearchParams();
+    body.set("payload", JSON.stringify(collect()));
+    body.set("csrfmiddlewaretoken", $("sidfCsrf").value);
+    if (DATA.action) body.set("action", DATA.action);
+    if (DATA.school.id) body.set("school_id", String(DATA.school.id));
+
+    fetch(DATA.saveUrl, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-Requested-With": "fetch" },
+      body: body
+    }).then(function (response) {
+      return response.json().catch(function () {
+        return { error: "The server did not return a readable response." };
+      });
+    }).then(function (payload) {
+      if (payload.error) throw new Error(payload.error);
+      saved = clone(payload.config || collect());
+      config = clone(saved);
+      DATA.config = clone(saved);
+      DATA.nextNumber = payload.nextNumber || DATA.nextNumber;
+      DATA.lastIssued = payload.lastIssued || "";
+      DATA.count = payload.count || 0;
+      hydrateRules();
+      changed();
+      toast("Format saved — new admissions will use it.");
+    }).catch(function (error) {
+      errorBox.textContent = error.message || "Could not save the format.";
+      errorBox.classList.add("show");
+      errorBox.scrollIntoView({ block: "nearest" });
+      toast(error.message || "Could not save the format.", true);
+    }).finally(function () {
+      button.disabled = false;
+      button.textContent = original;
+      renderPreview();
+    });
+  }
+
+  function hydrateRules() {
+    $("sidfStart").value = config.start_number;
+    $("sidfRestart").value = config.restart;
+    $("sidfCase").value = config.letter_case;
+    $("sidfCheck").checked = !!config.check_digit;
+    $("sidfManual").checked = !!config.allow_manual;
+  }
+
+  $("sidfSave").addEventListener("click", save);
+  $("sidfReset").addEventListener("click", function () {
+    config = clone(saved);
+    hydrateRules();
+    changed();
+    $("sidfError").classList.remove("show");
+    toast("Reset to the saved format.");
+  });
+
+  var toastTimer = null;
+  function toast(message, bad) {
+    var el = $("sidfToast");
+    el.textContent = message;
+    el.classList.toggle("bad", !!bad);
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove("show"); }, 3200);
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;",
+               "\"": "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+
+  function changed() {
+    renderPattern();
+    renderPresets();
+    renderPreview();
+  }
+
+  var school = $("sidfSchool");
+  if (school) {
+    school.addEventListener("change", function () {
+      if (!DATA.switchUrl) return;
+      var url = new URL(DATA.switchUrl, window.location.origin);
+      url.searchParams.set("school", school.value);
+      location.href = url.toString() + "#sidf";
+    });
+  }
+
+  hydrateRules();
+  changed();
+})();
+</script>

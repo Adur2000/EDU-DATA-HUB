@@ -28,7 +28,7 @@ MODULE_LABELS = {
     "accounts": "Account Management",
     "documents": "Upload Documents",
     "tuition": "Tuition Management",
-    "assets": "Asset Management",
+    "assets": "ERP & Operations: Assets",
     "help": "Help & Documentation",
     "hr": "Payroll & HR",
     "accountant": "Accountant Dashboard",
@@ -110,8 +110,11 @@ _URL_NAME_MODULES = {
     "tuition_parent_admin": "tuition", "tuition_student_admin": "tuition",
     "tuition_import": "tuition", "tuition_notifications_log": "tuition",
     "tuition_sso_entry": "tuition", "tuition_sso_launch": "tuition",
-    # assets
-    "assets": "assets", "asset_list": "assets", "asset_add": "assets",
+    # assets (now the Assets section of ERP & Operations; both areas log)
+    "assets": "assets", "asset_dashboard": "assets", "asset_list": "assets",
+    "asset_add": "assets", "add_asset": "assets", "edit_asset": "assets",
+    "delete_asset": "assets", "assign_asset": "assets", "return_asset": "assets",
+    "add_maintenance": "assets", "complete_maintenance": "assets",
     # help
     "module_documentation:": "help", "help_center": "help",
     # hr / payroll

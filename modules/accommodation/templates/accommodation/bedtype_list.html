@@ -30,9 +30,9 @@
   details.acc-add>summary::-webkit-details-marker{display:none;}
 </style>
 
-<div class="acc-layout">
-    {% include "accommodation/includes/sub_sidebar.html" with active="bedtypes" %}
+{% include "accommodation/includes/tabs.html" with active="bedtypes" inset=1 %}
 
+<div class="acc-layout">
     <main class="acc-main">
         <div class="acc-card">
             <div class="acc-hdr"><h2>🏷️ Bed Types</h2></div>

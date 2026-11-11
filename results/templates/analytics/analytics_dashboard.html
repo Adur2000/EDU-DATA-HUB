@@ -4,119 +4,868 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <style>
-*, *::before, *::after { box-sizing: border-box; }
-body { background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+/* ============================================================================
+   Analytics — meeting-pack board
+   Uses the global brand tokens so light/dark mode and per-school accents flow
+   through automatically. Green is the analytics accent; blue stays for links.
+   ========================================================================== */
+.ana-page {
+    --a-ink: var(--text-primary, #172B4D);
+    --a-muted: var(--text-secondary, #64748B);
+    --a-line: var(--border-default, #E2E8F0);
+    --a-line-strong: var(--border-strong, #CBD5E1);
+    --a-card: var(--surface-card, #FFFFFF);
+    --a-soft: var(--surface-muted, #F1F5F9);
+    --a-page: var(--surface-page, #F5F7FA);
+    --a-green: var(--brand-green-dark, #087F5B);
+    --a-green-ink: var(--brand-green-ink, #087F5B);
+    --a-green-soft: var(--brand-green-light, #E8F8F1);
+    --a-blue: var(--brand-blue-ink, #155EEF);
+    --a-blue-soft: var(--brand-blue-light, #EFF6FF);
+    max-width: 1480px;
+    margin: 18px auto 44px;
+    padding: 26px 28px 38px;
+    color: var(--a-ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background:
+        radial-gradient(900px 320px at 8% -12%, rgba(12, 166, 120, .10), transparent 68%),
+        radial-gradient(700px 280px at 100% 0%, rgba(21, 94, 239, .05), transparent 60%),
+        var(--a-page);
+    border: 1px solid var(--a-line);
+    border-radius: 22px;
+    box-shadow: var(--shadow-card, 0 2px 8px rgba(18, 48, 90, .06));
+}
+.ana-page *, .ana-page *::before, .ana-page *::after { box-sizing: border-box; }
+.ana-page [hidden] { display: none !important; }
+.ana-page h1, .ana-page h2, .ana-page h3, .ana-page p { margin: 0; }
+.ana-page a:not(.ana-btn) { color: var(--a-blue); }
+.ana-page button, .ana-page input, .ana-page select { font: inherit; }
+.ana-page :focus-visible { outline: none; box-shadow: var(--focus-ring, 0 0 0 3px rgba(21, 94, 239, .35)); border-radius: 8px; }
 
-.ana-wrap { max-width: 1400px; margin: 16px auto 40px; padding: 0 14px; }
+/* ── Header ─────────────────────────────────────────────────────────────── */
+.ana-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 16px; }
+.ana-back { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--a-muted) !important; text-decoration: none; margin-bottom: 10px; }
+.ana-back:hover { color: var(--a-green-ink) !important; }
+.ana-eyebrow { font-size: 10.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--a-green-ink); margin-bottom: 5px !important; }
+.ana-title-row { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; }
+.ana-head h1 { font-size: clamp(27px, 3vw, 36px); line-height: 1.05; letter-spacing: -.9px; font-weight: 800; }
+.ana-live { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--a-green-ink); background: var(--a-green-soft); border: 1px solid rgba(12, 166, 120, .20); border-radius: 999px; padding: 4px 10px; }
+.ana-live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--brand-green, #0CA678); box-shadow: 0 0 0 3px rgba(12, 166, 120, .15); }
+.ana-sub { margin-top: 7px !important; font-size: 12.5px; color: var(--a-muted); display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.ana-sub .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--a-line-strong); }
+.ana-head-actions { display: flex; align-items: center; gap: 8px; padding-top: 6px; }
 
-/* ── Header ─────────────────────────────────────────── */
-.ana-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
-.ana-back { display: inline-block; font-size: 12px; color: #155eef; text-decoration: none; font-weight: 600; margin-bottom: 4px; }
-.ana-back:hover { text-decoration: underline; }
-.ana-head h1 { margin: 0; font-size: 24px; color: #0f172a; letter-spacing: -.4px; }
-.ana-school { font-weight: 500; color: #64748b; font-size: 16px; }
-.ana-sub { margin: 4px 0 0; color: #64748b; font-size: 12.5px; }
-.ana-head-actions { display: flex; gap: 8px; align-items: center; }
-.ana-btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 15px; border-radius: 9px; font-size: 13px; font-weight: 600; text-decoration: none; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; cursor: pointer; transition: all .15s; }
-.ana-btn:hover { border-color: #155eef; color: #155eef; }
-.ana-btn.primary { background: #155eef; border-color: #155eef; color: #fff; box-shadow: 0 2px 8px rgba(21,94,239,.3); }
-.ana-btn.primary:hover { background: #12305a; color: #fff; }
-.ana-btn.ghost { background: transparent; }
+/* ── Buttons ────────────────────────────────────────────────────────────── */
+.ana-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 8px 14px; border: 1px solid var(--a-line-strong); border-radius: 10px; background: var(--a-card); color: var(--a-ink); font-size: 12.5px; font-weight: 700; text-decoration: none !important; cursor: pointer; transition: border-color .15s, background .15s, color .15s, transform .15s; }
+.ana-btn:hover { border-color: var(--a-green); color: var(--a-green-ink); }
+.ana-btn:active { transform: translateY(1px); }
+.ana-btn.primary { background: var(--a-green); border-color: var(--a-green); color: var(--on-brand, #fff); box-shadow: 0 6px 14px rgba(8, 127, 91, .18); }
+.ana-btn.primary:hover { background: var(--brand-green-ink, #087F5B); color: var(--on-brand, #fff); }
+.ana-btn.ghost { background: transparent; border-color: transparent; color: var(--a-muted); }
+.ana-btn.ghost:hover { background: var(--a-soft); color: var(--a-ink); }
+.ana-btn.small { min-height: 30px; padding: 4px 9px; font-size: 11.5px; border-radius: 8px; }
+.ana-btn[disabled], .ana-btn.is-disabled { opacity: .45; cursor: not-allowed; pointer-events: none; }
+.ana-iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--a-line); background: var(--a-card); color: var(--a-muted) !important; text-decoration: none; flex: 0 0 auto; }
+.ana-iconbtn:hover { border-color: var(--a-green); color: var(--a-green-ink) !important; background: var(--a-green-soft); }
+.ana-iconbtn svg { width: 15px; height: 15px; }
 
-/* ── Filter bar ─────────────────────────────────────── */
-.ana-filters { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; }
-.ana-filters label { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #64748b; }
-.ana-filters select { min-width: 140px; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; color: #0f172a; background: #f8fafc; }
-.ana-filters select:focus { outline: 2px solid #a9c9ff; border-color: #155eef; }
-.ana-filter-actions { display: flex; gap: 8px; margin-left: auto; }
+/* ── Export menu ────────────────────────────────────────────────────────── */
+.ana-menu { position: relative; }
+.ana-menu summary { list-style: none; }
+.ana-menu summary::-webkit-details-marker { display: none; }
+.ana-menu[open] > summary { border-color: var(--a-green); color: var(--a-green-ink); }
+.ana-menu-panel { position: absolute; right: 0; top: calc(100% + 8px); width: 286px; padding: 7px; background: var(--a-card); border: 1px solid var(--a-line); border-radius: 14px; box-shadow: var(--shadow-elevated, 0 8px 24px rgba(18, 48, 90, .1)); z-index: 30; }
+.ana-menu-panel a { display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; border-radius: 9px; text-decoration: none !important; color: var(--a-ink) !important; }
+.ana-menu-panel a:hover { background: var(--a-green-soft); }
+.ana-menu-panel .tile { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--a-soft); color: var(--a-green-ink); font-size: 10px; font-weight: 800; }
+.ana-menu-panel b { display: block; font-size: 12.5px; line-height: 1.3; }
+.ana-menu-panel small { display: block; margin-top: 2px; color: var(--a-muted); font-size: 10.5px; line-height: 1.35; }
 
-/* ── KPI hero ───────────────────────────────────────── */
-.ana-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin-bottom: 16px; }
-.ana-kpi { background: #fff; border: 1px solid #e2e8f0; border-radius: 13px; padding: 13px 14px; position: relative; box-shadow: 0 1px 3px rgba(15,23,42,.05); }
-.ana-kpi-label { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: #64748b; }
-.ana-kpi-value { font-size: 25px; font-weight: 800; color: #0f172a; margin-top: 3px; letter-spacing: -.6px; }
-.ana-kpi-sub { font-size: 11px; color: #94a3b8; margin-top: 3px; line-height: 1.35; }
-.ana-chip { position: absolute; top: 11px; right: 11px; font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
-.ana-chip.good { background: #dcfce7; color: #15803d; }
-.ana-chip.bad { background: #fee2e2; color: #b91c1c; }
-.ana-chip.flat { background: #f1f5f9; color: #64748b; }
+/* ── Tabs — pills that wrap, so every section stays visible ─────────────── */
+.ana-tabs { display: flex; flex-wrap: wrap; gap: 7px; overflow: visible; margin: 14px 0 0; padding: 0; }
+.ana-tab { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; padding: 8px 13px; border: 1px solid var(--a-line); border-radius: 999px; background: var(--a-card); color: var(--a-ink) !important; font-size: 12.5px; font-weight: 700; text-decoration: none; white-space: nowrap; transition: background .15s, border-color .15s, color .15s, box-shadow .15s; }
+.ana-tab:hover { border-color: var(--a-green); background: var(--a-green-soft); color: var(--a-green-ink) !important; }
+.ana-tab.active { background: var(--a-green); border-color: var(--a-green); color: var(--on-brand, #fff) !important; font-weight: 800; box-shadow: 0 6px 14px rgba(8, 127, 91, .18); }
+.ana-tabnew { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 999px; background: var(--a-green-soft); color: var(--a-green-ink); font-size: 8.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.ana-tab.active .ana-tabnew { background: rgba(255, 255, 255, .24); color: var(--on-brand, #fff); }
+.ana-blurb { padding: 10px 2px 0; color: var(--a-muted); font-size: 12px; }
 
-/* ── Tabs ───────────────────────────────────────────── */
-.ana-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
-.ana-tab { padding: 8px 15px; border-radius: 999px; font-size: 13px; font-weight: 700; text-decoration: none; color: #475569; background: #fff; border: 1px solid #e2e8f0; transition: all .15s; white-space: nowrap; }
-.ana-tab:hover { border-color: #a9c9ff; color: #155eef; }
-.ana-tab.active { background: #0f172a; border-color: #0f172a; color: #fff; box-shadow: 0 2px 8px rgba(15,23,42,.25); }
+/* ── Filter bar ─────────────────────────────────────────────────────────── */
+.ana-filters { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin: 14px 0 16px; padding: 11px 13px; background: var(--a-card); border: 1px solid var(--a-line); border-radius: 14px; }
+.ana-filters label { display: flex; flex-direction: column; gap: 4px; font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--a-muted); }
+.ana-filters select { min-width: 138px; max-width: 230px; appearance: none; padding: 8px 30px 8px 10px; border: 1px solid var(--a-line); border-radius: 9px; background: var(--a-card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 8l3-3.5' fill='none' stroke='%2364748B' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 10px center; color: var(--a-ink); font-size: 12px; font-weight: 600; }
+.ana-filters select:hover { border-color: var(--a-line-strong); }
+.ana-filter-actions { display: flex; gap: 6px; margin-left: auto; }
 
-/* ── Cards ──────────────────────────────────────────── */
-.ana-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
-.ana-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; box-shadow: 0 1px 4px rgba(15,23,42,.06); display: flex; flex-direction: column; }
-.ana-card.wide { grid-column: 1 / -1; }
-.ana-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 14px 16px 0; }
-.ana-card-head h3 { margin: 0; font-size: 15px; color: #0f172a; letter-spacing: -.2px; }
-.ana-card-sub { margin: 3px 0 0; font-size: 11.5px; color: #94a3b8; }
-.ana-export { flex-shrink: 0; font-size: 11.5px; font-weight: 700; color: #155eef; background: #eff6ff; border: 1px solid #a9c9ff; padding: 5px 10px; border-radius: 8px; text-decoration: none; transition: all .15s; }
-.ana-export:hover { background: #155eef; color: #fff; border-color: #155eef; }
-.ana-insights { margin: 10px 16px 0; background: #eff6ff; border-left: 3px solid #155eef; border-radius: 0 8px 8px 0; padding: 8px 11px; }
-.ana-insights p { margin: 0 0 4px; font-size: 12px; color: #12305a; line-height: 1.5; }
-.ana-insights p:last-child { margin-bottom: 0; }
-.ana-card-body { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
-.ana-chart { position: relative; height: 250px; }
-.ana-table-wrap { overflow: auto; max-height: 460px; border: 1px solid #e2e8f0; border-radius: 9px; }
-.ana-card-body table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-.ana-card-body th { position: sticky; top: 0; background: #0f172a; color: #cbd5e1; font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; padding: 8px 9px; text-align: center; white-space: nowrap; z-index: 1; }
-.ana-card-body td { border-top: 1px solid #f1f5f9; padding: 7px 9px; text-align: center; color: #334155; }
-.ana-card-body td.lft { text-align: left; font-weight: 600; color: #0f172a; }
-.ana-card-body tbody tr:hover td { background: #f8fafc; }
-.ana-empty { text-align: center; color: #94a3b8; padding: 18px 10px; font-size: 12.5px; font-style: italic; }
-.ana-empty-big { grid-column: 1 / -1; text-align: center; color: #94a3b8; padding: 40px; background: #fff; border: 1px dashed #cbd5e1; border-radius: 14px; }
+/* ── KPI band ───────────────────────────────────────────────────────────── */
+.ana-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.ana-kpi { position: relative; overflow: hidden; padding: 10px 12px 9px; background: var(--a-card); border: 1px solid var(--a-line); border-radius: 12px; box-shadow: var(--shadow-card, 0 2px 8px rgba(18, 48, 90, .06)); }
+.ana-kpi::before { content: ""; position: absolute; left: 14px; top: 0; width: 30px; height: 3px; border-radius: 0 0 3px 3px; background: var(--a-green); opacity: .9; }
+.ana-kpi.tone-bad::before { background: var(--status-danger, #B91C1C); }
+.ana-kpi.tone-flat::before { background: var(--a-line-strong); }
+.ana-kpilabel { display: block; font-size: 9.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--a-muted); }
+.ana-kpivalue { margin-top: 4px; font-size: clamp(19px, 1.9vw, 24px); line-height: 1.05; font-weight: 800; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+.ana-kpifoot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.ana-kpisub { color: var(--a-muted); font-size: 10.5px; line-height: 1.35; }
+.ana-delta { display: inline-flex; align-items: center; gap: 2px; border-radius: 999px; padding: 1px 6px; font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ana-delta.good { background: var(--status-success-bg, #DCFCE7); color: var(--status-success, #15803D); }
+.ana-delta.bad { background: var(--status-danger-bg, #FEE2E2); color: var(--status-danger, #B91C1C); }
+.ana-delta.flat { background: var(--a-soft); color: var(--a-muted); }
 
-/* ── Module-off / hints ─────────────────────────────── */
-.ana-locked { background: #fffbeb; border: 1px solid #fde68a; border-radius: 14px; padding: 30px 24px; text-align: center; color: #92400e; font-size: 14px; line-height: 1.6; }
-.ana-locked strong { display: block; font-size: 17px; margin-bottom: 6px; color: #78350f; }
-.ana-hint { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; font-size: 12.5px; border-radius: 10px; padding: 9px 13px; margin-bottom: 12px; }
+/* ── Section grid ───────────────────────────────────────────────────────── */
+/* Full-width cards keep the board free of half-empty grid cells; cards that
+   hold both a chart and a table split them side by side inside the row. */
+.ana-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.ana-card { display: flex; flex-direction: column; background: var(--a-card); border: 1px solid var(--a-line); border-radius: 15px; overflow: hidden; box-shadow: 0 1px 2px rgba(18, 48, 90, .04); transition: border-color .15s, box-shadow .15s; }
+.ana-card:hover { border-color: var(--a-line-strong); box-shadow: var(--shadow-card); }
+.ana-card-wide { grid-column: auto; }
+.ana-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 15px 16px 0; }
+.ana-card-head h3 { font-size: 14.5px; font-weight: 800; letter-spacing: -.15px; line-height: 1.3; }
+.ana-card-sub { margin-top: 3px !important; color: var(--a-muted); font-size: 11px; line-height: 1.45; }
+.ana-insights { margin: 10px 16px 0; padding: 9px 11px; background: var(--a-green-soft); border-left: 3px solid var(--a-green); border-radius: 0 9px 9px 0; }
+.ana-insights p { position: relative; padding-left: 11px; color: var(--a-ink); font-size: 11.5px; line-height: 1.55; }
+.ana-insights p + p { margin-top: 4px; }
+.ana-insights p::before { content: ""; position: absolute; left: 0; top: .58em; width: 4px; height: 4px; border-radius: 50%; background: var(--a-green); }
+.ana-card-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; flex: 1; padding: 12px 16px 16px; align-items: start; }
+.ana-card-body.has-chart { grid-template-columns: minmax(280px, .85fr) minmax(0, 1.15fr); }
+.ana-card-body.has-chart > .ana-chart { height: 300px; }
+.ana-card-body.has-chart > .ana-table-wrap { max-height: 340px; }
+.ana-chart { position: relative; height: 260px; }
+.ana-table-wrap { overflow: auto; max-height: 470px; border: 1px solid var(--a-line); border-radius: 10px; }
+.ana-page .ana-table-wrap table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.ana-page .ana-table-wrap th { position: sticky; top: 0; z-index: 1; padding: 8px 9px; background: var(--a-soft); color: var(--a-muted); font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; text-align: center; white-space: nowrap; border: 0; border-bottom: 1px solid var(--a-line); }
+.ana-page .ana-table-wrap td { padding: 7px 9px; border: 0; border-top: 1px solid var(--a-line); color: var(--a-ink); text-align: center; font-variant-numeric: tabular-nums; }
+.ana-page .ana-table-wrap tbody tr:first-child td { border-top: 0; }
+.ana-page .ana-table-wrap tbody tr:hover td { background: var(--a-soft); }
+.ana-page .ana-table-wrap td.lft { text-align: left; font-weight: 700; }
+.ana-empty { padding: 20px 10px; color: var(--a-muted); text-align: center; font-size: 12px; }
+.ana-empty-big { grid-column: 1 / -1; padding: 44px 24px; color: var(--a-muted); text-align: center; background: var(--a-card); border: 1px dashed var(--a-line-strong); border-radius: 15px; font-size: 13px; }
 
-/* ── Trend table + footer ───────────────────────────── */
-.ana-trenddetails { margin-top: 16px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 14px; }
-.ana-trenddetails summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: #475569; }
-.ana-trendtable { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
-.ana-trendtable th { background: #f1f5f9; color: #475569; text-align: left; padding: 6px 8px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .4px; }
-.ana-trendtable td { padding: 6px 8px; border-top: 1px solid #f1f5f9; color: #334155; }
-.ana-foot { margin-top: 16px; text-align: center; color: #94a3b8; font-size: 11.5px; }
+/* ── Modify toolbar ─────────────────────────────────────────────────────── */
+.ana-modbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding: 9px 11px; background: var(--a-card); border: 1px solid var(--a-line); border-radius: 14px; box-shadow: 0 1px 2px rgba(18, 48, 90, .04); }
+.ana-viewgroup, .ana-modbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ana-flabel { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--a-muted); }
+.ana-select { min-width: 190px; max-width: 260px; appearance: none; padding: 8px 32px 8px 11px; border: 1px solid var(--a-line); border-radius: 9px; background: var(--a-card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 8l3-3.5' fill='none' stroke='%2364748B' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 11px center; color: var(--a-ink); font-size: 12.5px; font-weight: 700; }
+.ana-scope { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; background: var(--a-soft); color: var(--a-muted); }
+.ana-scope.school { background: var(--a-blue-soft); color: var(--a-blue); }
+.ana-scope.shared { background: var(--a-green-soft); color: var(--a-green-ink); }
+.ana-modnote { margin: 8px 2px 0 !important; color: var(--a-muted); font-size: 11.5px; }
 
-@media (max-width: 980px) {
-    .ana-grid { grid-template-columns: 1fr; }
-    .ana-kpis { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
-    .ana-filters select { min-width: 120px; }
+/* ── Toast ──────────────────────────────────────────────────────────────── */
+.ana-toast { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 10px 13px; border: 1px solid rgba(12, 166, 120, .28); border-radius: 11px; background: var(--a-green-soft); color: var(--a-green-ink); font-size: 12px; font-weight: 600; }
+.ana-toast.error { border-color: rgba(185, 28, 28, .25); background: var(--status-danger-bg, #FEE2E2); color: var(--status-danger, #B91C1C); }
+.ana-toast.warning { border-color: rgba(180, 83, 9, .25); background: var(--status-warning-bg, #FEF3C7); color: var(--status-warning, #B45309); }
+.ana-toast button { border: 0; background: transparent; color: inherit; font-size: 17px; line-height: 1; cursor: pointer; padding: 0 2px; }
+
+/* ── Modify layout ──────────────────────────────────────────────────────── */
+.ana-modlayout { display: grid; grid-template-columns: minmax(0, 1.85fr) minmax(310px, 1fr); gap: 14px; align-items: start; margin-top: 12px; }
+.ana-panel { background: var(--a-card); border: 1px solid var(--a-line); border-radius: 15px; overflow: hidden; }
+.ana-panelhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 14px 15px 11px; }
+.ana-panelhead h2 { font-size: 14px; font-weight: 800; letter-spacing: -.1px; }
+.ana-panelhead p { margin-top: 2px !important; color: var(--a-muted); font-size: 10.5px; line-height: 1.4; }
+.ana-selectall { display: flex; align-items: center; gap: 8px; padding-top: 1px; font-size: 11px; color: var(--a-muted); }
+.ana-selectall button { border: 0; background: none; padding: 0; color: var(--a-green-ink); font-size: 11px; font-weight: 800; cursor: pointer; }
+.ana-selectall button:hover { text-decoration: underline; }
+.ana-groups { padding: 0 10px 10px; }
+.ana-group { margin-bottom: 8px; border: 1px solid var(--a-line); border-radius: 12px; background: var(--a-card); overflow: hidden; }
+.ana-group:last-child { margin-bottom: 0; }
+.ana-group summary { display: flex; align-items: center; gap: 9px; padding: 11px 12px; cursor: pointer; list-style: none; user-select: none; }
+.ana-group summary::-webkit-details-marker { display: none; }
+.ana-group[open] > summary { border-bottom: 1px solid var(--a-line); background: var(--a-soft); }
+.ana-chev { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; color: var(--a-muted); font-size: 15px; line-height: 1; transition: transform .15s; }
+.ana-group[open] .ana-chev { transform: rotate(90deg); color: var(--a-green-ink); }
+.ana-groupname { font-size: 12.5px; font-weight: 800; }
+.ana-groupcount { margin-left: auto; color: var(--a-muted); font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ana-grouptools { display: none; gap: 12px; padding: 7px 12px 7px 37px; border-bottom: 1px solid var(--a-line); background: var(--a-card); }
+.ana-group[open] .ana-grouptools { display: flex; }
+.ana-grouptools button { border: 0; background: none; padding: 0; color: var(--a-green-ink); font-size: 10.5px; font-weight: 800; cursor: pointer; }
+.ana-grouptools button:hover { text-decoration: underline; }
+.ana-list { display: block; }
+.ana-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 11px; padding: 12px 13px; border-top: 1px solid var(--a-line); transition: background .15s, opacity .15s; }
+.ana-row:first-child { border-top: 0; }
+.ana-row:hover { background: var(--a-soft); }
+.ana-row.is-hidden { background: var(--a-soft); }
+.ana-row.is-hidden .ana-rowtitle { color: var(--a-muted); }
+.ana-row.is-hidden .ana-chips { display: none; }
+.ana-rowbody { min-width: 0; }
+.ana-rowhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ana-rowtitle { font-size: 12.5px; font-weight: 700; color: var(--a-ink); cursor: pointer; }
+.ana-rowsub { margin-top: 2px !important; color: var(--a-muted); font-size: 10.5px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+.ana-pill { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 1px 7px; font-size: 9px; font-weight: 800; letter-spacing: .035em; text-transform: uppercase; white-space: nowrap; }
+.ana-pill.hidden { background: var(--a-soft); color: var(--a-muted); border: 1px solid var(--a-line); }
+.ana-pill.new { background: var(--a-green-soft); color: var(--a-green-ink); border: 1px solid rgba(12, 166, 120, .22); }
+.ana-chips { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 8px; }
+.ana-chiplabel { margin-right: 2px; color: var(--a-muted); font-size: 9px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.ana-chip { position: relative; display: inline-flex; cursor: pointer; }
+.ana-chip input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.ana-chip span { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border: 1px solid var(--a-line); border-radius: 999px; background: var(--a-card); color: var(--a-muted); font-size: 10px; font-weight: 600; line-height: 1.6; transition: all .12s; }
+.ana-chip:hover span { border-color: var(--a-green); }
+.ana-chip input:checked + span { border-color: rgba(12, 166, 120, .35); background: var(--a-green-soft); color: var(--a-green-ink); font-weight: 700; }
+.ana-chip input:checked + span::before { content: "✓"; font-size: 9px; font-weight: 900; }
+.ana-chip input:focus-visible + span { box-shadow: var(--focus-ring); }
+.ana-chip.flash span { animation: anaFlash .5s ease; }
+@keyframes anaFlash { 0%, 100% { transform: none; } 35% { transform: translateX(-2px); } 70% { transform: translateX(2px); } }
+
+/* ── Switch ─────────────────────────────────────────────────────────────── */
+.ana-switch { position: relative; display: inline-flex; flex: 0 0 auto; margin-top: 1px; cursor: pointer; }
+.ana-switch input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.ana-switchtrack { position: relative; display: block; width: 36px; height: 20px; border-radius: 999px; background: var(--a-line-strong); transition: background .18s; }
+.ana-switchtrack::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(18, 48, 90, .28); transition: transform .18s; }
+.ana-switch input:checked + .ana-switchtrack { background: var(--a-green); }
+.ana-switch input:checked + .ana-switchtrack::after { transform: translateX(16px); }
+.ana-switch input:focus-visible + .ana-switchtrack { box-shadow: var(--focus-ring); }
+
+/* ── Statistical rail ───────────────────────────────────────────────────── */
+.ana-rail { position: sticky; top: 14px; display: flex; flex-direction: column; gap: 12px; }
+.ana-mini { padding: 2px 7px; border-radius: 999px; background: var(--a-soft); color: var(--a-muted); font-size: 9px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; }
+.ana-statlist { padding: 0 14px 6px; }
+.ana-stat { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--a-line); }
+.ana-stat:first-child { border-top: 0; }
+.ana-stat:last-child { padding-bottom: 12px; }
+.ana-stattitle { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--a-ink); font-size: 11.5px; font-weight: 700; line-height: 1.35; }
+.ana-stat p { margin-top: 2px !important; color: var(--a-muted); font-size: 10px; line-height: 1.45; }
+.ana-stat.is-on { background: transparent; }
+.ana-stat.is-on .ana-stattitle { color: var(--a-green-ink); }
+.ana-summary { padding: 14px 15px; }
+.ana-summary h2 { font-size: 13px; font-weight: 800; }
+.ana-summary p { margin-top: 5px !important; color: var(--a-muted); font-size: 11px; line-height: 1.5; }
+.ana-summary p strong { color: var(--a-ink); font-variant-numeric: tabular-nums; }
+.ana-progress { height: 6px; margin: 9px 0 2px; border-radius: 999px; background: var(--a-soft); overflow: hidden; }
+.ana-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--brand-green, #0CA678), var(--a-green)); transition: width .2s; }
+.ana-danger { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--a-line); }
+.ana-danger button { border: 0; background: none; padding: 0; color: var(--status-danger, #B91C1C); font-size: 10.5px; font-weight: 700; cursor: pointer; }
+.ana-danger button:hover { text-decoration: underline; }
+
+/* ── Custom analytics: builder + live preview ───────────────────────────── */
+.ana-hiddenform { display: none; }
+.ana-custombar { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-top: 12px; padding: 8px 11px; background: var(--a-card); border: 1px solid var(--a-line); border-radius: 12px; }
+.ana-custombar .ana-modnote { margin: 0 !important; flex: 1 1 200px; }
+.ana-custombar .ana-modnote strong { color: var(--a-ink); }
+.ana-custombar > div { display: flex; gap: 6px; margin-left: auto; }
+.ana-builder { display: grid; grid-template-columns: minmax(300px, 370px) minmax(0, 1fr); gap: 14px; align-items: start; margin-top: 12px; }
+.ana-steps { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ana-step { background: var(--a-card); border: 1px solid var(--a-line); border-radius: 14px; overflow: hidden; }
+.ana-stephead { display: flex; align-items: center; gap: 9px; padding: 10px 12px; background: var(--a-soft); border-bottom: 1px solid var(--a-line); }
+.ana-stephead h2 { font-size: 11.5px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
+.ana-stephead .ana-mini { margin-left: auto; }
+.ana-stepnum { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%; background: var(--a-green); color: var(--on-brand, #fff); font-size: 10.5px; font-weight: 800; }
+.ana-stepbody { display: flex; flex-direction: column; gap: 9px; padding: 11px 12px 13px; }
+.ana-stephint { color: var(--a-muted); font-size: 10.5px; line-height: 1.5; }
+.ana-steprow { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.ana-stepcount { color: var(--a-muted); font-size: 10.5px; line-height: 1.4; }
+.ana-stepcount strong { color: var(--a-ink); font-variant-numeric: tabular-nums; }
+.ana-steprow > button:not(.ana-btn) { border: 0; background: none; padding: 0; color: var(--a-green-ink); font-size: 10.5px; font-weight: 800; cursor: pointer; }
+.ana-steprow > button:not(.ana-btn):hover { text-decoration: underline; }
+.ana-groupchips { display: flex; gap: 5px; flex-wrap: wrap; }
+.ana-gchip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--a-line); border-radius: 999px; background: var(--a-card); color: var(--a-muted); font-size: 10px; font-weight: 700; cursor: pointer; transition: all .12s; }
+.ana-gchip span { opacity: .65; font-variant-numeric: tabular-nums; }
+.ana-gchip:hover { border-color: var(--a-green); color: var(--a-green-ink); }
+.ana-gchip.is-on { background: var(--a-green-soft); border-color: rgba(12, 166, 120, .35); color: var(--a-green-ink); }
+.ana-gchip.is-on span { opacity: .85; }
+.ana-cards { max-height: 470px; overflow: auto; padding-right: 2px; scrollbar-width: thin; }
+.ana-cards .ana-group { margin-bottom: 7px; }
+.ana-cards .ana-row { padding: 9px 10px; }
+.ana-cards .ana-row.is-previewing { background: var(--a-green-soft); box-shadow: inset 3px 0 0 var(--a-green); }
+.ana-srlabel { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.ana-stepbody .ana-select { width: 100%; max-width: none; }
+.ana-rowtitle { border: 0; background: none; padding: 0; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--a-ink); text-align: left; cursor: pointer; }
+.ana-rowtitle:hover { color: var(--a-green-ink); text-decoration: underline; }
+.ana-rowtitle:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 4px; }
+.ana-filtergrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ana-filtergrid label { display: flex; flex-direction: column; gap: 3px; font-size: 9px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--a-muted); }
+.ana-filtergrid select { width: 100%; min-width: 0; appearance: none; padding: 7px 26px 7px 9px; border: 1px solid var(--a-line); border-radius: 8px; background: var(--a-card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 8l3-3.5' fill='none' stroke='%2364748B' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 9px center; color: var(--a-ink); font-size: 11.5px; font-weight: 600; }
+.ana-filtergrid select:hover { border-color: var(--a-line-strong); }
+.ana-option { display: flex; align-items: flex-start; gap: 9px; padding: 7px 0; border-top: 1px solid var(--a-line); cursor: pointer; }
+.ana-option:first-of-type { border-top: 0; padding-top: 0; }
+.ana-option input { position: relative; appearance: none; flex: 0 0 auto; width: 16px; height: 16px; margin: 1px 0 0; border: 1.5px solid var(--a-line-strong); border-radius: 5px; background: var(--a-card); cursor: pointer; }
+.ana-option input:checked { background: var(--a-green); border-color: var(--a-green); }
+.ana-option input:checked::after { content: ""; position: absolute; left: 4px; top: 1px; width: 5px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(42deg); }
+.ana-option input:focus-visible { box-shadow: var(--focus-ring); }
+.ana-option b { display: block; font-size: 11.5px; font-weight: 700; color: var(--a-ink); }
+.ana-option small { display: block; margin-top: 1px; color: var(--a-muted); font-size: 10px; line-height: 1.45; }
+.ana-stepbody .ana-statlist { padding: 0; max-height: 330px; overflow: auto; scrollbar-width: thin; }
+.ana-stepbody .ana-stat { padding: 8px 0; }
+.ana-stepactions { display: flex; gap: 7px; }
+.ana-stepactions .ana-btn { flex: 1; }
+
+.ana-preview { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ana-report { background: var(--a-card); border: 1px solid var(--a-line); border-radius: 16px; box-shadow: 0 1px 2px rgba(18, 48, 90, .04); overflow: hidden; }
+.ana-reporthead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 15px 12px; border-bottom: 1px solid var(--a-line); }
+.ana-reportkicker { font-size: 9px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--a-green-ink); }
+.ana-reporttitle h2 { margin-top: 3px; font-size: 19px; font-weight: 800; letter-spacing: -.3px; line-height: 1.2; }
+.ana-reportmeta { margin-top: 3px !important; color: var(--a-muted); font-size: 10.5px; }
+.ana-reportactions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ana-reportactions .ana-btn { min-height: 34px; padding: 6px 11px; font-size: 11.5px; }
+.ana-previewpane { padding: 13px 15px 15px; min-height: 240px; transition: opacity .15s; }
+.ana-previewpane.is-loading { opacity: .45; }
+.ana-previewcard { display: flex; flex-direction: column; gap: 11px; }
+.ana-previewmeta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.ana-previewtab { padding: 2px 7px; border-radius: 999px; background: var(--a-blue-soft); color: var(--a-blue); font-size: 9px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.ana-previewstate { color: var(--a-green-ink); font-size: 10px; font-weight: 700; }
+.ana-previewstate.is-out { color: var(--status-danger, #B91C1C); }
+.ana-previewrows { margin-left: auto; color: var(--a-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.ana-previewtiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ana-previewtile { min-width: 0; padding: 9px 10px; border: 1px solid var(--a-line); border-radius: 10px; background: var(--a-soft); }
+.ana-previewtile span { display: block; overflow: hidden; color: var(--a-muted); font-size: 9px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; text-overflow: ellipsis; white-space: nowrap; }
+.ana-previewtile strong { display: block; margin-top: 2px; overflow: hidden; color: var(--a-ink); font-size: 16px; font-weight: 800; letter-spacing: -.3px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.ana-previewinsight { padding: 8px 10px; border-left: 3px solid var(--a-green); border-radius: 0 8px 8px 0; background: var(--a-green-soft); color: var(--a-ink); font-size: 10.5px; line-height: 1.5; }
+.ana-previewchart { height: 210px; }
+.ana-preview .ana-table-wrap { max-height: 330px; }
+.ana-preview .ana-table-wrap tfoot td { border-top: 1px solid var(--a-line-strong); background: var(--a-soft); color: var(--a-ink); font-weight: 800; }
+.ana-preview .ana-previewnote { margin-top: 8px !important; color: var(--a-muted); font-size: 10px; line-height: 1.45; }
+.ana-preview.is-nochart .ana-previewchart,
+.ana-preview.is-compact .ana-previewchart { display: none; }
+.ana-preview.is-nototals tfoot[data-preview-totals] { display: none; }
+.ana-preview.is-compact .ana-previewtiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ana-preview.is-compact .ana-preview .ana-table-wrap { max-height: 420px; }
+.ana-preview [data-col-orig].is-col-hidden { display: none; }
+.ana-previewempty { padding: 34px 16px; text-align: center; }
+.ana-previewempty strong { display: block; font-size: 13.5px; color: var(--a-ink); }
+.ana-previewempty p { margin-top: 4px !important; color: var(--a-muted); font-size: 11px; line-height: 1.5; }
+.ana-reportfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 9px 15px; background: var(--a-soft); border-top: 1px solid var(--a-line); color: var(--a-muted); font-size: 10px; }
+.ana-saved .ana-reporthead { align-items: center; }
+.ana-saved .ana-reporthead h3 { font-size: 13.5px; font-weight: 800; }
+.ana-savedlist { display: flex; flex-direction: column; margin: 0; padding: 4px 7px 7px; list-style: none; }
+.ana-savedlist li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 8px; border-top: 1px solid var(--a-line); }
+.ana-savedlist li:first-child { border-top: 0; }
+.ana-savedlist li.is-current { background: var(--a-soft); box-shadow: inset 3px 0 0 var(--a-green); border-radius: 8px; }
+.ana-savedic { color: var(--a-green-ink); font-size: 13px; line-height: 1; }
+.ana-savedbody { min-width: 0; }
+.ana-savedbody b { display: block; overflow: hidden; color: var(--a-ink); font-size: 11.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.ana-savedbody small { display: block; margin-top: 1px; overflow: hidden; color: var(--a-muted); font-size: 9.5px; text-overflow: ellipsis; white-space: nowrap; }
+.ana-savedlist .ana-pill { background: var(--a-soft); color: var(--a-muted); border: 1px solid var(--a-line); }
+.ana-savedlist .ana-pill.new { background: var(--a-green-soft); color: var(--a-green-ink); border-color: rgba(12, 166, 120, .22); }
+.ana-boardsummary { padding: 13px 15px; }
+.ana-boardsummary h3 { font-size: 13px; font-weight: 800; }
+.ana-boardsummary p { margin-top: 5px !important; color: var(--a-muted); font-size: 10.5px; line-height: 1.5; }
+.ana-boardsummary p strong { color: var(--a-ink); font-variant-numeric: tabular-nums; }
+
+/* ── Save bar + dialog ──────────────────────────────────────────────────── */
+.ana-savebar { position: sticky; bottom: 12px; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding: 9px 12px; background: var(--a-card); border: 1px solid var(--a-line); border-radius: 13px; box-shadow: var(--shadow-elevated, 0 8px 24px rgba(18, 48, 90, .1)); }
+.ana-savebar span { color: var(--a-muted); font-size: 10.5px; line-height: 1.4; }
+.ana-savebar > div { display: flex; align-items: center; gap: 7px; }
+.ana-dialog { width: min(440px, 92vw); padding: 0; border: 1px solid var(--a-line); border-radius: 17px; background: var(--a-card); color: var(--a-ink); box-shadow: 0 24px 70px rgba(9, 30, 26, .35); }
+.ana-dialog::backdrop { background: rgba(9, 30, 26, .45); backdrop-filter: blur(2px); }
+.ana-dialog form { padding: 20px; }
+.ana-dialog h2 { font-size: 17px; font-weight: 800; letter-spacing: -.2px; }
+.ana-dialog p { margin-top: 6px !important; color: var(--a-muted); font-size: 11.5px; line-height: 1.55; }
+.ana-dialog label { display: block; margin-top: 15px; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--a-muted); }
+.ana-dialog input[type="text"] { width: 100%; margin-top: 5px; padding: 10px 11px; border: 1px solid var(--a-line-strong); border-radius: 9px; background: var(--a-card); color: var(--a-ink); font-size: 13px; }
+.ana-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+/* ── Locked / trend / footer ────────────────────────────────────────────── */
+.ana-locked { margin-top: 16px; padding: 34px 24px; text-align: center; background: var(--status-warning-bg, #FEF3C7); border: 1px solid rgba(180, 83, 9, .22); border-radius: 15px; color: var(--status-warning, #B45309); font-size: 13px; line-height: 1.6; }
+.ana-locked strong { display: block; margin-bottom: 5px; font-size: 16px; color: var(--status-warning, #B45309); }
+.ana-hint { margin-top: 12px; padding: 9px 12px; border-radius: 10px; background: var(--a-blue-soft); border: 1px solid rgba(21, 94, 239, .18); color: var(--a-blue); font-size: 11.5px; line-height: 1.5; }
+.ana-trenddetails { margin-top: 16px; padding: 10px 14px; background: var(--a-card); border: 1px solid var(--a-line); border-radius: 12px; }
+.ana-trenddetails summary { cursor: pointer; color: var(--a-muted); font-size: 11.5px; font-weight: 700; }
+.ana-page .ana-trendtable { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 11.5px; }
+.ana-page .ana-trendtable th { padding: 6px 8px; background: var(--a-soft); color: var(--a-muted); font-size: 9.5px; letter-spacing: .05em; text-align: left; text-transform: uppercase; }
+.ana-page .ana-trendtable td { padding: 6px 8px; border-top: 1px solid var(--a-line); color: var(--a-ink); }
+.ana-foot { margin-top: 18px; padding-top: 13px; border-top: 1px solid var(--a-line); color: var(--a-muted); font-size: 10.5px; line-height: 1.5; text-align: center; }
+
+/* ── Responsive ─────────────────────────────────────────────────────────── */
+@media (max-width: 1240px) {
+    .ana-modlayout { grid-template-columns: minmax(0, 1.6fr) minmax(290px, 1fr); }
+}
+@media (max-width: 1040px) {
+    .ana-builder { grid-template-columns: 1fr; }
+    .ana-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    .ana-stepactions { grid-column: 1 / -1; }
+    .ana-cards { max-height: 360px; }
+    .ana-stepbody .ana-statlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 22px; max-height: none; }
+    .ana-stepbody .ana-stat:nth-child(2) { border-top: 0; }
+}
+@media (max-width: 900px) {
+    .ana-page { margin: 10px; padding: 18px 16px 28px; border-radius: 17px; }
+    .ana-card-body.has-chart { grid-template-columns: minmax(0, 1fr); }
+    .ana-card-body.has-chart > .ana-chart { height: 240px; }
+    .ana-card-body.has-chart > .ana-table-wrap { max-height: 380px; }
+    .ana-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ana-head-actions { width: 100%; }
+    .ana-head-actions .ana-menu { flex: 1; }
+    .ana-head-actions .ana-menu > summary { width: 100%; }
+    .ana-filters select { min-width: 0; width: 100%; max-width: none; }
+    .ana-filters label { flex: 1 1 42%; }
+    .ana-filter-actions { margin-left: 0; width: 100%; }
+    .ana-filter-actions .ana-btn { flex: 1; }
+}
+@media (max-width: 640px) {
+    .ana-page { margin: 0; padding: 16px 12px 26px; border-radius: 0; border-left: 0; border-right: 0; }
+    .ana-head h1 { font-size: 27px; }
+    .ana-tabs { gap: 6px; }
+    .ana-tab { padding: 7px 11px; font-size: 12px; }
+    .ana-kpi { padding: 9px 10px; }
+    .ana-kpilabel { font-size: 9px; }
+    .ana-kpivalue { font-size: 19px; }
+    .ana-kpisub { font-size: 9.5px; }
+    .ana-modbar { align-items: stretch; }
+    .ana-viewgroup, .ana-modbar-right { width: 100%; }
+    .ana-select { flex: 1; max-width: none; min-width: 0; }
+    .ana-modbar-right .ana-btn { flex: 1; }
+    .ana-statlist { grid-template-columns: 1fr; }
+    .ana-stat:nth-child(2) { border-top: 1px solid var(--a-line); }
+    .ana-chiplabel { display: none; }
+    .ana-savebar { bottom: 6px; padding: 8px; }
+    .ana-savebar span { display: none; }
+    .ana-savebar > div { width: 100%; }
+    .ana-savebar .ana-btn { flex: 1; }
+    .ana-card-head, .ana-card-body { padding-left: 12px; padding-right: 12px; }
+    .ana-insights { margin-left: 12px; margin-right: 12px; }
+    .ana-chart { height: 225px; }
+    .ana-steps { grid-template-columns: 1fr; }
+    .ana-previewtiles { grid-template-columns: 1fr 1fr; }
+    .ana-reportactions { width: 100%; }
+    .ana-reportactions .ana-btn { flex: 1; }
+    .ana-filtergrid { grid-template-columns: 1fr; }
+    .ana-preview .ana-table-wrap { max-height: 300px; }
+    .ana-savedlist li { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .ana-savedlist .ana-pill { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ana-page *, .ana-page *::before, .ana-page *::after { transition: none !important; animation: none !important; }
 }
 </style>
 
-<div class="ana-wrap">
+<div class="ana-page">
 
-<!-- ═══════════ HEADER ═══════════ -->
+<!-- ═══════════════════════ HEADER ═══════════════════════ -->
 <header class="ana-head">
     <div>
-        <a class="ana-back" href="{% url 'school_admin_dashboard' %}">← Dashboard</a>
-        <h1>📈 Analytics <span class="ana-school">{{ school.name|default:"EduData Hub" }}</span></h1>
-        <p class="ana-sub">{{ scope_label }} · computed in {{ perf.ms }} ms{% if perf.queries %} · {{ perf.queries }} queries{% endif %}</p>
+        <a class="ana-back" href="{% url 'school_admin_dashboard' %}">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            School dashboard
+        </a>
+        <p class="ana-eyebrow">School intelligence</p>
+        <div class="ana-title-row">
+            <h1>Analytics</h1>
+            {% if feature_on %}<span class="ana-live">Live</span>{% endif %}
+        </div>
+        <p class="ana-sub">
+            <span>{{ school.name|default:"EduData Hub" }}</span>
+            <span class="dot"></span>
+            <span>{{ scope_label }}</span>
+            {% if active_view != "school" %}
+            <span class="dot"></span>
+            <span>View: <strong>{{ view_name }}</strong></span>
+            {% endif %}
+        </p>
     </div>
     <div class="ana-head-actions">
         {% if feature_on %}
-        <a class="ana-btn primary" href="{% url 'analytics_pdf' %}{% if base_qs %}?{{ base_qs }}{% endif %}">⬇ Export Board Pack PDF</a>
+        <details class="ana-menu" id="anaExportMenu">
+            <summary class="ana-btn primary">
+                Export
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6.5 8 10.5l4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </summary>
+            <div class="ana-menu-panel">
+                <a href="{% url 'analytics_pdf' %}{% if base_qs %}?{{ base_qs }}{% endif %}">
+                    <span class="tile">PDF</span>
+                    <span><b>Board pack PDF</b><small>Every card in this view, charts included</small></span>
+                </a>
+                <a href="{% url 'analytics_export_xlsx' %}{% if base_qs %}?{{ base_qs }}{% endif %}">
+                    <span class="tile">XLS</span>
+                    <span><b>Excel workbook</b><small>One sheet per card, each with its chart</small></span>
+                </a>
+                <a href="{% url 'analytics_export_csv' %}{% if base_qs %}?{{ base_qs }}{% endif %}">
+                    <span class="tile">CSV</span>
+                    <span><b>CSV files (ZIP)</b><small>Data plus a charts/ folder of PNG graphs</small></span>
+                </a>
+            </div>
+        </details>
         {% endif %}
     </div>
 </header>
 
-<!-- ═══════════ FILTER BAR ═══════════ -->
+<!-- ═══════════════════════ TABS ═══════════════════════ -->
+<nav class="ana-tabs" aria-label="Analytics sections">
+    {% for t in tabs %}
+    <a class="ana-tab{% if t.key == active_tab %} active{% endif %}" href="{{ t.url }}"{% if t.key == active_tab %} aria-current="page"{% endif %}>{{ t.label }}{% if t.is_new %}<span class="ana-tabnew">New</span>{% endif %}</a>
+    {% endfor %}
+</nav>
+{% if active_tab != "modify" and tab_blurb %}<p class="ana-blurb">{{ tab_blurb }}</p>{% endif %}
+
+{% if messages %}
+<div class="ana-messages">
+    {% for message in messages %}
+    <div class="ana-toast {{ message.tags }}">
+        <span>{{ message }}</span>
+        <button type="button" aria-label="Dismiss" onclick="this.closest('.ana-toast').remove()">×</button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if not feature_on %}
+<!-- ═══════════════════════ MODULE OFF ═══════════════════════ -->
+<div class="ana-locked">
+    <strong>Analytics module is switched off for this school</strong>
+    Your CEO can enable it from Control Tower → School Governance → module matrix.
+    Exam results, attendance and the rest of the system keep working as normal.
+</div>
+{% else %}
+
+{% if active_tab == "modify" %}
+<!-- ═══════════════════════ MODIFY ANALYTICS ═══════════════════════ -->
+
+<form id="anaShareForm" method="post" action="{% url 'analytics_view_share' %}" class="ana-hiddenform">
+    {% csrf_token %}
+    <input type="hidden" name="view" value="{{ active_view_obj.pk }}">
+</form>
+<form id="anaDeleteForm" method="post" action="{% url 'analytics_view_delete' %}" class="ana-hiddenform"
+      onsubmit="return confirm('Delete this view? The school default and other views are not affected.');">
+    {% csrf_token %}
+    <input type="hidden" name="view" value="{{ active_view_obj.pk }}">
+</form>
+<form id="anaViewForm" method="get" action="{% url 'analytics_dashboard' %}" class="ana-hiddenform">
+    <input type="hidden" name="tab" value="modify">
+    {% if compare %}<input type="hidden" name="compare" value="{{ compare }}">{% endif %}
+    {% if preview.key %}<input type="hidden" name="preview" value="{{ preview.key }}">{% endif %}
+</form>
+<form id="anaFilterForm" method="get" action="{% url 'analytics_dashboard' %}" class="ana-hiddenform">
+    <input type="hidden" name="tab" value="modify">
+    {% if active_view != "school" %}<input type="hidden" name="view" value="{{ active_view }}">{% endif %}
+    {% if compare %}<input type="hidden" name="compare" value="{{ compare }}">{% endif %}
+    {% if preview.key %}<input type="hidden" name="preview" value="{{ preview.key }}">{% endif %}
+</form>
+
+<div class="ana-custombar">
+    <span class="ana-scope {% if view_scope == 'school' %}school{% elif view_shared %}shared{% endif %}">
+        {% if view_scope == "school" %}School-wide{% elif view_shared %}Shared{% else %}Private{% endif %}
+    </span>
+    <p class="ana-modnote">Changes apply to <strong>{{ view_name }}</strong> only. Exports (PDF, Excel, CSV, PNG) use the cards, columns and filters selected here — charts included.</p>
+    <div>
+        {% if can_share %}
+        <button type="submit" form="anaShareForm" class="ana-btn small" title="{% if view_shared %}Make this view private again{% else %}Share this view with everyone who can see results{% endif %}">
+            {% if view_shared %}Make private{% else %}Share view{% endif %}
+        </button>
+        {% endif %}
+        {% if can_delete %}
+        <button type="submit" form="anaDeleteForm" class="ana-btn small ghost" title="Delete this saved view">Delete</button>
+        {% endif %}
+    </div>
+</div>
+{% if not can_save %}<div class="ana-hint">This view is read-only for your role. Switch to <strong>My view</strong> to customise your own board.</div>{% endif %}
+
+<form method="post" action="{% url 'analytics_preferences' %}" id="anaModForm">
+    {% csrf_token %}
+    <input type="hidden" name="view" value="{{ active_view }}">
+
+    <div class="ana-builder">
+        <!-- ═══════════ BUILDER STEPS ═══════════ -->
+        <aside class="ana-steps" aria-label="Report builder">
+
+            <section class="ana-step">
+                <div class="ana-stephead">
+                    <span class="ana-stepnum">1</span>
+                    <h2>Start from</h2>
+                </div>
+                <div class="ana-stepbody">
+                    <label class="ana-srlabel" for="anaViewSelect">Analytics view</label>
+                    <select class="ana-select" id="anaViewSelect" name="view" form="anaViewForm"
+                            aria-label="Choose analytics view"
+                            onchange="document.getElementById('anaViewForm').submit()">
+                        {% for v in views %}
+                        <option value="{{ v.id }}"{% if v.id == active_view %} selected{% endif %}>{{ v.label }}</option>
+                        {% endfor %}
+                    </select>
+                    <p class="ana-stephint">
+                        {{ view_name }} · {% if view_shared %}visible to everyone who can see results{% elif view_scope == "school" %}the shared starting point{% else %}only visible to you{% endif %}.
+                    </p>
+                    <div class="ana-steprow">
+                        <button type="button" class="ana-btn small" id="anaNewView">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                            New view
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="ana-step">
+                <div class="ana-stephead">
+                    <span class="ana-stepnum">2</span>
+                    <h2>Data</h2>
+                    <span class="ana-mini">{{ cards_shown }} of {{ cards_total }}</span>
+                </div>
+                <div class="ana-stepbody">
+                    <div class="ana-steprow">
+                        <span class="ana-stepcount"><strong data-card-count>{{ cards_shown }}</strong> cards in this view</span>
+                        <button type="button" data-select-all>Select all</button>
+                        <button type="button" data-clear-all>Clear</button>
+                    </div>
+                    <p class="ana-stephint">Cards in this view are ticked — untick one to remove it, or click its name to preview it. Nothing is deleted.</p>
+                    <div class="ana-groupchips" role="group" aria-label="Filter cards by section">
+                        <button type="button" class="ana-gchip is-on" data-cat="all">All</button>
+                        {% for g in modify_groups %}
+                        <button type="button" class="ana-gchip" data-cat="{{ g.key }}">{{ g.label }} <span>{{ g.total }}</span></button>
+                        {% endfor %}
+                    </div>
+                    <div class="ana-cards" data-card-list>
+                        {% for g in modify_groups %}
+                        <details class="ana-group" data-group-block="{{ g.key }}"{% if forloop.first %} open{% endif %}>
+                            <summary>
+                                <span class="ana-chev" aria-hidden="true">›</span>
+                                <span class="ana-groupname">{{ g.label }}</span>
+                                <span class="ana-groupcount" data-group-count="{{ g.key }}" data-total="{{ g.total }}">{{ g.shown }} of {{ g.total }} shown</span>
+                            </summary>
+                            <div class="ana-grouptools">
+                                <button type="button" data-group-all="{{ g.key }}">Select all</button>
+                                <button type="button" data-group-none="{{ g.key }}">Clear</button>
+                            </div>
+                            <div class="ana-list">
+                                {% for c in g.cards %}{% if not c.extra %}
+                                <div class="ana-row{% if c.hidden %} is-hidden{% endif %}{% if c.key == preview.key %} is-previewing{% endif %}" data-row data-group="{{ g.key }}">
+                                    <label class="ana-switch" title="Show {{ c.title }}">
+                                        <input type="checkbox" id="card_{{ c.key }}" name="show_section" value="{{ c.key }}" data-card{% if not c.hidden %} checked{% endif %}>
+                                        <span class="ana-switchtrack"></span>
+                                    </label>
+                                    <div class="ana-rowbody">
+                                        <div class="ana-rowhead">
+                                            <button type="button" class="ana-rowtitle"
+                                                    data-preview-key="{{ c.key }}"
+                                                    data-preview-url="{% url 'analytics_preview' %}?card={{ c.key }}{% if base_qs %}&{{ base_qs }}{% endif %}"
+                                                    data-preview-href="{% url 'analytics_dashboard' %}?tab=modify&preview={{ c.key }}{% if base_qs %}&{{ base_qs }}{% endif %}"
+                                                    title="Preview {{ c.title }}">{{ c.title }}</button>
+                                            {% if c.is_new %}<span class="ana-pill new">New</span>{% endif %}
+                                            <span class="ana-pill hidden" data-hidden{% if not c.hidden %} hidden{% endif %}>Hidden in this view</span>
+                                        </div>
+                                        {% if c.headers|length > 1 %}
+                                        <div class="ana-chips">
+                                            <span class="ana-chiplabel">Columns</span>
+                                            {% for h in c.headers %}
+                                            <label class="ana-chip" title="{% if h %}{{ h }}{% else %}Column {{ forloop.counter }}{% endif %}">
+                                                <input type="checkbox" name="col_{{ c.key }}" value="{{ forloop.counter0 }}" data-col data-card-key="{{ c.key }}"{% if forloop.counter0 not in c.hidden_cols %} checked{% endif %}>
+                                                <span>{{ h|default:"—"|truncatechars:18 }}</span>
+                                            </label>
+                                            {% endfor %}
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                {% endif %}{% endfor %}
+                            </div>
+                        </details>
+                        {% empty %}
+                        <div class="ana-empty-big">No analytics cards are available yet. Capture some results and the catalogue will fill itself.</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+
+            <section class="ana-step">
+                <div class="ana-stephead">
+                    <span class="ana-stepnum">3</span>
+                    <h2>Filters</h2>
+                </div>
+                <div class="ana-stepbody">
+                    <p class="ana-stephint">These narrow every card in the preview and on the live board.</p>
+                    <div class="ana-filtergrid">
+                        <label>Term
+                            <select name="term" form="anaFilterForm" onchange="document.getElementById('anaFilterForm').submit()">
+                                <option value="">All terms</option>
+                                {% for t in term_options %}<option value="{{ t }}"{% if f.term == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
+                            </select>
+                        </label>
+                        <label>Exam
+                            <select name="exam" form="anaFilterForm" onchange="document.getElementById('anaFilterForm').submit()">
+                                <option value="">All exams</option>
+                                {% for e in exam_options %}<option value="{{ e.id }}"{% if f.exam == e.id|stringformat:"s" %} selected{% endif %}>{{ e.name }}</option>{% endfor %}
+                            </select>
+                        </label>
+                        <label>Class
+                            <select name="class" form="anaFilterForm" onchange="document.getElementById('anaFilterForm').submit()">
+                                <option value="">All classes</option>
+                                {% for c in class_options %}<option value="{{ c.0 }}"{% if f.class == c.0|stringformat:"s" %} selected{% endif %}>{{ c.1 }}</option>{% endfor %}
+                            </select>
+                        </label>
+                        <label>Stream
+                            <select name="stream" form="anaFilterForm" onchange="document.getElementById('anaFilterForm').submit()">
+                                <option value="">All streams</option>
+                                {% for s in stream_options %}<option value="{{ s }}"{% if f.stream == s %} selected{% endif %}>{{ s }}</option>{% endfor %}
+                            </select>
+                        </label>
+                    </div>
+                    <div class="ana-steprow">
+                        <a class="ana-btn small ghost" href="{% url 'analytics_dashboard' %}?tab=modify{% if active_view != 'school' %}&view={{ active_view }}{% endif %}">Clear filters</a>
+                        <span class="ana-stepcount">{{ scope_label }}</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="ana-step">
+                <div class="ana-stephead">
+                    <span class="ana-stepnum">4</span>
+                    <h2>Options</h2>
+                </div>
+                <div class="ana-stepbody">
+                    <label class="ana-option" for="anaOptChart">
+                        <input type="checkbox" id="anaOptChart" checked>
+                        <span><b>Show chart</b><small>Keep the visual beside the table in the preview.</small></span>
+                    </label>
+                    <label class="ana-option" for="anaOptTotals">
+                        <input type="checkbox" id="anaOptTotals" checked>
+                        <span><b>Totals row</b><small>Add up numeric columns at the foot of the preview table.</small></span>
+                    </label>
+                    <label class="ana-option" for="anaOptCompact">
+                        <input type="checkbox" id="anaOptCompact">
+                        <span><b>Compact preview</b><small>Hide the chart and tighten the table while you build.</small></span>
+                    </label>
+                </div>
+            </section>
+
+            <section class="ana-step">
+                <div class="ana-stephead">
+                    <span class="ana-stepnum">5</span>
+                    <h2>Statistical modules</h2>
+                    <span class="ana-mini">{{ stats_on }} on</span>
+                </div>
+                <div class="ana-stepbody">
+                    <p class="ana-stephint">Deeper tests that answer “is this real?” — saved with this view.</p>
+                    <div class="ana-statlist">
+                        {% for c in stat_cards %}
+                        <div class="ana-stat{% if c.enabled %} is-on{% endif %}">
+                            <label class="ana-switch" title="Enable {{ c.title }}">
+                                <input type="checkbox" name="extra_{{ c.key }}" data-stat{% if c.enabled %} checked{% endif %}>
+                                <span class="ana-switchtrack"></span>
+                            </label>
+                            <div>
+                                <div class="ana-stattitle">{{ c.title }}{% if c.is_new %}<span class="ana-pill new">New</span>{% endif %}</div>
+                                <p>{{ c.desc }}</p>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+
+            <div class="ana-stepactions">
+                <button type="submit" class="ana-btn primary"{% if not can_save %} disabled{% endif %}>Save changes</button>
+                <a class="ana-btn ghost" href="{% url 'analytics_dashboard' %}?tab=modify{% if active_view != 'school' %}&view={{ active_view }}{% endif %}">Reset</a>
+            </div>
+        </aside>
+
+        <!-- ═══════════ LIVE PREVIEW ═══════════ -->
+        <section class="ana-preview" aria-label="Live report preview">
+            <div class="ana-report">
+                <header class="ana-reporthead">
+                    <div class="ana-reporttitle">
+                        <p class="ana-reportkicker">Report preview</p>
+                        <h2 data-preview-title>{{ preview.title|default:"Report preview" }}</h2>
+                        <p class="ana-reportmeta">{{ scope_label }}{% if preview.tab_label %} · {{ preview.tab_label }}{% endif %} · Generated {{ today|date:"j M Y" }}</p>
+                    </div>
+                    <div class="ana-reportactions">
+                        <button type="submit" class="ana-btn primary"{% if not can_save %} disabled title="Only a school admin can change this view"{% endif %}>Save</button>
+                        <a class="ana-btn" href="{% url 'analytics_dashboard' %}?tab=academics{% if base_qs %}&{{ base_qs }}{% endif %}">Open dashboard</a>
+                        <details class="ana-menu">
+                            <summary class="ana-btn">
+                                Export
+                                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6.5 8 10.5l4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </summary>
+                            <div class="ana-menu-panel">
+                                {% if preview.key %}
+                                <a href="{% url 'analytics_pdf' %}?section={{ preview.key }}{% if base_qs %}&{{ base_qs }}{% endif %}">
+                                    <span class="tile">PDF</span>
+                                    <span><b>This card (PDF)</b><small>{{ preview.title }} with its chart and the current filters</small></span>
+                                </a>
+                                {% if preview.chart %}
+                                <a href="{% url 'analytics_export_png' %}?section={{ preview.key }}{% if base_qs %}&{{ base_qs }}{% endif %}">
+                                    <span class="tile">PNG</span>
+                                    <span><b>Chart image (PNG)</b><small>Just the graph, ready for slides and messages</small></span>
+                                </a>
+                                {% endif %}
+                                {% endif %}
+                                <a href="{% url 'analytics_pdf' %}{% if base_qs %}?{{ base_qs }}{% endif %}">
+                                    <span class="tile">PDF</span>
+                                    <span><b>Board pack PDF</b><small>Every card in this view, charts included</small></span>
+                                </a>
+                                <a href="{% url 'analytics_export_xlsx' %}{% if base_qs %}?{{ base_qs }}{% endif %}">
+                                    <span class="tile">XLS</span>
+                                    <span><b>Excel workbook</b><small>One sheet per card, each with its chart</small></span>
+                                </a>
+                                <a href="{% url 'analytics_export_csv' %}{% if base_qs %}?{{ base_qs }}{% endif %}">
+                                    <span class="tile">CSV</span>
+                                    <span><b>CSV files (ZIP)</b><small>Data plus a charts/ folder of PNG graphs</small></span>
+                                </a>
+                            </div>
+                        </details>
+                    </div>
+                </header>
+                <div class="ana-previewpane" id="anaPreviewPane" aria-live="polite">
+                    {% include "analytics/_preview.html" %}
+                </div>
+                <footer class="ana-reportfoot">
+                    <span>Pick a card under Data to preview it. Nothing is saved until you press Save.</span>
+                    <span>Exports carry these filters · preview shows up to 60 rows.</span>
+                </footer>
+            </div>
+
+            <div class="ana-report ana-saved">
+                <header class="ana-reporthead">
+                    <h3>Saved reports</h3>
+                    <span class="ana-mini">Share from the view bar</span>
+                </header>
+                <ul class="ana-savedlist">
+                    {% for v in views %}
+                    <li class="{% if v.id == active_view %}is-current{% endif %}">
+                        <span class="ana-savedic" aria-hidden="true">▤</span>
+                        <div class="ana-savedbody">
+                            <b>{{ v.label }}</b>
+                            <small>{% if v.owner and v.id != "school" and v.id != "my" %}{{ v.owner }} · {% endif %}{{ v.updated_label }}</small>
+                        </div>
+                        <span class="ana-pill {% if v.scope_label == 'Shared' %}new{% endif %}">{{ v.scope_label }}</span>
+                        <a class="ana-btn small" href="{% url 'analytics_dashboard' %}?tab=modify{% if v.id != 'school' %}&view={{ v.id }}{% endif %}">Open</a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div class="ana-report ana-boardsummary">
+                <h3>Board summary</h3>
+                <p><strong data-card-count>{{ cards_shown }}</strong> of {{ cards_total }} cards in this view · <strong data-stat-count>{{ stats_on }}</strong> statistical modules on.</p>
+                <div class="ana-progress" aria-hidden="true"><span data-progress style="width:{% if cards_total %}{% widthratio cards_shown cards_total 100 %}{% else %}0{% endif %}%"></span></div>
+                <p>Removed cards stay in this catalogue, so a board can be reshaped for a meeting and restored in seconds.</p>
+            </div>
+        </section>
+    </div>
+
+    <div class="ana-savebar">
+        <span>Cards, columns and statistical modules are saved together for this view.</span>
+        <div>
+            <a class="ana-btn ghost" href="{% url 'analytics_dashboard' %}?tab=modify{% if active_view != 'school' %}&view={{ active_view }}{% endif %}">Cancel</a>
+            <button type="submit" class="ana-btn primary"{% if not can_save %} disabled{% endif %}>Save changes</button>
+        </div>
+    </div>
+</form>
+
+<dialog class="ana-dialog" id="anaNewViewDialog">
+    <form method="post" action="{% url 'analytics_view_create' %}">
+        {% csrf_token %}
+        <input type="hidden" name="source" value="{{ active_view }}">
+        <h2>Create a view</h2>
+        <p>Start from a copy of <strong>{{ view_name }}</strong>. The new view is private until you share it.</p>
+        <label for="anaViewName">View name</label>
+        <input type="text" id="anaViewName" name="name" maxlength="80" required placeholder="e.g. Board meeting pack" autocomplete="off">
+        <div class="ana-dialog-actions">
+            <button type="button" class="ana-btn ghost" data-close-dialog>Cancel</button>
+            <button type="submit" class="ana-btn primary">Create view</button>
+        </div>
+    </form>
+</dialog>
+
+{% else %}
+<!-- ═══════════════════════ NORMAL DASHBOARD ═══════════════════════ -->
+
 <form method="get" class="ana-filters">
     <input type="hidden" name="tab" value="{{ active_tab }}">
+    {% if active_view != "school" %}<input type="hidden" name="view" value="{{ active_view }}">{% endif %}
     {% if compare %}<input type="hidden" name="compare" value="{{ compare }}">{% endif %}
-    {% if active_tab != "learners" %}{% if f.student %}<input type="hidden" name="student" value="{{ f.student }}">{% endif %}{% endif %}
+    {% if active_tab != "learners" and f.student %}<input type="hidden" name="student" value="{{ f.student }}">{% endif %}
 
     <label>Term
         <select name="term" onchange="this.form.submit()">
             <option value="">All terms</option>
             {% for t in term_options %}
-            <option value="{{ t }}" {% if f.term == t %}selected{% endif %}>{{ t }}</option>
+            <option value="{{ t }}"{% if f.term == t %} selected{% endif %}>{{ t }}</option>
             {% endfor %}
         </select>
     </label>
@@ -124,7 +873,7 @@ body { background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Seg
         <select name="exam" onchange="this.form.submit()">
             <option value="">All exams</option>
             {% for e in exam_options %}
-            <option value="{{ e.id }}" {% if f.exam == e.id|stringformat:"s" %}selected{% endif %}>{{ e.name }}{% if e.term %} — {{ e.term }}{% endif %} ({{ e.year }})</option>
+            <option value="{{ e.id }}"{% if f.exam == e.id|stringformat:"s" %} selected{% endif %}>{{ e.name }}{% if e.term %} — {{ e.term }}{% endif %} ({{ e.year }})</option>
             {% endfor %}
         </select>
     </label>
@@ -132,7 +881,7 @@ body { background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Seg
         <select name="class" onchange="this.form.submit()">
             <option value="">All classes</option>
             {% for c in class_options %}
-            <option value="{{ c.0 }}" {% if f.class == c.0|stringformat:"s" %}selected{% endif %}>{{ c.1 }}</option>
+            <option value="{{ c.0 }}"{% if f.class == c.0|stringformat:"s" %} selected{% endif %}>{{ c.1 }}</option>
             {% endfor %}
         </select>
     </label>
@@ -140,7 +889,7 @@ body { background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Seg
         <select name="stream" onchange="this.form.submit()">
             <option value="">All streams</option>
             {% for s in stream_options %}
-            <option value="{{ s }}" {% if f.stream == s %}selected{% endif %}>{{ s }}</option>
+            <option value="{{ s }}"{% if f.stream == s %} selected{% endif %}>{{ s }}</option>
             {% endfor %}
         </select>
     </label>
@@ -149,7 +898,7 @@ body { background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Seg
         <select name="student" onchange="this.form.submit()">
             <option value="">All learners</option>
             {% for st in student_options %}
-            <option value="{{ st.id }}" {% if f.student == st.id|stringformat:"s" %}selected{% endif %}>{{ st.name }} — {{ st.cls }}</option>
+            <option value="{{ st.id }}"{% if f.student == st.id|stringformat:"s" %} selected{% endif %}>{{ st.name }} — {{ st.cls }}</option>
             {% endfor %}
         </select>
     </label>
@@ -158,64 +907,52 @@ body { background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Seg
     <div class="ana-filter-actions">
         <button type="submit" class="ana-btn">Apply</button>
         {% if base_qs %}
-        <a class="ana-btn ghost" href="{% url 'analytics_dashboard' %}?tab={{ active_tab }}">Clear</a>
+        <a class="ana-btn ghost" href="{% url 'analytics_dashboard' %}?tab={{ active_tab }}{% if active_view != 'school' %}&view={{ active_view }}{% endif %}">Reset</a>
         {% endif %}
     </div>
 </form>
 
-{% if not feature_on %}
-<!-- ═══════════ MODULE OFF ═══════════ -->
-<div class="ana-locked">
-    <strong>🔒 Analytics module is switched off for this school</strong>
-    Your CEO can enable it from Control Tower → School Governance → module matrix.
-    Exam results, attendance and the rest of the system keep working as normal.
-</div>
-{% else %}
-
-<!-- ═══════════ KPI HERO ═══════════ -->
+<!-- KPI band -->
 <div class="ana-kpis">
     {% for k in kpis %}
-    <div class="ana-kpi">
-        <div class="ana-kpi-label">{{ k.label }}</div>
-        <div class="ana-kpi-value">{{ k.value }}</div>
-        {% if k.delta is not None %}
-        <span class="ana-chip {{ k.tone }}">{% if k.dir == "up" %}▲{% elif k.dir == "down" %}▼{% else %}={% endif %} {{ k.delta|floatformat:1 }}</span>
-        {% endif %}
-        <div class="ana-kpi-sub">{{ k.sub }}</div>
+    <div class="ana-kpi tone-{{ k.tone }}">
+        <span class="ana-kpilabel">{{ k.label }}</span>
+        <div class="ana-kpivalue">{{ k.value }}</div>
+        <div class="ana-kpifoot">
+            {% if k.delta is not None %}
+            <span class="ana-delta {{ k.tone }}">{% if k.dir == "up" %}▲{% elif k.dir == "down" %}▼{% else %}={% endif %} {{ k.delta|floatformat:1 }}</span>
+            {% endif %}
+            <span class="ana-kpisub">{{ k.sub }}</span>
+        </div>
     </div>
     {% endfor %}
 </div>
 
-<!-- ═══════════ TABS ═══════════ -->
-<nav class="ana-tabs">
-    {% for t in tabs %}
-    <a class="ana-tab{% if t.key == active_tab %} active{% endif %}" href="{{ t.url }}">{{ t.label }}</a>
-    {% endfor %}
-</nav>
-
 {% if active_tab == "learners" %}
-<div class="ana-hint">Pick a learner in the filter bar above to open their subject-by-subject journey, attendance and conduct. Leave it on <strong>All learners</strong> for the full roster with flags.</div>
+<div class="ana-hint">Pick a learner in the filter bar to open their subject-by-subject journey, attendance and conduct. Leave it on <strong>All learners</strong> for the full roster with flags.</div>
 {% endif %}
 
-<!-- ═══════════ SECTIONS ═══════════ -->
+<!-- Sections -->
 <div class="ana-grid">
     {% for s in sections %}
-    <section class="ana-card{% if not s.chart or s.ncols < 5 %} wide{% endif %}">
+    <section class="ana-card{% if not s.chart or s.ncols < 5 %} ana-card-wide{% endif %}">
         <div class="ana-card-head">
             <div>
                 <h3>{{ s.title }}</h3>
                 {% if s.subtitle %}<p class="ana-card-sub">{{ s.subtitle }}</p>{% endif %}
             </div>
-            <a class="ana-export" href="{% url 'analytics_pdf' %}?section={{ s.key }}{% if base_qs %}&{{ base_qs }}{% endif %}" title="Export this section as a branded PDF (school logo, name, title)">⬇ PDF</a>
+            <a class="ana-iconbtn" href="{% url 'analytics_pdf' %}?section={{ s.key }}{% if base_qs %}&{{ base_qs }}{% endif %}" title="Export this card as a branded PDF" aria-label="Export {{ s.title }} as PDF">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5v7m0 0L5.4 6.9M8 9.5l2.6-2.6M3.5 11.5v1.2c0 .4.3.8.8.8h7.4c.5 0 .8-.4.8-.8v-1.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
         </div>
         {% if s.insights %}
         <div class="ana-insights">
             {% for i in s.insights %}<p>{{ i }}</p>{% endfor %}
         </div>
         {% endif %}
-        <div class="ana-card-body">
+        <div class="ana-card-body{% if s.chart and s.headers %} has-chart{% endif %}">
             {% if s.chart %}
-            <div class="ana-chart"><canvas id="ch_{{ s.key }}"></canvas></div>
+            <div class="ana-chart"><canvas id="ch_{{ s.key }}" aria-label="{{ s.title }} chart" role="img"></canvas></div>
             {% endif %}
             {% if s.headers %}
             <div class="ana-table-wrap">
@@ -241,13 +978,14 @@ body { background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Seg
         </div>
     </section>
     {% empty %}
-    <div class="ana-empty-big">No analytics sections are available for this tab yet — capture some data and they will appear automatically.</div>
+    <div class="ana-empty-big">No cards are available for this tab yet. Capture some data and they will appear automatically.</div>
     {% endfor %}
 </div>
 
+{% endif %}{# modify #}
 {% endif %}{# feature_on #}
 
-{% if trend %}
+{% if trend and active_tab != "modify" %}
 <details class="ana-trenddetails">
     <summary>Exam trend data ({{ trend|length }} exam{{ trend|length|pluralize }} on record)</summary>
     <table class="ana-trendtable">
@@ -266,134 +1004,402 @@ body { background: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Seg
 {% endif %}
 
 <footer class="ana-foot">
-    Server-side aggregation in {{ perf.ms }} ms — no data leaves the page until you export.
-    Exports carry the school logo, name and the exact section title.
+    Server-side aggregation in {{ perf.ms }} ms — every figure is computed from this school's records only.
+    Exports carry the school logo, name and the exact card title.
 </footer>
 </div>
 
 <script>
-const CHARTS = {{ charts_json|safe }};
 (function () {
-    var PALETTE = ["#4f46e5", "#10b981", "#f59e0b", "#0ea5e9", "#ef4444",
-                   "#94a3b8", "#8b5cf6", "#14b8a6"];
-    function num(v) { return (typeof v === "number" && isFinite(v)) ? v : null; }
-    if (!window.Chart || !CHARTS) return;
-    Object.keys(CHARTS).forEach(function (key) {
-        var cfg = CHARTS[key];
-        var el = document.getElementById("ch_" + key);
-        if (!el) return;
-        var type = cfg.type || "bar";
-        var opts = cfg.options || {};
-        var categorical = (type === "doughnut" || type === "pie" || type === "radar");
-
-        var datasets = (cfg.datasets || []).map(function (d, i) {
-            var base = d.color || PALETTE[i % PALETTE.length];
-            if (type === "scatter") {
-                return {
-                    label: d.label || "",
-                    data: (d.data || []).map(function (p) {
-                        return {x: num(p.x), y: num(p.y)};
-                    }),
-                    backgroundColor: base, borderColor: base,
-                    showLine: false, pointRadius: 3.5
-                };
-            }
-            if (type === "radar") {
-                return {
-                    label: d.label || "",
-                    data: (d.data || []).map(num),
-                    borderColor: base, backgroundColor: base + "33",
-                    borderWidth: 2, pointRadius: 3
-                };
-            }
-            if (categorical) {
-                return {
-                    label: d.label || "",
-                    data: (d.data || []).map(num),
-                    backgroundColor: d.colors || (cfg.labels || []).map(
-                        function (_l, j) { return PALETTE[j % PALETTE.length]; }),
-                    borderWidth: 1, borderColor: "#fff"
-                };
-            }
-            var ds = {label: d.label || "", data: (d.data || []).map(num)};
-            if (d.type === "line") {
-                ds.type = "line";
-                ds.borderColor = base; ds.backgroundColor = base;
-                ds.tension = 0.3; ds.borderWidth = 2;
-                ds.pointRadius = 3; ds.fill = false;
-            } else if (d.colorBySign || opts.colorBySign) {
-                ds.backgroundColor = ds.data.map(function (v) {
-                    return v == null ? "#cbd5e1" : (v >= 0 ? "#10b981" : "#ef4444");
-                });
-                ds.borderColor = "rgba(15,23,42,.15)";
-            } else if (d.colors) {
-                ds.backgroundColor = d.colors;
-                ds.borderColor = d.colors;
-            } else {
-                ds.backgroundColor = base + (type === "bar" ? "cc" : "33");
-                ds.borderColor = base;
-                if (type === "bar") ds.borderWidth = 1;
-            }
-            return ds;
+    /* Export/menu popovers close when clicking elsewhere. */
+    document.querySelectorAll("details.ana-menu").forEach(function (menu) {
+        document.addEventListener("click", function (event) {
+            if (!menu.contains(event.target)) { menu.open = false; }
         });
+    });
 
-        var unit = opts.unit || "";
-        var chartOpts = {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    display: categorical ? true : (datasets.length > 1),
-                    position: "bottom",
-                    labels: {boxWidth: 11, font: {size: 11}, color: "#475569"}
-                },
-                tooltip: {
-                    callbacks: {
-                        label: function (c) {
-                            if (type === "scatter") {
-                                return " " + c.parsed.x + "% present · " +
-                                       c.parsed.y + "% average";
+    /* New view dialog. */
+    var dialog = document.getElementById("anaNewViewDialog");
+    var openBtn = document.getElementById("anaNewView");
+    if (dialog && openBtn) {
+        openBtn.addEventListener("click", function () {
+            if (typeof dialog.showModal === "function") { dialog.showModal(); }
+        });
+        dialog.addEventListener("click", function (event) {
+            if (event.target === dialog) { dialog.close(); }
+        });
+        dialog.querySelectorAll("[data-close-dialog]").forEach(function (btn) {
+            btn.addEventListener("click", function () { dialog.close(); });
+        });
+    }
+
+    /* Modify form: live counts, group controls, column guardrails. */
+    var form = document.getElementById("anaModForm");
+    if (form) {
+    var cards = Array.prototype.slice.call(form.querySelectorAll("[data-card]"));
+    var stats = Array.prototype.slice.call(form.querySelectorAll("[data-stat]"));
+
+    function rowOf(input) { return input.closest("[data-row]"); }
+
+    function refreshCounts() {
+        cards.forEach(function (input) {
+            var row = rowOf(input);
+            if (!row) { return; }
+            row.classList.toggle("is-hidden", !input.checked);
+            var pill = row.querySelector("[data-hidden]");
+            if (pill) { pill.hidden = input.checked; }
+        });
+        Array.prototype.forEach.call(document.querySelectorAll("[data-group-count]"), function (el) {
+            var key = el.getAttribute("data-group-count");
+            var total = parseInt(el.getAttribute("data-total") || "0", 10);
+            var shown = cards.filter(function (input) {
+                var row = rowOf(input);
+                return row && row.getAttribute("data-group") === key && input.checked;
+            }).length;
+            el.textContent = shown + " of " + total + " shown";
+        });
+        var shown = cards.filter(function (input) { return input.checked; }).length;
+        Array.prototype.forEach.call(document.querySelectorAll("[data-card-count]"), function (el) {
+            el.textContent = shown;
+        });
+        var on = stats.filter(function (input) { return input.checked; }).length;
+        Array.prototype.forEach.call(document.querySelectorAll("[data-stat-count]"), function (el) {
+            el.textContent = on;
+        });
+        var bar = document.querySelector("[data-progress]");
+        if (bar) { bar.style.width = (cards.length ? Math.round(shown / cards.length * 100) : 0) + "%"; }
+    }
+
+    cards.concat(stats).forEach(function (input) {
+        input.addEventListener("change", refreshCounts);
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll("[data-select-all]"), function (btn) {
+        btn.addEventListener("click", function () {
+            cards.forEach(function (input) { input.checked = true; });
+            refreshCounts();
+        });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-clear-all]"), function (btn) {
+        btn.addEventListener("click", function () {
+            cards.forEach(function (input) { input.checked = false; });
+            refreshCounts();
+        });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-group-all]"), function (btn) {
+        btn.addEventListener("click", function () {
+            var key = btn.getAttribute("data-group-all");
+            cards.forEach(function (input) {
+                var row = rowOf(input);
+                if (row && row.getAttribute("data-group") === key) { input.checked = true; }
+            });
+            refreshCounts();
+        });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-group-none]"), function (btn) {
+        btn.addEventListener("click", function () {
+            var key = btn.getAttribute("data-group-none");
+            cards.forEach(function (input) {
+                var row = rowOf(input);
+                if (row && row.getAttribute("data-group") === key) { input.checked = false; }
+            });
+            refreshCounts();
+        });
+    });
+
+    form.querySelectorAll("[data-col]").forEach(function (input) {
+        input.addEventListener("change", function () {
+            var same = form.querySelectorAll('input[name="' + input.name + '"]');
+            var checked = 0;
+            same.forEach(function (peer) { if (peer.checked) { checked += 1; } });
+            if (!checked) {
+                input.checked = true;
+                var chip = input.closest(".ana-chip");
+                if (chip) {
+                    chip.classList.remove("flash");
+                    void chip.offsetWidth;
+                    chip.classList.add("flash");
+                }
+                return;
+            }
+            syncPreviewColumn(input);
+        });
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll("[data-cat]"), function (btn) {
+        btn.addEventListener("click", function () {
+            var cat = btn.getAttribute("data-cat");
+            document.querySelectorAll("[data-cat]").forEach(function (peer) {
+                peer.classList.toggle("is-on", peer === btn);
+            });
+            document.querySelectorAll("[data-group-block]").forEach(function (block) {
+                block.hidden = cat !== "all" &&
+                    block.getAttribute("data-group-block") !== cat;
+            });
+        });
+    });
+
+    refreshCounts();
+    }
+
+    /* Hide the matching preview column without a round-trip. */
+    function syncPreviewColumn(input) {
+        var panel = document.querySelector(".ana-preview");
+        var card = panel && panel.querySelector("[data-preview-key]");
+        if (!card || !panel) { return; }
+        if (card.getAttribute("data-preview-key") !== input.getAttribute("data-card-key")) { return; }
+        var value = input.value;
+        panel.querySelectorAll("[data-col-orig]").forEach(function (cell) {
+            if (cell.getAttribute("data-col-orig") !== value) { return; }
+            cell.classList.toggle("is-col-hidden", !input.checked);
+        });
+    }
+
+    /* Charts */
+    var CHARTS = {{ charts_json|safe }};
+    var PALETTE = ["#0CA678", "#155EEF", "#2878D0", "#F59E0B", "#EF4444", "#64748B", "#8B5CF6", "#14B8A6"];
+    var dark = document.body.classList.contains("dark-mode") ||
+               document.documentElement.getAttribute("data-theme") === "dark" ||
+               localStorage.getItem("theme") === "dark";
+    var grid = dark ? "#27324A" : "#EEF2F7";
+    var tick = dark ? "#9AAAC4" : "#64748B";
+    function num(v) { return (typeof v === "number" && isFinite(v)) ? v : null; }
+    function anaChartConfig(cfg) {
+        var type = cfg.type || "bar";
+            var opts = cfg.options || {};
+            var categorical = (type === "doughnut" || type === "pie" || type === "radar");
+
+            var datasets = (cfg.datasets || []).map(function (d, i) {
+                var base = d.color || PALETTE[i % PALETTE.length];
+                if (type === "scatter") {
+                    return {
+                        label: d.label || "",
+                        data: (d.data || []).map(function (p) { return {x: num(p.x), y: num(p.y)}; }),
+                        backgroundColor: base, borderColor: base,
+                        showLine: false, pointRadius: 3.5
+                    };
+                }
+                if (type === "radar") {
+                    return {
+                        label: d.label || "",
+                        data: (d.data || []).map(num),
+                        borderColor: base, backgroundColor: base + "33",
+                        borderWidth: 2, pointRadius: 3
+                    };
+                }
+                if (categorical) {
+                    return {
+                        label: d.label || "",
+                        data: (d.data || []).map(num),
+                        backgroundColor: d.colors || (cfg.labels || []).map(function (_l, j) { return PALETTE[j % PALETTE.length]; }),
+                        borderWidth: 1, borderColor: dark ? "#151E31" : "#fff"
+                    };
+                }
+                var ds = {label: d.label || "", data: (d.data || []).map(num)};
+                if (d.type === "line") {
+                    ds.type = "line"; ds.borderColor = base; ds.backgroundColor = base;
+                    ds.tension = 0.3; ds.borderWidth = 2; ds.pointRadius = 3; ds.fill = false;
+                } else if (d.colorBySign || opts.colorBySign) {
+                    ds.backgroundColor = ds.data.map(function (v) {
+                        return v == null ? (dark ? "#36435F" : "#CBD5E1") : (v >= 0 ? "#0CA678" : "#EF4444");
+                    });
+                    ds.borderColor = "rgba(18,48,90,.15)";
+                } else if (d.colors) {
+                    ds.backgroundColor = d.colors; ds.borderColor = d.colors;
+                } else {
+                    ds.backgroundColor = base + (type === "bar" ? "cc" : "33");
+                    ds.borderColor = base;
+                    if (type === "bar") { ds.borderWidth = 1; }
+                }
+                return ds;
+            });
+
+            var unit = opts.unit || "";
+            var chartOpts = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: categorical ? true : (datasets.length > 1),
+                        position: "bottom",
+                        labels: {boxWidth: 11, font: {size: 11}, color: tick}
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function (c) {
+                                if (type === "scatter") {
+                                    return " " + c.parsed.x + "% present · " + c.parsed.y + "% average";
+                                }
+                                var v = (c.parsed && typeof c.parsed === "object" &&
+                                         c.parsed.y !== undefined && c.parsed.y !== null)
+                                    ? c.parsed.y : c.parsed;
+                                var s = (c.dataset.label ? c.dataset.label + ": " : "") + v;
+                                return unit ? s + unit : s;
                             }
-                            var v = (c.parsed && typeof c.parsed === "object" &&
-                                     c.parsed.y !== undefined && c.parsed.y !== null)
-                                ? c.parsed.y : c.parsed;
-                            var s = (c.dataset.label ? c.dataset.label + ": " : "") + v;
-                            return unit ? s + unit : s;
                         }
                     }
                 }
-            }
-        };
-        if (!categorical) {
-            chartOpts.scales = {
-                x: {beginAtZero: true, grid: {color: "#f1f5f9"},
-                    ticks: {font: {size: 10}, color: "#64748b",
-                            callback: function (v) { return unit ? v + unit : v; }}},
-                y: {beginAtZero: true, grid: {color: "#f1f5f9"},
-                    ticks: {font: {size: 10}, color: "#64748b",
-                            callback: function (v) { return unit ? v + unit : v; }}}
             };
-            if (type === "scatter") {
-                chartOpts.scales.x.title = {display: true, text: "Attendance %", color: "#64748b", font: {size: 10}};
-                chartOpts.scales.y.title = {display: true, text: "Average %", color: "#64748b", font: {size: 10}};
-                chartOpts.scales.x.min = 0; chartOpts.scales.x.max = 100;
-                chartOpts.scales.y.min = 0; chartOpts.scales.y.max = 100;
+            if (!categorical) {
+                chartOpts.scales = {
+                    x: {beginAtZero: true, grid: {color: grid},
+                        ticks: {font: {size: 10}, color: tick,
+                                callback: function (v) { return unit ? v + unit : v; }}},
+                    y: {beginAtZero: true, grid: {color: grid},
+                        ticks: {font: {size: 10}, color: tick,
+                                callback: function (v) { return unit ? v + unit : v; }}},
+                };
+                if (type === "scatter") {
+                    chartOpts.scales.x.title = {display: true, text: "Attendance %", color: tick, font: {size: 10}};
+                    chartOpts.scales.y.title = {display: true, text: "Average %", color: tick, font: {size: 10}};
+                    chartOpts.scales.x.min = 0; chartOpts.scales.x.max = 100;
+                    chartOpts.scales.y.min = 0; chartOpts.scales.y.max = 100;
+                }
+                if (opts.indexAxis) { chartOpts.indexAxis = opts.indexAxis; }
             }
-            if (opts.indexAxis) chartOpts.indexAxis = opts.indexAxis;
-        }
-        if (type === "radar") {
-            chartOpts.scales = {r: {
-                beginAtZero: true, suggestedMax: opts.max || 100,
-                ticks: {stepSize: 20, backdropColor: "transparent", font: {size: 9}},
-                pointLabels: {font: {size: 11}, color: "#334155"}
-            }};
-        }
-        new Chart(el, {
-            type: type,
-            data: {labels: cfg.labels || [], datasets: datasets},
-            options: chartOpts
+            if (type === "radar") {
+                chartOpts.scales = {r: {
+                    beginAtZero: true, suggestedMax: opts.max || 100,
+                    ticks: {stepSize: 20, backdropColor: "transparent", font: {size: 9}, color: tick},
+                    pointLabels: {font: {size: 11}, color: tick},
+                    grid: {color: grid}, angleLines: {color: grid}
+                }};
+            }
+        return {type: type, data: {labels: cfg.labels || [], datasets: datasets}, options: chartOpts};
+    }
+
+    function anaRenderCharts(root) {
+        if (!window.Chart || !root) { return; }
+        root.querySelectorAll("canvas[data-ana-chart]").forEach(function (el) {
+            if (el.getAttribute("data-ana-done")) { return; }
+            var cfg;
+            try { cfg = JSON.parse(el.getAttribute("data-ana-chart") || "{}"); }
+            catch (e) { return; }
+            if (!cfg || !cfg.labels) { return; }
+            new Chart(el, anaChartConfig(cfg));
+            el.setAttribute("data-ana-done", "1");
         });
-    });
+    }
+
+    if (window.Chart && CHARTS) {
+        Object.keys(CHARTS).forEach(function (key) {
+            var el = document.getElementById("ch_" + key);
+            if (el) { new Chart(el, anaChartConfig(CHARTS[key])); }
+        });
+    }
+    anaRenderCharts(document);
+
+    /* Custom analytics: live preview */
+    var previewPane = document.getElementById("anaPreviewPane");
+    if (previewPane) {
+        var previewWrap = previewPane.closest(".ana-preview");
+        var previewTitle = document.querySelector("[data-preview-title]");
+
+        function destroyPreviewCharts() {
+            if (!window.Chart || !Chart.getChart) { return; }
+            previewPane.querySelectorAll("canvas").forEach(function (canvas) {
+                var chart = Chart.getChart(canvas);
+                if (chart) { chart.destroy(); }
+            });
+        }
+
+        function applyPreviewOptions() {
+            if (!previewWrap) { return; }
+            var chartOpt = document.getElementById("anaOptChart");
+            var totalsOpt = document.getElementById("anaOptTotals");
+            var compactOpt = document.getElementById("anaOptCompact");
+            previewWrap.classList.toggle("is-nochart", !!(chartOpt && !chartOpt.checked));
+            previewWrap.classList.toggle("is-nototals", !!(totalsOpt && !totalsOpt.checked));
+            previewWrap.classList.toggle("is-compact", !!(compactOpt && compactOpt.checked));
+            if (chartOpt && chartOpt.checked) { anaRenderCharts(previewPane); }
+        }
+
+        function focusedKey() {
+            var card = previewPane.querySelector("[data-preview-key]");
+            return card ? card.getAttribute("data-preview-key") : "";
+        }
+
+        function applyUnsavedColumns() {
+            if (!form) { return; }
+            var key = focusedKey();
+            if (!key) { return; }
+            form.querySelectorAll('[data-col][data-card-key="' + key + '"]').forEach(function (input) {
+                if (input.checked) { return; }
+                previewPane.querySelectorAll("[data-col-orig]").forEach(function (cell) {
+                    if (cell.getAttribute("data-col-orig") !== input.value) { return; }
+                    cell.classList.add("is-col-hidden");
+                });
+            });
+        }
+
+        function syncPreviewIncluded() {
+            if (!form) { return; }
+            var card = previewPane.querySelector("[data-preview-key]");
+            if (!card) { return; }
+            var key = card.getAttribute("data-preview-key");
+            var input = form.querySelector('[data-card][value="' + key + '"]');
+            var pill = card.querySelector(".ana-previewstate");
+            if (!input || !pill) { return; }
+            pill.textContent = input.checked ? "Included in this view" : "Removed from this view";
+            pill.classList.toggle("is-out", !input.checked);
+        }
+
+        function markPreviewRow(key) {
+            document.querySelectorAll("[data-preview-key]").forEach(function (el) {
+                var row = el.closest("[data-row]");
+                if (row) {
+                    row.classList.toggle("is-previewing",
+                        el.getAttribute("data-preview-key") === key);
+                }
+            });
+        }
+
+        function loadPreview(url, fallback) {
+            previewPane.classList.add("is-loading");
+            fetch(url, {headers: {"X-Requested-With": "fetch"}, credentials: "same-origin"})
+                .then(function (resp) {
+                    if (!resp.ok) { throw new Error("preview"); }
+                    return resp.json();
+                })
+                .then(function (data) {
+                    destroyPreviewCharts();
+                    previewPane.innerHTML = data.html || "";
+                    if (previewTitle && data.title) { previewTitle.textContent = data.title; }
+                    markPreviewRow(data.key || "");
+                    anaRenderCharts(previewPane);
+                    applyPreviewOptions();
+                    applyUnsavedColumns();
+                    syncPreviewIncluded();
+                    previewPane.classList.remove("is-loading");
+                })
+                .catch(function () {
+                    previewPane.classList.remove("is-loading");
+                    window.location = fallback || window.location.href;
+                });
+        }
+
+        document.querySelectorAll("[data-preview-url]").forEach(function (btn) {
+            btn.addEventListener("click", function (event) {
+                var url = btn.getAttribute("data-preview-url");
+                if (!url) { return; }
+                event.preventDefault();
+                loadPreview(url, btn.getAttribute("data-preview-href"));
+            });
+        });
+
+        if (form) {
+            form.querySelectorAll("[data-card]").forEach(function (input) {
+                input.addEventListener("change", syncPreviewIncluded);
+            });
+        }
+
+        ["anaOptChart", "anaOptTotals", "anaOptCompact"].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) { el.addEventListener("change", applyPreviewOptions); }
+        });
+
+        applyPreviewOptions();
+    }
 })();
 </script>
 

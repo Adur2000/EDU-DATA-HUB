@@ -280,6 +280,76 @@ class AnalyticsPdfTests(AnalyticsV2Base):
         self.assertTrue(resp.content.startswith(b"%PDF"))
 
 
+class AnalyticsExportVisualsTests(AnalyticsV2Base):
+    """Exports carry graphs and always use the active filters."""
+
+    def test_png_chart_endpoint_returns_a_chart_and_respects_filters(self):
+        import io
+
+        from PIL import Image
+
+        plain = self.client.get(reverse("analytics_export_png"),
+                                {"section": "exam_trend"})
+        self.assertEqual(plain.status_code, 200)
+        self.assertEqual(plain["Content-Type"], "image/png")
+        self.assertTrue(plain.content.startswith(b"\x89PNG"))
+        self.assertEqual(Image.open(io.BytesIO(plain.content)).size, (880, 320))
+
+        filtered = self.client.get(reverse("analytics_export_png"),
+                                   {"section": "exam_trend",
+                                    "class": str(self.klass2.pk)})
+        self.assertEqual(filtered.status_code, 200)
+        self.assertNotEqual(filtered.content, plain.content,
+                            "the chart must be redrawn for the filtered scope")
+
+    def test_png_chart_endpoint_404s_for_an_unknown_card(self):
+        resp = self.client.get(reverse("analytics_export_png"),
+                               {"section": "does_not_exist"})
+        self.assertEqual(resp.status_code, 404)
+
+    def test_pdf_carries_the_card_chart(self):
+        resp = self.client.get(reverse("analytics_pdf"), {"section": "exam_trend"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertGreater(resp.content.count(b"/Subtype /Image"), 0,
+                           "PDF export should embed the chart image")
+
+    def test_xlsx_carries_the_card_chart(self):
+        import io
+        import zipfile
+
+        resp = self.client.get(reverse("analytics_export_xlsx"),
+                               {"section": "exam_trend"})
+        self.assertEqual(resp.status_code, 200)
+        names = zipfile.ZipFile(io.BytesIO(resp.content)).namelist()
+        self.assertTrue(any(n.startswith("xl/media/image") for n in names),
+                        "workbook should embed the chart image")
+
+    def test_csv_zip_includes_charts_and_the_filter_line(self):
+        import io
+        import zipfile
+
+        resp = self.client.get(reverse("analytics_export_csv"),
+                               {"class": str(self.klass2.pk)})
+        self.assertEqual(resp.status_code, 200)
+        zf = zipfile.ZipFile(io.BytesIO(resp.content))
+        names = zf.namelist()
+        self.assertIn("filters.txt", names)
+        self.assertTrue(any(n.startswith("charts/") for n in names),
+                        "CSV bundle should ship the chart PNGs")
+        self.assertIn("Class: Grade 5", zf.read("filters.txt").decode())
+
+    def test_builder_export_links_keep_filters_and_focus_the_card(self):
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "modify", "class": str(self.klass2.pk)})
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        preview_key = resp.context["preview"]["key"]
+        self.assertIn(f"section={preview_key}", body)
+        self.assertIn(f"class={self.klass2.pk}", body)
+        self.assertIn(reverse("analytics_export_png"), body)
+        self.assertIn("Chart image (PNG)", body)
+
+
 class AnalyticsPerformanceTests(AnalyticsV2Base):
 
     def test_query_budget_does_not_scale_with_learners(self):
@@ -313,3 +383,399 @@ class AnalyticsPerformanceTests(AnalyticsV2Base):
         # Generous absolute ceiling for the whole page (aggregates + chrome).
         self.assertLessEqual(n_second, 60,
                              f"academics tab used {n_second} queries")
+
+
+class AnalyticsPreferencesTests(AnalyticsV2Base):
+    """The Modify Analytics tab: hide cards, hide columns, add statistical
+    modules — saved per school and honoured by the dashboard and PDF."""
+
+    def _prefs(self):
+        return SchoolFeatureAccess.objects.get(school=self.school)
+
+    def _cards(self):
+        resp = self.client.get(reverse("analytics_dashboard"), {"tab": "modify"})
+        self.assertEqual(resp.status_code, 200)
+        return resp, [c for g in resp.context["catalog"] for c in g["cards"]]
+
+    def _form_data(self, cards, keep=()):
+        """Every built-in card visible + every column visible, minus `keep`."""
+        data = {"show_section": [c["key"] for c in cards
+                                 if not c["extra"] and c["key"] not in keep]}
+        for c in cards:
+            if c["headers"]:
+                data[f"col_{c['key']}"] = [str(i) for i in range(len(c["headers"]))]
+        return data
+
+    def test_modify_tab_lists_the_catalogue_and_statistical_modules(self):
+        resp, cards = self._cards()
+        body = resp.content.decode()
+        self.assertIn("Custom analytics", body)
+        self.assertIn("Class League Table", body)
+        self.assertIn("Descriptive Statistics by Subject", body)
+        self.assertIn("Statistical", body)
+        self.assertIn('name="show_section"', body)
+        self.assertIn('name="extra_stat_descriptives"', body)
+        keys = {c["key"] for c in cards}
+        self.assertIn("class_league", keys)
+        self.assertIn("stat_descriptives", keys)
+        # The settings tab does not render the normal section grid.
+        self.assertNotIn('<div class="ana-grid">', body)
+
+    def test_removing_a_card_hides_it_and_restoring_brings_it_back(self):
+        _resp, cards = self._cards()
+        resp = self.client.post(reverse("analytics_preferences"),
+                                self._form_data(cards, keep=("class_league",)))
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(self._prefs().analytics_hidden_sections,
+                         ["class_league"])
+
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "academics"})
+        self.assertNotIn("class_league", self._sections(resp))
+        self.assertNotIn("Class League Table", resp.content.decode())
+
+        resp = self.client.post(reverse("analytics_preferences"),
+                                self._form_data(cards))
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(self._prefs().analytics_hidden_sections, [])
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "academics"})
+        self.assertIn("class_league", self._sections(resp))
+
+    def test_hiding_a_column_drops_it_from_headers_rows_and_pdf(self):
+        _resp, cards = self._cards()
+        league = next(c for c in cards if c["key"] == "class_league")
+        data = self._form_data(cards)
+        data["col_class_league"] = [str(i) for i in range(len(league["headers"]))
+                                    if i != 1]
+        self.client.post(reverse("analytics_preferences"), data)
+        self.assertEqual(self._prefs().analytics_hidden_columns,
+                         {"class_league": [1]})
+
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "academics"})
+        section = self._sections(resp)["class_league"]
+        self.assertEqual(len(section["headers"]), len(league["headers"]) - 1)
+        self.assertEqual(section["ncols"], len(section["headers"]))
+        for row in section["rows"]:
+            self.assertEqual(len(row), len(section["headers"]))
+        self.assertEqual(
+            self.client.get(reverse("analytics_pdf"),
+                            {"section": "class_league"}).status_code, 200)
+
+    def test_statistical_modules_are_off_until_enabled(self):
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "academics"})
+        self.assertNotIn("stat_descriptives", self._sections(resp))
+
+        _resp, cards = self._cards()
+        data = self._form_data(cards)
+        data["extra_stat_descriptives"] = "on"
+        data["extra_stat_correlation"] = "on"
+        data["extra_stat_outliers"] = "on"
+        self.client.post(reverse("analytics_preferences"), data)
+        self.assertEqual(self._prefs().analytics_extra_modules, [
+            "stat_correlation", "stat_descriptives", "stat_outliers"])
+
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "academics"})
+        sections = self._sections(resp)
+        for key in ("stat_descriptives", "stat_correlation", "stat_outliers"):
+            self.assertIn(key, sections)
+        desc = sections["stat_descriptives"]
+        self.assertEqual(len(desc["headers"]), len(desc["rows"][0]))
+        self.assertTrue(desc["insights"])
+        body = resp.content.decode()
+        self.assertIn("Descriptive Statistics by Subject", body)
+        self.assertIn("Subject Correlation Matrix", body)
+
+    def test_removed_card_is_flagged_in_the_preview(self):
+        _resp, cards = self._cards()
+        self.client.post(reverse("analytics_preferences"),
+                         self._form_data(cards, keep=("class_league",)))
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "modify", "preview": "class_league"})
+        preview = resp.context["preview"]
+        self.assertEqual(preview["key"], "class_league")
+        self.assertFalse(preview["included"])
+        self.assertIn("Removed from this view", resp.content.decode())
+
+    def test_hidden_column_disappears_from_the_preview(self):
+        _resp, cards = self._cards()
+        league = next(c for c in cards if c["key"] == "class_league")
+        data = self._form_data(cards)
+        data["col_class_league"] = [str(i) for i in range(len(league["headers"]))
+                                    if i != 1]
+        self.client.post(reverse("analytics_preferences"), data)
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "modify", "preview": "class_league"})
+        preview = resp.context["preview"]
+        self.assertEqual([h["i"] for h in preview["headers"]],
+                         [i for i in range(len(league["headers"])) if i != 1])
+        self.assertNotIn(league["headers"][1],
+                         [h["v"] for h in preview["headers"]])
+
+    def test_preferences_are_per_school_and_need_the_results_grant(self):
+        _resp, cards = self._cards()
+        self.client.post(reverse("analytics_preferences"),
+                         self._form_data(cards, keep=("class_league",)))
+
+        self.client.force_login(self.other_admin)
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "modify"})
+        hidden = [c["hidden"] for g in resp.context["catalog"]
+                  for c in g["cards"] if c["key"] == "class_league"]
+        self.assertEqual(hidden, [False],
+                         "another school must not inherit this school's board")
+
+        teacher = User.objects.create_user(
+            username="ana_prefs_denied", password="x", role="teacher")
+        teacher.school = self.school
+        teacher.save()
+        self.client.force_login(teacher)
+        resp = self.client.post(reverse("analytics_preferences"),
+                                {"show_section": ["class_league"]})
+        self.assertIn(resp.status_code, (302, 403))
+        self.assertEqual(self._prefs().analytics_hidden_sections,
+                         ["class_league"])
+
+
+class AnalyticsBuilderPreviewTests(AnalyticsV2Base):
+    """Custom analytics: tab strip visibility and the live report preview."""
+
+    def test_tab_strip_shows_every_section_and_badges_custom_analytics(self):
+        resp = self.client.get(reverse("analytics_dashboard"), {"tab": "modify"})
+        body = resp.content.decode()
+        for label in ("Academics", "Learners", "Attendance", "Finance",
+                      "Discipline", "Operations", "Health Score", "Custom analytics"):
+            self.assertIn(label, body)
+        self.assertIn("ana-tabnew", body)
+        self.assertIn("Start from", body)
+        self.assertIn("Report preview", body)
+        self.assertIn("Saved reports", body)
+        # Tabs wrap instead of scrolling out of sight.
+        self.assertIn("flex-wrap: wrap", body)
+
+    def test_preview_defaults_to_a_visible_card_and_follows_focus(self):
+        resp = self.client.get(reverse("analytics_dashboard"), {"tab": "modify"})
+        preview = resp.context["preview"]
+        self.assertFalse(preview["empty"])
+        self.assertTrue(preview["key"])
+
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "modify", "preview": "class_league"})
+        preview = resp.context["preview"]
+        self.assertEqual(preview["key"], "class_league")
+        self.assertTrue(preview["headers"])
+        self.assertTrue(preview["rows"])
+        self.assertTrue(preview["totals"])
+        self.assertIn("Class League Table", resp.content.decode())
+
+    def test_preview_endpoint_returns_just_the_focused_card(self):
+        resp = self.client.get(reverse("analytics_preview"),
+                               {"card": "fin_collection"})
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data["key"], "fin_collection")
+        self.assertIn("Fee Collection", data["title"] or "")
+        self.assertIn("ana-previewcard", data["html"])
+        self.assertNotIn("ana-tabs", data["html"])
+
+    def test_preview_totals_only_add_numeric_columns(self):
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "modify", "preview": "fin_aging"})
+        preview = resp.context["preview"]
+        labels = [t["label"] for t in preview["tiles"]]
+        self.assertIn("Balance", labels)
+        self.assertNotIn("Share", labels)
+        self.assertTrue(any("KES" in cell["v"] for cell in preview["totals"]))
+
+        # Grouping columns and averages are never added up.
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "modify", "preview": "class_league"})
+        labels = [t["label"] for t in resp.context["preview"]["tiles"]]
+        for label in ("Class", "Rank", "Average", "Grade", "Movement"):
+            self.assertNotIn(label, labels)
+
+    def test_filter_step_survives_a_term_filter(self):
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "modify", "term": self.term.name})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context["scope_label"], f"Term: {self.term.name}")
+
+    def test_preview_endpoint_needs_the_results_grant(self):
+        teacher = User.objects.create_user(
+            username="ana_preview_denied", password="x", role="teacher")
+        teacher.school = self.school
+        teacher.save()
+        self.client.force_login(teacher)
+        resp = self.client.get(reverse("analytics_preview"),
+                               {"card": "fin_collection"})
+        self.assertIn(resp.status_code, (302, 403))
+
+
+class AnalyticsViewsAndExportsTests(AnalyticsV2Base):
+    """Saved board views (My view / custom / shared) and spreadsheet exports."""
+
+    def _cards(self, view=None):
+        params = {"tab": "modify"}
+        if view is not None:
+            params["view"] = str(view.pk)
+        resp = self.client.get(reverse("analytics_dashboard"), params)
+        self.assertEqual(resp.status_code, 200)
+        return [c for g in resp.context["catalog"] for c in g["cards"]]
+
+    def _form_data(self, cards, keep=()):
+        data = {"show_section": [c["key"] for c in cards
+                                 if not c["extra"] and c["key"] not in keep]}
+        for c in cards:
+            if c["headers"]:
+                data[f"col_{c['key']}"] = [str(i) for i in range(len(c["headers"]))]
+        return data
+
+    def test_view_controls_and_new_statistics_are_visible(self):
+        resp = self.client.get(reverse("analytics_dashboard"), {"tab": "modify"})
+        body = resp.content.decode()
+        self.assertIn("Cards in this view", body)
+        self.assertIn("Statistical modules", body)
+        self.assertIn("Board summary", body)
+        self.assertIn("New view", body)
+        self.assertIn("Pass-Rate Confidence Intervals", body)
+        self.assertIn("Effect Size Between Classes", body)
+        self.assertIn("Subject Difficulty Index", body)
+        self.assertIn('name="extra_stat_pass_ci"', body)
+        self.assertIn('name="extra_stat_effect"', body)
+        self.assertIn('name="extra_stat_difficulty"', body)
+
+    def test_create_save_and_share_a_view(self):
+        from .models import AnalyticsView
+
+        resp = self.client.post(reverse("analytics_view_create"),
+                                {"name": "Board pack", "source": "school"})
+        self.assertEqual(resp.status_code, 302)
+        view = AnalyticsView.objects.get(school=self.school, name="Board pack")
+        self.assertEqual(view.owner, self.admin)
+        self.assertFalse(view.is_shared)
+
+        cards = self._cards(view)
+        data = self._form_data(cards, keep=("class_league",))
+        data.update({"view": str(view.pk), "extra_stat_effect": "on"})
+        resp = self.client.post(reverse("analytics_preferences"), data)
+        self.assertEqual(resp.status_code, 302)
+
+        view.refresh_from_db()
+        self.assertIn("class_league", view.config["hidden_sections"])
+        self.assertIn("stat_effect", view.config["extra_modules"])
+        feature = SchoolFeatureAccess.objects.get(school=self.school)
+        self.assertEqual(feature.analytics_hidden_sections, [],
+                         "a custom view must not overwrite the school default")
+
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "academics", "view": str(view.pk)})
+        self.assertNotIn("class_league", self._sections(resp))
+        self.assertIn("stat_effect", self._sections(resp))
+
+        # A private view is invisible to a colleague until it is shared.
+        peer = User.objects.create_user(
+            username="peer_admin", password="x", role="admin")
+        peer.school = self.school
+        peer.save()
+        self.client.force_login(peer)
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "modify", "view": str(view.pk)})
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotIn(str(view.pk), [v["id"] for v in resp.context["views"]])
+
+        self.client.force_login(self.admin)
+        self.client.post(reverse("analytics_view_share"), {"view": str(view.pk)})
+        view.refresh_from_db()
+        self.assertTrue(view.is_shared)
+        self.client.force_login(peer)
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "modify", "view": str(view.pk)})
+        self.assertIn(str(view.pk), [v["id"] for v in resp.context["views"]
+                                     if v["shared"]])
+        self.assertEqual(resp.context["view_name"], "Board pack")
+
+    def test_my_view_is_private_and_does_not_touch_school_default(self):
+        cards = self._cards()
+        data = self._form_data(cards, keep=("movers",))
+        data.update({"view": "my", "extra_stat_descriptives": "on"})
+        resp = self.client.post(reverse("analytics_preferences"), data)
+        self.assertEqual(resp.status_code, 302)
+
+        from .models import AnalyticsView
+        mine = AnalyticsView.objects.get(
+            school=self.school, owner=self.admin, name="My view")
+        self.assertIn("movers", mine.config["hidden_sections"])
+        feature = SchoolFeatureAccess.objects.get(school=self.school)
+        self.assertEqual(feature.analytics_hidden_sections, [])
+
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "academics", "view": "my"})
+        self.assertNotIn("movers", self._sections(resp))
+        self.assertIn("stat_descriptives", self._sections(resp))
+
+        # Once saved, the personal board is the default (no ?view= needed).
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "academics"})
+        self.assertNotIn("movers", self._sections(resp))
+        self.assertIn("stat_descriptives", self._sections(resp))
+
+    def test_xlsx_and_csv_exports_follow_the_selected_view(self):
+        from io import BytesIO
+        import zipfile
+        from openpyxl import load_workbook
+        from .models import AnalyticsView
+
+        self.client.post(reverse("analytics_view_create"),
+                         {"name": "No league", "source": "school"})
+        view = AnalyticsView.objects.get(school=self.school, name="No league")
+        cards = self._cards(view)
+        data = self._form_data(cards, keep=("class_league",))
+        data["view"] = str(view.pk)
+        self.client.post(reverse("analytics_preferences"), data)
+
+        resp = self.client.get(reverse("analytics_export_xlsx"),
+                               {"view": str(view.pk)})
+        self.assertEqual(resp.status_code, 200)
+        wb = load_workbook(BytesIO(resp.content))
+        self.assertIn("Summary", wb.sheetnames)
+        self.assertNotIn("Class League Table", wb.sheetnames)
+        self.assertIn("Grade Distribution", wb.sheetnames)
+
+        resp = self.client.get(reverse("analytics_export_csv"),
+                               {"view": str(view.pk)})
+        self.assertEqual(resp.status_code, 200)
+        zf = zipfile.ZipFile(BytesIO(resp.content))
+        names = zf.namelist()
+        self.assertIn("summary.csv", names)
+        self.assertFalse(any("class_league" in n for n in names))
+        self.assertTrue(any("grade_distribution" in n for n in names))
+
+    def test_new_statistical_modules_render_when_enabled(self):
+        cards = self._cards()
+        data = self._form_data(cards)
+        for key in ("stat_pass_ci", "stat_effect", "stat_difficulty"):
+            data[f"extra_{key}"] = "on"
+        self.client.post(reverse("analytics_preferences"), data)
+
+        resp = self.client.get(reverse("analytics_dashboard"),
+                               {"tab": "academics"})
+        sections = self._sections(resp)
+        for key in ("stat_pass_ci", "stat_effect", "stat_difficulty"):
+            self.assertIn(key, sections)
+        self.assertEqual(len(sections["stat_difficulty"]["headers"]), 7,
+                         "statistical tables must keep all their columns")
+        body = resp.content.decode()
+        self.assertIn("Pass-Rate Confidence Intervals", body)
+        self.assertIn("Subject Difficulty Index", body)
+
+    def test_board_pack_pdf_survives_a_view_with_every_card_removed(self):
+        # Empty show_section hides every built-in card; the pack must still
+        # render (grading legend only) instead of crashing on groups[0].
+        self.client.post(reverse("analytics_preferences"),
+                         {"view": "my", "show_section": []})
+        resp = self.client.get(reverse("analytics_pdf"), {"view": "my"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.content.startswith(b"%PDF"))

@@ -1,166 +1,540 @@
 {% extends "base.html" %}
 {% block content %}
 <style>
-  body{background:#f0f2f5;}
-  .acc-layout{display:flex;min-height:calc(100vh - 60px);}
-  /* Sub sidebar (dark navy like the main sidebar) */
-  .acc-sidebar{width:200px;background:#0f172a;color:#e2e8f0;flex-shrink:0;padding-top:6px;}
-  .acc-sidebar-brand{padding:14px 16px;font-weight:700;color:#5eead4;border-bottom:1px solid #1e293b;font-size:10.5pt;}
-  .acc-nav{display:block;padding:10px 16px;color:#cbd5e1;text-decoration:none;font-size:9.5pt;border-left:3px solid transparent;}
-  .acc-nav:hover{background:#1e293b;color:#fff;}
-  .acc-nav.acc-active{background:#0d9488;color:#fff;font-weight:700;border-left-color:#5eead4;}
-  .acc-nav.acc-back{margin-top:14px;border-top:1px solid #1e293b;color:#94a3b8;}
-  .acc-main{flex:1;padding:22px;min-width:0;}
-  .acc-card{background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.07);padding:20px;margin-bottom:18px;}
-  .acc-hdr{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;}
-  .acc-hdr h2{margin:0;font-size:17pt;color:#0f172a;display:flex;align-items:center;gap:10px;}
-  .btn-teal{background:#0d9488;color:#fff;border:none;border-radius:7px;padding:9px 16px;font-weight:600;cursor:pointer;font-size:9.5pt;text-decoration:none;display:inline-block;}
-  .btn-teal:hover{background:#0f766e;color:#fff;}
-  .btn-ghost{background:#fff;color:#334155;border:1px solid #cbd5e1;border-radius:7px;padding:9px 14px;font-size:9.5pt;cursor:pointer;text-decoration:none;display:inline-block;}
-  .btn-ghost:hover{background:#f1f5f9;}
-  .btn-xs{padding:4px 10px;font-size:8.5pt;border-radius:6px;text-decoration:none;display:inline-block;border:none;cursor:pointer;}
-  .btn-view{background:#e0f2fe;color:#0369a1;} .btn-edit{background:#fef3c7;color:#92400e;}
-  .btn-danger{background:#fee2e2;color:#b91c1c;} .btn-ok{background:#dcfce7;color:#166534;}
-  /* Stats + ring */
-  .acc-top{display:grid;grid-template-columns:300px 1fr;gap:18px;}
-  @media(max-width:900px){.acc-top{grid-template-columns:1fr;}}
-  .ring-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 0;}
-  .ring-track{fill:none;stroke:#bfdbfe;stroke-width:12;}
-  .ring-val{fill:none;stroke:#0d9488;stroke-width:12;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center;transition:stroke-dashoffset .8s ease;}
-  .ring-num{font-size:26pt;font-weight:800;fill:#0f172a;}
-  .ring-cap{font-size:9pt;fill:#64748b;}
-  .stats-grid{display:flex;flex-direction:column;gap:10px;justify-content:center;}
-  .stat-line{display:flex;justify-content:space-between;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 14px;}
-  .stat-line b{color:#0f172a;} .stat-line span{color:#64748b;font-size:9.5pt;}
-  /* Table */
-  .acc-table{width:100%;border-collapse:collapse;font-size:9.5pt;}
-  .acc-table th{background:#f1f5f9;color:#334155;text-align:left;padding:10px 12px;border-bottom:2px solid #e2e8f0;white-space:nowrap;}
-  .acc-table td{padding:10px 12px;border-bottom:1px solid #e2e8f0;color:#1e293b;}
-  .acc-table tr:hover td{background:#f8fafc;}
-  .pill{padding:3px 10px;border-radius:999px;font-size:8.5pt;font-weight:700;}
-  .pill-active{background:#dcfce7;color:#166534;} .pill-vacated{background:#e2e8f0;color:#475569;}
-  .pill-occ{background:#fee2e2;color:#b91c1c;} .pill-vac{background:#dcfce7;color:#166534;} .pill-maint{background:#fef3c7;color:#92400e;}
-  .empty{padding:30px;text-align:center;color:#94a3b8;}
-  /* Modal */
-  .acc-modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:flex-start;justify-content:center;z-index:1050;padding:40px 16px;}
-  .acc-modal.open{display:flex;}
-  .acc-modal-box{background:#fff;border-radius:12px;max-width:460px;width:100%;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.3);}
-  .acc-modal-box h3{margin:0 0 14px;color:#0f172a;font-size:13pt;}
-  .acc-input{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:7px;font-size:9.5pt;margin-bottom:2px;}
-  .acc-label{display:block;font-size:9pt;color:#475569;font-weight:600;margin:10px 0 4px;}
-  /* Inline edit forms on list pages */
-  .acc-toolbar{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;}
-  .acc-inline{background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:14px;margin-top:12px;}
-  .acc-inline .acc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;}
-  details.acc-add>summary{list-style:none;cursor:pointer;}
-  details.acc-add>summary::-webkit-details-marker{display:none;}
+/* ── Accommodation dashboard ────────────────────────────────────────────────
+   Layout mirrors the boarding overview: header + tabs, a six-card KPI strip,
+   occupancy / dorm bars / needs-attention, the bed map, then allocations.
+   ────────────────────────────────────────────────────────────────────────── */
+body{background:#f0f2f5;}
+.acd{max-width:1500px;margin:0 auto;padding:20px 18px 48px;color:#0f172a;}
+
+/* Header */
+.acd-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;
+    flex-wrap:wrap;margin-bottom:14px;}
+.acd-head h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.2px;color:#0f172a;}
+.acd-head p{margin:5px 0 0;font-size:12.5px;color:#64748b;}
+.acd-head-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.acd-btn{display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:9px 14px;
+    font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:none;line-height:1.1;
+    border:1px solid transparent;transition:background .15s,border-color .15s,color .15s;
+    font-family:inherit;}
+.acd-btn.primary{background:#0f766e;color:#fff;border-color:#0f766e;}
+.acd-btn.primary:hover{background:#115e59;border-color:#115e59;}
+.acd-btn.ghost{background:#fff;color:#334155;border-color:#dbe4ee;}
+.acd-btn.ghost:hover{background:#f8fafc;border-color:#c3d2e2;color:#0f766e;}
+.acd-btn.small{padding:8px 12px;font-size:12px;}
+.acd-datechip{position:relative;display:inline-flex;align-items:center;border:1px solid #dbe4ee;
+    background:#fff;border-radius:8px;padding:9px 13px;font-size:12.5px;font-weight:600;
+    color:#334155;cursor:pointer;white-space:nowrap;}
+.acd-datechip input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;
+    cursor:pointer;font-size:12px;}
+
+/* Cards */
+.acd-card{background:#fff;border:1px solid #e8eef6;border-radius:12px;padding:16px 18px;
+    box-shadow:0 1px 3px rgba(15,23,42,.05);}
+.acd-card h2{margin:0;font-size:14.5px;font-weight:700;color:#0f172a;}
+.acd-card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;
+    flex-wrap:wrap;margin-bottom:12px;}
+.acd-card-head a,.acd-link{font-size:12px;font-weight:600;color:#0f766e;text-decoration:none;}
+.acd-card-head a:hover,.acd-link:hover{text-decoration:underline;}
+.acd-muted{color:#64748b;font-size:12.5px;}
+.acd-muted a{color:#0f766e;font-weight:600;}
+
+/* KPI strip */
+.acd-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-bottom:16px;}
+.acd-kpi{background:#fff;border:1px solid #e8eef6;border-top:3px solid #0f766e;border-radius:10px;
+    padding:12px 15px;box-shadow:0 1px 3px rgba(15,23,42,.05);}
+.acd-kpi strong{display:block;font-size:23px;font-weight:700;line-height:1.15;color:#0f172a;}
+.acd-kpi span{display:block;margin-top:3px;font-size:12px;color:#64748b;}
+.acd-kpi.green{border-top-color:#059669;}
+.acd-kpi.amber{border-top-color:#d97706;}
+.acd-kpi.navy{border-top-color:#1e3a5f;}
+.acd-kpi.indigo{border-top-color:#4f46e5;}
+.acd-kpi.brown{border-top-color:#b45309;}
+
+/* Row: occupancy · dorm bars · attention */
+.acd-row{display:grid;grid-template-columns:290px minmax(0,1fr) 330px;gap:16px;
+    align-items:start;margin-bottom:16px;}
+
+/* Occupancy donut */
+.acd-donut{display:flex;justify-content:center;padding:6px 0 2px;}
+.acd-donut svg{display:block;}
+.acd-donut .track{fill:none;stroke:#e6ebf2;stroke-width:15;}
+.acd-donut .val{fill:none;stroke:#0f766e;stroke-width:15;stroke-linecap:round;
+    transform:rotate(-90deg);transform-origin:65px 65px;transition:stroke-dashoffset .7s ease;}
+.acd-donut .pct{font-size:21px;font-weight:700;fill:#0f172a;text-anchor:middle;}
+.acd-donut .of{font-size:8.5px;fill:#64748b;text-anchor:middle;}
+.acd-legend{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:8px;}
+.acd-legend span{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:#475569;}
+.acd-legend.small{gap:14px;justify-content:flex-start;margin:0 0 12px;}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:0 0 auto;}
+.dot.teal{background:#0f766e;}
+.dot.grey{background:#e2e8f0;}
+.dot.line{background:#fff;border:1.5px solid #9fb3c8;}
+.dot.amber{background:#d97706;}
+
+/* Dorm occupancy bars */
+.acd-dormrow{display:grid;grid-template-columns:132px minmax(0,1fr) 62px;gap:10px;
+    align-items:center;padding:6px 0;}
+.acd-dormrow .who b{display:block;font-size:12.5px;font-weight:600;color:#0f172a;line-height:1.2;}
+.acd-dormrow .who .chip{display:inline-block;margin-top:4px;border-radius:999px;padding:1px 8px;
+    font-size:10px;font-weight:700;background:#e8f5f2;color:#0f766e;}
+.acd-dormrow .bar{height:9px;border-radius:999px;background:#edf1f6;overflow:hidden;}
+.acd-dormrow .bar span{display:block;height:100%;border-radius:999px;background:#0f766e;
+    min-width:2px;transition:width .5s ease;}
+.acd-dormrow .bar span.high{background:#b45309;}
+.acd-dormrow .bar span.full{background:#b91c1c;}
+.acd-dormrow .num{text-align:right;font-size:11.5px;color:#64748b;font-variant-numeric:tabular-nums;}
+
+/* Needs attention */
+.acd-attn{display:flex;gap:9px;padding:9px 0;border-bottom:1px dashed #eef2f7;}
+.acd-attn:last-child{border-bottom:0;padding-bottom:0;}
+.acd-attn .ic{font-size:15px;line-height:1.2;flex:0 0 auto;}
+.acd-attn p{margin:0 0 3px;font-size:12.5px;color:#334155;line-height:1.35;}
+.acd-attn a{font-size:12px;font-weight:600;color:#0f766e;text-decoration:underline;}
+
+/* Bed map */
+.acd-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+.acd-chips .chip{border-radius:999px;padding:5px 13px;font-size:11.5px;font-weight:600;
+    background:#eef2f7;color:#475569;text-decoration:none;border:1px solid transparent;}
+.acd-chips .chip:hover{background:#e3eaf3;color:#0f172a;}
+.acd-chips .chip.active{background:#0f766e;color:#fff;}
+.acd-rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;}
+.acd-room{border:1px solid #e8eef6;border-radius:9px;padding:9px 11px 10px;background:#fff;}
+.acd-room .rt{font-size:11.5px;font-weight:700;color:#334155;line-height:1.2;}
+.acd-room .rt span{color:#94a3b8;font-weight:600;}
+.acd-room .beds{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;}
+.bed{width:16px;height:12px;border-radius:3px;display:inline-block;cursor:default;}
+.bed.occupied{background:#0f766e;}
+.bed.vacant{background:#fff;border:1.5px solid #a8bccf;}
+.bed.maintenance{background:#fff;border:1.5px solid #d97706;box-shadow:inset 0 0 0 1.5px #d97706;}
+
+/* Allocations */
+.acd-filters{display:grid;grid-template-columns:minmax(0,1fr) 160px 150px auto;gap:8px;
+    align-items:center;margin-bottom:12px;}
+.acd-filters input[type="search"],.acd-filters select,.acd-modal select,.acd-modal input[type="file"]{
+    width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #dbe4ee;border-radius:8px;
+    font-size:12.5px;font-family:inherit;color:#0f172a;background:#fff;}
+.acd-filters input[type="search"]:focus,.acd-filters select:focus{outline:2px solid #99e2d8;
+    outline-offset:1px;border-color:#0f766e;}
+.acd-table-wrap{overflow-x:auto;}
+.acd-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+.acd-table th{background:#e9f5f2;color:#334155;text-align:left;font-weight:700;
+    padding:9px 12px;white-space:nowrap;border-bottom:1px solid #d7e8e3;}
+.acd-table th:first-child{border-top-left-radius:7px;}
+.acd-table th:last-child{border-top-right-radius:7px;}
+.acd-table td{padding:10px 12px;border-bottom:1px solid #eef2f7;color:#1f2937;}
+.acd-table tbody tr:hover td{background:#f8fafc;}
+.acd-table td.empty{text-align:center;color:#94a3b8;padding:26px 12px;}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700;
+    white-space:nowrap;}
+.pill.ok{background:#dcfce7;color:#166534;}
+.pill.muted{background:#eef2f7;color:#475569;font-weight:600;}
+.acd-table td.actions{white-space:nowrap;}
+.acd-table td.actions form{display:inline;}
+.act{display:inline-flex;align-items:center;justify-content:center;width:28px;height:26px;
+    border-radius:6px;border:1px solid transparent;background:#f1f5f9;color:#475569;font-size:12px;
+    text-decoration:none;cursor:pointer;font-family:inherit;padding:0;line-height:1;}
+.act:hover{background:#e2e8f0;color:#0f172a;}
+.act.danger:hover{background:#fee2e2;color:#b91c1c;}
+
+/* Modals (allocate / move / import) */
+.acd-modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;
+    align-items:flex-start;justify-content:center;z-index:1050;padding:48px 16px;}
+.acd-modal.open{display:flex;}
+.acd-modal-box{background:#fff;border-radius:12px;max-width:470px;width:100%;padding:20px 22px;
+    box-shadow:0 24px 60px rgba(15,23,42,.3);}
+.acd-modal-box h3{margin:0 0 4px;font-size:15px;color:#0f172a;}
+.acd-modal-box .acd-muted{margin:0 0 12px;line-height:1.4;}
+.acd-modal-box label{display:block;font-size:11.5px;font-weight:700;color:#475569;
+    text-transform:uppercase;letter-spacing:.4px;margin:12px 0 5px;}
+.acd-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;flex-wrap:wrap;}
+
+/* Jump-to-allocations button from the mock-up */
+.acd-scroll{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;width:44px;height:44px;
+    border-radius:50%;border:1px solid #dbe4ee;background:#fff;color:#475569;font-size:16px;
+    cursor:pointer;box-shadow:0 6px 18px rgba(15,23,42,.16);z-index:900;}
+.acd-scroll:hover{color:#0f766e;border-color:#b9d6d1;}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+    clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+
+@media (max-width:1200px){
+    .acd-kpis{grid-template-columns:repeat(3,minmax(0,1fr));}
+    .acd-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+    .acd-row > .acd-card:last-child{grid-column:1/-1;}
+}
+@media (max-width:860px){
+    .acd-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .acd-row{grid-template-columns:minmax(0,1fr);}
+    .acd-filters{grid-template-columns:minmax(0,1fr);}
+    .acd-head h1{font-size:22px;}
+    .acd-scroll{display:none;}
+}
+@media print{
+    body{background:#fff;}
+    .acd-scroll,.acd-head-actions,.acd-modal{display:none !important;}
+    .acd-card{box-shadow:none;border-color:#dbe4ee;}
+}
 </style>
 
-<div class="acc-layout">
-    {% include "accommodation/includes/sub_sidebar.html" with active="allocations" %}
+<div class="acd">
+    <div class="acd-head">
+        <div>
+            <h1>Accommodation</h1>
+            <p>{% if school %}{{ school.name }} · Boarding{% else %}Boarding{% endif %}</p>
+        </div>
+        <div class="acd-head-actions">
+            <form method="get" class="acd-datechip">
+                {% if tab == 'allocations' %}<input type="hidden" name="tab" value="allocations">{% endif %}
+                <span>As at {{ as_at|date:"d M Y" }}</span>
+                <input type="date" name="date" value="{{ date_filter }}"
+                       onchange="this.form.submit()" aria-label="Show allocations for a date">
+            </form>
+            <a class="acd-btn ghost"
+               href="{% url 'module_accommodation:allocations_download' %}{% if date_filter %}?date={{ date_filter }}{% endif %}">Download CSV</a>
+            {% if can_import %}
+            <button type="button" class="acd-btn ghost" onclick="openAccModal('importModal')">Import</button>
+            {% endif %}
+            <button type="button" class="acd-btn primary" onclick="openAccModal('allocateModal')">+ Allocate bed</button>
+        </div>
+    </div>
 
-    <main class="acc-main">
-        <div class="acc-card">
-            <div class="acc-hdr">
-                <h2>☑️ Bed Allocations</h2>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                    <button type="button" class="btn-teal" onclick="document.getElementById('allocateModal').classList.add('open')">+ Allocate Bed</button>
-                    <form method="get" style="display:flex;gap:6px;align-items:center;">
-                        <input type="date" name="date" value="{{ date_filter }}" class="acc-input" style="width:150px;margin:0;">
-                        <button type="submit" class="btn-ghost">📅 Change Date</button>
-                    </form>
-                    <a href="{% url 'module_accommodation:allocations_download' %}{% if date_filter %}?date={{ date_filter }}{% endif %}" class="btn-ghost">📄 Download</a>
+    {% include "accommodation/includes/tabs.html" with active=tab %}
+
+    {% if tab != 'allocations' %}
+    <div class="acd-kpis">
+        <div class="acd-kpi"><strong>{{ allocated_beds_count }}</strong><span>Allocated beds</span></div>
+        <div class="acd-kpi green"><strong>{{ vacant_beds_count }}</strong><span>Vacant beds</span></div>
+        <div class="acd-kpi amber"><strong>{{ maintenance_beds_count }}</strong><span>Maintenance</span></div>
+        <div class="acd-kpi navy"><strong>{{ total_beds_count }}</strong><span>Total beds</span></div>
+        <div class="acd-kpi indigo"><strong>{{ total_rooms_count }}</strong><span>Rooms</span></div>
+        <div class="acd-kpi brown"><strong>{{ total_dorms_count }}</strong><span>Dorms</span></div>
+    </div>
+
+    <div class="acd-row">
+        <section class="acd-card">
+            <h2>Occupancy</h2>
+            <div class="acd-donut">
+                <svg width="170" height="170" viewBox="0 0 130 130" role="img"
+                     aria-label="{{ allocation_pct }}% of beds occupied">
+                    <circle class="track" cx="65" cy="65" r="54"></circle>
+                    <circle class="val" cx="65" cy="65" r="54" stroke-dasharray="339.3"
+                            stroke-dashoffset="{{ dash_offset }}"></circle>
+                    <text x="65" y="62" class="pct">{{ allocation_pct }}%</text>
+                    <text x="65" y="78" class="of">{{ allocated_beds_count }} of {{ total_beds_count }}</text>
+                </svg>
+            </div>
+            <div class="acd-legend">
+                <span><i class="dot teal"></i>Occupied</span>
+                <span><i class="dot grey"></i>Vacant</span>
+            </div>
+        </section>
+
+        <section class="acd-card">
+            <div class="acd-card-head">
+                <h2>Occupancy by dormitory</h2>
+                <a href="{% url 'module_accommodation:dorm_list' %}">Manage dorms</a>
+            </div>
+            {% for row in dorm_rows %}
+            <div class="acd-dormrow">
+                <div class="who">
+                    <b>{{ row.dorm.name }}</b>
+                    <span class="chip">{{ row.dorm.gender }}</span>
+                </div>
+                <div class="bar"><span class="{{ row.bar }}" style="width:{{ row.pct }}%"></span></div>
+                <div class="num">{{ row.occupied }}/{{ row.total }}</div>
+            </div>
+            {% empty %}
+            <p class="acd-muted">No dormitories yet.
+                <a href="{% url 'module_accommodation:dorm_add' %}">Add the first dorm</a>.</p>
+            {% endfor %}
+        </section>
+
+        <section class="acd-card">
+            <h2 style="margin-bottom:6px;">Needs attention</h2>
+            {% for item in attention %}
+            <div class="acd-attn">
+                <span class="ic" aria-hidden="true">{{ item.icon }}</span>
+                <div>
+                    <p>{{ item.text }}</p>
+                    {% if item.modal %}
+                    <a href="#" onclick="openAccModal('allocateModal');return false;">{{ item.link_label }}</a>
+                    {% else %}
+                    <a href="{{ item.link_url }}">{{ item.link_label }}</a>
+                    {% endif %}
                 </div>
             </div>
+            {% empty %}
+            <p class="acd-muted">Nothing needs attention — every boarder has a bed.</p>
+            {% endfor %}
+        </section>
+    </div>
 
-            <div class="acc-top">
-                <div class="ring-wrap">
-                    <svg width="190" height="190" viewBox="0 0 130 130">
-                        <circle class="ring-track" cx="65" cy="65" r="54"></circle>
-                        <circle class="ring-val" cx="65" cy="65" r="54"
-                                stroke-dasharray="339.3" stroke-dashoffset="{{ dash_offset }}"></circle>
-                        <text x="65" y="62" text-anchor="middle" class="ring-num">{{ allocation_pct }}%</text>
-                        <text x="65" y="80" text-anchor="middle" class="ring-cap">Allocation</text>
-                    </svg>
-                </div>
-                <div class="stats-grid">
-                    <div class="stat-line"><span>Date</span><b>{{ current_date }}</b></div>
-                    <div class="stat-line"><span>Allocated Beds</span><b>{{ allocated_beds_count }}</b></div>
-                    <div class="stat-line"><span>Total Beds</span><b>{{ total_beds_count }}</b></div>
-                    <div class="stat-line"><span>Total Rooms</span><b>{{ total_rooms_count }}</b></div>
-                    <div class="stat-line"><span>Total Dorms</span><b>{{ total_dorms_count }}</b></div>
+    <section class="acd-card" style="margin-bottom:16px;">
+        <div class="acd-card-head">
+            <h2>Bed map: {% if selected_dorm %}{{ selected_dorm.name }}{% else %}no dormitory{% endif %}</h2>
+            <a href="{% url 'module_accommodation:bed_list' %}">Open beds page</a>
+        </div>
+        {% if selected_dorm %}
+        <div class="acd-chips">
+            {% for d in dormitories %}
+            <a class="chip{% if d.pk == selected_dorm.pk %} active{% endif %}"
+               href="?map={{ d.pk }}{% if date_filter %}&amp;date={{ date_filter }}{% endif %}{% if search %}&amp;q={{ search|urlencode }}{% endif %}{% if status_filter %}&amp;status={{ status_filter }}{% endif %}">{{ d.name }}</a>
+            {% endfor %}
+        </div>
+        <div class="acd-legend small">
+            <span><i class="dot teal"></i>Occupied</span>
+            <span><i class="dot line"></i>Vacant</span>
+            <span><i class="dot amber"></i>Maintenance</span>
+        </div>
+        <div class="acd-rooms">
+            {% for r in bed_map_rooms %}
+            <div class="acd-room">
+                <div class="rt">Room {{ r.room.room_number }} <span>· {{ r.occupied }}/{{ r.total }}</span></div>
+                <div class="beds">
+                    {% for b in r.beds %}
+                    <span class="bed {{ b.status }}"
+                          title="Bed {{ b.number }}{% if b.occupant %} · {{ b.occupant }}{% endif %}{% if b.status == 'maintenance' %} · under maintenance{% elif b.status == 'vacant' %} · vacant{% endif %}"
+                          aria-label="Bed {{ b.number }}{% if b.occupant %}, {{ b.occupant }}{% endif %}, {{ b.status }}"></span>
+                    {% empty %}
+                    <span class="acd-muted" style="font-size:11px;">No beds</span>
+                    {% endfor %}
                 </div>
             </div>
+            {% empty %}
+            <p class="acd-muted">This dormitory has no rooms yet.
+                <a href="{% url 'module_accommodation:room_add' %}">Add a room</a>.</p>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="acd-muted">No dormitories yet.
+            <a href="{% url 'module_accommodation:dorm_add' %}">Add a dormitory</a> to start the bed map.</p>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    <section class="acd-card" id="allocations">
+        <div class="acd-card-head">
+            <h2>Allocations</h2>
+            {% if allocations_capped %}
+            <a href="?tab=allocations&amp;all=1">View all {{ allocation_total }}</a>
+            {% elif allocation_total %}
+            <span class="acd-muted" style="font-size:12px;">{{ allocation_total }} record{{ allocation_total|pluralize }}</span>
+            {% endif %}
         </div>
 
-        <div class="acc-card">
-            {% if allocations %}
-            <div style="overflow-x:auto;">
-            <table class="acc-table">
+        <form method="get" class="acd-filters">
+            <input type="hidden" name="tab" value="allocations">
+            <input type="search" name="q" value="{{ search }}" id="allocSearch"
+                   placeholder="Search student or admission no."
+                   aria-label="Search student or admission no.">
+            <select name="dorm" onchange="this.form.submit()" aria-label="Filter by dormitory">
+                <option value="">All dorms</option>
+                {% for d in dormitories %}
+                <option value="{{ d.pk }}"{% if dorm_filter == d.pk|stringformat:"s" %} selected{% endif %}>{{ d.name }}</option>
+                {% endfor %}
+            </select>
+            <select name="status" onchange="this.form.submit()" aria-label="Filter by status">
+                <option value="">All statuses</option>
+                <option value="active"{% if status_filter == 'active' %} selected{% endif %}>Active</option>
+                <option value="vacated"{% if status_filter == 'vacated' %} selected{% endif %}>Vacated</option>
+            </select>
+            <button type="submit" class="acd-btn ghost small">Filter</button>
+        </form>
+
+        <div class="acd-table-wrap">
+            <table class="acd-table">
                 <thead>
                     <tr>
-                        <th>Student</th><th>Adm. #</th><th>Dorm</th><th>Room</th><th>Bed</th>
-                        <th>Allocated Date</th><th>Status</th><th>Actions</th>
+                        <th>Student</th><th>Adm no.</th><th>Dorm</th><th>Room</th><th>Bed</th>
+                        <th>Allocated</th><th>Status</th><th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {% for alloc in allocations %}
+                    {% for a in allocations %}
                     <tr>
-                        <td>{{ alloc.student.name }}</td>
-                        <td>{{ alloc.student.student_id }}</td>
-                        <td>{{ alloc.bed.room.dormitory.name }}</td>
-                        <td>{{ alloc.bed.room.room_number }}</td>
-                        <td>{{ alloc.bed.bed_number }}</td>
-                        <td>{{ alloc.allocated_date|date:"M d, Y H:i" }}</td>
+                        <td>{{ a.student.name }}</td>
+                        <td>{{ a.student.student_id }}</td>
+                        <td>{{ a.bed.room.dormitory.name }}</td>
+                        <td>{{ a.bed.room.room_number }}</td>
+                        <td>{{ a.bed.bed_number }}</td>
+                        <td>{{ a.allocated_date|date:"d M Y" }}</td>
                         <td>
-                            {% if alloc.is_active %}
-                                <span class="pill pill-active">Active</span>
+                            {% if a.is_active %}
+                            <span class="pill ok">Active</span>
                             {% else %}
-                                <span class="pill pill-vacated">Vacated</span>
+                            <span class="pill muted">Vacated {{ a.vacated_date|date:"d M" }}</span>
                             {% endif %}
                         </td>
-                        <td style="white-space:nowrap;">
-                            <a href="{% url 'module_accommodation:bed_allocations' %}?date={{ alloc.allocated_date|date:'Y-m-d' }}" class="btn-xs btn-view">View</a>
-                            {% if alloc.is_active %}
-                            <form method="post" action="{% url 'module_accommodation:vacate_bed' alloc.id %}" style="display:inline;" onsubmit="return confirm('Vacate this bed for {{ alloc.student.name }}?');">
-                                {% csrf_token %}
-                                <button type="submit" class="btn-xs btn-edit">Vacate</button>
-                            </form>
+                        <td class="actions">
+                            <a class="act" href="{% url 'student_detail' a.student.pk %}"
+                               title="View {{ a.student.name }}" aria-label="View {{ a.student.name }}">👁</a>
+                            {% if a.is_active %}
+                            <button type="button" class="act" title="Move or swap bed"
+                                    aria-label="Move or swap bed for {{ a.student.name }}"
+                                    data-move="{{ a.pk }}" data-bed="{{ a.bed.pk }}"
+                                    data-student="{{ a.student.name }}"
+                                    onclick="openMoveModal(this)">⇄</button>
                             {% endif %}
-                            <form method="post" action="{% url 'module_accommodation:allocation_delete' alloc.id %}" style="display:inline;" onsubmit="return confirm('Delete this allocation record permanently?');">
+                            <form method="post"
+                                  action="{% url 'module_accommodation:allocation_delete' a.pk %}"
+                                  onsubmit="return confirm('Delete this allocation record for {{ a.student.name|escapejs }}?');">
                                 {% csrf_token %}
-                                <button type="submit" class="btn-xs btn-danger">Delete</button>
+                                <button type="submit" class="act danger" title="Delete allocation"
+                                        aria-label="Delete allocation">🗑</button>
                             </form>
                         </td>
                     </tr>
+                    {% empty %}
+                    <tr><td colspan="8" class="empty">No records {% if search or dorm_filter or status_filter %}match these filters{% else %}yet — allocate a bed to get started{% endif %}.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
-            </div>
-            {% else %}
-            <div class="empty">No records</div>
-            {% endif %}
         </div>
-    </main>
+    </section>
 </div>
 
-<!-- Allocate Bed modal -->
-<div class="acc-modal" id="allocateModal">
-    <div class="acc-modal-box">
-        <h3>🛏 Allocate Bed</h3>
+{% if tab != 'allocations' %}
+<button type="button" class="acd-scroll" aria-label="Jump to the allocations table"
+        onclick="document.getElementById('allocations').scrollIntoView({behavior:'smooth',block:'start'})">↓</button>
+{% endif %}
+
+<!-- Allocate bed -->
+<div class="acd-modal" id="allocateModal" role="dialog" aria-modal="true" aria-labelledby="allocateTitle">
+    <div class="acd-modal-box">
+        <h3 id="allocateTitle">Allocate a bed</h3>
+        <p class="acd-muted">Only vacant beds in this school are listed. A boarder can hold one bed at a time.</p>
         <form method="post" action="{% url 'module_accommodation:allocate_bed' %}">
             {% csrf_token %}
-            <label class="acc-label" for="{{ form.student.id_for_label }}">Student</label>
+            <label for="{{ form.student.id_for_label }}">Student</label>
             {{ form.student }}
-            {{ form.student.errors }}
-            <label class="acc-label" for="{{ form.bed.id_for_label }}">Bed (vacant beds only)</label>
+            <label for="{{ form.bed.id_for_label }}">Bed</label>
             {{ form.bed }}
-            {{ form.bed.errors }}
-            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
-                <button type="button" class="btn-ghost" onclick="document.getElementById('allocateModal').classList.remove('open')">Cancel</button>
-                <button type="submit" class="btn-teal">Allocate</button>
+            <div class="acd-modal-actions">
+                <button type="button" class="acd-btn ghost" onclick="closeAccModal('allocateModal')">Cancel</button>
+                <button type="submit" class="acd-btn primary">Allocate bed</button>
             </div>
         </form>
     </div>
 </div>
+
+<!-- Move / swap -->
+<div class="acd-modal" id="moveModal" role="dialog" aria-modal="true" aria-labelledby="moveTitle">
+    <div class="acd-modal-box">
+        <h3 id="moveTitle">Move or swap bed</h3>
+        <p class="acd-muted" id="moveSub">Pick the bed to move this boarder into. If that bed is taken, the two boarders swap beds.</p>
+        <form method="post" id="moveForm" action="">
+            {% csrf_token %}
+            <label for="moveBed">New bed</label>
+            <select name="bed" id="moveBed" class="acc-input">
+                {% for b in bed_options %}
+                <option value="{{ b.id }}" data-occupant="{{ b.occupant|default:'' }}">{{ b.label }}{% if b.occupant %} — {{ b.occupant }}{% endif %}</option>
+                {% endfor %}
+            </select>
+            <div class="acd-modal-actions">
+                <button type="button" class="acd-btn ghost" onclick="closeAccModal('moveModal')">Cancel</button>
+                <button type="submit" class="acd-btn primary" id="moveSubmit">Move boarder</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if can_import %}
+<!-- Import boarding sheet -->
+<div class="acd-modal" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+    <div class="acd-modal-box">
+        <h3 id="importTitle">Import boarding allocations</h3>
+        <p class="acd-muted">Upload the filled Boarding .xlsx sheet. Students must already exist; dormitories, rooms and beds are created when missing.</p>
+        <a class="acd-link" href="{% url 'data_import_template' 'boarding' %}">⬇ Download the boarding template</a>
+        <form method="post" enctype="multipart/form-data" action="{% url 'data_import' %}">
+            {% csrf_token %}
+            <input type="hidden" name="data_type" value="boarding">
+            <label for="importFile">Boarding sheet (.xlsx)</label>
+            <input type="file" name="file" id="importFile" accept=".xlsx" required>
+            <div class="acd-modal-actions">
+                <button type="button" class="acd-btn ghost" onclick="closeAccModal('importModal')">Cancel</button>
+                <button type="submit" class="acd-btn primary">Upload &amp; import</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<script>
+(function () {
+    var MOVE_URL = "{% url 'module_accommodation:move_bed' 0 %}";
+
+    window.openAccModal = function (id) {
+        var el = document.getElementById(id);
+        if (el) { el.classList.add('open'); document.body.style.overflow = 'hidden'; }
+    };
+
+    window.closeAccModal = function (id) {
+        var el = document.getElementById(id);
+        if (el) { el.classList.remove('open'); document.body.style.overflow = ''; }
+    };
+
+    // Move / swap: point the form at this allocation and hide its current bed.
+    window.openMoveModal = function (btn) {
+        var allocId = btn.getAttribute('data-move');
+        var currentBed = btn.getAttribute('data-bed');
+        var student = btn.getAttribute('data-student');
+        var form = document.getElementById('moveForm');
+        var select = document.getElementById('moveBed');
+        var submit = document.getElementById('moveSubmit');
+        var sub = document.getElementById('moveSub');
+        if (!form || !select) return;
+        form.action = MOVE_URL.replace('/0/', '/' + allocId + '/');
+
+        var openSlots = 0;
+        Array.prototype.forEach.call(select.options, function (opt) {
+            var isCurrent = opt.value === currentBed;
+            opt.disabled = isCurrent;
+            opt.hidden = isCurrent;
+            if (!isCurrent) openSlots += 1;
+        });
+        for (var i = 0; i < select.options.length; i++) {
+            if (!select.options[i].disabled) { select.selectedIndex = i; break; }
+        }
+        if (openSlots) {
+            submit.disabled = false;
+            sub.textContent = 'Choose the new bed for ' + student +
+                '. If that bed is taken, the two boarders swap beds.';
+        } else {
+            submit.disabled = true;
+            sub.textContent = 'No other bed exists in this school yet — add beds first, then move ' +
+                student + '.';
+        }
+        openAccModal('moveModal');
+    };
+
+    [].forEach.call(document.querySelectorAll('.acd-modal'), function (modal) {
+        modal.addEventListener('click', function (e) {
+            if (e.target === modal) closeAccModal(modal.id);
+        });
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            [].forEach.call(document.querySelectorAll('.acd-modal.open'), function (m) {
+                closeAccModal(m.id);
+            });
+        }
+    });
+
+    // Search reloads once typing pauses, so the dashboard stays responsive.
+    var search = document.getElementById('allocSearch');
+    if (search) {
+        var timer = null;
+        search.addEventListener('input', function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () {
+                if (search.value.trim() !== "{{ search|escapejs }}") {
+                    search.form.submit();
+                }
+            }, 550);
+        });
+        search.form.addEventListener('submit', function () { clearTimeout(timer); });
+    }
+})();
+</script>
 {% endblock %}

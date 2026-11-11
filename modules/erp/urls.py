@@ -24,10 +24,8 @@ urlpatterns = [
     path("stock-alerts/acknowledge/<int:pk>/", views.alert_acknowledge, name="alert_acknowledge"),
     path("stock-alerts/resolve/<int:pk>/", views.alert_resolve, name="alert_resolve"),
 
-    # ── Performance Reviews ───────────────────────────────────────────────
-    path("performance/add/", views.review_add, name="review_add"),
-    path("performance/<int:pk>/edit/", views.review_edit, name="review_edit"),
-    path("performance/<int:pk>/delete/", views.review_delete, name="review_delete"),
+    # ── Performance Reviews moved to HR & Payroll ─────────────────────────
+    # (/hr/performance-reviews/ — see results.urls)
 
     # ── Exit Requests ─────────────────────────────────────────────────────
     path("exit/add/", views.exit_add, name="exit_add"),

@@ -1,0 +1,290 @@
+{% extends "base.html" %}
+{% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/hr_shell.css' %}">{% endblock %}
+{% comment %}
+HR & Payroll — Staff Performance Reviews.
+Moved out of ERP & Operations: reviews are an HR responsibility, so the list,
+the add/edit forms and the delete action all live under /hr/performance-reviews/.
+{% endcomment %}
+{% block content %}
+<style>
+  body{background:#f0f2f5;}
+  .hr-layout{display:flex;min-height:calc(100vh - 60px);}
+  .hr-main{flex:1;padding:22px;min-width:0;}
+  .hr-hdr{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:16px;}
+  .hr-hdr h2{margin:0;font-size:17pt;color:#0f172a;display:flex;align-items:center;gap:8px;}
+  .hr-hdr p{margin:4px 0 0;color:#64748b;font-size:9.5pt;}
+  .btn-ghost{background:#fff;color:#334155;border:1px solid #cbd5e1;border-radius:8px;padding:9px 16px;font-size:9.5pt;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;}
+  .btn-ghost:hover{background:#f8fafc;}
+  .btn-primary{background:#155eef;color:#fff;border:none;border-radius:8px;padding:9px 16px;font-weight:600;font-size:9.5pt;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;}
+  .btn-primary:hover{background:#0e4ac4;}
+  .kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px;}
+  .kpi{background:#fff;border:1px solid #e5e7eb;border-left:4px solid #155eef;border-radius:10px;padding:10px 14px;box-shadow:0 1px 3px rgba(0,0,0,.05);}
+  .kpi .n{font-size:17pt;font-weight:700;color:#0f172a;line-height:1.1;}
+  .kpi .l{font-size:8.5pt;color:#64748b;text-transform:uppercase;letter-spacing:.04em;font-weight:700;margin-top:2px;}
+  .kpi.green{border-left-color:#087f5b;}.kpi.orange{border-left-color:#b45309;}.kpi.blue{border-left-color:#2878d0;}
+  .filter-bar{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;}
+  .filter-bar .fld{flex:1 1 200px;min-width:0;}
+  .filter-bar label{display:block;font-size:8.5pt;color:#64748b;font-weight:700;margin-bottom:4px;text-transform:uppercase;}
+  .filter-bar input,.filter-bar select{width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:9.5pt;box-sizing:border-box;background:#fff;}
+  .filter-actions{display:flex;gap:8px;flex-wrap:wrap;}
+  .hr-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.06);overflow:hidden;}
+  .rev-table{width:100%;border-collapse:collapse;font-size:10pt;}
+  .rev-table thead th{background:#f9fafb;color:#374151;text-transform:uppercase;font-size:8.5pt;letter-spacing:.05em;font-weight:700;text-align:left;padding:12px 14px;border-bottom:1px solid #e5e7eb;white-space:nowrap;}
+  .rev-table td{padding:11px 14px;border-bottom:1px solid #f1f5f9;color:#111827;vertical-align:middle;}
+  .rev-table tr:last-child td{border-bottom:none;}
+  .rev-table tr:hover td{background:#f8fafc;}
+  .who{font-weight:600;color:#0f172a;display:block;}
+  .muted{color:#64748b;font-size:9pt;}
+  .badge{border-radius:999px;padding:3px 10px;font-size:8.5pt;font-weight:700;display:inline-block;white-space:nowrap;}
+  .r-good{background:#dcfce7;color:#166534;}.r-mid{background:#fef3c7;color:#92400e;}.r-low{background:#fee2e2;color:#991b1b;}
+  .ack-yes{background:#dbeafe;color:#1e40af;}.ack-no{background:#fef3c7;color:#92400e;}
+  .row-actions{display:flex;gap:6px;flex-wrap:wrap;}
+  .row-actions form{display:inline;margin:0;}
+  .icon-btn{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#334155;cursor:pointer;font-size:9.5pt;padding:0;}
+  .icon-btn:hover{background:#eff6ff;border-color:#155eef;color:#155eef;}
+  .icon-btn.danger{color:#b91c1c;}.icon-btn.danger:hover{background:#fee2e2;border-color:#b91c1c;color:#b91c1c;}
+  .empty{padding:38px 20px;text-align:center;color:#64748b;font-size:10pt;}
+  .empty .ic{font-size:24pt;display:block;margin-bottom:6px;}
+  .alert{padding:10px 14px;border-radius:8px;margin-bottom:12px;font-weight:600;font-size:9.5pt;}
+  .alert-success{background:#d1fae5;color:#065f46;}.alert-error{background:#fee2e2;color:#991b1b;}
+  .alert-warning{background:#fef3c7;color:#92400e;}.alert-info{background:#e0f2fe;color:#075985;}
+  /* modals */
+  .hr-modal{display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:1000;align-items:center;justify-content:center;padding:16px;}
+  .hr-modal.open{display:flex;}
+  .hr-modal-box{background:#fff;border-radius:12px;padding:20px;width:100%;max-width:560px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 30px rgba(0,0,0,.25);}
+  .hr-modal-box h3{margin:0 0 12px;font-size:12pt;color:#0f172a;}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .form-grid .full{grid-column:1/-1;}
+  .form-grid label{display:block;font-size:8.5pt;font-weight:700;color:#64748b;text-transform:uppercase;margin-bottom:4px;}
+  .form-grid input,.form-grid select,.form-grid textarea{width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:9.5pt;box-sizing:border-box;background:#fff;}
+  .form-grid textarea{min-height:58px;resize:vertical;}
+  .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap;}
+  @media (max-width:900px){.hr-main{padding:16px 12px;}}
+  @media (max-width:767px){
+    .hr-main{padding:12px 10px;}
+    .hr-hdr h2{font-size:14pt;}
+    .filter-bar .fld{flex:1 1 100%;}
+    .filter-actions{width:100%;}
+    .filter-actions .btn-primary,.filter-actions .btn-ghost{flex:1;justify-content:center;}
+    .rev-table thead{display:none;}
+    .rev-table,.rev-table tbody,.rev-table tr,.rev-table td{display:block;width:100%;}
+    .rev-table tr{border-bottom:1px solid #e5e7eb;padding:6px 0;}
+    .rev-table td{border:none;padding:6px 14px;display:flex;justify-content:space-between;gap:12px;text-align:right;}
+    .rev-table td::before{content:attr(data-label);font-size:8.5pt;font-weight:700;color:#64748b;text-transform:uppercase;text-align:left;flex:0 0 42%;}
+    .rev-table td.cell-who{text-align:left;}
+    .rev-table td.cell-who::before{content:none;}
+    .rev-table td.cell-actions{justify-content:flex-end;}
+    .rev-table td.cell-actions::before{content:none;}
+    .icon-btn{width:44px;height:44px;}
+    .form-grid{grid-template-columns:1fr;}
+    .hr-modal{padding:0;align-items:stretch;}
+    .hr-modal-box{max-width:none;max-height:none;border-radius:0;padding:18px;}
+  }
+</style>
+
+<div class="hr-layout">
+  {% include "results/hr_includes/sub_sidebar.html" with active="reviews" %}
+  <div class="hr-main">
+    <div class="hr-hdr">
+      <div>
+        <h2>⭐ Performance Reviews</h2>
+        <p>Staff appraisals, ratings and acknowledgement — owned by HR &amp; Payroll.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn-ghost" href="{% url 'hr_dashboard' %}">👥 HR Dashboard</a>
+        <a class="btn-ghost" href="{% url 'payroll_runs' %}">💰 Pay Runs</a>
+        <button type="button" class="btn-primary" onclick="openReviewModal('reviewAddModal')">+ Add review</button>
+      </div>
+    </div>
+
+    {% for message in messages %}
+      <div class="alert {% if message.tags == 'error' %}alert-error{% elif message.tags == 'warning' %}alert-warning{% elif message.tags == 'info' %}alert-info{% else %}alert-success{% endif %}">{{ message }}</div>
+    {% endfor %}
+
+    <div class="kpi-row">
+      <div class="kpi"><div class="n">{{ stats.total }}</div><div class="l">Total reviews</div></div>
+      <div class="kpi green"><div class="n">{{ stats.average }}</div><div class="l">Average rating</div></div>
+      <div class="kpi orange"><div class="n">{{ stats.awaiting }}</div><div class="l">Awaiting acknowledgement</div></div>
+      <div class="kpi blue"><div class="n">{{ stats.acknowledged }}</div><div class="l">Acknowledged</div></div>
+    </div>
+
+    <form class="filter-bar" method="get" role="search">
+      <div class="fld">
+        <label for="rev-q">Search</label>
+        <input id="rev-q" type="text" name="q" value="{{ filters.q }}" placeholder="Staff name or review period…">
+      </div>
+      <div class="fld">
+        <label for="rev-rating">Overall rating</label>
+        <select id="rev-rating" name="rating">
+          <option value="">All ratings</option>
+          {% for value, label in rating_choices %}
+            <option value="{{ value }}" {% if filters.rating == value|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="filter-actions">
+        <button class="btn-primary" type="submit">Apply</button>
+        <a class="btn-ghost" href="{% url 'hr_performance_reviews' %}">Reset</a>
+      </div>
+    </form>
+
+    <div class="hr-card">
+      {% if reviews %}
+        <table class="rev-table">
+          <thead>
+            <tr><th>Staff</th><th>Period</th><th>Overall</th><th>Acknowledged</th><th>Reviewed by</th><th>Date</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for r in reviews %}
+              <tr>
+                <td data-label="Staff" class="cell-who"><span class="who">{{ r.staff }}</span></td>
+                <td data-label="Period">{{ r.review_period }}</td>
+                <td data-label="Overall">
+                  <span class="badge {% if r.overall_rating >= 4 %}r-good{% elif r.overall_rating == 3 %}r-mid{% else %}r-low{% endif %}">{{ r.overall_rating }}/5</span>
+                </td>
+                <td data-label="Acknowledged">
+                  {% if r.staff_acknowledged %}<span class="badge ack-yes">Yes</span>{% else %}<span class="badge ack-no">No</span>{% endif %}
+                </td>
+                <td data-label="Reviewed by">{% if r.reviewed_by %}{{ r.reviewed_by.get_full_name|default:r.reviewed_by.username }}{% else %}<span class="muted">—</span>{% endif %}</td>
+                <td data-label="Date">{{ r.review_date|date:"d M Y" }}</td>
+                <td data-label="Actions" class="cell-actions">
+                  <div class="row-actions">
+                    <button type="button" class="icon-btn" title="Edit review" aria-label="Edit review for {{ r.staff }}"
+                            data-review-edit
+                            data-action="{% url 'hr_review_edit' r.pk %}"
+                            data-staff="{{ r.staff }}"
+                            data-period="{{ r.review_period }}"
+                            data-rating="{{ r.overall_rating }}"
+                            data-strengths="{{ r.strengths }}"
+                            data-improve="{{ r.areas_for_improvement }}"
+                            data-goals="{{ r.goals_next_period }}"
+                            data-comments="{{ r.reviewer_comments }}"
+                            data-acknowledged="{% if r.staff_acknowledged %}1{% else %}0{% endif %}">✏️</button>
+                    <form method="post" action="{% url 'hr_review_delete' r.pk %}" onsubmit="return confirm('Delete this review?')">
+                      {% csrf_token %}
+                      <button type="submit" class="icon-btn danger" title="Delete review" aria-label="Delete review for {{ r.staff }}">🗑</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% elif filters.q or filters.rating %}
+        <div class="empty"><span class="ic">🔎</span>No reviews match these filters.<br>
+          <a class="btn-ghost" style="margin-top:10px;" href="{% url 'hr_performance_reviews' %}">Clear filters</a>
+        </div>
+      {% else %}
+        <div class="empty"><span class="ic">⭐</span>No performance reviews yet.<br>
+          <span class="muted">Record the first appraisal to start tracking staff growth.</span><br>
+          <button type="button" class="btn-primary" style="margin-top:12px;" onclick="openReviewModal('reviewAddModal')">+ Add the first review</button>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="hr-modal" id="reviewAddModal" role="dialog" aria-modal="true" aria-labelledby="reviewAddTitle">
+  <div class="hr-modal-box">
+    <h3 id="reviewAddTitle">New performance review</h3>
+    <form method="post" action="{% url 'hr_review_add' %}" class="form-grid">
+      {% csrf_token %}
+      <div class="full">
+        <label for="ra_staff">Staff member *</label>
+        <select id="ra_staff" name="staff_id" required>
+          <option value="">— Select staff —</option>
+          {% for s in staff_list %}<option value="{{ s.pk }}">{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <div><label for="ra_period">Review period *</label><input id="ra_period" name="review_period" required placeholder="e.g. Term 2 2026"></div>
+      <div><label for="ra_date">Review date</label><input id="ra_date" name="review_date" type="date"></div>
+      <div>
+        <label for="ra_rating">Overall rating *</label>
+        <select id="ra_rating" name="overall_rating" required>
+          {% for value, label in rating_choices %}<option value="{{ value }}" {% if value == 3 %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="ra_quality">Teaching quality</label>
+        <select id="ra_quality" name="teaching_quality">
+          <option value="">—</option>
+          {% for value, label in rating_choices %}<option value="{{ value }}">{{ value }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="full"><label for="ra_strengths">Strengths</label><textarea id="ra_strengths" name="strengths"></textarea></div>
+      <div class="full"><label for="ra_improve">Areas for improvement</label><textarea id="ra_improve" name="areas_for_improvement"></textarea></div>
+      <div class="full"><label for="ra_goals">Goals for next period</label><textarea id="ra_goals" name="goals_next_period"></textarea></div>
+      <div class="full"><label for="ra_comments">Reviewer comments</label><textarea id="ra_comments" name="reviewer_comments"></textarea></div>
+      <div class="modal-actions full">
+        <button type="button" class="btn-ghost" onclick="closeReviewModal('reviewAddModal')">Cancel</button>
+        <button type="submit" class="btn-primary">Save review</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="hr-modal" id="reviewEditModal" role="dialog" aria-modal="true" aria-labelledby="reviewEditTitle">
+  <div class="hr-modal-box">
+    <h3 id="reviewEditTitle">Edit performance review</h3>
+    <form method="post" id="reviewEditForm" class="form-grid">
+      {% csrf_token %}
+      <div class="full"><label>Staff member</label><input id="re_staff" type="text" disabled></div>
+      <div class="full"><label for="re_period">Review period</label><input id="re_period" type="text" disabled></div>
+      <div>
+        <label for="re_rating">Overall rating</label>
+        <select id="re_rating" name="overall_rating">
+          {% for value, label in rating_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div style="display:flex;align-items:flex-end;">
+        <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:9.5pt;font-weight:600;margin:0;">
+          <input id="re_ack" type="checkbox" name="staff_acknowledged" style="width:auto;"> Staff acknowledged
+        </label>
+      </div>
+      <div class="full"><label for="re_strengths">Strengths</label><textarea id="re_strengths" name="strengths"></textarea></div>
+      <div class="full"><label for="re_improve">Areas for improvement</label><textarea id="re_improve" name="areas_for_improvement"></textarea></div>
+      <div class="full"><label for="re_goals">Goals for next period</label><textarea id="re_goals" name="goals_next_period"></textarea></div>
+      <div class="full"><label for="re_comments">Reviewer comments</label><textarea id="re_comments" name="reviewer_comments"></textarea></div>
+      <div class="modal-actions full">
+        <button type="button" class="btn-ghost" onclick="closeReviewModal('reviewEditModal')">Cancel</button>
+        <button type="submit" class="btn-primary">Save changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openReviewModal(id){
+  var m = document.getElementById(id);
+  if (m) m.classList.add('open');
+}
+function closeReviewModal(id){
+  var m = document.getElementById(id);
+  if (m) m.classList.remove('open');
+}
+document.querySelectorAll('.hr-modal').forEach(function(m){
+  m.addEventListener('click', function(e){ if (e.target === m) m.classList.remove('open'); });
+});
+document.addEventListener('keydown', function(e){
+  if (e.key !== 'Escape') return;
+  var open = document.querySelector('.hr-modal.open');
+  if (open) open.classList.remove('open');
+});
+document.querySelectorAll('[data-review-edit]').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var d = btn.dataset;
+    document.getElementById('reviewEditForm').setAttribute('action', d.action);
+    document.getElementById('re_staff').value = d.staff || '';
+    document.getElementById('re_period').value = d.period || '';
+    document.getElementById('re_rating').value = d.rating || '3';
+    document.getElementById('re_strengths').value = d.strengths || '';
+    document.getElementById('re_improve').value = d.improve || '';
+    document.getElementById('re_goals').value = d.goals || '';
+    document.getElementById('re_comments').value = d.comments || '';
+    document.getElementById('re_ack').checked = d.acknowledged === '1';
+    openReviewModal('reviewEditModal');
+  });
+});
+</script>
+{% endblock %}

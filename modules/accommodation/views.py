@@ -11,7 +11,7 @@ import logging
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, F, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -75,40 +75,260 @@ def _log(user, school, action, details, obj):
 # =========================================================
 # BED ALLOCATIONS DASHBOARD
 # =========================================================
+BOARDING_TYPES = ("Boarding", "Weekly Boarding")
+
+
+def _dorm_rollup(school):
+    """Per-dormitory bed totals, shared by the dashboard and the reports page."""
+    return (
+        Dormitory.objects.filter(school=school)
+        .annotate(
+            bed_total=Count("rooms__beds", distinct=True),
+            occupied_total=Count(
+                "rooms__beds", filter=Q(rooms__beds__is_occupied=True), distinct=True
+            ),
+            maintenance_total=Count(
+                "rooms__beds",
+                filter=Q(rooms__beds__is_under_maintenance=True),
+                distinct=True,
+            ),
+            vacant_total=Count(
+                "rooms__beds",
+                filter=Q(
+                    rooms__beds__is_occupied=False,
+                    rooms__beds__is_under_maintenance=False,
+                ),
+                distinct=True,
+            ),
+            room_total=Count("rooms", distinct=True),
+        )
+        .order_by("name")
+    )
+
+
+def _boarding_waiting(school):
+    """Boarders on the register that hold no bed right now."""
+    housed = BedAllocation.objects.filter(
+        school=school, is_active=True
+    ).values("student_id")
+    return Student.objects.filter(
+        school=school, student_type__in=BOARDING_TYPES
+    ).exclude(pk__in=housed)
+
+
+def _attention_items(school, dorms):
+    """The 'Needs attention' list: what a matron has to fix today."""
+    items = []
+
+    waiting = _boarding_waiting(school).count()
+    if waiting:
+        items.append({
+            "icon": "🛏",
+            "text": ("1 boarder has no bed yet" if waiting == 1
+                     else f"{waiting} boarders have no bed yet"),
+            "link_label": "Allocate now",
+            "link_url": "",
+            "modal": "allocate",
+        })
+
+    maintenance = Bed.objects.filter(
+        room__dormitory__school=school, is_under_maintenance=True
+    )
+    maintenance_count = maintenance.count()
+    if maintenance_count:
+        rooms = maintenance.values("room_id").distinct().count()
+        items.append({
+            "icon": "🔧",
+            "text": (
+                f"{maintenance_count} bed is under maintenance in {rooms} "
+                f"room{'s' if rooms != 1 else ''}"
+                if maintenance_count == 1
+                else f"{maintenance_count} beds are under maintenance in {rooms} "
+                     f"room{'s' if rooms != 1 else ''}"
+            ),
+            "link_label": "Open beds page",
+            "link_url": reverse("module_accommodation:bed_list"),
+        })
+
+    over_capacity = (
+        Room.objects.filter(dormitory__school=school, capacity__gt=0)
+        .annotate(bed_count=Count("beds"))
+        .filter(bed_count__gt=F("capacity"))
+        .order_by("-bed_count")[:2]
+    )
+    for room in over_capacity:
+        items.append({
+            "icon": "⚠️",
+            "text": (f"Room {room.room_number} has {room.bed_count} beds, "
+                     f"capacity {room.capacity}"),
+            "link_label": "Review rooms",
+            "link_url": reverse("module_accommodation:room_list"),
+        })
+
+    for dorm in dorms:
+        if dorm.warden_id is None:
+            items.append({
+                "icon": "🧑‍💼",
+                "text": f"{dorm.name} has no warden",
+                "link_label": "Manage dorms",
+                "link_url": reverse("module_accommodation:dorm_list"),
+            })
+
+    return items[:5]
+
+
+def _bed_map(school, dorm_id):
+    """Dorm chips + room/bed grid for the bed-map card."""
+    dorms = list(Dormitory.objects.filter(school=school).order_by("name"))
+    selected = None
+    if dorm_id:
+        selected = next((d for d in dorms if str(d.pk) == str(dorm_id)), None)
+    if selected is None:
+        selected = next((d for d in dorms if d.rooms.exists()), dorms[0] if dorms else None)
+
+    rooms = []
+    if selected is not None:
+        room_list = list(Room.objects.filter(dormitory=selected).order_by("room_number"))
+        beds = list(
+            Bed.objects.filter(room__in=room_list).order_by("bed_number")
+        )
+        active = {
+            alloc.bed_id: alloc
+            for alloc in BedAllocation.objects.filter(
+                bed__in=beds, is_active=True
+            ).select_related("student")
+        }
+        by_room = {}
+        for bed in beds:
+            alloc = active.get(bed.pk)
+            by_room.setdefault(bed.room_id, []).append({
+                "number": bed.bed_number,
+                "status": (
+                    "maintenance" if bed.is_under_maintenance
+                    else "occupied" if bed.is_occupied else "vacant"
+                ),
+                "occupant": alloc.student.name if alloc else "",
+                "alloc_id": alloc.pk if alloc else None,
+            })
+        for room in room_list:
+            room_beds = by_room.get(room.pk, [])
+            rooms.append({
+                "room": room,
+                "beds": room_beds,
+                "occupied": sum(1 for b in room_beds if b["status"] == "occupied"),
+                "total": len(room_beds),
+            })
+    return selected, dorms, rooms
+
+
 @accommodation_required
 def bed_allocations(request):
     school = _user_school(request.user)
     date_filter = request.GET.get("date") or ""
+    search = (request.GET.get("q") or "").strip()
+    dorm_filter = request.GET.get("dorm") or ""
+    status_filter = request.GET.get("status") or ""
+    show_all = request.GET.get("all") == "1"
 
-    allocations = (
-        BedAllocation.objects.select_related(
-            "bed", "bed__room", "bed__room__dormitory", "student", "allocated_by"
-        )
-        .filter(school=school)
-        .order_by("-allocated_date")
-    )
-    if date_filter:
-        allocations = allocations.filter(allocated_date__date=date_filter)
-
-    total_beds = Bed.objects.filter(room__dormitory__school=school).count()
-    occupied_beds = Bed.objects.filter(
-        room__dormitory__school=school, is_occupied=True
-    ).count()
+    dorm_rollup = list(_dorm_rollup(school))
+    total_beds = sum(d.bed_total for d in dorm_rollup)
+    occupied_beds = sum(d.occupied_total for d in dorm_rollup)
+    maintenance_beds = sum(d.maintenance_total for d in dorm_rollup)
+    vacant_beds = max(0, total_beds - occupied_beds - maintenance_beds)
     total_rooms = Room.objects.filter(dormitory__school=school).count()
-    total_dorms = Dormitory.objects.filter(school=school).count()
+    total_dorms = len(dorm_rollup)
 
     allocation_pct = round((occupied_beds / total_beds) * 100, 1) if total_beds else 0
     # Circle math: r=54, circumference ~= 339.3
     dash_offset = round(339.3 * (1 - min(allocation_pct, 100) / 100), 1)
 
+    dorm_rows = []
+    for dorm in dorm_rollup:
+        pct = round((dorm.occupied_total / dorm.bed_total) * 100) if dorm.bed_total else 0
+        dorm_rows.append({
+            "dorm": dorm,
+            "occupied": dorm.occupied_total,
+            "total": dorm.bed_total,
+            "pct": pct,
+            "bar": (
+                "full" if dorm.bed_total and dorm.occupied_total >= dorm.bed_total
+                else "high" if pct >= 90 else "ok"
+            ),
+        })
+
+    allocations = (
+        BedAllocation.objects.select_related(
+            "bed", "bed__room", "bed__room__dormitory", "student", "allocated_by"
+        ).filter(school=school)
+    )
+    if date_filter:
+        allocations = allocations.filter(allocated_date__date=date_filter)
+    if search:
+        allocations = allocations.filter(
+            Q(student__name__icontains=search)
+            | Q(student__student_id__icontains=search)
+        )
+    if dorm_filter:
+        allocations = allocations.filter(bed__room__dormitory_id=dorm_filter)
+    if status_filter == "active":
+        allocations = allocations.filter(is_active=True)
+    elif status_filter == "vacated":
+        allocations = allocations.filter(is_active=False)
+    allocations = allocations.order_by("-allocated_date")
+
+    allocation_total = allocations.count()
+    allocation_rows = list(allocations if show_all else allocations[:12])
+
+    selected_dorm, dorms, bed_map_rooms = _bed_map(school, dorm_filter or request.GET.get("map"))
+
+    beds = (
+        Bed.objects.filter(room__dormitory__school=school)
+        .select_related("room", "room__dormitory")
+        .order_by("room__dormitory__name", "room__room_number", "bed_number")
+    )
+    occupants = {
+        alloc.bed_id: alloc.student.name
+        for alloc in BedAllocation.objects.filter(
+            bed__in=beds, is_active=True
+        ).select_related("student")
+    }
+    bed_options = [
+        {
+            "id": bed.pk,
+            "label": f"{bed.room.dormitory.name} · {bed.room.room_number} · {bed.bed_number}",
+            "occupant": occupants.get(bed.pk, ""),
+        }
+        for bed in beds
+    ]
+
     context = {
-        "allocations": allocations,
+        "school": school,
+        "tab": "allocations" if request.GET.get("tab") == "allocations" else "overview",
+        "can_import": bool(
+            request.user.is_superuser or getattr(request.user, "role", None) == "admin"
+        ),
+        "allocations": allocation_rows,
+        "allocation_total": allocation_total,
+        "allocations_capped": len(allocation_rows) < allocation_total,
+        "show_all_allocations": show_all,
+        "search": search,
+        "dorm_filter": dorm_filter,
+        "status_filter": status_filter,
         "allocated_beds_count": occupied_beds,
+        "vacant_beds_count": vacant_beds,
+        "maintenance_beds_count": maintenance_beds,
         "total_beds_count": total_beds,
         "total_rooms_count": total_rooms,
         "total_dorms_count": total_dorms,
         "allocation_pct": allocation_pct,
         "dash_offset": dash_offset,
+        "dorm_rows": dorm_rows,
+        "attention": _attention_items(school, dorm_rollup),
+        "selected_dorm": selected_dorm,
+        "bed_map_rooms": bed_map_rooms,
+        "bed_options": bed_options,
+        "waiting_boarders": _boarding_waiting(school).count(),
+        "as_at": date_filter or timezone.localdate(),
         "current_date": date_filter or timezone.localdate(),
         "date_filter": date_filter,
         # modal selects
@@ -121,6 +341,102 @@ def bed_allocations(request):
         "dormitories": Dormitory.objects.filter(school=school, is_active=True),
     }
     return render(request, "accommodation/bed_allocations.html", context)
+
+
+@accommodation_required
+@transaction.atomic
+def move_bed(request, allocation_id):
+    """Move a student to another bed, swapping when the target is taken."""
+    school = _user_school(request.user)
+    if request.method != "POST":
+        return redirect("module_accommodation:bed_allocations")
+
+    allocation = get_object_or_404(
+        BedAllocation, pk=allocation_id, school=school, is_active=True
+    )
+    target = get_object_or_404(
+        Bed, pk=request.POST.get("bed"), room__dormitory__school=school
+    )
+
+    if target.pk == allocation.bed_id:
+        messages.info(request, f"{allocation.student.name} is already in that bed.")
+        return redirect(_safe_next(request, reverse("module_accommodation:bed_allocations")))
+    if target.is_under_maintenance:
+        messages.error(request, "That bed is under maintenance — pick another one.")
+        return redirect(_safe_next(request, reverse("module_accommodation:bed_allocations")))
+
+    previous_bed = allocation.bed
+    tenant = BedAllocation.objects.filter(bed=target, is_active=True).select_related(
+        "student"
+    ).first()
+
+    if tenant is not None:
+        # Swap the two boarders. The partial unique constraint only looks at
+        # active rows, so parking the other row inactive while the first one
+        # moves keeps both beds valid throughout the transaction.
+        tenant.is_active = False
+        tenant.save(update_fields=["is_active"])
+        allocation.bed = target
+        allocation.save(update_fields=["bed"])
+        tenant.bed = previous_bed
+        tenant.is_active = True
+        tenant.save(update_fields=["bed", "is_active"])
+        Bed.objects.filter(pk__in=[previous_bed.pk, target.pk]).update(is_occupied=True)
+        _log(
+            request.user, school, "Swapped beds",
+            f"Swapped {allocation.student} and {tenant.student} "
+            f"({previous_bed} ↔ {target})", allocation,
+        )
+        messages.success(
+            request,
+            f"Swapped {allocation.student.name} and {tenant.student.name}.",
+        )
+    else:
+        allocation.bed = target
+        allocation.save(update_fields=["bed"])
+        Bed.objects.filter(pk=previous_bed.pk).update(is_occupied=False)
+        Bed.objects.filter(pk=target.pk).update(is_occupied=True)
+        _log(
+            request.user, school, "Moved bed",
+            f"Moved {allocation.student} from {previous_bed} to {target}", allocation,
+        )
+        messages.success(
+            request,
+            f"{allocation.student.name} moved to {target}.",
+        )
+
+    return redirect(_safe_next(request, reverse("module_accommodation:bed_allocations")))
+
+
+@accommodation_required
+def reports(request):
+    """Boarding occupancy reports for the module."""
+    school = _user_school(request.user)
+    dorm_rollup = list(_dorm_rollup(school))
+    maintenance = (
+        Bed.objects.filter(room__dormitory__school=school, is_under_maintenance=True)
+        .select_related("room", "room__dormitory")
+        .order_by("room__dormitory__name", "room__room_number", "bed_number")
+    )
+    waiting = (
+        _boarding_waiting(school)
+        .select_related("student_class")
+        .order_by("name")[:50]
+    )
+    over_capacity = (
+        Room.objects.filter(dormitory__school=school, capacity__gt=0)
+        .annotate(bed_count=Count("beds"))
+        .filter(bed_count__gt=F("capacity"))
+        .select_related("dormitory")
+        .order_by("dormitory__name", "room_number")
+    )
+    return render(request, "accommodation/reports.html", {
+        "school": school,
+        "dorms": dorm_rollup,
+        "maintenance_beds": maintenance,
+        "waiting_boarders": waiting,
+        "over_capacity_rooms": over_capacity,
+    })
 
 
 @accommodation_required

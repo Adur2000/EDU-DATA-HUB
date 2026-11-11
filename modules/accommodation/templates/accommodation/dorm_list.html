@@ -34,9 +34,9 @@
   .acc-check{transform:scale(1.2);}
 </style>
 
-<div class="acc-layout">
-    {% include "accommodation/includes/sub_sidebar.html" with active="dorms" %}
+{% include "accommodation/includes/tabs.html" with active="dorms" inset=1 %}
 
+<div class="acc-layout">
     <main class="acc-main">
         <div class="acc-card">
             <div class="acc-hdr">

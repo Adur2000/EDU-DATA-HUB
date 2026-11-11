@@ -1,488 +1,171 @@
-{% extends "base.html" %}
-{% load static %}
+{% extends "erp/erp_shell.html" %}
+{% load erp_tags %}
 
-{% block content %}
-<style>
-  .erp-container{max-width:1400px;margin:0 auto;padding:18px;}
-  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px;margin-bottom:20px;}
-  .kpi-card{background:#fff;border-radius:10px;padding:14px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.07);border-left:4px solid #2575fc;}
-  .kpi-card.danger{border-left-color:#dc3545;} .kpi-card.success{border-left-color:#28a745;} .kpi-card.warning{border-left-color:#ffc107;} .kpi-card.purple{border-left-color:#6f42c1;}
-  .kpi-number{font-size:2rem;font-weight:800;color:#333;line-height:1;} .kpi-label{font-size:.72rem;color:#666;margin-top:4px;}
-  body.dark-mode .kpi-card{background:#2a2a2a;} body.dark-mode .kpi-number{color:#eee;}
-  .tab-nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;border-bottom:2px solid #dee2e6;padding-bottom:6px;}
-  .tab-btn{padding:7px 16px;border:none;background:#e9ecef;border-radius:6px 6px 0 0;cursor:pointer;font-size:.82rem;font-weight:600;color:#495057;transition:.2s;}
-  .tab-btn.active,.tab-btn:hover{background:#2575fc;color:#fff;}
-  .tab-panel{display:none;} .tab-panel.active{display:block;}
-  .section-card{background:#fff;border-radius:10px;padding:18px;box-shadow:0 2px 8px rgba(0,0,0,.06);margin-bottom:16px;}
-  body.dark-mode .section-card{background:#2a2a2a;}
-  .section-title{font-size:1rem;font-weight:700;color:#2575fc;margin-bottom:12px;}
-  .badge{display:inline-block;padding:3px 9px;border-radius:12px;font-size:.72rem;font-weight:600;}
-  .badge-success{background:#d1e7dd;color:#0f5132;} .badge-warning{background:#fff3cd;color:#856404;} .badge-danger{background:#f8d7da;color:#721c24;} .badge-info{background:#cff4fc;color:#055160;} .badge-purple{background:#e2d9f3;color:#4a2b8f;} .badge-secondary{background:#e2e3e5;color:#41464b;}
-  .data-table{width:100%;border-collapse:collapse;font-size:.83rem;}
-  .data-table th{background:#f0f4ff;padding:9px 10px;text-align:left;font-weight:700;border-bottom:2px solid #dee2e6;}
-  .data-table td{padding:8px 10px;border-bottom:1px solid #f0f0f0;vertical-align:middle;}
-  .data-table tr:hover{background:#f8f9ff;}
-  body.dark-mode .data-table th{background:#333;} body.dark-mode .data-table td{border-color:#444;}
-  .btn{padding:7px 16px;border-radius:6px;border:none;cursor:pointer;font-size:.83rem;font-weight:600;}
-  .btn-primary{background:#2575fc;color:#fff;} .btn-danger{background:#dc3545;color:#fff;} .btn-success{background:#28a745;color:#fff;} .btn-warning{background:#ffc107;color:#333;}
-  .btn-sm{padding:4px 10px;font-size:.75rem;}
-  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;padding:20px;}
-  .modal-overlay.open{display:flex;}
-  .modal-box{background:#fff;border-radius:12px;padding:26px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.18);}
-  body.dark-mode .modal-box{background:#2a2a2a;color:#eee;}
-  .modal-title{font-size:1.1rem;font-weight:700;color:#2575fc;margin-bottom:16px;}
-  .form-group{margin-bottom:12px;}
-  .form-group label{display:block;font-size:.8rem;font-weight:600;color:#555;margin-bottom:4px;}
-  body.dark-mode .form-group label{color:#bbb;}
-  .form-control{width:100%;padding:8px 10px;border:1px solid #ced4da;border-radius:6px;font-size:.85rem;box-sizing:border-box;}
-  body.dark-mode .form-control{background:#333;color:#eee;border-color:#555;}
-  @media(max-width:600px){.kpi-grid{grid-template-columns:repeat(2,1fr);}.tab-btn{font-size:.75rem;padding:6px 10px;}}
-</style>
+{% block erp_content %}
 
-<div class="erp-container">
-  <!-- Header -->
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
-    <div>
-      <h2 style="margin:0;font-size:1.4rem;color:#2575fc;">🏭 ERP Operations &amp; Inventory</h2>
-      <p style="margin:2px 0 0;font-size:.82rem;color:#888;">Suppliers, Purchase Orders, HR Reviews &amp; Asset Depreciation</p>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button class="btn btn-primary btn-sm" onclick="openModal('addSupplierModal')">➕ Supplier</button>
-      <button class="btn btn-success btn-sm" onclick="openModal('addPOModal')">📋 Purchase Order</button>
-      <button class="btn btn-sm" style="background:#6f42c1;color:#fff;" onclick="openModal('addReviewModal')">⭐ Performance Review</button>
-      <button class="btn btn-warning btn-sm" onclick="openModal('addExitModal')">🚪 Exit Request</button>
-    </div>
+{% if can_assets %}
+  <div class="section-label">Assets</div>
+  <div class="kpi-grid">
+    {% for kpi in kpi_assets %}
+      <div class="kpi tone-{{ kpi.tone }}">
+        <div class="kpi-value{% if kpi.label == 'Total asset value' %} money{% endif %}">{{ kpi.value }}</div>
+        <div class="kpi-label">{{ kpi.label }}</div>
+      </div>
+    {% endfor %}
   </div>
+{% endif %}
 
-  <!-- Alert banners -->
-  {% if active_alerts %}
-  <div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:10px 16px;margin-bottom:14px;font-size:.84rem;font-weight:600;color:#856404;">
-    ⚠ {{ active_alerts }} active stock alert{{ active_alerts|pluralize }} need attention.
+{% if can_ops %}
+  <div class="section-label">Operations and people</div>
+  <div class="kpi-grid">
+    {% for kpi in kpi_ops %}
+      <div class="kpi tone-{{ kpi.tone }}">
+        <div class="kpi-value">{{ kpi.value }}</div>
+        <div class="kpi-label">{{ kpi.label }}</div>
+      </div>
+    {% endfor %}
   </div>
+{% endif %}
+
+<div class="ov">
+
+  {% if can_assets %}
+  <section class="panel ov-donut">
+    <div class="panel-head">
+      <h2 class="panel-title">Asset status</h2>
+    </div>
+    {% if asset_summary.count %}
+      <div class="donut-wrap">
+        <svg class="donut" viewBox="0 0 140 140" role="img" aria-label="Assets by status">
+          <circle class="donut-track" cx="70" cy="70" r="52"></circle>
+          {% for seg in donut %}
+            <circle class="donut-seg" cx="70" cy="70" r="52" style="stroke:{{ seg.color }}"
+                    stroke-dasharray="{{ seg.dash }}" stroke-dashoffset="{{ seg.offset }}"
+                    transform="rotate(-90 70 70)"></circle>
+          {% endfor %}
+          <text class="donut-total" x="70" y="74" text-anchor="middle">{{ asset_summary.count }}</text>
+          <text class="donut-caption" x="70" y="90" text-anchor="middle" font-size="9">assets</text>
+        </svg>
+        <div class="legend">
+          <div class="legend-row"><span class="legend-dot" style="background:var(--brand)"></span>Available<span class="legend-count">{{ asset_summary.available }}</span></div>
+          <div class="legend-row"><span class="legend-dot" style="background:var(--blue)"></span>Assigned<span class="legend-count">{{ asset_summary.assigned }}</span></div>
+          <div class="legend-row"><span class="legend-dot" style="background:var(--warning)"></span>Maintenance<span class="legend-count">{{ asset_summary.maintenance }}</span></div>
+          {% if asset_summary.retired %}
+            <div class="legend-row"><span class="legend-dot" style="background:#94a3b8"></span>Retired<span class="legend-count">{{ asset_summary.retired }}</span></div>
+          {% endif %}
+        </div>
+      </div>
+    {% else %}
+      <div class="empty">
+        <div class="empty-ico">🗂️</div>
+        <p>No assets yet. Add your first asset to see the status breakdown.</p>
+        <a class="btn btn-primary btn-sm" href="{% url 'module_erp:dashboard' %}?section=assets&amp;tab=register&amp;new=asset">Add asset</a>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="panel ov-cat">
+    <div class="panel-head">
+      <h2 class="panel-title">Current value by category</h2>
+      <a class="panel-link" href="{% url 'module_erp:dashboard' %}?section=assets&amp;tab=depreciation">Depreciation</a>
+    </div>
+    {% for row in categories %}
+      <div class="cat-row">
+        <div class="cat-top"><span>{{ row.label }}</span><b>{{ row.value|kes }}</b></div>
+        <div class="cat-track"><div class="cat-fill" style="width:{{ row.pct }}%"></div></div>
+      </div>
+    {% empty %}
+      <div class="empty">
+        <div class="empty-ico">📊</div>
+        <p>No values recorded yet. Add assets with a current value to see this chart.</p>
+        <a class="btn btn-outline btn-sm" href="{% url 'module_erp:dashboard' %}?section=assets&amp;tab=register">Open register</a>
+      </div>
+    {% endfor %}
+    {% if categories %}
+      <div class="cat-foot">Purchase cost {{ asset_purchase_display }}, current value {{ asset_total_display }}</div>
+    {% endif %}
+  </section>
   {% endif %}
 
-  <!-- KPIs -->
-  <div class="kpi-grid">
-    <div class="kpi-card"><div class="kpi-number">{{ total_suppliers }}</div><div class="kpi-label">Active Suppliers</div></div>
-    <div class="kpi-card {% if pending_pos %}warning{% else %}success{% endif %}"><div class="kpi-number">{{ pending_pos }}</div><div class="kpi-label">Pending POs</div></div>
-    <div class="kpi-card {% if active_alerts %}danger{% else %}success{% endif %}"><div class="kpi-number">{{ active_alerts }}</div><div class="kpi-label">Stock Alerts</div></div>
-    <div class="kpi-card purple"><div class="kpi-number">{{ pending_reviews }}</div><div class="kpi-label">Pending Reviews</div></div>
-    <div class="kpi-card {% if pending_exits %}warning{% else %}success{% endif %}"><div class="kpi-number">{{ pending_exits }}</div><div class="kpi-label">Exit Requests</div></div>
-    <div class="kpi-card"><div class="kpi-number">Ksh {{ total_asset_value|floatformat:0 }}</div><div class="kpi-label">Total Asset Value</div></div>
-  </div>
-
-  <!-- Quick links to existing modules -->
-  <div class="section-card" style="padding:12px 18px;margin-bottom:16px;">
-    <div style="font-weight:700;font-size:.85rem;color:#2575fc;margin-bottom:10px;">⚡ Quick Access</div>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;">
-      <a href="{% url 'store_dashboard' %}" class="btn btn-sm" style="background:#e9ecef;color:#333;">🏪 Store Dashboard</a>
-      <a href="{% url 'hr_dashboard' %}" class="btn btn-sm" style="background:#e9ecef;color:#333;">👥 HR &amp; Payroll</a>
-      <a href="{% url 'asset_dashboard' %}" class="btn btn-sm" style="background:#e9ecef;color:#333;">🏷️ Asset Management</a>
-      <a href="{% url 'accounting_dashboard' %}" class="btn btn-sm" style="background:#e9ecef;color:#333;">💰 Accounting</a>
+  <section class="panel ov-attention">
+    <div class="panel-head">
+      <h2 class="panel-title">Needs attention</h2>
     </div>
-  </div>
-
-  <!-- Tabs -->
-  <div class="tab-nav">
-    <button class="tab-btn active" onclick="switchTab('tab-suppliers',this)">🤝 Suppliers</button>
-    <button class="tab-btn" onclick="switchTab('tab-po',this)">📋 Purchase Orders</button>
-    <button class="tab-btn" onclick="switchTab('tab-alerts',this)">⚠ Stock Alerts {% if active_alerts %}<span class="badge badge-danger">{{ active_alerts }}</span>{% endif %}</button>
-    <button class="tab-btn" onclick="switchTab('tab-reviews',this)">⭐ Performance Reviews</button>
-    <button class="tab-btn" onclick="switchTab('tab-exits',this)">🚪 Exit Requests</button>
-    <button class="tab-btn" onclick="switchTab('tab-depreciation',this)">📉 Depreciation</button>
-  </div>
-
-  <!-- ═══ SUPPLIERS ═══ -->
-  <div id="tab-suppliers" class="tab-panel active">
-    <div class="section-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <div class="section-title" style="margin:0;">🤝 Suppliers</div>
-        <button class="btn btn-primary btn-sm" onclick="openModal('addSupplierModal')">➕ Add Supplier</button>
+    {% for item in attention %}
+      <div class="att-row">
+        <span class="att-ic {{ item.tone }}">{% if item.tone == 'danger' %}⚠{% elif item.tone == 'blue' %}★{% else %}🔧{% endif %}</span>
+        <span class="att-text">{{ item.text }}</span>
+        <a class="att-link" href="{{ item.href }}">{{ item.cta }}</a>
       </div>
-      {% if suppliers %}
-      <div style="overflow-x:auto;">
-        <table class="data-table">
-          <thead><tr><th>Name</th><th>Category</th><th>Contact</th><th>Phone</th><th>Email</th><th>Payment Terms</th><th>Actions</th></tr></thead>
+    {% empty %}
+      <div class="all-clear">✓ All clear — nothing is waiting on you.</div>
+    {% endfor %}
+  </section>
+
+  {% if can_ops %}
+  <section class="panel ov-pos">
+    <div class="panel-head">
+      <h2 class="panel-title">Recent purchase orders</h2>
+      <a class="panel-link" href="{% url 'module_erp:dashboard' %}?section=procurement&amp;tab=purchase-orders">All orders</a>
+    </div>
+    {% if recent_pos %}
+      <div class="table-wrap">
+        <table class="dt">
+          <thead>
+            <tr><th>PO no.</th><th>Supplier</th><th>Amount</th><th>Status</th></tr>
+          </thead>
           <tbody>
-            {% for s in suppliers %}
-            <tr>
-              <td><strong>{{ s.name }}</strong></td>
-              <td><span class="badge badge-info">{{ s.get_category_display }}</span></td>
-              <td>{{ s.contact_person|default:"—" }}</td>
-              <td>{{ s.phone|default:"—" }}</td>
-              <td>{{ s.email|default:"—" }}</td>
-              <td>{{ s.payment_terms|default:"—" }}</td>
-              <td style="white-space:nowrap;">
-                <button class="btn btn-warning btn-sm" onclick="openEditSupplierModal({{ s.pk }},'{{ s.name|escapejs }}','{{ s.contact_person|escapejs }}','{{ s.phone }}','{{ s.email }}','{{ s.category }}','{{ s.tax_id }}','{{ s.payment_terms|escapejs }}')">Edit</button>
-                <form method="post" action="{% url 'module_erp:supplier_delete' s.pk %}" style="display:inline;" onsubmit="return confirm('Delete {{ s.name }}?')">{% csrf_token %}<button class="btn btn-danger btn-sm">Del</button></form>
-              </td>
-            </tr>
+            {% for po in recent_pos %}
+              <tr>
+                <td data-label="PO no." class="cell-name"><a href="{% url 'module_erp:po_detail' po.pk %}">{{ po.po_number }}</a></td>
+                <td data-label="Supplier">{{ po.supplier.name|default:"—" }}</td>
+                <td data-label="Amount" class="num">{{ po.total_amount|kes }}</td>
+                <td data-label="Status"><span class="pill {{ po.status_pill }}">{{ po.get_status_display }}</span></td>
+              </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
-      {% else %}<p style="color:#888;text-align:center;padding:20px 0;">No suppliers added yet.</p>{% endif %}
+    {% else %}
+      <div class="empty">
+        <div class="empty-ico">🧾</div>
+        <p>No purchase orders yet. Create one to start tracking spend.</p>
+        <a class="btn btn-primary btn-sm" href="{% url 'module_erp:dashboard' %}?section=procurement&amp;tab=purchase-orders&amp;new=po">New purchase order</a>
+      </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if can_assets %}
+  <section class="panel ov-maint">
+    <div class="panel-head">
+      <h2 class="panel-title">Upcoming maintenance</h2>
+      <a class="panel-link" href="{% url 'module_erp:dashboard' %}?section=assets&amp;tab=maintenance">All</a>
     </div>
-  </div>
+    {% for job in upcoming_maintenance %}
+      <div class="mini-row">
+        <span class="mini-ic">🔧</span>
+        <div class="mini-main">
+          <b>{{ job.asset.name }}</b>
+          <span>{{ job.maintenance_type }} · due {{ job.scheduled_date|date:"j M" }}</span>
+        </div>
+      </div>
+    {% empty %}
+      <div class="all-clear">✓ No maintenance scheduled.</div>
+    {% endfor %}
+  </section>
+  {% endif %}
 
-  <!-- ═══ PURCHASE ORDERS ═══ -->
-  <div id="tab-po" class="tab-panel">
-    <div class="section-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <div class="section-title" style="margin:0;">📋 Purchase Orders</div>
-        <button class="btn btn-success btn-sm" onclick="openModal('addPOModal')">➕ New PO</button>
-      </div>
-      {% if all_pos %}
-      <div style="overflow-x:auto;">
-        <table class="data-table">
-          <thead><tr><th>PO Number</th><th>Supplier</th><th>Order Date</th><th>Expected Delivery</th><th>Status</th><th>Items</th><th>Actions</th></tr></thead>
-          <tbody>
-            {% for po in all_pos %}
-            <tr>
-              <td><strong>{{ po.po_number }}</strong></td>
-              <td>{{ po.supplier.name|default:"—" }}</td>
-              <td>{{ po.order_date }}</td>
-              <td>{{ po.expected_delivery|default:"—" }}</td>
-              <td>
-                <span class="badge badge-{% if po.status == 'received' %}success{% elif po.status == 'approved' %}info{% elif po.status == 'cancelled' %}danger{% elif po.status == 'submitted' %}warning{% else %}secondary{% endif %}">
-                  {{ po.get_status_display }}
-                </span>
-              </td>
-              <td>{{ po.items.count }}</td>
-              <td style="white-space:nowrap;">
-                <a href="{% url 'module_erp:po_detail' po.pk %}" class="btn btn-primary btn-sm">View</a>
-                {% if po.status == 'draft' or po.status == 'submitted' %}
-                <form method="post" action="{% url 'module_erp:po_approve' po.pk %}" style="display:inline;">{% csrf_token %}<button class="btn btn-success btn-sm">Approve</button></form>
-                {% endif %}
-                {% if po.status == 'approved' %}
-                <form method="post" action="{% url 'module_erp:po_receive' po.pk %}" style="display:inline;">{% csrf_token %}<button class="btn btn-sm" style="background:#6f42c1;color:#fff;">Receive</button></form>
-                {% endif %}
-                {% if po.status not in 'received,cancelled' %}
-                <form method="post" action="{% url 'module_erp:po_cancel' po.pk %}" style="display:inline;" onsubmit="return confirm('Cancel this PO?')">{% csrf_token %}<button class="btn btn-danger btn-sm">Cancel</button></form>
-                {% endif %}
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}<p style="color:#888;text-align:center;padding:20px 0;">No purchase orders yet.</p>{% endif %}
+  <section class="panel ov-quick">
+    <div class="panel-head">
+      <h2 class="panel-title">Quick access</h2>
     </div>
-  </div>
-
-  <!-- ═══ STOCK ALERTS ═══ -->
-  <div id="tab-alerts" class="tab-panel">
-    <div class="section-card">
-      <div class="section-title">⚠ Active Stock Alerts</div>
-      {% if stock_alerts %}
-      <table class="data-table">
-        <thead><tr><th>Item</th><th>Alert Type</th><th>Current Qty</th><th>Reorder Level</th><th>Status</th><th>Actions</th></tr></thead>
-        <tbody>
-          {% for a in stock_alerts %}
-          <tr>
-            <td><strong>{{ a.item_name }}</strong></td>
-            <td><span class="badge badge-{% if a.alert_type == 'out_of_stock' %}danger{% elif a.alert_type == 'expired' %}danger{% else %}warning{% endif %}">{{ a.get_alert_type_display }}</span></td>
-            <td>{{ a.current_quantity }}</td>
-            <td>{{ a.reorder_level }}</td>
-            <td><span class="badge badge-{% if a.status == 'resolved' %}success{% elif a.status == 'acknowledged' %}info{% else %}warning{% endif %}">{{ a.get_status_display }}</span></td>
-            <td style="white-space:nowrap;">
-              {% if a.status == 'active' %}
-              <form method="post" action="{% url 'module_erp:alert_acknowledge' a.pk %}" style="display:inline;">{% csrf_token %}<button class="btn btn-warning btn-sm">Acknowledge</button></form>
-              {% endif %}
-              {% if a.status != 'resolved' %}
-              <form method="post" action="{% url 'module_erp:alert_resolve' a.pk %}" style="display:inline;">{% csrf_token %}<button class="btn btn-success btn-sm">Resolve</button></form>
-              {% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-      {% else %}<p style="color:#888;text-align:center;padding:20px 0;">No active stock alerts. ✅</p>{% endif %}
+    <div class="chips">
+      <a class="chip" href="{% url 'store_dashboard' %}">🏪 Store Dashboard</a>
+      <a class="chip" href="{% url 'hr_dashboard' %}">👥 HR &amp; Payroll</a>
+      <a class="chip" href="{% url 'accounting_dashboard' %}">🧾 Accounting</a>
     </div>
-  </div>
+  </section>
 
-  <!-- ═══ PERFORMANCE REVIEWS ═══ -->
-  <div id="tab-reviews" class="tab-panel">
-    <div class="section-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <div class="section-title" style="margin:0;">⭐ Staff Performance Reviews</div>
-        <button class="btn btn-sm" style="background:#6f42c1;color:#fff;" onclick="openModal('addReviewModal')">➕ Add Review</button>
-      </div>
-      {% if reviews %}
-      <div style="overflow-x:auto;">
-        <table class="data-table">
-          <thead><tr><th>Staff</th><th>Period</th><th>Overall</th><th>Strengths</th><th>Reviewed By</th><th>Date</th><th>Acknowledged</th><th>Actions</th></tr></thead>
-          <tbody>
-            {% for r in reviews %}
-            <tr>
-              <td><strong>{{ r.staff.full_name }}</strong></td>
-              <td>{{ r.review_period }}</td>
-              <td>
-                <span style="color:{% if r.overall_rating >= 4 %}#28a745{% elif r.overall_rating == 3 %}#ffc107{% else %}#dc3545{% endif %};font-weight:700;">
-                  {{ r.overall_rating }}/5 {{ r.get_overall_rating_display|truncatechars:20 }}
-                </span>
-              </td>
-              <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ r.strengths|default:"—"|truncatechars:40 }}</td>
-              <td>{{ r.reviewed_by.get_full_name|default:"—" }}</td>
-              <td style="font-size:.78rem;">{{ r.review_date }}</td>
-              <td>{% if r.staff_acknowledged %}<span class="badge badge-success">Yes</span>{% else %}<span class="badge badge-warning">No</span>{% endif %}</td>
-              <td style="white-space:nowrap;">
-                <form method="post" action="{% url 'module_erp:review_delete' r.pk %}" style="display:inline;" onsubmit="return confirm('Delete this review?')">{% csrf_token %}<button class="btn btn-danger btn-sm">Del</button></form>
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}<p style="color:#888;text-align:center;padding:20px 0;">No performance reviews yet.</p>{% endif %}
-    </div>
-  </div>
-
-  <!-- ═══ EXIT REQUESTS ═══ -->
-  <div id="tab-exits" class="tab-panel">
-    <div class="section-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <div class="section-title" style="margin:0;">🚪 Exit / Offboarding Requests</div>
-        <button class="btn btn-warning btn-sm" onclick="openModal('addExitModal')">➕ New Exit Request</button>
-      </div>
-      {% if all_exits %}
-      <div style="overflow-x:auto;">
-        <table class="data-table">
-          <thead><tr><th>Staff</th><th>Type</th><th>Exit Date</th><th>Reason</th><th>Status</th><th>Clearance</th><th>Actions</th></tr></thead>
-          <tbody>
-            {% for e in all_exits %}
-            <tr>
-              <td><strong>{{ e.staff.full_name }}</strong></td>
-              <td><span class="badge badge-info">{{ e.get_exit_type_display }}</span></td>
-              <td>{{ e.requested_exit_date }}</td>
-              <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ e.reason|truncatechars:50 }}</td>
-              <td><span class="badge badge-{% if e.status == 'completed' %}success{% elif e.status == 'rejected' %}danger{% elif e.status == 'approved' %}info{% else %}warning{% endif %}">{{ e.get_status_display }}</span></td>
-              <td>{% if e.clearance_completed %}<span class="badge badge-success">Done</span>{% else %}<span class="badge badge-secondary">Pending</span>{% endif %}</td>
-              <td style="white-space:nowrap;">
-                {% if e.status == 'submitted' %}
-                <button class="btn btn-success btn-sm" onclick="openApproveExitModal({{ e.pk }})">Approve</button>
-                {% endif %}
-                {% if e.status == 'approved' %}
-                <form method="post" action="{% url 'module_erp:exit_complete' e.pk %}" style="display:inline;">{% csrf_token %}<button class="btn btn-sm" style="background:#6f42c1;color:#fff;">Complete</button></form>
-                {% endif %}
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}<p style="color:#888;text-align:center;padding:20px 0;">No exit requests.</p>{% endif %}
-    </div>
-  </div>
-
-  <!-- ═══ DEPRECIATION ═══ -->
-  <div id="tab-depreciation" class="tab-panel">
-    <div class="section-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <div class="section-title" style="margin:0;">📉 Asset Depreciation Schedule</div>
-        <button class="btn btn-primary btn-sm" onclick="openModal('calcDepreciationModal')">📉 Calculate</button>
-      </div>
-      {% if depreciations %}
-      <div style="overflow-x:auto;">
-        <table class="data-table">
-          <thead><tr><th>Asset</th><th>Year</th><th>Opening Value</th><th>Depreciation</th><th>Closing Value</th><th>Rate %</th><th>By</th><th></th></tr></thead>
-          <tbody>
-            {% for d in depreciations %}
-            <tr>
-              <td><strong>{{ d.asset.name }}</strong></td>
-              <td>{{ d.financial_year }}</td>
-              <td>Ksh {{ d.opening_value|floatformat:2 }}</td>
-              <td style="color:#dc3545;">- Ksh {{ d.depreciation_amount|floatformat:2 }}</td>
-              <td style="font-weight:700;">Ksh {{ d.closing_value|floatformat:2 }}</td>
-              <td>{{ d.depreciation_rate }}%</td>
-              <td style="font-size:.78rem;">{{ d.calculated_by.get_full_name|default:"—" }}</td>
-              <td>
-                <form method="post" action="{% url 'module_erp:depreciation_delete' d.pk %}" style="display:inline;" onsubmit="return confirm('Remove?')">{% csrf_token %}<button class="btn btn-danger btn-sm">Del</button></form>
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}<p style="color:#888;text-align:center;padding:20px 0;">No depreciation records yet. Select an asset to calculate.</p>{% endif %}
-    </div>
-  </div>
-
-</div><!-- /erp-container -->
-
-<!-- ═══ MODALS ═══ -->
-
-<!-- Add Supplier -->
-<div class="modal-overlay" id="addSupplierModal">
-  <div class="modal-box">
-    <div class="modal-title">🤝 Add Supplier</div>
-    <form method="post" action="{% url 'module_erp:supplier_add' %}">
-      {% csrf_token %}
-      <div class="form-group"><label>Company Name *</label><input type="text" name="name" class="form-control" required></div>
-      <div class="form-group"><label>Contact Person</label><input type="text" name="contact_person" class="form-control"></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <div class="form-group"><label>Phone</label><input type="text" name="phone" class="form-control"></div>
-        <div class="form-group"><label>Email</label><input type="email" name="email" class="form-control"></div>
-      </div>
-      <div class="form-group"><label>Category</label><select name="category" class="form-control"><option value="stationery">Stationery &amp; Books</option><option value="food">Food &amp; Kitchen</option><option value="lab">Lab Equipment</option><option value="it">IT &amp; Electronics</option><option value="furniture">Furniture</option><option value="uniforms">Uniforms</option><option value="maintenance">Maintenance</option><option value="other">Other</option></select></div>
-      <div class="form-group"><label>Tax ID / KRA PIN</label><input type="text" name="tax_id" class="form-control"></div>
-      <div class="form-group"><label>Payment Terms</label><input type="text" name="payment_terms" class="form-control" placeholder="e.g. Net 30, Cash on Delivery"></div>
-      <div class="form-group"><label>Address</label><textarea name="address" class="form-control" rows="2"></textarea></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addSupplierModal')">Cancel</button>
-        <button type="submit" class="btn btn-primary">Add Supplier</button>
-      </div>
-    </form>
-  </div>
 </div>
-
-<!-- Edit Supplier -->
-<div class="modal-overlay" id="editSupplierModal">
-  <div class="modal-box">
-    <div class="modal-title">✏️ Edit Supplier</div>
-    <form method="post" id="editSupplierForm" action="">
-      {% csrf_token %}
-      <div class="form-group"><label>Company Name *</label><input type="text" id="esName" name="name" class="form-control" required></div>
-      <div class="form-group"><label>Contact Person</label><input type="text" id="esContact" name="contact_person" class="form-control"></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <div class="form-group"><label>Phone</label><input type="text" id="esPhone" name="phone" class="form-control"></div>
-        <div class="form-group"><label>Email</label><input type="email" id="esEmail" name="email" class="form-control"></div>
-      </div>
-      <div class="form-group"><label>Category</label><select id="esCat" name="category" class="form-control"><option value="stationery">Stationery</option><option value="food">Food</option><option value="lab">Lab</option><option value="it">IT</option><option value="furniture">Furniture</option><option value="uniforms">Uniforms</option><option value="maintenance">Maintenance</option><option value="other">Other</option></select></div>
-      <div class="form-group"><label>Tax ID</label><input type="text" id="esTax" name="tax_id" class="form-control"></div>
-      <div class="form-group"><label>Payment Terms</label><input type="text" id="esTerms" name="payment_terms" class="form-control"></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('editSupplierModal')">Cancel</button>
-        <button type="submit" class="btn btn-warning">Update</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- New PO -->
-<div class="modal-overlay" id="addPOModal">
-  <div class="modal-box">
-    <div class="modal-title">📋 Create Purchase Order</div>
-    <form method="post" action="{% url 'module_erp:po_add' %}">
-      {% csrf_token %}
-      <div class="form-group"><label>Supplier</label><select name="supplier_id" class="form-control"><option value="">— No Supplier Yet —</option>{% for s in suppliers %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <div class="form-group"><label>Order Date</label><input type="date" name="order_date" class="form-control"></div>
-        <div class="form-group"><label>Expected Delivery</label><input type="date" name="expected_delivery" class="form-control"></div>
-      </div>
-      <div class="form-group"><label>Notes</label><textarea name="notes" class="form-control" rows="2"></textarea></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addPOModal')">Cancel</button>
-        <button type="submit" class="btn btn-success">Create PO</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- Add Performance Review -->
-<div class="modal-overlay" id="addReviewModal">
-  <div class="modal-box">
-    <div class="modal-title">⭐ Staff Performance Review</div>
-    <form method="post" action="{% url 'module_erp:review_add' %}">
-      {% csrf_token %}
-      <div class="form-group"><label>Staff Member *</label><select name="staff_id" class="form-control" required><option value="">— Select Staff —</option>{% for s in staff_list %}<option value="{{ s.pk }}">{{ s.full_name }}</option>{% endfor %}</select></div>
-      <div class="form-group"><label>Review Period *</label><input type="text" name="review_period" class="form-control" required placeholder="e.g. Term 2 2025, Annual 2025"></div>
-      <div class="form-group"><label>Review Date</label><input type="date" name="review_date" class="form-control"></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <div class="form-group"><label>Overall Rating *</label><select name="overall_rating" class="form-control" required><option value="5">5 – Outstanding</option><option value="4">4 – Exceeds Expectations</option><option value="3" selected>3 – Meets Expectations</option><option value="2">2 – Below Expectations</option><option value="1">1 – Needs Improvement</option></select></div>
-        <div class="form-group"><label>Teaching Quality</label><select name="teaching_quality" class="form-control"><option value="">—</option><option value="5">5</option><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1</option></select></div>
-      </div>
-      <div class="form-group"><label>Strengths</label><textarea name="strengths" class="form-control" rows="2"></textarea></div>
-      <div class="form-group"><label>Areas for Improvement</label><textarea name="areas_for_improvement" class="form-control" rows="2"></textarea></div>
-      <div class="form-group"><label>Goals for Next Period</label><textarea name="goals_next_period" class="form-control" rows="2"></textarea></div>
-      <div class="form-group"><label>Reviewer Comments</label><textarea name="reviewer_comments" class="form-control" rows="2"></textarea></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addReviewModal')">Cancel</button>
-        <button type="submit" class="btn btn-sm" style="background:#6f42c1;color:#fff;">Save Review</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- Add Exit Request -->
-<div class="modal-overlay" id="addExitModal">
-  <div class="modal-box">
-    <div class="modal-title">🚪 Submit Exit Request</div>
-    <form method="post" action="{% url 'module_erp:exit_add' %}">
-      {% csrf_token %}
-      <div class="form-group"><label>Staff Member *</label><select name="staff_id" class="form-control" required><option value="">— Select Staff —</option>{% for s in staff_list %}<option value="{{ s.pk }}">{{ s.full_name }}</option>{% endfor %}</select></div>
-      <div class="form-group"><label>Exit Type *</label><select name="exit_type" class="form-control" required><option value="resignation">Resignation</option><option value="termination">Termination</option><option value="retirement">Retirement</option><option value="contract_end">Contract End</option><option value="transfer">Transfer</option></select></div>
-      <div class="form-group"><label>Requested Exit Date *</label><input type="date" name="requested_exit_date" class="form-control" required></div>
-      <div class="form-group"><label>Reason *</label><textarea name="reason" class="form-control" rows="3" required></textarea></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('addExitModal')">Cancel</button>
-        <button type="submit" class="btn btn-warning">Submit</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- Approve Exit Modal -->
-<div class="modal-overlay" id="approveExitModal">
-  <div class="modal-box">
-    <div class="modal-title">✅ Approve Exit Request</div>
-    <form method="post" id="approveExitForm" action="">
-      {% csrf_token %}
-      <div class="form-group"><label>Exit Interview Notes</label><textarea name="exit_interview_notes" class="form-control" rows="4"></textarea></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('approveExitModal')">Cancel</button>
-        <button type="submit" class="btn btn-success">Approve Exit</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- Calculate Depreciation -->
-<div class="modal-overlay" id="calcDepreciationModal">
-  <div class="modal-box">
-    <div class="modal-title">📉 Calculate Asset Depreciation</div>
-    <form method="post" action="{% url 'module_erp:depreciation_calculate' %}">
-      {% csrf_token %}
-      <div class="form-group"><label>Asset *</label><select name="asset_id" class="form-control" required><option value="">— Select Asset —</option>{% for a in assets %}<option value="{{ a.pk }}">{{ a.name }} ({{ a.category }})</option>{% endfor %}</select></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <div class="form-group"><label>Financial Year *</label><input type="text" name="financial_year" class="form-control" placeholder="e.g. 2025" required></div>
-        <div class="form-group"><label>Depreciation Rate %</label><input type="number" name="depreciation_rate" class="form-control" value="20" step="0.01" min="0" max="100"></div>
-      </div>
-      <p style="font-size:.78rem;color:#888;">Straight-line depreciation. Opening value taken from last recorded year, or original purchase cost.</p>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="closeModal('calcDepreciationModal')">Cancel</button>
-        <button type="submit" class="btn btn-primary">Calculate</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<script>
-  function switchTab(id, btn) {
-    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-    document.getElementById(id).classList.add("active");
-    btn.classList.add("active");
-  }
-  function openModal(id) { document.getElementById(id).classList.add("open"); }
-  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
-  document.querySelectorAll(".modal-overlay").forEach(o => {
-    o.addEventListener("click", e => { if (e.target === o) o.classList.remove("open"); });
-  });
-  function openEditSupplierModal(pk, name, contact, phone, email, cat, tax, terms) {
-    document.getElementById("editSupplierForm").action = "/modules/erp/suppliers/" + pk + "/edit/";
-    document.getElementById("esName").value = name;
-    document.getElementById("esContact").value = contact;
-    document.getElementById("esPhone").value = phone;
-    document.getElementById("esEmail").value = email;
-    document.getElementById("esCat").value = cat;
-    document.getElementById("esTax").value = tax;
-    document.getElementById("esTerms").value = terms;
-    openModal("editSupplierModal");
-  }
-  function openApproveExitModal(pk) {
-    document.getElementById("approveExitForm").action = "/modules/erp/exit/" + pk + "/approve/";
-    openModal("approveExitModal");
-  }
-</script>
 {% endblock %}

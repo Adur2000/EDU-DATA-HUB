@@ -1,7 +1,8 @@
 {% extends "alumni/base_alumni.html" %}
 {% block alum_actions %}
-  <button class="alum-btn gold" onclick="openAlumModal('donate-modal')">💳 Record donation</button>
-  <button class="alum-btn secondary" onclick="openAlumModal('pledge-modal')">🤝 Add pledge</button>
+  <button class="alum-btn outline" type="button" onclick="openAlumModal('donate-modal')">Record donation</button>
+  <button class="alum-btn outline" type="button" onclick="openAlumModal('pledge-modal')">Add pledge</button>
+  <button class="alum-btn dark" type="button" onclick="openAlumModal('campaign-modal')">+ New campaign</button>
 {% endblock %}
 {% block alum_content %}
 
@@ -37,7 +38,7 @@
       {% endfor %}
     </div>
 
-    <div class="alum-card">
+    <div class="alum-card" id="donations">
       <h2>🧾 Donations {% if pending_count %}<span class="badge b-yellow">{{ pending_count }} need confirmation</span>{% endif %}</h2>
       <div style="overflow-x:auto">
       <table class="alum-table">
@@ -85,7 +86,7 @@
   </div>
 
   <div>
-    <div class="alum-card">
+    <div class="alum-card" id="donor-wall">
       <h2>🏅 Donor wall</h2>
       <ul class="mini-list">
         {% for r in donor_wall %}
@@ -99,7 +100,7 @@
       </ul>
     </div>
 
-    <div class="alum-card">
+    <div class="alum-card" id="pledges">
       <h2>🤝 Active pledges</h2>
       <ul class="mini-list">
         {% for p in pledges %}
@@ -115,40 +116,8 @@
   </div>
 </div>
 
-<!-- DONATE MODAL -->
-<div class="modal" id="donate-modal">
-  <div class="modal-box">
-    <h3>💳 Record a donation</h3>
-    <p class="muted">Donations are recorded as <strong>pending</strong> and finalised against the school's M-Pesa paybill statement (or the M-Pesa STK push once MPESA_* keys are configured).</p>
-    <form method="post" action="{% url 'module_alumni:donation_create' %}" class="alum-form">
-      {% csrf_token %}
-      <div>
-        <label>Alumni</label>
-        <select name="alumni_id">
-          <option value="">— guest donor —</option>
-          {% for a in alumni_list %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}
-        </select>
-      </div>
-      <div>
-        <label>Campaign</label>
-        <select name="campaign_id">
-          <option value="">General fund</option>
-          {% for c in campaigns %}<option value="{{ c.id }}">{{ c.title }}</option>{% endfor %}
-        </select>
-      </div>
-      <div><label>Amount (KES) *</label><input type="number" name="amount" min="1" step="0.01" required placeholder="e.g. 5000"></div>
-      <div><label>Type</label><select name="donation_type"><option value="one_time">One-time</option><option value="monthly">Monthly</option><option value="annual">Annual pledge</option></select></div>
-      <div><label>M-Pesa phone *</label><input name="phone" required placeholder="07XXXXXXXX or 2547XXXXXXXX"></div>
-      <div><label>Donor name</label><input name="donor_name" placeholder="If guest donor"></div>
-      <div><label>Donor email</label><input type="email" name="donor_email" placeholder="For the thank-you &amp; receipt"></div>
-      <div><label><input type="checkbox" name="is_anonymous"> Donate anonymously</label></div>
-      <div class="full modal-actions">
-        <button type="button" class="alum-btn ghost" onclick="closeAlumModals()">Cancel</button>
-        <button class="alum-btn gold" type="submit">Record donation</button>
-      </div>
-    </form>
-  </div>
-</div>
+{% include "alumni/includes/donation_modal.html" with modal_id="donate-modal" %}
+{% include "alumni/includes/campaign_modal.html" with modal_id="campaign-modal" %}
 
 <!-- PLEDGE MODAL -->
 <div class="modal" id="pledge-modal">

@@ -39,6 +39,45 @@ from .services import (
 INDUSTRY_CHOICES = AlumniCareer._meta.get_field("industry").choices
 PURPOSE_CHOICES = DonationCampaign._meta.get_field("purpose").choices
 
+# Donor recognition ladder — mirrors services.record_donation so the dashboard
+# and the donor wall can never disagree.
+TIER_LADDER = [
+    (500_000, "legacy", "Legacy"),
+    (200_000, "platinum", "Platinum"),
+    (100_000, "gold", "Gold"),
+    (25_000, "silver", "Silver"),
+    (1_000, "bronze", "Bronze"),
+]
+
+
+def short_kes(value):
+    """4820000 -> '4.82M'; 8500 -> '8.5K'; 640 -> '640'."""
+    value = float(value or 0)
+    if value >= 1_000_000:
+        return f"{(value / 1_000_000):.2f}".rstrip("0").rstrip(".") + "M"
+    if value >= 1_000:
+        return f"{(value / 1_000):.1f}".rstrip("0").rstrip(".") + "K"
+    return f"{value:,.0f}"
+
+
+def tier_for(total):
+    """Recognition tier for a donor's lifetime giving."""
+    for floor, key, label in TIER_LADDER:
+        if float(total or 0) >= floor:
+            return key, label
+    return "", ""
+
+
+def _due_this_month(pledge, today):
+    """Monthly/quarterly/annual pledge due in the current month."""
+    if pledge.start_date > today:
+        return False
+    if pledge.frequency == "monthly":
+        return True
+    step = 3 if pledge.frequency == "quarterly" else 12
+    months = (today.year - pledge.start_date.year) * 12 + (today.month - pledge.start_date.month)
+    return months % step == 0
+
 
 def alumni_gate(view_func):
     return login_required(subscription_required(view_func))
@@ -78,43 +117,130 @@ def _teachers(school):
 @require_perm("can_access_alumni")
 @alumni_gate
 def dashboard(request):
+    """Alumni & fundraising control centre: one screen for community,
+    campaigns, money and the chores that keep them moving."""
     school = school_or_first(request)
+    today = timezone.localdate()
     alumni = _alumni(school)
     verified = alumni.filter(verification_status__in=["student_id", "teacher", "admin"])
-    campaigns = scoped(DonationCampaign.objects.filter(is_active=True), school)
-    donations = scoped(Donation.objects.all(), school)
-    raised = donations.filter(status="paid").aggregate(t=Sum("amount"))["t"] or 0
-    active_matches = scoped(MentorMenteeMatch.objects.filter(status="active"), school)
-    featured = alumni.filter(is_featured=True)[:6]
-    recent_donations = donations.select_related("alumni", "campaign")[:8]
-    upcoming_reunions = scoped(Reunion.objects.filter(date__gte=date.today()), school)[:5]
-    upcoming_events = scoped(CareerEvent.objects.filter(date__gte=date.today()), school)[:5]
-    recent_stories = scoped(AlumniStory.objects.filter(is_published=True), school)[:4]
+    alumni_total = alumni.count()
+    verified_total = verified.count()
 
-    # Demographic mini-bars (alumni per graduation decade)
+    all_campaigns = scoped(DonationCampaign.objects.all(), school)
+    campaigns = all_campaigns.filter(is_active=True)
+    donations = scoped(Donation.objects.all(), school)
+    paid = donations.filter(status="paid")
+    raised = paid.aggregate(t=Sum("amount"))["t"] or 0
+    pending_count = donations.filter(status="pending").count()
+    unverified_count = alumni_total - verified_total
+
+    # ---- Campaign spotlight: the active campaign raising the most ----
+    campaign_list = list(campaigns)
+    for c in campaign_list:
+        c.raised_short = short_kes(c.raised)
+        c.target_short = short_kes(c.target_amount)
+        c.pledged_short = short_kes(c.pledged)
+        c.pledge_count = c.donations.filter(status="pledged").count()
+    spotlight = max(campaign_list, key=lambda c: float(c.raised), default=None)
+    other_campaigns = [c for c in campaign_list if c is not spotlight][:4]
+
+    # ---- Recent donations, with each donor's recognition tier ----
+    donor_totals = {}
+    for row in paid.order_by().values("alumni_id", "donor_name").annotate(t=Sum("amount")):
+        key = ("a", row["alumni_id"]) if row["alumni_id"] else ("n", (row["donor_name"] or "").strip().lower())
+        donor_totals[key] = row["t"]
+    recent_donations = list(donations.select_related("alumni", "campaign")[:6])
+    for d in recent_donations:
+        key = ("a", d.alumni_id) if d.alumni_id else ("n", (d.donor_name or "").strip().lower())
+        tier_key, tier_label = tier_for(donor_totals.get(key, 0)) if d.status == "paid" else ("", "")
+        d.tier_key, d.tier_label = tier_key, tier_label
+        d.donor_label = (d.donor_name or (d.alumni.name if d.alumni else "") or "Anonymous").strip()
+
+    # ---- Needs attention: real queues with a direct action ----
+    pledges = list(scoped(Pledge.objects.filter(status="active"), school))
+    due_pledges = [p for p in pledges if _due_this_month(p, today)]
+    attention = []
+    if pending_count:
+        attention.append({
+            "icon": "💳",
+            "text": f"{pending_count} donation{'s' if pending_count != 1 else ''} waiting to be confirmed",
+            "cta": "Review",
+            "href": reverse("module_alumni:fundraising") + "#donations",
+        })
+    if unverified_count:
+        attention.append({
+            "icon": "👤",
+            "text": f"{unverified_count} alumni waiting for verification",
+            "cta": "Verify",
+            "href": reverse("module_alumni:alumni_list") + "?verification=unverified",
+        })
+    if due_pledges:
+        attention.append({
+            "icon": "📅",
+            "text": f"{len(due_pledges)} pledge{'s' if len(due_pledges) != 1 else ''} due this month",
+            "cta": "View",
+            "href": reverse("module_alumni:fundraising") + "#pledges",
+        })
+
+    # ---- Donor recognition distribution ----
+    counts = {row["level"]: row["c"] for row in
+              scoped(DonorRecognition.objects.all(), school).order_by().values("level").annotate(c=Count("id"))}
+    tier_colors = {"bronze": "#b07a3f", "silver": "#a3b1b9", "gold": "#d4a017",
+                   "platinum": "#5b6b83", "legacy": "#12333f"}
+    recognition = [
+        {"key": key, "label": label, "count": counts.get(key, 0), "color": tier_colors[key]}
+        for _floor, key, label in reversed(TIER_LADDER)
+    ]
+    recognition_total = sum(recognition_entry["count"] for recognition_entry in recognition)
+
+    # ---- Alumni by graduation decade (chart) ----
     decades = {}
     for a in alumni:
         d = f"{(a.graduation_year // 10) * 10}s"
         decades[d] = decades.get(d, 0) + 1
-    year_data = sorted(decades.items())
-    max_decade = max((v for _, v in year_data), default=0)
+    peak = max(decades.values(), default=0)
+    decade_rows = [
+        {"label": label, "count": count,
+         "pct": round(100 * count / peak) if peak else 0,
+         "current": label[:4].isdigit() and int(label[:4]) == (today.year // 10) * 10}
+        for label, count in sorted(decades.items())
+    ]
+
+    # ---- Engagement panels ----
+    upcoming_reunions = scoped(Reunion.objects.filter(date__gte=today), school).order_by("date")[:2]
+    upcoming_events = scoped(CareerEvent.objects.filter(date__gte=today), school).order_by("date")[:2]
+    stories = list(scoped(AlumniStory.objects.filter(is_published=True), school).select_related("alumni")[:2])
+    stories_new = scoped(
+        AlumniStory.objects.filter(is_published=True, created_at__year=today.year,
+                                   created_at__month=today.month), school
+    ).count()
 
     ctx = {
         "school": school,
-        "alumni_count": alumni.count(),
-        "verified_count": verified.count(),
+        "alumni_count": alumni_total,
+        "verified_count": verified_total,
+        "verified_pct": round(100 * verified_total / alumni_total) if alumni_total else 0,
+        "new_this_year": alumni.filter(created_at__year=today.year).count(),
         "raised": raised,
-        "campaigns": campaigns,
-        "campaign_count": campaigns.count(),
-        "active_match_count": active_matches.count(),
+        "raised_short": short_kes(raised),
+        "campaign_count": len(campaign_list),
+        "active_match_count": scoped(MentorMenteeMatch.objects.filter(status="active"), school).count(),
         "reunion_rsvps": sum(r.rsvp_count for r in scoped(Reunion.objects.all(), school)),
-        "featured": featured,
+        "spotlight": spotlight,
+        "other_campaigns": other_campaigns,
         "recent_donations": recent_donations,
+        "attention": attention,
+        "recognition": recognition,
+        "recognition_total": recognition_total,
+        "decade_rows": decade_rows,
+        "featured": alumni.filter(is_featured=True)[:3],
         "upcoming_reunions": upcoming_reunions,
         "upcoming_events": upcoming_events,
-        "recent_stories": recent_stories,
-        "year_data": year_data,
-        "max_decade": max_decade,
+        "stories": stories,
+        "stories_new": stories_new,
+        "campaigns": campaign_list,
+        "alumni_list": alumni,
+        "purpose_choices": PURPOSE_CHOICES,
     }
     return render(request, "alumni/dashboard.html", ctx)
 
@@ -131,7 +257,10 @@ def alumni_list(request):
     year = request.GET.get("year", "").strip()
     location = request.GET.get("location", "").strip()
     industry = request.GET.get("industry", "").strip()
+    verification = request.GET.get("verification", "").strip()
 
+    if verification:
+        qs = qs.filter(verification_status=verification)
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(former_student_id__icontains=q) | Q(email__icontains=q))
     if year:
@@ -149,7 +278,9 @@ def alumni_list(request):
         "alumni": qs.distinct(),
         "years": list(years),
         "industry_choices": INDUSTRY_CHOICES,
-        "filters": {"q": q, "year": year, "location": location, "industry": industry},
+        "filters": {"q": q, "year": year, "location": location, "industry": industry,
+                    "verification": verification},
+        "verification_choices": Alumni.VERIFICATION_CHOICES,
     }
     return render(request, "alumni/alumni.html", ctx)
 
@@ -491,6 +622,46 @@ def fundraising(request):
 
 
 @alumni_gate
+def campaign_create(request):
+    """Start a fundraising campaign from the dashboard or the fundraising page."""
+    school = school_or_first(request)
+    if request.method != "POST":
+        return redirect("module_alumni:fundraising")
+
+    title = request.POST.get("title", "").strip()
+    try:
+        target = float(request.POST.get("target_amount") or 0)
+    except ValueError:
+        target = 0
+    if not title or target <= 0:
+        messages.error(request, "A campaign needs a title and a target amount above zero.")
+        return redirect("module_alumni:fundraising")
+
+    from django.core.exceptions import ValidationError
+    from django.db import transaction
+
+    deadline = request.POST.get("deadline") or None
+    try:
+        with transaction.atomic():
+            campaign = DonationCampaign.objects.create(
+                school=school, title=title,
+                purpose=request.POST.get("purpose") or "general",
+                description=request.POST.get("description", "").strip(),
+                target_amount=target,
+                deadline=deadline,
+                image=request.FILES.get("image"),
+            )
+    except (ValidationError, ValueError):
+        messages.error(request, "Could not create the campaign — check the deadline date.")
+        return redirect("module_alumni:fundraising")
+
+    notify(request.user, school,
+           f"🎯 New fundraising campaign: {campaign.title} (KES {target:,.0f} goal).")
+    messages.success(request, f"Campaign '{campaign.title}' is live — start recording donations.")
+    return redirect("module_alumni:fundraising")
+
+
+@alumni_gate
 def donation_create(request):
     school = school_or_first(request)
     if request.method == "POST":
@@ -503,6 +674,8 @@ def donation_create(request):
         except ValueError:
             messages.error(request, "Enter a valid donation amount in KES.")
             return redirect("module_alumni:fundraising")
+        method = request.POST.get("payment_method") or "M-Pesa"
+        mark_paid = request.POST.get("status") == "paid"
         donation = Donation.objects.create(
             school=school, campaign=campaign, alumni=alumni,
             donor_name=request.POST.get("donor_name", "").strip() or (alumni.name if alumni else ""),
@@ -510,9 +683,32 @@ def donation_create(request):
             phone=request.POST.get("phone", "").strip(),
             amount=amount,
             donation_type=request.POST.get("donation_type", "one_time"),
-            payment_method="M-Pesa",
+            payment_method=method,
             is_anonymous=request.POST.get("is_anonymous") == "on",
+            notes=request.POST.get("notes", "").strip(),
         )
+
+        # Cash / bank / cheque: either banked now (paid) or awaiting the money.
+        if mark_paid:
+            donation.status = "paid"
+            donation.save(update_fields=["status"])
+            record_donation(donation)
+            notify(request.user, school,
+                   f"💳 Donation of KES {amount:,.0f} received from {donation.donor_name or 'a donor'}.")
+            messages.success(
+                request,
+                f"Donation of KES {amount:,.0f} recorded as paid — receipt {donation.receipt_number} issued.",
+            )
+            return redirect("module_alumni:fundraising")
+        if method != "M-Pesa":
+            notify(request.user, school,
+                   f"💳 Donation of KES {amount:,.0f} logged as pending ({method}).")
+            messages.success(
+                request,
+                f"Donation of KES {amount:,.0f} recorded as pending ({method}) — confirm it once the money lands.",
+            )
+            return redirect("module_alumni:fundraising")
+
         callback_url = request.build_absolute_uri(reverse("module_alumni:mpesa_callback"))
         success, msg = process_mpesa_stk_push(donation, callback_url=callback_url)
         notify(request.user, school,

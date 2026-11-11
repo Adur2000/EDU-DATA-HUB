@@ -49,7 +49,10 @@
         }
 
         /* ================= TOP NAV ================= */
-        nav {
+        /* Scoped to the ticker: module pages put their own <nav> tab bars in
+           the page body, and the old bare `nav` selector painted those with
+           this gradient, hiding their grey labels. */
+        nav.site-ticker {
             background: linear-gradient(135deg, #155eef, #087f5b);
             padding: 4px 10px;
             min-height: 35px;
@@ -379,6 +382,96 @@
             font-weight: 800 !important;
         }
 
+        /* ============ COMPACT KPI TILES (every dashboard) ============ */
+        /* One compact policy so figures never dominate the page: tiles keep a
+           small footprint, share the row evenly, and drop to two columns on
+           phones. Typography and spacing only — colours stay per-module. */
+        .kpi-grid,
+        .kpi-strip,
+        .kpi-row {
+            display: grid !important;
+            grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)) !important;
+            gap: 10px !important;
+            align-items: stretch;
+        }
+        .kpi-grid > *,
+        .kpi-strip > *,
+        .kpi-row > * { min-width: 0 !important; }
+        .kpi-card,
+        .kpi-strip > .kpi,
+        .kpi-row > .kpi {
+            min-height: 0 !important;
+            padding: 9px 11px !important;
+            border-radius: 10px !important;
+        }
+        .kpi-card h3,
+        .kpi-card strong,
+        .kpi-card .kpi-number,
+        .kpi .n,
+        .kpi-value,
+        .kpi-box h3 {
+            font-size: 19px !important;
+            line-height: 1.15 !important;
+            margin: 0 !important;
+        }
+        .kpi-card p,
+        .kpi-card .k-label,
+        .kpi-card .kpi-label,
+        .kpi .l,
+        .kpi-label,
+        .kpi-box p {
+            font-size: 10px !important;
+            line-height: 1.3 !important;
+            margin-top: 2px !important;
+        }
+
+        /* ============ MOBILE TAB BARS (all modules) ============ */
+        /* Sidebar modules draw their tabs as <nav>/div strips. On phones they
+           wrap instead of hiding entries in a clipped horizontal scroll. */
+        @media (max-width: 700px) {
+            .alum-nav,
+            .erp-nav,
+            .erp-subnav,
+            .acc-tabs,
+            .ana-tabs,
+            .disc-tabs,
+            .lib-nav,
+            .sport-nav,
+            .tab-nav,
+            .tabs {
+                flex-wrap: wrap !important;
+                overflow: visible !important;
+                white-space: normal !important;
+            }
+            .alum-nav a,
+            .erp-nav a,
+            .erp-subnav a,
+            .acc-tab,
+            .tab-nav a,
+            .tabs .tab { min-height: 34px; }
+
+            .kpi-grid,
+            .kpi-strip,
+            .kpi-row {
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                gap: 8px !important;
+            }
+            .kpi-card,
+            .kpi-strip > .kpi,
+            .kpi-row > .kpi { padding: 8px 9px !important; }
+            .kpi-card h3,
+            .kpi-card strong,
+            .kpi-card .kpi-number,
+            .kpi .n,
+            .kpi-value,
+            .kpi-box h3 { font-size: 17px !important; }
+        }
+        @media (max-width: 360px) {
+            .kpi-grid,
+            .kpi-strip,
+            .kpi-row { grid-template-columns: 1fr !important; }
+        }
+
     </style>
 
     <script>
@@ -417,7 +510,7 @@
 
 <!-- ================= TOP NAV ================= -->
 {% if ticker and ticker.enabled %}
-<nav>
+<nav class="site-ticker">
     <div class="marquee">
         <span class="nav-title" style="animation-duration: {{ ticker.speed }}s;{% if ticker.direction == 'right' %} animation-name: scroll-right;{% endif %}">
             {% if ticker.text %}{{ ticker.text }}{% else %}
@@ -532,16 +625,23 @@ const _HELP_MODULE_MAP = {
   mark_attendance:'attendance', teacher_attendance:'attendance',
   fee_structure:'finance', invoices:'finance', record_payment:'finance',
   staff_management:'payroll', teacher_list:'payroll', payroll_runs:'payroll',
+  hr_performance_reviews:'payroll',
   bed_allocations:'accommodation', dorm_list:'accommodation',
   discipline_dashboard:'discipline',
   library_dashboard:'library',
   parent_payment_home:'payments',
   timetable_grid:'academics',
+  // ERP & Operations (merged Assets + ERP module)
+  'module_erp:dashboard':'erp', 'module_erp:asset_register':'erp',
+  asset_dashboard:'erp', asset_list:'erp', add_asset:'erp',
+  edit_asset:'erp', delete_asset:'erp', assign_asset:'erp',
+  return_asset:'erp', add_maintenance:'erp', complete_maintenance:'erp',
 };
 function openContextualHelp(){
   const panel = document.getElementById('ctx-help-panel');
   const urlName = (window.location.pathname && document.body) ? '{{ request.resolver_match.url_name|default:"" }}' : '';
-  const module = _HELP_MODULE_MAP[urlName] || 'getting_started';
+  const viewName = (window.location.pathname && document.body) ? '{{ request.resolver_match.view_name|default:"" }}' : '';
+  const module = _HELP_MODULE_MAP[viewName] || _HELP_MODULE_MAP[urlName] || 'getting_started';
   document.getElementById('ctx-help-title').textContent = 'Help';
   document.getElementById('ctx-help-body').innerHTML = 'Loading…';
   panel.style.display = 'block';

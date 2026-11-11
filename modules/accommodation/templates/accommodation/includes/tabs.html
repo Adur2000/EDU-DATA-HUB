@@ -1,0 +1,38 @@
+{% comment %}
+Shared accommodation section tabs. `active` is set by each page:
+overview | allocations | dorms | rooms | beds | bedtypes | reports
+`inset=1` adds the horizontal gutter the older list pages need.
+{% endcomment %}
+<style>
+  .acc-tabbar{margin:0 0 16px;background:transparent;}
+  .acc-tabbar.inset{padding:14px 22px 0;}
+  .acc-tabs{display:flex;flex-wrap:wrap;gap:8px;overflow-x:auto;border-bottom:0;
+    background:transparent;padding:0;min-height:0;scrollbar-width:none;-ms-overflow-style:none;}
+  .acc-tabs::-webkit-scrollbar{display:none;}
+  .acc-tab{display:inline-flex;align-items:center;padding:8px 14px;margin:0;
+    border:1px solid #d9e2e7;border-radius:999px;background:#f2f6f8;
+    font-family:inherit;font-size:13px;font-weight:700;color:#1f3a44;text-decoration:none;white-space:nowrap;
+    transition:background .15s,border-color .15s,color .15s;}
+  .acc-tab:hover{color:#0f5b52;background:#e8f6f2;border-color:#0f766e;}
+  .acc-tab.active{color:#fff;background:#0f766e;border-color:#0f766e;}
+  @media (max-width:700px){.acc-tab{min-height:34px;}}
+  @media print{.acc-tabbar{display:none;}}
+</style>
+<div class="acc-tabbar{% if inset %} inset{% endif %}">
+    <nav class="acc-tabs" aria-label="Accommodation sections">
+        <a class="acc-tab{% if active == 'overview' %} active{% endif %}"
+           href="{% url 'module_accommodation:bed_allocations' %}">Overview</a>
+        <a class="acc-tab{% if active == 'allocations' %} active{% endif %}"
+           href="{% url 'module_accommodation:bed_allocations' %}?tab=allocations">Bed Allocation</a>
+        <a class="acc-tab{% if active == 'dorms' %} active{% endif %}"
+           href="{% url 'module_accommodation:dorm_list' %}">Dorms</a>
+        <a class="acc-tab{% if active == 'rooms' %} active{% endif %}"
+           href="{% url 'module_accommodation:room_list' %}">Rooms</a>
+        <a class="acc-tab{% if active == 'beds' %} active{% endif %}"
+           href="{% url 'module_accommodation:bed_list' %}">Beds</a>
+        <a class="acc-tab{% if active == 'bedtypes' %} active{% endif %}"
+           href="{% url 'module_accommodation:bedtype_list' %}">Bed Types</a>
+        <a class="acc-tab{% if active == 'reports' %} active{% endif %}"
+           href="{% url 'module_accommodation:reports' %}">Reports</a>
+    </nav>
+</div>

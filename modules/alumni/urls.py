@@ -27,6 +27,7 @@ urlpatterns = [
     path("engagement/job/<int:job_id>/toggle/", views.job_toggle, name="job_toggle"),
     # Fundraising & donations
     path("fundraising/", views.fundraising, name="fundraising"),
+    path("fundraising/campaign/create/", views.campaign_create, name="campaign_create"),
     path("fundraising/donate/", views.donation_create, name="donation_create"),
     path("fundraising/donation/<int:donation_id>/confirm/", views.donation_confirm, name="donation_confirm"),
     path("fundraising/donation/<int:donation_id>/check/", views.donation_check, name="donation_check"),

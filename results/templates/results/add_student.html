@@ -65,6 +65,13 @@
     padding:7px 13px;border-radius:99px;
 }
 .as-badge .dot{width:7px;height:7px;border-radius:50%;background:#0ca678;}
+.as-badge.link{text-decoration:none;transition:.15s;}
+.as-badge.link:hover{background:#e0e7ff;border-color:#a5b4fc;}
+.as-idrow{display:flex;flex-direction:column;gap:4px;}
+.as-idrow input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;
+    border-radius:9px;font:inherit;font-size:.9rem;letter-spacing:.03em;background:#fff;color:#0f172a;}
+.as-idrow input:focus{outline:none;border-color:#155eef;box-shadow:0 0 0 3px rgba(21,94,239,.12);}
+body.dark-mode .as-idrow input{background:#0f172a;border-color:#334155;color:#e2e8f0;}
 
 /* ── Layout: form + live preview sidebar ── */
 .as-grid{
@@ -372,7 +379,10 @@ body.dark-mode .as-card-head h2{ color:#f1f5f9; }
             <h1><span class="as-ticon">🎓</span> Add Student</h1>
             <p>Create a learner profile — placement, guardian contact and portrait in one flow.</p>
         </div>
-        <div class="as-badge"><span class="dot"></span> Admission number is auto-generated</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a class="as-badge link" href="{% url 'student_id_format' %}" title="Choose how admission numbers are built">🆔 ID number format</a>
+            <div class="as-badge"><span class="dot"></span>{% if allow_manual_id %}Admission number is auto-generated or typed by hand{% else %}Admission number is auto-generated{% endif %}</div>
+        </div>
     </div>
 
     <div class="as-grid">
@@ -381,6 +391,11 @@ body.dark-mode .as-card-head h2{ color:#f1f5f9; }
         <div>
             <form method="POST" enctype="multipart/form-data" id="asForm">
                 {% csrf_token %}
+                {% if form.non_field_errors %}
+                <div style="background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:10px;padding:10px 13px;font-size:13px;font-weight:600;margin-bottom:16px;">
+                    {% for error in form.non_field_errors %}<div>⚠ {{ error }}</div>{% endfor %}
+                </div>
+                {% endif %}
 
                 <!-- ── 1. Identity ── -->
                 <div class="as-card">
@@ -411,6 +426,20 @@ body.dark-mode .as-card-head h2{ color:#f1f5f9; }
                                 <div style="display:none;">{{ form.photo }}{{ form.photo.errors }}</div>
                             </div>
                         </div>
+
+                        {% if allow_manual_id %}
+                        <!-- Optional hand-typed admission number -->
+                        <div class="as-field span2">
+                            <label for="id_student_id">ID number <small style="font-weight:500;color:#64748b;">(optional)</small></label>
+                            <div class="as-idrow">
+                                <input type="text" name="student_id" id="id_student_id"
+                                       maxlength="30" autocomplete="off"
+                                       value="{{ manual_student_id }}"
+                                       placeholder="Leave blank to use {{ next_student_id }}">
+                                <span class="hint">For transfers who keep an old number. Leave blank and the next number in your format ({{ next_student_id }}) is used. Duplicates are rejected.</span>
+                            </div>
+                        </div>
+                        {% endif %}
 
                         <!-- Name -->
                         <div class="as-field">
@@ -471,6 +500,39 @@ body.dark-mode .as-card-head h2{ color:#f1f5f9; }
                     </div>
                 </div>
 
+                <!-- ── 2b. Boarding (boarders only) ── -->
+                <div class="as-card" id="asBoardingCard"{% if form.student_type.value != 'Boarding' and form.student_type.value != 'Weekly Boarding' %} style="display:none"{% endif %}>
+                    <div class="as-card-head">
+                        <span class="ic">🛏</span>
+                        <div>
+                            <h2>Boarding bed</h2>
+                            <small>Allocate the dorm, room and bed now — day scholars skip this</small>
+                        </div>
+                    </div>
+
+                    <div class="as-fields">
+                        <div class="as-field span2">
+                            <label for="id_bed">Bed <small style="font-weight:500;color:#64748b;">(optional)</small></label>
+                            <select name="bed" id="id_bed" class="form-control">
+                                <option value="">No bed yet — allocate later in Accommodation</option>
+                                {% regroup vacant_beds by room.dormitory as dorm_groups %}
+                                {% for dorm in dorm_groups %}
+                                <optgroup label="{{ dorm.grouper.name }} · {{ dorm.grouper.gender }}">
+                                    {% for bed in dorm.list %}
+                                    <option value="{{ bed.pk }}"{% if selected_bed == bed.pk|stringformat:'s' %} selected{% endif %}>{{ bed.room.room_number }} · {{ bed.bed_number }} ({{ bed.bed_type.name }})</option>
+                                    {% endfor %}
+                                </optgroup>
+                                {% endfor %}
+                            </select>
+                            {% if vacant_beds %}
+                            <span class="hint">Only vacant beds are listed. Choosing one assigns the student to that dorm and room immediately, and it appears in Accommodation → Bed Allocation.</span>
+                            {% else %}
+                            <span class="hint">No vacant beds yet — <a href="{% url 'module_accommodation:dorm_list' %}">set up dorms and beds</a> first, or admit now and allocate later.</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
                 <!-- ── 3. Guardian ── -->
                 <div class="as-card">
                     <div class="as-card-head">
@@ -512,7 +574,7 @@ body.dark-mode .as-card-head h2{ color:#f1f5f9; }
                 <div class="lbl">Live profile preview</div>
                 <div class="as-ava" id="asAva"><span id="asAvaInit">S</span><img id="asAvaImg" alt=""></div>
                 <div class="as-pv-name" id="asPvName">New student</div>
-                <div class="as-pv-id" id="asPvId">Adm no. STU•••••••• (auto)</div>
+                <div class="as-pv-id" id="asPvId">Adm no. {{ next_student_id|default:"—" }} (auto)</div>
                 <div class="as-chips">
                     <span class="as-chip muted" id="asPvClass">Class —</span>
                     <span class="as-chip muted" id="asPvType">Type —</span>
@@ -527,7 +589,7 @@ body.dark-mode .as-card-head h2{ color:#f1f5f9; }
             <div class="as-tips">
                 <h4>Quick tips</h4>
                 <ul>
-                    <li><span class="i">⚡</span> Admission number is generated automatically — no need to invent one.</li>
+                    <li><span class="i">⚡</span> The admission number follows your school's ID format — <a href="{% url 'student_id_format' %}">change the format</a>.</li>
                     <li><span class="i">💳</span> Adding the class links this student to the right fee structure.</li>
                     <li><span class="i">📱</span> A parent phone enables fee reminders and result SMS.</li>
                     <li><span class="i">🛡️</span> The new student is scoped to your school only.</li>
@@ -601,6 +663,8 @@ body.dark-mode .as-card-head h2{ color:#f1f5f9; }
     var dobEl = document.getElementById("id_date_of_birth");
     var parentNameEl = document.getElementById("id_parent_name");
     var parentPhoneEl = document.getElementById("id_parent_phone");
+    var idEl = document.getElementById("id_student_id");
+    var nextId = "{{ next_student_id|escapejs }}";
 
     var pvName = document.getElementById("asPvName");
     var pvId = document.getElementById("asPvId");
@@ -636,6 +700,9 @@ body.dark-mode .as-card-head h2{ color:#f1f5f9; }
         chip(pvClass, cls && cls !== "---------" ? cls : "", "Class");
         chip(pvType, type || "", "Type");
         chip(pvGender, gender || "", "Gender");
+        var typedId = idEl ? idEl.value.trim() : "";
+        pvId.textContent = "Adm no. " + (typedId || nextId || "—") +
+            (typedId ? " (typed)" : " (auto)");
 
         /* Completion: name, class, dob, photo, parent name, parent phone */
         var total = 6, done = 0;
@@ -649,12 +716,29 @@ body.dark-mode .as-card-head h2{ color:#f1f5f9; }
         pct.textContent = p + "%";
         bar.style.width = p + "%";
     }
-    [nameEl, classEl, typeEl, genderEl, dobEl, parentNameEl, parentPhoneEl, photoInput]
+    [nameEl, classEl, typeEl, genderEl, dobEl, parentNameEl, parentPhoneEl,
+     idEl, photoInput]
         .forEach(function (el) {
             if (!el) return;
             el.addEventListener("input", refresh);
             el.addEventListener("change", refresh);
         });
+
+    /* Bed allocation only applies to boarders; a day scholar never gets one. */
+    var boardingCard = document.getElementById("asBoardingCard");
+    var bedEl = document.getElementById("id_bed");
+    function toggleBoarding() {
+        if (!boardingCard || !typeEl) return;
+        var isBoarder = typeEl.value === "Boarding" || typeEl.value === "Weekly Boarding";
+        boardingCard.style.display = isBoarder ? "" : "none";
+        if (!isBoarder && bedEl) bedEl.value = "";
+    }
+    if (typeEl) {
+        typeEl.addEventListener("change", toggleBoarding);
+        typeEl.addEventListener("input", toggleBoarding);
+    }
+    toggleBoarding();
+
     refresh();
 })();
 </script>

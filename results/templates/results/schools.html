@@ -152,6 +152,7 @@
             <div class="sch-foot">
                 <a class="ct-btn" href="{% url 'ceo_school_control' s.school.id %}">🛡️ Govern</a>
                 <a class="ct-btn ghost" href="{% url 'ceo_dashboard' %}?school={{ s.school.id }}">📊 View</a>
+                <a class="ct-btn ghost" href="{% url 'settings' %}?tab=idformat&amp;school={{ s.school.id }}" title="Set how this school's student ID numbers are built">🆔 ID format</a>
             </div>
         </div>
         {% empty %}

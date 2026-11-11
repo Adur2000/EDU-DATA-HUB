@@ -1,23 +1,93 @@
 """
-Module 1: Advanced School ERP (Operations & Inventory) — Views
-Provides unified ERP dashboard + new models for purchase orders,
-performance reviews, exit requests, and depreciation.
+Module 1: ERP & Operations (Assets, Procurement, Inventory, People) — Views
+
+Asset Management (previously its own sidebar module in the ``results`` app)
+and this ERP module now share ONE shell and ONE entry URL. Every old URL is
+still served: the asset dashboard 302s to the Assets section, and the asset
+POST endpoints are untouched apart from where they redirect afterwards.
+
+Sections and sub-tabs are derived from the current URL:
+    /modules/erp/                                  -> Overview
+    /modules/erp/?section=assets&tab=register      -> Assets / Register
+    /modules/erp/?section=procurement&tab=suppliers
+    /modules/erp/?section=inventory&tab=stock-alerts
+    /modules/erp/?section=people&tab=exits
+
+Performance reviews are an HR & Payroll feature (``/hr/performance-reviews/``);
+they were moved out of this module and are no longer listed here.
+
+Permissions are unchanged: the Assets section keeps ``can_manage_assets``;
+Procurement, Inventory and People keep ``can_access_erp``.
 """
+import csv
+import functools
+import math
 from decimal import Decimal
-from django.contrib.auth.decorators import login_required
-from results.views import require_perm
+
 from django.contrib import messages
-from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Q
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
-from django.db.models import Sum, Count, Q
 
 from results.decorators import subscription_required
-from results.models import School, Staff, Asset, StoreItem
+from results.models import Asset, School, Staff, StoreItem
+from results.utils.assets import asset_queryset, asset_totals, asset_value_by_category, format_kes
+from results.views import has_perm_flag
 
 from .models import (
-    Supplier, PurchaseOrder, PurchaseOrderItem,
-    StockAlert, StaffPerformanceReview, ExitRequest, DepreciationRecord,
+    DepreciationRecord,
+    ExitRequest,
+    PurchaseOrder,
+    PurchaseOrderItem,
+    StockAlert,
+    Supplier,
 )
+
+# ─── Sections, tabs and the permission each section keeps ────────────────────
+
+SECTIONS = [
+    {"key": "overview", "label": "Overview", "tabs": []},
+    {"key": "assets", "label": "Assets", "tabs": [
+        ("register", "Register"),
+        ("assignments", "Assignments"),
+        ("maintenance", "Maintenance"),
+        ("depreciation", "Depreciation"),
+    ]},
+    {"key": "procurement", "label": "Procurement", "tabs": [
+        ("suppliers", "Suppliers"),
+        ("purchase-orders", "Purchase Orders"),
+    ]},
+    {"key": "inventory", "label": "Inventory", "tabs": [
+        ("stock-alerts", "Stock Alerts"),
+    ]},
+    {"key": "people", "label": "People", "tabs": [
+        ("exits", "Exit Requests"),
+    ]},
+]
+
+SECTION_PERM = {
+    "assets": "can_manage_assets",
+    "procurement": "can_access_erp",
+    "inventory": "can_access_erp",
+    "people": "can_access_erp",
+}
+DEFAULT_TAB = {
+    "assets": "register",
+    "procurement": "suppliers",
+    "inventory": "stock-alerts",
+    "people": "exits",
+}
+LOCK_KEY = {"assets": "assets", "procurement": "erp", "inventory": "erp", "people": "erp"}
+
+ASSET_STATUS = dict(Asset.STATUS_CHOICES)
+PO_STATUS_PILL = {
+    "draft": "grey", "submitted": "warning", "approved": "blue",
+    "received": "success", "cancelled": "grey",
+}
 
 
 def get_school(request):
@@ -26,88 +96,368 @@ def get_school(request):
     return getattr(request.user, "school", None)
 
 
-# ─── DASHBOARD ───────────────────────────────────────────────────────────────
+def section_url(section, tab=None, extra=""):
+    """Canonical in-module URL for a section (and optional sub-tab)."""
+    url = reverse("module_erp:dashboard")
+    if section == "overview":
+        return f"{url}{extra}"
+    url = f"{url}?section={section}"
+    if tab:
+        url += f"&tab={tab}"
+    return f"{url}{extra}"
 
-@require_perm("can_access_erp")
-@login_required
-@subscription_required
+
+def _deny(request, section):
+    """Same Access-Denied behaviour the rest of the platform uses."""
+    lock_key = LOCK_KEY.get(section, "erp")
+    if getattr(request.user, "role", None) == "teacher":
+        return redirect(reverse("module_locked", kwargs={"key": lock_key}) + "?reason=perm")
+    messages.error(
+        request,
+        "You do not have permission to open that part of ERP & Operations. "
+        "Ask your school admin to enable it for you.",
+    )
+    return redirect("login")
+
+
+def erp_gate(view_func):
+    """The module is open when the user may use EITHER half of it."""
+
+    @login_required
+    @subscription_required
+    @functools.wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        if (has_perm_flag(request.user, "can_access_erp")
+                or has_perm_flag(request.user, "can_manage_assets")):
+            return view_func(request, *args, **kwargs)
+        if getattr(request.user, "role", None) == "teacher":
+            return redirect(reverse("module_locked", kwargs={"key": "erp"}) + "?reason=perm")
+        messages.error(
+            request,
+            "You do not have permission to access ERP & Operations. "
+            "Ask your school admin to enable it for you.",
+        )
+        return redirect("login")
+
+    return wrapper
+
+
+def allowed_sections(user):
+    rows = [SECTIONS[0]]
+    for section in SECTIONS[1:]:
+        if has_perm_flag(user, SECTION_PERM[section["key"]]):
+            rows.append(section)
+    return rows
+
+
+def erp_context(request):
+    """Shared shell context: which sections the user may open."""
+    return {
+        "erp_sections": allowed_sections(request.user),
+        "can_assets": has_perm_flag(request.user, "can_manage_assets"),
+        "can_ops": has_perm_flag(request.user, "can_access_erp"),
+    }
+
+
+# ─── Shared figures for the overview ─────────────────────────────────────────
+
+def _donut(parts, total, radius=52):
+    """SVG donut segments (stroke-dasharray / -dashoffset) for a total."""
+    circumference = 2 * math.pi * radius
+    rows = []
+    cursor = 0.0
+    for label, count, color in parts:
+        if not count:
+            continue
+        length = circumference * count / total
+        rows.append({
+            "label": label,
+            "count": count,
+            "color": color,
+            "dash": f"{length:.2f} {circumference - length:.2f}",
+            "offset": f"{-cursor:.2f}",
+        })
+        cursor += length
+    return rows
+
+
+def _asset_register(request, school):
+    qs = asset_queryset(school).order_by("-created_at")
+    q = request.GET.get("q", "").strip()
+    category = request.GET.get("category", "").strip()
+    status = request.GET.get("status", "").strip()
+    location = request.GET.get("location", "").strip()
+    if q:
+        qs = qs.filter(
+            Q(name__icontains=q) | Q(asset_id__icontains=q)
+            | Q(serial_number__icontains=q) | Q(location__icontains=q)
+        )
+    if category:
+        qs = qs.filter(category=category)
+    if status:
+        qs = qs.filter(status=status)
+    if location:
+        qs = qs.filter(location=location)
+    return qs, {"q": q, "category": category, "status": status, "location": location}
+
+
+def _assets_csv(rows):
+    response = HttpResponse(content_type="text/csv")
+    stamp = timezone.localdate().isoformat()
+    response["Content-Disposition"] = f'attachment; filename="assets-{stamp}.csv"'
+    writer = csv.writer(response)
+    writer.writerow(["Asset ID", "Name", "Category", "Serial number", "Location",
+                     "Purchase cost (KES)", "Current value (KES)", "Status"])
+    for asset in rows:
+        writer.writerow([
+            asset.asset_id, asset.name, asset.get_category_display(),
+            asset.serial_number or "", asset.location or "",
+            asset.purchase_cost, asset.current_value, asset.get_status_display(),
+        ])
+    return response
+
+
+# ─── DASHBOARD (Overview + every section) ────────────────────────────────────
+
+@erp_gate
 def dashboard(request):
     school = get_school(request)
+    sections = allowed_sections(request.user)
+    allowed_keys = {section["key"] for section in sections}
 
+    section = request.GET.get("section", "").strip() or "overview"
+    if section not in allowed_keys:
+        return _deny(request, section)
+
+    live_section = next(s for s in SECTIONS if s["key"] == section)
+    tabs = live_section["tabs"]
+    tab = request.GET.get("tab", "").strip() or DEFAULT_TAB.get(section, "")
+    if tabs and tab not in [key for key, _label in tabs]:
+        tab = tabs[0][0]
+
+    ctx = erp_context(request)
+    ctx.update({
+        "school": school,
+        "erp_section": section,
+        "erp_tab": tab,
+        "erp_tabs": tabs,
+        "today": timezone.localdate(),
+        "overview_url": section_url("overview"),
+    })
+    can_assets = ctx["can_assets"]
+    can_ops = ctx["can_ops"]
+
+    # Shared scoped querysets (cheap, reused by several sections)
     if school:
         suppliers = Supplier.objects.filter(school=school)
         purchase_orders = PurchaseOrder.objects.filter(school=school).select_related("supplier")
         stock_alerts = StockAlert.objects.filter(school=school)
-        reviews = StaffPerformanceReview.objects.filter(school=school).select_related("staff")
         exits = ExitRequest.objects.filter(school=school).select_related("staff")
         depreciations = DepreciationRecord.objects.filter(school=school).select_related("asset")
-        store_items = StoreItem.objects.filter(school=school)
         staff_list = Staff.objects.filter(school=school)
-        assets = Asset.objects.filter(school=school)
     else:
         suppliers = Supplier.objects.all()
         purchase_orders = PurchaseOrder.objects.all().select_related("supplier")
         stock_alerts = StockAlert.objects.all()
-        reviews = StaffPerformanceReview.objects.all().select_related("staff")
         exits = ExitRequest.objects.all().select_related("staff")
         depreciations = DepreciationRecord.objects.all().select_related("asset")
-        store_items = StoreItem.objects.all()
         staff_list = Staff.objects.all()
-        assets = Asset.objects.all()
 
-    # ── KPIs ──
-    total_suppliers = suppliers.count()
-    pending_pos = purchase_orders.filter(status__in=["draft", "submitted", "approved"]).count()
-    active_alerts = stock_alerts.filter(status="active").count()
-    pending_exits = exits.filter(status__in=["submitted", "approved", "clearance_pending"]).count()
-    low_stock_items = store_items.filter(quantity__lte=models_reorder_level(store_items)).count()
+    ctx["staff_list"] = staff_list.select_related("user").order_by(
+        "user__first_name", "user__last_name", "user__username"
+    )
+    ctx["suppliers"] = suppliers.order_by("name")
 
-    # Total asset value
-    try:
-        total_asset_value = assets.aggregate(
-            total=Sum("purchase_cost")
-        )["total"] or Decimal("0")
-    except Exception:
-        total_asset_value = 0
+    # ── ASSETS section ──
+    if section == "assets":
+        asset_qs, filters = _asset_register(request, school)
+        if request.GET.get("export") == "assets":
+            return _assets_csv(asset_qs)
+        ctx["filters"] = filters
+        ctx["asset_categories"] = Asset.CATEGORY_CHOICES
+        ctx["asset_statuses"] = Asset.STATUS_CHOICES
+        ctx["asset_locations"] = (
+            asset_queryset(school).exclude(location__isnull=True).exclude(location="")
+            .order_by().values_list("location", flat=True).distinct().order_by("location")
+        )
+        ctx["asset_total_count"] = asset_queryset(school).count()
+        if tab == "assignments":
+            from results.models import AssetAssignment
+            ctx["assignments"] = (
+                AssetAssignment.objects.filter(asset__school=school)
+                .select_related("asset").order_by("-date_assigned")
+                if school else AssetAssignment.objects.all().select_related("asset").order_by("-date_assigned")
+            )
+        elif tab == "maintenance":
+            from results.models import MaintenanceSchedule
+            ctx["maintenance_records"] = (
+                MaintenanceSchedule.objects.filter(asset__school=school).select_related("asset")
+                .order_by("-scheduled_date")
+                if school else MaintenanceSchedule.objects.all().select_related("asset").order_by("-scheduled_date")
+            )
+        elif tab == "depreciation":
+            ctx["all_assets"] = asset_queryset(school).order_by("name")
+        else:
+            page_obj = Paginator(asset_qs, 25).get_page(request.GET.get("page"))
+            ctx["page_obj"] = page_obj
+            ctx["assets"] = page_obj.object_list
+            ctx["filtered_count"] = page_obj.paginator.count
 
-    # PO total spend (received)
-    po_spend = purchase_orders.filter(status="received").aggregate(total=Sum("items__unit_price"))
-    pending_reviews = reviews.filter(staff_acknowledged=False).count()
+    # ── PROCUREMENT section ──
+    elif section == "procurement":
+        search = request.GET.get("q", "").strip()
+        status = request.GET.get("status", "").strip()
+        ctx["supplier_categories"] = Supplier.CATEGORY_CHOICES
+        ctx["po_statuses"] = PurchaseOrder.STATUS_CHOICES
+        if tab == "purchase-orders":
+            rows = purchase_orders
+            if search:
+                rows = rows.filter(Q(po_number__icontains=search) | Q(supplier__name__icontains=search))
+            if status:
+                rows = rows.filter(status=status)
+            ctx["all_pos"] = rows.order_by("-order_date")[:50]
+        else:
+            rows = suppliers
+            if search:
+                rows = rows.filter(Q(name__icontains=search) | Q(contact_person__icontains=search)
+                                   | Q(email__icontains=search))
+            ctx["supplier_rows"] = rows.order_by("name")
+        ctx["filters"] = {"q": search, "status": status}
 
-    recent_pos = purchase_orders.order_by("-created_at")[:15]
-    active_stock_alerts = stock_alerts.filter(status="active").order_by("-created_at")[:15]
-    recent_reviews = reviews.order_by("-review_date")[:15]
-    pending_exit_list = exits.filter(status__in=["submitted", "approved"]).order_by("-created_at")[:10]
-    recent_depreciations = depreciations.order_by("-created_at")[:15]
+    # ── INVENTORY section ──
+    elif section == "inventory":
+        search = request.GET.get("q", "").strip()
+        rows = stock_alerts.filter(status="active")
+        if search:
+            rows = rows.filter(item_name__icontains=search)
+        ctx["stock_alerts"] = rows.order_by("-created_at")
+        ctx["filters"] = {"q": search}
+        ctx["alert_counts"] = {
+            "active": stock_alerts.filter(status="active").count(),
+            "acknowledged": stock_alerts.filter(status="acknowledged").count(),
+            "resolved": stock_alerts.filter(status="resolved").count(),
+        }
+        ctx["store_items"] = (StoreItem.objects.filter(school=school) if school
+                              else StoreItem.objects.all()).order_by("-quantity")[:10]
 
-    context = {
-        "school": school,
-        # KPIs
-        "total_suppliers": total_suppliers,
-        "pending_pos": pending_pos,
-        "active_alerts": active_alerts,
-        "pending_exits": pending_exits,
-        "total_asset_value": total_asset_value,
-        "pending_reviews": pending_reviews,
-        # Tab data
-        "suppliers": suppliers.order_by("name"),
-        "purchase_orders": recent_pos,
-        "all_pos": purchase_orders.order_by("-order_date")[:30],
-        "stock_alerts": active_stock_alerts,
-        "reviews": recent_reviews,
-        "exits": pending_exit_list,
-        "all_exits": exits.order_by("-created_at")[:20],
-        "depreciations": recent_depreciations,
-        "store_items": store_items.order_by("name")[:30],
-        "staff_list": staff_list,
-        "assets": assets[:30],
+    # ── PEOPLE section (exit requests; reviews now live in HR & Payroll) ──
+    elif section == "people":
+        search = request.GET.get("q", "").strip()
+        status = request.GET.get("status", "").strip()
+        ctx["exit_statuses"] = ExitRequest.STATUS_CHOICES
+        rows = exits
+        if search:
+            rows = rows.filter(
+                Q(staff__user__first_name__icontains=search)
+                | Q(staff__user__last_name__icontains=search)
+                | Q(staff__user__username__icontains=search)
+                | Q(reason__icontains=search)
+            )
+        if status:
+            rows = rows.filter(status=status)
+        ctx["all_exits"] = rows.order_by("-created_at")[:50]
+        ctx["filters"] = {"q": search, "status": status}
+
+    # ── OVERVIEW ──
+    else:
+        today = timezone.localdate()
+        summary = asset_totals(school)
+        ctx["asset_summary"] = summary
+        ctx["asset_total_display"] = format_kes(summary["current_value"])
+        ctx["asset_purchase_display"] = format_kes(summary["purchase_cost"])
+
+        if can_assets:
+            ctx["donut"] = _donut(
+                [("Available", summary["available"], "var(--brand)"),
+                 ("Assigned", summary["assigned"], "var(--blue)"),
+                 ("Maintenance", summary["maintenance"], "var(--warning)"),
+                 ("Retired", summary["retired"], "#94a3b8")],
+                summary["count"],
+            )
+            ctx["categories"] = asset_value_by_category(school)
+            ctx["upcoming_maintenance"] = (
+                maintenance_qs(school).exclude(status="completed").order_by("scheduled_date")[:3]
+            )
+
+        if can_ops:
+            ctx["recent_pos"] = purchase_orders.order_by("-created_at")[:5]
+            ctx["recent_pos"] = list(ctx["recent_pos"].prefetch_related("items"))
+            for po in ctx["recent_pos"]:
+                po.status_pill = PO_STATUS_PILL.get(po.status, "grey")
+
+        # ── Needs attention: only queues the user can act on ──
+        attention = []
+        if can_ops:
+            active_alerts = stock_alerts.filter(status="active").count()
+            awaiting = purchase_orders.filter(status="submitted").count()
+            exit_requests = exits.filter(
+                status__in=["submitted", "approved", "clearance_pending"]).count()
+            if active_alerts:
+                attention.append({
+                    "tone": "danger", "text": f"{active_alerts} stock alert{'s' if active_alerts != 1 else ''} active",
+                    "cta": "Review", "href": section_url("inventory", "stock-alerts"),
+                })
+            if awaiting:
+                attention.append({
+                    "tone": "warning", "text": f"{awaiting} purchase order{'s' if awaiting != 1 else ''} await approval",
+                    "cta": "Review", "href": section_url("procurement", "purchase-orders"),
+                })
+            if exit_requests:
+                attention.append({
+                    "tone": "blue", "text": f"{exit_requests} exit request{'s' if exit_requests != 1 else ''} in progress",
+                    "cta": "View", "href": section_url("people", "exits"),
+                })
+        if can_assets:
+            overdue = maintenance_qs(school).exclude(status="completed").filter(
+                scheduled_date__lt=today).count()
+            if overdue:
+                attention.append({
+                    "tone": "warning", "text": f"{overdue} maintenance job{'s' if overdue != 1 else ''} overdue",
+                    "cta": "View", "href": section_url("assets", "maintenance"),
+                })
+        ctx["attention"] = attention
+
+        ctx["kpi_assets"] = [
+            {"label": "Total assets", "value": summary["count"], "tone": "brand"},
+            {"label": "Available", "value": summary["available"], "tone": "success"},
+            {"label": "Assigned", "value": summary["assigned"], "tone": "blue"},
+            {"label": "Under maintenance", "value": summary["maintenance"], "tone": "warning"},
+            {"label": "Total asset value", "value": format_kes(summary["current_value"]), "tone": "brand"},
+        ]
+        ctx["kpi_ops"] = [
+            {"label": "Active suppliers", "value": suppliers.count(), "tone": "blue"},
+            {"label": "Pending POs", "value": purchase_orders.filter(
+                status__in=["draft", "submitted", "approved"]).count(), "tone": "warning"},
+            {"label": "Stock alerts", "value": stock_alerts.filter(status="active").count(), "tone": "danger"},
+            {"label": "Exit requests", "value": exits.filter(
+                status__in=["submitted", "approved", "clearance_pending"]).count(), "tone": "blue"},
+        ]
+
+    section_templates = {
+        "overview": "erp/dashboard.html",
+        "assets": {
+            "register": "erp/assets_register.html",
+            "assignments": "erp/assets_assignments.html",
+            "maintenance": "erp/assets_maintenance.html",
+            "depreciation": "erp/assets_depreciation.html",
+        },
+        "procurement": {
+            "suppliers": "erp/procurement_suppliers.html",
+            "purchase-orders": "erp/procurement_orders.html",
+        },
+        "inventory": {"stock-alerts": "erp/inventory_alerts.html"},
+        "people": {"exits": "erp/people_exits.html"},
     }
-    return render(request, "erp/dashboard.html", context)
+    template = (section_templates[section] if section == "overview"
+                else section_templates[section][tab])
+    return render(request, template, ctx)
 
 
-def models_reorder_level(qs):
-    """Helper — returns reorder_level field for annotation; just filter directly instead."""
-    return 0  # placeholder; actual filtering done in view
+def maintenance_qs(school):
+    from results.models import MaintenanceSchedule
+
+    return (MaintenanceSchedule.objects.filter(asset__school=school) if school
+            else MaintenanceSchedule.objects.all())
 
 
 # ─── SUPPLIERS ────────────────────────────────────────────────────────────────
@@ -130,7 +480,7 @@ def supplier_add(request):
             notes=request.POST.get("notes", ""),
         )
         messages.success(request, "Supplier added.")
-    return redirect("module_erp:dashboard")
+    return redirect(section_url("procurement", "suppliers"))
 
 
 @login_required
@@ -149,7 +499,7 @@ def supplier_edit(request, pk):
         supplier.notes = request.POST.get("notes", "")
         supplier.save()
         messages.success(request, f"{supplier.name} updated.")
-    return redirect("module_erp:dashboard")
+    return redirect(section_url("procurement", "suppliers"))
 
 
 @login_required
@@ -160,7 +510,7 @@ def supplier_delete(request, pk):
         name = supplier.name
         supplier.delete()
         messages.success(request, f"Supplier '{name}' removed.")
-    return redirect("module_erp:dashboard")
+    return redirect(section_url("procurement", "suppliers"))
 
 
 # ─── PURCHASE ORDERS ─────────────────────────────────────────────────────────
@@ -183,18 +533,24 @@ def po_add(request):
         )
         messages.success(request, f"Purchase Order {po.po_number} created.")
         return redirect("module_erp:po_detail", pk=po.pk)
-    return redirect("module_erp:dashboard")
+    return redirect(section_url("procurement", "purchase-orders"))
 
 
 @login_required
 @subscription_required
 def po_detail(request, pk):
     po = get_object_or_404(PurchaseOrder, pk=pk)
-    context = {
+    ctx = erp_context(request)
+    ctx.update({
         "po": po,
         "items": po.items.all(),
-    }
-    return render(request, "erp/po_detail.html", context)
+        "erp_section": "procurement",
+        "erp_tab": "purchase-orders",
+        "erp_tabs": next(s["tabs"] for s in SECTIONS if s["key"] == "procurement"),
+        "po_status_pill": PO_STATUS_PILL.get(po.status, "grey"),
+        "overview_url": section_url("overview"),
+    })
+    return render(request, "erp/po_detail.html", ctx)
 
 
 @login_required
@@ -223,7 +579,7 @@ def po_approve(request, pk):
         po.approved_by = request.user
         po.save(update_fields=["status", "approved_by"])
         messages.success(request, f"PO {po.po_number} approved.")
-    return redirect("module_erp:dashboard")
+    return redirect(section_url("procurement", "purchase-orders"))
 
 
 @login_required
@@ -234,14 +590,13 @@ def po_receive(request, pk):
         po.status = "received"
         po.delivery_date = timezone.now().date()
         po.save(update_fields=["status", "delivery_date"])
-        # Update received quantities
         for item in po.items.all():
             qty_key = f"qty_received_{item.pk}"
             qty = int(request.POST.get(qty_key, item.quantity_ordered))
             item.quantity_received = qty
             item.save(update_fields=["quantity_received"])
         messages.success(request, f"PO {po.po_number} marked as received.")
-    return redirect("module_erp:dashboard")
+    return redirect(section_url("procurement", "purchase-orders"))
 
 
 @login_required
@@ -252,7 +607,7 @@ def po_cancel(request, pk):
         po.status = "cancelled"
         po.save(update_fields=["status"])
         messages.success(request, f"PO {po.po_number} cancelled.")
-    return redirect("module_erp:dashboard")
+    return redirect(section_url("procurement", "purchase-orders"))
 
 
 # ─── STOCK ALERTS ────────────────────────────────────────────────────────────
@@ -267,7 +622,7 @@ def alert_acknowledge(request, pk):
         alert.acknowledged_at = timezone.now()
         alert.save(update_fields=["status", "acknowledged_by", "acknowledged_at"])
         messages.success(request, "Alert acknowledged.")
-    return redirect("module_erp:dashboard")
+    return redirect(section_url("inventory", "stock-alerts"))
 
 
 @login_required
@@ -278,62 +633,7 @@ def alert_resolve(request, pk):
         alert.status = "resolved"
         alert.save(update_fields=["status"])
         messages.success(request, "Alert resolved.")
-    return redirect("module_erp:dashboard")
-
-
-# ─── PERFORMANCE REVIEWS ──────────────────────────────────────────────────────
-
-@login_required
-@subscription_required
-def review_add(request):
-    school = get_school(request)
-    if request.method == "POST":
-        staff_pk = request.POST.get("staff_id")
-        staff = get_object_or_404(Staff, pk=staff_pk)
-        StaffPerformanceReview.objects.create(
-            school=school or staff.school,
-            staff=staff,
-            review_period=request.POST.get("review_period"),
-            overall_rating=int(request.POST.get("overall_rating", 3)),
-            teaching_quality=request.POST.get("teaching_quality") or None,
-            punctuality=request.POST.get("punctuality") or None,
-            teamwork=request.POST.get("teamwork") or None,
-            communication=request.POST.get("communication") or None,
-            strengths=request.POST.get("strengths", ""),
-            areas_for_improvement=request.POST.get("areas_for_improvement", ""),
-            goals_next_period=request.POST.get("goals_next_period", ""),
-            reviewer_comments=request.POST.get("reviewer_comments", ""),
-            reviewed_by=request.user,
-            review_date=request.POST.get("review_date") or timezone.now().date(),
-        )
-        messages.success(request, f"Performance review added for {staff.full_name}.")
-    return redirect("module_erp:dashboard")
-
-
-@login_required
-@subscription_required
-def review_edit(request, pk):
-    review = get_object_or_404(StaffPerformanceReview, pk=pk)
-    if request.method == "POST":
-        review.overall_rating = int(request.POST.get("overall_rating", review.overall_rating))
-        review.strengths = request.POST.get("strengths", "")
-        review.areas_for_improvement = request.POST.get("areas_for_improvement", "")
-        review.goals_next_period = request.POST.get("goals_next_period", "")
-        review.reviewer_comments = request.POST.get("reviewer_comments", "")
-        review.staff_acknowledged = request.POST.get("staff_acknowledged") == "on"
-        review.save()
-        messages.success(request, "Review updated.")
-    return redirect("module_erp:dashboard")
-
-
-@login_required
-@subscription_required
-def review_delete(request, pk):
-    review = get_object_or_404(StaffPerformanceReview, pk=pk)
-    if request.method == "POST":
-        review.delete()
-        messages.success(request, "Review deleted.")
-    return redirect("module_erp:dashboard")
+    return redirect(section_url("inventory", "stock-alerts"))
 
 
 # ─── EXIT REQUESTS ────────────────────────────────────────────────────────────
@@ -352,8 +652,8 @@ def exit_add(request):
             reason=request.POST.get("reason", ""),
             status="submitted",
         )
-        messages.success(request, f"Exit request submitted for {staff.full_name}.")
-    return redirect("module_erp:dashboard")
+        messages.success(request, f"Exit request submitted for {staff.user.get_full_name() or staff.user.username}.")
+    return redirect(section_url("people", "exits"))
 
 
 @login_required
@@ -366,7 +666,7 @@ def exit_approve(request, pk):
         exit_req.exit_interview_notes = request.POST.get("exit_interview_notes", "")
         exit_req.save()
         messages.success(request, "Exit request approved.")
-    return redirect("module_erp:dashboard")
+    return redirect(section_url("people", "exits"))
 
 
 @login_required
@@ -378,7 +678,7 @@ def exit_complete(request, pk):
         exit_req.clearance_completed = True
         exit_req.save(update_fields=["status", "clearance_completed"])
         messages.success(request, "Exit process completed.")
-    return redirect("module_erp:dashboard")
+    return redirect(section_url("people", "exits"))
 
 
 # ─── DEPRECIATION ─────────────────────────────────────────────────────────────
@@ -393,7 +693,6 @@ def depreciation_calculate(request):
         financial_year = request.POST.get("financial_year", str(timezone.now().year))
         rate = Decimal(request.POST.get("depreciation_rate", "20.00"))
 
-        # Get opening value: last depreciation closing or purchase cost
         last = DepreciationRecord.objects.filter(asset=asset).order_by("-financial_year").first()
         opening = last.closing_value if last else (asset.purchase_cost or Decimal("0"))
 
@@ -416,7 +715,7 @@ def depreciation_calculate(request):
             messages.success(request, f"Depreciation calculated for {asset.name} – {financial_year}.")
         else:
             messages.warning(request, f"Depreciation for {asset.name} – {financial_year} already exists.")
-    return redirect("module_erp:dashboard")
+    return redirect(section_url("assets", "depreciation"))
 
 
 @login_required
@@ -426,4 +725,4 @@ def depreciation_delete(request, pk):
     if request.method == "POST":
         rec.delete()
         messages.success(request, "Depreciation record removed.")
-    return redirect("module_erp:dashboard")
+    return redirect(section_url("assets", "depreciation"))

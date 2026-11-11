@@ -1,0 +1,53 @@
+{% extends "erp/erp_shell.html" %}
+
+{% block erp_content %}
+<div class="panel">
+  <div class="toolbar">
+    <h2 class="toolbar-title">Assignments</h2>
+    <a class="btn btn-outline btn-sm" href="?section=assets&amp;tab=register">Open register</a>
+  </div>
+
+  {% if assignments %}
+    <div class="table-wrap">
+      <table class="dt">
+        <thead>
+          <tr><th>#</th><th>Asset</th><th>Assigned to</th><th>Date assigned</th><th>Expected return</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for asgn in assignments %}
+            <tr>
+              <td data-label="#" class="cell-name">{{ forloop.counter }}</td>
+              <td data-label="Asset" class="cell-name">
+                <strong>{{ asgn.asset.name }}</strong><br>
+                <span class="muted small">{{ asgn.asset.asset_id }}</span>
+              </td>
+              <td data-label="Assigned to">{{ asgn.assigned_to_name }}</td>
+              <td data-label="Date assigned">{{ asgn.date_assigned }}</td>
+              <td data-label="Expected return">{{ asgn.expected_return_date|default:"—" }}</td>
+              <td data-label="Status">
+                {% if asgn.is_overdue %}<span class="pill danger">Overdue</span>
+                {% elif asgn.is_active %}<span class="pill blue">Active</span>
+                {% else %}<span class="pill success">Returned {{ asgn.returned_date }}</span>{% endif %}
+              </td>
+              <td data-label="Actions" class="actions">
+                {% if asgn.is_active %}
+                  <form method="post" action="{% url 'return_asset' asgn.asset.id %}" class="actions-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="icon-btn" aria-label="Mark {{ asgn.asset.name }} returned" title="Mark returned">↩</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty">
+      <div class="empty-ico">👤</div>
+      <p>No assignments yet. Assign an asset from the register and it appears here.</p>
+      <a class="btn btn-primary" href="?section=assets&amp;tab=register">Go to register</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

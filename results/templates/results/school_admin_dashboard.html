@@ -250,7 +250,6 @@
             </a>
         </li>
     {% endif %}
-    {% if sidebar_perms.assets %}<li><a href="{% url 'asset_dashboard' %}">🏷️ Asset Management</a></li>{% endif %}
     <li><a href="{% url 'module_documentation:help_home' %}">❓ Help &amp; Documentation</a></li>
     {% if sidebar_perms.hr %}<li>
         <a href="{% url 'payroll_runs' %}">💰 Payroll &amp; HR</a>
@@ -268,7 +267,8 @@
     <!-- Education News Centre: reader view (publishing stays in the Control Tower) -->
     <li><a href="{% url 'module_communication:news_home' %}">📰 News Centre</a></li>
     <li><a href="#" onclick="event.preventDefault(); comingSoon('Boardroom &amp; Meetings');">🎥 Boardroom &amp; Meetings <span class="cs-mini">soon</span></a></li>
-    {% if sidebar_perms.erp %}<li><a href="{% url 'module_erp:dashboard' %}">🏭 ERP &amp; Operations</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'erp' %}" class="locked-link">🏭 ERP &amp; Operations <span class="lock-ic">🔒</span></a></li>{% endif %}
+    {# Assets + ERP are one module: one entry when either grant is held, one locked entry otherwise. #}
+    {% if sidebar_perms.erp or sidebar_perms.assets %}<li><a href="{% url 'module_erp:dashboard' %}">🏭 ERP &amp; Operations</a></li>{% else %}<li class="locked-module" title="Not included in your current plan. Click to learn more."><a href="{% url 'module_locked' 'erp' %}" class="locked-link">🏭 ERP &amp; Operations <span class="lock-ic">🔒</span></a></li>{% endif %}
     {# EduSport is the single sports & clubs centre — it hosts every sports service, so there is no separate entry. #}
     {% if sidebar_perms.sports and edusport_entry %}<li><a href="{{ edusport_entry.url }}" title="EduSport workspace">🏟️ EduSport{% if edusport_entry.badge %} <span class="cs-mini">{{ edusport_entry.badge }}</span>{% endif %}</a></li>{% endif %}
 

@@ -8,6 +8,7 @@ urlpatterns = [
     # Dashboard
     path("", views.bed_allocations, name="bed_allocations"),
     path("allocate/", views.allocate_bed, name="allocate_bed"),
+    path("allocations/<int:allocation_id>/move/", views.move_bed, name="move_bed"),
     path("allocations/<int:allocation_id>/vacate/", views.vacate_bed, name="vacate_bed"),
     path("allocations/<int:allocation_id>/delete/", views.allocation_delete, name="allocation_delete"),
     path("allocations/download/", views.allocations_download, name="allocations_download"),
@@ -29,6 +30,9 @@ urlpatterns = [
     path("beds/add/", views.bed_add, name="bed_add"),
     path("beds/<int:pk>/edit/", views.bed_edit, name="bed_edit"),
     path("beds/<int:pk>/delete/", views.bed_delete, name="bed_delete"),
+
+    # Reports
+    path("reports/", views.reports, name="reports"),
 
     # Bed Types
     path("bed-types/", views.bedtype_list, name="bedtype_list"),

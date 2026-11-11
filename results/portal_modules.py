@@ -1054,12 +1054,12 @@ LOCKABLE_MODULES = {
                      "Parent health notifications"],
     },
     "erp": {
-        "label": "ERP Operations & Inventory",
+        "label": "ERP & Operations",
         "icon": "📦",
-        "features": ["Procurement and purchase orders",
-                     "Stores and inventory control",
-                     "Supplier records",
-                     "Operational reports"],
+        "features": ["Asset register, assignments and depreciation",
+                     "Procurement and purchase orders",
+                     "Stores, inventory and stock alerts",
+                     "Staff performance reviews and exit requests"],
     },
     "library": {
         "label": "Library Management",

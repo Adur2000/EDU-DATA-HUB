@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+body{background:#f0f2f5;}
+.acr{max-width:1500px;margin:0 auto;padding:20px 18px 48px;color:#0f172a;}
+.acr-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;
+    flex-wrap:wrap;margin-bottom:14px;}
+.acr-head h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.2px;}
+.acr-head p{margin:5px 0 0;font-size:12.5px;color:#64748b;}
+.acr-actions{display:flex;gap:8px;flex-wrap:wrap;}
+.acr-btn{display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:9px 14px;
+    font-size:12.5px;font-weight:700;text-decoration:none;background:#fff;color:#334155;
+    border:1px solid #dbe4ee;transition:background .15s,border-color .15s,color .15s;}
+.acr-btn:hover{background:#f8fafc;border-color:#c3d2e2;color:#0f766e;}
+.acr-btn.primary{background:#0f766e;color:#fff;border-color:#0f766e;}
+.acr-btn.primary:hover{background:#115e59;border-color:#115e59;color:#fff;}
+.acr-card{background:#fff;border:1px solid #e8eef6;border-radius:12px;padding:16px 18px;
+    box-shadow:0 1px 3px rgba(15,23,42,.05);margin-bottom:16px;}
+.acr-card h2{margin:0 0 12px;font-size:14.5px;font-weight:700;}
+.acr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;}
+.acr-kpi{border:1px solid #e8eef6;border-radius:10px;padding:12px 15px;border-top:3px solid #0f766e;}
+.acr-kpi strong{display:block;font-size:22px;font-weight:700;}
+.acr-kpi span{font-size:12px;color:#64748b;}
+.acr-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+.acr-table th{background:#e9f5f2;color:#334155;text-align:left;font-weight:700;padding:9px 12px;
+    border-bottom:1px solid #d7e8e3;white-space:nowrap;}
+.acr-table td{padding:10px 12px;border-bottom:1px solid #eef2f7;}
+.acr-table tr:hover td{background:#f8fafc;}
+.acr-table td.empty{text-align:center;color:#94a3b8;padding:24px 12px;}
+.acr-muted{color:#64748b;font-size:12.5px;}
+.acr-muted a{color:#0f766e;font-weight:600;}
+.acr-scroll{overflow-x:auto;}
+@media print{.acr-actions{display:none;}}
+</style>
+
+<div class="acr">
+    <div class="acr-head">
+        <div>
+            <h1>Accommodation</h1>
+            <p>{% if school %}{{ school.name }} · Boarding{% else %}Boarding{% endif %}</p>
+        </div>
+        <div class="acr-actions">
+            <a class="acr-btn" href="{% url 'module_accommodation:allocations_download' %}">Download CSV</a>
+            <a class="acr-btn" href="{% url 'report_export' 'boarding' 'excel' %}">Boarding report · Excel</a>
+            <a class="acr-btn primary" href="{% url 'report_export' 'boarding' 'pdf' %}">Boarding report · PDF</a>
+        </div>
+    </div>
+
+    {% include "accommodation/includes/tabs.html" with active="reports" %}
+
+    <section class="acr-card">
+        <h2>Occupancy by dormitory</h2>
+        <div class="acr-scroll">
+        <table class="acr-table">
+            <thead>
+                <tr><th>Dormitory</th><th>Gender</th><th>Warden</th><th>Rooms</th>
+                    <th>Beds</th><th>Occupied</th><th>Vacant</th><th>Maintenance</th><th>Occupancy</th></tr>
+            </thead>
+            <tbody>
+                {% for d in dorms %}
+                <tr>
+                    <td>{{ d.name }}</td>
+                    <td>{{ d.gender }}</td>
+                    <td>{% if d.warden %}{{ d.warden.get_full_name|default:d.warden.username }}{% else %}<span style="color:#b45309;font-weight:600;">Not assigned</span>{% endif %}</td>
+                    <td>{{ d.room_total }}</td>
+                    <td>{{ d.bed_total }}</td>
+                    <td>{{ d.occupied_total }}</td>
+                    <td>{{ d.vacant_total }}</td>
+                    <td>{{ d.maintenance_total }}</td>
+                    <td>{% if d.bed_total %}{% widthratio d.occupied_total d.bed_total 100 %}%{% else %}—{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="9" class="empty">No dormitories yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </section>
+
+    <section class="acr-card">
+        <h2>Boarders without a bed ({{ waiting_boarders|length }})</h2>
+        {% if waiting_boarders %}
+        <div class="acr-scroll">
+        <table class="acr-table">
+            <thead><tr><th>Student</th><th>Adm no.</th><th>Class</th><th>Type</th></tr></thead>
+            <tbody>
+                {% for s in waiting_boarders %}
+                <tr>
+                    <td>{{ s.name }}</td>
+                    <td>{{ s.student_id }}</td>
+                    <td>{% if s.student_class %}{{ s.student_class.name }}{% else %}—{% endif %}</td>
+                    <td>{{ s.get_student_type_display }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <p class="acr-muted">Every boarder on the register holds a bed.</p>
+        {% endif %}
+    </section>
+
+    <section class="acr-card">
+        <h2>Beds under maintenance ({{ maintenance_beds|length }})</h2>
+        {% if maintenance_beds %}
+        <div class="acr-scroll">
+        <table class="acr-table">
+            <thead><tr><th>Dormitory</th><th>Room</th><th>Bed</th><th>Type</th></tr></thead>
+            <tbody>
+                {% for b in maintenance_beds %}
+                <tr>
+                    <td>{{ b.room.dormitory.name }}</td>
+                    <td>{{ b.room.room_number }}</td>
+                    <td>{{ b.bed_number }}</td>
+                    <td>{{ b.bed_type.name }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <p class="acr-muted">No bed is under maintenance.</p>
+        {% endif %}
+    </section>
+
+    <section class="acr-card">
+        <h2>Rooms over capacity ({{ over_capacity_rooms|length }})</h2>
+        {% if over_capacity_rooms %}
+        <div class="acr-scroll">
+        <table class="acr-table">
+            <thead><tr><th>Dormitory</th><th>Room</th><th>Beds</th><th>Capacity</th></tr></thead>
+            <tbody>
+                {% for r in over_capacity_rooms %}
+                <tr>
+                    <td>{{ r.dormitory.name }}</td>
+                    <td>{{ r.room_number }}</td>
+                    <td style="color:#b45309;font-weight:700;">{{ r.bed_count }}</td>
+                    <td>{{ r.capacity }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <p class="acr-muted">Every room is within its stated capacity.</p>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

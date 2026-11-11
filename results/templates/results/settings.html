@@ -59,7 +59,9 @@
   .hx-in input{flex:1;background:transparent;border:0;outline:none;color:#e2e8f0;font:inherit;font-size:12.5px;padding:8px 0;min-width:0;}
   .hx-in input::placeholder{color:#5a6b8c;}
   @media(max-width:640px){.mod-grid{grid-template-columns:repeat(2,1fr);} .ct-tbl-wrap{overflow-x:auto;}}
+  #pane-idformat{padding-top:2px;}
 </style>
+{% include "results/id_format/_styles.html" %}
 </head>
 <body class="ct-body">
 {% include "partials/ct_bars.html" %}
@@ -96,16 +98,17 @@
 
     <!-- Tabs -->
     <div class="ct-tabs">
-        <button class="ct-tab active" onclick="stTab('plans',this)">💳 Subscription Plans</button>
-        <button class="ct-tab" onclick="stTab('schools',this)">🏫 School Assignments</button>
-        <button class="ct-tab" onclick="stTab('global',this)">⚙️ Global System Rules</button>
-        <button class="ct-tab" onclick="stTab('integrations',this)">🔌 Integrations</button>
-        <button class="ct-tab" onclick="stTab('grading',this)">🎓 Grading Templates</button>
-        <button class="ct-tab" onclick="stTab('banner',this)">📺 Banner &amp; Updates</button>
+        <button class="ct-tab{% if not active_tab or active_tab == 'plans' %} active{% endif %}" data-tab="plans" onclick="stTab('plans',this)">💳 Subscription Plans</button>
+        <button class="ct-tab{% if active_tab == 'schools' %} active{% endif %}" data-tab="schools" onclick="stTab('schools',this)">🏫 School Assignments</button>
+        <button class="ct-tab{% if active_tab == 'global' %} active{% endif %}" data-tab="global" onclick="stTab('global',this)">⚙️ Global System Rules</button>
+        <button class="ct-tab{% if active_tab == 'integrations' %} active{% endif %}" data-tab="integrations" onclick="stTab('integrations',this)">🔌 Integrations</button>
+        <button class="ct-tab{% if active_tab == 'grading' %} active{% endif %}" data-tab="grading" onclick="stTab('grading',this)">🎓 Grading Templates</button>
+        <button class="ct-tab{% if active_tab == 'banner' %} active{% endif %}" data-tab="banner" onclick="stTab('banner',this)">📺 Banner &amp; Updates</button>
+        <button class="ct-tab{% if active_tab == 'idformat' %} active{% endif %}" data-tab="idformat" onclick="stTab('idformat',this)">🆔 Student ID Format</button>
     </div>
 
     <!-- ════════════════ TAB: PLANS ════════════════ -->
-    <div class="ct-pane active" id="pane-plans">
+    <div class="ct-pane{% if not active_tab or active_tab == 'plans' %} active{% endif %}" id="pane-plans">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
             <div>
                 <h3 style="margin:0;color:#fff;">💳 Plan Catalog</h3>
@@ -168,7 +171,7 @@
     </div>
 
     <!-- ════════════════ TAB: SCHOOL ASSIGNMENTS ════════════════ -->
-    <div class="ct-pane" id="pane-schools">
+    <div class="ct-pane{% if active_tab == 'schools' %} active{% endif %}" id="pane-schools">
         <div class="ct-panel">
             <h3>🏫 School Plan Assignments</h3>
             <p class="p-sub">Assign a plan and it is applied instantly: subscription dates, billing, student/teacher caps and module visibility.</p>
@@ -239,7 +242,7 @@
     </div>
 
     <!-- ════════════════ TAB: GLOBAL ════════════════ -->
-    <div class="ct-pane" id="pane-global">
+    <div class="ct-pane{% if active_tab == 'global' %} active{% endif %}" id="pane-global">
         <form method="post">
             {% csrf_token %}
             <input type="hidden" name="action" value="save_global">
@@ -355,7 +358,7 @@
     </div>
 
     <!-- ════════════════ PANE: BANNER & UPDATES ════════════════ -->
-    <div class="ct-pane" id="pane-banner">
+    <div class="ct-pane{% if active_tab == 'banner' %} active{% endif %}" id="pane-banner">
         <div class="ct-chart-grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr));">
             <!-- Top ticker -->
             <form method="post" class="ct-panel">
@@ -427,8 +430,22 @@
         </div>
     </div>
 
+    <!-- ════════════════ PANE: STUDENT ID FORMAT ════════════════ -->
+    <div class="ct-pane{% if active_tab == 'idformat' %} active{% endif %}" id="pane-idformat">
+        {% if idf %}
+        <div class="sidf-embed">
+            {% include "results/id_format/_editor.html" %}
+        </div>
+        {% else %}
+        <div class="ct-panel">
+            <h3>🆔 Student ID Format</h3>
+            <p style="font-size:13px;color:#8ea0bd;">Add a school first — the format is set per school.</p>
+        </div>
+        {% endif %}
+    </div>
+
     <!-- ════════════════ PANE: INTEGRATIONS ════════════════ -->
-    <div class="ct-pane" id="pane-integrations">
+    <div class="ct-pane{% if active_tab == 'integrations' %} active{% endif %}" id="pane-integrations">
         <div class="ct-chart-grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr));">
 
             <!-- ── Payment Configuration ── -->
@@ -698,7 +715,7 @@
     </div>
 
     <!-- ════════════════ PANE: GRADING TEMPLATES ════════════════ -->
-    <div class="ct-pane" id="pane-grading">
+    <div class="ct-pane{% if active_tab == 'grading' %} active{% endif %}" id="pane-grading">
         <div class="ct-panel" style="margin-bottom:14px;">
             <h3>🎓 Global Grading Templates</h3>
             <p style="font-size:12px;color:#8ea0bd;margin:6px 0 0;">
@@ -1001,6 +1018,15 @@ document.getElementById('planWarnProceed').addEventListener('click', function(){
   _planWarnForm.requestSubmit();
   _planWarnForm = null;
 });
+
+// Open the tab requested in the URL (?tab=idformat&school=…) — used by the
+// Student ID Format tab and by the Schools list shortcut.
+const SETTINGS_TAB = "{{ active_tab|escapejs }}";
+if (SETTINGS_TAB) {
+  const _tabBtn = document.querySelector('.ct-tab[data-tab="' + SETTINGS_TAB + '"]');
+  if (_tabBtn) stTab(SETTINGS_TAB, _tabBtn);
+}
 </script>
+{% if idf %}{% include "results/id_format/_script.html" %}{% endif %}
 </body>
 </html>

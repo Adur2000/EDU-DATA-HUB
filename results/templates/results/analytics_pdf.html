@@ -102,6 +102,9 @@
         .footer-left { text-align: left; }
         .footer-right { text-align: right; }
 
+        .chart { margin: 4px 0 9px; text-align: center; page-break-inside: avoid; }
+        .chart img { width: 523px; }
+
         .disabled-note {
             background-color: #fffbeb; border: 0.5px solid #fcd34d;
             color: #92400e; padding: 10px; font-size: 9.5px; text-align: center;
@@ -152,6 +155,9 @@
         <div class="insights">
             {% for i in s.insights %}<p><span class="ic">›</span> {{ i }}</p>{% endfor %}
         </div>
+        {% endif %}
+        {% if s.chart_png %}
+        <div class="chart"><img src="{{ s.chart_png }}" alt="{{ s.title }} chart"></div>
         {% endif %}
         {% if s.headers %}
         <table class="data" cellpadding="4" cellspacing="0" width="523">

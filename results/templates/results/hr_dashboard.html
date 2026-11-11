@@ -119,10 +119,11 @@ tr:hover td{background:#eef4fd;}
 <div class="hr-hero">
   <div>
     <h2>👥 HR &amp; Payroll</h2>
-    <div class="sub">Contracts · Leave · Payroll · Advances · Departments · Suggestions &amp; Feedback</div>
+    <div class="sub">Contracts · Leave · Payroll · Advances · Departments · Performance Reviews · Suggestions &amp; Feedback</div>
   </div>
   <div class="acts">
     <a class="btn" href="{% url 'payroll_runs' %}" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);">💰 Pay Runs</a>
+    <a class="btn" href="{% url 'hr_performance_reviews' %}" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);">⭐ Performance Reviews</a>
     <a class="btn" href="{% url 'hr_feedback_inbox' %}" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);">💬 Suggestions{% if feedback_stats and feedback_stats.new %} ({{ feedback_stats.new }}){% endif %}</a>
     <a class="btn" href="{% url 'hr_feedback_settings' %}" style="background:#fff;color:#1e3a8a;">⚙️ Workflow</a>
   </div>

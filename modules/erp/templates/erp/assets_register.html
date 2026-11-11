@@ -1,0 +1,307 @@
+{% extends "erp/erp_shell.html" %}
+{% load erp_tags %}
+
+{% block erp_content %}
+<div class="panel">
+  <div class="toolbar">
+    <h2 class="toolbar-title">Asset register</h2>
+    <form method="get" class="filters" role="search">
+      <input type="hidden" name="section" value="assets">
+      <input type="hidden" name="tab" value="register">
+      <input type="text" name="q" value="{{ filters.q }}" placeholder="Search assets…" aria-label="Search assets">
+      <select name="category" aria-label="Category">
+        <option value="">All categories</option>
+        {% for value, label in asset_categories %}
+          <option value="{{ value }}" {% if filters.category == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <select name="status" aria-label="Status">
+        <option value="">All statuses</option>
+        {% for value, label in asset_statuses %}
+          <option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <select name="location" aria-label="Location">
+        <option value="">All locations</option>
+        {% for location in asset_locations %}
+          <option value="{{ location }}" {% if filters.location == location %}selected{% endif %}>{{ location }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-outline btn-sm" type="submit">Filter</button>
+      <a class="btn btn-primary btn-sm" href="?section=assets&amp;tab=register{% if filters.q %}&amp;q={{ filters.q|urlencode }}{% endif %}{% if filters.category %}&amp;category={{ filters.category }}{% endif %}{% if filters.status %}&amp;status={{ filters.status }}{% endif %}{% if filters.location %}&amp;location={{ filters.location|urlencode }}{% endif %}&amp;export=assets">Export</a>
+    </form>
+  </div>
+
+  {% if assets %}
+    <div class="table-wrap">
+      <table class="dt">
+        <thead>
+          <tr>
+            <th>Asset ID</th><th>Name</th><th>Category</th><th>Serial no.</th><th>Location</th>
+            <th>Purchase cost</th><th>Current value</th><th>Status</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in assets %}
+            <tr>
+              <td data-label="Asset ID" class="cell-name"><strong>{{ a.asset_id }}</strong></td>
+              <td data-label="Name" class="cell-name">{{ a.name }}</td>
+              <td data-label="Category">{{ a.get_category_display }}</td>
+              <td data-label="Serial no.">{{ a.serial_number|default:"—" }}</td>
+              <td data-label="Location">{{ a.location|default:"—" }}</td>
+              <td data-label="Purchase cost" class="num">{{ a.purchase_cost|kes }}</td>
+              <td data-label="Current value" class="num">{{ a.current_value|kes }}</td>
+              <td data-label="Status"><span class="pill {{ a.status|status_tone }}">{% if a.status == "under_maintenance" %}Maintenance{% else %}{{ a.get_status_display }}{% endif %}</span></td>
+              <td data-label="Actions" class="actions">
+                <span class="actions-inline">
+                  <button type="button" class="icon-btn" aria-label="View {{ a.name }}" title="View"
+                          data-pk="{{ a.id }}" data-asset-id="{{ a.asset_id }}" data-name="{{ a.name }}"
+                          data-category="{{ a.get_category_display }}" data-serial="{{ a.serial_number|default:'' }}"
+                          data-location="{{ a.location|default:'' }}" data-cost="{{ a.purchase_cost }}"
+                          data-value="{{ a.current_value }}" data-status="{{ a.get_status_display }}"
+                          data-description="{{ a.description|default:''|escape }}" onclick="erpViewAsset(this)">👁</button>
+                  {% if a.status == "available" %}
+                    <button type="button" class="icon-btn" aria-label="Assign {{ a.name }}" title="Assign"
+                            data-pk="{{ a.id }}" data-name="{{ a.name }}" onclick="erpAssignAsset(this)">👤</button>
+                  {% elif a.status == "assigned" %}
+                    <form method="post" action="{% url 'return_asset' a.id %}" class="actions-inline">
+                      {% csrf_token %}
+                      <button type="submit" class="icon-btn" aria-label="Return {{ a.name }}" title="Mark returned">↩</button>
+                    </form>
+                  {% endif %}
+                  <button type="button" class="icon-btn" aria-label="Schedule maintenance for {{ a.name }}" title="Maintenance"
+                          data-pk="{{ a.id }}" data-name="{{ a.name }}" onclick="erpMaintainAsset(this)">🔧</button>
+                  <button type="button" class="icon-btn" aria-label="Edit {{ a.name }}" title="Edit"
+                          data-pk="{{ a.id }}" data-asset-id="{{ a.asset_id }}" data-name="{{ a.name }}"
+                          data-category="{{ a.category }}" data-serial="{{ a.serial_number|default:'' }}"
+                          data-location="{{ a.location|default:'' }}" data-cost="{{ a.purchase_cost }}"
+                          data-value="{{ a.current_value }}" data-status="{{ a.status }}" onclick="erpEditAsset(this)">✏</button>
+                  <form method="post" action="{% url 'delete_asset' a.id %}" class="actions-inline"
+                        onsubmit="return confirm('Delete {{ a.name|escapejs }}? This cannot be undone.')">
+                    {% csrf_token %}
+                    <button type="submit" class="icon-btn danger" aria-label="Delete {{ a.name }}" title="Delete">🗑</button>
+                  </form>
+                </span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pager">
+      <span>
+        {% if page_obj.paginator.count %}
+          Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ page_obj.paginator.count }} assets
+        {% else %}
+          No assets
+        {% endif %}
+      </span>
+      {% if page_obj.paginator.num_pages > 1 %}
+        <span class="pager-links">
+          {% if page_obj.has_previous %}
+            <a href="?section=assets&amp;tab=register&amp;page={{ page_obj.previous_page_number }}{% if filters.q %}&amp;q={{ filters.q|urlencode }}{% endif %}{% if filters.category %}&amp;category={{ filters.category }}{% endif %}{% if filters.status %}&amp;status={{ filters.status }}{% endif %}{% if filters.location %}&amp;location={{ filters.location|urlencode }}{% endif %}" aria-label="Previous page">‹</a>
+          {% endif %}
+          {% for num in page_obj.paginator.page_range %}
+            {% if num == page_obj.number %}
+              <span class="current" aria-current="page">{{ num }}</span>
+            {% elif num > page_obj.number|add:"-3" and num < page_obj.number|add:"3" %}
+              <a href="?section=assets&amp;tab=register&amp;page={{ num }}{% if filters.q %}&amp;q={{ filters.q|urlencode }}{% endif %}{% if filters.category %}&amp;category={{ filters.category }}{% endif %}{% if filters.status %}&amp;status={{ filters.status }}{% endif %}{% if filters.location %}&amp;location={{ filters.location|urlencode }}{% endif %}">{{ num }}</a>
+            {% endif %}
+          {% endfor %}
+          {% if page_obj.has_next %}
+            <a href="?section=assets&amp;tab=register&amp;page={{ page_obj.next_page_number }}{% if filters.q %}&amp;q={{ filters.q|urlencode }}{% endif %}{% if filters.category %}&amp;category={{ filters.category }}{% endif %}{% if filters.status %}&amp;status={{ filters.status }}{% endif %}{% if filters.location %}&amp;location={{ filters.location|urlencode }}{% endif %}" aria-label="Next page">›</a>
+          {% endif %}
+        </span>
+      {% endif %}
+    </div>
+  {% elif filters.q or filters.category or filters.status or filters.location %}
+    <div class="empty">
+      <div class="empty-ico">🔎</div>
+      <p>No assets match these filters. Try a broader search or clear them.</p>
+      <a class="btn btn-outline" href="?section=assets&amp;tab=register">Clear filters</a>
+    </div>
+  {% else %}
+    <div class="empty">
+      <div class="empty-ico">🗂️</div>
+      <p>No assets yet. Add your first asset, or import them from a spreadsheet.</p>
+      <button class="btn btn-primary" type="button" onclick="erpOpenModal('assetAddModal')">Add asset</button>
+    </div>
+  {% endif %}
+</div>
+
+<!-- ── Add asset ── -->
+<div class="modal" id="assetAddModal" role="dialog" aria-modal="true" aria-labelledby="assetAddTitle">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 class="modal-title" id="assetAddTitle">Add asset</h3>
+      <button type="button" class="modal-close" aria-label="Close" onclick="erpCloseModal('assetAddModal')">✕</button>
+    </div>
+    <form method="post" action="{% url 'add_asset' %}" class="form-grid">
+      {% csrf_token %}
+      <div class="field"><label for="a_asset_id">Asset ID / tag *</label><input id="a_asset_id" name="asset_id" required placeholder="e.g. LAP-001"></div>
+      <div class="field"><label for="a_name">Name *</label><input id="a_name" name="name" required placeholder="e.g. Dell Latitude 5440"></div>
+      <div class="field"><label for="a_category">Category *</label>
+        <select id="a_category" name="category" required>
+          {% for value, label in asset_categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label for="a_serial">Serial number</label><input id="a_serial" name="serial_number"></div>
+      <div class="field"><label for="a_location">Location</label><input id="a_location" name="location" placeholder="e.g. Computer lab"></div>
+      <div class="field"><label for="a_date">Purchase date</label><input id="a_date" name="purchase_date" type="date"></div>
+      <div class="field"><label for="a_cost">Purchase cost (KES)</label><input id="a_cost" name="purchase_cost" type="number" step="0.01" value="0"></div>
+      <div class="field"><label for="a_value">Current value (KES)</label><input id="a_value" name="current_value" type="number" step="0.01" value="0"></div>
+      <div class="field full"><label for="a_desc">Description</label><textarea id="a_desc" name="description" rows="2"></textarea></div>
+      <div class="modal-actions full">
+        <button type="button" class="btn btn-ghost" onclick="erpCloseModal('assetAddModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save asset</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ── View asset ── -->
+<div class="modal" id="assetViewModal" role="dialog" aria-modal="true" aria-labelledby="assetViewTitle">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 class="modal-title" id="assetViewTitle">Asset details</h3>
+      <button type="button" class="modal-close" aria-label="Close" onclick="erpCloseModal('assetViewModal')">✕</button>
+    </div>
+    <div class="form-grid">
+      <div class="field"><label>Asset ID</label><div id="v_asset_id">—</div></div>
+      <div class="field"><label>Name</label><div id="v_name">—</div></div>
+      <div class="field"><label>Category</label><div id="v_category">—</div></div>
+      <div class="field"><label>Status</label><div id="v_status">—</div></div>
+      <div class="field"><label>Serial number</label><div id="v_serial">—</div></div>
+      <div class="field"><label>Location</label><div id="v_location">—</div></div>
+      <div class="field"><label>Purchase cost</label><div id="v_cost">—</div></div>
+      <div class="field"><label>Current value</label><div id="v_value">—</div></div>
+      <div class="field full"><label>Description</label><div id="v_desc">—</div></div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline" onclick="erpCloseModal('assetViewModal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Edit asset ── -->
+<div class="modal" id="assetEditModal" role="dialog" aria-modal="true" aria-labelledby="assetEditTitle">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 class="modal-title" id="assetEditTitle">Edit asset</h3>
+      <button type="button" class="modal-close" aria-label="Close" onclick="erpCloseModal('assetEditModal')">✕</button>
+    </div>
+    <form method="post" id="assetEditForm" class="form-grid">
+      {% csrf_token %}
+      <div class="field"><label for="e_asset_id">Asset ID</label><input id="e_asset_id" name="asset_id" required></div>
+      <div class="field"><label for="e_name">Name</label><input id="e_name" name="name" required></div>
+      <div class="field"><label for="e_category">Category</label>
+        <select id="e_category" name="category">
+          {% for value, label in asset_categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label for="e_status">Status</label>
+        <select id="e_status" name="status">
+          {% for value, label in asset_statuses %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label for="e_serial">Serial number</label><input id="e_serial" name="serial_number"></div>
+      <div class="field"><label for="e_location">Location</label><input id="e_location" name="location"></div>
+      <div class="field"><label for="e_cost">Purchase cost (KES)</label><input id="e_cost" name="purchase_cost" type="number" step="0.01"></div>
+      <div class="field"><label for="e_value">Current value (KES)</label><input id="e_value" name="current_value" type="number" step="0.01"></div>
+      <div class="modal-actions full">
+        <button type="button" class="btn btn-ghost" onclick="erpCloseModal('assetEditModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Update asset</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ── Assign asset ── -->
+<div class="modal" id="assetAssignModal" role="dialog" aria-modal="true" aria-labelledby="assetAssignTitle">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 class="modal-title" id="assetAssignTitle">Assign asset</h3>
+      <button type="button" class="modal-close" aria-label="Close" onclick="erpCloseModal('assetAssignModal')">✕</button>
+    </div>
+    <p class="modal-note" id="assignAssetName"></p>
+    <form method="post" id="assetAssignForm" class="form-grid">
+      {% csrf_token %}
+      <div class="field full"><label for="as_name">Assign to *</label><input id="as_name" name="assigned_to_name" required placeholder="Staff or department"></div>
+      <div class="field"><label for="as_date">Date assigned *</label><input id="as_date" name="date_assigned" type="date" required></div>
+      <div class="field"><label for="as_return">Expected return</label><input id="as_return" name="expected_return_date" type="date"></div>
+      <div class="field full"><label for="as_notes">Notes</label><textarea id="as_notes" name="notes" rows="2"></textarea></div>
+      <div class="modal-actions full">
+        <button type="button" class="btn btn-ghost" onclick="erpCloseModal('assetAssignModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Assign asset</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ── Schedule maintenance ── -->
+<div class="modal" id="assetMaintModal" role="dialog" aria-modal="true" aria-labelledby="assetMaintTitle">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 class="modal-title" id="assetMaintTitle">Schedule maintenance</h3>
+      <button type="button" class="modal-close" aria-label="Close" onclick="erpCloseModal('assetMaintModal')">✕</button>
+    </div>
+    <p class="modal-note" id="maintAssetName"></p>
+    <form method="post" id="assetMaintForm" class="form-grid">
+      {% csrf_token %}
+      <div class="field"><label for="m_type">Maintenance type *</label><input id="m_type" name="maintenance_type" required placeholder="e.g. Servicing, repair"></div>
+      <div class="field"><label for="m_date">Scheduled date *</label><input id="m_date" name="scheduled_date" type="date" required></div>
+      <div class="field"><label for="m_tech">Technician</label><input id="m_tech" name="technician" placeholder="Technician or company"></div>
+      <div class="field"><label for="m_cost">Estimated cost (KES)</label><input id="m_cost" name="cost" type="number" step="0.01" value="0"></div>
+      <div class="field full"><label for="m_notes">Notes</label><textarea id="m_notes" name="notes" rows="2"></textarea></div>
+      <div class="modal-actions full">
+        <button type="button" class="btn btn-ghost" onclick="erpCloseModal('assetMaintModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Schedule</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block erp_scripts %}
+var ASSET_EDIT_TPL = "{% url 'edit_asset' 0 %}";
+var ASSET_ASSIGN_TPL = "{% url 'assign_asset' 0 %}";
+var ASSET_MAINT_TPL = "{% url 'add_maintenance' 0 %}";
+function erpViewAsset(btn){
+  var d = btn.dataset;
+  document.getElementById('v_asset_id').textContent = d.assetId || '—';
+  document.getElementById('v_name').textContent = d.name || '—';
+  document.getElementById('v_category').textContent = d.category || '—';
+  document.getElementById('v_status').textContent = d.status || '—';
+  document.getElementById('v_serial').textContent = d.serial || '—';
+  document.getElementById('v_location').textContent = d.location || '—';
+  document.getElementById('v_cost').textContent = 'KES ' + Number(d.cost || 0).toLocaleString();
+  document.getElementById('v_value').textContent = 'KES ' + Number(d.value || 0).toLocaleString();
+  document.getElementById('v_desc').textContent = d.description || '—';
+  erpOpenModal('assetViewModal');
+}
+function erpEditAsset(btn){
+  var d = btn.dataset;
+  document.getElementById('assetEditForm').action = ASSET_EDIT_TPL.replace('/0/', '/' + d.pk + '/');
+  document.getElementById('e_asset_id').value = d.assetId || '';
+  document.getElementById('e_name').value = d.name || '';
+  document.getElementById('e_category').value = d.category || '';
+  document.getElementById('e_status').value = d.status || 'available';
+  document.getElementById('e_serial').value = d.serial || '';
+  document.getElementById('e_location').value = d.location || '';
+  document.getElementById('e_cost').value = d.cost || 0;
+  document.getElementById('e_value').value = d.value || 0;
+  erpOpenModal('assetEditModal');
+}
+function erpAssignAsset(btn){
+  document.getElementById('assignAssetName').textContent = 'Asset: ' + (btn.dataset.name || '');
+  document.getElementById('assetAssignForm').action = ASSET_ASSIGN_TPL.replace('/0/', '/' + btn.dataset.pk + '/');
+  erpOpenModal('assetAssignModal');
+}
+function erpMaintainAsset(btn){
+  document.getElementById('maintAssetName').textContent = 'Asset: ' + (btn.dataset.name || '');
+  document.getElementById('assetMaintForm').action = ASSET_MAINT_TPL.replace('/0/', '/' + btn.dataset.pk + '/');
+  erpOpenModal('assetMaintModal');
+}
+{% if request.GET.new == 'asset' %}erpOpenModal('assetAddModal');{% endif %}
+{% endblock %}

@@ -71,12 +71,12 @@ class SchoolAdminMainButtonsTests(TestCase):
                      "module_library:dashboard", "module_sports:dashboard"]:
             self.assertNotContains(resp, f'href="{reverse(name)}" class="dashboard-button')
 
-        # …but they are still reachable via the sidebar menu. Sports & Clubs
-        # joined EduSport, so the sidebar now carries the EduSport tenant entry
-        # instead of a second, duplicate sports link.
-        for name in ["asset_dashboard", "module_erp:dashboard",
-                     "module_library:dashboard"]:
+        # …but they are still reachable via the sidebar menu. Assets were
+        # merged into ERP & Operations, so a single ERP entry replaces both
+        # the old Asset Management and ERP sidebar links.
+        for name in ["module_erp:dashboard", "module_library:dashboard"]:
             self.assertContains(resp, f'href="{reverse(name)}"')
+        self.assertNotContains(resp, f'href="{reverse("asset_dashboard")}"')
         self.assertContains(resp, f'href="{reverse("edusport:home")}"')
 
 

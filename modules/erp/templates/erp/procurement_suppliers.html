@@ -1,0 +1,135 @@
+{% extends "erp/erp_shell.html" %}
+
+{% block erp_content %}
+<div class="panel">
+  <div class="toolbar">
+    <h2 class="toolbar-title">Suppliers</h2>
+    <form method="get" class="filters" role="search">
+      <input type="hidden" name="section" value="procurement">
+      <input type="hidden" name="tab" value="suppliers">
+      <input type="text" name="q" value="{{ filters.q }}" placeholder="Search suppliers…" aria-label="Search suppliers">
+      <button class="btn btn-outline btn-sm" type="submit">Search</button>
+      <button class="btn btn-primary btn-sm" type="button" onclick="erpOpenModal('supplierAddModal')">Add supplier</button>
+    </form>
+  </div>
+
+  {% if supplier_rows %}
+    <div class="table-wrap">
+      <table class="dt">
+        <thead>
+          <tr><th>Name</th><th>Category</th><th>Contact</th><th>Phone</th><th>Email</th><th>Payment terms</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for s in supplier_rows %}
+            <tr>
+              <td data-label="Name" class="cell-name"><strong>{{ s.name }}</strong></td>
+              <td data-label="Category"><span class="pill blue">{{ s.get_category_display }}</span></td>
+              <td data-label="Contact">{{ s.contact_person|default:"—" }}</td>
+              <td data-label="Phone">{{ s.phone|default:"—" }}</td>
+              <td data-label="Email">{{ s.email|default:"—" }}</td>
+              <td data-label="Payment terms">{{ s.payment_terms|default:"—" }}</td>
+              <td data-label="Actions" class="actions">
+                <span class="actions-inline">
+                  <button type="button" class="icon-btn" aria-label="Edit {{ s.name }}" title="Edit"
+                          data-pk="{{ s.pk }}" data-name="{{ s.name }}" data-contact="{{ s.contact_person }}"
+                          data-phone="{{ s.phone }}" data-email="{{ s.email }}" data-category="{{ s.category }}"
+                          data-tax="{{ s.tax_id }}" data-terms="{{ s.payment_terms }}" onclick="erpEditSupplier(this)">✏</button>
+                  <form method="post" action="{% url 'module_erp:supplier_delete' s.pk %}" class="actions-inline"
+                        onsubmit="return confirm('Delete {{ s.name|escapejs }}?')">
+                    {% csrf_token %}
+                    <button type="submit" class="icon-btn danger" aria-label="Delete {{ s.name }}" title="Delete">🗑</button>
+                  </form>
+                </span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% elif filters.q %}
+    <div class="empty">
+      <div class="empty-ico">🔎</div>
+      <p>No suppliers match “{{ filters.q }}”.</p>
+      <a class="btn btn-outline" href="?section=procurement&amp;tab=suppliers">Clear search</a>
+    </div>
+  {% else %}
+    <div class="empty">
+      <div class="empty-ico">🤝</div>
+      <p>No suppliers added yet. Add the businesses you buy from to speed up purchase orders.</p>
+      <button class="btn btn-primary" type="button" onclick="erpOpenModal('supplierAddModal')">Add supplier</button>
+    </div>
+  {% endif %}
+</div>
+
+<div class="modal" id="supplierAddModal" role="dialog" aria-modal="true" aria-labelledby="supplierAddTitle">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 class="modal-title" id="supplierAddTitle">Add supplier</h3>
+      <button type="button" class="modal-close" aria-label="Close" onclick="erpCloseModal('supplierAddModal')">✕</button>
+    </div>
+    <form method="post" action="{% url 'module_erp:supplier_add' %}" class="form-grid">
+      {% csrf_token %}
+      <div class="field full"><label for="s_name">Company name *</label><input id="s_name" name="name" required></div>
+      <div class="field"><label for="s_contact">Contact person</label><input id="s_contact" name="contact_person"></div>
+      <div class="field"><label for="s_phone">Phone</label><input id="s_phone" name="phone"></div>
+      <div class="field"><label for="s_email">Email</label><input id="s_email" name="email" type="email"></div>
+      <div class="field"><label for="s_cat">Category</label>
+        <select id="s_cat" name="category">
+          {% for value, label in supplier_categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label for="s_tax">Tax ID / KRA PIN</label><input id="s_tax" name="tax_id"></div>
+      <div class="field"><label for="s_terms">Payment terms</label><input id="s_terms" name="payment_terms" placeholder="e.g. Net 30"></div>
+      <div class="field full"><label for="s_addr">Address</label><textarea id="s_addr" name="address" rows="2"></textarea></div>
+      <div class="modal-actions full">
+        <button type="button" class="btn btn-ghost" onclick="erpCloseModal('supplierAddModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add supplier</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal" id="supplierEditModal" role="dialog" aria-modal="true" aria-labelledby="supplierEditTitle">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 class="modal-title" id="supplierEditTitle">Edit supplier</h3>
+      <button type="button" class="modal-close" aria-label="Close" onclick="erpCloseModal('supplierEditModal')">✕</button>
+    </div>
+    <form method="post" id="supplierEditForm" class="form-grid">
+      {% csrf_token %}
+      <div class="field full"><label for="es_name">Company name *</label><input id="es_name" name="name" required></div>
+      <div class="field"><label for="es_contact">Contact person</label><input id="es_contact" name="contact_person"></div>
+      <div class="field"><label for="es_phone">Phone</label><input id="es_phone" name="phone"></div>
+      <div class="field"><label for="es_email">Email</label><input id="es_email" name="email" type="email"></div>
+      <div class="field"><label for="es_cat">Category</label>
+        <select id="es_cat" name="category">
+          {% for value, label in supplier_categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label for="es_tax">Tax ID</label><input id="es_tax" name="tax_id"></div>
+      <div class="field"><label for="es_terms">Payment terms</label><input id="es_terms" name="payment_terms"></div>
+      <div class="modal-actions full">
+        <button type="button" class="btn btn-ghost" onclick="erpCloseModal('supplierEditModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block erp_scripts %}
+var SUPPLIER_EDIT_TPL = "{% url 'module_erp:supplier_edit' 0 %}";
+function erpEditSupplier(btn){
+  var d = btn.dataset;
+  document.getElementById('supplierEditForm').action = SUPPLIER_EDIT_TPL.replace('/0/', '/' + d.pk + '/');
+  document.getElementById('es_name').value = d.name || '';
+  document.getElementById('es_contact').value = d.contact || '';
+  document.getElementById('es_phone').value = d.phone || '';
+  document.getElementById('es_email').value = d.email || '';
+  document.getElementById('es_cat').value = d.category || 'other';
+  document.getElementById('es_tax').value = d.tax || '';
+  document.getElementById('es_terms').value = d.terms || '';
+  erpOpenModal('supplierEditModal');
+}
+{% if request.GET.new == 'supplier' %}erpOpenModal('supplierAddModal');{% endif %}
+{% endblock %}

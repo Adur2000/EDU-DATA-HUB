@@ -20,6 +20,7 @@ nav can never flatten into a horizontal run of inline links.
         <div class="hr-sub-group">HR &amp; Staff</div>
         <a href="{% url 'hr_dashboard' %}" class="hr-sub-nav {% if active == 'dashboard' %}hr-active{% endif %}">🏠 HR Dashboard</a>
         <a href="{% url 'staff_management' %}" class="hr-sub-nav {% if active == 'employees' %}hr-active{% endif %}">👥 Employees</a>
+        <a href="{% url 'hr_performance_reviews' %}" class="hr-sub-nav {% if active == 'reviews' %}hr-active{% endif %}">⭐ Performance Reviews</a>
         <a href="{% url 'hr_dashboard' %}#departments" class="hr-sub-nav {% if active == 'departments' %}hr-active{% endif %}">🏢 Departments</a>
         <a href="{% url 'hr_dashboard' %}#tab-leaves" class="hr-sub-nav {% if active == 'leave' %}hr-active{% endif %}">🏖 Leave Management</a>
         <a href="{% url 'hr_dashboard' %}#advances" class="hr-sub-nav {% if active == 'advances' %}hr-active{% endif %}">💸 Salary Advances</a>

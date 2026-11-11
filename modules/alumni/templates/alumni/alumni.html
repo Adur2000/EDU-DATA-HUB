@@ -1,12 +1,12 @@
 {% extends "alumni/base_alumni.html" %}
 {% block alum_actions %}
-  <a class="alum-btn primary" href="{% url 'module_alumni:alumni_create' %}">➕ Add Alumni</a>
+  <a class="alum-btn dark" href="{% url 'module_alumni:alumni_create' %}">+ Add alumni</a>
 {% endblock %}
 {% block alum_content %}
 
 <div class="alum-card">
   <h2>🔎 Search &amp; filter alumni</h2>
-  <form method="get" class="alum-search" style="grid-template-columns:1.6fr 1fr 1fr 1fr auto">
+  <form method="get" class="alum-search" style="grid-template-columns:1.5fr .9fr 1fr .9fr .9fr auto">
     <input type="text" name="q" placeholder="Search name, former student ID or email…" value="{{ filters.q }}">
     <select name="year">
       <option value="">All graduation years</option>
@@ -17,10 +17,21 @@
       <option value="">All industries</option>
       {% for value, label in industry_choices %}<option value="{{ value }}" {% if filters.industry == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
+    <select name="verification">
+      <option value="">Any verification</option>
+      {% for value, label in verification_choices %}<option value="{{ value }}" {% if filters.verification == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
     <button class="alum-btn secondary" type="submit">Filter</button>
     <a class="alum-btn ghost" href="{% url 'module_alumni:alumni_list' %}">Reset</a>
   </form>
 </div>
+
+{% if filters.verification %}
+  <div class="flash" style="background:#e9f2f1;color:#0f5b52;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
+    <span>Showing <strong>{{ filters.verification }}</strong> alumni only — {{ alumni|length }} record{{ alumni|length|pluralize }}. Verify from the action column.</span>
+    <a href="{% url 'module_alumni:alumni_list' %}" style="color:#0f5b52;font-weight:700">Clear filter</a>
+  </div>
+{% endif %}
 
 <div class="alum-card">
   <h2>👥 Alumni directory <span class="muted">({{ alumni|length }} records — contact details only shown where the alumni allowed)</span></h2>
@@ -28,7 +39,7 @@
   <table class="alum-table">
     <thead>
       <tr>
-        <th>Alumni</th><th>Graduated</th><th>Former class</th><th>Career</th><th>Location</th><th>Contact</th><th>Verification</th>
+        <th>Alumni</th><th>Graduated</th><th>Former class</th><th>Career</th><th>Location</th><th>Contact</th><th>Verification</th><th></th>
       </tr>
     </thead>
     <tbody>
@@ -58,9 +69,16 @@
             {% elif a.verification_status == 'teacher' %}<span class="badge b-blue">Teacher verified</span>
             {% else %}<span class="badge b-navy">Admin verified</span>{% endif %}
           </td>
+          <td style="white-space:nowrap">
+            {% if a.verification_status == 'unverified' %}
+              <a class="alum-btn outline" style="padding:4px 9px;font-size:.73rem" href="{% url 'module_alumni:alumni_verify' a.id %}">Verify</a>
+            {% else %}
+              <a class="alum-btn ghost" style="padding:4px 9px;font-size:.73rem" href="{% url 'module_alumni:alumni_detail' a.id %}">Open</a>
+            {% endif %}
+          </td>
         </tr>
       {% empty %}
-        <tr><td colspan="7" class="muted">No alumni match — <a href="{% url 'module_alumni:alumni_create' %}">add your first record</a>.</td></tr>
+        <tr><td colspan="8" class="muted">No alumni match — <a href="{% url 'module_alumni:alumni_create' %}">add your first record</a>.</td></tr>
       {% endfor %}
     </tbody>
   </table>

@@ -1,7 +1,7 @@
 
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse
-from django.http import Http404
+from django.http import HttpResponse, HttpResponseForbidden
+from django.http import Http404, JsonResponse
 from .importers import IMPORT_FORMATS, import_workbook, make_template
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import NoReverseMatch, reverse
@@ -173,6 +173,10 @@ _PERM_FIELDS = [
 # Keys not listed here fall back to the auto-generated title.
 _PERM_LABELS = {
     "communication": "Messages",
+    # Asset Management was merged into ERP & Operations: both grants keep
+    # their own checkbox because they still gate different sections.
+    "assets": "ERP & Operations: Assets",
+    "erp": "ERP & Operations: Procurement, Inventory and People",
     # Sports & Clubs now lives inside EduSport, so the grant matches the
     # single sidebar entry staff actually see.
     "sports": "EduSport",
@@ -1390,6 +1394,46 @@ def add_student(request):
 
     form = StudentForm(request.POST or None, request.FILES or None)
 
+    # Boarders can be given a bed right here; day scholars never get one.
+    from django.db import transaction
+    from modules.accommodation.models import Bed, BedAllocation
+
+    boarding_types = ("Boarding", "Weekly Boarding")
+    school = get_school(request.user) or getattr(request.user, "school", None)
+
+    # Admission numbers follow the school's own format. The editor lives at
+    # Admissions → ID number format (and in Control Tower → System Settings).
+    from . import student_ids as sid
+
+    id_format = sid.get_or_create_format(school) if school is not None else None
+    allow_manual_id = bool(
+        sid.clean_config(id_format.config).get("allow_manual")
+    ) if id_format is not None else True
+
+    def _form_context():
+        return {
+            "form": form,
+            "vacant_beds": vacant_beds,
+            "selected_bed": selected_bed,
+            "allow_manual_id": allow_manual_id,
+            "manual_student_id": (request.POST.get("student_id") or "").strip(),
+            "next_student_id": (
+                sid.preview_ids(school, 1)[0] if school is not None else ""
+            ),
+        }
+
+    vacant_beds = (
+        Bed.objects.filter(
+            room__dormitory__school=school,
+            is_occupied=False,
+            is_under_maintenance=False,
+        )
+        .select_related("room", "room__dormitory", "bed_type")
+        .order_by("room__dormitory__name", "room__room_number", "bed_number")
+        if school is not None else Bed.objects.none()
+    )
+    selected_bed = request.POST.get("bed") or ""
+
     if request.method == "POST":
 
         if form.is_valid():
@@ -1438,14 +1482,54 @@ def add_student(request):
                 student.gender = "Male"
 
             # =====================================
-            # AUTO GENERATE STUDENT ID
+            # STUDENT ID — school format, or a hand-typed ID
             # =====================================
-            import uuid
+            manual_id = (request.POST.get("student_id") or "").strip()
+            if allow_manual_id and manual_id:
+                if (len(manual_id) > 30
+                        or not sid.SAFE_ID_RE.match(manual_id)):
+                    form.add_error(
+                        None,
+                        "The ID number may only use letters, digits, /, - and _ "
+                        "(up to 30 characters).")
+                    return render(request, "results/add_student.html",
+                                  _form_context())
+                if Student.objects.filter(
+                        school=student.school,
+                        student_id__iexact=manual_id).exists():
+                    form.add_error(
+                        None,
+                        "That ID number is already used by another learner in "
+                        "this school. Choose a different one.")
+                    return render(request, "results/add_student.html",
+                                  _form_context())
+                student.student_id = manual_id
+            else:
+                try:
+                    student.student_id = sid.generate_student_id(student.school)
+                except sid.FormatError as exc:
+                    messages.error(request, str(exc))
+                    return render(request, "results/add_student.html",
+                                  _form_context())
 
-            if not student.student_id:
-                student.student_id = (
-                    f"STU{uuid.uuid4().hex[:8].upper()}"
+            # =====================================
+            # BOARDING BED (boarders only)
+            # =====================================
+            bed = None
+            if student.student_type in boarding_types and selected_bed:
+                bed = (
+                    vacant_beds.filter(pk=selected_bed).first()
+                    if str(selected_bed).isdigit()
+                    else None
                 )
+                if bed is None:
+                    messages.error(
+                        request,
+                        "That bed is no longer vacant. Pick another bed, or leave "
+                        "the bed blank and allocate it later in Accommodation.",
+                    )
+                    return render(request, "results/add_student.html",
+                                  _form_context())
 
             # =====================================
             # SAVE
@@ -1463,6 +1547,46 @@ def add_student(request):
                 object_id=str(student.id),
             )
 
+            # Boarding allocation, claimed atomically so two admissions can
+            # never take the same bed.
+            if bed is not None:
+                with transaction.atomic():
+                    claimed = Bed.objects.filter(
+                        pk=bed.pk,
+                        is_occupied=False,
+                        is_under_maintenance=False,
+                    ).update(is_occupied=True)
+                    if claimed:
+                        BedAllocation.objects.create(
+                            school=student.school,
+                            bed=bed,
+                            student=student,
+                            allocated_by=request.user,
+                            is_active=True,
+                        )
+                if claimed:
+                    AuditLog.objects.create(
+                        user=request.user,
+                        school=student.school,
+                        action="Allocated bed",
+                        action_type="create",
+                        action_details=(
+                            f"Allocated {student.name} to {bed} during admission"
+                        ),
+                        model_name="BedAllocation",
+                        object_id=str(bed.pk),
+                    )
+                    messages.success(
+                        request,
+                        f"Bed allocated: {student.name} → {bed}",
+                    )
+                else:
+                    messages.warning(
+                        request,
+                        f"{bed} was taken while saving — allocate a bed for "
+                        f"{student.name} from Accommodation.",
+                    )
+
             messages.success(
                 request,
                 f"Student {student.name} added successfully ✔"
@@ -1477,13 +1601,90 @@ def add_student(request):
                 "Please correct the errors below."
             )
 
+    return render(request, "results/add_student.html", _form_context())
+
+
+@login_required
+@require_perm("can_manage_students")
+def student_id_format(request):
+    """Admissions → ID number format: one school's admission-number pattern."""
+    from . import student_ids as sid
+
+    school = get_school(request.user) or getattr(request.user, "school", None)
+    if school is None:
+        messages.error(request, "Your account is not linked to a school.")
+        return redirect("student_list")
+
+    if request.method == "POST":
+        wants_json = request.headers.get("x-requested-with") == "fetch"
+        try:
+            sid.save_format(school, request.POST.get("payload", ""), request.user)
+        except sid.FormatError as exc:
+            if wants_json:
+                return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+            messages.error(request, str(exc))
+        else:
+            AuditLog.objects.create(
+                user=request.user,
+                school=school,
+                action="Updated student ID format",
+                action_type="settings",
+                module="admissions",
+                model_name="StudentIdFormat",
+                object_id="",
+                action_details="New admission numbers follow the saved pattern",
+            )
+            if wants_json:
+                return JsonResponse(_id_format_payload(school))
+            messages.success(
+                request,
+                "ID number format saved. New admissions at this school will "
+                "use it; existing students keep their IDs.")
+            return redirect("student_id_format")
+
     return render(
         request,
-        "results/add_student.html",
+        "results/student_id_format.html",
         {
-            "form": form
-        }
+            "idf": _id_format_payload(school),
+            "idf_preview": sid.preview_ids(school, 3),
+            "idf_presets": sid.PRESETS,
+            "idf_blocks": sid.BLOCK_TYPES,
+            "idf_school": school,
+        },
     )
+
+
+def _id_format_payload(school, *, action="", schools=None,
+                       can_choose_school=False):
+    """JSON handed to the ID-format editor (server is the source of truth)."""
+    from django.urls import reverse
+    from . import student_ids as sid
+
+    fmt = sid.get_or_create_format(school)
+    config = sid.clean_config(fmt.config)
+    return {
+        "config": config,
+        "preview": sid.preview_ids(school, 3, config=config, fmt=fmt),
+        "school": {"id": school.pk, "name": school.name,
+                   "code": school.code or ""},
+        "schools": schools or [],
+        "canChooseSchool": can_choose_school,
+        "nextNumber": sid.next_sequence(fmt),
+        "count": sid.student_count(school),
+        "lastIssued": sid.last_issued(school),
+        "level": sid.preview_level(school),
+        "year": timezone.localdate().year,
+        "maxLength": sid.MAX_LENGTH,
+        "fieldMax": sid.FIELD_MAX,
+        "saveUrl": reverse("settings") if action else reverse("student_id_format"),
+        "switchUrl": (reverse("settings") + "?tab=idformat")
+                     if can_choose_school else "",
+        "action": action,
+        "presets": sid.PRESETS,
+        "blockTypes": sid.BLOCK_TYPES,
+    }
+
 
 @login_required
 @require_perm("can_manage_students")
@@ -8370,7 +8571,9 @@ def add_school(request):
             messages.success(
                 request,
                 f"{school.name} created with the {plan.name if plan else 'Trial'} plan. "
-                f"Assign modules and governance from School Governance anytime.")
+                "Assign modules and governance from School Governance anytime — "
+                "and set its student ID number format in System Settings → "
+                "Student ID Format.")
             return redirect("schools")
     else:
         form = SchoolForm()
@@ -9433,6 +9636,58 @@ def settings(request):
             messages.success(request, "Update notice saved.")
             return redirect("settings")
 
+        # ---- Student ID format ("Student ID format" tab) ----------
+        if action == "save_student_id_format":
+            from . import student_ids as sid
+
+            # The tab's editor saves with fetch so the preview and school stay
+            # on screen; a plain form post still redirects with a message.
+            wants_json = request.headers.get("x-requested-with") == "fetch"
+
+            def _ct_format_payload(selected):
+                return _id_format_payload(
+                    selected, action="save_student_id_format",
+                    schools=[{"id": s.pk, "name": s.name,
+                              "code": s.code or ""}
+                             for s in School.objects.order_by("name", "id")],
+                    can_choose_school=True)
+
+            try:
+                school = School.objects.filter(
+                    pk=request.POST.get("school_id")).first()
+            except (TypeError, ValueError):
+                school = None
+            if school is None:
+                if wants_json:
+                    return JsonResponse(
+                        {"error": "Choose a school first."}, status=400)
+                messages.error(request, "Choose a school first.")
+                return redirect(f"{reverse('settings')}?tab=idformat")
+            try:
+                sid.save_format(school, request.POST.get("payload", ""),
+                                request.user)
+            except sid.FormatError as exc:
+                if wants_json:
+                    return JsonResponse({"error": str(exc)}, status=400)
+                messages.error(request, str(exc))
+            else:
+                AuditLog.objects.create(
+                    user=request.user, school=school,
+                    action="Updated student ID format",
+                    action_type="settings", module="settings",
+                    model_name="StudentIdFormat", object_id=str(school.pk),
+                    action_details=(
+                        f"Admission number pattern set for {school.name}"),
+                )
+                if wants_json:
+                    return JsonResponse(_ct_format_payload(school))
+                messages.success(
+                    request,
+                    f"ID number format saved for {school.name}. New "
+                    "admissions at that school will use it.")
+            return redirect(
+                f"{reverse('settings')}?tab=idformat&school={school.pk}")
+
         # ---- Platform payment configuration (Integrations tab) ----
         if action == "save_payment_config":
             from modules.payments.models import PlatformPaymentConfiguration
@@ -9865,8 +10120,37 @@ def settings(request):
         }
     plan_risk_json = _json.dumps(plan_risk).replace("<", "\\u003c")
 
+    # ---- Student ID format tab (per school) ---------------------
+    # Control Tower sets the admission-number pattern for any school; the
+    # school admin sees and edits the exact same row from Admissions.
+    ct_schools = list(School.objects.order_by("name", "id"))
+    ct_selected = None
+    if request.GET.get("school"):
+        try:
+            ct_selected = School.objects.filter(
+                pk=request.GET.get("school")).first()
+        except (TypeError, ValueError):
+            ct_selected = None
+    if ct_selected is None:
+        ct_selected = ct_schools[0] if ct_schools else None
+    idf = None
+    if ct_selected is not None:
+        idf = _id_format_payload(
+            ct_selected, action="save_student_id_format",
+            schools=[{"id": s.pk, "name": s.name, "code": s.code or ""}
+                     for s in ct_schools],
+            can_choose_school=True)
+    active_tab = request.GET.get("tab") or ""
+    if active_tab not in ("plans", "schools", "global", "integrations",
+                          "grading", "banner", "idformat"):
+        active_tab = ""
+
     banner_ctx = SystemSetting.banner_context()
     return render(request, "results/settings.html", {
+        "idf": idf,
+        "ct_schools": ct_schools,
+        "ct_selected_school": ct_selected,
+        "active_tab": active_tab,
         "config": config,
         "update_notice_status": banner_ctx["update_notice_status"],
         "plans": plans,
@@ -14113,40 +14397,27 @@ def api_reset_user_password(request, user_id):
 
 # ═══════════════════════════════════════════════════════════════════════
 # MODULE 1 — ASSET MANAGEMENT VIEWS
+# Assets now live inside the merged "ERP & Operations" module. The old
+# dashboard URL 302s into its Assets section; every POST endpoint below is
+# unchanged and only redirects to its matching tab afterwards.
 # ═══════════════════════════════════════════════════════════════════════
+
+def _erp_assets(tab="register"):
+    """Canonical URL for the Assets section of ERP & Operations."""
+    return f"{reverse('module_erp:dashboard')}?section=assets&tab={tab}"
+
 
 @login_required
 @require_perm("can_manage_assets")
 def asset_dashboard(request):
-    from .models import Asset, AssetAssignment, MaintenanceSchedule
-    school = get_school(request.user)
-
-    assets              = Asset.objects.filter(school=school)
-    assignments         = AssetAssignment.objects.filter(asset__school=school).select_related("asset", "asset__school").order_by("-date_assigned")
-    maintenance_records = MaintenanceSchedule.objects.filter(asset__school=school).select_related("asset").order_by("-scheduled_date")
-
-    total_assets      = assets.count()
-    available_count   = assets.filter(status="available").count()
-    assigned_count    = assets.filter(status="assigned").count()
-    maintenance_count = assets.filter(status="under_maintenance").count()
-    total_value       = sum(float(a.current_value) for a in assets)
-
-    return render(request, "results/asset_dashboard.html", {
-        "assets":              assets,
-        "assignments":         assignments,
-        "maintenance_records": maintenance_records,
-        "total_assets":        total_assets,
-        "available_count":     available_count,
-        "assigned_count":      assigned_count,
-        "maintenance_count":   maintenance_count,
-        "total_value":         total_value,
-    })
+    """Legacy entry point — Asset Management is now part of ERP & Operations."""
+    return redirect(_erp_assets())
 
 
 @login_required
 def add_asset(request):
     if request.method != "POST":
-        return redirect("asset_dashboard")
+        return redirect(_erp_assets())
     school = get_school(request.user)
     Asset.objects.create(
         school=school,
@@ -14161,13 +14432,13 @@ def add_asset(request):
         description=request.POST.get("description", "").strip() or None,
     )
     messages.success(request, "Asset added successfully.")
-    return redirect("asset_dashboard")
+    return redirect(_erp_assets())
 
 
 @login_required
 def edit_asset(request, pk):
     if request.method != "POST":
-        return redirect("asset_dashboard")
+        return redirect(_erp_assets())
     school = get_school(request.user)
     asset = get_object_or_404(Asset, pk=pk, school=school)
     asset.asset_id      = request.POST.get("asset_id", asset.asset_id).strip()
@@ -14180,24 +14451,24 @@ def edit_asset(request, pk):
     asset.status        = request.POST.get("status", asset.status)
     asset.save()
     messages.success(request, f"Asset '{asset.name}' updated.")
-    return redirect("asset_dashboard")
+    return redirect(_erp_assets())
 
 
 @login_required
 def delete_asset(request, pk):
     if request.method != "POST":
-        return redirect("asset_dashboard")
+        return redirect(_erp_assets())
     school = get_school(request.user)
     asset = get_object_or_404(Asset, pk=pk, school=school)
     asset.delete()
     messages.success(request, "Asset deleted.")
-    return redirect("asset_dashboard")
+    return redirect(_erp_assets())
 
 
 @login_required
 def assign_asset(request, pk):
     if request.method != "POST":
-        return redirect("asset_dashboard")
+        return redirect(_erp_assets())
     school = get_school(request.user)
     asset = get_object_or_404(Asset, pk=pk, school=school)
     AssetAssignment.objects.create(
@@ -14210,13 +14481,13 @@ def assign_asset(request, pk):
     asset.status = "assigned"
     asset.save()
     messages.success(request, f"'{asset.name}' assigned successfully.")
-    return redirect("asset_dashboard")
+    return redirect(_erp_assets("assignments"))
 
 
 @login_required
 def return_asset(request, pk):
     if request.method != "POST":
-        return redirect("asset_dashboard")
+        return redirect(_erp_assets())
     import datetime
     school = get_school(request.user)
     asset = get_object_or_404(Asset, pk=pk, school=school)
@@ -14228,13 +14499,13 @@ def return_asset(request, pk):
     asset.status = "available"
     asset.save()
     messages.success(request, f"'{asset.name}' marked as returned.")
-    return redirect("asset_dashboard")
+    return redirect(_erp_assets("assignments"))
 
 
 @login_required
 def add_maintenance(request, pk):
     if request.method != "POST":
-        return redirect("asset_dashboard")
+        return redirect(_erp_assets())
     school = get_school(request.user)
     asset = get_object_or_404(Asset, pk=pk, school=school)
     MaintenanceSchedule.objects.create(
@@ -14249,13 +14520,13 @@ def add_maintenance(request, pk):
     asset.status = "under_maintenance"
     asset.save()
     messages.success(request, f"Maintenance scheduled for '{asset.name}'.")
-    return redirect("asset_dashboard")
+    return redirect(_erp_assets("maintenance"))
 
 
 @login_required
 def complete_maintenance(request, pk):
     if request.method != "POST":
-        return redirect("asset_dashboard")
+        return redirect(_erp_assets())
     import datetime
     school = get_school(request.user)
     m = get_object_or_404(MaintenanceSchedule, pk=pk, asset__school=school)
@@ -14266,7 +14537,7 @@ def complete_maintenance(request, pk):
     m.asset.status = "available"
     m.asset.save()
     messages.success(request, "Maintenance marked as completed.")
-    return redirect("asset_dashboard")
+    return redirect(_erp_assets("maintenance"))
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -14386,6 +14657,124 @@ def hr_dashboard(request):
         "payroll_run_form_open": request.GET.get("new_run") == "1",
         "feedback_stats": feedback_stats,
     })
+
+
+# ── HR & Payroll: performance reviews (moved here from ERP & Operations) ──
+
+@login_required
+@require_perm("can_manage_hr")
+def hr_performance_reviews(request):
+    """Staff performance reviews — an HR & Payroll responsibility."""
+    from modules.erp.models import StaffPerformanceReview
+    from .models import Staff
+
+    school = get_school(request.user)
+    base = StaffPerformanceReview.objects.select_related(
+        "staff", "staff__user", "reviewed_by")
+    if school is not None:
+        base = base.filter(school=school)
+
+    q = request.GET.get("q", "").strip()
+    rating = request.GET.get("rating", "").strip()
+    rows = base
+    if q:
+        rows = rows.filter(
+            Q(staff__user__first_name__icontains=q)
+            | Q(staff__user__last_name__icontains=q)
+            | Q(staff__user__username__icontains=q)
+            | Q(review_period__icontains=q)
+        )
+    if rating.isdigit():
+        rows = rows.filter(overall_rating=int(rating))
+
+    staff_list = Staff.objects.all()
+    if school is not None:
+        staff_list = staff_list.filter(school=school)
+
+    return render(request, "results/hr_performance_reviews.html", {
+        "reviews": rows.order_by("-review_date")[:100],
+        "staff_list": staff_list.select_related("user").order_by(
+            "user__first_name", "user__last_name", "user__username"),
+        "stats": {
+            "total": base.count(),
+            "average": round(base.aggregate(a=Avg("overall_rating"))["a"] or 0, 1),
+            "awaiting": base.filter(staff_acknowledged=False).count(),
+            "acknowledged": base.filter(staff_acknowledged=True).count(),
+        },
+        "filters": {"q": q, "rating": rating},
+        "rating_choices": StaffPerformanceReview.RATING_CHOICES,
+    })
+
+
+@login_required
+@require_perm("can_manage_hr")
+def hr_review_add(request):
+    if request.method != "POST":
+        return redirect("hr_performance_reviews")
+    from modules.erp.models import StaffPerformanceReview
+    from .models import Staff
+
+    school = get_school(request.user)
+    staff = get_object_or_404(Staff, pk=request.POST.get("staff_id"))
+    if school is not None and staff.school_id != school.pk:
+        return HttpResponseForbidden()
+    StaffPerformanceReview.objects.create(
+        school=school or staff.school,
+        staff=staff,
+        review_period=(request.POST.get("review_period") or "").strip(),
+        overall_rating=int(request.POST.get("overall_rating", 3)),
+        teaching_quality=request.POST.get("teaching_quality") or None,
+        punctuality=request.POST.get("punctuality") or None,
+        teamwork=request.POST.get("teamwork") or None,
+        communication=request.POST.get("communication") or None,
+        strengths=request.POST.get("strengths", ""),
+        areas_for_improvement=request.POST.get("areas_for_improvement", ""),
+        goals_next_period=request.POST.get("goals_next_period", ""),
+        reviewer_comments=request.POST.get("reviewer_comments", ""),
+        reviewed_by=request.user,
+        review_date=request.POST.get("review_date") or timezone.localdate(),
+    )
+    messages.success(
+        request,
+        f"Performance review added for {staff.user.get_full_name() or staff.user.username}.",
+    )
+    return redirect("hr_performance_reviews")
+
+
+@login_required
+@require_perm("can_manage_hr")
+def hr_review_edit(request, pk):
+    from modules.erp.models import StaffPerformanceReview
+
+    school = get_school(request.user)
+    review = get_object_or_404(StaffPerformanceReview, pk=pk)
+    if school is not None and review.school_id != school.pk:
+        return HttpResponseForbidden()
+    if request.method == "POST":
+        review.overall_rating = int(request.POST.get("overall_rating", review.overall_rating))
+        review.strengths = request.POST.get("strengths", "")
+        review.areas_for_improvement = request.POST.get("areas_for_improvement", "")
+        review.goals_next_period = request.POST.get("goals_next_period", "")
+        review.reviewer_comments = request.POST.get("reviewer_comments", "")
+        review.staff_acknowledged = request.POST.get("staff_acknowledged") == "on"
+        review.save()
+        messages.success(request, "Review updated.")
+    return redirect("hr_performance_reviews")
+
+
+@login_required
+@require_perm("can_manage_hr")
+def hr_review_delete(request, pk):
+    from modules.erp.models import StaffPerformanceReview
+
+    school = get_school(request.user)
+    review = get_object_or_404(StaffPerformanceReview, pk=pk)
+    if school is not None and review.school_id != school.pk:
+        return HttpResponseForbidden()
+    if request.method == "POST":
+        review.delete()
+        messages.success(request, "Review deleted.")
+    return redirect("hr_performance_reviews")
 
 
 @login_required

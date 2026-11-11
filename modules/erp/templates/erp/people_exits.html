@@ -1,0 +1,133 @@
+{% extends "erp/erp_shell.html" %}
+
+{% block erp_content %}
+<div class="panel">
+  <div class="toolbar">
+    <h2 class="toolbar-title">Exit requests</h2>
+    <form method="get" class="filters" role="search">
+      <input type="hidden" name="section" value="people">
+      <input type="hidden" name="tab" value="exits">
+      <input type="text" name="q" value="{{ filters.q }}" placeholder="Search staff or reason…" aria-label="Search exit requests">
+      <select name="status" aria-label="Status">
+        <option value="">All statuses</option>
+        {% for value, label in exit_statuses %}
+          <option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-outline btn-sm" type="submit">Filter</button>
+      <button class="btn btn-primary btn-sm" type="button" onclick="erpOpenModal('exitAddModal')">New exit request</button>
+    </form>
+  </div>
+
+  {% if all_exits %}
+    <div class="table-wrap">
+      <table class="dt">
+        <thead>
+          <tr><th>Staff</th><th>Type</th><th>Exit date</th><th>Reason</th><th>Status</th><th>Clearance</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for e in all_exits %}
+            <tr>
+              <td data-label="Staff" class="cell-name"><strong>{{ e.staff }}</strong></td>
+              <td data-label="Type"><span class="pill blue">{{ e.get_exit_type_display }}</span></td>
+              <td data-label="Exit date">{{ e.requested_exit_date }}</td>
+              <td data-label="Reason">{{ e.reason|truncatechars:50 }}</td>
+              <td data-label="Status">
+                <span class="pill {% if e.status == 'completed' %}success{% elif e.status == 'rejected' %}danger{% elif e.status == 'approved' %}blue{% else %}warning{% endif %}">{{ e.get_status_display }}</span>
+              </td>
+              <td data-label="Clearance">
+                {% if e.clearance_completed %}<span class="pill success">Done</span>{% else %}<span class="pill grey">Pending</span>{% endif %}
+              </td>
+              <td data-label="Actions" class="actions">
+                <span class="actions-inline">
+                  {% if e.status == "submitted" %}
+                    <button type="button" class="icon-btn" aria-label="Approve exit for {{ e.staff }}" title="Approve"
+                            data-pk="{{ e.pk }}" onclick="erpApproveExit(this)">✓</button>
+                  {% endif %}
+                  {% if e.status == "approved" %}
+                    <form method="post" action="{% url 'module_erp:exit_complete' e.pk %}" class="actions-inline">
+                      {% csrf_token %}
+                      <button type="submit" class="icon-btn" aria-label="Complete exit for {{ e.staff }}" title="Complete">📦</button>
+                    </form>
+                  {% endif %}
+                </span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% elif filters.q or filters.status %}
+    <div class="empty">
+      <div class="empty-ico">🔎</div>
+      <p>No exit requests match these filters.</p>
+      <a class="btn btn-outline" href="?section=people&amp;tab=exits">Clear filters</a>
+    </div>
+  {% else %}
+    <div class="empty">
+      <div class="empty-ico">🚪</div>
+      <p>No exit requests. Start one when a staff member resigns, retires or finishes a contract.</p>
+      <button class="btn btn-primary" type="button" onclick="erpOpenModal('exitAddModal')">New exit request</button>
+    </div>
+  {% endif %}
+</div>
+
+<div class="modal" id="exitAddModal" role="dialog" aria-modal="true" aria-labelledby="exitAddTitle">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 class="modal-title" id="exitAddTitle">Submit exit request</h3>
+      <button type="button" class="modal-close" aria-label="Close" onclick="erpCloseModal('exitAddModal')">✕</button>
+    </div>
+    <form method="post" action="{% url 'module_erp:exit_add' %}" class="form-grid">
+      {% csrf_token %}
+      <div class="field full"><label for="x_staff">Staff member *</label>
+        <select id="x_staff" name="staff_id" required>
+          <option value="">— Select staff —</option>
+          {% for s in staff_list %}<option value="{{ s.pk }}">{{ s.full_name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label for="x_type">Exit type *</label>
+        <select id="x_type" name="exit_type" required>
+          <option value="resignation">Resignation</option>
+          <option value="termination">Termination</option>
+          <option value="retirement">Retirement</option>
+          <option value="contract_end">Contract end</option>
+          <option value="transfer">Transfer</option>
+        </select>
+      </div>
+      <div class="field"><label for="x_date">Requested exit date *</label><input id="x_date" name="requested_exit_date" type="date" required></div>
+      <div class="field full"><label for="x_reason">Reason *</label><textarea id="x_reason" name="reason" rows="3" required></textarea></div>
+      <div class="modal-actions full">
+        <button type="button" class="btn btn-ghost" onclick="erpCloseModal('exitAddModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Submit request</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal" id="exitApproveModal" role="dialog" aria-modal="true" aria-labelledby="exitApproveTitle">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 class="modal-title" id="exitApproveTitle">Approve exit request</h3>
+      <button type="button" class="modal-close" aria-label="Close" onclick="erpCloseModal('exitApproveModal')">✕</button>
+    </div>
+    <form method="post" id="exitApproveForm" class="form-grid">
+      {% csrf_token %}
+      <div class="field full"><label for="x_notes">Exit interview notes</label><textarea id="x_notes" name="exit_interview_notes" rows="4"></textarea></div>
+      <div class="modal-actions full">
+        <button type="button" class="btn btn-ghost" onclick="erpCloseModal('exitApproveModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Approve exit</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block erp_scripts %}
+var EXIT_APPROVE_TPL = "{% url 'module_erp:exit_approve' 0 %}";
+function erpApproveExit(btn){
+  document.getElementById('exitApproveForm').action = EXIT_APPROVE_TPL.replace('/0/', '/' + btn.dataset.pk + '/');
+  erpOpenModal('exitApproveModal');
+}
+{% if request.GET.new == 'exit' %}erpOpenModal('exitAddModal');{% endif %}
+{% endblock %}

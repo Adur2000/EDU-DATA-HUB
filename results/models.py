@@ -293,6 +293,15 @@ class Student(models.Model):
             return "Boarder"
         return "Dayscholar"
 
+    @property
+    def current_bed_allocation(self):
+        """The live boarding bed for this student, if any (accommodation)."""
+        return (
+            self.bed_allocations.filter(is_active=True)
+            .select_related("bed", "bed__room", "bed__room__dormitory")
+            .first()
+        )
+
     # =====================================================
     # FINANCIAL TOTALS (AUTO COMPUTED)
     # =====================================================
@@ -1646,6 +1655,15 @@ class SchoolFeatureAccess(models.Model):
     erp = models.BooleanField(default=True)
     sports = models.BooleanField(default=True)
     analytics = models.BooleanField(default=True)
+
+    # -- Analytics dashboard personalisation ("Modify Analytics" tab) --
+    # Section keys the school has removed, column indexes hidden per section
+    # (``{"class_league": [2, 3]}``) and the statistical add-on modules the
+    # school has switched on. Empty means "show the full default board".
+    analytics_hidden_sections = models.JSONField(default=list, blank=True)
+    analytics_hidden_columns = models.JSONField(default=dict, blank=True)
+    analytics_extra_modules = models.JSONField(default=list, blank=True)
+
     staff = models.BooleanField(default=True)
     elections = models.BooleanField(default=True)
     approvals = models.BooleanField(default=True)
@@ -1681,9 +1699,92 @@ class SchoolFeatureAccess(models.Model):
         }
         return [names[f] for f, on in
                 ((f, getattr(self, f)) for f in names) if on]
-    
 
-    
+
+class AnalyticsView(models.Model):
+    """A saved Analytics board configuration ("Modify Analytics" tab).
+
+    ``owner`` is the staff member who saved the view; ``is_shared`` makes it
+    visible to everyone at the school with results access. The school-wide
+    default board keeps living on ``SchoolFeatureAccess`` so existing data and
+    the permission model stay untouched. ``config`` mirrors those fields:
+    ``{"hidden_sections": [...], "hidden_columns": {...},
+    "extra_modules": [...]}``.
+    """
+
+    school = models.ForeignKey(
+        School, on_delete=models.CASCADE, related_name="analytics_views")
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True,
+        blank=True, related_name="analytics_views")
+    name = models.CharField(max_length=80)
+    config = models.JSONField(default=dict, blank=True)
+    is_shared = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at", "name"]
+        indexes = [
+            models.Index(fields=["school", "owner"]),
+            models.Index(fields=["school", "is_shared"]),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.school.name})"
+
+
+class StudentIdFormat(models.Model):
+    """How one school builds its student (admission) numbers.
+
+    Different schools number their learners differently, so the pattern lives
+    here — one row per school — instead of being hard-coded. ``config`` holds
+    the ordered blocks (text, school code, year, level code, running number,
+    random characters, check digit) plus the numbering rules:
+
+    ``{"preset": "prefix_year_number",
+       "blocks": [{"type": "text", "value": "SA"},
+                  {"type": "text", "value": "/"},
+                  {"type": "year", "format": "YYYY"},
+                  {"type": "text", "value": "/"},
+                  {"type": "number", "digits": 4}],
+       "start_number": 1, "restart": "year", "letter_case": "upper",
+       "check_digit": False, "allow_manual": True}``
+
+    ``next_number`` is the running counter and ``counter_year`` records which
+    year it belongs to, so "restart every year" can be honoured. Both are
+    bumped under a row lock, which keeps two simultaneous admissions from ever
+    taking the same number. Editing the format only affects *new* admissions:
+    students already in the register keep the IDs they were given.
+    """
+
+    RESTART_CHOICES = [
+        ("year", "Every year"),
+        ("never", "Never"),
+    ]
+    CASE_CHOICES = [
+        ("upper", "UPPERCASE"),
+        ("lower", "lowercase"),
+        ("as_typed", "As typed"),
+    ]
+
+    school = models.OneToOneField(
+        School, on_delete=models.CASCADE, related_name="student_id_format")
+    config = models.JSONField(default=dict, blank=True)
+    next_number = models.PositiveIntegerField(default=1)
+    counter_year = models.PositiveIntegerField(null=True, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+        blank=True, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Student ID format"
+        verbose_name_plural = "Student ID formats"
+
+    def __str__(self):
+        return f"Student ID format — {self.school.name}"
 
 
 class FeeItem(models.Model):

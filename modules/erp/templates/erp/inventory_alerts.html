@@ -1,0 +1,93 @@
+{% extends "erp/erp_shell.html" %}
+{% load erp_tags %}
+
+{% block erp_content %}
+<div class="panel">
+  <div class="toolbar">
+    <h2 class="toolbar-title">Stock alerts</h2>
+    <form method="get" class="filters" role="search">
+      <input type="hidden" name="section" value="inventory">
+      <input type="hidden" name="tab" value="stock-alerts">
+      <input type="text" name="q" value="{{ filters.q }}" placeholder="Search items…" aria-label="Search stock alerts">
+      <button class="btn btn-outline btn-sm" type="submit">Search</button>
+    </form>
+  </div>
+
+  <div class="kpi-grid" style="margin-bottom:16px">
+    <div class="kpi tone-danger"><div class="kpi-value">{{ alert_counts.active }}</div><div class="kpi-label">Active alerts</div></div>
+    <div class="kpi tone-warning"><div class="kpi-value">{{ alert_counts.acknowledged }}</div><div class="kpi-label">Acknowledged</div></div>
+    <div class="kpi tone-success"><div class="kpi-value">{{ alert_counts.resolved }}</div><div class="kpi-label">Resolved</div></div>
+  </div>
+
+  {% if stock_alerts %}
+    <div class="table-wrap">
+      <table class="dt">
+        <thead>
+          <tr><th>Item</th><th>Alert type</th><th>Current qty</th><th>Reorder level</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for a in stock_alerts %}
+            <tr>
+              <td data-label="Item" class="cell-name"><strong>{{ a.item_name }}</strong></td>
+              <td data-label="Alert type">
+                <span class="pill {% if a.alert_type == 'out_of_stock' or a.alert_type == 'expired' %}danger{% else %}warning{% endif %}">{{ a.get_alert_type_display }}</span>
+              </td>
+              <td data-label="Current qty">{{ a.current_quantity }}</td>
+              <td data-label="Reorder level">{{ a.reorder_level }}</td>
+              <td data-label="Status"><span class="pill warning">{{ a.get_status_display }}</span></td>
+              <td data-label="Actions" class="actions">
+                <span class="actions-inline">
+                  <form method="post" action="{% url 'module_erp:alert_acknowledge' a.pk %}" class="actions-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="icon-btn" aria-label="Acknowledge alert for {{ a.item_name }}" title="Acknowledge">✓</button>
+                  </form>
+                  <form method="post" action="{% url 'module_erp:alert_resolve' a.pk %}" class="actions-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="icon-btn" aria-label="Resolve alert for {{ a.item_name }}" title="Resolve">✔</button>
+                  </form>
+                </span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% elif filters.q %}
+    <div class="empty">
+      <div class="empty-ico">🔎</div>
+      <p>No active stock alerts match “{{ filters.q }}”.</p>
+      <a class="btn btn-outline" href="?section=inventory&amp;tab=stock-alerts">Clear search</a>
+    </div>
+  {% else %}
+    <div class="empty">
+      <div class="empty-ico">✅</div>
+      <p>No active stock alerts. Low stock and expiry warnings appear here as they happen.</p>
+      <a class="btn btn-outline" href="{% url 'store_dashboard' %}">Open store dashboard</a>
+    </div>
+  {% endif %}
+</div>
+
+{% if store_items %}
+  <div class="panel" style="margin-top:16px">
+    <div class="panel-head">
+      <h2 class="panel-title">Lowest stock on hand</h2>
+      <a class="panel-link" href="{% url 'store_dashboard' %}">Store dashboard</a>
+    </div>
+    <div class="table-wrap">
+      <table class="dt">
+        <thead><tr><th>Item</th><th>Quantity</th><th>Reorder level</th><th>Unit value</th></tr></thead>
+        <tbody>
+          {% for item in store_items %}
+            <tr>
+              <td data-label="Item" class="cell-name">{{ item.name }}</td>
+              <td data-label="Quantity">{{ item.quantity }}</td>
+              <td data-label="Reorder level">{{ item.reorder_level }}</td>
+              <td data-label="Unit value" class="num">{{ item.unit_value|kes }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

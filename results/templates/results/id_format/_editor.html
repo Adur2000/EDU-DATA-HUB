@@ -1,0 +1,175 @@
+{% comment %}
+Student ID format editor — shared partial.
+Context: ``idf`` (JSON payload from views._id_format_payload), ``idf_presets``,
+``idf_blocks``, ``idf_preview``. Wrap in .sidf (light page) or .sidf-embed
+(Control Tower dark shell).
+{% endcomment %}
+{{ idf|json_script:"sidf-data" }}
+<input type="hidden" id="sidfCsrf" value="{{ csrf_token }}">
+
+<div class="sidf" id="sidf">
+
+  <div class="sidf-top">
+    <div class="sidf-title">
+      <h1>Student ID format</h1>
+      <p>
+        Settings · decide how admission numbers are created
+        {% if idf.canChooseSchool %}for <b>{{ idf.school.name }}</b>{% else %}for your school{% endif %}
+      </p>
+    </div>
+    <div class="sidf-top-actions">
+      {% if idf.canChooseSchool %}
+      <select class="sidf-school" id="sidfSchool" aria-label="School">
+        {% for s in idf.schools %}
+        <option value="{{ s.id }}"{% if s.id == idf.school.id %} selected{% endif %}>{{ s.name }}{% if s.code %} · {{ s.code }}{% endif %}</option>
+        {% endfor %}
+      </select>
+      {% endif %}
+      <button type="button" class="sidf-btn ghost" id="sidfReset">Reset</button>
+      <button type="button" class="sidf-btn primary" id="sidfSave">Save format</button>
+    </div>
+  </div>
+
+  <div class="sidf-error" id="sidfError" role="alert"></div>
+
+  <!-- ═══ 1 · PRESETS ═══ -->
+  <section class="sidf-step">
+    <div class="sidf-step-head"><span class="sidf-num">1</span><span>Start from a preset</span></div>
+    <div class="sidf-presets" id="sidfPresets">
+      {% for p in idf_presets %}
+      <button type="button" class="sidf-preset" data-preset="{{ p.key }}">
+        <b>{{ p.label }}</b><span class="sample">{{ p.sample }}</span>
+      </button>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- ═══ 2 · PATTERN + PREVIEW / CHECKS ═══ -->
+  <div class="sidf-grid">
+    <section class="sidf-step">
+      <div class="sidf-step-head"><span class="sidf-num">2</span><span>Build the pattern</span></div>
+      <div class="sidf-pattern" id="sidfPattern"></div>
+      <div class="sidf-blockmenu">
+        <span class="lbl">Blocks you can add:</span>
+        {% for key, label in idf_blocks %}
+        <button type="button" class="sidf-addchip" data-add="{{ key }}">{{ label }}</button>
+        {% endfor %}
+      </div>
+      <p class="sidf-hint">Drag blocks to reorder. Tap a block to change it, for example the number of digits or the text.</p>
+    </section>
+
+    <aside>
+      <div class="sidf-card">
+        <div class="sidf-card-head">Live preview <small>Next 3 IDs</small></div>
+        <div class="sidf-preview-code" id="sidfPreviewCode">—</div>
+        <ul class="sidf-preview-list" id="sidfPreviewList">
+          {% for value in idf_preview %}<li>{{ value }}</li>{% endfor %}
+        </ul>
+        <div class="sidf-meta" id="sidfMeta"></div>
+      </div>
+      <div class="sidf-card sidf-checks">
+        <div class="sidf-card-head">Checks</div>
+        <ul>
+          <li>Every ID is unique in your school</li>
+          <li>Only letters, digits and / - _ are used</li>
+          <li>Stable for the learner once the number is issued</li>
+          <li>Safe if two clerks admit students at the same moment</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ═══ 3 · NUMBER AND RULES + WARNING ═══ -->
+  <div class="sidf-grid">
+    <section class="sidf-step">
+      <div class="sidf-step-head"><span class="sidf-num">3</span><span>Number and rules</span></div>
+
+      <div class="sidf-rule">
+        <div>
+          <b>Start numbering at</b>
+          <span>First student gets this number</span>
+        </div>
+        <div class="sidf-rule-control">
+          <input type="number" id="sidfStart" min="1" max="999999" step="1" value="{{ idf.config.start_number }}">
+        </div>
+      </div>
+
+      <div class="sidf-rule">
+        <div>
+          <b>Restart the number</b>
+          <span>So each year begins again at 0001</span>
+        </div>
+        <div class="sidf-rule-control">
+          <select id="sidfRestart">
+            <option value="year"{% if idf.config.restart == 'year' %} selected{% endif %}>Every year</option>
+            <option value="never"{% if idf.config.restart == 'never' %} selected{% endif %}>Never</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="sidf-rule">
+        <div>
+          <b>Letters</b>
+          <span>For text blocks and random characters</span>
+        </div>
+        <div class="sidf-rule-control">
+          <select id="sidfCase">
+            <option value="upper"{% if idf.config.letter_case == 'upper' %} selected{% endif %}>UPPERCASE</option>
+            <option value="lower"{% if idf.config.letter_case == 'lower' %} selected{% endif %}>lowercase</option>
+            <option value="as_typed"{% if idf.config.letter_case == 'as_typed' %} selected{% endif %}>As typed</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="sidf-rule">
+        <div>
+          <b>Add a check digit</b>
+          <span>Catches typing mistakes</span>
+        </div>
+        <label class="sidf-switch">
+          <input type="checkbox" id="sidfCheck"{% if idf.config.check_digit %} checked{% endif %}>
+          <span></span>
+        </label>
+      </div>
+
+      <div class="sidf-rule">
+        <div>
+          <b>Allow typing an ID by hand at admission</b>
+          <span>For transfers who keep an old number. Still checked for duplicates</span>
+        </div>
+        <label class="sidf-switch">
+          <input type="checkbox" id="sidfManual"{% if idf.config.allow_manual %} checked{% endif %}>
+          <span></span>
+        </label>
+      </div>
+    </section>
+
+    <aside>
+      <div class="sidf-note" id="sidfNote">
+        Applies to new admissions only.
+        {% if idf.count %}<b>Already issued: {{ idf.count }}</b> — existing
+        students keep their IDs exactly as they are.{% else %}Existing students
+        keep their IDs exactly as they are.{% endif %}
+      </div>
+    </aside>
+  </div>
+
+  <!-- ═══ BLOCK EDITOR ═══ -->
+  <div class="sidf-modal" id="sidfModal" role="dialog" aria-modal="true" aria-labelledby="sidfModalTitle">
+    <div class="sidf-modal-box">
+      <h3 id="sidfModalTitle">Edit block</h3>
+      <p id="sidfModalDesc"></p>
+      <div id="sidfModalField"></div>
+      <div class="sidf-modal-note" id="sidfModalNote" style="display:none;"></div>
+      <div class="sidf-modal-actions">
+        <button type="button" class="sidf-mini danger" id="sidfBlockRemove">Remove block</button>
+        <button type="button" class="sidf-mini" id="sidfBlockLeft">← Move left</button>
+        <button type="button" class="sidf-mini" id="sidfBlockRight">Move right →</button>
+        <span class="spacer"></span>
+        <button type="button" class="sidf-mini primary" id="sidfBlockDone">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidf-toast" id="sidfToast"></div>
+</div>

@@ -1,0 +1,72 @@
+{% extends "erp/erp_shell.html" %}
+{% load erp_tags %}
+
+{% block erp_content %}
+<div class="panel">
+  <div class="toolbar">
+    <h2 class="toolbar-title">Depreciation schedule</h2>
+    <button class="btn btn-primary btn-sm" type="button" onclick="erpOpenModal('depModal')">Calculate depreciation</button>
+  </div>
+
+  {% if depreciations %}
+    <div class="table-wrap">
+      <table class="dt">
+        <thead>
+          <tr><th>Asset</th><th>Year</th><th>Opening value</th><th>Depreciation</th><th>Closing value</th><th>Rate</th><th>By</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for d in depreciations %}
+            <tr>
+              <td data-label="Asset" class="cell-name"><strong>{{ d.asset.name }}</strong></td>
+              <td data-label="Year">{{ d.financial_year }}</td>
+              <td data-label="Opening value" class="num">{{ d.opening_value|kes }}</td>
+              <td data-label="Depreciation" class="num" style="color:var(--danger)">− {{ d.depreciation_amount|kes }}</td>
+              <td data-label="Closing value" class="num"><strong>{{ d.closing_value|kes }}</strong></td>
+              <td data-label="Rate">{{ d.depreciation_rate }}%</td>
+              <td data-label="By">{{ d.calculated_by.get_full_name|default:"—" }}</td>
+              <td data-label="Actions" class="actions">
+                <form method="post" action="{% url 'module_erp:depreciation_delete' d.pk %}" class="actions-inline"
+                      onsubmit="return confirm('Remove this depreciation record?')">
+                  {% csrf_token %}
+                  <button type="submit" class="icon-btn danger" aria-label="Delete depreciation for {{ d.asset.name }}" title="Delete">🗑</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty">
+      <div class="empty-ico">📉</div>
+      <p>No depreciation records yet. Calculate the first year for an asset.</p>
+      <button class="btn btn-primary" type="button" onclick="erpOpenModal('depModal')">Calculate depreciation</button>
+    </div>
+  {% endif %}
+</div>
+
+<div class="modal" id="depModal" role="dialog" aria-modal="true" aria-labelledby="depTitle">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 class="modal-title" id="depTitle">Calculate depreciation</h3>
+      <button type="button" class="modal-close" aria-label="Close" onclick="erpCloseModal('depModal')">✕</button>
+    </div>
+    <form method="post" action="{% url 'module_erp:depreciation_calculate' %}" class="form-grid">
+      {% csrf_token %}
+      <div class="field full"><label for="dep_asset">Asset *</label>
+        <select id="dep_asset" name="asset_id" required>
+          <option value="">— Select asset —</option>
+          {% for a in all_assets %}<option value="{{ a.pk }}">{{ a.name }} ({{ a.asset_id }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label for="dep_year">Financial year *</label><input id="dep_year" name="financial_year" required placeholder="e.g. 2026"></div>
+      <div class="field"><label for="dep_rate">Rate %</label><input id="dep_rate" name="depreciation_rate" type="number" value="20" step="0.01" min="0" max="100"></div>
+      <p class="modal-note full">Straight-line depreciation. Opening value comes from the last recorded year, or the purchase cost.</p>
+      <div class="modal-actions full">
+        <button type="button" class="btn btn-ghost" onclick="erpCloseModal('depModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Calculate</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

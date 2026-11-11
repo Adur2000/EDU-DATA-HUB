@@ -3,7 +3,18 @@ from django.contrib.auth import views as auth_views
 from . import views
 from django.conf import settings
 from django.conf.urls.static import static
-from .analytics import analytics_dashboard, analytics_pdf
+from .analytics import (
+    analytics_dashboard,
+    analytics_export_csv,
+    analytics_export_png,
+    analytics_export_xlsx,
+    analytics_pdf,
+    analytics_preferences,
+    analytics_preview,
+    analytics_view_create,
+    analytics_view_delete,
+    analytics_view_share,
+)
 from .demo_views import demo_login
 from .report_exports import report_export
 from . import grading_views
@@ -317,7 +328,15 @@ urlpatterns = [
     path("add-purchase/", views.add_purchase, name="add_purchase"),
     path("add-consumption/", views.add_consumption, name="add_consumption"),
     path('analytics/', analytics_dashboard, name='analytics_dashboard'),
+    path('analytics/preferences/', analytics_preferences, name='analytics_preferences'),
+    path('analytics/preview/', analytics_preview, name='analytics_preview'),
+    path('analytics/views/new/', analytics_view_create, name='analytics_view_create'),
+    path('analytics/views/share/', analytics_view_share, name='analytics_view_share'),
+    path('analytics/views/delete/', analytics_view_delete, name='analytics_view_delete'),
     path('analytics/export/pdf/', analytics_pdf, name='analytics_pdf'),
+    path('analytics/export/xlsx/', analytics_export_xlsx, name='analytics_export_xlsx'),
+    path('analytics/export/csv/', analytics_export_csv, name='analytics_export_csv'),
+    path('analytics/export/png/', analytics_export_png, name='analytics_export_png'),
 
 
     
@@ -366,6 +385,8 @@ urlpatterns = [
     # STUDENTS
     path("school-admin/students/", views.student_list, name="student_list"),
     path("school-admin/students/add/", views.add_student, name="add_student"),
+    path("school-admin/students/id-format/", views.student_id_format,
+         name="student_id_format"),
     path("school-admin/students/<int:student_id>/edit/", views.edit_student, name="edit_student"),
     path("school-admin/students/<int:student_id>/delete/", views.delete_student, name="delete_student"),
     path("students/<int:pk>/", views.student_detail, name="student_detail"),
@@ -464,6 +485,10 @@ urlpatterns = [
 
     # ── MODULE 1: HR & PAYROLL ───────────────────────────────────────────
     path("hr/",                                  views.hr_dashboard,         name="hr_dashboard"),
+    path("hr/performance-reviews/",              views.hr_performance_reviews, name="hr_performance_reviews"),
+    path("hr/performance-reviews/add/",          views.hr_review_add,        name="hr_review_add"),
+    path("hr/performance-reviews/<int:pk>/edit/", views.hr_review_edit,      name="hr_review_edit"),
+    path("hr/performance-reviews/<int:pk>/delete/", views.hr_review_delete,  name="hr_review_delete"),
     path("hr/contract/add/",                     views.add_contract,         name="add_contract"),
     path("hr/leave/add/",                        views.add_leave_request,    name="add_leave_request"),
     path("hr/leave/<int:pk>/approve/",           views.approve_leave,        name="approve_leave"),

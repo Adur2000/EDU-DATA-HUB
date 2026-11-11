@@ -1,120 +1,113 @@
-{% extends "base.html" %}
-{% block content %}
-<style>
-  .po-wrap{max-width:900px;margin:0 auto;padding:18px;}
-  .card{background:#fff;border-radius:10px;padding:18px;box-shadow:0 2px 8px rgba(0,0,0,.07);margin-bottom:16px;}
-  body.dark-mode .card{background:#2a2a2a;}
-  .card-title{font-size:1rem;font-weight:700;color:#2575fc;margin-bottom:12px;}
-  .info-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;}
-  .info-item label{font-size:.74rem;color:#888;display:block;}
-  .info-item span{font-size:.92rem;font-weight:600;}
-  .badge{display:inline-block;padding:3px 9px;border-radius:12px;font-size:.72rem;font-weight:600;}
-  .badge-success{background:#d1e7dd;color:#0f5132;}.badge-warning{background:#fff3cd;color:#856404;}.badge-danger{background:#f8d7da;color:#721c24;}.badge-info{background:#cff4fc;color:#055160;}.badge-secondary{background:#e2e3e5;color:#41464b;}
-  .data-table{width:100%;border-collapse:collapse;font-size:.83rem;}
-  .data-table th{background:#f0f4ff;padding:8px 10px;text-align:left;font-weight:700;border-bottom:2px solid #dee2e6;}
-  .data-table td{padding:7px 10px;border-bottom:1px solid #f0f0f0;}
-  body.dark-mode .data-table th{background:#333;}
-  .btn{padding:7px 14px;border-radius:6px;border:none;cursor:pointer;font-size:.83rem;font-weight:600;}
-  .btn-primary{background:#2575fc;color:#fff;}.btn-success{background:#28a745;color:#fff;}.btn-warning{background:#ffc107;color:#333;}.btn-danger{background:#dc3545;color:#fff;}
-  .btn-sm{padding:4px 9px;font-size:.75rem;}
-  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center;padding:20px;}
-  .modal-overlay.open{display:flex;}
-  .modal-box{background:#fff;border-radius:12px;padding:24px;width:100%;max-width:500px;max-height:90vh;overflow-y:auto;}
-  body.dark-mode .modal-box{background:#2a2a2a;color:#eee;}
-  .modal-title{font-size:1rem;font-weight:700;color:#2575fc;margin-bottom:14px;}
-  .form-group{margin-bottom:11px;}
-  .form-group label{font-size:.8rem;font-weight:600;color:#555;display:block;margin-bottom:3px;}
-  body.dark-mode .form-group label{color:#bbb;}
-  .form-control{width:100%;padding:7px 9px;border:1px solid #ced4da;border-radius:6px;font-size:.84rem;box-sizing:border-box;}
-  body.dark-mode .form-control{background:#333;color:#eee;border-color:#555;}
-  .total-row td{font-weight:700;background:#f0f4ff;}
-</style>
-<div class="po-wrap">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+{% extends "erp/erp_shell.html" %}
+{% load erp_tags %}
+
+{% block erp_content %}
+<div class="panel">
+  <div class="toolbar">
     <div>
-      <h2 style="margin:0;color:#2575fc;">📋 Purchase Order: {{ po.po_number }}</h2>
-      <p style="margin:2px 0 0;font-size:.82rem;color:#888;">{{ po.get_status_display }} · {{ po.order_date }}</p>
+      <h2 class="toolbar-title">{{ po.po_number }}</h2>
+      <p class="muted small" style="margin:4px 0 0">
+        {{ po.get_status_display }} · {{ po.order_date }}
+        <span class="pill {{ po.status|po_tone }}" style="margin-left:6px">{{ po.get_status_display }}</span>
+      </p>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <a href="{% url 'module_erp:dashboard' %}" class="btn btn-sm" style="background:#e9ecef;">← Back</a>
-      {% if po.status == 'draft' or po.status == 'submitted' %}
-      <form method="post" action="{% url 'module_erp:po_approve' po.pk %}">{% csrf_token %}<button class="btn btn-success btn-sm">✓ Approve</button></form>
+    <div class="filters">
+      <a class="btn btn-outline btn-sm" href="?section=procurement&amp;tab=purchase-orders">← Back to orders</a>
+      {% if po.status == "draft" or po.status == "submitted" %}
+        <form method="post" action="{% url 'module_erp:po_approve' po.pk %}" class="actions-inline">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary btn-sm">Approve</button>
+        </form>
       {% endif %}
-      {% if po.status == 'approved' %}
-      <form method="post" action="{% url 'module_erp:po_receive' po.pk %}">{% csrf_token %}<button class="btn btn-sm" style="background:#6f42c1;color:#fff;">📦 Mark Received</button></form>
+      {% if po.status == "approved" %}
+        <form method="post" action="{% url 'module_erp:po_receive' po.pk %}" class="actions-inline">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary btn-sm">Mark received</button>
+        </form>
       {% endif %}
-      {% if po.status not in 'received,cancelled' %}
-      <form method="post" action="{% url 'module_erp:po_cancel' po.pk %}" onsubmit="return confirm('Cancel this PO?')">{% csrf_token %}<button class="btn btn-danger btn-sm">✕ Cancel</button></form>
+      {% if po.status != "received" and po.status != "cancelled" %}
+        <form method="post" action="{% url 'module_erp:po_cancel' po.pk %}" class="actions-inline"
+              onsubmit="return confirm('Cancel this purchase order?')">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline btn-sm">Cancel order</button>
+        </form>
       {% endif %}
     </div>
   </div>
 
-  <div class="card">
-    <div class="card-title">📋 PO Details</div>
-    <div class="info-grid">
-      <div class="info-item"><label>PO Number</label><span>{{ po.po_number }}</span></div>
-      <div class="info-item"><label>Status</label><span><span class="badge badge-{% if po.status == 'received' %}success{% elif po.status == 'cancelled' %}danger{% elif po.status == 'approved' %}info{% else %}secondary{% endif %}">{{ po.get_status_display }}</span></span></div>
-      <div class="info-item"><label>Supplier</label><span>{{ po.supplier.name|default:"—" }}</span></div>
-      <div class="info-item"><label>Order Date</label><span>{{ po.order_date }}</span></div>
-      <div class="info-item"><label>Expected Delivery</label><span>{{ po.expected_delivery|default:"—" }}</span></div>
-      <div class="info-item"><label>Delivery Date</label><span>{{ po.delivery_date|default:"—" }}</span></div>
-      <div class="info-item"><label>Created By</label><span>{{ po.created_by.get_full_name|default:"—" }}</span></div>
-      <div class="info-item"><label>Approved By</label><span>{{ po.approved_by.get_full_name|default:"—" }}</span></div>
-    </div>
-    {% if po.notes %}<div style="margin-top:10px;padding:10px;background:#f8f9fa;border-radius:6px;font-size:.84rem;"><strong>Notes:</strong> {{ po.notes }}</div>{% endif %}
+  <div class="form-grid">
+    <div class="field"><label>PO number</label><div>{{ po.po_number }}</div></div>
+    <div class="field"><label>Supplier</label><div>{{ po.supplier.name|default:"—" }}</div></div>
+    <div class="field"><label>Order date</label><div>{{ po.order_date }}</div></div>
+    <div class="field"><label>Expected delivery</label><div>{{ po.expected_delivery|default:"—" }}</div></div>
+    <div class="field"><label>Delivery date</label><div>{{ po.delivery_date|default:"—" }}</div></div>
+    <div class="field"><label>Created by</label><div>{{ po.created_by.get_full_name|default:"—" }}</div></div>
+    <div class="field"><label>Approved by</label><div>{{ po.approved_by.get_full_name|default:"—" }}</div></div>
+    <div class="field"><label>Total</label><div><strong>{{ po.total_amount|kes }}</strong></div></div>
+  </div>
+  {% if po.notes %}
+    <p class="muted small" style="margin:12px 0 0"><strong>Notes:</strong> {{ po.notes }}</p>
+  {% endif %}
+</div>
+
+<div class="panel" style="margin-top:16px">
+  <div class="panel-head">
+    <h2 class="panel-title">Line items ({{ items.count }})</h2>
+    {% if po.status != "received" and po.status != "cancelled" %}
+      <button class="btn btn-primary btn-sm" type="button" onclick="erpOpenModal('poItemModal')">Add item</button>
+    {% endif %}
   </div>
 
-  <div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-      <div class="card-title" style="margin:0;">📦 Line Items ({{ items.count }})</div>
-      {% if po.status not in 'received,cancelled' %}
-      <button class="btn btn-primary btn-sm" onclick="document.getElementById('addItemModal').classList.add('open')">➕ Add Item</button>
-      {% endif %}
-    </div>
-    {% if items %}
-    <div style="overflow-x:auto;">
-      <table class="data-table">
-        <thead><tr><th>Item</th><th>Description</th><th>Qty Ordered</th><th>Qty Received</th><th>Unit</th><th>Unit Price</th><th>Line Total</th></tr></thead>
+  {% if items %}
+    <div class="table-wrap">
+      <table class="dt">
+        <thead>
+          <tr><th>Item</th><th>Description</th><th>Qty ordered</th><th>Qty received</th><th>Unit</th><th>Unit price</th><th>Line total</th></tr>
+        </thead>
         <tbody>
           {% for item in items %}
-          <tr>
-            <td><strong>{{ item.item_name }}</strong></td>
-            <td style="color:#888;font-size:.8rem;">{{ item.description|default:"—" }}</td>
-            <td>{{ item.quantity_ordered }}</td>
-            <td>{% if po.status == 'received' %}{{ item.quantity_received }}{% else %}—{% endif %}</td>
-            <td>{{ item.unit }}</td>
-            <td>Ksh {{ item.unit_price|floatformat:2 }}</td>
-            <td><strong>Ksh {{ item.line_total|floatformat:2 }}</strong></td>
-          </tr>
+            <tr>
+              <td data-label="Item" class="cell-name"><strong>{{ item.item_name }}</strong></td>
+              <td data-label="Description">{{ item.description|default:"—" }}</td>
+              <td data-label="Qty ordered">{{ item.quantity_ordered }}</td>
+              <td data-label="Qty received">{% if po.status == "received" %}{{ item.quantity_received }}{% else %}—{% endif %}</td>
+              <td data-label="Unit">{{ item.unit }}</td>
+              <td data-label="Unit price" class="num">{{ item.unit_price|kes }}</td>
+              <td data-label="Line total" class="num"><strong>{{ item.line_total|kes }}</strong></td>
+            </tr>
           {% endfor %}
-          <tr class="total-row"><td colspan="6" style="text-align:right;">TOTAL</td><td>Ksh {{ po.total_amount|floatformat:2 }}</td></tr>
         </tbody>
       </table>
     </div>
-    {% else %}<p style="color:#888;font-size:.85rem;">No items yet. Add items to this purchase order.</p>{% endif %}
-  </div>
+  {% else %}
+    <div class="empty">
+      <div class="empty-ico">📦</div>
+      <p>No items on this order yet. Add the first line item to build the order.</p>
+      {% if po.status != "received" and po.status != "cancelled" %}
+        <button class="btn btn-primary" type="button" onclick="erpOpenModal('poItemModal')">Add item</button>
+      {% endif %}
+    </div>
+  {% endif %}
 </div>
 
-<div class="modal-overlay" id="addItemModal">
+<div class="modal" id="poItemModal" role="dialog" aria-modal="true" aria-labelledby="poItemTitle">
   <div class="modal-box">
-    <div class="modal-title">➕ Add Line Item</div>
-    <form method="post" action="{% url 'module_erp:po_item_add' po.pk %}">
+    <div class="modal-head">
+      <h3 class="modal-title" id="poItemTitle">Add line item</h3>
+      <button type="button" class="modal-close" aria-label="Close" onclick="erpCloseModal('poItemModal')">✕</button>
+    </div>
+    <form method="post" action="{% url 'module_erp:po_item_add' po.pk %}" class="form-grid">
       {% csrf_token %}
-      <div class="form-group"><label>Item Name *</label><input type="text" name="item_name" class="form-control" required></div>
-      <div class="form-group"><label>Description</label><textarea name="description" class="form-control" rows="2"></textarea></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
-        <div class="form-group"><label>Qty *</label><input type="number" name="quantity_ordered" class="form-control" required min="1" value="1"></div>
-        <div class="form-group"><label>Unit</label><input type="text" name="unit" class="form-control" value="units"></div>
-        <div class="form-group"><label>Unit Price (Ksh) *</label><input type="number" name="unit_price" class="form-control" required step="0.01" min="0"></div>
-      </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
-        <button type="button" class="btn btn-sm" style="background:#e9ecef;" onclick="document.getElementById('addItemModal').classList.remove('open')">Cancel</button>
-        <button type="submit" class="btn btn-primary">Add Item</button>
+      <div class="field full"><label for="i_name">Item name *</label><input id="i_name" name="item_name" required></div>
+      <div class="field full"><label for="i_desc">Description</label><textarea id="i_desc" name="description" rows="2"></textarea></div>
+      <div class="field"><label for="i_qty">Quantity *</label><input id="i_qty" name="quantity_ordered" type="number" min="1" value="1" required></div>
+      <div class="field"><label for="i_unit">Unit</label><input id="i_unit" name="unit" value="units"></div>
+      <div class="field"><label for="i_price">Unit price (KES) *</label><input id="i_price" name="unit_price" type="number" step="0.01" min="0" required></div>
+      <div class="modal-actions full">
+        <button type="button" class="btn btn-ghost" onclick="erpCloseModal('poItemModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add item</button>
       </div>
     </form>
   </div>
 </div>
-<script>
-  document.getElementById('addItemModal').addEventListener('click', function(e){ if(e.target===this) this.classList.remove('open'); });
-</script>
 {% endblock %}

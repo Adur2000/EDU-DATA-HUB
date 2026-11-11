@@ -1,33 +1,42 @@
 {% extends "base.html" %}
 {% block content %}
 <style>
-  .alum-wrap{max-width:1460px;margin:0 auto;padding:18px}
-  .alum-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:14px;flex-wrap:wrap}
-  .alum-head h1{margin:0;color:#1e2a4a;font-size:1.7rem}.alum-head p{margin:5px 0 0;color:#6b7280;font-size:.9rem}
-  .alum-actions{display:flex;gap:8px;flex-wrap:wrap}
-  .alum-btn{border:0;border-radius:7px;padding:9px 13px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block;font-size:.85rem;transition:filter .15s}
-  .alum-btn:hover{filter:brightness(1.08)}
+  .alum-wrap{max-width:1460px;margin:0 auto;padding:18px 18px 34px;font-family:"Segoe UI",Roboto,-apple-system,"Helvetica Neue",Arial,sans-serif;color:#243740}
+  .alum-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:10px;flex-wrap:wrap}
+  .alum-head h1{margin:0;color:#12313c;font-size:1.62rem;letter-spacing:-.01em}
+  .alum-head p{margin:5px 0 0;color:#6f8089;font-size:.88rem}
+  .alum-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .alum-btn{border:0;border-radius:7px;padding:9px 13px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block;font-size:.82rem;font-family:inherit;transition:filter .15s,background .15s,border-color .15s}
+  .alum-btn:hover{filter:brightness(1.06)}
   .alum-btn.primary{background:#1e2a4a;color:#fff}.alum-btn.secondary{background:#f3efe4;color:#1e2a4a}
   .alum-btn.success{background:#0f766e;color:#fff}.alum-btn.danger{background:#dc2626;color:#fff}
   .alum-btn.warning{background:#b45309;color:#fff}.alum-btn.gold{background:#c9a227;color:#1e2a4a}
   .alum-btn.ghost{background:#fff;color:#1e2a4a;border:1px solid #d5dbe5}
-  .alum-nav{display:flex;gap:6px;overflow-x:auto;padding:8px 2px 10px;margin-bottom:16px;border-bottom:1px solid #e5eaf2;white-space:nowrap}
-  .alum-nav a{text-decoration:none;font-size:.82rem;font-weight:600;color:#4b5563;background:#fff;border:1px solid #e2e8f0;padding:7px 12px;border-radius:20px}
-  .alum-nav a:hover{border-color:#c9a227;color:#1e2a4a}
-  .alum-nav a.active{background:#1e2a4a;color:#fff;border-color:#1e2a4a}
+  .alum-btn.outline{background:#fff;color:#15343f;border:1px solid #cfd8dc}
+  .alum-btn.outline:hover{border-color:#0f766e;color:#0f5b52;filter:none}
+  .alum-btn.dark{background:#123842;color:#fff}
+  .alum-btn.dark:hover{background:#0d2a33;filter:none}
+
+  /* Section tabs as solid pills — legible on every page background */
+  .alum-nav{display:flex;flex-wrap:wrap;gap:8px;overflow-x:auto;padding:0;margin:6px 0 18px;border-bottom:0;white-space:nowrap;scrollbar-width:none}
+  .alum-nav::-webkit-scrollbar{display:none}
+  .alum-nav a{display:inline-flex;align-items:center;text-decoration:none;font-size:.84rem;font-weight:700;color:#1f3a44;background:#f2f6f8;border:1px solid #d9e2e7;padding:8px 14px;margin:0;border-radius:999px;white-space:nowrap}
+  .alum-nav a:hover{color:#0f5b52;background:#e8f6f2;border-color:#0f766e}
+  .alum-nav a.active{color:#fff;background:#123842;border-color:#123842}
+
   .alum-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
-  .alum-kpi{background:#fff;border-radius:10px;padding:15px 17px;box-shadow:0 2px 8px #0f172a12;border-left:4px solid #c9a227}
+  .alum-kpi{background:#fff;border-radius:10px;padding:15px 17px;box-shadow:0 1px 3px #0f172a10;border:1px solid #e6ebef;border-left:4px solid #c9a227}
   .alum-kpi.navy{border-color:#1e2a4a}.alum-kpi.green{border-color:#0f766e}.alum-kpi.yellow{border-color:#c9a227}.alum-kpi.red{border-color:#b45309}.alum-kpi.blue{border-color:#2563eb}
-  .alum-kpi strong{font-size:1.6rem;color:#172033;display:block}.alum-kpi span{font-size:.78rem;color:#6b7280}
+  .alum-kpi strong{font-size:1.55rem;color:#14313a;display:block}.alum-kpi span{font-size:.78rem;color:#6b7c85}
   .alum-kpi a{font-size:.75rem;color:#1e2a4a;text-decoration:none}
-  .alum-card{background:#fff;border-radius:10px;padding:18px;box-shadow:0 2px 8px #0f172a12;margin-bottom:18px}
-  .alum-card h2{font-size:1.02rem;color:#1e2a4a;margin:0 0 13px}
-  .alum-card h3{font-size:.9rem;color:#1e2a4a;margin:16px 0 8px}
+  .alum-card{background:#fff;border-radius:10px;padding:18px;border:1px solid #e6ebef;box-shadow:0 1px 3px #0f172a0a;margin-bottom:18px}
+  .alum-card h2{font-size:1rem;color:#14313a;margin:0 0 13px}
+  .alum-card h3{font-size:.9rem;color:#14313a;margin:16px 0 8px}
   .alum-grid{display:grid;grid-template-columns:1.35fr .65fr;gap:18px}
   .alum-search{display:grid;gap:8px;margin-bottom:12px;align-items:center}
   .alum-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .alum-form .full{grid-column:1/-1}
-  .alum-form label{font-size:.78rem;font-weight:700;color:#4b5563}
+  .alum-form label{font-size:.78rem;font-weight:700;color:#4b5b63}
   .alum-form input,.alum-form select,.alum-form textarea,.alum-search input,.alum-search select{width:100%;box-sizing:border-box;padding:9px;border:1px solid #d5dbe5;border-radius:6px;font:inherit;font-size:.88rem;margin-top:4px}
   .alum-table{width:100%;border-collapse:collapse;font-size:.85rem}
   .alum-table th{text-align:left;background:#eef1f8;padding:10px;color:#374151}
@@ -38,16 +47,17 @@
   .b-blue{background:#cff4fc;color:#055160}.b-red{background:#f8d7da;color:#842029}
   .b-gray{background:#e2e3e5;color:#41464b}.b-gold{background:#f5e6b8;color:#7a5b0a}
   .b-navy{background:#dbe3f5;color:#1e2a4a}
-  .muted{color:#6b7280;font-size:.78rem}.muted-sm{color:#6b7280;font-size:.72rem}
-  .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
-  .tab{background:#eef2f9;border:0;padding:8px 14px;border-radius:20px;font-weight:600;font-size:.83rem;cursor:pointer;text-decoration:none;color:#374151}
-  .tab.active{background:#1e2a4a;color:#fff}
+  .muted{color:#6b7c85;font-size:.78rem}.muted-sm{color:#7b8b93;font-size:.72rem}
+  .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .tab{background:#f2f6f8;border:1px solid #d9e2e7;padding:8px 14px;border-radius:999px;font-weight:700;font-size:.83rem;font-family:inherit;cursor:pointer;text-decoration:none;color:#1f3a44}
+  .tab:hover{background:#e8f6f2;border-color:#0f766e;color:#0f5b52}
+  .tab.active{background:#123842;border-color:#123842;color:#fff}
   .mini-list{list-style:none;padding:0;margin:0}
   .mini-list li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #edf0f5}
   .mini-list li:last-child{border-bottom:0}
   .modal{display:none;position:fixed;inset:0;background:#0f172a99;z-index:10;align-items:center;justify-content:center;padding:16px}
   .modal.open{display:flex}.modal-box{background:#fff;border-radius:12px;padding:22px;max-width:680px;width:100%;max-height:90vh;overflow:auto}
-  .modal-box h3{margin-top:0;color:#1e2a4a}
+  .modal-box h3{margin-top:0;color:#14313a}
   .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:15px}
   .flash{padding:10px 14px;border-radius:7px;background:#d1e7dd;color:#0f5132;margin-bottom:10px}
   .flash.error{background:#f8d7da;color:#842029}.flash.warning{background:#fff3cd;color:#856404}
@@ -68,23 +78,127 @@
   .bar-track{flex:1;background:#eef1f8;border-radius:20px;height:14px;overflow:hidden}
   .bar-fill{height:100%;background:linear-gradient(90deg,#c9a227,#1e2a4a);border-radius:20px}
   .bar-val{width:34px;text-align:right;color:#1e2a4a;font-weight:700}
+
+  /* ===== Alumni dashboard grid ===== */
+  .dash{display:grid;gap:16px}
+  .kpi-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+  .kpi-card{background:#fff;border:1px solid #e6ebef;border-top:3px solid #0f766e;border-radius:8px;padding:10px 13px 11px;display:flex;flex-direction:column;gap:2px;min-height:88px;box-shadow:0 1px 2px #0f172a08}
+  .kpi-card.green{border-top-color:#15803d}.kpi-card.gold{border-top-color:#d97706}
+  .kpi-card.blue{border-top-color:#2563eb}.kpi-card.navy{border-top-color:#1e2a4a}
+  .kpi-card .k-label{font-size:.71rem;color:#6f8089;font-weight:600;line-height:1.25}
+  .kpi-card strong{font-size:1.3rem;color:#14313a;line-height:1.15;letter-spacing:-.01em;font-weight:800}
+  .kpi-card .k-sub{font-size:.69rem;color:#8d9ba3;margin-top:auto;line-height:1.35}
+  .kpi-card .k-sub a{color:#0f766e;text-decoration:none;font-weight:600}
+  .kpi-card .k-sub a:hover{text-decoration:underline}
+  .dash-main{display:grid;grid-template-columns:minmax(0,2.08fr) minmax(0,1fr);gap:16px;align-items:start}
+  .dash-col{display:grid;gap:16px;min-width:0}
+  .dash-bottom{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  .dcard{background:#fff;border:1px solid #e6ebef;border-radius:10px;padding:14px 16px 16px;box-shadow:0 1px 3px #0f172a08;min-width:0}
+  .dcard-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .dcard-head h2{font-size:.96rem;margin:0;color:#14313a;font-weight:700}
+  .dcard-link{font-size:.74rem;font-weight:700;color:#0f766e;text-decoration:none;white-space:nowrap}
+  .dcard-link:hover{text-decoration:underline}
+  .dash-empty{font-size:.8rem;color:#7f8f97;padding:4px 0;margin:0;line-height:1.45}
+
+  .spotlight{background:linear-gradient(155deg,#13343f,#0c2831);border:0;color:#e7f2f2;padding:16px 20px 18px}
+  .spot-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .spot-label{font-size:.64rem;letter-spacing:.14em;text-transform:uppercase;color:#8db6b4;font-weight:700}
+  .spot-pill{background:#12483f;color:#7fe3c8;border:1px solid #1d6a5c;border-radius:999px;padding:2px 10px;font-size:.66rem;font-weight:700}
+  .spotlight h3{margin:9px 0 13px;font-size:1.16rem;color:#fff;font-weight:700}
+  .spot-amount{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+  .spot-raised{font-size:1.75rem;font-weight:800;color:#fff;line-height:1}
+  .spot-raised small{display:block;font-size:.71rem;font-weight:600;color:#9fb9ba;margin-top:6px}
+  .spot-pct{font-size:1.3rem;font-weight:800;color:#fff}
+  .spot-track{background:rgba(255,255,255,.16);border-radius:999px;height:8px;margin:12px 0 0;overflow:hidden}
+  .spot-track>div{background:#2dd4bf;height:100%;border-radius:999px}
+  .spot-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,.13);padding-top:9px;margin-top:12px}
+  .spot-stats{display:flex;gap:14px;flex-wrap:wrap;font-size:.72rem;color:#c3d6d6}
+  .spot-stats b{color:#fff}
+  .spot-link{font-size:.77rem;font-weight:700;color:#7fe3d4;text-decoration:none}
+  .spot-link:hover{text-decoration:underline}
+
+  .camp-row{margin-bottom:12px}
+  .camp-row:last-child{margin-bottom:0}
+  .camp-row .row-top{display:flex;justify-content:space-between;gap:10px;font-size:.8rem;color:#4a5a63;margin-bottom:5px}
+  .camp-row strong{font-weight:700;color:#14313a;font-size:.83rem}
+  .camp-track{background:#eef2f4;border-radius:999px;height:7px;overflow:hidden}
+  .camp-fill{background:#0f766e;height:100%;border-radius:999px}
+
+  .dtable{width:100%;border-collapse:collapse;font-size:.81rem}
+  .dtable th{background:#eaf2f2;color:#4c636d;text-align:left;padding:8px 10px;font-size:.71rem;font-weight:700}
+  .dtable th:first-child{border-radius:6px 0 0 6px}.dtable th:last-child{border-radius:0 6px 6px 0}
+  .dtable td{padding:9px 10px;border-bottom:1px solid #eef2f4;color:#2b3d45;vertical-align:middle}
+  .dtable tr:last-child td{border-bottom:0}
+  .donor-cell strong{display:block;color:#14313a;font-size:.81rem}
+  .donor-cell span{font-size:.69rem;color:#8d9ba3}
+  .amt{font-weight:700;color:#14313a;white-space:nowrap}
+  .tier{border-radius:999px;padding:2px 9px;font-size:.67rem;font-weight:700;border:1px solid #e3e8ec;background:#f7f9fa;color:#4a5a63;white-space:nowrap}
+  .tier.silver{background:#f4f6f7;border-color:#dbe2e7;color:#54646e}
+  .tier.gold{background:#fdf4d8;border-color:#f0dfa8;color:#8a6108}
+  .tier.platinum{background:#e9eefb;border-color:#cfd9f4;color:#27488f}
+  .tier.legacy{background:#e6efee;border-color:#c9dedb;color:#0f5148}
+  .tier.bronze{background:#f8efe7;border-color:#ecd9c6;color:#8a5426}
+  .st-paid{color:#0f766e;font-weight:700}.st-pending{color:#b45309;font-weight:700}
+  .st-pledged{color:#2563eb;font-weight:700}.st-cancelled{color:#94a3b8;font-weight:700}
+
+  .att-row{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px dashed #e8edf1}
+  .att-row:last-child{border-bottom:0}
+  .att-ic{width:30px;height:30px;border-radius:8px;background:#f0f6f5;display:inline-flex;align-items:center;justify-content:center;font-size:.95rem;flex:0 0 auto}
+  .att-text{flex:1;font-size:.79rem;color:#2b3d45;line-height:1.35}
+  .att-link{font-size:.75rem;font-weight:700;color:#0f766e;text-decoration:none;white-space:nowrap}
+  .att-link:hover{text-decoration:underline}
+
+  .qa-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .qa-btn{display:flex;align-items:center;justify-content:center;border:1px solid #d9e2e6;background:#fff;border-radius:7px;padding:10px 8px;font-size:.77rem;font-weight:600;color:#15343f;text-decoration:none;text-align:center;line-height:1.25}
+  .qa-btn:hover{background:#f2fbf9;border-color:#8fc9bf;color:#0d5b52}
+
+  .rec-row{display:flex;align-items:center;gap:9px;padding:6px 0;font-size:.81rem;color:#2b3d45}
+  .rec-row .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+  .rec-row .rec-count{margin-left:auto;font-weight:700;color:#14313a}
+  .rec-note{font-size:.67rem;color:#94a2aa;margin-top:8px;line-height:1.4}
+
+  .feat-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f1f4f6;text-decoration:none;color:inherit}
+  .feat-row:last-child{border-bottom:0}
+  .feat-av{width:34px;height:34px;border-radius:50%;background:#e4f0ef;color:#0d5b52;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:.72rem;flex:0 0 auto}
+  .feat-row strong{display:block;font-size:.81rem;color:#14313a}
+  .feat-row span{font-size:.71rem;color:#83949c;line-height:1.35}
+
+  .decade-chart{display:flex;align-items:flex-end;gap:12px;height:138px;padding-top:4px}
+  .decade-col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:5px;min-width:0}
+  .decade-bar{width:100%;max-width:78px;border-radius:5px 5px 0 0;background:#0f766e;min-height:4px}
+  .decade-bar.now{background:#1f6fb2}
+  .decade-val{font-size:.71rem;font-weight:700;color:#4a5a63}
+  .decade-label{font-size:.7rem;color:#8a99a1}
+
+  .reu-row{display:flex;gap:10px;align-items:center;padding:8px 0}
+  .date-chip{background:#e9f2f1;color:#0f5b52;border-radius:7px;padding:5px 8px;text-align:center;min-width:36px;line-height:1.05;flex:0 0 auto}
+  .date-chip b{display:block;font-size:.86rem}
+  .date-chip span{font-size:.6rem;text-transform:uppercase;letter-spacing:.05em}
+  .story-quote{font-size:.8rem;color:#2b3d45;line-height:1.5;font-style:italic;border-left:2px solid #cfe1de;padding-left:10px;margin:0 0 6px}
+
+  @media(max-width:1180px){.kpi-strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @media(max-width:980px){.dash-main{grid-template-columns:1fr}.dash-bottom{grid-template-columns:1fr}}
   @media(max-width:850px){.alum-grid{grid-template-columns:1fr}.alum-form{grid-template-columns:1fr}}
+  @media(max-width:620px){.kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.alum-head h1{font-size:1.4rem}}
 </style>
 
 <div class="alum-wrap">
   <div class="alum-head">
-    <div><h1>🎓 Alumni &amp; Fundraising</h1><p>Stay connected with former students, run campaigns and build a lasting community.</p></div>
+    <div>
+      <h1>Alumni &amp; Fundraising</h1>
+      <p>Stay connected with former students, run campaigns and build a lasting community.</p>
+    </div>
     <div class="alum-actions">{% block alum_actions %}{% endblock %}</div>
   </div>
 
   <nav class="alum-nav">
-    <a href="{% url 'module_alumni:dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">📊 Dashboard</a>
-    <a href="{% url 'module_alumni:alumni_list' %}" class="{% if request.resolver_match.url_name == 'alumni_list' or request.resolver_match.url_name == 'alumni_detail' or request.resolver_match.url_name == 'alumni_create' %}active{% endif %}">🗂️ Alumni Database</a>
-    <a href="{% url 'module_alumni:engagement' %}" class="{% if request.resolver_match.url_name == 'engagement' %}active{% endif %}">📬 Engagement</a>
-    <a href="{% url 'module_alumni:fundraising' %}" class="{% if request.resolver_match.url_name == 'fundraising' %}active{% endif %}">💝 Fundraising</a>
-    <a href="{% url 'module_alumni:mentorship' %}" class="{% if request.resolver_match.url_name == 'mentorship' %}active{% endif %}">🧑‍🏫 Mentorship</a>
-    <a href="{% url 'module_alumni:analytics' %}" class="{% if request.resolver_match.url_name == 'analytics' %}active{% endif %}">📈 Analytics</a>
-    <a href="{% url 'module_alumni:legacy' %}" class="{% if request.resolver_match.url_name == 'legacy' %}active{% endif %}">🏛️ Legacy</a>
+    <a href="{% url 'module_alumni:dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">Dashboard</a>
+    <a href="{% url 'module_alumni:alumni_list' %}" class="{% if request.resolver_match.url_name == 'alumni_list' or request.resolver_match.url_name == 'alumni_detail' or request.resolver_match.url_name == 'alumni_create' or request.resolver_match.url_name == 'alumni_edit' or request.resolver_match.url_name == 'alumni_verify' %}active{% endif %}">Alumni Database</a>
+    <a href="{% url 'module_alumni:engagement' %}" class="{% if request.resolver_match.url_name == 'engagement' %}active{% endif %}">Engagement</a>
+    <a href="{% url 'module_alumni:fundraising' %}" class="{% if request.resolver_match.url_name == 'fundraising' %}active{% endif %}">Fundraising</a>
+    <a href="{% url 'module_alumni:mentorship' %}" class="{% if request.resolver_match.url_name == 'mentorship' %}active{% endif %}">Mentorship</a>
+    <a href="{% url 'module_alumni:analytics' %}" class="{% if request.resolver_match.url_name == 'analytics' %}active{% endif %}">Analytics</a>
+    <a href="{% url 'module_alumni:legacy' %}" class="{% if request.resolver_match.url_name == 'legacy' %}active{% endif %}">Legacy</a>
   </nav>
 
   {% for message in messages %}
@@ -95,7 +209,7 @@
 </div>
 
 <script>
-function openAlumModal(id){document.getElementById(id).classList.add('open')}
+function openAlumModal(id){var m=document.getElementById(id);if(m)m.classList.add('open')}
 function closeAlumModals(){document.querySelectorAll('.modal').forEach(m=>m.classList.remove('open'))}
 window.addEventListener('click',e=>{if(e.target.classList.contains('modal'))e.target.classList.remove('open')})
 </script>

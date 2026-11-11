@@ -314,6 +314,21 @@ body{
     </div>
 
     <div class="info">
+        <span class="label">🛏 Bed</span>
+        <span class="value">
+            {% with alloc=student.current_bed_allocation %}
+                {% if alloc %}
+                    {{ alloc.bed.room.dormitory.name }} · Room {{ alloc.bed.room.room_number }} · {{ alloc.bed.bed_number }}
+                {% elif student.student_type == "Day Scholar" %}
+                    Day scholar — no bed
+                {% else %}
+                    Not allocated yet
+                {% endif %}
+            {% endwith %}
+        </span>
+    </div>
+
+    <div class="info">
         <span class="label">🎂 Date of Birth</span>
         <span class="value">
             {{ student.date_of_birth|date:"M d, Y" }}

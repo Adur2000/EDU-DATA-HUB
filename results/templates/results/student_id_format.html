@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+
+{% include "results/id_format/_styles.html" %}
+
+<style>
+  .sidf-page{background:#f3f7f6;min-height:78vh;padding:16px 14px 56px;}
+  .sidf-crumb{max-width:1120px;margin:0 auto 14px;display:flex;gap:14px;align-items:center;
+    flex-wrap:wrap;font-size:.78rem;font-weight:600;}
+  .sidf-crumb a{color:#0d6b5f;text-decoration:none;background:#fff;border:1px solid #dce7e4;
+    border-radius:99px;padding:7px 13px;display:inline-flex;gap:6px;align-items:center;}
+  .sidf-crumb a:hover{border-color:#9fc3ba;background:#f7fcfb;}
+  .sidf-crumb .spacer{flex:1;}
+  .sidf-crumb .hint{color:#768b86;font-weight:500;}
+  body.dark-mode .sidf-page{background:#101b18;}
+  body.dark-mode .sidf-crumb a{background:#1c2b27;border-color:#2b3f3b;color:#9fe0d2;}
+  @media(max-width:620px){.sidf-page{padding:12px 10px 40px;}}
+</style>
+
+<div class="sidf-page">
+  <div class="sidf-crumb">
+    <a href="{% url 'student_list' %}">← Admissions</a>
+    <a href="{% url 'add_student' %}">➕ Add Student</a>
+    <a href="{% url 'id_cards' 'student' %}">🪪 ID Card Generation</a>
+    <span class="spacer"></span>
+    <span class="hint">{{ idf.school.name }}{% if idf.school.code %} · {{ idf.school.code }}{% endif %}</span>
+  </div>
+
+  {% include "results/id_format/_editor.html" %}
+</div>
+
+{% include "results/id_format/_script.html" %}
+{% endblock %}

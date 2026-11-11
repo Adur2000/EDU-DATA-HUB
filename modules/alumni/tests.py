@@ -11,11 +11,125 @@ from results.models import School, Student, Teacher
 
 from .models import (
     Alumni, AlumniCareer, Donation, DonationCampaign, DonorRecognition, MentorMenteeMatch,
-    MentorshipProgram, Newsletter,
+    MentorshipProgram, Newsletter, Pledge,
 )
 from .services import match_mentors, record_donation, send_newsletter
 
 User = get_user_model()
+
+
+class AlumniDashboardTests(TestCase):
+    """The dashboard is a real control centre: live KPIs, the campaign
+    spotlight, money queues and one-click actions."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Dash Academy")
+        self.user = User.objects.create_superuser(username="dash_admin", email="d@x.test", password="x")
+        self.client.force_login(self.user)
+        self.campaign = DonationCampaign.objects.create(
+            school=self.school, title="New Science Laboratory Fund",
+            purpose="crowdfunding", target_amount=5000000)
+        self.grace = Alumni.objects.create(
+            school=self.school, name="Grace Mwangi", graduation_year=2008,
+            email="grace@x.test", current_location="Nairobi", is_featured=True,
+            verification_status="admin")
+        AlumniCareer.objects.create(alumni=self.grace, employer="Safaricom",
+                                    job_title="Software engineer", industry="technology")
+        self.pending_alum = Alumni.objects.create(
+            school=self.school, name="Unverified Kid", graduation_year=2016,
+            email="kid@x.test")
+        paid = Donation.objects.create(
+            school=self.school, campaign=self.campaign, alumni=self.grace,
+            donor_name="Grace Mwangi", amount=120000, status="paid")
+        record_donation(paid)
+        Donation.objects.create(
+            school=self.school, campaign=self.campaign, donor_name="Anonymous",
+            amount=10000, status="pending", is_anonymous=True)
+        Pledge.objects.create(school=self.school, alumni=self.grace,
+                              donor_name="Grace Mwangi", amount=5000, frequency="monthly")
+
+    def test_dashboard_builds_the_whole_control_centre(self):
+        resp = self.client.get(reverse("module_alumni:dashboard"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Alumni registered")
+        self.assertContains(resp, "Campaign spotlight")
+        self.assertContains(resp, "New Science Laboratory Fund")
+        self.assertContains(resp, "2%")           # KES 120K of a KES 5M goal
+        self.assertContains(resp, ">Paid<")
+        self.assertContains(resp, ">Pending<")
+        self.assertContains(resp, "Gold")          # donor tier on the paid gift
+        self.assertContains(resp, "50% verified")
+        self.assertContains(resp, "Anonymous gift")  # guest donor label, no crash
+        self.assertContains(resp, "Software engineer, Nairobi")
+
+    def test_needs_attention_wires_real_queues(self):
+        resp = self.client.get(reverse("module_alumni:dashboard"))
+        self.assertContains(resp, "1 donation waiting to be confirmed")
+        self.assertContains(resp, "1 alumni waiting for verification")
+        self.assertContains(resp, "1 pledge due this month")
+        self.assertContains(resp, reverse("module_alumni:fundraising") + "#donations")
+        self.assertContains(resp, reverse("module_alumni:alumni_list") + "?verification=unverified")
+        self.assertContains(resp, reverse("module_alumni:fundraising") + "#pledges")
+
+    def test_quick_actions_open_the_right_engagement_tab(self):
+        body = self.client.get(reverse("module_alumni:dashboard")).content.decode()
+        for tab in ["newsletters", "reunions", "stories", "jobs"]:
+            self.assertIn(f"?tab={tab}", body)
+
+    def test_unverified_filter_narrows_the_directory(self):
+        resp = self.client.get(reverse("module_alumni:alumni_list"), {"verification": "unverified"})
+        self.assertContains(resp, "Unverified Kid")
+        self.assertNotContains(resp, "Grace Mwangi")
+        self.assertContains(resp, "Showing <strong>unverified</strong> alumni only")
+
+    def test_verifying_clears_the_queue(self):
+        self.client.post(reverse("module_alumni:alumni_verify", args=[self.pending_alum.id]),
+                         {"method": "teacher"})
+        self.pending_alum.refresh_from_db()
+        self.assertEqual(self.pending_alum.verification_status, "teacher")
+        resp = self.client.get(reverse("module_alumni:dashboard"))
+        self.assertNotContains(resp, "waiting for verification")
+
+    def test_start_a_campaign_from_the_dashboard(self):
+        resp = self.client.post(reverse("module_alumni:campaign_create"), {
+            "title": "Library Renewal", "target_amount": "2000000",
+            "purpose": "infrastructure", "deadline": "2027-06-30",
+            "description": "Stock and refit the library.",
+        })
+        self.assertRedirects(resp, reverse("module_alumni:fundraising"))
+        campaign = DonationCampaign.objects.get(title="Library Renewal")
+        self.assertTrue(campaign.is_active)
+        self.assertEqual(float(campaign.target_amount), 2000000)
+        self.assertEqual(campaign.get_purpose_display(), "Infrastructure")
+        self.assertContains(self.client.get(reverse("module_alumni:dashboard")), "Library Renewal")
+
+    def test_campaign_needs_a_title_and_a_target(self):
+        resp = self.client.post(reverse("module_alumni:campaign_create"),
+                                {"title": "", "target_amount": "0"})
+        self.assertRedirects(resp, reverse("module_alumni:fundraising"))
+        self.assertEqual(DonationCampaign.objects.count(), 1)
+
+    def test_cash_donation_can_be_banked_immediately(self):
+        resp = self.client.post(reverse("module_alumni:donation_create"), {
+            "amount": "15000", "payment_method": "Cash", "status": "paid",
+            "donor_name": "Cash Donor", "campaign_id": self.campaign.id,
+            "notes": "Received at the office",
+        })
+        self.assertRedirects(resp, reverse("module_alumni:fundraising"))
+        donation = Donation.objects.get(donor_name="Cash Donor")
+        self.assertEqual(donation.status, "paid")
+        self.assertEqual(donation.payment_method, "Cash")
+        self.assertTrue(donation.receipt_number.startswith("ALM-"))
+        self.assertEqual(float(self.campaign.raised), 135000)
+
+    def test_bank_donation_can_stay_pending(self):
+        self.client.post(reverse("module_alumni:donation_create"), {
+            "amount": "9000", "payment_method": "Bank transfer", "status": "pending",
+            "donor_name": "Bank Donor",
+        })
+        donation = Donation.objects.get(donor_name="Bank Donor")
+        self.assertEqual(donation.status, "pending")
+        self.assertEqual(donation.payment_method, "Bank transfer")
 
 
 class AlumniModuleTests(TestCase):

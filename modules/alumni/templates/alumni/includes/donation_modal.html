@@ -1,0 +1,60 @@
+<div class="modal" id="{{ modal_id|default:'donate-modal' }}">
+  <div class="modal-box">
+    <h3>💳 Record a donation</h3>
+    <p class="muted">
+      M-Pesa gifts are recorded as pending and finalised by the STK push or by confirming the
+      M-Pesa code. Cash, bank and cheque gifts can be banked straight away.
+    </p>
+    <form method="post" action="{% url 'module_alumni:donation_create' %}" class="alum-form">
+      {% csrf_token %}
+      <div>
+        <label>Alumni</label>
+        <select name="alumni_id">
+          <option value="">— guest donor —</option>
+          {% for a in alumni_list %}<option value="{{ a.id }}">{{ a.name }} ({{ a.graduation_year }})</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Campaign</label>
+        <select name="campaign_id">
+          <option value="">General fund</option>
+          {% for c in campaigns %}<option value="{{ c.id }}">{{ c.title }}</option>{% endfor %}
+        </select>
+      </div>
+      <div><label>Amount (KES) *</label><input type="number" name="amount" min="1" step="0.01" required placeholder="e.g. 5000"></div>
+      <div>
+        <label>Type</label>
+        <select name="donation_type">
+          <option value="one_time">One-time</option>
+          <option value="monthly">Monthly</option>
+          <option value="annual">Annual pledge</option>
+        </select>
+      </div>
+      <div>
+        <label>Payment method</label>
+        <select name="payment_method">
+          <option value="M-Pesa">M-Pesa</option>
+          <option value="Cash">Cash</option>
+          <option value="Bank transfer">Bank transfer</option>
+          <option value="Cheque">Cheque</option>
+        </select>
+      </div>
+      <div>
+        <label>Money status</label>
+        <select name="status">
+          <option value="pending">Pending — money not in yet</option>
+          <option value="paid">Paid — banked now</option>
+        </select>
+      </div>
+      <div><label>M-Pesa phone</label><input name="phone" placeholder="07XXXXXXXX (needed for the STK push)"></div>
+      <div><label>Donor name</label><input name="donor_name" placeholder="If the donor is a guest"></div>
+      <div><label>Donor email</label><input type="email" name="donor_email" placeholder="For the thank-you &amp; receipt"></div>
+      <div class="full"><label>Notes</label><input name="notes" placeholder="e.g. Cheque no. 004521"></div>
+      <div class="full"><label><input type="checkbox" name="is_anonymous"> Donate anonymously</label></div>
+      <div class="full modal-actions">
+        <button type="button" class="alum-btn ghost" onclick="closeAlumModals()">Cancel</button>
+        <button class="alum-btn dark" type="submit">Record donation</button>
+      </div>
+    </form>
+  </div>
+</div>

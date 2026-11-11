@@ -1,0 +1,53 @@
+{% extends "erp/erp_shell.html" %}
+{% load erp_tags %}
+
+{% block erp_content %}
+<div class="panel">
+  <div class="toolbar">
+    <h2 class="toolbar-title">Maintenance schedule</h2>
+    <a class="btn btn-outline btn-sm" href="?section=assets&amp;tab=register">Open register</a>
+  </div>
+
+  {% if maintenance_records %}
+    <div class="table-wrap">
+      <table class="dt">
+        <thead>
+          <tr><th>#</th><th>Asset</th><th>Type</th><th>Scheduled</th><th>Technician</th><th>Cost</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for m in maintenance_records %}
+            <tr>
+              <td data-label="#" class="cell-name">{{ forloop.counter }}</td>
+              <td data-label="Asset" class="cell-name">{{ m.asset.name }}</td>
+              <td data-label="Type">{{ m.maintenance_type }}</td>
+              <td data-label="Scheduled">{{ m.scheduled_date }}</td>
+              <td data-label="Technician">{{ m.technician|default:"—" }}</td>
+              <td data-label="Cost" class="num">{{ m.cost|kes }}</td>
+              <td data-label="Status">
+                {% if m.status == "completed" %}<span class="pill success">Completed</span>
+                {% elif m.status == "overdue" %}<span class="pill danger">Overdue</span>
+                {% elif m.status == "in_progress" %}<span class="pill blue">In progress</span>
+                {% else %}<span class="pill warning">Scheduled</span>{% endif %}
+              </td>
+              <td data-label="Actions" class="actions">
+                {% if m.status != "completed" %}
+                  <form method="post" action="{% url 'complete_maintenance' m.id %}" class="actions-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="icon-btn" aria-label="Mark maintenance for {{ m.asset.name }} completed" title="Mark completed">✓</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty">
+      <div class="empty-ico">🔧</div>
+      <p>No maintenance records yet. Schedule a job from the asset register.</p>
+      <a class="btn btn-primary" href="?section=assets&amp;tab=register">Go to register</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

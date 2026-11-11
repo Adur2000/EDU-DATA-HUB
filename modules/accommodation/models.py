@@ -131,13 +131,18 @@ class Bed(models.Model):
 
 
 class BedAllocation(models.Model):
-    """A student assigned to a bed. One live allocation per bed."""
+    """A student assigned to a bed. One *live* allocation per bed.
+
+    ``bed`` is a plain FK so a bed keeps its vacated history and can be
+    handed to the next student; the partial unique constraint below is what
+    enforces "one active allocation per bed" without blocking re-use.
+    """
 
     school = models.ForeignKey(
         "results.School", on_delete=models.CASCADE, related_name="bed_allocations"
     )
-    bed = models.OneToOneField(
-        Bed, on_delete=models.CASCADE, related_name="allocation"
+    bed = models.ForeignKey(
+        Bed, on_delete=models.CASCADE, related_name="allocations"
     )
     student = models.ForeignKey(
         "results.Student", on_delete=models.CASCADE, related_name="bed_allocations"
@@ -155,6 +160,13 @@ class BedAllocation(models.Model):
 
     class Meta:
         ordering = ["-allocated_date"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["bed"],
+                condition=models.Q(is_active=True),
+                name="uniq_active_allocation_per_bed",
+            )
+        ]
 
     def __str__(self):
         return f"{self.student} → {self.bed}"

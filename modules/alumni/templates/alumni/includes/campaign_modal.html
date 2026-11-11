@@ -1,0 +1,24 @@
+<div class="modal" id="{{ modal_id|default:'campaign-modal' }}">
+  <div class="modal-box">
+    <h3>🎯 Start a campaign</h3>
+    <p class="muted">A campaign gets a live progress bar, donor count and pledge tally, and shows up across Fundraising and this dashboard.</p>
+    <form method="post" action="{% url 'module_alumni:campaign_create' %}" enctype="multipart/form-data" class="alum-form">
+      {% csrf_token %}
+      <div class="full"><label>Campaign title *</label><input name="title" required placeholder="e.g. New Science Laboratory Fund"></div>
+      <div><label>Target (KES) *</label><input type="number" name="target_amount" min="1" step="1" required placeholder="5000000"></div>
+      <div>
+        <label>Purpose</label>
+        <select name="purpose">
+          {% for value, label in purpose_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div><label>Deadline</label><input type="date" name="deadline"></div>
+      <div><label>Cover image</label><input type="file" name="image"></div>
+      <div class="full"><label>Why it matters</label><textarea name="description" rows="3" placeholder="What will this fund change for students?"></textarea></div>
+      <div class="full modal-actions">
+        <button type="button" class="alum-btn ghost" onclick="closeAlumModals()">Cancel</button>
+        <button class="alum-btn dark" type="submit">Start campaign</button>
+      </div>
+    </form>
+  </div>
+</div>

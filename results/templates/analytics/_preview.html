@@ -1,0 +1,79 @@
+{% if preview.empty %}
+<div class="ana-previewempty">
+    <strong>Nothing to preview yet</strong>
+    <p>{{ preview.empty_text }}</p>
+</div>
+{% else %}
+<div class="ana-previewcard" data-preview-key="{{ preview.key }}">
+    <div class="ana-previewmeta">
+        {% if preview.tab_label %}<span class="ana-previewtab">{{ preview.tab_label }}</span>{% endif %}
+        {% if preview.included %}
+        <span class="ana-previewstate">Included in this view</span>
+        {% else %}
+        <span class="ana-previewstate is-out">Removed from this view</span>
+        {% endif %}
+        <span class="ana-previewrows">{{ preview.total_rows }} row{{ preview.total_rows|pluralize }}</span>
+    </div>
+
+    {% if preview.tiles %}
+    <div class="ana-previewtiles">
+        {% for t in preview.tiles %}
+        <div class="ana-previewtile" data-col-orig="{{ t.i }}">
+            <span>{{ t.label }}</span>
+            <strong>{{ t.value }}</strong>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if preview.insights.0 %}
+    <p class="ana-previewinsight">{{ preview.insights.0 }}</p>
+    {% endif %}
+
+    {% if preview.chart %}
+    <div class="ana-previewchart ana-chart" data-preview-chart>
+        <canvas data-ana-chart="{{ preview.chart_json }}" aria-label="{{ preview.title }} chart" role="img"></canvas>
+    </div>
+    {% endif %}
+
+    {% if preview.headers %}
+    <div class="ana-table-wrap ana-preview-table">
+        <table>
+            <thead>
+                <tr>
+                    {% for h in preview.headers %}
+                    <th data-col-orig="{{ h.i }}" class="{% if forloop.first %}lft{% endif %}">{{ h.v }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in preview.rows %}
+                <tr>
+                    {% for cell in row %}
+                    <td data-col-orig="{{ cell.i }}" class="{% if forloop.first %}lft{% endif %}"
+                        {% if cell.bg %}style="background:{{ cell.bg }};{% if cell.c %}color:{{ cell.c }}{% endif %}"{% elif cell.c %}style="color:{{ cell.c }}"{% endif %}>{{ cell.v }}</td>
+                    {% endfor %}
+                </tr>
+                {% empty %}
+                <tr><td colspan="{{ preview.ncols }}" class="ana-empty">{{ preview.empty_text|default:"No rows in this scope yet." }}</td></tr>
+                {% endfor %}
+            </tbody>
+            {% if preview.totals %}
+            <tfoot data-preview-totals>
+                <tr>
+                    {% for cell in preview.totals %}
+                    <td data-col-orig="{{ cell.i }}" class="{% if forloop.first %}lft{% endif %}">{{ cell.v }}</td>
+                    {% endfor %}
+                </tr>
+            </tfoot>
+            {% endif %}
+        </table>
+    </div>
+    {% if preview.truncated %}
+    <p class="ana-previewnote">Preview shows the first 60 of {{ preview.total_rows }} rows. The live board and exports carry every row.</p>
+    {% endif %}
+    {% elif not preview.tiles %}
+    <p class="ana-empty">{{ preview.empty_text }}</p>
+    {% endif %}
+</div>
+{% endif %}
