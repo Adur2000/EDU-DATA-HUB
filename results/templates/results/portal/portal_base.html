@@ -77,18 +77,44 @@
             background:rgba(255,255,255,.1);color:inherit;font-size:16px;cursor:pointer;}
         body.portal-student .p-side-close{background:#eef4f5;border-color:#d7e5e2;}
 
+        /* CSS-only drawer switch: the label/checkbox pair works even if a
+           browser or script blocks the click handler. */
+        .p-nav-check{position:fixed;left:-9999px;top:0;width:1px;height:1px;
+            opacity:0;pointer-events:none;}
+
         @media (max-width:1079px){
             .portal-sidebar{
                 visibility:hidden;width:min(300px,86vw)!important;
-                height:100dvh;max-height:100dvh;
+                height:100dvh;max-height:100dvh;z-index:1000;
             }
             body.sidebar-open .portal-sidebar,
-            .portal-sidebar.is-open{visibility:visible;}
+            .portal-sidebar.is-open,
+            .p-nav-check:checked ~ .portal-sidebar{
+                visibility:visible!important;
+                transform:translateX(0)!important;
+                -webkit-transform:translateX(0)!important;
+            }
+            .p-nav-check:checked ~ .sidebar-backdrop{
+                display:block!important;opacity:1!important;pointer-events:auto!important;
+            }
+            .sidebar-backdrop{z-index:999;}
+            body:has(.p-nav-check:checked){overflow:hidden;}
             .p-side-top{display:flex;}
             .p-hamburger{display:inline-flex!important;align-items:center;justify-content:center;
-                min-width:44px;min-height:44px;font-size:22px;line-height:1;}
+                min-width:44px;min-height:44px;font-size:22px;line-height:1;cursor:pointer;
+                border-radius:8px;user-select:none;-webkit-user-select:none;}
+            .p-hamburger:hover{background:rgba(255,255,255,.12);}
             body.sidebar-open{overflow:hidden;}
             .portal-sidebar a.ps-item{min-height:44px;font-size:14px;}
+
+            /* Student skin: solid white panel with dark labels, always legible. */
+            body.portal-student .portal-sidebar{background:#fff!important;
+                box-shadow:8px 0 32px rgba(15,23,42,.25);}
+            body.portal-student .portal-sidebar a.ps-item,
+            body.portal-student .portal-sidebar a.ps-item .ps-label{color:#0b4f46!important;}
+            body.portal-student .portal-sidebar .ps-group>summary{color:#475569!important;}
+            body.portal-student .portal-sidebar .side-foot b{color:#0f172a!important;}
+            body.portal-student .portal-sidebar .side-foot span{color:#64748b!important;}
         }
 
         /* Two-row header on phones: menu + brand first, controls underneath,
@@ -109,13 +135,15 @@
 </head>
 <body class="portal{% if portal_role == 'teacher' %} portal-teacher{% elif portal_role == 'parent' %} portal-parent{% elif portal_role == 'student' %} portal-student{% endif %}">
 <div class="portal-shell">
+    <input type="checkbox" id="portalNavToggle" class="p-nav-check"
+           aria-hidden="true" tabindex="-1">
 
     {% if nav %}
     <aside class="portal-sidebar" id="portalSidebar" aria-label="Main navigation">
         <div class="p-side-top">
             <span>Menu</span>
-            <button type="button" class="p-side-close" id="portalSideClose"
-                    onclick="portalToggleNav(false)" aria-label="Close menu">✕</button>
+            <label for="portalNavToggle" class="p-side-close" id="portalSideClose"
+                   role="button" tabindex="0" aria-label="Close menu">✕</label>
         </div>
         {# 1. Nav — sections only; the header already carries the brand logo. #}
         <nav class="ps-scroll" aria-label="Sections">
@@ -171,39 +199,48 @@
         </div>
     </aside>
     {% endif %}
-    <div class="sidebar-backdrop" id="portalBackdrop" aria-hidden="true"
-         onclick="portalToggleNav(false)"></div>
+    <label class="sidebar-backdrop" id="portalBackdrop" for="portalNavToggle"
+           aria-hidden="true"></label>
 
     <script>
-        /* Defined before the header button is parsed and independent of every
-           later script, so the drawer always opens on a phone. */
-        function portalToggleNav(force) {
+        /* The checkbox + labels open the drawer without JS. This helper only
+           keeps the body class, ARIA state and link-closing in sync. */
+        function portalSyncNav(open) {
+            document.body.classList.toggle('sidebar-open', !!open);
             var nav = document.getElementById('portalSidebar');
-            var backdrop = document.getElementById('portalBackdrop');
-            var open = (typeof force === 'boolean')
-                ? force : !document.body.classList.contains('sidebar-open');
-            document.body.classList.toggle('sidebar-open', open);
-            if (nav) {
-                nav.classList.toggle('is-open', open);
-                nav.style.visibility = open ? 'visible' : '';
-                nav.style.transform = open ? 'translateX(0)' : '';
-                nav.style.webkitTransform = open ? 'translateX(0)' : '';
-            }
-            if (backdrop) backdrop.style.display = open ? 'block' : '';
+            if (nav) nav.classList.toggle('is-open', !!open);
             var burger = document.getElementById('portalBurger');
             if (burger) burger.setAttribute('aria-expanded', open ? 'true' : 'false');
         }
+        function portalToggleNav(force) {
+            var box = document.getElementById('portalNavToggle');
+            if (!box) return;
+            box.checked = (typeof force === 'boolean') ? force : !box.checked;
+            portalSyncNav(box.checked);
+        }
         window.portalToggleNav = portalToggleNav;
+        document.addEventListener('change', function (e) {
+            if (e.target && e.target.id === 'portalNavToggle') {
+                portalSyncNav(e.target.checked);
+            }
+        });
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') portalToggleNav(false);
+            if (e.key === 'Escape') { portalToggleNav(false); return; }
+            var t = e.target;
+            if (t && t.classList &&
+                (t.classList.contains('p-hamburger') || t.classList.contains('p-side-close')) &&
+                (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                t.click();
+            }
         });
     </script>
 
     <div class="portal-main">
         <header class="portal-header">
-            <button class="p-hamburger" id="portalBurger" type="button"
-                    onclick="portalToggleNav()" aria-controls="portalSidebar"
-                    aria-expanded="false" aria-label="Open menu">☰</button>
+            <label class="p-hamburger" id="portalBurger" for="portalNavToggle"
+                   role="button" tabindex="0" aria-controls="portalSidebar"
+                   aria-expanded="false" aria-label="Open menu">☰</label>
             <a class="p-brand" href="{{ home_url }}">
                 <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub"
                      width="30" height="30" style="width:30px;height:30px;object-fit:contain;">
