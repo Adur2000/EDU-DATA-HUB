@@ -13,6 +13,43 @@ def get_item(dictionary, key):
 
 
 @register.simple_tag
+def level_shares(counts):
+    """Performance-band shares that always add up to 100%.
+
+    ``counts`` is the ``pl_counts.items()`` sequence: band -> number of
+    results in that band. Shares are each band's count over the TOTAL results
+    (not the student count), rounded with the largest-remainder method so the
+    printed percentages sum to exactly 100 while staying proportional.
+
+    Returns ``{"rows": [{"level", "count", "pct", "width"}], "total": N}``;
+    ``rows`` is empty when there are no results (the template then shows its
+    empty state instead of dividing by zero).
+    """
+    items = list(counts or ())
+    total = sum(int(count or 0) for _level, count in items)
+    if total <= 0:
+        return {"rows": [], "total": 0}
+
+    raw = [(level, int(count or 0), (int(count or 0) * 1000) / total)
+           for level, count in items]
+    floors = [(level, count, int(value // 10), value % 10)
+              for level, count, value in raw]
+    shortfall = 100 - sum(row[2] for row in floors)
+    order = sorted(range(len(floors)), key=lambda i: floors[i][3], reverse=True)
+    pcts = [row[2] for row in floors]
+    for i in order[:shortfall]:
+        pcts[i] += 1
+
+    return {
+        "rows": [
+            {"level": level, "count": count, "pct": pct, "width": pct}
+            for (level, count, _floor, _rem), pct in zip(floors, pcts)
+        ],
+        "total": total,
+    }
+
+
+@register.simple_tag
 def page_url(request, param, number):
     """URL for page `number` of the paginated table identified by `param`,
     preserving every other query parameter (filters, other tables' pages)."""
