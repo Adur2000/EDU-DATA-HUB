@@ -472,6 +472,30 @@
             .kpi-row { grid-template-columns: 1fr !important; }
         }
 
+        /* ============ SHARED PHONE POLISH (every dashboard) ============ */
+        @media (max-width: 768px) {
+            /* Long labels wrap instead of forcing the whole page sideways */
+            table th,
+            table td { white-space: normal; }
+            .container,
+            .container-fluid {
+                max-width: 100% !important;
+                padding-left: 8px !important;
+                padding-right: 8px !important;
+            }
+            .row { --bs-gutter-x: .5rem; }
+            .card-body { padding: 12px !important; }
+            .card-header { padding: 10px 12px !important; }
+            img, video, canvas, iframe { max-width: 100% !important; }
+            .btn { max-width: 100%; }
+            .modal-dialog {
+                max-width: calc(100vw - 16px);
+                margin: 8px auto;
+            }
+            .modal-body { padding: 12px !important; }
+            .modal-footer { flex-wrap: wrap; gap: 8px; }
+        }
+
     </style>
 
     <script>

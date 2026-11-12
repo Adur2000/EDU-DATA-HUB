@@ -354,7 +354,29 @@
 </div>
 
 <!-- Mobile sidebar backdrop -->
-<div class="sidebar-backdrop" id="navOverlay" onclick="toggleMobileSidebar(false)"></div>
+<div class="sidebar-backdrop" id="navOverlay" onclick="toggleAdminNav(false)"></div>
+<script>
+/* Early, self-contained drawer toggle: works even if a later script fails. */
+function toggleAdminNav(force) {
+    var nav = document.getElementById('schoolNav');
+    var overlay = document.getElementById('navOverlay');
+    var btn = document.getElementById('navToggle');
+    if (!nav) return;
+    var open = (typeof force === 'boolean') ? force : !nav.classList.contains('is-open');
+    nav.classList.toggle('is-open', open);
+    nav.classList.toggle('open', open);
+    nav.style.transform = open ? 'translateX(0)' : '';
+    nav.style.visibility = open ? 'visible' : '';
+    if (overlay) {
+        overlay.classList.toggle('show', open);
+        overlay.style.opacity = open ? '1' : '';
+        overlay.style.visibility = open ? 'visible' : '';
+    }
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    document.body.classList.toggle('nav-open', open);
+}
+window.toggleMobileSidebar = toggleAdminNav;
+</script>
 
 <script>
 function toggleSubmenu(caret) {
@@ -587,7 +609,7 @@ a.locked-link:hover { opacity: 1; }
     <div class="header text-centerr" style="position:relative; margin-bottom:40px;">
 
         <!-- Mobile menu toggle (hidden on desktop) -->
-        <button type="button" class="mobile-menu-btn" id="navToggle" onclick="toggleMobileSidebar()"
+        <button type="button" class="mobile-menu-btn" id="navToggle" onclick="toggleAdminNav()"
                 aria-label="Open menu" aria-controls="schoolNav" aria-expanded="false">
             <svg class="nav-ic" aria-hidden="true"><use href="#i-menu"/></svg>
         </button>
@@ -3727,8 +3749,9 @@ body{ padding-bottom:0; }
       width:min(300px,85vw)!important; height:100dvh!important; z-index:60!important;
       transition:transform .2s ease!important; overflow-y:auto!important;
       padding-bottom:calc(16px + env(safe-area-inset-bottom))!important; }
+    .sidebar{ visibility:hidden; }
     .sidebar.is-open, .sidebar.open{ transform:translateX(0)!important;
-      box-shadow:4px 0 24px rgba(0,0,0,.28)!important; }
+      visibility:visible!important; box-shadow:4px 0 24px rgba(0,0,0,.28)!important; }
     .nav-close{ display:inline-flex!important; align-items:center; justify-content:center;
       position:sticky; top:8px; margin-left:auto; margin-right:8px; width:40px; height:40px;
       border:1px solid rgba(255,255,255,.18); border-radius:10px; background:rgba(255,255,255,.08);
