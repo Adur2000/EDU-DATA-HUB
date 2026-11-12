@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Session refreshed — EduData Hub</title>
+<style>
+  *{box-sizing:border-box;}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+    padding:20px;background:#f1f5f9;color:#0f172a;
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;}
+  .card{width:min(460px,100%);background:#fff;border:1px solid #e2e8f0;border-radius:16px;
+    padding:26px 24px;box-shadow:0 18px 45px -24px rgba(15,23,42,.5);text-align:center;}
+  .ic{width:54px;height:54px;margin:0 auto 14px;border-radius:50%;display:flex;
+    align-items:center;justify-content:center;background:#e1f4f1;color:#0f766e;font-size:24px;}
+  h1{margin:0 0 8px;font-size:20px;letter-spacing:-.01em;}
+  p{margin:0 0 18px;font-size:14px;line-height:1.6;color:#5b7480;}
+  .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
+  a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+    padding:10px 16px;border-radius:10px;font-size:13.5px;font-weight:600;text-decoration:none;}
+  .primary{background:#0f766e;color:#fff;}
+  .secondary{background:#eef4f5;color:#0b4f46;border:1px solid #cfe0dc;}
+  .small{margin-top:16px;font-size:12px;color:#94a3b8;}
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="ic">⟳</div>
+    <h1>Your session was refreshed</h1>
+    <p>The page you submitted was stale, so the security token no longer matched.
+       Reload the form and submit it again — nothing was saved.</p>
+    <div class="btns">
+      {% if back_url %}<a class="primary" href="{{ back_url }}">Reload the form</a>{% endif %}
+      <a class="secondary" href="/">Go to dashboard</a>
+    </div>
+    <p class="small">If this keeps happening, make sure cookies are enabled for this site.</p>
+  </main>
+</body>
+</html>

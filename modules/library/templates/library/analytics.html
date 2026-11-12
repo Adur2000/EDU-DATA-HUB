@@ -4,7 +4,8 @@
 {% endblock %}
 
 {% block library_content %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% load static %}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 
 <div class="library-kpis">
   <div class="library-kpi"><strong>{{ total_loans }}</strong><span>Total loans all-time</span></div>

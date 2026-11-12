@@ -1,6 +1,7 @@
 {# Persistent shell: portal roles get the sidebar + topbar; admins keep base.html. #}
 {% extends shell_base|default:"base.html" %}
 {% load custom_tags %}
+{% load static %}
 {% block portal_content %}{% block content %}
 {% include "discipline/includes/sub_tabs_css.html" %}
 
@@ -180,7 +181,7 @@
 {{ radar_labels|json_script:"radar-labels" }}
 {{ radar_points|json_script:"radar-points" }}
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 <script>
   (function () {
     const labels = JSON.parse(document.getElementById("chart-labels").textContent);

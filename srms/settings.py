@@ -153,6 +153,9 @@ MIDDLEWARE = [
     'django.middleware.http.ConditionalGetMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',  # required
+    # Authenticated HTML must never be replayed from a cache with an old
+    # CSRF token (mobile back-forward cache / CDN HTML caching).
+    'results.middleware.NoStoreHTMLMiddleware',
     'results.middleware.AuditMiddleware',
     # First-login privacy: users flagged must_change_password are held on
     # the change-password page until they pick a new one.
@@ -272,7 +275,9 @@ USE_TZ = True
 # Static files (WhiteNoise serves them in production)
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-WHITENOISE_MAX_AGE = env_int('DJANGO_STATIC_MAX_AGE', 60 * 60 * 24 * 30)
+# Static filenames are fingerprinted in production, so a year-long browser
+# cache is safe and removes repeat asset downloads on every page load.
+WHITENOISE_MAX_AGE = env_int('DJANGO_STATIC_MAX_AGE', 60 * 60 * 24 * 365)
 
 # Media files. MEDIA_ROOT should point at a mounted Railway volume in
 # production (see docs/DEPLOYMENT.md) until object storage is adopted.
@@ -412,6 +417,8 @@ SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = False  # templates read the token via {% csrf_token %}
 SESSION_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SAMESITE = 'Lax'
+# Clear, recoverable page instead of Django's debug-style 403.
+CSRF_FAILURE_VIEW = 'results.csrf_failure.csrf_failure'
 SESSION_COOKIE_AGE = env_int('DJANGO_SESSION_COOKIE_AGE', 60 * 60 * 12)
 SESSION_EXPIRE_AT_BROWSER_CLOSE = env_bool('DJANGO_SESSION_EXPIRE_AT_BROWSER_CLOSE', False)
 

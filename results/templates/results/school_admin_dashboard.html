@@ -4,8 +4,6 @@
 
 {% block content %}
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
 <div class="dashboard">
 
 <!-- ================= SIDEBAR ================= -->
@@ -2661,6 +2659,9 @@ body.dark-mode .table-card {
     color: white;
 }
         </style>
+
+    {# Loaded from our own origin, after the page markup, so charts never block first paint. #}
+    <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 
     <script>
 // =========================

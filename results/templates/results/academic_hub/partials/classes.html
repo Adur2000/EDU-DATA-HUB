@@ -130,6 +130,7 @@ AJAX header; on success the row updates in place without a reload.
       <button class="x" type="button" onclick="clClose()">✕</button>
     </div>
     <form id="cl-form" method="POST">
+      {% csrf_token %}
       <div class="cl-modal-b">
         <div class="cl-field">
           <label for="cl-name">Class name</label>

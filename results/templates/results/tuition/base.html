@@ -248,11 +248,11 @@
       width:min(290px,86vw);min-width:0;transform:translateX(-105%);visibility:hidden;
       transition:transform .22s ease,visibility .22s ease;box-shadow:none;z-index:90;}
     .tr-sidebar.open{transform:translateX(0);visibility:visible;box-shadow:8px 0 32px rgba(2,8,23,.5);}
-    .tr-nav-check:checked ~ .tr-sidebar{transform:translateX(0)!important;visibility:visible!important;
+    body:has(.tr-nav-check:checked) .tr-sidebar{transform:translateX(0)!important;visibility:visible!important;
       box-shadow:8px 0 32px rgba(2,8,23,.5);}
     .tr-backdrop{display:block;position:fixed;inset:0;background:rgba(10,18,38,.5);z-index:80;opacity:0;pointer-events:none;transition:opacity .2s;}
     .tr-backdrop.show{opacity:1;pointer-events:auto;}
-    .tr-nav-check:checked ~ .tr-backdrop{opacity:1!important;pointer-events:auto!important;}
+    body:has(.tr-nav-check:checked) .tr-backdrop{opacity:1!important;pointer-events:auto!important;}
     .tr-hamburger{display:flex;}
     .tr-side-close{display:flex;}
     .tr-brand{padding-right:44px;}
@@ -464,13 +464,38 @@
   .tr-lock-actions a:hover{background:#0B4BC4;border-color:#0B4BC4;transform:translateY(-1px);}
   .tr-lock-actions button{background:#fff;color:#12305A;border:1px solid #E2E8F0;}
   .tr-lock-actions button:hover{background:#F5F7FA;border-color:#cbd5e1;}
+
+  /* ── Phone: compact KPI cards and portal blocks (school-admin density) ── */
+  @media(max-width:768px){
+    .tr-content{padding:12px 10px 30px;}
+    .tp-hero,.tr-hero{padding:12px 14px;margin-bottom:12px;border-radius:12px;}
+    .tp-hero h1,.tr-hero h1{font-size:1rem;}
+    .tp-hero p,.tr-hero p{font-size:.72rem;}
+    .tp-grid{gap:10px;grid-template-columns:1fr;}
+    .tp-stat{padding:9px 11px;border-radius:11px;}
+    .tp-stat .n{font-size:1.05rem;}
+    .tp-stat .l{font-size:.55rem;letter-spacing:.05em;margin-top:3px;}
+    .tp-stat .s{font-size:.64rem;margin-top:3px;}
+    .tr-kpi{min-height:56px;padding:8px 10px;border-radius:10px;}
+    .tr-kpi:hover{transform:none;}
+    .tr-kpi .kpi-icon{font-size:1.1rem;right:6px;top:5px;}
+    .tr-kpi .kpi-label{font-size:.51rem;letter-spacing:.03em;}
+    .tr-kpi .kpi-value{font-size:1.02rem;margin-top:1px;}
+    .row.g-2{--bs-gutter-x:.5rem;--bs-gutter-y:.5rem;}
+    .tr-card-header{padding:8px 11px;font-size:.8rem;}
+    .tr-card .p-3,.tr-card .p-4{padding:11px !important;}
+  }
+  @media(max-width:420px){
+    .tp-stat .n,.tr-kpi .kpi-value{font-size:.96rem;}
+    .tr-kpi{min-height:52px;}
+  }
 </style>
 </head>
 <body>
-<input type="checkbox" id="trNavToggle" class="tr-nav-check" aria-hidden="true" tabindex="-1">
 
 <!-- ══ SIDEBAR ══ -->
 <aside class="tr-sidebar" id="trSidebar">
+  <input type="checkbox" id="trNavToggle" class="tr-nav-check" aria-hidden="true" tabindex="-1">
   <div class="tr-sidebar-header">
     {% if school and school.logo %}
       <img src="{{ school.logo.url }}" alt="Logo">

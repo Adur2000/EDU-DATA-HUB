@@ -6,11 +6,44 @@ parents and students). `results.audit.log_request` does the heavy lifting;
 SystemEvent is kept writing for legacy pages that read it, but the duplicate
 class that used to shadow AuditMiddleware is gone.
 """
+from django.utils.cache import patch_vary_headers
 from django.utils.timezone import now as _now
 
 from .models import SystemEvent
 from .models import ActiveSession
 from . import audit
+
+
+class NoStoreHTMLMiddleware:
+    """Never let a browser or CDN reuse an authenticated HTML page.
+
+    A restored/edge-cached page carries the CSRF token from the moment it was
+    generated. After a login (or another tab's login) that token no longer
+    matches the cookie, which produces "CSRF token from POST incorrect" on
+    mobile browsers that keep pages in their back-forward cache. Static files
+    keep their long cache; only HTML is marked no-store.
+    """
+
+    LOGIN_PATHS = ('/login', '/portal/login', '/tuition/login')
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        try:
+            is_html = response.get('Content-Type', '').split(';')[0].strip() == 'text/html'
+            user = getattr(request, 'user', None)
+            needs_fresh = (user is not None and user.is_authenticated) or \
+                (request.path or '').startswith(self.LOGIN_PATHS)
+            if is_html and needs_fresh:
+                # Preserve a stricter header already set by the view.
+                if 'no-store' not in response.get('Cache-Control', ''):
+                    response['Cache-Control'] = 'no-store, max-age=0'
+                patch_vary_headers(response, ('Cookie',))
+        except Exception:
+            pass
+        return response
 
 
 class AuditMiddleware:

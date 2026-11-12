@@ -8,9 +8,6 @@
     {# Authenticated portal shell (incl. the portal login page): keep it out of search results — real protection is server-side auth/roles. #}
     <meta name="robots" content="noindex, nofollow">
     <title>{{ page_title|default:"Dashboard" }} — EduData Hub</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
     {% if school_brand_css %}
     {# Per-school brand accents only (validated hex, built server-side). #}
