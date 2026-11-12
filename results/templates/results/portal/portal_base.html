@@ -102,8 +102,14 @@
             .p-side-top{display:flex;}
             .p-hamburger{display:inline-flex!important;align-items:center;justify-content:center;
                 min-width:44px;min-height:44px;font-size:22px;line-height:1;cursor:pointer;
-                border-radius:8px;user-select:none;-webkit-user-select:none;}
-            .p-hamburger:hover{background:rgba(255,255,255,.12);}
+                border-radius:10px;user-select:none;-webkit-user-select:none;
+                color:inherit!important;background:rgba(255,255,255,.16);
+                border:1px solid rgba(255,255,255,.3);}
+            .p-hamburger:hover{background:rgba(255,255,255,.26);}
+            /* The student header is white, so the menu button needs a dark icon. */
+            body.portal-student .p-hamburger{color:#0b4f46!important;background:#eef4f5;
+                border-color:#cfe0dc;}
+            body.portal-student .p-hamburger:hover{background:#e3f0ee;border-color:#b9d8d2;}
             body.sidebar-open{overflow:hidden;}
             .portal-sidebar a.ps-item{min-height:44px;font-size:14px;}
 
