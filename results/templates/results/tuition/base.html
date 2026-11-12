@@ -139,8 +139,12 @@
   .tr-menu button.tr-menu-logout{color:#b91c1c;border-top:1px solid var(--line);border-radius:0 0 9px 9px;margin-top:4px;}
   .tr-menu button.tr-menu-logout:hover{background:#fee2e2;color:#7f1d1d;}
   .tr-content{flex:1;overflow-y:auto;padding:16px 18px;}
-  .tr-hamburger{display:none;background:#fff;border:1px solid var(--line);width:40px;height:40px;border-radius:10px;align-items:center;justify-content:center;color:#334155;font-size:1.1rem;}
+  .tr-hamburger{display:none;background:#fff;border:1px solid var(--line);width:40px;height:40px;border-radius:10px;align-items:center;justify-content:center;color:#334155;font-size:1.1rem;cursor:pointer;}
   .tr-backdrop{display:none;}
+  .tr-side-close{display:none;position:absolute;top:14px;right:12px;z-index:3;
+    width:40px;height:40px;border-radius:10px;align-items:center;justify-content:center;
+    border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);color:#fff;
+    font-size:1rem;cursor:pointer;}
 
   /* ── Top ticker + scheduled-update notice (same source as every other
      dashboard: SystemSetting, maintained in the Control Tower) ───────── */
@@ -237,13 +241,22 @@
     .tr-search{min-width:150px;}
   }
 
-  /* ── Responsive: phone — hamburger overlay ── */
-  @media(max-width:768px){
-    .tr-sidebar{position:fixed;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .22s ease;box-shadow:none;z-index:90;}
-    .tr-sidebar.open{transform:translateX(0);box-shadow:8px 0 32px rgba(2,8,23,.5);}
-    .tr-backdrop{position:fixed;inset:0;background:rgba(10,18,38,.5);z-index:80;opacity:0;pointer-events:none;transition:opacity .2s;}
+  /* ── Tablet + phone: the same overlay drawer at both sizes ── */
+  @media(max-width:1079px){
+    .tr-sidebar{position:fixed;left:0;top:0;bottom:0;height:100dvh;max-height:100dvh;
+      width:min(290px,86vw);min-width:0;transform:translateX(-105%);visibility:hidden;
+      transition:transform .22s ease,visibility .22s ease;box-shadow:none;z-index:90;}
+    .tr-sidebar.open{transform:translateX(0);visibility:visible;box-shadow:8px 0 32px rgba(2,8,23,.5);}
+    .tr-backdrop{display:block;position:fixed;inset:0;background:rgba(10,18,38,.5);z-index:80;opacity:0;pointer-events:none;transition:opacity .2s;}
     .tr-backdrop.show{opacity:1;pointer-events:auto;}
     .tr-hamburger{display:flex;}
+    .tr-side-close{display:flex;}
+    .tr-brand{padding-right:44px;}
+    body.sidebar-open{overflow:hidden;}
+  }
+
+  /* ── Responsive: phone — hamburger overlay ── */
+  @media(max-width:768px){
     .tr-topbar,.tr-content{padding-left:14px;padding-right:14px;}
     .tr-search{display:none;}
     .tr-user .tr-user-meta{display:none;}
@@ -462,6 +475,8 @@
       <strong>{% block portal_brand %}{{ portal_brand|default:"Tuition Room" }}{% endblock %}</strong>
       <span>{{ school.name|default:"Tuition Center" }}</span>
     </div>
+    <button type="button" class="tr-side-close" id="trSideClose"
+            onclick="trToggleNav(false)" aria-label="Close menu">✕</button>
   </div>
 
   {# Live plan countdown + a fast route to Settings (billing and client payment methods). #}
@@ -542,7 +557,35 @@
     </form>
   </div>
 </aside>
-<div class="tr-backdrop" id="trBackdrop"></div>
+<div class="tr-backdrop" id="trBackdrop" onclick="trToggleNav(false)"></div>
+
+<script>
+  /* Self-contained drawer toggle: works even if a later script fails. */
+  function trToggleNav(force) {
+    var sidebar = document.getElementById('trSidebar');
+    var backdrop = document.getElementById('trBackdrop');
+    var open = (typeof force === 'boolean')
+      ? force : !(sidebar && sidebar.classList.contains('open'));
+    if (sidebar) {
+      sidebar.classList.toggle('open', open);
+      sidebar.style.transform = open ? 'translateX(0)' : '';
+      sidebar.style.webkitTransform = open ? 'translateX(0)' : '';
+      sidebar.style.visibility = open ? 'visible' : '';
+    }
+    if (backdrop) {
+      backdrop.classList.toggle('show', open);
+      backdrop.style.opacity = open ? '1' : '';
+      backdrop.style.pointerEvents = open ? 'auto' : '';
+    }
+    var btn = document.getElementById('trMenuBtn');
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    document.body.classList.toggle('sidebar-open', open);
+  }
+  window.trToggleNav = trToggleNav;
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') trToggleNav(false);
+  });
+</script>
 
 <!-- ══ MAIN ══ -->
 <div class="tr-main">
@@ -569,7 +612,8 @@
 
   <div class="tr-topbar">
     <div style="display:flex;align-items:center;gap:12px;min-width:0;">
-      <button class="tr-hamburger" id="trMenuBtn" aria-label="Menu"><i class="bi bi-list"></i></button>
+      <button class="tr-hamburger" id="trMenuBtn" type="button" onclick="trToggleNav()"
+              aria-controls="trSidebar" aria-expanded="false" aria-label="Open menu"><i class="bi bi-list"></i></button>
       <div style="min-width:0;">
         <div class="tr-page-title">{% block topbar_title %}Tuition Room{% endblock %}</div>
         <div class="tr-breadcrumb">{{ portal_brand|default:"Tuition Room" }} / <b>{% block topbar_sub %}{% endblock %}</b></div>
@@ -653,16 +697,13 @@
 
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 <script>
+  /* Drawer open/close lives in trToggleNav(); links close it on phones. */
   (function(){
-    var btn = document.getElementById('trMenuBtn');
     var sidebar = document.getElementById('trSidebar');
-    var backdrop = document.getElementById('trBackdrop');
-    if (!btn || !sidebar || !backdrop) return;
-    function close(){ sidebar.classList.remove('open'); backdrop.classList.remove('show'); }
-    btn.addEventListener('click', function(){ sidebar.classList.toggle('open'); backdrop.classList.toggle('show'); });
-    backdrop.addEventListener('click', close);
-    document.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(); });
-    sidebar.addEventListener('click', function(e){ if (e.target.closest('a')) close(); });
+    if (!sidebar) return;
+    sidebar.addEventListener('click', function(e){
+      if (e.target.closest('a')) trToggleNav(false);
+    });
   })();
 
   /* Profile dropdown — click the avatar/name to edit profile or log out */

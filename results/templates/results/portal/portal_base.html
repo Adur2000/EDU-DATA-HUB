@@ -66,6 +66,45 @@
             .p-navbtn span.txt{display:none;}
             .p-navbtn{padding:7px 9px;}
         }
+
+        /* ── Phone/tablet drawer: one reliable overlay for every portal role ── */
+        .p-side-top{display:none;align-items:center;justify-content:space-between;gap:10px;
+            padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.1);flex-shrink:0;
+            color:#e2e8f0;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;}
+        body.portal-student .p-side-top{color:#0b4f46;border-bottom-color:#e6ecef;}
+        .p-side-close{display:inline-flex;align-items:center;justify-content:center;
+            width:40px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.2);
+            background:rgba(255,255,255,.1);color:inherit;font-size:16px;cursor:pointer;}
+        body.portal-student .p-side-close{background:#eef4f5;border-color:#d7e5e2;}
+
+        @media (max-width:1079px){
+            .portal-sidebar{
+                visibility:hidden;width:min(300px,86vw)!important;
+                height:100dvh;max-height:100dvh;
+            }
+            body.sidebar-open .portal-sidebar,
+            .portal-sidebar.is-open{visibility:visible;}
+            .p-side-top{display:flex;}
+            .p-hamburger{display:inline-flex!important;align-items:center;justify-content:center;
+                min-width:44px;min-height:44px;font-size:22px;line-height:1;}
+            body.sidebar-open{overflow:hidden;}
+            .portal-sidebar a.ps-item{min-height:44px;font-size:14px;}
+        }
+
+        /* Two-row header on phones: menu + brand first, controls underneath,
+           so no control is pushed off the edge of a narrow screen. */
+        @media (max-width:600px){
+            .portal-header{height:auto;min-height:58px;flex-wrap:wrap;padding:6px 10px;gap:6px;}
+            .p-brand{flex:1 1 auto;min-width:0;}
+            .p-brand span{font-size:14px;}
+            .p-header-right{flex:1 0 100%;margin-left:0;justify-content:space-between;
+                gap:4px;padding:3px 5px;border-radius:10px;background:rgba(255,255,255,.06);}
+            body.portal-student .p-header-right{background:#f1f5f7;}
+            .p-quicknav{gap:2px;}
+            .p-navbtn{padding:7px 8px;}
+            .p-user{padding:2px 5px;}
+            .portal-content{padding:12px 10px 30px;}
+        }
     </style>
 </head>
 <body class="portal{% if portal_role == 'teacher' %} portal-teacher{% elif portal_role == 'parent' %} portal-parent{% elif portal_role == 'student' %} portal-student{% endif %}">
@@ -73,6 +112,11 @@
 
     {% if nav %}
     <aside class="portal-sidebar" id="portalSidebar" aria-label="Main navigation">
+        <div class="p-side-top">
+            <span>Menu</span>
+            <button type="button" class="p-side-close" id="portalSideClose"
+                    onclick="portalToggleNav(false)" aria-label="Close menu">✕</button>
+        </div>
         {# 1. Nav — sections only; the header already carries the brand logo. #}
         <nav class="ps-scroll" aria-label="Sections">
             {% if nav_grouped %}
@@ -127,11 +171,39 @@
         </div>
     </aside>
     {% endif %}
-    <div class="sidebar-backdrop" id="portalBackdrop" aria-hidden="true"></div>
+    <div class="sidebar-backdrop" id="portalBackdrop" aria-hidden="true"
+         onclick="portalToggleNav(false)"></div>
+
+    <script>
+        /* Defined before the header button is parsed and independent of every
+           later script, so the drawer always opens on a phone. */
+        function portalToggleNav(force) {
+            var nav = document.getElementById('portalSidebar');
+            var backdrop = document.getElementById('portalBackdrop');
+            var open = (typeof force === 'boolean')
+                ? force : !document.body.classList.contains('sidebar-open');
+            document.body.classList.toggle('sidebar-open', open);
+            if (nav) {
+                nav.classList.toggle('is-open', open);
+                nav.style.visibility = open ? 'visible' : '';
+                nav.style.transform = open ? 'translateX(0)' : '';
+                nav.style.webkitTransform = open ? 'translateX(0)' : '';
+            }
+            if (backdrop) backdrop.style.display = open ? 'block' : '';
+            var burger = document.getElementById('portalBurger');
+            if (burger) burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+        window.portalToggleNav = portalToggleNav;
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') portalToggleNav(false);
+        });
+    </script>
 
     <div class="portal-main">
         <header class="portal-header">
-            <button class="p-hamburger" id="portalBurger" aria-label="Toggle navigation">☰</button>
+            <button class="p-hamburger" id="portalBurger" type="button"
+                    onclick="portalToggleNav()" aria-controls="portalSidebar"
+                    aria-expanded="false" aria-label="Open menu">☰</button>
             <a class="p-brand" href="{{ home_url }}">
                 <img src="{% static 'images/EduData Hub logo design.png' %}" alt="EduData Hub"
                      width="30" height="30" style="width:30px;height:30px;object-fit:contain;">
@@ -207,14 +279,7 @@
 
 <script>
     (function () {
-        var burger = document.getElementById('portalBurger');
-        var backdrop = document.getElementById('portalBackdrop');
-        if (burger) burger.addEventListener('click', function () {
-            document.body.classList.toggle('sidebar-open');
-        });
-        if (backdrop) backdrop.addEventListener('click', function () {
-            document.body.classList.remove('sidebar-open');
-        });
+        /* Drawer open/close is handled by portalToggleNav() above. */
         var backBtn = document.getElementById('portalBackBtn');
         if (backBtn) backBtn.addEventListener('click', function () {
             if (history.length > 1) history.back();
@@ -291,7 +356,7 @@
         document.querySelectorAll('.portal-sidebar a.ps-item').forEach(function (a) {
             a.addEventListener('click', function () {
                 if (window.matchMedia('(max-width: 1079px)').matches) {
-                    document.body.classList.remove('sidebar-open');
+                    portalToggleNav(false);
                 }
             });
         });
