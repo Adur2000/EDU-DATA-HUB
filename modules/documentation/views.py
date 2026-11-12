@@ -240,6 +240,28 @@ def article_edit(request, pk):
 
 @login_required
 @require_POST
+def manager_publish_all(request):
+    """One click: publish every guide to every school."""
+    if not _is_control(request.user):
+        messages.error(request, "Control Tower access required.")
+        return redirect("dashboard")
+    from .publishing import publish_everything
+
+    published, notified = publish_everything(actor=request.user)
+    invalidate_doc_cache()
+    if published:
+        messages.success(
+            request,
+            f"{published} guide{'s' if published != 1 else ''} published to "
+            f"{notified} school{'s' if notified != 1 else ''}.",
+        )
+    else:
+        messages.info(request, "Every guide is already published to all schools.")
+    return redirect(request.POST.get("next") or "module_documentation:manager_home")
+
+
+@login_required
+@require_POST
 def article_status(request, pk):
     if not _is_control(request.user):
         messages.error(request, "Control Tower access required.")
@@ -303,35 +325,33 @@ def version_restore(request, pk, version_pk):
 
 
 def notify_school_admins(article, actor, created=True):
-    """Best-effort in-app notifications to school admins; never blocks publishing."""
+    """Best-effort in-app notifications to school admins; never blocks publishing.
+
+    ``results.Notification`` is school-scoped with a ``message`` only, one row
+    per school. The old code wrote ``title``/``user`` fields the model does not
+    have, so every notification silently disappeared.
+    """
     try:
         from results.models import Notification
 
         verb = "published a new guide" if created else "updated a guide"
-        Notification.objects.create(
-            user=None,  # global rows are fanned out lazily by readers
-            title=f"Documentation {verb}: {article.title}",
-            message=f"Control Tower {verb} “{article.title}” in "
-                    f"{article.get_module_display()}.",
-        ) if hasattr(Notification, "user") and False else None
-    except Exception:
-        pass
-    # Keep it simple and safe: in-app fanout to admins only when the model fits.
-    try:
-        from results.models import Notification
-
-        admins = User.objects.filter(role="admin", is_active=True).exclude(school=None)
-        notifications = [
-            Notification(
-                school=admin.school,
-                title=f"New documentation: {article.title}",
-                message=f"Control Tower {verb} “{article.title}” — see Help & Documentation.",
-            ) for admin in admins
-        ]
-        field_names = {field.name for field in Notification._meta.get_fields()}
-        if "school" not in field_names or "title" not in field_names:
+        school_ids = list(
+            User.objects.filter(role="admin", is_active=True)
+            .exclude(school=None)
+            .values_list("school_id", flat=True)
+            .distinct()
+        )
+        if not school_ids:
             return
-        Notification.objects.bulk_create(notifications, batch_size=200)
+        message = (
+            f"Control Tower {verb}: “{article.title}” "
+            f"({article.get_module_display()}). See Help & Documentation."
+        )
+        Notification.objects.bulk_create(
+            [Notification(actor=actor, school_id=school_id, message=message)
+             for school_id in school_ids],
+            batch_size=200,
+        )
     except Exception:
         pass
 

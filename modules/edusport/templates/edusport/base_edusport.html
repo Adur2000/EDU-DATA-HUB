@@ -25,6 +25,9 @@
     {% endif %}
 
     <div class="es-topbar-actions">
+      {% if back_url %}
+      <a class="es-btn ghost sm es-back" href="{{ back_url }}">← {% if request.user.role == 'teacher' or request.user.role == 'staff' %}My portal{% else %}Dashboard{% endif %}</a>
+      {% endif %}
       {% if organisation %}
       <span class="es-badge {% if organisation.status == 'active' or organisation.status == 'trial' %}green{% else %}warn{% endif %}">{{ organisation.get_status_display }}</span>
       {% endif %}

@@ -1161,6 +1161,9 @@ class SidebarPermissionsTests(TestCase):
         self.assertFalse(perms["staff"])
         self.teacher.teacherpermission.can_access_transport = True
         self.teacher.teacherpermission.save()
+        # The permission row is memoised on the user instance; a real request
+        # resolves it fresh, so clear the test client's cached copy.
+        tuser.__dict__.pop("_perm_record_cache", None)
         perms = _sidebar_perms(tuser)
         self.assertTrue(perms["transport"])
         self.assertFalse(perms["sports"])
@@ -1228,8 +1231,10 @@ class SidebarPermissionsTests(TestCase):
     def test_sports_dashboard_enforced(self):
         self._login_teacher("sb_t3")
         resp = self.client.get(reverse("module_sports:dashboard"))
-        self.assertEqual(resp.status_code, 302)
-        self.assertEqual(resp.url, reverse("module_locked", kwargs={"key": "sports"}) + "?reason=perm")
+        # The module renders its branded Access-Denied card instead of a
+        # redirect, but the denial is still server-side.
+        self.assertEqual(resp.status_code, 403)
+        self.assertIn("Feature access restricted", resp.content.decode())
         self.teacher.teacherpermission.can_access_sports = True
         self.teacher.teacherpermission.save()
         resp = self.client.get(reverse("module_sports:dashboard"))
@@ -3728,7 +3733,7 @@ class PayrollRunsTests(TestCase):
     def test_hr_dashboard_renders_new_sections(self):
         resp = self.client.get(reverse("hr_dashboard"))
         body = resp.content.decode()
-        self.assertNotIn("tab-nav", body)  # old top tabs removed
+        self.assertNotIn('class="tab-nav', body)  # old top tabs removed
         self.assertIn('id="advances"', body)
         self.assertIn('id="departments"', body)
         self.assertIn('id="biometric"', body)

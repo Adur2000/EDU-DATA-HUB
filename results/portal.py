@@ -528,9 +528,15 @@ def portal_nav(role, user=None):
         ):
             item = _locked(user, key, label, icon) if user else None
             if item is None:
-                dash = _r({"sports": "module_sports:dashboard",
-                            "discipline": "module_discipline:dashboard",
-                            "library": "module_library:dashboard"}[key])
+                if key == "sports":
+                    # Sports & Clubs opens the current EduSport workspace when
+                    # the school's workspace is live; the classic page stays as
+                    # the fallback so the entry never dead-ends.
+                    from modules.edusport.access import school_workspace_url
+                    dash = school_workspace_url(user) or _r("module_sports:dashboard")
+                else:
+                    dash = _r({"discipline": "module_discipline:dashboard",
+                                "library": "module_library:dashboard"}[key])
                 item = _perm_nav(user, key, f"can_access_{key}", label, icon,
                                  dash, key, perms=_perms)
             school_life.append(item)

@@ -110,6 +110,53 @@ class DocumentationSystemTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "How to mark registers")
 
+    def test_publish_all_releases_every_guide_to_schools(self):
+        from results.models import Notification
+
+        draft = DocumentationArticle.objects.create(
+            title="New Sports Guide", slug="new-sports-guide", module="sports",
+            content="# Sports\n\nThe workspace.", status="draft",
+        )
+        hidden = DocumentationArticle.objects.create(
+            title="Hidden Alumni Guide", slug="hidden-alumni-guide", module="alumni",
+            content="# Alumni\n\nReunions.", status="published", visible_to_schools=False,
+        )
+        archived = DocumentationArticle.objects.create(
+            title="Old Guide", slug="old-guide", module="settings",
+            content="# Old", status="archived",
+        )
+
+        # Only the Control Tower may publish.
+        self.client.force_login(self.admin)
+        self.client.post(reverse("module_documentation:manager_publish_all"))
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, "draft")
+
+        self.client.force_login(self.ceo)
+        response = self.client.post(reverse("module_documentation:manager_publish_all"))
+        self.assertEqual(response.status_code, 302)
+
+        for article in (draft, hidden):
+            article.refresh_from_db()
+            self.assertEqual(article.status, "published")
+            self.assertTrue(article.visible_to_schools)
+            self.assertIsNotNone(article.published_at)
+        archived.refresh_from_db()
+        self.assertEqual(archived.status, "archived")
+        self.assertFalse(archived.visible_to_schools)
+
+        # Every school admin is told once, on their own school row.
+        self.assertTrue(Notification.objects.filter(school=self.school).exists())
+        self.assertTrue(Notification.objects.filter(school=self.other_admin.school).exists())
+
+        # The school side can read the newly published guide immediately.
+        self.client.force_login(self.teacher)
+        self.assertEqual(
+            self.client.get(reverse("module_documentation:help_article",
+                                   args=[draft.slug])).status_code,
+            200,
+        )
+
     def test_editing_published_article_snapshots_and_versions(self):
         article = DocumentationArticle.objects.create(
             title="Fees Guide", slug="fees-guide", module="finance",

@@ -127,8 +127,20 @@ def erp_gate(view_func):
     @subscription_required
     @functools.wraps(view_func)
     def wrapper(request, *args, **kwargs):
+        from modules.sports.access import is_platform_staff
+
         if (has_perm_flag(request.user, "can_access_erp")
                 or has_perm_flag(request.user, "can_manage_assets")):
+            # Every ERP queryset is filtered by the caller's school. An account
+            # with no school would otherwise fall through to "all schools", so
+            # it is refused here instead of leaking the whole platform.
+            if get_school(request) is None and not is_platform_staff(request.user):
+                messages.error(
+                    request,
+                    "Your account is not linked to a school. Ask the Control "
+                    "Tower to connect it before using ERP & Operations.",
+                )
+                return redirect("login")
             return view_func(request, *args, **kwargs)
         if getattr(request.user, "role", None) == "teacher":
             return redirect(reverse("module_locked", kwargs={"key": "erp"}) + "?reason=perm")
@@ -157,6 +169,17 @@ def erp_context(request):
         "can_assets": has_perm_flag(request.user, "can_manage_assets"),
         "can_ops": has_perm_flag(request.user, "can_access_erp"),
     }
+
+
+def school_object(model, request, pk):
+    """One ERP row the caller's school owns; anything else is a 404.
+
+    Every write endpoint resolves its target through this helper — a guessed id
+    can never reach another school's supplier, purchase order or asset.
+    """
+    school = get_school(request)
+    qs = model.objects.filter(school=school) if school else model.objects.none()
+    return get_object_or_404(qs, pk=pk)
 
 
 # ─── Shared figures for the overview ─────────────────────────────────────────
@@ -462,8 +485,7 @@ def maintenance_qs(school):
 
 # ─── SUPPLIERS ────────────────────────────────────────────────────────────────
 
-@login_required
-@subscription_required
+@erp_gate
 def supplier_add(request):
     school = get_school(request)
     if request.method == "POST":
@@ -483,10 +505,9 @@ def supplier_add(request):
     return redirect(section_url("procurement", "suppliers"))
 
 
-@login_required
-@subscription_required
+@erp_gate
 def supplier_edit(request, pk):
-    supplier = get_object_or_404(Supplier, pk=pk)
+    supplier = school_object(Supplier, request, pk)
     if request.method == "POST":
         supplier.name = request.POST.get("name", supplier.name)
         supplier.contact_person = request.POST.get("contact_person", "")
@@ -502,10 +523,9 @@ def supplier_edit(request, pk):
     return redirect(section_url("procurement", "suppliers"))
 
 
-@login_required
-@subscription_required
+@erp_gate
 def supplier_delete(request, pk):
-    supplier = get_object_or_404(Supplier, pk=pk)
+    supplier = school_object(Supplier, request, pk)
     if request.method == "POST":
         name = supplier.name
         supplier.delete()
@@ -515,8 +535,7 @@ def supplier_delete(request, pk):
 
 # ─── PURCHASE ORDERS ─────────────────────────────────────────────────────────
 
-@login_required
-@subscription_required
+@erp_gate
 def po_add(request):
     school = get_school(request)
     if request.method == "POST":
@@ -524,7 +543,8 @@ def po_add(request):
         s = school or School.objects.get(pk=request.POST.get("school_id"))
         po = PurchaseOrder.objects.create(
             school=s,
-            supplier=Supplier.objects.get(pk=supplier_id) if supplier_id else None,
+            supplier=(school_object(Supplier, request, supplier_id)
+                      if supplier_id else None),
             order_date=request.POST.get("order_date") or timezone.now().date(),
             expected_delivery=request.POST.get("expected_delivery") or None,
             notes=request.POST.get("notes", ""),
@@ -536,10 +556,9 @@ def po_add(request):
     return redirect(section_url("procurement", "purchase-orders"))
 
 
-@login_required
-@subscription_required
+@erp_gate
 def po_detail(request, pk):
-    po = get_object_or_404(PurchaseOrder, pk=pk)
+    po = school_object(PurchaseOrder, request, pk)
     ctx = erp_context(request)
     ctx.update({
         "po": po,
@@ -553,10 +572,9 @@ def po_detail(request, pk):
     return render(request, "erp/po_detail.html", ctx)
 
 
-@login_required
-@subscription_required
+@erp_gate
 def po_item_add(request, pk):
-    po = get_object_or_404(PurchaseOrder, pk=pk)
+    po = school_object(PurchaseOrder, request, pk)
     if request.method == "POST":
         PurchaseOrderItem.objects.create(
             order=po,
@@ -570,10 +588,9 @@ def po_item_add(request, pk):
     return redirect("module_erp:po_detail", pk=pk)
 
 
-@login_required
-@subscription_required
+@erp_gate
 def po_approve(request, pk):
-    po = get_object_or_404(PurchaseOrder, pk=pk)
+    po = school_object(PurchaseOrder, request, pk)
     if request.method == "POST":
         po.status = "approved"
         po.approved_by = request.user
@@ -582,10 +599,9 @@ def po_approve(request, pk):
     return redirect(section_url("procurement", "purchase-orders"))
 
 
-@login_required
-@subscription_required
+@erp_gate
 def po_receive(request, pk):
-    po = get_object_or_404(PurchaseOrder, pk=pk)
+    po = school_object(PurchaseOrder, request, pk)
     if request.method == "POST":
         po.status = "received"
         po.delivery_date = timezone.now().date()
@@ -599,10 +615,9 @@ def po_receive(request, pk):
     return redirect(section_url("procurement", "purchase-orders"))
 
 
-@login_required
-@subscription_required
+@erp_gate
 def po_cancel(request, pk):
-    po = get_object_or_404(PurchaseOrder, pk=pk)
+    po = school_object(PurchaseOrder, request, pk)
     if request.method == "POST":
         po.status = "cancelled"
         po.save(update_fields=["status"])
@@ -612,10 +627,9 @@ def po_cancel(request, pk):
 
 # ─── STOCK ALERTS ────────────────────────────────────────────────────────────
 
-@login_required
-@subscription_required
+@erp_gate
 def alert_acknowledge(request, pk):
-    alert = get_object_or_404(StockAlert, pk=pk)
+    alert = school_object(StockAlert, request, pk)
     if request.method == "POST":
         alert.status = "acknowledged"
         alert.acknowledged_by = request.user
@@ -625,10 +639,9 @@ def alert_acknowledge(request, pk):
     return redirect(section_url("inventory", "stock-alerts"))
 
 
-@login_required
-@subscription_required
+@erp_gate
 def alert_resolve(request, pk):
-    alert = get_object_or_404(StockAlert, pk=pk)
+    alert = school_object(StockAlert, request, pk)
     if request.method == "POST":
         alert.status = "resolved"
         alert.save(update_fields=["status"])
@@ -638,12 +651,11 @@ def alert_resolve(request, pk):
 
 # ─── EXIT REQUESTS ────────────────────────────────────────────────────────────
 
-@login_required
-@subscription_required
+@erp_gate
 def exit_add(request):
     school = get_school(request)
     if request.method == "POST":
-        staff = get_object_or_404(Staff, pk=request.POST.get("staff_id"))
+        staff = school_object(Staff, request, request.POST.get("staff_id"))
         ExitRequest.objects.create(
             school=school or staff.school,
             staff=staff,
@@ -656,10 +668,9 @@ def exit_add(request):
     return redirect(section_url("people", "exits"))
 
 
-@login_required
-@subscription_required
+@erp_gate
 def exit_approve(request, pk):
-    exit_req = get_object_or_404(ExitRequest, pk=pk)
+    exit_req = school_object(ExitRequest, request, pk)
     if request.method == "POST":
         exit_req.status = "approved"
         exit_req.approved_by = request.user
@@ -669,10 +680,9 @@ def exit_approve(request, pk):
     return redirect(section_url("people", "exits"))
 
 
-@login_required
-@subscription_required
+@erp_gate
 def exit_complete(request, pk):
-    exit_req = get_object_or_404(ExitRequest, pk=pk)
+    exit_req = school_object(ExitRequest, request, pk)
     if request.method == "POST":
         exit_req.status = "completed"
         exit_req.clearance_completed = True
@@ -683,13 +693,12 @@ def exit_complete(request, pk):
 
 # ─── DEPRECIATION ─────────────────────────────────────────────────────────────
 
-@login_required
-@subscription_required
+@erp_gate
 def depreciation_calculate(request):
     school = get_school(request)
     if request.method == "POST":
         asset_pk = request.POST.get("asset_id")
-        asset = get_object_or_404(Asset, pk=asset_pk)
+        asset = school_object(Asset, request, asset_pk)
         financial_year = request.POST.get("financial_year", str(timezone.now().year))
         rate = Decimal(request.POST.get("depreciation_rate", "20.00"))
 
@@ -718,10 +727,9 @@ def depreciation_calculate(request):
     return redirect(section_url("assets", "depreciation"))
 
 
-@login_required
-@subscription_required
+@erp_gate
 def depreciation_delete(request, pk):
-    rec = get_object_or_404(DepreciationRecord, pk=pk)
+    rec = school_object(DepreciationRecord, request, pk)
     if request.method == "POST":
         rec.delete()
         messages.success(request, "Depreciation record removed.")

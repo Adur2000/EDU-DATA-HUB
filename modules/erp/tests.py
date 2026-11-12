@@ -304,6 +304,52 @@ class TenantIsolationTests(MergeTestBase):
         self.assertEqual(resp.context["asset_summary"]["count"], 2)
         self.assertEqual(resp.context["kpi_ops"][0]["value"], 1)
 
+    def test_foreign_rows_cannot_be_edited_or_deleted(self):
+        """A guessed id from another school is a 404 on every write route."""
+        foreign_po = PurchaseOrder.objects.create(
+            school=self.other_school, supplier=self.foreign_supplier,
+            order_date=date(2026, 2, 1), created_by=self.admin, status="draft")
+        for url, payload in (
+            (reverse("module_erp:supplier_edit", args=[self.foreign_supplier.pk]),
+             {"name": "Hijacked"}),
+            (reverse("module_erp:supplier_delete", args=[self.foreign_supplier.pk]), {}),
+            (reverse("module_erp:po_detail", args=[foreign_po.pk]), {}),
+            (reverse("module_erp:po_approve", args=[foreign_po.pk]), {}),
+            (reverse("module_erp:po_cancel", args=[foreign_po.pk]), {}),
+            (reverse("module_erp:depreciation_calculate"),
+             {"asset_id": self.foreign_asset.pk}),
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.post(url, payload).status_code, 404)
+        self.foreign_supplier.refresh_from_db()
+        self.assertEqual(self.foreign_supplier.name, "Foreign Supplier")
+        foreign_po.refresh_from_db()
+        self.assertEqual(foreign_po.status, "draft")
+
+    def test_write_routes_enforce_the_erp_grant(self):
+        nobody = make_staff(self.school, "erp_nobody", assets=False, erp=False)
+        self.client.force_login(nobody)
+        resp = self.client.post(
+            reverse("module_erp:supplier_edit", args=[self.supplier.pk]),
+            {"name": "Renamed"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.supplier.refresh_from_db()
+        self.assertEqual(self.supplier.name, "Nairobi Books Ltd")
+
+    def test_school_less_account_sees_no_erp(self):
+        orphan = User.objects.create_user(
+            username="orphan_admin", email="o@x.test", password="x", role="admin")
+        self.client.force_login(orphan)
+        resp = self.client.get(_erp("assets", "register"))
+        self.assertEqual(resp.status_code, 302)
+        # The school-guard middleware sends the account away before the module
+        # (or any school's rows) can render.
+        self.assertTrue(
+            "/no-school/" in resp["Location"] or "/login/" in resp["Location"],
+            resp["Location"],
+        )
+
 
 class ErpSectionContentTests(MergeTestBase):
     def setUp(self):

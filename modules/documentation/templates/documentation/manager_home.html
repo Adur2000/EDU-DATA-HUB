@@ -42,11 +42,17 @@
 <header class="top"><div class="topin">
   <div class="topbar"><strong>📚 Documentation Manager</strong>
     <div class="actions">
+      <form method="post" action="{% url 'module_documentation:manager_publish_all' %}" style="display:inline"
+            onsubmit="return confirm('Publish every non-archived guide to all schools now?');">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button class="btn" type="submit">🚀 Publish all to schools</button>
+      </form>
       <a class="btn" href="{% url 'dashboard' %}">← Main dashboard</a>
     </div>
   </div>
   <h1>Help articles for every school</h1>
-  <p>Draft, edit, version and publish documentation. Schools only ever see published articles marked visible.</p>
+  <p>Draft, edit, version and publish documentation. Schools only ever see published guides marked visible — <strong>Publish all to schools</strong> releases every non-archived guide in one action.</p>
 </div></header>
 <main class="wrap">
   {% if messages %}{% for message in messages %}<div class="card" style="padding:10px 14px;margin-bottom:12px;border-left:4px solid var(--blue)">{{ message }}</div>{% endfor %}{% endif %}

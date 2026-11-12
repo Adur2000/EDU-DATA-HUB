@@ -12,6 +12,7 @@ urlpatterns = [
     path("manager/archived/", views.manager_archived, name="manager_archived"),
     path("manager/new/", views.article_create, name="article_create"),
     path("manager/article/<int:pk>/edit/", views.article_edit, name="article_edit"),
+    path("manager/publish-all/", views.manager_publish_all, name="manager_publish_all"),
     path("manager/article/<int:pk>/status/", views.article_status, name="article_status"),
     path("manager/article/<int:pk>/restore/<int:version_pk>/", views.version_restore, name="version_restore"),
 

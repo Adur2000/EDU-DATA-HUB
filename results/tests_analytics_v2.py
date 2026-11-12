@@ -280,6 +280,31 @@ class AnalyticsPdfTests(AnalyticsV2Base):
         self.assertTrue(resp.content.startswith(b"%PDF"))
 
 
+class AnalyticsPermissionTests(AnalyticsV2Base):
+    """School-wide analytics (fees, payroll, discipline) needs an explicit grant."""
+
+    def test_teacher_without_the_grant_is_sent_to_access_denied(self):
+        from .models import User
+
+        teacher = User.objects.create_user(
+            username="analytics_denied", password="x", role="teacher",
+            school=self.school,
+        )
+        self.client.force_login(teacher)
+        for url in (reverse("analytics_dashboard"), reverse("analytics_pdf"),
+                    reverse("analytics_export_xlsx"), reverse("analytics_export_csv"),
+                    reverse("analytics_export_png")):
+            with self.subTest(url=url):
+                resp = self.client.get(url)
+                self.assertEqual(resp.status_code, 302)
+                self.assertIn("/upgrade/", resp["Location"])
+                self.assertIn("reason=perm", resp["Location"])
+
+    def test_admin_keeps_the_whole_board(self):
+        self.assertEqual(self.client.get(reverse("analytics_dashboard")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("analytics_export_csv")).status_code, 200)
+
+
 class AnalyticsExportVisualsTests(AnalyticsV2Base):
     """Exports carry graphs and always use the active filters."""
 

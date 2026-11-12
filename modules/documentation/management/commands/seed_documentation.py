@@ -32,6 +32,7 @@ EduData Hub is a multi-tenant school management platform. Every school is an iso
 - Sidebar navigation that adapts to your permissions.
 - All modules integrated: Admissions, Academics, Finance, Communication, and more.
 - **School code & secret key** chip sits directly under the logo in the School Admin sidebar — click it to copy both. Tuition Room import and cross-school lookups need them.
+- **Works on every screen**: dashboards, tables, tab bars and KPI tiles are responsive; on a phone the navigation and module tabs wrap instead of hiding features behind a sideways scroll.
 
 ## Step-by-Step Guide
 1. **Log in** at `/login/` with the credentials issued by your administrator.
@@ -600,15 +601,19 @@ Boarding management: dormitories, rooms, bed types, beds and bed allocations wit
 - **School Admin / boarding staff** (Accommodation permission).
 
 ## Key Features
-- **Bed Allocations dashboard**: allocation %, allocated/total beds, rooms, dorms; allocate/change date/download actions.
+One pill tab bar across the module: **Overview · Bed Allocation · Dorms · Rooms · Beds · Bed Types · Reports**.
+- **Overview / Bed Allocation**: allocation %, allocated/total beds, rooms and dorms, allocate or change a bed's date, vacate, and download the allocation list.
 - **Dorms** (name, gender, warden, capacity), **Rooms** (number, capacity, maintenance flag), **Beds** (number, type, occupancy), **Bed Types** (single, bunk, double).
+- **Reports**: occupancy by dorm, vacant and maintenance beds, and the allocation register.
 - Allocate a bed to a student via modal; vacate with one click; CSV export of allocations.
+- The tabs wrap on phones so every section is reachable without sideways scrolling.
 
 ## Step-by-Step Guide
-1. Sidebar → **Accommodation** → Bed Allocations.
+1. Sidebar → **Accommodation** → Overview.
 2. Create **Dorms** and **Bed Types** first, then **Rooms**, then **Beds**.
 3. **+ Allocate Bed** → pick student → dorm → room → bed → save.
 4. Use **Vacate** on an allocation when a student leaves.
+5. Open **Reports** for occupancy and the exportable allocation register.
 
 ## FAQ
 **Q: Can two students share a bed?** A: No — an active allocation is one-to-one with a bed.
@@ -747,26 +752,37 @@ Manage routes, vehicles and student transport assignments.
 "content": """# Alumni & Fundraising
 
 ## Overview
-Alumni registry with mentorship matching, career events, referrals and M-Pesa donation campaigns.
+Keep every former student connected: a verified alumni database, engagement activities, fundraising campaigns, mentorship and a legacy wall. Seven tabs sit across the top — Dashboard, Alumni Database, Engagement, Fundraising, Mentorship, Analytics and Legacy.
 
 ## Who Can Use It
 - **School Admin / alumni coordinator** (Alumni permission).
+- Staff the admin grants Alumni access to.
 
 ## Key Features
-- Alumni profiles with career history.
-- Mentorship matching (career-category aware) with sessions and ratings.
-- Fundraising campaigns with M-Pesa STK donations.
+- **Dashboard**: alumni total, verified profiles, active campaigns, funds raised and upcoming events.
+- **Alumni Database**: searchable profiles (year, career, employer, contact, verification); add or edit a profile and verify unconfirmed records.
+- **Engagement**: events such as reunions, career days and homecomings, with RSVPs and attendance.
+- **Fundraising**: campaigns with targets, M-Pesa STK donations, donation records and progress bars.
+- **Mentorship**: match current students to alumni by career category, then track proposed, active and completed sessions with ratings.
+- **Analytics**: alumni by graduation year, career category mix and campaign performance.
+- **Legacy**: notable alumni and memorial records the school wants to keep.
+- Tabs wrap on phones, so every section stays reachable on a phone.
 
 ## Step-by-Step Guide
 1. Sidebar → **Alumni & Fundraising**.
-2. Register alumni → run mentorship matching for a student → propose a match.
-3. Create a fundraising campaign and share the donation link.
+2. Add alumni (or import them) and verify records as details are confirmed.
+3. Create an engagement event and open RSVPs.
+4. Start a fundraising campaign, set the target and share the donation link.
+5. Run mentorship matching for a student and propose a match.
 
 ## FAQ
-**Q: How do donations arrive?** A: Via M-Pesa STK push, recorded against the campaign.
+**Q: How do donations arrive?** A: Via M-Pesa STK push, recorded against the campaign that raised them.
+**Q: Can alumni from another school appear here?** A: No — every profile, event and campaign is scoped to your school.
+**Q: Can we export the register?** A: Yes, the database and analytics tabs export CSV.
 
 ## Troubleshooting
-- **Donation not showing**: check the transaction reference in campaign donations.
+- **Donation not showing**: check the transaction reference in campaign donations; failed or cancelled STK requests are not counted.
+- **A tab looks empty**: the school has no records for that tab yet — add the first record with the action button.
 
 ## Related Modules
 [Payments](/documentation/module/payments/) · [Communication](/documentation/module/communication/)
@@ -777,29 +793,44 @@ Alumni registry with mentorship matching, career events, referrals and M-Pesa do
 "content": """# Sports, Clubs & Events
 
 ## Overview
-Clubs, teams and the school events calendar in one place.
+Sports & Clubs now opens the **EduSport workspace** — the same command centre the school admin sees, with teams, fixtures, matchdays, tournaments, clubs, equipment, facilities, scouting, certification and reports in one place. The old tab strip is gone.
 
 ## Who Can Use It
-- **School Admin / sports patron** (Sports permission).
+- **School Admin**: the whole workspace, plus organisation settings, members and the audit trail.
+- **Teachers / sports staff**: the same workspace for your own school (Sports permission granted by the school admin). You can record teams, fixtures, clubs, equipment and results; organisation administration stays with the admin.
+- **Students / parents**: their own portal views only.
 
 ## Key Features
-- Clubs and membership.
-- Fixtures and results.
-- School events calendar (sidebar: School Events Calendar).
+- **Command Centre**: live counts for teams, fixtures, clubs, athletes, competitions, certificates and equipment, plus recent activity.
+- **Teams & athletes**: squads, age groups, rosters, captains and player profiles.
+- **Matchday Centre**: pick a squad, shape and starting eleven; record events and the final score.
+- **Fixtures, tournaments & standings**: league tables and knockout brackets generated from entries.
+- **Clubs & societies**: registers, patrons, meetings, attendance and budgets.
+- **Equipment & facilities**: kit issue/returns, overdue alerts, venue bookings and conflict checks.
+- **Certification Centre**: design, issue, verify and bulk-export certificates.
+- **Calendar**: co-curricular events on the school calendar.
+- **Reports**: participation and performance summaries with spreadsheet exports.
+- The workspace navigation wraps on phones, so every service stays visible without horizontal scrolling.
 
 ## Step-by-Step Guide
-1. Sidebar → **Sports & Clubs**.
-2. Create a club → add members → schedule fixtures.
-3. Add events to the calendar for whole-school visibility.
+1. School Admin: connect the school once under **EduSport** in the sidebar.
+2. Teachers: open **Sports & Clubs** from your portal sidebar — you land directly in the workspace; use **← My portal** to return.
+3. Pick a section on the left (or the wrapped pill bar on mobile).
+4. Use the action button in the section header to add a team, fixture, club or equipment item.
+5. Open the **Command Centre** for the day's picture and today's schedule.
 
 ## FAQ
-**Q: Who sees events?** A: All users of your school on their dashboards.
+**Q: Why does a teammate see the same records?** A: The workspace is scoped to your school; every teacher with Sports access shares the school's teams and fixtures, and no other school's records are visible.
+**Q: Can a teacher change billing or branding?** A: No — organisation settings, members and audit stay with the school admin.
+**Q: What if EduSport is not connected yet?** A: Your entry falls back to the classic sports page until the school admin activates the workspace.
 
 ## Troubleshooting
-- **Event missing**: confirm the date and that it was saved.
+- **Sports & Clubs is locked**: the school admin has not granted the Sports permission, or the module is switched off for the school.
+- **No athletes or fixtures**: these panels read learner records, so the workspace must be linked to a school.
+- **A service looks locked**: your plan does not include it; the lock explains which plan does.
 
 ## Related Modules
-[Attendance](/documentation/module/attendance/)
+[Attendance](/documentation/module/attendance/) · [Teacher Portal](/documentation/module/teachers/) · [Reports](/documentation/module/reports/)
 """,
 },
 {
@@ -835,27 +866,38 @@ Board and committee meetings: schedules, agendas, minutes and attendance.
 "content": """# ERP & Operations
 
 ## Overview
-Operational assets and inventory for the school — asset register, issues and maintenance.
+The operational backbone of the school: procurement, suppliers, stock alerts, the asset register, depreciation, maintenance, assignments and staff exits. One dashboard with a pill tab bar — Overview, Assets, Procurement, Inventory and People.
 
 ## Who Can Use It
-- **School Admin / operations staff** (ERP permission).
+- **School Admin / operations staff** (ERP or Assets permission).
+- **Teachers/staff** only if the admin grants the ERP permission.
 
 ## Key Features
-- Asset register with categories and status.
-- Issue/return tracking for school property.
+- **Overview**: asset counts and value, purchase-order pipeline, low-stock attention list, category mix and maintenance due.
+- **Assets**: register (category, location, custodian, status, cost), **depreciation** runs with straight-line values, **maintenance** records and **assignments** to staff or rooms.
+- **Procurement**: supplier directory and purchase orders — draft → approve → receive (receiving updates stock) → cancel.
+- **Inventory**: stock levels per item with **reorder alerts** you can acknowledge and resolve.
+- **People**: exit requests (resignation/transfer/retirement) with approval and completion steps.
+- Every tab wraps into rows on phones, so no section is hidden behind a sideways scroll.
 
 ## Step-by-Step Guide
 1. Sidebar → **ERP & Operations**.
-2. Register assets → assign to staff/rooms → track issues.
+2. Add suppliers first, then raise a purchase order and approve it.
+3. Receive the order to bring stock in; acknowledge the alert it clears.
+4. Register an asset, assign it to a custodian, and run depreciation at year end.
 
 ## FAQ
-**Q: Can we depreciate assets?** A: Value tracking is manual for now.
+**Q: Does receiving a purchase order change stock?** A: Yes — receiving posts the items into inventory and clears the matching low-stock alert.
+**Q: Who can approve a purchase order?** A: The school admin or an ERP user with approval rights; approvals are audited.
+**Q: Is depreciation automatic?** A: It is calculated on demand per asset, so you control the date of each run.
 
 ## Troubleshooting
-- **Asset not found**: check the category filter.
+- **Purchase order will not receive**: it must be approved first.
+- **Stock alert keeps returning**: resolve it after receiving the delivery, not just acknowledge it.
+- **Asset missing from the register**: check the category and status filters.
 
 ## Related Modules
-[Finance](/documentation/module/finance/)
+[Finance](/documentation/module/finance/) · [Payroll & HR](/documentation/module/payroll/)
 """,
 },
 {
@@ -871,15 +913,18 @@ PDF and Excel reporting across results, finance, attendance and more — every e
 - **Bursar**: finance reports.
 
 ## Key Features
-- Report cards (PDF) with your school's grading legend.
-- Excel exports of marks and results.
-- Finance and attendance reports.
-- Branded PDFs (school name, logo where configured).
+- **Analytics board exports carry the graphs**: PDF, Excel and CSV bundles embed the same charts you see on screen, and a standalone **Chart image (PNG)** export is available per card.
+- **Every export respects the filters**: term, exam, class and stream are applied to the numbers, the charts and the filters note written into the file.
+- **Board pack (PDF)**: every card, in your saved order, with the school logo and name.
+- **Excel workbook**: one sheet per card, with its chart embedded under the table.
+- **CSV bundle (ZIP)**: one CSV per card, `charts/*.png`, and `filters.txt` describing the scope.
+- Report cards (PDF) with your school's grading legend, finance and attendance reports, and branded PDFs.
 
 ## Step-by-Step Guide
-1. Open the relevant module (Academic Hub, Finance, Attendance).
-2. Apply filters (class, exam, date range).
-3. Click **Export PDF** or **Export Excel** — the file downloads with the current filters.
+1. Open **Analytics** and choose the tab (Finance, Academics, Students, …).
+2. Set the filters at the top — the KPI band and every card update.
+3. Use **Export** for the board pack, Excel or CSV; use the card's download button for that card only.
+4. In the builder (`?tab=modify`), **This card (PDF)** and **Chart image (PNG)** export the card you are editing.
 
 ## FAQ
 **Q: Why is an export button missing?** A: Your role lacks that export permission.
@@ -887,6 +932,8 @@ PDF and Excel reporting across results, finance, attendance and more — every e
 ## Troubleshooting
 - **PDF looks unstyled**: ensure filters produced rows — empty exports fall back to a notice page.
 - **Large exports time out**: narrow the date range or split by class.
+- **A chart is missing from an export**: that card has no numeric column to plot (for example a list of names). Charts need at least one number column.
+- **The exported numbers differ from last time**: the filters are read from the export link — re-open the menu after changing a filter.
 
 ## Related Modules
 [Acedemics](/documentation/module/academics/) · [Finance](/documentation/module/finance/)
@@ -934,7 +981,7 @@ School-level configuration: branding with live preview, payment/subscription man
 "content": """# Teacher Portal
 
 ## Overview
-Everything a teacher needs daily: their classes, attendance, marks entry, curriculum planner and communication.
+Everything a teacher needs daily: their classes, attendance, marks entry, curriculum planner, communication and the school's sports workspace.
 
 ## Who Can Use It
 - **Teachers** (permissions granted by the school admin).
@@ -944,6 +991,8 @@ Everything a teacher needs daily: their classes, attendance, marks entry, curric
 - Attendance marking, marks upload (Academic Hub), report viewing.
 - Curriculum & Planning: schemes, lesson plans, weekly planner, mark-as-taught.
 - Communication tools where granted.
+- **Sports & Clubs** opens the current **EduSport workspace** — the same command centre the school admin uses, scoped to your school. Use **← My portal** to come back.
+- The sidebar and the workspace navigation both wrap on phones, so no granted feature disappears on a small screen.
 
 ## Step-by-Step Guide
 1. Log in → Teacher Dashboard.
@@ -956,9 +1005,11 @@ Everything a teacher needs daily: their classes, attendance, marks entry, curric
 
 ## Troubleshooting
 - **Missing sidebar items**: the school admin controls per-teacher permissions.
+- **Sports & Clubs shows the old page**: the school has not activated the EduSport workspace yet — the school admin can connect it from **EduSport**.
+- **A sports action is read-only**: only the school admin manages organisation settings, members and branding; teachers record teams, fixtures and results.
 
 ## Related Modules
-[Acedemics](/documentation/module/academics/) · [Curriculum](/documentation/module/curriculum/) · [Attendance](/documentation/module/attendance/)
+[Academics](/documentation/module/academics/) · [Curriculum](/documentation/module/curriculum/) · [Attendance](/documentation/module/attendance/) · [Sports](/documentation/module/sports/)
 """,
 },
 {

@@ -10,7 +10,13 @@ from modules.sports.models import (
     EquipmentCheckout, EquipmentItem, Facility, FacilityBooking, Match, SportTeam,
     Tournament,
 )
-from results.models import School, SchoolFeatureAccess, SchoolSubscription
+from results.models import (
+    School,
+    SchoolFeatureAccess,
+    SchoolSubscription,
+    Teacher,
+    TeacherPermission,
+)
 
 from .entitlements import entitlements_for
 from .models import (
@@ -293,9 +299,12 @@ class WorkspaceAccessTests(EduSportTestCase):
         self.assertEqual(response.context["organisation"].pk, self.org.pk)
 
     def test_non_member_is_sent_back_to_the_entry_page(self):
+        # A teacher at another school is not a member of this tenant, so the
+        # workspace falls back to the EduSport entry page.
+        other = School.objects.create(name="Elsewhere High")
         outsider = User.objects.create_user(
             username="outsider", email="outsider@elsewhere.test", password="pw",
-            role="teacher", school=self.school,
+            role="teacher", school=other,
         )
         self.client.force_login(outsider)
         response = self.client.get(reverse("edusport:workspace"))
@@ -421,6 +430,96 @@ class WorkspaceAccessTests(EduSportTestCase):
             ).count(),
             1,
         )
+
+
+class SchoolStaffWorkspaceTests(EduSportTestCase):
+    """Teachers enter their own school's workspace without an invitation."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.admin)
+        self._activate()
+        self.teacher = User.objects.create_user(
+            username="riverside_teacher", email="teacher@riverside.test", password="pw",
+            role="teacher", school=self.school,
+        )
+        roster = Teacher.objects.create(
+            school=self.school, full_name="Riverside Teacher", user=self.teacher,
+        )
+        TeacherPermission.objects.update_or_create(
+            teacher=roster, defaults={"can_access_sports": True},
+        )
+
+    def _login(self, user=None):
+        self.client.force_login(user or self.teacher)
+
+    def test_teacher_opens_the_current_workspace_design(self):
+        self._login()
+        response = self.client.get(reverse("edusport:workspace"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("es-scope", body)
+        self.assertEqual(response.context["organisation"].pk, self.org.pk)
+        self.assertTrue(response.context["can_write"])
+
+    def test_teacher_sees_only_their_own_school_records(self):
+        SportTeam.objects.create(school=self.school, name="Riverside XI", sport="football")
+        school2, link2, _ = self._second_school()
+        SportTeam.objects.create(school=school2, name="Lakeside XI", sport="football")
+        self._login()
+        response = self.client.get(reverse("edusport:workspace") + "?panel=teams")
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Riverside XI", body)
+        self.assertNotIn("Lakeside XI", body)
+
+    def test_teacher_can_record_sports_data(self):
+        self._login()
+        response = self.client.post(reverse("edusport:workspace"), {
+            "action": "create_team", "panel": "teams", "name": "Riverside Hawks",
+            "sport": "basketball", "age_group": "open", "gender": "mixed",
+        })
+        self.assertIn(response.status_code, (302, 303))
+        self.assertTrue(SportTeam.objects.filter(
+            school=self.school, name="Riverside Hawks",
+        ).exists())
+
+    def test_teacher_cannot_open_organisation_administration(self):
+        self._login()
+        for name in ("edusport:settings", "edusport:members", "edusport:audit"):
+            with self.subTest(url=name):
+                self.assertEqual(self.client.get(reverse(name)).status_code, 403)
+
+    def test_learners_and_guardians_stay_out(self):
+        for role in ("student", "parent"):
+            with self.subTest(role=role):
+                user = User.objects.create_user(
+                    username=f"portal_{role}", email=f"{role}@riverside.test",
+                    password="pw", role=role, school=self.school,
+                )
+                self._login(user)
+                response = self.client.get(reverse("edusport:workspace"))
+                self.assertRedirects(response, reverse("edusport:home"))
+
+    def test_teacher_sidebar_entry_points_at_the_workspace(self):
+        from results.portal import portal_nav
+
+        # Drop the relation caches the fixture writes left on the instance so
+        # the permission row is resolved exactly as it would be per request.
+        self.teacher.refresh_from_db()
+        nav = portal_nav("teacher", self.teacher)
+        links = [item.get("url") for item in nav]
+        self.assertIn(reverse("edusport:workspace"), links)
+
+    def test_school_without_an_active_link_keeps_the_classic_page(self):
+        from modules.edusport.access import school_workspace_url
+
+        school = School.objects.create(name="Not Yet Live")
+        user = User.objects.create_user(
+            username="notyet_teacher", email="ny@test.test", password="pw",
+            role="teacher", school=school,
+        )
+        self.assertIsNone(school_workspace_url(user))
 
 
 class InvitationTests(EduSportTestCase):

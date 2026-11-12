@@ -669,7 +669,7 @@ def _perm_value(user, field):
     teacher/staff record (students/parents). Admins always pass."""
     if not user.is_authenticated:
         return None
-    if user.is_superuser or user.role in ("ceo", "admin"):
+    if user.is_superuser or user.role in ("ceo", "super_admin", "admin"):
         return True
     perm = _perm_record_for(user)
     if perm is None:

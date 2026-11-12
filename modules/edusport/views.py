@@ -240,10 +240,16 @@ def workspace(request):
     )
     panel_key = (request.GET.get("panel") or "command").strip()
 
+    school_member = getattr(request, "_edusport_school_member", False)
+    can_write = may_write(
+        request.edusport_membership,
+        is_platform_staff(request.user) or school_member,
+    )
+
     # Panels write through the same tenant-scoped handlers as the workspace.
     if request.method == "POST":
         panel_key = (request.POST.get("panel") or "command").strip()
-        if may_write(request.edusport_membership, is_platform_staff(request.user)):
+        if can_write:
             response = handle_action(request, organisation)
             if response is not None:
                 return response
@@ -312,7 +318,12 @@ def workspace(request):
         "panel": panel,
         "positions": POSITION_LABELS,
         "allowed_features": allowed,
-        "can_write": may_write(request.edusport_membership, is_staff),
+        "can_write": can_write,
+        "school_member": school_member,
+        "back_url": (reverse("teacher_dashboard")
+                     if (getattr(request.user, "role", "") or "").lower()
+                     in ("teacher", "staff") else reverse("dashboard"))
+                   if school_member else "",
     }
     return render(request, "edusport/workspace.html", context)
 

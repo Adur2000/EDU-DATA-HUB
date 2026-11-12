@@ -115,10 +115,9 @@
                 <a class="btn btn-line-light btn-lg" href="/#platform">Explore the Platform</a>
             </div>
             <div class="trust">
-                <span>Runs on web & mobile — no installation</span>
-                <span>Role-based access for every user</span>
-                <span>Set up with your own curriculum & calendar</span>
-                <span>EduSport — sports, clubs &amp; certification included</span>
+                <span>Web &amp; mobile — no installation</span>
+                <span>Every school's data isolated</span>
+                <span>Your own curriculum &amp; calendar</span>
             </div>
         </div>
 
@@ -171,7 +170,7 @@
         <div class="sec-head reveal">
             <p class="kicker">Why schools choose EduData Hub</p>
             <h2>Practical gains for the people running the school</h2>
-            <p>Every benefit below maps to a working part of the platform — no promises we can't show you in a demo.</p>
+            <p>Every benefit below is a working part of the platform you can see in a demo.</p>
         </div>
         <div class="grid g3">
             <div class="card benefit reveal">
@@ -450,12 +449,8 @@
     <div class="wrap">
         <div class="sec-head reveal">
             <p class="kicker">EduSport</p>
-            <h2>One sports &amp; clubs centre — and every service inside it</h2>
-            <p>
-                EduSport is the school's whole co-curricular programme in a single workspace. It does
-                everything the old Sports &amp; Clubs pages did — nothing was left behind — and adds the
-                tenancy, plans, branding and role controls that make it safe for every school on the platform.
-            </p>
+            <h2>The school's whole sports life, in one workspace</h2>
+            <p>Teams, fixtures, tournaments, clubs and certificates — shared by admins and teachers, visible to learners and parents, all tied to the school record.</p>
         </div>
         <div class="grid g3">
             <div class="card reveal">
@@ -501,19 +496,13 @@
             <div class="card reveal">
                 <div class="icon-chip">👥</div>
                 <h3>Members, roles &amp; reports</h3>
-                <p>Invite coaches and officials, set their roles, suspend access when needed, and export participation and performance reports.</p>
+                <p>Invite coaches and officials, set their roles, and export participation and performance reports.</p>
             </div>
         </div>
-        <div class="reveal" style="margin-top:26px;display:grid;gap:16px;justify-items:start">
-            <p class="cta-row" style="margin:0">
-                <a class="btn btn-purple btn-lg" href="{% url 'login' %}">Login to your dashboard</a>
-                <a class="btn btn-ghost btn-lg" href="/book-demo/">Book a Demo</a>
-            </p>
-            <p style="margin:0;color:var(--ink-soft);font-size:.92rem">
-                Use the same school code and secret key from your sidebar, and signing in takes you straight
-                to your own dashboard — school administrator, coach, learner or guardian.
-            </p>
-        </div>
+        <p class="cta-row" style="margin-top:26px">
+            <a class="btn btn-purple btn-lg" href="/book-demo/">See EduSport in a demo</a>
+            <a class="btn btn-ghost btn-lg" href="{% url 'login' %}">Login to your dashboard</a>
+        </p>
     </div>
 </section>
 
@@ -558,6 +547,7 @@
 </section>
 
 <!-- ============================ SCREENS ============================ -->
+{% if media|length > 1 %}
 <section id="screens">
     <div class="wrap">
         <div class="sec-head reveal">
@@ -578,6 +568,7 @@
         <p style="margin-top:26px"><a class="btn btn-ghost" href="/tour/">Take the full product tour</a></p>
     </div>
 </section>
+{% endif %}
 
 <!-- ============================ ABOUT ============================ -->
 <section class="alt" id="about">
@@ -589,20 +580,15 @@
                     <h2>A connected platform built for schools everywhere</h2>
                 </div>
                 <p style="color:var(--ink-soft);font-size:1.02rem;max-width:58ch;">
-                    EduData Hub is a connected school-management platform that
-                    brings curriculum planning, academic performance, and
-                    school operations together. We build it for private
-                    primary, junior and secondary schools in Kenya and across
-                    regions — and the people who lead them: owners and
-                    directors, principals and headteachers, administrators and
-                    bursars.
+                    EduData Hub brings curriculum planning, academic results and school
+                    operations into one platform — built for private primary, junior and
+                    secondary schools in Kenya and across regions, and for the owners,
+                    heads, administrators and bursars who run them.
                 </p>
                 <p style="color:var(--ink-soft);font-size:1.02rem;max-width:58ch;margin-top:14px;">
-                    It runs on the web and on the mobile app, works with the
-                    curriculum framework your school follows — different
-                    curricula are supported — and is maintained by us, so it
-                    grows with your school: from a single campus to a school
-                    group.
+                    It works with the curriculum your school follows — different curricula
+                    are supported — and runs on the web and the mobile app, growing with you
+                    from one campus to a school group.
                 </p>
                 <div class="cta-row" style="margin-top:24px">
                     <a class="btn btn-purple" href="/book-demo/">Book a Demo</a>
@@ -665,6 +651,7 @@
             <p class="kicker">Testimonials</p>
             <h2>What schools say</h2>
         </div>
+        {% if testimonials %}
         <p class="proof-note">Every quote below was submitted by a real user and approved by our team before publication.</p>
         <div class="quote-lead">
             {% for t in testimonials %}
@@ -677,7 +664,7 @@
             {% endfor %}
             <div class="card reveal" style="display:flex;flex-direction:column;justify-content:center;gap:12px;">
                 <h3>Running a school on EduData Hub?</h3>
-                <p>Tell other heads and bursars what changed for your team — approved quotes appear right here.</p>
+                <p>Tell other heads and bursars what changed for your team.</p>
                 <a class="btn btn-purple" href="/testimonial/" style="align-self:flex-start;">Share your experience</a>
             </div>
         </div>
@@ -689,10 +676,15 @@
                     <footer><span class="ava">{{ t.author|first|upper }}</span><span>{{ t.author }}{% if t.role %}<small>{{ t.role }}</small>{% endif %}</span></footer>
                 </blockquote>
                 {% endif %}
-            {% empty %}
-                <p class="fine">We publish testimonials only after review — none have been approved yet. <a href="/testimonial/">Be the first to share yours.</a></p>
             {% endfor %}
         </div>
+        {% else %}
+        <div class="card reveal" style="max-width:680px;display:grid;gap:12px">
+            <h3>Reviewed quotes appear here</h3>
+            <p>We publish a school's words only after they approve them. If your team runs on EduData Hub, tell other heads and bursars what changed.</p>
+            <a class="btn btn-purple" href="/testimonial/" style="justify-self:start">Share your experience</a>
+        </div>
+        {% endif %}
     </div>
 </section>
 
@@ -722,7 +714,7 @@
         <div class="cta-row">
             <a class="btn btn-gold btn-lg" href="/book-demo/">Book a Demo</a>
             <a class="btn btn-line-light btn-lg" href="/book-consultation/">Book a Consultation</a>
-            <a class="btn btn-line-light btn-lg" href="{% url 'login' %}">Proceed to Your Account</a>
+            <a class="btn btn-line-light btn-lg" href="{% url 'login' %}">School sign in</a>
         </div>
     </div>
 </section>

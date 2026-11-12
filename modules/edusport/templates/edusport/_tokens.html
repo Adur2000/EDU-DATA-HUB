@@ -335,14 +335,19 @@
 
   @media (max-width:860px){
     .es-shell{grid-template-columns:1fr;gap:12px}
-    .es-side{position:static;max-height:none;display:flex;gap:10px;overflow-x:auto;padding:8px}
-    .es-navgroup{display:flex;align-items:center;gap:6px;margin:0;padding:0;border:0}
+    /* Mobile: every destination wraps onto the panel instead of scrolling out
+       of view — no service is hidden behind a horizontal swipe. */
+    .es-side{position:static;max-height:none;display:flex;flex-wrap:wrap;gap:8px;
+      overflow:visible;padding:8px}
+    .es-navgroup{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;padding:0;border:0}
     .es-navgroup + .es-navgroup{margin:0;padding:0;border-left:1px solid var(--es-line);padding-left:10px}
     .es-navgroup-label{display:none}
     .es-navlink{width:auto;border:1px solid var(--es-line);border-radius:var(--es-pill);
-      padding:7px 12px;white-space:nowrap}
+      padding:7px 11px;white-space:normal}
+    .es-navlink .lbl{white-space:normal}
     .es-navlink.is-active{border-color:transparent}
-    .es-navlink-console{display:none}
+    .es-navlink-console{display:flex;width:100%;margin-top:2px;padding:7px 11px;
+      border:1px solid var(--es-line);border-radius:var(--es-pill)}
   }
 
   @media (max-width:640px){

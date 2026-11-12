@@ -3320,7 +3320,7 @@ def _config_from_post(request, cards):
 # Views
 # ============================================================================
 @require_perm("can_view_results")
-@login_required
+@require_perm("can_view_analytics")
 def analytics_dashboard(request):
     """Tabbed analytics dashboard — computes only the active tab."""
     t0 = time.monotonic()
@@ -3466,7 +3466,7 @@ def analytics_dashboard(request):
 
 
 @require_perm("can_view_results")
-@login_required
+@require_perm("can_view_analytics")
 def analytics_preview(request):
     """A single card's preview markup for the Custom-analytics builder.
 
@@ -3487,7 +3487,7 @@ def analytics_preview(request):
 
 
 @require_perm("can_view_results")
-@login_required
+@require_perm("can_view_analytics")
 def analytics_preferences(request):
     """Save the selected board view (school default, My view or a custom one)."""
     target = (request.POST.get("view") or "school").strip()
@@ -3549,7 +3549,7 @@ def analytics_preferences(request):
 
 
 @require_perm("can_view_results")
-@login_required
+@require_perm("can_view_analytics")
 def analytics_view_create(request):
     """Create a private view as a copy of the one currently on screen."""
     back = reverse("analytics_dashboard") + "?tab=modify"
@@ -3586,7 +3586,7 @@ def analytics_view_create(request):
 
 
 @require_perm("can_view_results")
-@login_required
+@require_perm("can_view_analytics")
 def analytics_view_share(request):
     """Share/unshare one of the caller's saved views with the school."""
     back = reverse("analytics_dashboard") + "?tab=modify"
@@ -3618,7 +3618,7 @@ def analytics_view_share(request):
 
 
 @require_perm("can_view_results")
-@login_required
+@require_perm("can_view_analytics")
 def analytics_view_delete(request):
     """Delete a personal/shared view (never the school default)."""
     back = reverse("analytics_dashboard") + "?tab=modify"
@@ -3642,7 +3642,7 @@ def analytics_view_delete(request):
 
 
 @require_perm("can_view_results")
-@login_required
+@require_perm("can_view_analytics")
 def analytics_pdf(request):
     """Branded PDF export: ``?section=<key>`` = one card, else board pack."""
     school, results, feature, f = _scope(request)
@@ -3920,7 +3920,7 @@ def _chart_data_uri(section):
 
 
 @require_perm("can_view_results")
-@login_required
+@require_perm("can_view_analytics")
 def analytics_export_xlsx(request):
     """Excel workbook: a summary sheet + one sheet per card (view-aware)."""
     pack = _export_pack(request)
@@ -4010,7 +4010,7 @@ def analytics_export_xlsx(request):
 
 
 @require_perm("can_view_results")
-@login_required
+@require_perm("can_view_analytics")
 def analytics_export_csv(request):
     """ZIP of one CSV per card plus a summary file (view-aware)."""
     import csv
@@ -4080,7 +4080,7 @@ def analytics_export_csv(request):
 
 
 @require_perm("can_view_results")
-@login_required
+@require_perm("can_view_analytics")
 def analytics_export_png(request):
     """One card's bar chart as a PNG, honouring the active filters."""
     pack = _export_pack(request)

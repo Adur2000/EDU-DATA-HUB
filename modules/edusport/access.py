@@ -17,11 +17,61 @@ from results.models import SchoolSubscription
 from modules.sports.access import is_platform_staff, module_available
 
 from .entitlements import entitlements_for
-from .models import SportsOrganisation, SportsOrganisationMembership
+from .models import (
+    SportsOrganisation,
+    SportsOrganisationMembership,
+    SportsOrganisationSchoolLink,
+)
 from .services import SESSION_KEY
 
 #: Membership roles that may administer the whole organisation.
 ORG_ADMIN_ROLES = ("org_admin",)
+
+#: Roles that belong to a learner or guardian portal. Everyone else with a
+#: school belongs to the school's staff side.
+PORTAL_ONLY_ROLES = ("student", "parent")
+
+
+def is_school_staff(user):
+    """A school-side account (staff, teacher, admin) rather than a portal user.
+
+    Teachers do not need an EduSport membership to use their own school's
+    workspace: their school link plus the Sports & Clubs grant is the gate.
+    """
+    if not getattr(user, "is_authenticated", False):
+        return False
+    if is_platform_staff(user):
+        return True
+    if (getattr(user, "role", "") or "").lower() in PORTAL_ONLY_ROLES:
+        return False
+    return bool(getattr(user, "school_id", None))
+
+
+def school_link_for(user):
+    """The school's EduSport link row, if the school has one."""
+    if not is_school_staff(user) or not getattr(user, "school_id", None):
+        return None
+    return (
+        SportsOrganisationSchoolLink.objects
+        .select_related("organisation", "organisation__branding")
+        .filter(school_id=user.school_id)
+        .first()
+    )
+
+
+def school_workspace_url(user):
+    """Where a school user's Sports & Clubs entry should land.
+
+    Returns the EduSport workspace only when the school is linked and the
+    workspace is live; otherwise ``None`` so callers keep the classic page
+    (no dead ends for schools that have not activated EduSport yet).
+    """
+    if not is_school_staff(user) or not module_available(user):
+        return None
+    link = school_link_for(user)
+    if link is None or not link.is_activated:
+        return None
+    return reverse("edusport:workspace")
 
 
 def memberships_for(user):
@@ -78,6 +128,13 @@ def current_organisation(request):
                 request.session[SESSION_KEY] = org.pk
         elif is_platform_staff(request.user) and requested_id:
             org = SportsOrganisation.objects.filter(pk=requested_id).first()
+        elif is_school_staff(request.user):
+            # A teacher / school admin belongs to the school that owns the link,
+            # so the school tenant is theirs without an EduSport membership.
+            link = school_link_for(request.user)
+            if link is not None and link.is_activated:
+                org = link.organisation
+                request._edusport_school_member = True
 
     request._edusport_org = org
     request._edusport_membership = membership
@@ -214,15 +271,18 @@ def org_access(*roles, feature=None):
             request.edusport_entitlements = entitlements_for(organisation)
 
             staff = is_platform_staff(request.user)
+            school_member = getattr(request, "_edusport_school_member", False)
             if not staff:
-                if membership is None:
+                if membership is None and not school_member:
                     return access_denied(request, organisation, "membership")
                 gated = _school_gate(request, organisation)
                 if gated is not None:
                     return gated
                 if organisation.status == "suspended":
                     return access_denied(request, organisation, "suspended")
-                if roles and membership.role not in roles:
+                # Role-restricted pages (settings, members, audit) stay closed
+                # to school staff who joined through the school link.
+                if roles and (membership is None or membership.role not in roles):
                     return access_denied(request, organisation, "role")
 
             if feature and not (staff or request.edusport_entitlements.can(feature)):
