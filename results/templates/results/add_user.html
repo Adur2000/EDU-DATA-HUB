@@ -76,6 +76,8 @@
                 role="tab">👤 User for a school</button>
         <button type="button" class="au-tab" id="tabClient" data-pane="clientPane"
                 role="tab">🎓 New tuition-only client</button>
+        <button type="button" class="au-tab" id="tabStaff" data-pane="staffPane"
+                role="tab">🧑‍💼 Support staff</button>
     </div>
 
     <div class="au-grid">
@@ -106,6 +108,11 @@
                             <div class="r-desc">Marks, classes, results</div>
                         </label>
                         <label class="role-card">
+                            <input type="radio" name="role" value="staff">
+                            <div class="r-ic">🧑‍💼</div><div class="r-name">Support Staff</div>
+                            <div class="r-desc">Librarian, bursar, store, HR…</div>
+                        </label>
+                        <label class="role-card">
                             <input type="radio" name="role" value="student">
                             <div class="r-ic">🎓</div><div class="r-name">Student</div>
                             <div class="r-desc">Own results &amp; reports</div>
@@ -124,7 +131,22 @@
                 <div class="f-row"><label>Confirm Password *</label>{{ form.password2 }}</div>
 
                 <div class="f-row">
-                    <label>School (for School Admin / Teacher / Student)</label>
+                    <label>Full name</label>{{ form.full_name }}
+                    <div class="help">Used on the linked teacher or staff record.</div>
+                </div>
+                <div class="f-row">
+                    <label>Phone number</label>{{ form.phone }}
+                </div>
+                <div class="f-row">
+                    <label>🎯 Additional task / module access</label>{{ form.task }}
+                    <div class="help">Automatically grants the matching module on their dashboard.</div>
+                </div>
+                <div class="f-row">
+                    <label>Staff role (Support Staff only)</label>{{ form.staff_role }}
+                </div>
+
+                <div class="f-row">
+                    <label>School (required for Teacher / Support Staff)</label>
                     <select name="school" class="ct-select">
                         <option value="">— No school —</option>
                         {% for s in schools %}<option value="{{ s.id }}" {% if form.school.value|stringformat:"s" == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
@@ -176,6 +198,47 @@
                 <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;">
                     <a href="{% url 'ct_tuition' %}" class="ct-btn ghost">Cancel</a>
                     <button type="submit" class="ct-btn gold">Create tuition client</button>
+                </div>
+            </form>
+            </div>
+
+            <!-- ════ SUPPORT / NON-TEACHING STAFF (school-linked) ════ -->
+            <div id="staffPane" class="au-pane">
+            <h3 style="margin:0 0 4px;color:#fff;">🧑‍💼 Add support staff</h3>
+            <p class="p-sub" style="margin:0 0 16px;">
+                Add a non-teaching staff record to any school — librarian, bursar,
+                store manager, transport officer or other support role. A task
+                grants the matching module automatically; no login is required yet.
+            </p>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="form_type" value="staff_record">
+                <div class="f-row">
+                    <label>School *</label>
+                    <select name="school" class="ct-select" required>
+                        <option value="">— Select school —</option>
+                        {% for s in schools %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="f-row"><label>Full name *</label><input class="ct-input" type="text" name="name" required placeholder="e.g. Jane Wanjiku"></div>
+                <div class="f-row">
+                    <label>Staff role *</label>
+                    <select name="staff_role" class="ct-select" required>
+                        {% for value, label in staff_roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="f-row"><label>Email</label><input class="ct-input" type="email" name="email" placeholder="jane@school.ac.ke"></div>
+                <div class="f-row"><label>Phone</label><input class="ct-input" type="text" name="phone" placeholder="+254 7XX XXX XXX"></div>
+                <div class="f-row">
+                    <label>🎯 Additional task / module access</label>
+                    <select name="task" class="ct-select">
+                        {% for value, label in task_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                    </select>
+                    <div class="help">Grants the matching module on their dashboard. Leave blank to configure permissions manually.</div>
+                </div>
+                <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px;">
+                    <button type="button" class="ct-btn ghost" onclick="document.getElementById('tabUser').click()">Cancel</button>
+                    <button type="submit" class="ct-btn gold">Add staff record</button>
                 </div>
             </form>
             </div>

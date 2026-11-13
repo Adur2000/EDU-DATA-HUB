@@ -82,6 +82,18 @@ class CTTemplatesPageTests(TestCase):
         self.assertEqual(res.status_code, 302)
         self.assertNotIn("templates", res["Location"])
 
+    def test_school_admin_templates_page_and_sidebar_link(self):
+        self.client.force_login(self.admin)
+        res = self.client.get(reverse("school_admin_templates"))
+        self.assertEqual(res.status_code, 200)
+        body = res.content.decode()
+        for key, fmt in IMPORT_FORMATS.items():
+            self.assertIn(fmt["label"], body, key)
+            self.assertIn(reverse("data_import_template", args=[key]), body)
+        dashboard = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn(reverse("school_admin_templates"), dashboard)
+        self.assertIn("Upload Templates", dashboard)
+
     def test_download_streams_generated_xlsx_matching_importer(self):
         """Downloads are generated on demand and carry exactly the headers
         ``import_workbook`` validates against — no stored binary files."""

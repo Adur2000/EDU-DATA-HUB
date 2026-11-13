@@ -2,33 +2,55 @@
 {% extends shell_base|default:"base.html" %}
 {% block portal_content %}{% block content %}
 <style>
-  .library-wrap{max-width:1460px;margin:0 auto;padding:18px}
-  .library-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:14px;flex-wrap:wrap}
-  .library-head h1{margin:0;color:#163a5f;font-size:1.7rem}.library-head p{margin:5px 0 0;color:#6b7280;font-size:.9rem}
-  .library-actions{display:flex;gap:8px;flex-wrap:wrap}
-  .library-btn{border:0;border-radius:7px;padding:9px 13px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block;font-size:.85rem;transition:filter .15s}
-  .library-btn:hover{filter:brightness(1.08)}
-  .library-btn.primary{background:#2575fc;color:#fff}.library-btn.secondary{background:#e8eef8;color:#163a5f}
-  .library-btn.success{background:#198754;color:#fff}.library-btn.danger{background:#dc3545;color:#fff}
-  .library-btn.warning{background:#f0ad00;color:#1f2937}.library-btn.ghost{background:#fff;color:#163a5f;border:1px solid #d5dbe5}
-  /* top navigation */
-  .lib-nav{display:flex;gap:6px;overflow-x:auto;padding:8px 2px 10px;margin-bottom:16px;border-bottom:1px solid #e5eaf2;white-space:nowrap}
-  .lib-nav a{text-decoration:none;font-size:.82rem;font-weight:600;color:#4b5563;background:#fff;border:1px solid #e2e8f0;padding:7px 12px;border-radius:20px}
-  .lib-nav a:hover{border-color:#2575fc;color:#2575fc}
-  .lib-nav a.active{background:#163a5f;color:#fff;border-color:#163a5f}
-  .library-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
-  .library-kpi{background:#fff;border-radius:10px;padding:15px 17px;box-shadow:0 2px 8px #0f172a12;border-left:4px solid #2575fc}
-  .library-kpi.green{border-color:#198754}.library-kpi.yellow{border-color:#f0ad00}.library-kpi.red{border-color:#dc3545}.library-kpi.purple{border-color:#7c3aed}
-  .library-kpi strong{font-size:1.6rem;color:#172033;display:block}.library-kpi span{font-size:.78rem;color:#6b7280}
+  .library-wrap{max-width:1460px;margin:0 auto;padding:16px 18px 30px}
+  .library-head{display:flex;justify-content:space-between;align-items:center;gap:16px;
+    margin-bottom:12px;flex-wrap:wrap;padding:17px 20px;border-radius:14px;
+    background:linear-gradient(105deg,#12344D 0%,#173B57 55%,#0F766E 140%);
+    color:#fff;box-shadow:0 14px 30px -24px rgba(18,52,77,.9)}
+  .library-head .eyebrow{display:block;font-size:.6rem;font-weight:800;letter-spacing:.12em;
+    text-transform:uppercase;color:#99F6E4;margin-bottom:3px}
+  .library-head h1{margin:0;color:#fff;font-size:1.45rem;letter-spacing:-.02em;line-height:1.15}
+  .library-head p{margin:4px 0 0;color:rgba(255,255,255,.75);font-size:.8rem;max-width:640px}
+  .library-actions{display:flex;gap:7px;flex-wrap:wrap}
+  .library-btn{border:0;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;
+    text-decoration:none;display:inline-flex;align-items:center;justify-content:center;
+    font-size:.8rem;min-height:38px;transition:.15s}
+  .library-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+  .library-btn.primary{background:#0F766E;color:#fff}.library-btn.secondary{background:#fff;color:#173B57}
+  .library-btn.success{background:#15803D;color:#fff}.library-btn.danger{background:#DC2626;color:#fff}
+  .library-btn.warning{background:#F0AD00;color:#1f2937}.library-btn.ghost{background:#fff;color:#173B57;border:1px solid #CBD5E1}
+  .library-head .library-btn.ghost{background:rgba(255,255,255,.10);color:#fff;border:1px solid rgba(255,255,255,.35)}
+  /* grouped library navigation */
+  .lib-nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;
+    background:#fff;border:1px solid #DCE7EA;border-radius:12px;margin-bottom:16px;
+    padding:10px 4px;box-shadow:0 2px 8px #0f172a08;overflow:hidden}
+  .lib-group{display:flex;flex-direction:column;gap:2px;padding:0 9px;min-width:0;
+    border-right:1px solid #EDF2F4}
+  .lib-group:last-child{border-right:0}
+  .lib-group-label{font-size:.55rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+    color:#94A3B8;padding:0 8px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lib-nav a{display:flex;align-items:center;gap:5px;text-decoration:none;font-size:.76rem;
+    font-weight:600;color:#475569;padding:6px 8px;border-radius:7px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;transition:.12s}
+  .lib-nav a:hover{background:#F1FAF8;color:#0B5F58}
+  .lib-nav a.active{background:#0F766E;color:#fff;font-weight:800}
+  .library-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:16px}
+  .library-kpi{background:#fff;border:1px solid #DCE7EA;border-radius:11px;padding:13px 15px;
+    box-shadow:0 2px 8px #0f172a0a;border-left:4px solid #0F766E}
+  .library-kpi.green{border-left-color:#15803D}.library-kpi.yellow{border-left-color:#D97706}.library-kpi.red{border-left-color:#DC2626}.library-kpi.purple{border-left-color:#7C3AED}
+  .library-kpi strong{font-size:1.4rem;color:#12303A;display:block;line-height:1.1}.library-kpi span{font-size:.72rem;color:#64748B;font-weight:600}
+  .library-kpi a{font-size:.7rem;color:#0F766E;text-decoration:none;font-weight:700}
   .library-kpi a{font-size:.75rem;color:#2575fc;text-decoration:none}
-  .library-card{background:#fff;border-radius:10px;padding:18px;box-shadow:0 2px 8px #0f172a12;margin-bottom:18px}
-  .library-card h2{font-size:1.02rem;color:#163a5f;margin:0 0 13px}
-  .library-grid{display:grid;grid-template-columns:1.35fr .65fr;gap:18px}
+  .library-card{background:#fff;border:1px solid #DCE7EA;border-radius:12px;padding:16px;box-shadow:0 2px 8px #0f172a0a;margin-bottom:16px}
+  .library-card h2{font-size:.92rem;color:#12303A;margin:0 0 12px;font-weight:800;
+    padding-bottom:9px;border-bottom:1px solid #EDF2F4}
+  .library-grid{display:grid;grid-template-columns:1.35fr .65fr;gap:16px}
   .library-search{display:grid;grid-template-columns:1fr 170px 150px 130px auto;gap:8px;margin-bottom:12px;align-items:center}
   .library-search input,.library-search select,.library-form input,.library-form select,.library-form textarea{width:100%;box-sizing:border-box;padding:9px;border:1px solid #d5dbe5;border-radius:6px;font:inherit;font-size:.88rem}
   .library-table{width:100%;border-collapse:collapse;font-size:.85rem}
-  .library-table th{text-align:left;background:#f1f5fb;padding:10px;color:#374151}
-  .library-table td{padding:10px;border-bottom:1px solid #edf0f5;vertical-align:top}
+  .library-table th{text-align:left;background:#F4F8F9;padding:9px 10px;color:#334155;
+    font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;font-weight:800}
+  .library-table td{padding:9px 10px;border-bottom:1px solid #EDF2F4;vertical-align:top}
   .library-table tr:hover{background:#fafcff}
   .status{display:inline-block;border-radius:12px;padding:3px 9px;font-size:.72rem;font-weight:700;white-space:nowrap}
   .available{background:#d1e7dd;color:#0f5132}.borrowed{background:#fff3cd;color:#856404}
@@ -51,39 +73,83 @@
   .flash{padding:10px 14px;border-radius:7px;background:#d1e7dd;color:#0f5132;margin-bottom:10px}
   .flash.error{background:#f8d7da;color:#842029}.flash.warn{background:#fff3cd;color:#856404}
   .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
-  .tab{background:#eef2f9;border:0;padding:8px 14px;border-radius:20px;font-weight:600;font-size:.83rem;cursor:pointer;text-decoration:none;color:#374151}
-  .tab.active{background:#163a5f;color:#fff}
+  .tab{background:#EEF4F5;border:1px solid transparent;padding:7px 13px;border-radius:8px;
+    font-weight:700;font-size:.78rem;cursor:pointer;text-decoration:none;color:#475569;min-height:38px;
+    display:inline-flex;align-items:center}
+  .tab:hover{background:#E1F4F1;color:#0B5F58}
+  .tab.active{background:#0F766E;border-color:#0F766E;color:#fff}
   .hint{font-size:.78rem;color:#6b7280}
   .qr-box{display:inline-block;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:6px;text-align:center}
   .kpi-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
   .pill{display:inline-block;background:#eef2f9;color:#374151;border-radius:20px;padding:3px 10px;font-size:.75rem;font-weight:600}
-  @media(max-width:850px){.library-grid{grid-template-columns:1fr}.library-search{grid-template-columns:1fr}.library-form{grid-template-columns:1fr}}
+  body.dark-mode .lib-nav,body.dark-mode .library-card,body.dark-mode .library-kpi{background:#1e293b;border-color:#334155}
+  body.dark-mode .library-card h2,body.dark-mode .library-kpi strong{color:#e2e8f0}
+  body.dark-mode .lib-nav a{color:#cbd5e1}body.dark-mode .lib-group{border-color:#334155}
+  @media(max-width:1200px){.lib-nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 0;padding:10px}
+    .lib-group:nth-child(3n){border-right:0}}
+  @media(max-width:850px){
+    .library-wrap{padding:10px 8px 24px}
+    .library-head{padding:14px;border-radius:12px}
+    .library-head h1{font-size:1.2rem}
+    .library-grid{grid-template-columns:1fr}
+    .library-search{grid-template-columns:1fr}
+    .library-form{grid-template-columns:1fr}
+    .lib-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 0}
+    .lib-group:nth-child(3n){border-right:1px solid #EDF2F4}
+    .lib-group:nth-child(2n){border-right:0}
+    .library-card{overflow-x:auto}
+    .library-table{min-width:560px}
+  }
+  @media(max-width:480px){.library-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .lib-nav{grid-template-columns:1fr}.lib-group{border-right:0 !important}}
 </style>
 
 <div class="library-wrap">
   <div class="library-head">
-    <div><h1>📚 Library Management</h1><p>Catalog, circulation, digital library, analytics and self-service kiosk.</p></div>
+    <div>
+      <span class="eyebrow">Library services</span>
+      <h1>📚 Library Management</h1>
+      <p>Catalog, circulation, digital library, academics, insights and self-service.</p>
+    </div>
     <div class="library-actions">
       {% block library_actions %}{% endblock %}
     </div>
   </div>
 
-  <nav class="lib-nav">
-    <a href="{% url 'module_library:dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">📊 Dashboard</a>
-    <a href="{% url 'module_library:catalog' %}" class="{% if request.resolver_match.url_name == 'catalog' or request.resolver_match.url_name == 'book_detail' or request.resolver_match.url_name == 'add_book' %}active{% endif %}">🔎 Catalog</a>
-    <a href="{% url 'module_library:checkout' %}" class="{% if request.resolver_match.url_name == 'checkout' %}active{% endif %}">🔄 Checkout</a>
-    <a href="{% url 'module_library:returns' %}" class="{% if request.resolver_match.url_name == 'returns' %}active{% endif %}">↩️ Returns</a>
-    <a href="{% url 'module_library:loans' %}" class="{% if request.resolver_match.url_name == 'loans' %}active{% endif %}">📋 Loans</a>
-    <a href="{% url 'module_library:reservations' %}" class="{% if request.resolver_match.url_name == 'reservations' %}active{% endif %}">⏳ Reservations</a>
-    <a href="{% url 'module_library:fines' %}" class="{% if request.resolver_match.url_name == 'fines' %}active{% endif %}">💳 Fines</a>
-    <a href="{% url 'module_library:digital_library' %}" class="{% if request.resolver_match.url_name == 'digital_library' %}active{% endif %}">💻 Digital library</a>
-    <a href="{% url 'module_library:revision_centre' %}" class="{% if request.resolver_match.url_name == 'revision_centre' or request.resolver_match.url_name == 'revision_detail' %}active{% endif %}">🎓 Revision Centre</a>
-    <a href="{% url 'module_library:kiosk' %}" class="{% if request.resolver_match.url_name == 'kiosk' %}active{% endif %}">🖥️ Kiosk</a>
-    <a href="{% url 'module_library:analytics' %}" class="{% if request.resolver_match.url_name == 'analytics' %}active{% endif %}">📈 Analytics</a>
-    <a href="{% url 'module_library:reports' %}" class="{% if request.resolver_match.url_name == 'reports' %}active{% endif %}">🗂️ Reports</a>
-    <a href="{% url 'module_library:resources' %}" class="{% if request.resolver_match.url_name == 'resources' %}active{% endif %}">🧰 Resources</a>
-    <a href="{% url 'module_library:academic' %}" class="{% if request.resolver_match.url_name == 'academic' %}active{% endif %}">🎓 Academic</a>
-    <a href="{% url 'module_library:settings' %}" class="{% if request.resolver_match.url_name == 'settings' %}active{% endif %}">⚙️ Settings</a>
+  <nav class="lib-nav" aria-label="Library sections">
+    <div class="lib-group">
+      <span class="lib-group-label">Overview</span>
+      <a href="{% url 'module_library:dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">📊 Dashboard</a>
+    </div>
+    <div class="lib-group">
+      <span class="lib-group-label">Catalogue</span>
+      <a href="{% url 'module_library:catalog' %}" class="{% if request.resolver_match.url_name == 'catalog' or request.resolver_match.url_name == 'book_detail' or request.resolver_match.url_name == 'add_book' %}active{% endif %}">🔎 Catalog</a>
+      <a href="{% url 'module_library:digital_library' %}" class="{% if request.resolver_match.url_name == 'digital_library' %}active{% endif %}">💻 Digital library</a>
+      <a href="{% url 'module_library:revision_centre' %}" class="{% if request.resolver_match.url_name == 'revision_centre' or request.resolver_match.url_name == 'revision_detail' %}active{% endif %}">🎓 Revision Centre</a>
+      <a href="{% url 'module_library:resources' %}" class="{% if request.resolver_match.url_name == 'resources' %}active{% endif %}">🧰 Resources</a>
+    </div>
+    <div class="lib-group">
+      <span class="lib-group-label">Circulation</span>
+      <a href="{% url 'module_library:checkout' %}" class="{% if request.resolver_match.url_name == 'checkout' %}active{% endif %}">🔄 Checkout</a>
+      <a href="{% url 'module_library:returns' %}" class="{% if request.resolver_match.url_name == 'returns' %}active{% endif %}">↩️ Returns</a>
+      <a href="{% url 'module_library:loans' %}" class="{% if request.resolver_match.url_name == 'loans' %}active{% endif %}">📋 Loans</a>
+      <a href="{% url 'module_library:reservations' %}" class="{% if request.resolver_match.url_name == 'reservations' %}active{% endif %}">⏳ Reservations</a>
+      <a href="{% url 'module_library:fines' %}" class="{% if request.resolver_match.url_name == 'fines' %}active{% endif %}">💳 Fines</a>
+    </div>
+    <div class="lib-group">
+      <span class="lib-group-label">Academic</span>
+      <a href="{% url 'module_library:academic' %}" class="{% if request.resolver_match.url_name == 'academic' %}active{% endif %}">🎓 Academic</a>
+    </div>
+    <div class="lib-group">
+      <span class="lib-group-label">Insights</span>
+      <a href="{% url 'module_library:analytics' %}" class="{% if request.resolver_match.url_name == 'analytics' %}active{% endif %}">📈 Analytics</a>
+      <a href="{% url 'module_library:reports' %}" class="{% if request.resolver_match.url_name == 'reports' %}active{% endif %}">🗂️ Reports</a>
+    </div>
+    <div class="lib-group">
+      <span class="lib-group-label">Tools</span>
+      <a href="{% url 'module_library:kiosk' %}" class="{% if request.resolver_match.url_name == 'kiosk' %}active{% endif %}">🖥️ Kiosk</a>
+      <a href="{% url 'module_library:settings' %}" class="{% if request.resolver_match.url_name == 'settings' %}active{% endif %}">⚙️ Settings</a>
+    </div>
   </nav>
 
   {% for message in messages %}

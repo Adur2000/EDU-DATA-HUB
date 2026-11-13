@@ -1,0 +1,183 @@
+{% extends "results/portal/portal_base.html" %}
+
+{% block portal_content %}
+<style>
+  .tc{--ink:#12303A;--muted:#5B7480;--line:#DCE7EA;--teal:#0F766E;--tint:#E1F4F1;
+      color:var(--ink);max-width:1080px;}
+  .tc-hero{display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    background:linear-gradient(100deg,#0B3A4A,#0F766E);color:#fff;
+    border-radius:14px;padding:18px 20px;margin-bottom:14px;
+    box-shadow:0 12px 28px -20px rgba(15,118,110,.8);}
+  .tc-hero .ic{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;
+    justify-content:center;background:rgba(255,255,255,.16);font-size:22px;flex:0 0 46px;}
+  .tc-hero h1{margin:0;font-size:1.15rem;font-weight:800;letter-spacing:-.01em;}
+  .tc-hero p{margin:3px 0 0;font-size:.78rem;color:rgba(255,255,255,.82);}
+  .tc-hero .privacy{margin-left:auto;font-size:.7rem;font-weight:700;
+    background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.24);
+    border-radius:999px;padding:6px 12px;white-space:nowrap;}
+
+  .tc-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+  .tc-tab{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:8px 16px;
+    border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--muted);
+    font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;}
+  .tc-tab .count{background:var(--tint);color:#0B5F58;border-radius:999px;
+    font-size:.65rem;padding:2px 7px;font-weight:800;}
+  .tc-tab.active{background:var(--teal);border-color:var(--teal);color:#fff;}
+  .tc-tab.active .count{background:rgba(255,255,255,.24);color:#fff;}
+  .tc-panel{display:none;}
+  .tc-panel.active{display:block;}
+
+  .tc-card{background:#fff;border:1px solid var(--line);border-radius:12px;
+    padding:14px;margin-bottom:12px;}
+  .tc-card h2{margin:0 0 10px;font-size:.9rem;font-weight:800;color:#0B3A4A;}
+  .tc-list{display:flex;flex-direction:column;gap:8px;}
+  .tc-conv{display:flex;align-items:center;gap:11px;padding:11px 12px;border:1px solid var(--line);
+    border-radius:11px;background:#fff;text-decoration:none;color:inherit;transition:.15s;}
+  .tc-conv:hover{background:#F1FAF8;border-color:#BFE6E0;transform:translateY(-1px);}
+  .tc-av{width:40px;height:40px;border-radius:11px;display:flex;align-items:center;
+    justify-content:center;background:var(--tint);color:#0B5F58;font-size:18px;flex:0 0 40px;}
+  .tc-main{flex:1;min-width:0;}
+  .tc-name{display:flex;align-items:center;gap:7px;font-size:.84rem;font-weight:800;
+    color:#12303A;min-width:0;}
+  .tc-name span.title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .tc-type{font-size:.58rem;text-transform:uppercase;letter-spacing:.06em;font-weight:800;
+    background:#EEF4F5;color:#475569;border-radius:999px;padding:2px 7px;flex:0 0 auto;}
+  .tc-preview{margin-top:2px;font-size:.72rem;color:var(--muted);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .tc-badge{flex:0 0 auto;min-width:22px;height:22px;border-radius:999px;background:#B91C1C;
+    color:#fff;font-size:.64rem;font-weight:800;display:inline-flex;align-items:center;
+    justify-content:center;padding:0 6px;}
+  .tc-empty{padding:26px 12px;text-align:center;color:var(--muted);font-size:.82rem;
+    border:1px dashed #D7E0E5;border-radius:11px;background:#F8FAFB;}
+
+  .tc-notif{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;
+    border:1px solid var(--line);border-radius:11px;background:#fff;}
+  .tc-notif.unread{background:#F0F9F7;border-color:#BFE6E0;}
+  .tc-notif .ic{font-size:16px;line-height:1.2;flex:0 0 20px;margin-top:1px;}
+  .tc-notif .body{flex:1;min-width:0;}
+  .tc-notif .t{font-size:.82rem;font-weight:800;color:#12303A;}
+  .tc-notif .m{margin-top:2px;font-size:.74rem;line-height:1.5;color:var(--muted);
+    overflow-wrap:anywhere;}
+  .tc-notif .when{margin-top:4px;font-size:.64rem;color:#94A3B8;font-weight:600;}
+  .tc-read{border:1px solid #CFE0DC;background:#fff;color:#0B5F58;border-radius:8px;
+    font:inherit;font-size:.66rem;font-weight:800;padding:6px 9px;cursor:pointer;min-height:34px;}
+  .tc-actions{display:flex;justify-content:flex-end;margin-bottom:8px;}
+  .tc-actions form{margin:0;}
+  .tc-actions button{border:0;background:var(--teal);color:#fff;border-radius:9px;
+    font:inherit;font-size:.72rem;font-weight:700;padding:8px 12px;cursor:pointer;min-height:38px;}
+  .tc-note{margin:0 0 12px;font-size:.72rem;color:var(--muted);}
+  @media(max-width:600px){
+    .tc-hero{padding:14px;border-radius:12px;}
+    .tc-hero .privacy{margin-left:0;}
+    .tc-tabs{gap:6px;}
+    .tc-tab{flex:1 1 auto;justify-content:center;}
+    .tc-card{padding:11px;}
+    .tc-name{font-size:.8rem;}
+  }
+</style>
+
+<div class="tc">
+  <section class="tc-hero">
+    <div class="ic">💬</div>
+    <div>
+      <h1>Communication</h1>
+      <p>Your private messages and notifications — only you can see these.</p>
+    </div>
+    <span class="privacy">🔒 Private to you</span>
+  </section>
+
+  <div class="tc-tabs" role="tablist" aria-label="Communication sections">
+    <button type="button" class="tc-tab active" role="tab" aria-selected="true"
+            onclick="tcTab('messages', this)">
+      💬 Messages <span class="count">{{ memberships|length }}</span>
+    </button>
+    <button type="button" class="tc-tab" role="tab" aria-selected="false"
+            onclick="tcTab('notifications', this)">
+      🔔 Notifications {% if unread %}<span class="count">{{ unread }}</span>{% endif %}
+    </button>
+  </div>
+
+  <section class="tc-panel active" id="tc-messages">
+    <div class="tc-card">
+      <h2>My conversations</h2>
+      <p class="tc-note">Only conversations you are a member of appear here.</p>
+      {% if memberships %}
+      <div class="tc-list">
+        {% for m in memberships %}
+        <a class="tc-conv" href="{% url 'module_communication:conversation_detail' m.conversation.pk %}">
+          <span class="tc-av">{% if m.conversation.conversation_type == 'broadcast' %}📢{% elif m.conversation.conversation_type == 'group' %}👥{% else %}💬{% endif %}</span>
+          <span class="tc-main">
+            <span class="tc-name">
+              <span class="title">{{ m.conversation.title|default:"Direct message" }}</span>
+              <span class="tc-type">{{ m.conversation.get_conversation_type_display }}</span>
+            </span>
+            <span class="tc-preview">
+              {% with lm=m.conversation.last_message %}
+                {% if lm %}{{ lm.sender.get_full_name|default:lm.sender.username }}: {{ lm.content|truncatechars:60 }}{% else %}No messages yet{% endif %}
+              {% endwith %}
+            </span>
+          </span>
+          {% if m.unread_count %}<span class="tc-badge">{{ m.unread_count }}</span>{% endif %}
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="tc-empty">No conversations yet. Messages your school shares with you will appear here.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="tc-panel" id="tc-notifications">
+    <div class="tc-card">
+      <h2>My notifications</h2>
+      {% if unread %}
+      <div class="tc-actions">
+        <form method="post" action="{% url 'module_communication:notifications_mark_all_read' %}">
+          {% csrf_token %}
+          <button type="submit">✓ Mark all read</button>
+        </form>
+      </div>
+      {% endif %}
+      {% if notifications %}
+      <div class="tc-list">
+        {% for n in notifications %}
+        <article class="tc-notif{% if not n.is_read %} unread{% endif %}">
+          <span class="ic">{% if n.notification_type == 'alert' %}🚨{% elif n.notification_type == 'warning' %}⚠️{% elif n.notification_type == 'success' %}✅{% else %}ℹ️{% endif %}</span>
+          <div class="body">
+            <div class="t">{% if n.action_url|first == "/" %}<a href="{{ n.action_url }}" style="color:inherit;">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}</div>
+            <div class="m">{{ n.body|truncatechars:220 }}</div>
+            <div class="when">{{ n.created_at|date:"d M Y H:i" }}</div>
+          </div>
+          {% if not n.is_read %}
+          <form method="post" action="{% url 'module_communication:notifications_mark_read' %}">
+            {% csrf_token %}
+            <input type="hidden" name="notification_id" value="{{ n.pk }}">
+            <button class="tc-read" type="submit">Mark read</button>
+          </form>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="tc-empty">No notifications yet. 🎉</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<script>
+  function tcTab(id, btn) {
+    document.querySelectorAll('.tc-panel').forEach(function (p) { p.classList.remove('active'); });
+    document.querySelectorAll('.tc-tab').forEach(function (b) {
+      b.classList.remove('active');
+      b.setAttribute('aria-selected', 'false');
+    });
+    document.getElementById('tc-' + id).classList.add('active');
+    btn.classList.add('active');
+    btn.setAttribute('aria-selected', 'true');
+  }
+  if (window.location.hash === '#notifications') {
+    tcTab('notifications', document.querySelectorAll('.tc-tab')[1]);
+  }
+</script>
+{% endblock %}

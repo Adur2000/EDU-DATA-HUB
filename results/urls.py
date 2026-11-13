@@ -53,6 +53,8 @@ urlpatterns = [
 
     # TEACHER
     path("teacher/dashboard/", portal_views.teacher_dashboard, name="teacher_dashboard"),
+    path("teacher/communication/", portal_views.teacher_communication,
+         name="teacher_communication"),
     # PARENT / STUDENT PORTALS
     path("parent/dashboard/", portal_views.parent_dashboard, name="parent_dashboard"),
     path("parent/fees/", portal_views.parent_fee_statement, name="parent_fee_statement"),
@@ -110,6 +112,8 @@ urlpatterns = [
     path("teacher/export/", views.export_results_excel, name="export_results_excel"),
     path("school-admin/upload-marks/", views.upload_marks, name="upload_marks"),
     path("school-admin/upload-marks/template/", views.download_marks_template, name="download_marks_template"),
+    path("school-admin/templates/", views.school_admin_templates,
+         name="school_admin_templates"),
     path("exams/create/", views.create_exam, name="create_exam"),
     path("exams/manage/", views.manage_exams, name="manage_exams"),
     path("teacher/materials/", portal_modules.teacher_materials, name="teacher_materials"),

@@ -122,6 +122,7 @@ from .models import SchoolSubscription
 
 import functools
 from .models import StaffRecord, StaffPermission, TeacherPermission
+from .task_presets import TASK_CHOICES
 
 
 _PERM_FIELDS = [
@@ -2144,7 +2145,8 @@ def teacher_list(request):
 @login_required
 def add_teacher(request, school_id=None):
 
-    form = TeacherForm(request.POST or None, request.FILES or None)
+    form = TeacherForm(
+        request.POST or None, request.FILES or None, include_task=True)
 
     if request.method == "POST" and form.is_valid():
         from django.db import transaction
@@ -2218,6 +2220,13 @@ def add_teacher(request, school_id=None):
                 if user:
                     from .portal import provision_teacher_account
                     provision_teacher_account(teacher, username, raw_password)
+
+                # Apply the selected task to the permission row created by
+                # the Teacher signal. Presets are additive and never remove
+                # manually granted access.
+                from .task_presets import apply_task_permissions
+                perm, _ = TeacherPermission.objects.get_or_create(teacher=teacher)
+                apply_task_permissions(perm, form.cleaned_data.get("task"))
 
             messages.success(
                 request,
@@ -6748,6 +6757,12 @@ def notifications(request):
 
     user = request.user
 
+    # Teachers and staff have a private merged inbox; never show them the
+    # school-wide notification feed.
+    if (not user.is_superuser
+            and getattr(user, "role", "") in ("teacher", "staff")):
+        return redirect("teacher_communication")
+
     # =========================
     # INBOX (all school notifications except self actions optional)
     # =========================
@@ -8263,6 +8278,24 @@ def _exec_pdf_page(canvas, doc):
     canvas.restoreState()
 
 
+@login_required
+def school_admin_templates(request):
+    """School-admin view of the upload template library.
+
+    Mirrors Control Tower → Templates but stays inside the school dashboard:
+    the same on-demand Excel files are generated from IMPORT_FORMATS, which is
+    also what the importer validates against.
+    """
+    role = getattr(request.user, "role", "") or ""
+    if not (request.user.is_superuser or role in ("admin", "ceo", "super_admin")):
+        messages.error(request, "School admin access required.")
+        return redirect("dashboard")
+
+    from .importers import IMPORT_FORMATS
+    return render(request, "results/school_admin_templates.html",
+                  {"formats": IMPORT_FORMATS})
+
+
 @control_tower_required
 def ct_templates(request):
     """Control Tower → Templates: every onboarding Excel template in one
@@ -8623,8 +8656,38 @@ def add_user(request):
 
     is_client_post = (request.method == "POST"
                       and request.POST.get("form_type") == "tuition_client")
+    is_staff_record_post = (request.method == "POST"
+                            and request.POST.get("form_type") == "staff_record")
     client_form = TuitionClientCreationForm(
         request.POST if is_client_post else None)
+
+    if is_staff_record_post:
+        # Control Tower can add a non-teaching staff record without creating
+        # a login immediately — the same flow as School Admin → Add Staff.
+        from .task_presets import apply_task_permissions
+        name = request.POST.get("name", "").strip()
+        staff_role = request.POST.get("staff_role", "").strip()
+        email = request.POST.get("email", "").strip()
+        phone = request.POST.get("phone", "").strip()
+        task = request.POST.get("task", "").strip()
+        school = School.objects.filter(
+            pk=request.POST.get("school") or 0).first()
+        if not name:
+            messages.error(request, "Staff name is required.")
+        elif staff_role not in dict(StaffRecord.ROLE_CHOICES):
+            messages.error(request, "Please select a valid staff role.")
+        elif school is None:
+            messages.error(request, "Choose the school this staff member belongs to.")
+        else:
+            record = StaffRecord.objects.create(
+                school=school, name=name, role=staff_role,
+                email=email or None, phone=phone or None,
+            )
+            perm, _ = StaffPermission.objects.get_or_create(staff=record)
+            apply_task_permissions(perm, task)
+            messages.success(
+                request, f"Support staff '{name}' added at {school.name}.")
+        return redirect("add_user")
 
     if is_client_post and client_form.is_valid():
         cd = client_form.cleaned_data
@@ -8741,6 +8804,8 @@ def add_user(request):
         "client_form": client_form,
         "schools": School.objects.all().order_by("name"),
         "role_stats": role_stats,
+        "staff_roles": StaffRecord.ROLE_CHOICES,
+        "task_choices": TASK_CHOICES,
     })
 
 @login_required
@@ -15774,6 +15839,7 @@ def teachers_and_staff(request):
         phone = request.POST.get("phone", "").strip()
         national_id = request.POST.get("national_id", "").strip()
         payroll_number = request.POST.get("payroll_number", "").strip()
+        task = request.POST.get("task", "").strip()
         username = request.POST.get("username", "").strip()
         password = request.POST.get("password", "")
 
@@ -15800,7 +15866,10 @@ def teachers_and_staff(request):
                 photo=request.FILES.get("photo"),
             )
             from .models import apply_role_permissions
+            from .task_presets import apply_task_permissions
             apply_role_permissions(rec)
+            perm, _ = StaffPermission.objects.get_or_create(staff=rec)
+            apply_task_permissions(perm, task)
             if username and password:
                 first = name.split()[0][:150] if name.split() else ""
                 last = " ".join(name.split()[1:])[:150]
@@ -15884,6 +15953,7 @@ def teachers_and_staff(request):
         "teacher_count": teacher_count,
         "non_teaching_count": non_teaching_count,
         "school_name": school.name if school else "",
+        "task_choices": TASK_CHOICES,
     })
 
 
@@ -16013,6 +16083,7 @@ def staff_management(request):
         phone = request.POST.get("phone", "").strip()
         national_id = request.POST.get("national_id", "").strip()
         payroll_number = request.POST.get("payroll_number", "").strip()
+        task = request.POST.get("task", "").strip()
         username = request.POST.get("username", "").strip()
         password = request.POST.get("password", "")
 
@@ -16038,7 +16109,10 @@ def staff_management(request):
                 photo=request.FILES.get("photo"),
             )
             from .models import apply_role_permissions
+            from .task_presets import apply_task_permissions
             apply_role_permissions(rec)
+            perm, _ = StaffPermission.objects.get_or_create(staff=rec)
+            apply_task_permissions(perm, task)
             if username and password:
                 first = name.split()[0][:150] if name.split() else ""
                 last = " ".join(name.split()[1:])[:150]
@@ -16076,6 +16150,7 @@ def staff_management(request):
         "role_filter": role_filter,
         "total_staff": staff_list.count(),
         "docs_on_file": docs_on_file,
+        "task_choices": TASK_CHOICES,
     }
     return render(request, "results/staff.html", context)
 

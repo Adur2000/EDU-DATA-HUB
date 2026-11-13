@@ -330,10 +330,18 @@ def _can_send_channels(user):
     return False
 
 
-@require_perm("can_access_communication")
 @login_required
 @subscription_required
 def dashboard(request):
+    # Privacy: teachers/staff never get the school-wide communication view.
+    # Their merged private inbox lives at teacher_communication.
+    role = getattr(request.user, "role", "") or ""
+    if not request.user.is_superuser and role in ("teacher", "staff"):
+        return redirect("teacher_communication")
+    if not (request.user.is_superuser or role in ("admin", "ceo", "super_admin")):
+        messages.error(request, "You do not have access to this page.")
+        return redirect("login")
+
     school = get_school(request)
     user = request.user
 
@@ -643,6 +651,8 @@ def conversation_detail(request, pk):
     user = request.user
     if not _can_access_conversation(user, conv):
         messages.error(request, "You do not have access to that conversation.")
+        if getattr(user, "role", "") in ("teacher", "staff"):
+            return redirect("teacher_communication")
         return redirect("module_communication:dashboard")
 
     # Ensure user is a member (auto-add for broadcasts)

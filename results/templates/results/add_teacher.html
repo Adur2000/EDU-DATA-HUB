@@ -39,6 +39,10 @@
     }
     .at-cancel:hover { background: #f1f5f9; }
     .at-school { border: 1px dashed #93c5fd; background: #f0f7ff; border-radius: 10px; padding: 12px; }
+    .at-task { border: 1px solid #bbf7d0; background: #f0fdf4; border-radius: 11px; padding: 13px; margin-bottom: 16px; }
+    .at-task label { display:block; font-size:9.5pt; text-transform:uppercase; letter-spacing:.05em; color:#166534; font-weight:800; margin-bottom:6px; }
+    .at-task select { width:100%; padding:10px 12px; border:1px solid #86efac; border-radius:9px; font-size:11pt; box-sizing:border-box; background:#fff; }
+    .at-task .at-hint { color:#4d7c5f; }
     @media (max-width: 640px) { .at-grid { grid-template-columns: 1fr; } }
 </style>
 
@@ -56,9 +60,18 @@
 
         <form method="post" enctype="multipart/form-data">
             {% csrf_token %}
+            {% if form.task %}
+            <div class="at-task">
+                <label for="{{ form.task.id_for_label }}">🎯 {{ form.task.label }}</label>
+                {{ form.task }}
+                {% if form.task.help_text %}<div class="at-hint">{{ form.task.help_text }}</div>{% endif %}
+                {% if form.task.errors %}<div class="at-err">{{ form.task.errors|first }}</div>{% endif %}
+            </div>
+            {% endif %}
             <div class="at-grid">
                 {% for field in form %}
-                    {% if field.name == "school" %}
+                    {% if field.name == "task" %}
+                    {% elif field.name == "school" %}
                         {% if is_ceo %}
                         <div class="at-row full at-school">
                             <label>{{ field.label }}</label>

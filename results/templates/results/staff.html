@@ -179,6 +179,13 @@ tr:hover td{background:#f4f7fc;}
                     {% endfor %}
                 </select>
             </div>
+            <div class="form-row">
+                <label>🎯 Additional task / module access</label>
+                <select name="task">
+                    {% for value, label in task_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                </select>
+                <div class="file-hint">Automatically grants the matching module on their dashboard.</div>
+            </div>
             <div class="form-grid">
                 <div class="form-row">
                     <label>Email</label>

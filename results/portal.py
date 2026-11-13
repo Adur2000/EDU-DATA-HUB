@@ -485,19 +485,21 @@ def portal_nav(role, user=None):
         except Exception:
             _perms = None
     if role == "teacher":
-        comm_dash = _r("module_communication:dashboard")
         hub = _r("teacher_dashboard") or ""
         nav = []
-        # Overview
+        # Overview — messages and notifications live together in one private
+        # Communication page (never the school-wide admin inbox).
         nav += _grp([
             {"label": "Dashboard", "icon": "home", "url": _r("teacher_dashboard")},
-            {"label": "Notifications", "icon": "bell", "url": _r("notifications")},
+            {"label": "Communication", "icon": "mail", "url": _r("teacher_communication")},
         ], "Overview")
         # Academics — every teaching surface, in the order a teacher works.
         nav += _grp([
             {"label": "My Classes", "icon": "users", "url": hub + "#classes"},
             _perm_nav(user, "upload", "can_upload_marks", "Marks Entry", "pencil",
                       _r("teacher_marks_entry"), "marks", perms=_perms),
+            _perm_nav(user, "upload", "can_upload_marks", "Upload Marks", "file",
+                      _r("upload_marks"), "marks", perms=_perms),
             _perm_nav(user, "results", "can_view_results", "Results (Approved)", "chart",
                       _r("teacher_marks_results"), "results", perms=_perms),
             _perm_nav(user, "results", "can_view_results", "Report Cards", "file",
@@ -510,6 +512,12 @@ def portal_nav(role, user=None):
             _perm_nav(user, "analytics", "can_view_analytics", "Analytics", "trending",
                       _r("teacher_analytics"), "analytics", perms=_perms),
         ], "Academics")
+        # An academic task opens the whole hub, not only the individual pages.
+        if _perms and any(_perms.get(k) for k in (
+                "upload", "results", "exams", "classes", "subjects",
+                "streams", "analytics", "timetable")):
+            nav += _grp([{"label": "Academic Hub", "icon": "book",
+                          "url": _r("academic_hub")}], "Academics")
         # Attendance
         nav += _grp([
             _perm_nav(user, "attendance", "can_mark_attendance", "Attendance", "check-circle",
@@ -517,8 +525,6 @@ def portal_nav(role, user=None):
         ], "Attendance")
         # School life
         school_life = [
-            _perm_nav(user, "communication", "can_access_communication", "Messages", "mail",
-                      comm_dash, "communication", perms=_perms),
             {"label": "News Centre", "icon": "news", "url": _r("module_communication:news_home")},
         ]
         for key, label, icon in (
@@ -540,7 +546,32 @@ def portal_nav(role, user=None):
                 item = _perm_nav(user, key, f"can_access_{key}", label, icon,
                                  dash, key, perms=_perms)
             school_life.append(item)
+        # Specialised task modules only appear when the teacher has the task.
+        for key, label, icon, route in (
+            ("accommodation", "Accommodation", "bed", "module_accommodation:bed_allocations"),
+            ("health", "Health & Medical", "heart", "module_health:dashboard"),
+        ):
+            if _perms and _perms.get(key):
+                school_life.append({"label": label, "icon": icon,
+                                    "url": _r(route)})
         nav += _grp(school_life, "School life")
+        # Finance / operations tasks (bursar, HR, transport, store manager)
+        operations = []
+        if _perms and (_perms.get("accountant") or _perms.get("fees")
+                       or _perms.get("accounting")):
+            operations.append({"label": "Accountant Dashboard", "icon": "wallet",
+                               "url": _r("accountant_dashboard")})
+        if _perms and _perms.get("hr"):
+            operations.append({"label": "HR & Payroll", "icon": "briefcase",
+                               "url": _r("payroll_runs")})
+        if _perms and _perms.get("transport"):
+            operations.append({"label": "Transport & Fleet", "icon": "bus",
+                               "url": _r("module_transport:dashboard")})
+        if _perms and (_perms.get("erp") or _perms.get("assets")):
+            operations.append({"label": "ERP & Operations", "icon": "factory",
+                               "url": _r("module_erp:dashboard")})
+        if operations:
+            nav += _grp(operations, "Operations")
         # Tuition Room: visible to every teacher. School admins run the admin
         # room; a teacher lands in the tutor view, and the item is marked
         # locked when the school has no active tuition subscription.
@@ -569,12 +600,51 @@ def portal_nav(role, user=None):
             {"label": "Settings", "icon": "settings", "url": _r("teacher_settings")},
         ], "Staff and account")
     elif role == "staff":
-        # Non-teaching staff: a light workspace (teacher hub shell renders
-        # an empty schedule when the account has no Teacher record).
-        nav = [
+        # Non-teaching staff: the light workspace grows with the task the
+        # school assigned. Only granted modules are shown, so a librarian
+        # sees Library while an accountant sees the Accountant Dashboard.
+        nav = []
+        nav += _grp([
             {"label": "Dashboard", "icon": "home", "url": _r("staff_dashboard")},
-            {"label": "Notifications", "icon": "bell", "url": _r("notifications")},
-        ]
+            {"label": "Communication", "icon": "mail", "url": _r("teacher_communication")},
+            {"label": "News Centre", "icon": "news", "url": _r("module_communication:news_home")},
+        ], "Overview")
+        academics = []
+        if _perms and any(_perms.get(k) for k in (
+                "upload", "results", "exams", "classes", "subjects",
+                "streams", "analytics", "timetable")):
+            academics.append({"label": "Academic Hub", "icon": "book",
+                              "url": _r("academic_hub")})
+        if academics:
+            nav += _grp(academics, "Academics")
+        school_life = []
+        for key, label, icon, route in (
+            ("library", "Library", "library", "module_library:dashboard"),
+            ("sports", "Sports & Clubs", "trophy", "module_sports:dashboard"),
+            ("discipline", "Discipline", "scale", "module_discipline:dashboard"),
+            ("accommodation", "Accommodation", "bed", "module_accommodation:bed_allocations"),
+            ("health", "Health & Medical", "heart", "module_health:dashboard"),
+        ):
+            if _perms and _perms.get(key):
+                school_life.append({"label": label, "icon": icon, "url": _r(route)})
+        if school_life:
+            nav += _grp(school_life, "School life")
+        operations = []
+        if _perms and (_perms.get("accountant") or _perms.get("fees")
+                       or _perms.get("accounting")):
+            operations.append({"label": "Accountant Dashboard", "icon": "wallet",
+                               "url": _r("accountant_dashboard")})
+        if _perms and _perms.get("hr"):
+            operations.append({"label": "HR & Payroll", "icon": "briefcase",
+                               "url": _r("payroll_runs")})
+        if _perms and _perms.get("transport"):
+            operations.append({"label": "Transport & Fleet", "icon": "bus",
+                               "url": _r("module_transport:dashboard")})
+        if _perms and (_perms.get("erp") or _perms.get("assets")):
+            operations.append({"label": "ERP & Operations", "icon": "factory",
+                               "url": _r("module_erp:dashboard")})
+        if operations:
+            nav += _grp(operations, "Operations")
     elif role == "parent":
         pay = _r("module_payments:parent_payment_home")
         # `group` keys drive the grouped sidebar sections in portal_base.

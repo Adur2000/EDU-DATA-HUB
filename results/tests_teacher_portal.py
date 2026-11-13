@@ -369,9 +369,20 @@ class SidebarPersistenceTests(TestCase):
 
     def test_legacy_pages_keep_sidebar(self):
         for name in (
-            "notifications", "send_message", "attendance_report",
+            "send_message", "attendance_report",
         ):
             self._assert_persistent(reverse(name))
+
+    def test_legacy_notifications_redirect_to_private_communication(self):
+        # The school-wide notification feed is private to admins now.
+        r = self.client.get(reverse("notifications"))
+        self.assertRedirects(r, reverse("teacher_communication"))
+        self._assert_persistent(reverse("notifications"), follow=True)
+
+    def test_teacher_sidebar_exposes_upload_marks(self):
+        body = self._assert_persistent(reverse("teacher_dashboard"))
+        self.assertIn("Upload Marks", body)
+        self.assertIn(reverse("upload_marks"), body)
 
     def test_timetable_grid_keeps_sidebar(self):
         self._assert_persistent(reverse("timetable_grid"))
@@ -690,3 +701,78 @@ class MarksApprovalFlowTests(TestCase):
         )
         self.assertEqual(
             Result.objects.filter(exam=self.exam, subject=self.subject).count(), 3)
+
+
+class TeacherCommunicationPrivacyTests(TestCase):
+    """The merged Communication page is private and never school-wide."""
+
+    def setUp(self):
+        from modules.communication.models import (
+            Conversation, ConversationMember, Notification,
+        )
+
+        self.school = make_school(code="COMM1")
+        self.teacher_user = make_teacher_user(self.school, username="commteacher")
+        self.other_user = make_teacher_user(self.school, username="otherteacher")
+        self.client = Client()
+        self.client.force_login(self.teacher_user)
+
+        self.own_conv = Conversation.objects.create(
+            school=self.school, title="My private conversation",
+            created_by=self.teacher_user,
+        )
+        ConversationMember.objects.create(
+            conversation=self.own_conv, user=self.teacher_user,
+            last_seen=timezone.now(),
+        )
+        self.other_conv = Conversation.objects.create(
+            school=self.school, title="Other teacher private chat",
+            created_by=self.other_user,
+        )
+        ConversationMember.objects.create(
+            conversation=self.other_conv, user=self.other_user,
+            last_seen=timezone.now(),
+        )
+
+        self.own_notice = Notification.objects.create(
+            school=self.school, user=self.teacher_user,
+            title="My personal notice", body="Only for me.",
+        )
+        self.other_notice = Notification.objects.create(
+            school=self.school, user=self.other_user,
+            title="Other teacher notice", body="Not for me.",
+        )
+
+    def test_page_shows_only_own_messages_and_notifications(self):
+        resp = self.client.get(reverse("teacher_communication"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "My private conversation")
+        self.assertContains(resp, "My personal notice")
+        self.assertNotContains(resp, "Other teacher private chat")
+        self.assertNotContains(resp, "Other teacher notice")
+
+    def test_mark_all_read_only_touches_my_notifications(self):
+        self.client.post(reverse("module_communication:notifications_mark_all_read"))
+        self.own_notice.refresh_from_db()
+        self.other_notice.refresh_from_db()
+        self.assertTrue(self.own_notice.is_read)
+        self.assertFalse(self.other_notice.is_read)
+
+    def test_legacy_school_notification_feed_redirects_teacher(self):
+        resp = self.client.get(reverse("notifications"))
+        self.assertRedirects(resp, reverse("teacher_communication"))
+
+    def test_admin_dashboard_redirects_teacher_to_private_page(self):
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"end_date": date.today() + timedelta(days=30), "is_active": True},
+        )
+        resp = self.client.get(reverse("module_communication:dashboard"))
+        self.assertRedirects(resp, reverse("teacher_communication"))
+
+    def test_sidebar_has_one_communication_entry(self):
+        labels = [item["label"] for item in portal_nav("teacher", self.teacher_user)]
+        self.assertIn("Communication", labels)
+        self.assertNotIn("Notifications", labels)
+        self.assertNotIn("Messages", labels)
+        self.assertEqual(labels.count("Communication"), 1)

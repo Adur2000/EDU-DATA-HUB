@@ -175,7 +175,7 @@
     <a class="tb-q locked-link" href="{% url 'module_locked' 'attendance' %}" title="Access denied — ask your school admin to enable this for you."><span class="i">{% nav_icon "check-circle" %}</span><span>Take Attendance 🔒</span></a>
     {% endif %}
     {% if sidebar_perms.upload %}
-    <a class="tb-q" href="{% url 'teacher_marks_entry' %}"><span class="i">{% nav_icon "pencil" %}</span><span>Upload Marks</span></a>
+    <a class="tb-q" href="{% url 'upload_marks' %}"><span class="i">{% nav_icon "file" %}</span><span>Upload Marks</span></a>
     {% else %}
     <a class="tb-q locked-link" href="{% url 'module_locked' 'marks' %}" title="Access denied — ask your school admin to enable this for you."><span class="i">{% nav_icon "pencil" %}</span><span>Upload Marks 🔒</span></a>
     {% endif %}
@@ -195,10 +195,20 @@
     <a class="tb-q locked-link" href="{% url 'module_locked' 'discipline' %}" title="Access denied — ask your school admin to enable this for you."><span class="i">{% nav_icon "scale" %}</span><span>Record Behaviour 🔒</span></a>
     {% endif %}
     {% if sidebar_perms.communication %}
-    <a class="tb-q" href="{% url 'module_communication:dashboard' %}"><span class="i">{% nav_icon "mail" %}</span><span>Message Parents</span></a>
+    <a class="tb-q" href="{% url 'teacher_communication' %}"><span class="i">{% nav_icon "mail" %}</span><span>My Messages</span></a>
     {% else %}
     <a class="tb-q locked-link" href="{% url 'module_locked' 'communication' %}" title="Access denied — ask your school admin to enable this for you."><span class="i">{% nav_icon "mail" %}</span><span>Message Parents 🔒</span></a>
     {% endif %}
+    {# Task-granted modules: only appear when the task really has access. #}
+    {% if sidebar_perms.library %}<a class="tb-q" href="{% url 'module_library:dashboard' %}"><span class="i">{% nav_icon "library" %}</span><span>Library</span></a>{% endif %}
+    {% if sidebar_perms.sports %}<a class="tb-q" href="{% url 'module_sports:dashboard' %}"><span class="i">{% nav_icon "trophy" %}</span><span>Sports &amp; Clubs</span></a>{% endif %}
+    {% if sidebar_perms.accommodation %}<a class="tb-q" href="{% url 'module_accommodation:bed_allocations' %}"><span class="i">{% nav_icon "bed" %}</span><span>Accommodation</span></a>{% endif %}
+    {% if sidebar_perms.health %}<a class="tb-q" href="{% url 'module_health:dashboard' %}"><span class="i">{% nav_icon "heart" %}</span><span>Health &amp; Medical</span></a>{% endif %}
+    {% if sidebar_perms.accountant %}<a class="tb-q" href="{% url 'accountant_dashboard' %}"><span class="i">{% nav_icon "wallet" %}</span><span>Accountant Dashboard</span></a>{% endif %}
+    {% if sidebar_perms.hr %}<a class="tb-q" href="{% url 'payroll_runs' %}"><span class="i">{% nav_icon "briefcase" %}</span><span>HR &amp; Payroll</span></a>{% endif %}
+    {% if sidebar_perms.transport %}<a class="tb-q" href="{% url 'module_transport:dashboard' %}"><span class="i">{% nav_icon "bus" %}</span><span>Transport &amp; Fleet</span></a>{% endif %}
+    {% if sidebar_perms.erp or sidebar_perms.assets %}<a class="tb-q" href="{% url 'module_erp:dashboard' %}"><span class="i">{% nav_icon "factory" %}</span><span>ERP &amp; Operations</span></a>{% endif %}
+    {% if sidebar_perms.upload or sidebar_perms.results or sidebar_perms.exams %}<a class="tb-q" href="{% url 'academic_hub' %}"><span class="i">{% nav_icon "book" %}</span><span>Academic Hub</span></a>{% endif %}
   </div>
 
   {# ─────────── Today's schedule · Action center ─────────── #}
@@ -227,7 +237,7 @@
     <section class="tb-card">
       <header>
         <h2>Action Center</h2>
-        <a href="{% url 'notifications' %}">View all</a>
+        <a href="{% url 'teacher_communication' %}#notifications">View all</a>
       </header>
       {% if d.actions %}
       <ul class="tb-acts">
@@ -323,7 +333,7 @@
       <span class="val {% if n %}warn{% else %}ok{% endif %}">{% if n %}{{ n }} open{% else %}All clear{% endif %}</span>
       {% endwith %}
     </a>
-    <a class="tb-line" href="{% url 'notifications' %}">
+    <a class="tb-line" href="{% url 'teacher_communication' %}#notifications">
       <b>Notifications</b>
       <span class="val {% if unread %}bad{% endif %}">{% if unread %}{{ unread }} new{% else %}None{% endif %}</span>
     </a>

@@ -6,8 +6,9 @@ from .models import (
     Teacher, TeacherPermission, SchoolClass, Stream, TimeSlot,
     Election, Candidate, UserProfile, School,
     Fee, Message, LearningMaterial, Term,
-    SubscriptionPlan, TuitionEntitlement,
+    SubscriptionPlan, TuitionEntitlement, StaffRecord, StaffPermission,
 )
+from .task_presets import TASK_CHOICES, apply_task_permissions
 
 from django.contrib.auth import get_user_model
 
@@ -21,11 +22,36 @@ User = get_user_model()
 # =====================================================
 
 class CustomUserCreationForm(UserCreationForm):
-    role = forms.ChoiceField(choices=UserProfile.ROLE_CHOICES)
+    role = forms.ChoiceField(choices=list(UserProfile.ROLE_CHOICES) + [
+        ("staff", "Support Staff")])
     school = forms.ModelChoiceField(
         queryset=School.objects.all(),
         required=False
     )
+    full_name = forms.CharField(
+        max_length=255, required=False,
+        label="Full name",
+        help_text="Used for the teacher or staff record.",
+    )
+    phone = forms.CharField(
+        max_length=30, required=False, label="Phone number")
+    task = forms.ChoiceField(
+        choices=TASK_CHOICES, required=False,
+        label="Additional task / module access",
+        help_text="The selected task grants its module automatically.",
+    )
+    staff_role = forms.ChoiceField(
+        choices=StaffRecord.ROLE_CHOICES, required=False,
+        initial="Support Staff", label="Staff role",
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        role = (cleaned.get("role") or "").lower()
+        if role in ("teacher", "staff") and not cleaned.get("school"):
+            raise forms.ValidationError(
+                "Select a school for a teacher or support-staff account.")
+        return cleaned
 
     class Meta:
         model = User
@@ -60,6 +86,44 @@ class CustomUserCreationForm(UserCreationForm):
             if role == "School Admin":
                 school_admin_group, _ = Group.objects.get_or_create(name="School Admin")
                 user.groups.add(school_admin_group)
+
+            # Control Tower can create a linked teacher or support-staff
+            # record directly. The task preset then opens the matching
+            # modules on that person's portal without a second setup step.
+            school = self.cleaned_data.get("school")
+            task = self.cleaned_data.get("task")
+            display_name = (
+                self.cleaned_data.get("full_name", "").strip()
+                or user.get_full_name().strip()
+                or user.username
+            )
+            if school and role.lower() == "teacher":
+                teacher = Teacher.objects.filter(
+                    school=school, email__iexact=user.email or "__none__").first()
+                if teacher is None:
+                    teacher = Teacher(school=school, email=user.email or None)
+                teacher.full_name = display_name
+                teacher.user = user
+                teacher.save()
+                perm, _ = TeacherPermission.objects.get_or_create(teacher=teacher)
+                apply_task_permissions(perm, task)
+            elif school and role.lower() == "staff":
+                record = StaffRecord.objects.filter(
+                    school=school, user=user).first()
+                if record is None:
+                    record = StaffRecord.objects.create(
+                        school=school, user=user, name=display_name,
+                        role=self.cleaned_data.get("staff_role") or "Support Staff",
+                        email=user.email or None,
+                        phone=self.cleaned_data.get("phone") or None,
+                    )
+                else:
+                    record.name = display_name
+                    record.email = user.email or None
+                    record.phone = self.cleaned_data.get("phone") or None
+                    record.save(update_fields=["name", "email", "phone"])
+                perm, _ = StaffPermission.objects.get_or_create(staff=record)
+                apply_task_permissions(perm, task)
 
         return user
 
@@ -314,7 +378,19 @@ class TeacherForm(forms.ModelForm):
         }
 
     def __init__(self, *args, **kwargs):
+        include_task = kwargs.pop("include_task", False)
         super().__init__(*args, **kwargs)
+        self.include_task = include_task
+        if include_task:
+            self.fields["task"] = forms.ChoiceField(
+                choices=TASK_CHOICES, required=False,
+                label="Additional task / module access",
+                help_text=(
+                    "Choose the teacher's responsibility. The matching module "
+                    "opens automatically on their dashboard; leave blank to "
+                    "grant access manually later."
+                ),
+            )
         self.fields["tsc_number"].help_text = (
             "Optional — printed in the header of your exported schemes of work."
         )

@@ -3,19 +3,43 @@
 
 {% block content %}
 <style>
-  .comm-container { max-width: 1400px; margin: 0 auto; padding: 18px; }
-  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px,1fr)); gap:12px; margin-bottom:20px; }
-  .kpi-card { background:#fff; border-radius:10px; padding:14px; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,.07); border-left:4px solid #2575fc; }
+  .comm-container { max-width: 1320px; margin: 0 auto; padding: 16px 18px 30px; }
+  .comm-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;
+    flex-wrap:wrap;margin-bottom:14px;}
+  .comm-head h2{margin:0;font-size:1.35rem;font-weight:800;color:#0B3A4A;letter-spacing:-.02em;}
+  .comm-head p{margin:3px 0 0;font-size:.78rem;color:#64748b;}
+  .comm-head .live{display:inline-flex;align-items:center;gap:6px;font-size:.68rem;font-weight:800;
+    color:#0F766E;background:#E1F4F1;border:1px solid #BFE6E0;border-radius:999px;padding:6px 11px;}
+  .svc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:9px;margin-bottom:18px;}
+  .svc{display:flex;align-items:flex-start;gap:10px;width:100%;min-height:66px;text-align:left;
+    background:#fff;border:1px solid #DCE7EA;border-radius:11px;padding:11px 12px;
+    color:#12303A;text-decoration:none;font:inherit;cursor:pointer;transition:.15s;}
+  .svc:hover{border-color:#BFE6E0;background:#F4FBFA;transform:translateY(-1px);
+    box-shadow:0 8px 18px -14px rgba(15,118,110,.6);}
+  .svc .ico{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;
+    justify-content:center;background:#E1F4F1;color:#0B5F58;font-size:15px;flex:0 0 32px;}
+  .svc b{display:block;font-size:.77rem;font-weight:800;line-height:1.2;}
+  .svc small{display:block;margin-top:2px;font-size:.65rem;line-height:1.3;color:#64748b;}
+  .svc .arrow{margin-left:auto;color:#94A3B8;font-size:.75rem;padding-top:6px;}
+  .svc-form{margin:0;display:contents;}
+  body.dark-mode .comm-head h2{color:#e2e8f0;}
+  body.dark-mode .svc{background:#1e293b;border-color:#334155;color:#e2e8f0;}
+  body.dark-mode .svc .ico{background:#134E4A;color:#99F6E4;}
+  body.dark-mode .svc small{color:#94a3b8;}
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px,1fr)); gap:10px; margin-bottom:18px; }
+  .kpi-card { background:#fff; border-radius:11px; padding:12px; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,.05); border:1px solid #DCE7EA; border-left:4px solid #0F766E; }
   .kpi-card.danger{border-left-color:#dc3545;} .kpi-card.success{border-left-color:#28a745;} .kpi-card.warning{border-left-color:#ffc107;} .kpi-card.purple{border-left-color:#6f42c1;}
-  .kpi-number{font-size:2rem;font-weight:800;color:#333;line-height:1;} .kpi-label{font-size:.72rem;color:#666;margin-top:4px;}
+  .kpi-number{font-size:1.55rem;font-weight:800;color:#12303A;line-height:1;} .kpi-label{font-size:.68rem;color:#64748b;margin-top:4px;font-weight:600;}
   body.dark-mode .kpi-card{background:#2a2a2a;} body.dark-mode .kpi-number{color:#eee;}
-  .tab-nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;border-bottom:2px solid #dee2e6;padding-bottom:6px;}
-  .tab-btn{padding:7px 16px;border:none;background:#e9ecef;border-radius:6px 6px 0 0;cursor:pointer;font-size:.82rem;font-weight:600;color:#495057;transition:.2s;}
-  .tab-btn.active,.tab-btn:hover{background:#2575fc;color:#fff;}
+  .tab-nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;border-bottom:2px solid #DCE7EA;padding-bottom:7px;}
+  .tab-btn{padding:8px 15px;border:1px solid transparent;background:#EEF4F5;border-radius:9px;cursor:pointer;font-size:.79rem;font-weight:700;color:#475569;transition:.15s;min-height:40px;}
+  .tab-btn.active,.tab-btn:hover{background:#0F766E;color:#fff;border-color:#0F766E;}
   .tab-panel{display:none;} .tab-panel.active{display:block;}
   .section-card{background:#fff;border-radius:10px;padding:18px;box-shadow:0 2px 8px rgba(0,0,0,.06);margin-bottom:16px;}
   body.dark-mode .section-card{background:#2a2a2a;}
-  .section-title{font-size:1rem;font-weight:700;color:#2575fc;margin-bottom:12px;}
+  .section-title{font-size:.92rem;font-weight:800;color:#0B3A4A;margin-bottom:12px;}
+  body.dark-mode .section-title{color:#99F6E4;}
+  .msg-layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;}
   .badge{display:inline-block;padding:3px 9px;border-radius:12px;font-size:.72rem;font-weight:600;}
   .badge-success{background:#d1e7dd;color:#0f5132;} .badge-warning{background:#fff3cd;color:#856404;} .badge-danger{background:#f8d7da;color:#721c24;} .badge-info{background:#cff4fc;color:#055160;} .badge-purple{background:#e2d9f3;color:#4a2b8f;} .badge-secondary{background:#e2e3e5;color:#41464b;}
   .data-table{width:100%;border-collapse:collapse;font-size:.83rem;}
@@ -57,33 +81,93 @@
   .trigger-row{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #f0f0f0;}
   .trigger-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
   .trigger-dot.active{background:#28a745;} .trigger-dot.inactive{background:#adb5bd;}
-  @media(max-width:600px){.kpi-grid{grid-template-columns:repeat(2,1fr);} .tab-btn{font-size:.75rem;padding:6px 10px;}}
+  .em-tabs{display:none !important;}
+  @media(max-width:900px){
+    .msg-layout{grid-template-columns:1fr;}
+    .svc-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+  }
+  @media(max-width:600px){
+    .comm-container{padding:10px 8px 26px;}
+    .comm-head h2{font-size:1.12rem;}
+    .svc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
+    .svc{min-height:58px;padding:9px 9px;gap:7px;}
+    .svc .ico{width:26px;height:26px;flex-basis:26px;font-size:12px;}
+    .svc b{font-size:.7rem;}
+    .svc small{font-size:.58rem;}
+    .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
+    .kpi-card{padding:9px 7px;}
+    .kpi-number{font-size:1.25rem;}
+    .kpi-label{font-size:.58rem;}
+    .tab-nav{flex-wrap:nowrap;overflow-x:auto;gap:5px;padding-bottom:6px;}
+    .tab-btn{flex:0 0 auto;font-size:.72rem;padding:7px 11px;}
+    .section-card{padding:12px;border-radius:10px;}
+    .data-table{font-size:.75rem;}
+  }
 </style>
 
 <div class="comm-container">
   <!-- Header -->
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+  <div class="comm-head">
     <div>
-      <h2 style="margin:0;font-size:1.4rem;color:#2575fc;">💬 Communication &amp; Alerts</h2>
-      <p style="margin:2px 0 0;font-size:.82rem;color:#888;">Messaging, Notifications, and Smart Alert Triggers</p>
+      <h2>💬 Communication &amp; Alerts</h2>
+      <p>All your messaging, notification and alert services in one place.</p>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button class="btn btn-primary btn-sm" onclick="openModal('newDirectModal')">➕ Direct Message</button>
-      <form method="post" action="{% url 'module_communication:conversation_new_direct' %}" style="display:inline;" id="ceoChatForm">
-        {% csrf_token %}<input type="hidden" name="user_id" value="ceo">
-      </form>
-      <button class="btn btn-sm" style="background:#0f172a;color:#fff;" onclick="document.getElementById('ceoChatForm').submit()">🎛️ Contact Control Tower</button>
-      <button class="btn btn-sm" style="background:#6f42c1;color:#fff;" onclick="openModal('newGroupModal')">👥 New Group</button>
-      <button class="btn btn-sm" style="background:#fd7e14;color:#fff;" onclick="openModal('broadcastModal')">📢 Broadcast</button>
-      <button class="btn btn-success btn-sm" onclick="openModal('alertSendModal')">🔔 Send Alert</button>
-      {% if user.role == "admin" or user.is_superuser or user.role == "ceo" or user.role == "super_admin" %}
-      <a href="{% url 'module_sms:compose' %}" class="btn btn-sm" style="background:#e91e63;color:#fff;">📩 Bulk SMS</a>
-      {% endif %}
-      {% if user.role == "admin" %}
-      <a href="{% url 'module_communication:wa_inbox' %}" class="btn btn-sm" style="background:#25D366;color:#fff;">📲 WhatsApp Inbox{% if wa_inbox_unread %} ({{ wa_inbox_unread }}){% endif %}</a>
-      <a href="{% url 'module_communication:wa_school_settings' %}" class="btn btn-sm" style="background:#128C7E;color:#fff;">📞 WhatsApp Number</a>
-      {% endif %}
-    </div>
+    <span class="live">● Live hub</span>
+  </div>
+
+  <!-- Service hub: every communication service stays available here. -->
+  <div class="svc-grid" aria-label="Communication services">
+    <button type="button" class="svc" onclick="openModal('newDirectModal')">
+      <span class="ico">💬</span><span><b>Direct Message</b><small>Start a private 1-to-1 chat</small></span><span class="arrow">›</span>
+    </button>
+    <button type="button" class="svc" onclick="openModal('newGroupModal')">
+      <span class="ico">👥</span><span><b>New Group</b><small>Create a staff or class group</small></span><span class="arrow">›</span>
+    </button>
+    <button type="button" class="svc" onclick="openModal('broadcastModal')">
+      <span class="ico">📢</span><span><b>Broadcast</b><small>Announce to parents or staff</small></span><span class="arrow">›</span>
+    </button>
+    <button type="button" class="svc" onclick="openModal('alertSendModal')">
+      <span class="ico">🔔</span><span><b>Send Alert</b><small>Push an urgent notification</small></span><span class="arrow">›</span>
+    </button>
+    <button type="button" class="svc" onclick="openModal('addTriggerModal')">
+      <span class="ico">⚡</span><span><b>Alert Triggers</b><small>Automate attendance/fee alerts</small></span><span class="arrow">›</span>
+    </button>
+    <button type="button" class="svc" onclick="switchTab('tab-notifications', this)">
+      <span class="ico">🔕</span><span><b>Notifications</b><small>Your unread inbox</small></span><span class="arrow">›</span>
+    </button>
+    <button type="button" class="svc" onclick="switchTab('tab-logs', this)">
+      <span class="ico">📋</span><span><b>Alert Logs</b><small>Delivery and read receipts</small></span><span class="arrow">›</span>
+    </button>
+    <button type="button" class="svc" onclick="switchTab('tab-prefs', this)">
+      <span class="ico">⚙️</span><span><b>Preferences</b><small>Choose channels and digest</small></span><span class="arrow">›</span>
+    </button>
+    <form class="svc-form" method="post" action="{% url 'module_communication:conversation_new_direct' %}" id="ceoChatForm">
+      {% csrf_token %}<input type="hidden" name="user_id" value="ceo">
+      <button type="submit" class="svc">
+        <span class="ico">🎛️</span><span><b>Contact Control Tower</b><small>Platform support channel</small></span><span class="arrow">›</span>
+      </button>
+    </form>
+    {% if user.role == "admin" or user.is_superuser or user.role == "ceo" or user.role == "super_admin" %}
+    <a class="svc" href="{% url 'module_sms:compose' %}">
+      <span class="ico">📩</span><span><b>Bulk SMS</b><small>Send SMS to parents/staff</small></span><span class="arrow">›</span>
+    </a>
+    {% endif %}
+    {% if email_enabled %}
+    <a class="svc" href="{% url 'module_email:compose' %}">
+      <span class="ico">✉️</span><span><b>Email Composer</b><small>Send a formatted email</small></span><span class="arrow">›</span>
+    </a>
+    {% endif %}
+    {% if user.role == "admin" %}
+    <a class="svc" href="{% url 'module_communication:wa_inbox' %}">
+      <span class="ico">📲</span><span><b>WhatsApp Inbox</b><small>{% if wa_inbox_unread %}{{ wa_inbox_unread }} unread · {% endif %}Reply to parents</small></span><span class="arrow">›</span>
+    </a>
+    <a class="svc" href="{% url 'module_communication:wa_school_settings' %}">
+      <span class="ico">📞</span><span><b>WhatsApp Number</b><small>School receive number</small></span><span class="arrow">›</span>
+    </a>
+    {% endif %}
+    <a class="svc" href="{% url 'module_communication:news_home' %}">
+      <span class="ico">📰</span><span><b>News Centre</b><small>School announcements and news</small></span><span class="arrow">›</span>
+    </a>
   </div>
 
   {% if unread_count %}
@@ -122,17 +206,17 @@
   {% endif %}
 
   <!-- Tabs -->
-  <div class="tab-nav">
-    <button class="tab-btn active" onclick="switchTab('tab-messages',this)">💬 Messages</button>
-    <button class="tab-btn" onclick="switchTab('tab-triggers',this)">⚡ Alert Triggers</button>
-    <button class="tab-btn" onclick="switchTab('tab-notifications',this)">🔔 Notifications {% if unread_count %}<span class="badge badge-danger">{{ unread_count }}</span>{% endif %}</button>
-    <button class="tab-btn" onclick="switchTab('tab-logs',this)">📋 Alert Logs</button>
-    <button class="tab-btn" onclick="switchTab('tab-prefs',this)">⚙ Preferences</button>
+  <div class="tab-nav" role="tablist" aria-label="Communication sections">
+    <button class="tab-btn active" data-tab="tab-messages" onclick="switchTab('tab-messages',this)">💬 Messages</button>
+    <button class="tab-btn" data-tab="tab-notifications" onclick="switchTab('tab-notifications',this)">🔔 Notifications {% if unread_count %}<span class="badge badge-danger">{{ unread_count }}</span>{% endif %}</button>
+    <button class="tab-btn" data-tab="tab-triggers" onclick="switchTab('tab-triggers',this)">⚡ Alert Triggers</button>
+    <button class="tab-btn" data-tab="tab-logs" onclick="switchTab('tab-logs',this)">📋 Alert Logs</button>
+    <button class="tab-btn" data-tab="tab-prefs" onclick="switchTab('tab-prefs',this)">⚙ Preferences</button>
   </div>
 
   <!-- ═══ TAB: MESSAGES ═══ -->
   <div id="tab-messages" class="tab-panel active">
-    <div style="display:grid;grid-template-columns:320px 1fr;gap:16px;">
+    <div class="msg-layout">
 
       <!-- Conversation list -->
       <div>
@@ -608,8 +692,13 @@
   function switchTab(id, btn) {
     document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-    document.getElementById(id).classList.add("active");
-    btn.classList.add("active");
+    var panel = document.getElementById(id);
+    if (panel) panel.classList.add("active");
+    var tab = document.querySelector('.tab-btn[data-tab="' + id + '"]');
+    if (tab) tab.classList.add("active");
+    else if (btn && btn.classList.contains("tab-btn")) btn.classList.add("active");
+    var nav = document.querySelector(".tab-nav");
+    if (nav && tab && nav.scrollIntoView) nav.scrollIntoView({block: "nearest"});
   }
   function openModal(id) { document.getElementById(id).classList.add("open"); }
   function closeModal(id) { document.getElementById(id).classList.remove("open"); }

@@ -274,6 +274,52 @@ def teacher_dashboard(request):
     return render(request, "results/portal/teacher_dashboard.html", ctx)
 
 
+@login_required
+def teacher_communication(request):
+    """Private teacher inbox: only this teacher's conversations and notices.
+
+    Deliberately never loads the school-wide conversation list, alert logs or
+    legacy school notification feed used by the admin Communication hub.
+    """
+    user = request.user
+    if getattr(user, "role", None) not in ("teacher", "staff"):
+        return redirect(_home_for_role(user))
+
+    school = getattr(user, "school", None)
+    memberships = []
+    notifications = []
+    unread = 0
+    if school is not None:
+        from modules.communication.models import (
+            ConversationMember, Notification,
+        )
+        memberships = list(
+            ConversationMember.objects.filter(
+                user=user,
+                conversation__school=school,
+                conversation__is_active=True,
+            ).select_related("conversation").order_by("-conversation__created_at")
+        )
+        notifications = list(
+            Notification.objects.filter(school=school, user=user)
+            .order_by("-created_at")[:50]
+        )
+        unread = Notification.objects.filter(
+            school=school, user=user, is_read=False).count()
+
+    ctx = _portal_ctx(user, {"unread": unread, "school": school}, request)
+    ctx.update({
+        "d": {"school": school},
+        "school": school,
+        "memberships": memberships,
+        "notifications": notifications,
+        "unread": unread,
+        "page_title": "Communication",
+        "page_subtitle": "My Messages • My Notifications",
+    })
+    return render(request, "results/portal/teacher_communication.html", ctx)
+
+
 # ----------------------------------------------------------------------
 # Staff (non-teaching) portal
 # ----------------------------------------------------------------------
