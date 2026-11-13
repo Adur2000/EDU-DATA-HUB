@@ -22,17 +22,29 @@ body{
     display:flex;
     justify-content:space-between;
     align-items:center;
+    gap:12px;
     margin-bottom:15px;
+    flex-wrap:wrap;
 }
 
 .add-btn{
     padding:10px 14px;
     border-radius:8px;
+    border:0;
     color:white;
     text-decoration:none;
     font-weight:bold;
-    display:inline-block;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-height:44px;
+    cursor:pointer;
+    font:inherit;
 }
+.add-btn:hover{filter:brightness(1.08);}
+.auto-form{display:inline;margin:0;}
+.empty-note{background:#fff;color:#334155;border-radius:10px;padding:14px 16px;
+    font-size:13.5px;line-height:1.5;margin:0 0 12px;}
 
 .btn-green{ background:#10b981; }
 .btn-blue{ background:#6366f1; }
@@ -48,7 +60,15 @@ body{
 table{
     width:100%;
     border-collapse:collapse;
-    min-width:900px;
+    min-width:760px;
+}
+
+@media(max-width:768px){
+    .wrapper{padding:12px 10px;}
+    .header h2{font-size:1.05rem;}
+    .cell{height:66px;}
+    th,td{padding:7px 6px;font-size:12px;}
+    .lesson{padding:5px;font-size:11px;}
 }
 
 th, td{
@@ -73,7 +93,6 @@ th{
 .cell{
     height:80px;
     vertical-align:top;
-    cursor:pointer;
 }
 
 /* ================= LESSON ================= */
@@ -99,48 +118,45 @@ th{
 
     <!-- HEADER -->
     <div class="header">
-    <h2>📅 Weekly Timetable</h2>
+    <h2>{% if teacher_view %}📅 My Timetable{% else %}📅 Weekly Timetable{% endif %}</h2>
 
     <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        {% if teacher_view %}
+            {% if my_teacher %}
+            <a href="{% url 'download_teacher_timetable' %}?teacher={{ my_teacher.id }}"
+               class="add-btn btn-green">📥 Download my timetable</a>
+            {% endif %}
+        {% else %}
+            <a href="{% url 'add_timetable' %}" class="add-btn btn-green">➕ Add Lesson</a>
+            <form class="auto-form" method="post" action="{% url 'auto_schedule' %}"
+                  onsubmit="return confirm('Rebuild this school\'s timetable? Existing lessons will be replaced.');">
+                {% csrf_token %}
+                <button type="submit" class="add-btn btn-blue">🤖 Auto Generate</button>
+            </form>
+            <a href="{% url 'timeslot_list' %}" class="add-btn btn-orange">⏰ Time Slots</a>
+            <a href="{% url 'download_master_timetable' %}" class="add-btn btn-green">📥 Master PDF</a>
 
-        <a href="{% url 'add_timetable' %}" class="add-btn btn-green">
-            ➕ Add Lesson
-        </a>
-
-        <a href="{% url 'auto_schedule' %}" class="add-btn btn-blue">
-            🤖 Auto Generate
-        </a>
-
-        <a href="{% url 'timeslot_list' %}" class="add-btn btn-orange">
-            ⏰ Time Slots
-        </a>
-        <a href="{% url 'download_master_timetable' %}" class="add-btn btn-green">
-    📥 Master PDF
-</a>
-
-        <!-- 👇 PUT FORM HERE -->
-        <form method="GET" action="{% url 'download_teacher_timetable' %}"
-              style="display:flex; gap:5px; align-items:center;">
-
-            <select name="teacher"
-                    style="padding:8px;border-radius:6px;border:none;">
-
-                <option value="">👨‍🏫 Select Teacher</option>
-
-                {% for t in teachers %}
-                    <option value="{{ t.id }}">{{ t.full_name }}</option>
-                {% endfor %}
-
-            </select>
-
-            <button type="submit" class="add-btn btn-blue">
-                Download
-            </button>
-
-        </form>
-
+            <form method="GET" action="{% url 'download_teacher_timetable' %}"
+                  style="display:flex; gap:5px; align-items:center;">
+                <select name="teacher" aria-label="Teacher"
+                        style="padding:8px;border-radius:6px;border:none;min-height:40px;">
+                    <option value="">👨‍🏫 Select Teacher</option>
+                    {% for t in teachers %}
+                        <option value="{{ t.id }}">{{ t.full_name }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="add-btn btn-blue">Download</button>
+            </form>
+        {% endif %}
     </div>
 </div>
+
+    {% if teacher_view and not my_teacher %}
+    <p class="empty-note">No teacher profile is linked to this login yet. Ask your school admin to link your account.</p>
+    {% endif %}
+    {% if not timetable %}
+    <p class="empty-note">{% if teacher_view %}No lessons have been assigned to you yet.{% else %}No lessons yet — add one or use Auto Generate.{% endif %}</p>
+    {% endif %}
         
     <!-- TABLE -->
     <div class="card">
@@ -176,14 +192,13 @@ th{
 
                         {% for t in timetable %}
 
-                            {% if t.timeslot.id == slot.id %}
+                            {% if t.timeslot.day == d and t.timeslot.start_time == slot.start_time and t.timeslot.end_time == slot.end_time %}
 
-                                <div class="lesson"
-                                     onclick="window.location.href='{% url 'edit_timetable' t.id %}'">
+                                                                <div class="lesson"{% if not teacher_view %} onclick="window.location.href='{% url 'edit_timetable' t.id %}'"{% endif %}>
 
                                     <strong>{{ t.subject.name }}</strong><br>
-                                    {{ t.class_obj }} - {{ t.stream }}<br>
-                                    <small>{{ t.teacher.full_name }}</small>
+                                    {{ t.class_obj }}{% if t.stream %} - {{ t.stream }}{% endif %}<br>
+                                    {% if not teacher_view %}<small>{{ t.teacher.full_name }}</small>{% endif %}
 
                                 </div>
 

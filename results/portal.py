@@ -541,6 +541,28 @@ def portal_nav(role, user=None):
                                  dash, key, perms=_perms)
             school_life.append(item)
         nav += _grp(school_life, "School life")
+        # Tuition Room: visible to every teacher. School admins run the admin
+        # room; a teacher lands in the tutor view, and the item is marked
+        # locked when the school has no active tuition subscription.
+        tuition_item = None
+        try:
+            from .tuition_auth import entitlement_for
+            tuition_school = getattr(user, "school", None)
+            entitled = bool(
+                tuition_school is not None
+                and entitlement_for(tuition_school).get("allowed")
+            )
+            tuition_item = {
+                "label": "Tuition Management",
+                "icon": "wallet",
+                "url": _r("tuition_dashboard" if entitled else "tuition_access_denied"),
+            }
+            if not entitled:
+                tuition_item["badge"] = "Locked"
+        except Exception:
+            tuition_item = None
+        if tuition_item:
+            nav += _grp([tuition_item], "Tuition")
         # Staff and account
         nav += _grp([
             {"label": "HR & Staff Services", "icon": "briefcase", "url": _r("teacher_hr_services")},

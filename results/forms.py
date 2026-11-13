@@ -3,7 +3,7 @@ from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.hashers import make_password
 from .models import (
     Result, SchoolFeatureAccess, Subject, Student, Exam,
-    Teacher, TeacherPermission, SchoolClass,
+    Teacher, TeacherPermission, SchoolClass, Stream, TimeSlot,
     Election, Candidate, UserProfile, School,
     Fee, Message, LearningMaterial, Term,
     SubscriptionPlan, TuitionEntitlement,
@@ -663,7 +663,26 @@ class TimetableForm(forms.ModelForm):
 
     class Meta:
         model = Timetable
-        fields = "__all__"
+        # `school` is deliberately absent: it is taken from the signed-in
+        # admin's own tenant, never from a dropdown (which used to list every
+        # school in the system).
+        fields = ["class_obj", "stream", "subject", "teacher", "timeslot", "room"]
+
+    def __init__(self, *args, school=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.school = school
+        self.fields["stream"].required = False
+        self.fields["stream"].help_text = "Leave blank to use the class's stream."
+        if school is not None:
+            self.fields["class_obj"].queryset = SchoolClass.objects.filter(
+                school=school).select_related("stream")
+            self.fields["stream"].queryset = Stream.objects.filter(school=school)
+            self.fields["subject"].queryset = Subject.objects.filter(school=school)
+            self.fields["teacher"].queryset = Teacher.objects.filter(school=school)
+            # Only day-bound slots are valid lesson destinations; legacy
+            # time-only rows cannot appear on a weekly grid.
+            self.fields["timeslot"].queryset = TimeSlot.objects.filter(
+                school=school).exclude(day="").order_by("day", "start_time")
 
     def clean(self):
 
@@ -674,11 +693,27 @@ class TimetableForm(forms.ModelForm):
         class_obj = cleaned_data.get("class_obj")
         stream = cleaned_data.get("stream")
 
+        # The class already knows its stream; an admin should not have to pick
+        # it twice (and it prevents a lesson landing in the wrong stream).
+        if class_obj is not None and stream is None and class_obj.stream_id:
+            stream = class_obj.stream
+            cleaned_data["stream"] = stream
+
+        # Tenant isolation: every selected object must belong to this school.
+        if self.school is not None:
+            for field in ("teacher", "timeslot", "class_obj", "subject"):
+                obj = cleaned_data.get(field)
+                if obj is not None and getattr(obj, "school_id", None) != self.school.pk:
+                    self.add_error(field, "That record belongs to another school.")
+            if stream is not None and getattr(stream, "school_id", None) != self.school.pk:
+                self.add_error("stream", "That stream belongs to another school.")
+
         if teacher and timeslot:
 
             conflict = Timetable.objects.filter(
                 teacher=teacher,
-                timeslot=timeslot
+                timeslot=timeslot,
+                school=self.school,
             )
 
             if self.instance.pk:
@@ -694,7 +729,8 @@ class TimetableForm(forms.ModelForm):
             conflict = Timetable.objects.filter(
                 class_obj=class_obj,
                 stream=stream,
-                timeslot=timeslot
+                timeslot=timeslot,
+                school=self.school,
             )
 
             if self.instance.pk:
@@ -714,7 +750,7 @@ from .models import TimeSlot
 class TimeSlotForm(forms.ModelForm):
     class Meta:
         model = TimeSlot
-        fields = ["start_time", "end_time"]
+        fields = ["day", "start_time", "end_time"]
         widgets = {
             "start_time": forms.TimeInput(attrs={"type": "time"}),
             "end_time": forms.TimeInput(attrs={"type": "time"}),

@@ -13137,57 +13137,88 @@ def delete_stream(request, id):
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.views.decorators.http import require_POST
 from .forms import TimetableForm
 from .utils import get_school
 
 
+TIMETABLE_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+
+
+def _is_school_admin(user):
+    return bool(
+        getattr(user, "is_superuser", False)
+        or getattr(user, "role", "") in ("admin", "ceo", "super_admin")
+    )
+
+
+def _timetable_denied(request):
+    messages.error(request, "Only a school admin can change the timetable.")
+    return redirect("timetable_grid")
+
+
+def _time_ranges(slots):
+    """Unique (start, end) columns, independent of the slot's day."""
+    ranges = {}
+    for slot in slots:
+        ranges.setdefault((slot.start_time, slot.end_time), slot)
+    return sorted(ranges.values(), key=lambda s: (s.start_time, s.end_time))
+
+
+@login_required
+@require_perm("can_view_timetable")
 def add_timetable(request):
+    if not _is_school_admin(request.user):
+        return _timetable_denied(request)
 
     school = get_school(request.user)
+    if school is None:
+        messages.error(request, "No school is linked to this account.")
+        return redirect("timetable_grid")
 
-    if request.method == "POST":
-
-        form = TimetableForm(request.POST)
-
-        if form.is_valid():
-            timetable = form.save(commit=False)
-
-            # 🔥 MUST BE SET BEFORE ANY SAVE OR ACCESS
-            timetable.school = school
-
-            timetable.save()
-
-            messages.success(request, "Timetable saved successfully!")
-            return redirect("timetable_grid")
-
-    else:
-        form = TimetableForm()
+    form = TimetableForm(request.POST or None, school=school)
+    if request.method == "POST" and form.is_valid():
+        timetable = form.save(commit=False)
+        timetable.school = school
+        timetable.save()
+        messages.success(request, "Lesson added to the timetable.")
+        return redirect("timetable_grid")
 
     return render(request, "results/add_timetable.html", {
-        "form": form
+        "form": form,
+        "school": school,
     })
 
-    print("USER:", request.user)
-    print("SCHOOL:", get_school(request.user))
 
 @login_required
 @require_perm("can_view_timetable")
 def timetable_grid(request):
-
     school = get_school(request.user)
+    if school is None:
+        messages.error(request, "No school is linked to this account.")
+        return redirect("login")
 
-    days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+    days = TIMETABLE_DAYS
+    teacher_view = getattr(request.user, "role", "") == "teacher"
+    my_teacher = None
+    if teacher_view:
+        my_teacher = Teacher.objects.filter(
+            school=school, user=request.user).first()
 
-    timeslots = TimeSlot.objects.filter(school=school)
-    timetable = Timetable.objects.filter(school=school)
+    all_slots = list(TimeSlot.objects.filter(school=school).exclude(day=""))
+    timeslots = _time_ranges(all_slots)
+    timetable = Timetable.objects.filter(school=school).select_related(
+        "subject", "class_obj", "stream", "teacher", "timeslot")
+
+    if teacher_view:
+        timetable = timetable.filter(
+            teacher=my_teacher) if my_teacher else timetable.none()
 
     classes = SchoolClass.objects.filter(school=school)
     streams = Stream.objects.filter(school=school)
     subjects = Subject.objects.filter(school=school)
     teachers = Teacher.objects.filter(school=school)
-
-    # 🔥 PRE-CALCULATE CONFLICTS
-    conflicts = Timetable.objects.filter(school=school)
 
     return render(request, "results/timetable_grid.html", {
         "days": days,
@@ -13197,28 +13228,33 @@ def timetable_grid(request):
         "streams": streams,
         "subjects": subjects,
         "teachers": teachers,
-        "conflicts": conflicts,
+        "teacher_view": teacher_view,
+        "my_teacher": my_teacher,
+        "conflicts": timetable,
+        "timeslot_choices": all_slots,
     })
 
-@csrf_exempt
+
 @login_required
+@csrf_exempt
 def move_timetable(request):
+    if not _is_school_admin(request.user):
+        return JsonResponse({"ok": False, "error": "Not allowed."}, status=403)
 
-    data = json.loads(request.body)
+    try:
+        data = json.loads(request.body)
+        timetable = Timetable.objects.get(id=data["id"])
+        slot = TimeSlot.objects.get(id=data["slot"])
+    except (ValueError, KeyError, Timetable.DoesNotExist, TimeSlot.DoesNotExist):
+        return JsonResponse({"ok": False, "error": "Lesson or slot not found."}, status=404)
 
-    timetable = Timetable.objects.get(id=data["id"])
-    slot = TimeSlot.objects.get(id=data["slot"])
-
-    requester_school = get_school(request.user)
-    if requester_school is not None and timetable.school_id != requester_school.pk:
+    school = get_school(request.user)
+    if school is None or timetable.school_id != school.pk or slot.school_id != school.pk:
         return JsonResponse({"ok": False, "error": "That timetable belongs to another school."}, status=403)
 
-    # ⚠ CONFLICT CHECK
     conflict = Timetable.objects.filter(
-        teacher=timetable.teacher,
-        timeslot=slot
+        school=school, teacher=timetable.teacher, timeslot=slot
     ).exclude(id=timetable.id).exists()
-
     if conflict:
         return JsonResponse({
             "status": "error",
@@ -13226,52 +13262,140 @@ def move_timetable(request):
         })
 
     timetable.timeslot = slot
-    timetable.save()
-
+    timetable.save(update_fields=["timeslot"])
     return JsonResponse({"status": "ok"})
 
 
+@login_required
+@require_POST
+@require_perm("can_view_timetable")
 def auto_schedule(request):
+    """Build a complete, conflict-free week for every class.
+
+    Rules:
+      * Only this school's classes, subjects, teachers and slots are used.
+      * A slot is created for each weekday × existing time range when the
+        school's slots have no day set (the legacy data problem).
+      * A teacher is only booked for a subject they actually teach; the class
+        teacher gets first refusal on their own class.
+      * Every class gets at most one lesson per slot, and no teacher is in two
+        classes at once; workload is balanced so every assigned teacher gets
+        lessons.
+      * The school's previous generated timetable is replaced atomically.
+    """
+    if not _is_school_admin(request.user):
+        messages.error(request, "Only a school admin can auto-generate the timetable.")
+        return redirect("timetable_grid")
 
     school = get_school(request.user)
+    if school is None:
+        messages.error(request, "No school is linked to this account.")
+        return redirect("timetable_grid")
 
-    teachers = list(Teacher.objects.filter(school=school))
+    teachers = list(Teacher.objects.filter(school=school).prefetch_related("subjects"))
     subjects = list(Subject.objects.filter(school=school))
-    classes = list(SchoolClass.objects.filter(school=school))
-    slots = list(TimeSlot.objects.filter(school=school))
+    classes = list(SchoolClass.objects.filter(school=school).select_related("stream"))
+    ranges = _time_ranges(list(TimeSlot.objects.filter(school=school)))
 
-    timetable = []
+    if not ranges:
+        messages.error(request, "Add at least one time slot before generating the timetable.")
+        return redirect("timeslot_list")
+    if not teachers or not subjects:
+        messages.error(request, "Add teachers and subjects before generating the timetable.")
+        return redirect("timetable_grid")
 
-    teacher_load = {t.id: 0 for t in teachers}
+    usable_classes = [c for c in classes if c.stream_id]
+    if not usable_classes:
+        messages.error(
+            request,
+            "Every class needs a stream before a timetable can be generated.",
+        )
+        return redirect("timetable_grid")
 
-    for slot in slots:
-        for class_obj in classes:
-
-            # pick least loaded teacher
-            teacher = sorted(teachers, key=lambda t: teacher_load[t.id])[0]
-
-            subject = subjects[(slot.id + class_obj.id) % len(subjects)]
-
-            # CONFLICT CHECK
-            conflict = Timetable.objects.filter(
-                teacher=teacher,
-                timeslot=slot
-            ).exists()
-
-            if conflict:
-                continue
-
-            Timetable.objects.create(
-                school=school,
-                class_obj=class_obj,
-                stream=class_obj.stream,
-                subject=subject,
-                teacher=teacher,
-                timeslot=slot
+    # One slot per weekday per time range. Existing slots are reused, so
+    # running this twice never duplicates columns.
+    week_slots = []
+    for day in TIMETABLE_DAYS:
+        for rng in ranges:
+            slot, _ = TimeSlot.objects.get_or_create(
+                school=school, day=day,
+                start_time=rng.start_time, end_time=rng.end_time,
             )
+            week_slots.append(slot)
+    week_slots.sort(key=lambda s: (TIMETABLE_DAYS.index(s.day), s.start_time))
 
-            teacher_load[teacher.id] += 1
+    taught = {
+        t.id: {s.id for s in t.subjects.all()}
+        for t in teachers
+    }
+    pools = {}
+    for subject in subjects:
+        pool = [t for t in teachers if subject.id in taught.get(t.id, set())]
+        # A subject nobody is marked for is offered to all teachers rather
+        # than being silently dropped from the timetable.
+        pools[subject.id] = pool or teachers
 
+    loads = {t.id: 0 for t in teachers}
+    busy = set()
+    created = 0
+    used_teachers = set()
+
+    try:
+        with transaction.atomic():
+            Timetable.objects.filter(school=school).delete()
+            for class_index, class_obj in enumerate(usable_classes):
+                ordered_subjects = subjects[class_index:] + subjects[:class_index]
+                for slot_index, slot in enumerate(week_slots):
+                    chosen = None
+                    for offset in range(len(ordered_subjects)):
+                        subject = ordered_subjects[(slot_index + offset) % len(ordered_subjects)]
+                        candidates = [
+                            t for t in pools[subject.id]
+                            if (t.id, slot.id) not in busy
+                        ]
+                        if not candidates:
+                            continue
+                        candidates.sort(key=lambda t: (
+                            loads[t.id],
+                            0 if t.id == class_obj.teacher_id else 1,
+                            t.full_name or "",
+                        ))
+                        chosen = (subject, candidates[0])
+                        break
+
+                    if chosen is None:
+                        continue
+                    subject, teacher = chosen
+                    Timetable.objects.create(
+                        school=school,
+                        class_obj=class_obj,
+                        stream=class_obj.stream,
+                        subject=subject,
+                        teacher=teacher,
+                        timeslot=slot,
+                    )
+                    busy.add((teacher.id, slot.id))
+                    loads[teacher.id] += 1
+                    used_teachers.add(teacher.id)
+                    created += 1
+    except Exception:
+        messages.error(request, "The timetable could not be generated. Please try again.")
+        return redirect("timetable_grid")
+
+    missing = [
+        t.full_name for t in teachers
+        if t.id not in used_teachers and taught.get(t.id)
+    ]
+    message = (
+        f"Timetable generated: {created} lessons across "
+        f"{len(usable_classes)} classes and {len(used_teachers)} teachers."
+    )
+    if missing:
+        message += (
+            " No lesson was available for: " + ", ".join(missing)
+            + " (check their subject allocation)."
+        )
+    messages.success(request, message)
     return redirect("timetable_grid")
 
 
@@ -13299,16 +13423,18 @@ def teacher_workload(request):
 
 
 
-from django.http import JsonResponse
-
+@login_required
 def check_conflict(request):
+    school = get_school(request.user)
+    if school is None:
+        return JsonResponse({"conflict": False})
 
     teacher_id = request.GET.get("teacher")
     slot_id = request.GET.get("slot")
-
     exists = Timetable.objects.filter(
+        school=school,
         teacher_id=teacher_id,
-        timeslot_id=slot_id
+        timeslot_id=slot_id,
     ).exists()
 
     return JsonResponse({"conflict": exists})
@@ -13334,6 +13460,8 @@ from .utils import get_school  # adjust if needed
 
 @login_required
 def timeslot_list(request):
+    if not _is_school_admin(request.user):
+        return _timetable_denied(request)
 
     school = get_school(request.user)
 
@@ -13353,6 +13481,8 @@ from .utils import get_school
 
 @login_required
 def add_timeslot(request):
+    if not _is_school_admin(request.user):
+        return _timetable_denied(request)
 
     school = get_school(request.user)
 
@@ -13377,15 +13507,25 @@ from django.shortcuts import render, get_object_or_404, redirect
 from .models import Timetable
 from .forms import TimetableForm
 
+@login_required
 def edit_timetable(request, id):
+    if not _is_school_admin(request.user):
+        return _timetable_denied(request)
+
+    school = get_school(request.user)
     timetable = get_object_or_404(Timetable, id=id)
+    if school is None or timetable.school_id != school.pk:
+        messages.error(request, "That lesson belongs to another school.")
+        return redirect("timetable_grid")
 
-    form = TimetableForm(request.POST or None, instance=timetable)
+    form = TimetableForm(request.POST or None, instance=timetable, school=school)
 
-    if request.method == "POST":
-        if form.is_valid():
-            form.save()
-            return redirect("timetable_grid")
+    if request.method == "POST" and form.is_valid():
+        lesson = form.save(commit=False)
+        lesson.school = school
+        lesson.save()
+        messages.success(request, "Lesson updated.")
+        return redirect("timetable_grid")
 
     return render(request, "results/edit_timetable.html", {
         "form": form,
@@ -13398,48 +13538,59 @@ from reportlab.lib import colors
 
 from .models import Timetable, TimeSlot
 
+@login_required
+@require_perm("can_view_timetable")
 def download_teacher_timetable(request):
     from .audit import log_event, EVENT_TYPE_DOWNLOAD
-    log_event(request.user, getattr(request.user, "school", None),
-              "Downloaded teacher timetable",
-              action_type=EVENT_TYPE_DOWNLOAD, module="timetable",
-              model_name="Timetable", request=request)
+
+    school = get_school(request.user)
+    if school is None:
+        return HttpResponse("No school linked to this account", status=403)
 
     teacher_id = request.GET.get("teacher")
+    if getattr(request.user, "role", "") == "teacher":
+        # A teacher can only ever download their own timetable.
+        own = Teacher.objects.filter(school=school, user=request.user).first()
+        if own is None:
+            return HttpResponse("No teacher profile is linked to this account", status=403)
+        teacher_id = own.id
+    elif not _is_school_admin(request.user):
+        return HttpResponse("Not allowed", status=403)
 
     if not teacher_id:
         return HttpResponse("Teacher ID is required", status=400)
+    teacher = Teacher.objects.filter(id=teacher_id, school=school).first()
+    if teacher is None:
+        return HttpResponse("Teacher not found in this school", status=404)
+
+    log_event(request.user, school, "Downloaded teacher timetable",
+              action_type=EVENT_TYPE_DOWNLOAD, module="timetable",
+              model_name="Timetable", request=request)
 
     response = HttpResponse(content_type='application/pdf')
-    response['Content-Disposition'] = 'attachment; filename="teacher_timetable.pdf"'
+    response['Content-Disposition'] = (
+        f'attachment; filename="{teacher.full_name or "teacher"}_timetable.pdf"'
+    )
 
     doc = SimpleDocTemplate(response)
+    days = TIMETABLE_DAYS
+    ranges = _time_ranges(list(TimeSlot.objects.filter(school=school)))
+    timetable = Timetable.objects.filter(
+        school=school, teacher=teacher
+    ).select_related("subject", "class_obj", "timeslot")
 
-    days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
-    timeslots = list(TimeSlot.objects.all().order_by("start_time"))
-
-    timetable = Timetable.objects.filter(teacher_id=teacher_id)
-
-    # CACHE lessons (FAST FIX 🚀)
-    lesson_map = {}
-    for lesson in timetable:
-        lesson_map[(lesson.timeslot_id, lesson.class_obj_id)] = lesson
-
-    data = [["Day / Time"] + [f"{t.start_time}-{t.end_time}" for t in timeslots]]
-
+    data = [["Day / Time"] + [f"{r.start_time}-{r.end_time}" for r in ranges]]
     for day in days:
         row = [day]
-
-        for slot in timeslots:
-            lesson = timetable.filter(timeslot=slot).first()
-
-            if lesson:
-                cell = f"{lesson.subject}\n{lesson.class_obj}"
-            else:
-                cell = "FREE"
-
-            row.append(cell)
-
+        for rng in ranges:
+            lesson = timetable.filter(
+                timeslot__day=day,
+                timeslot__start_time=rng.start_time,
+                timeslot__end_time=rng.end_time,
+            ).first()
+            row.append(
+                f"{lesson.subject}\n{lesson.class_obj}" if lesson else "FREE"
+            )
         data.append(row)
 
     table = Table(data)
@@ -13457,10 +13608,20 @@ def download_teacher_timetable(request):
 
     return response
 
+@login_required
+@require_perm("can_view_timetable")
 def download_master_timetable(request):
     from .audit import log_event, EVENT_TYPE_DOWNLOAD
-    log_event(request.user, getattr(request.user, "school", None),
-              "Downloaded master timetable",
+
+    if not _is_school_admin(request.user):
+        messages.error(request, "Only a school admin can download the master timetable.")
+        return redirect("timetable_grid")
+
+    school = get_school(request.user)
+    if school is None:
+        return HttpResponse("No school linked to this account", status=403)
+
+    log_event(request.user, school, "Downloaded master timetable",
               action_type=EVENT_TYPE_DOWNLOAD, module="timetable",
               model_name="Timetable", request=request)
 
@@ -13468,30 +13629,25 @@ def download_master_timetable(request):
     response['Content-Disposition'] = 'attachment; filename="master_timetable.pdf"'
 
     doc = SimpleDocTemplate(response)
-
-    days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
-    timeslots = list(TimeSlot.objects.all().order_by("start_time"))
-
-    timetable = Timetable.objects.select_related(
+    days = TIMETABLE_DAYS
+    ranges = _time_ranges(list(TimeSlot.objects.filter(school=school)))
+    timetable = Timetable.objects.filter(school=school).select_related(
         "subject", "class_obj", "teacher", "timeslot"
     )
 
-    data = [["Day / Time"] + [f"{t.start_time}-{t.end_time}" for t in timeslots]]
-
+    data = [["Day / Time"] + [f"{r.start_time}-{r.end_time}" for r in ranges]]
     for day in days:
         row = [day]
-
-        for slot in timeslots:
-
-            lesson = timetable.filter(timeslot=slot).first()
-
-            if lesson:
-                cell = f"{lesson.subject}\n{lesson.class_obj}\n{lesson.teacher}"
-            else:
-                cell = "FREE"
-
-            row.append(cell)
-
+        for rng in ranges:
+            lesson = timetable.filter(
+                timeslot__day=day,
+                timeslot__start_time=rng.start_time,
+                timeslot__end_time=rng.end_time,
+            ).first()
+            row.append(
+                f"{lesson.subject}\n{lesson.class_obj}\n{lesson.teacher}"
+                if lesson else "FREE"
+            )
         data.append(row)
 
     table = Table(data)

@@ -301,6 +301,16 @@ def tuition_guard(section=""):
                 getattr(school, "tenant_mode", "full_school") == "tuition_only")
             tutor_record = linked_tutor(user, school)
             is_linked_tutor = tutor_record is not None
+            # Teachers use the read/write Tutor Portal, never the admin room —
+            # even if a school-level can_manage_tuition flag is left over.
+            if (role == "teacher" and not school_is_tuition_only
+                    and not is_linked_tutor):
+                messages.error(
+                    request,
+                    "Teachers use the Tutor Portal. Ask your tuition "
+                    "administrator to link your tutor profile.",
+                )
+                return redirect("teacher_dashboard")
             if not has_perm_flag(user, "can_manage_tuition") and not (
                     school_is_tuition_only or is_linked_tutor):
                 messages.error(
