@@ -50,6 +50,18 @@ def get_school(request):
     return getattr(request.user, "school", None)
 
 
+def _vehicle_in_scope(pk, school):
+    """Fetch a vehicle, pinned to the school unless this is Control Tower."""
+    qs = Vehicle.objects.filter(school=school) if school else Vehicle.objects.all()
+    return qs.get(pk=pk)
+
+
+def _driver_in_scope(pk, school):
+    """Fetch a driver, pinned to the school unless this is Control Tower."""
+    qs = Driver.objects.filter(school=school) if school else Driver.objects.all()
+    return qs.get(pk=pk)
+
+
 def active_driver_for(user):
     """The Driver record linked to this account (Driver Tracking Mode's
     identity — there is no separate driver login)."""
@@ -360,6 +372,11 @@ def vehicle_add(request):
             fuel_type=request.POST.get("fuel_type", "diesel"),
             odometer_km=Decimal(request.POST.get("odometer_km", "0") or "0"),
             status=request.POST.get("status", "active"),
+            assigned_route=(
+                TransportRoute.objects.filter(
+                    pk=request.POST.get("assigned_route") or 0, school=school,
+                ).first()
+            ),
             insurance_expiry=request.POST.get("insurance_expiry") or None,
             inspection_date=request.POST.get("inspection_date") or None,
             ntsa_inspection_expiry=request.POST.get("ntsa_inspection_expiry") or None,
@@ -390,6 +407,11 @@ def vehicle_edit(request, pk):
         vehicle.capacity = int(request.POST.get("capacity", vehicle.capacity))
         vehicle.fuel_type = request.POST.get("fuel_type", vehicle.fuel_type)
         vehicle.status = request.POST.get("status", vehicle.status)
+        route_id = (request.POST.get("assigned_route") or "").strip()
+        vehicle.assigned_route = (
+            TransportRoute.objects.filter(pk=route_id, school=school).first()
+            if route_id else None
+        )
         vehicle.odometer_km = Decimal(request.POST.get("odometer_km", str(vehicle.odometer_km)) or "0")
         vehicle.insurance_expiry = request.POST.get("insurance_expiry") or vehicle.insurance_expiry
         vehicle.inspection_date = request.POST.get("inspection_date") or vehicle.inspection_date
@@ -432,6 +454,11 @@ def driver_add(request):
         return redirect("module_transport:dashboard")
     try:
         assigned_vehicle_id = request.POST.get("assigned_vehicle") or None
+        if assigned_vehicle_id and not Vehicle.objects.filter(
+            pk=assigned_vehicle_id, school=school,
+        ).exists():
+            messages.error(request, "That vehicle belongs to a different school.")
+            return redirect("module_transport:dashboard")
         driver = Driver.objects.create(
             school=school,
             name=request.POST["name"].strip(),
@@ -466,7 +493,13 @@ def driver_edit(request, pk):
         driver.license_expiry = request.POST.get("license_expiry") or driver.license_expiry
         driver.contact = request.POST.get("contact", driver.contact).strip()
         driver.emergency_contact = request.POST.get("emergency_contact", driver.emergency_contact).strip()
-        driver.assigned_vehicle_id = request.POST.get("assigned_vehicle") or None
+        assigned_vehicle_id = request.POST.get("assigned_vehicle") or None
+        if assigned_vehicle_id and not Vehicle.objects.filter(
+            pk=assigned_vehicle_id, school=school,
+        ).exists():
+            messages.error(request, "That vehicle belongs to a different school.")
+            return redirect("module_transport:dashboard")
+        driver.assigned_vehicle_id = assigned_vehicle_id
         driver.status = request.POST.get("status", driver.status)
         driver.notes = request.POST.get("notes", driver.notes).strip()
         if request.FILES.get("photo"):
@@ -591,7 +624,11 @@ def stop_add(request, route_pk):
 @subscription_required
 @require_POST
 def stop_delete(request, pk):
-    stop = get_object_or_404(RouteStop, pk=pk)
+    school = get_school(request)
+    stop = (
+        get_object_or_404(RouteStop, pk=pk, route__school=school)
+        if school else get_object_or_404(RouteStop, pk=pk)
+    )
     stop.delete()
     messages.success(request, "Stop removed.")
     return redirect("module_transport:dashboard")
@@ -614,18 +651,47 @@ def assignment_add(request):
         stop_id = request.POST.get("stop_id") or None
         academic_year_id = request.POST.get("academic_year_id") or None
 
+        # Every linked record must belong to the acting school.
+        student = Student.objects.filter(pk=student_id, school=school).first()
+        vehicle = Vehicle.objects.filter(pk=vehicle_id, school=school).first()
+        route = (
+            TransportRoute.objects.filter(pk=route_id, school=school).first()
+            if route_id else None
+        )
+        stop = (
+            RouteStop.objects.filter(pk=stop_id, route__school=school).first()
+            if stop_id else None
+        )
+        academic_year = (
+            AcademicYear.objects.filter(pk=academic_year_id, school=school).first()
+            if academic_year_id else None
+        )
+        if not student or not vehicle:
+            messages.error(request, "Student or vehicle not found in this school.")
+            return redirect("module_transport:dashboard")
+        if route_id and not route:
+            messages.error(request, "That route belongs to a different school.")
+            return redirect("module_transport:dashboard")
+        if stop_id and not stop:
+            messages.error(request, "That stop belongs to a different school.")
+            return redirect("module_transport:dashboard")
+        if academic_year_id and not academic_year:
+            messages.error(request, "That academic year belongs to a different school.")
+            return redirect("module_transport:dashboard")
+
         # Deactivate any existing active assignment for same student + year
         StudentBusAssignment.objects.filter(
-            student_id=student_id, academic_year_id=academic_year_id, is_active=True
+            school=school, student=student,
+            academic_year=academic_year, is_active=True,
         ).update(is_active=False)
 
         assignment = StudentBusAssignment.objects.create(
             school=school,
-            student_id=student_id,
-            vehicle_id=vehicle_id,
-            route_id=route_id,
-            stop_id=stop_id,
-            academic_year_id=academic_year_id,
+            student=student,
+            vehicle=vehicle,
+            route=route,
+            stop=stop,
+            academic_year=academic_year,
             seat_number=request.POST.get("seat_number", "").strip(),
             is_active=True,
         )
@@ -657,7 +723,11 @@ def _generate_qr(assignment):
 @subscription_required
 @require_POST
 def assignment_delete(request, pk):
-    assignment = get_object_or_404(StudentBusAssignment, pk=pk)
+    school = get_school(request)
+    assignment = (
+        get_object_or_404(StudentBusAssignment, pk=pk, school=school)
+        if school else get_object_or_404(StudentBusAssignment, pk=pk)
+    )
     assignment.is_active = False
     assignment.save(update_fields=["is_active"])
     messages.success(request, "Student unassigned from bus.")
@@ -667,7 +737,11 @@ def assignment_delete(request, pk):
 @login_required
 @subscription_required
 def assignment_qr(request, pk):
-    assignment = get_object_or_404(StudentBusAssignment, pk=pk)
+    school = get_school(request)
+    assignment = (
+        get_object_or_404(StudentBusAssignment, pk=pk, school=school)
+        if school else get_object_or_404(StudentBusAssignment, pk=pk)
+    )
     if not assignment.qr_code:
         _generate_qr(assignment)
         assignment.refresh_from_db()
@@ -691,12 +765,19 @@ def boarding_add(request):
         return redirect("module_transport:dashboard")
     try:
         record_date = request.POST.get("date") or timezone.now().date()
-        student_id = request.POST["student_id"]
-        vehicle_id = request.POST["vehicle_id"]
+        student = Student.objects.filter(
+            pk=request.POST["student_id"], school=school,
+        ).first()
+        vehicle = Vehicle.objects.filter(
+            pk=request.POST["vehicle_id"], school=school,
+        ).first()
+        if not student or not vehicle:
+            messages.error(request, "Student or vehicle not found in this school.")
+            return redirect("module_transport:dashboard")
         obj, _ = BoardingRecord.objects.get_or_create(
             school=school,
-            student_id=student_id,
-            vehicle_id=vehicle_id,
+            student=student,
+            vehicle=vehicle,
             date=record_date,
         )
         obj.morning_boarded = request.POST.get("morning_boarded") == "on"
@@ -718,10 +799,11 @@ def boarding_add(request):
 @subscription_required
 @require_POST
 def maintenance_add(request):
+    school = get_school(request)
     try:
-        vehicle_id = request.POST["vehicle_id"]
+        vehicle = _vehicle_in_scope(request.POST["vehicle_id"], school)
         MaintenanceRecord.objects.create(
-            vehicle_id=vehicle_id,
+            vehicle=vehicle,
             maintenance_type=request.POST["maintenance_type"],
             date=request.POST["date"],
             cost=Decimal(request.POST.get("cost", "0") or "0"),
@@ -743,7 +825,11 @@ def maintenance_add(request):
 @subscription_required
 @require_POST
 def maintenance_complete(request, pk):
-    record = get_object_or_404(MaintenanceRecord, pk=pk)
+    school = get_school(request)
+    record = (
+        get_object_or_404(MaintenanceRecord, pk=pk, vehicle__school=school)
+        if school else get_object_or_404(MaintenanceRecord, pk=pk)
+    )
     record.status = "completed"
     record.save(update_fields=["status"])
     messages.success(request, "Maintenance marked as completed.")
@@ -756,13 +842,17 @@ def maintenance_complete(request, pk):
 @subscription_required
 @require_POST
 def fuel_add(request):
+    school = get_school(request)
     try:
+        vehicle = _vehicle_in_scope(request.POST["vehicle_id"], school)
+        driver_id = request.POST.get("driver_id") or None
+        driver = _driver_in_scope(driver_id, school) if driver_id else None
         amount = Decimal(request.POST.get("amount_liters", "0") or "0")
         cost_per = Decimal(request.POST.get("cost_per_liter", "0") or "0")
         total = Decimal(request.POST.get("total_cost", "0") or str(amount * cost_per))
         FuelRecord.objects.create(
-            vehicle_id=request.POST["vehicle_id"],
-            driver_id=request.POST.get("driver_id") or None,
+            vehicle=vehicle,
+            driver=driver,
             date=request.POST.get("date") or timezone.now().date(),
             amount_liters=amount,
             cost_per_liter=cost_per,
@@ -775,11 +865,10 @@ def fuel_add(request):
         odo = request.POST.get("odometer_reading")
         if odo:
             try:
-                v = Vehicle.objects.get(pk=request.POST["vehicle_id"], school=school)
                 new_odo = Decimal(odo)
-                if new_odo > v.odometer_km:
-                    v.odometer_km = new_odo
-                    v.save(update_fields=["odometer_km"])
+                if new_odo > vehicle.odometer_km:
+                    vehicle.odometer_km = new_odo
+                    vehicle.save(update_fields=["odometer_km"])
             except Exception:
                 pass
         messages.success(request, "Fuel record added.")
@@ -794,10 +883,14 @@ def fuel_add(request):
 @subscription_required
 @require_POST
 def safety_add(request):
+    school = get_school(request)
     try:
+        vehicle = _vehicle_in_scope(request.POST["vehicle_id"], school)
+        driver_id = request.POST.get("driver_id") or None
+        driver = _driver_in_scope(driver_id, school) if driver_id else None
         SafetyChecklist.objects.create(
-            vehicle_id=request.POST["vehicle_id"],
-            driver_id=request.POST.get("driver_id") or None,
+            vehicle=vehicle,
+            driver=driver,
             date=request.POST.get("date") or timezone.now().date(),
             tires_ok=request.POST.get("tires_ok") == "on",
             brakes_ok=request.POST.get("brakes_ok") == "on",
@@ -827,10 +920,14 @@ def safety_add(request):
 @subscription_required
 @require_POST
 def incident_add(request):
+    school = get_school(request)
     try:
+        vehicle = _vehicle_in_scope(request.POST["vehicle_id"], school)
+        driver_id = request.POST.get("driver_id") or None
+        driver = _driver_in_scope(driver_id, school) if driver_id else None
         IncidentReport.objects.create(
-            vehicle_id=request.POST["vehicle_id"],
-            driver_id=request.POST.get("driver_id") or None,
+            vehicle=vehicle,
+            driver=driver,
             date=request.POST.get("date") or timezone.now().date(),
             incident_type=request.POST["incident_type"],
             location=request.POST.get("location", "").strip(),
@@ -851,7 +948,11 @@ def incident_add(request):
 @subscription_required
 @require_POST
 def incident_resolve(request, pk):
-    incident = get_object_or_404(IncidentReport, pk=pk)
+    school = get_school(request)
+    incident = (
+        get_object_or_404(IncidentReport, pk=pk, vehicle__school=school)
+        if school else get_object_or_404(IncidentReport, pk=pk)
+    )
     incident.status = "resolved"
     incident.actions_taken = request.POST.get("actions_taken", incident.actions_taken).strip()
     incident.save(update_fields=["status", "actions_taken"])
@@ -1020,6 +1121,167 @@ def _vehicle_control_error(user, vehicle):
         if school and vehicle.school_id == school.id:
             return None
     return "Not authorized to control trips for this vehicle"
+
+
+# ─── APPROXIMATE / SCHEDULE TRACKING ───────────────────────────────────────────
+
+@login_required
+def approximate_tracking(request):
+    """Read-only schedule tracker for schools without vehicle GPS.
+
+    The same page serves school staff, teachers, parents and students: the
+    queryset is narrowed to the routes a parent/student is actually assigned
+    to, while staff see the school's routes. Arrival times and the map marker
+    come from ``RouteStop`` times and route distance when no tracker exists.
+    """
+    rows = _approximate_rows(request.user)
+    return render(request, "transport/approximate_tracking.html", {
+        "rows": rows,
+        "map_payload": json.dumps(_approximate_payload(rows)),
+        "fresh_seconds": tracking.freshness_thresholds()[0],
+        "stale_seconds": tracking.freshness_thresholds()[1],
+    })
+
+
+@login_required
+def api_approximate_tracking(request):
+    """JSON feed for the schedule tracker (same role scoping as the page)."""
+    rows = _approximate_rows(request.user)
+    return JsonResponse({
+        "routes": _approximate_payload(rows),
+        "server_time": timezone.now().strftime("%H:%M:%S"),
+    })
+
+
+def _approximate_rows(user):
+    """Resolve the routes visible to this account, with schedule snapshots."""
+    role = (getattr(user, "role", "") or "").lower()
+    assignments = []
+    school = getattr(user, "school", None)
+
+    if role == "parent":
+        child_ids = [c.id for c in _parent_children(user)]
+        assignments = list(
+            StudentBusAssignment.objects.filter(
+                student_id__in=child_ids, is_active=True,
+            ).select_related(
+                "student", "vehicle", "route", "route__school", "stop",
+            ).order_by("route__route_name", "student__name")
+        )
+        school = next((a.route.school for a in assignments if a.route_id), school)
+    elif role == "student":
+        student = getattr(user, "student_profile", None)
+        if student is not None:
+            assignments = list(
+                StudentBusAssignment.objects.filter(
+                    student=student, is_active=True,
+                ).select_related(
+                    "student", "vehicle", "route", "route__school", "stop",
+                )
+            )
+            school = student.school
+
+    if role in ("parent", "student"):
+        route_map = {}
+        for assignment in assignments:
+            route = assignment.route or (
+                assignment.vehicle.assigned_route if assignment.vehicle else None
+            )
+            if route is not None:
+                route_map.setdefault(route.id, (route, assignment))
+    else:
+        if school is None:
+            return []
+        routes = (
+            TransportRoute.objects.filter(school=school, is_active=True)
+            .prefetch_related("stops", "vehicles")
+            .select_related("school")
+            .order_by("route_name")
+        )
+        route_map = {route.id: (route, None) for route in routes}
+
+    if not route_map:
+        return []
+
+    vehicles = []
+    routes = []
+    for route, assignment in route_map.values():
+        vehicle = assignment.vehicle if assignment else None
+        if vehicle is None:
+            vehicle = next(iter(route.vehicles.all()), None)
+        if vehicle is not None:
+            vehicles.append(vehicle)
+        routes.append((route, assignment, vehicle))
+
+    vehicle_ids = [vehicle.id for vehicle in vehicles]
+    location_map = {
+        loc.vehicle_id: loc
+        for loc in VehicleLocation.objects.filter(
+            vehicle_id__in=vehicle_ids, is_active=True,
+        )
+    }
+    driver_map = {}
+    for driver in Driver.objects.filter(
+        assigned_vehicle_id__in=vehicle_ids, status="active",
+    ).order_by("name"):
+        driver_map.setdefault(driver.assigned_vehicle_id, driver.name)
+
+    rows = []
+    for route, assignment, vehicle in routes:
+        location = location_map.get(vehicle.id) if vehicle else None
+        snapshot = tracking.approximate_route_snapshot(
+            route, vehicle=vehicle, location=location,
+        )
+        snapshot["driver_name"] = driver_map.get(vehicle.id) if vehicle else None
+        rows.append({
+            "route": route,
+            "vehicle": vehicle,
+            "assignment": assignment,
+            "student": assignment.student if assignment else None,
+            "stop": assignment.stop if assignment else None,
+            "snapshot": snapshot,
+        })
+    return rows
+
+
+def _approximate_payload(rows):
+    """JSON-safe route/stops/marker payload shared by the page and API."""
+    payload = []
+    for row in rows:
+        route = row["route"]
+        vehicle = row["vehicle"]
+        snapshot = row["snapshot"]
+        student = row["student"]
+        stop = row["stop"]
+        payload.append({
+            "id": route.id,
+            "name": route.route_name,
+            "start": route.start_location,
+            "end": route.end_location,
+            "vehicle": (
+                {"id": vehicle.id, "reg": vehicle.registration_number}
+                if vehicle else None
+            ),
+            "driver": snapshot.get("driver_name"),
+            "student": student.name if student else None,
+            "assigned_stop": stop.stop_name if stop else None,
+            "state": snapshot["state"],
+            "status_label": snapshot["status_label"],
+            "approximate": snapshot["approximate"],
+            "trip_type": snapshot["trip_type"],
+            "eta_min": snapshot.get("eta_min"),
+            "eta_time": snapshot.get("eta_time"),
+            "next_stop": snapshot.get("next_stop"),
+            "distance_remaining_km": snapshot.get("distance_remaining_km"),
+            "speed_kmh": snapshot.get("speed_kmh"),
+            "progress_pct": snapshot.get("progress_pct"),
+            "marker": (
+                {"lat": snapshot["marker"][0], "lng": snapshot["marker"][1]}
+                if snapshot.get("marker") else None
+            ),
+            "stops": snapshot.get("stops", []),
+        })
+    return payload
 
 
 @login_required
@@ -1536,6 +1798,9 @@ def parent_tracking(request):
                 "distance_km": None,
                 "eta_min": None,
                 "eta_time": None,
+                "approximate": False,
+                "schedule_status": "",
+                "schedule_stop": None,
             }
             if vehicle:
                 location = VehicleLocation.objects.filter(
@@ -1580,6 +1845,28 @@ def parent_tracking(request):
                                 if eta is not None
                                 else None
                             )
+
+            # No tracker / stale tracker: fall back to the route timetable so
+            # a parent still sees an approximate bus position and the
+            # expected time at their child's stop.
+            if vehicle and row["route"] and row["status"] != "fresh":
+                snapshot = tracking.approximate_route_snapshot(
+                    row["route"], vehicle=vehicle, location=row["location"],
+                )
+                row["approximate"] = True
+                row["schedule_status"] = snapshot["status_label"]
+                if row["lat"] is None and snapshot.get("marker"):
+                    row["lat"], row["lng"] = snapshot["marker"]
+                target = next(
+                    (stop for stop in snapshot["stops"]
+                     if assignment.stop_id and stop["id"] == assignment.stop_id),
+                    None,
+                )
+                if target is not None:
+                    minutes = target.get("minutes_to")
+                    row["eta_min"] = minutes if minutes is not None and minutes >= 0 else None
+                    row["eta_time"] = target.get("scheduled")
+                    row["schedule_stop"] = target
             rows.append(row)
 
         notifications = list(

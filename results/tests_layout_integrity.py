@@ -33,6 +33,36 @@ HR_PAGES = (
 )
 
 
+class AppShellThemeTests(TestCase):
+    """School administration and module pages must load the same executive
+    shell theme, and the Custom Analytics preview must fill its column."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Theme Academy", code="THM")
+        self.admin = User.objects.create_user(
+            username="theme_admin", email="t@thm.test", password="x",
+            role="admin")
+        self.admin.school = self.school
+        self.admin.save()
+        _fix_schooladmin(self.admin, self.school)
+        self.client.force_login(self.admin)
+
+    def test_shell_pages_load_the_shared_theme(self):
+        for name in ("school_admin_dashboard", "analytics_dashboard",
+                     "module_transport:dashboard", "module_library:dashboard"):
+            resp = self.client.get(reverse(name))
+            self.assertEqual(resp.status_code, 200, name)
+            body = resp.content.decode()
+            self.assertIn("css/app_shell_theme.css", body, name)
+            self.assertIn('class="app-shell"', body, name)
+
+    def test_analytics_preview_stretches_to_fill_the_builder(self):
+        css = (Path(settings.BASE_DIR) / "results" / "static" / "css"
+               / "app_shell_theme.css").read_text()
+        self.assertIn("body.app-shell .ana-builder { align-items: stretch", css)
+        self.assertIn("grid-template-rows: minmax(0, 1fr) auto auto", css)
+
+
 class HrShellIntegrityTests(TestCase):
     """The shared HR stylesheet must load on every HR page."""
 
@@ -192,8 +222,9 @@ class DjangoCommentSyntaxTests(TestCase):
         # nothing but whitespace between <body> and the shell — a leaked
         # comment there becomes an anonymous flex item and shoves the whole
         # layout sideways
-        self.assertIn("<body>", body)
-        between = body.split("<body>", 1)[1].split("<aside", 1)[0]
+        body_open = re.search(r"<body[^>]*>", body)
+        self.assertIsNotNone(body_open)
+        between = body[body_open.end():].split("<aside", 1)[0]
         cleaned = re.sub(r"<!--.*?-->", "", between, flags=re.S)
         self.assertEqual(
             cleaned.strip(), "",

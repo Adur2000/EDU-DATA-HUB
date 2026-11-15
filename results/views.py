@@ -105,7 +105,7 @@ from reportlab.lib.pagesizes import A4,landscape
 from .models import ResultApproval
 from .forms import SchoolClassForm
 from django.views.decorators.csrf import csrf_exempt
-from .models import TimeSlot, Timetable, SchoolClass, Stream, Subject, Teacher
+from .models import TimeSlot, Timetable, TimetableBreak, SchoolClass, Stream, Subject, Teacher
 from .utils.permissions import has_access
 from .models import StoreItem, StorePurchase, StoreConsumption
 from .models import Asset, AssetAssignment, MaintenanceSchedule, Supplier
@@ -122,7 +122,7 @@ from .models import SchoolSubscription
 
 import functools
 from .models import StaffRecord, StaffPermission, TeacherPermission
-from .task_presets import TASK_CHOICES
+from .task_presets import TASK_CHOICES, module_access_summary
 
 
 _PERM_FIELDS = [
@@ -1949,7 +1949,7 @@ from reportlab.lib.pagesizes import A4,landscape
 from .models import ResultApproval
 from .forms import SchoolClassForm
 from django.views.decorators.csrf import csrf_exempt
-from .models import TimeSlot, Timetable, SchoolClass, Stream, Subject, Teacher
+from .models import TimeSlot, Timetable, TimetableBreak, SchoolClass, Stream, Subject, Teacher
 from .utils.permissions import has_access
 from .models import StoreItem, StorePurchase, StoreConsumption
 from .models import DisciplineRecord
@@ -2221,12 +2221,11 @@ def add_teacher(request, school_id=None):
                     from .portal import provision_teacher_account
                     provision_teacher_account(teacher, username, raw_password)
 
-                # Apply the selected task to the permission row created by
-                # the Teacher signal. Presets are additive and never remove
-                # manually granted access.
-                from .task_presets import apply_task_permissions
-                perm, _ = TeacherPermission.objects.get_or_create(teacher=teacher)
-                apply_task_permissions(perm, form.cleaned_data.get("task"))
+                # Apply the selected task to both permission rows created by
+                # the Teacher/Staff signals. Presets are additive and never
+                # remove manually granted access.
+                from .task_presets import apply_task_to_teacher
+                apply_task_to_teacher(teacher, form.cleaned_data.get("task"))
 
             messages.success(
                 request,
@@ -2281,7 +2280,10 @@ def edit_teacher(request, id):
         # edit within the teacher's current school instead of erroring.
         teacher = get_object_or_404(Teacher, pk=id)
         school = teacher.school
-        form = TeacherForm(request.POST or None, request.FILES or None, instance=teacher)
+        form = TeacherForm(
+            request.POST or None, request.FILES or None, instance=teacher,
+            include_task=True,
+        )
         classes = SchoolClass.objects.filter(school=school)
         subjects = Subject.objects.filter(school=school)
         return _save_teacher_edits(request, teacher, school, form, classes, subjects)
@@ -2298,7 +2300,10 @@ def edit_teacher(request, id):
     # save below would wipe the teacher's school.
     keep_school_id = teacher.school_id
 
-    form = TeacherForm(request.POST or None, request.FILES or None, instance=teacher)
+    form = TeacherForm(
+        request.POST or None, request.FILES or None, instance=teacher,
+        include_task=True,
+    )
 
     classes = SchoolClass.objects.filter(school=school)
     subjects = Subject.objects.filter(school=school)
@@ -2310,7 +2315,8 @@ def edit_teacher(request, id):
         "form": form,
         "teacher": teacher,
         "classes": classes,
-        "subjects": subjects
+        "subjects": subjects,
+        "task_choices": TASK_CHOICES,
     })
 
 
@@ -2324,6 +2330,11 @@ def _save_teacher_edits(request, teacher, school, form, classes, subjects):
             teacher.school_id = school.pk
             teacher.save()
             form.save_m2m()
+
+            # Apply the Additional task preset to both the teacher and staff
+            # permission rows. Existing grants are preserved.
+            from .task_presets import apply_task_to_teacher
+            apply_task_to_teacher(teacher, form.cleaned_data.get("task"))
 
             class_id = (request.POST.get("class") or "").strip()
 
@@ -2363,8 +2374,10 @@ def _save_teacher_edits(request, teacher, school, form, classes, subjects):
         "form": form,
         "teacher": teacher,
         "classes": classes,
-        "subjects": subjects
+        "subjects": subjects,
+        "task_choices": TASK_CHOICES,
     })
+
 
 @login_required
 def delete_teacher(request, teacher_id):
@@ -3342,6 +3355,14 @@ import json
 def dashboard(request):
 
     user = request.user
+
+    # Teachers and non-teaching staff have a dedicated portal. Send them there
+    # instead of rendering the legacy results dashboard at /dashboard/.
+    _role = getattr(user, "role", None)
+    if not user.is_superuser and _role == "teacher":
+        return redirect("teacher_dashboard")
+    if not user.is_superuser and _role == "staff":
+        return redirect("staff_dashboard")
 
     # Superusers land on the Control Tower from /dashboard/ and /ceo-dashboard/,
     # but /school-admin/dashboard/ must show the SCHOOL-ADMIN dashboard so
@@ -4435,6 +4456,8 @@ def dashboard(request):
             status="Absent"
         ).count()
 
+        return redirect("teacher_dashboard")
+
         return render(request, "results/teacher_dashboard.html", {
 
             "teacher": teacher,
@@ -4555,6 +4578,8 @@ def teacher_dashboard(request):
     # =========================
     # FINAL RENDER
     # =========================
+    return redirect("teacher_dashboard")
+
     return render(request, "results/teacher_dashboard.html", {
         "teacher": teacher,
         "students": students,
@@ -5292,7 +5317,17 @@ def update_teacher_permissions(request, teacher_id):
 
 @login_required
 def export_selection_page(request):
-    exams = Exam.objects.all()
+    user = request.user
+    is_control = bool(
+        user.is_superuser or getattr(user, "role", None) in ("ceo", "super_admin")
+    )
+    school_id = getattr(user, "school_id", None)
+    if is_control:
+        exams = Exam.objects.all()
+    elif school_id:
+        exams = Exam.objects.filter(school_id=school_id)
+    else:
+        exams = Exam.objects.none()
     return render(request, "results/export_selection.html", {"exams": exams})
 @login_required
 @require_perm("can_export_results")
@@ -6935,6 +6970,24 @@ def apply_off_duty(request):
     return redirect("teacher_dashboard")
 
 
+def _teacher_attendance_for(request):
+    """Teacher attendance rows the signed-in user may actually see.
+
+    Control Tower roles see every school (optionally filtered with
+    ``?school=``); everyone else is pinned to their own school.
+    """
+    user = request.user
+    is_control = bool(
+        user.is_superuser or getattr(user, "role", None) in ("ceo", "super_admin")
+    )
+    qs = TeacherAttendance.objects.select_related("teacher__school").order_by("-date")
+    if is_control:
+        selected = request.GET.get("school")
+        return qs.filter(teacher__school_id=selected) if selected else qs
+    school_id = getattr(user, "school_id", None)
+    return qs.filter(teacher__school_id=school_id) if school_id else qs.none()
+
+
 @login_required
 @require_perm("can_view_teacher_attendance")
 def teacher_attendance_report(request):
@@ -6949,7 +7002,7 @@ def teacher_attendance_report(request):
     start_date = request.GET.get("start_date")
     end_date = request.GET.get("end_date")
 
-    records = TeacherAttendance.objects.all().order_by("-date")
+    records = _teacher_attendance_for(request)
 
     if start_date and end_date:
         records = records.filter(date__range=[start_date, end_date])
@@ -6960,11 +7013,12 @@ def teacher_attendance_report(request):
 # --- Export Attendance Report as PDF ---
 
 
+@login_required
 def export_teacher_attendance_pdf(request):
     start_date = request.GET.get("start_date")
     end_date = request.GET.get("end_date")
 
-    records = TeacherAttendance.objects.all().order_by("-date")
+    records = _teacher_attendance_for(request)
 
     if start_date and end_date:
         records = records.filter(date__range=[start_date, end_date])
@@ -7037,13 +7091,13 @@ def admin_attendance_report(request):
     # Restrict access: only admins/superusers can view records
     if not (request.user.is_superuser or request.user.is_staff):
         messages.error(request, "Access denied. Attendance records are only visible to school admins.")
-        return redirect("results/teacher_dashboard.html")  # redirect teachers to their own dashboard
+        return redirect("teacher_dashboard")  # redirect teachers to their own dashboard
 
-    # Admins can filter records
+    # Admins can filter records, never escape their own school.
     start_date = request.GET.get("start_date")
     end_date = request.GET.get("end_date")
 
-    records = TeacherAttendance.objects.all().order_by("-date")
+    records = _teacher_attendance_for(request)
 
     if start_date and end_date:
         records = records.filter(date__range=[start_date, end_date])
@@ -7156,9 +7210,13 @@ def _receipt_context(fee):
     }
 
 
+@login_required
 def generate_receipt(request, fee_id):
-
-    fee = get_object_or_404(Fee, id=fee_id)
+    school = get_school(request.user)
+    fee = (
+        get_object_or_404(Fee, id=fee_id, school=school)
+        if school else get_object_or_404(Fee, id=fee_id)
+    )
 
     return render(request, "results/receipt.html", _receipt_context(fee))
 
@@ -8553,7 +8611,8 @@ def add_school(request):
         return redirect("dashboard")
 
     seed_default_plans()
-    plans = SubscriptionPlan.objects.filter(is_active=True).order_by("sort_order", "id")
+    plans = SubscriptionPlan.objects.filter(
+        is_active=True, audience="school").order_by("sort_order", "id")
     total_schools = School.objects.count()
 
     if request.method == "POST":
@@ -8572,9 +8631,11 @@ def add_school(request):
             # Auto-provision: trial subscription + billing + module access
             from .plans import apply_plan_to_school
             plan_id = request.POST.get("plan_id")
-            plan = SubscriptionPlan.objects.filter(id=plan_id).first() if plan_id else None
+            plan = (SubscriptionPlan.objects.filter(
+                id=plan_id, audience="school").first() if plan_id else None)
             if plan is None:
-                plan = SubscriptionPlan.objects.filter(plan_type="trial").first()
+                plan = SubscriptionPlan.objects.filter(
+                    plan_type="trial", audience="school").first()
             if plan is not None:
                 apply_plan_to_school(plan, school)
             else:
@@ -8664,7 +8725,7 @@ def add_user(request):
     if is_staff_record_post:
         # Control Tower can add a non-teaching staff record without creating
         # a login immediately — the same flow as School Admin → Add Staff.
-        from .task_presets import apply_task_permissions
+        from .task_presets import apply_task_to_staff
         name = request.POST.get("name", "").strip()
         staff_role = request.POST.get("staff_role", "").strip()
         email = request.POST.get("email", "").strip()
@@ -8683,8 +8744,7 @@ def add_user(request):
                 school=school, name=name, role=staff_role,
                 email=email or None, phone=phone or None,
             )
-            perm, _ = StaffPermission.objects.get_or_create(staff=record)
-            apply_task_permissions(perm, task)
+            apply_task_to_staff(record, task)
             messages.success(
                 request, f"Support staff '{name}' added at {school.name}.")
         return redirect("add_user")
@@ -8708,7 +8768,7 @@ def add_user(request):
             # other customer is billed from (a tuition-only tier is just
             # another row the CEO adds in System Settings).
             plan = SubscriptionPlan.objects.filter(
-                pk=cd["plan_id"], is_active=True).first()
+                pk=cd["plan_id"], is_active=True, audience="tuition").first()
             if plan is not None:
                 apply_plan_to_school(plan, school)
             else:
@@ -8725,13 +8785,16 @@ def add_user(request):
             access.tuition = True
             access.save(update_fields=["tuition"])
 
-            TuitionEntitlement.objects.create(
-                school=school, status=cd["entitlement_status"],
-                plan=cd["tuition_plan"],
-                start_date=timezone.now().date(),
-                end_date=cd.get("end_date") or None,
-                notes="Provisioned from Control Tower → Add User",
-                updated_by=request.user)
+            TuitionEntitlement.objects.update_or_create(
+                school=school,
+                defaults={
+                    "status": cd["entitlement_status"],
+                    "plan": cd["tuition_plan"],
+                    "start_date": timezone.now().date(),
+                    "end_date": cd.get("end_date") or None,
+                    "notes": "Provisioned from Control Tower → Add User",
+                    "updated_by": request.user,
+                })
 
             user = client_form.save(commit=False)
             user.role = "admin"
@@ -9124,7 +9187,12 @@ def academics(request):
     subjects_qs = Subject.objects.filter(school_id=school_id) if school_id else (
         Subject.objects.all() if is_control else Subject.objects.none()
     )
-    exams_qs = Exam.objects.filter(school_id=school_id) if (school_id and not is_control) else Exam.objects.all()
+    if is_control:
+        exams_qs = Exam.objects.filter(school_id=school_id) if school_id else Exam.objects.all()
+    elif school_id:
+        exams_qs = Exam.objects.filter(school_id=school_id)
+    else:
+        exams_qs = Exam.objects.none()
 
     context = {
         "school_data": school_data,
@@ -9186,35 +9254,68 @@ def finance(request):
     return render(request, "results/finance.html", context)
 
 
+@login_required
 def attendance(request):
-    school_id = request.GET.get("school")
+    """Legacy attendance register.
+
+    School users are pinned to their own school regardless of the query
+    string; only Control Tower roles may switch schools. Without this scope
+    the page exposed every school's teacher and student attendance.
+    """
+    user = request.user
+    is_control = bool(
+        user.is_superuser or getattr(user, "role", None) in ("ceo", "super_admin")
+    )
+    own_school_id = getattr(user, "school_id", None)
+    school_id = request.GET.get("school") if is_control else own_school_id
     student_id = request.GET.get("student")
     teacher_id = request.GET.get("teacher")
 
     # Teacher Attendance
-    teacher_records = TeacherAttendance.objects.all()
-    if school_id:
-        teacher_records = teacher_records.filter(teacher__school_id=school_id)
+    teacher_records = TeacherAttendance.objects.select_related("teacher__school")
+    student_records = Attendance.objects.select_related("student__school")
+    teachers = Teacher.objects.all()
+    students = Student.objects.all()
+    schools = School.objects.all()
+
+    if is_control:
+        if school_id:
+            teacher_records = teacher_records.filter(teacher__school_id=school_id)
+            student_records = student_records.filter(student__school_id=school_id)
+            teachers = teachers.filter(school_id=school_id)
+            students = students.filter(school_id=school_id)
+            schools = schools.filter(pk=school_id)
+    else:
+        if school_id:
+            teacher_records = teacher_records.filter(teacher__school_id=school_id)
+            student_records = student_records.filter(student__school_id=school_id)
+            teachers = teachers.filter(school_id=school_id)
+            students = students.filter(school_id=school_id)
+            schools = schools.filter(pk=school_id)
+        else:
+            teacher_records = teacher_records.none()
+            student_records = student_records.none()
+            teachers = teachers.none()
+            students = students.none()
+            schools = schools.none()
+
     if teacher_id:
         teacher_records = teacher_records.filter(teacher_id=teacher_id)
 
     teacher_data = [
         {
-            "name": rec.teacher.full_name,
+            "name": rec.teacher.get_full_name() or rec.teacher.username,
             "class": getattr(rec.teacher, "class_name", "—"),
             "login": rec.login_time,
             "logout": rec.logout_time,
             "status": rec.status,
-            "reason": rec.reason if rec.status == "Off Duty" else "",
+            "reason": rec.reason if rec.status in ("OffDuty", "Off Duty") else "",
             "date": rec.date,
         }
         for rec in teacher_records
     ]
 
     # Student Attendance
-    student_records = StudentAttendance.objects.all()
-    if school_id:
-        student_records = student_records.filter(student__school_id=school_id)
     if student_id:
         student_records = student_records.filter(student_id=student_id)
 
@@ -9231,9 +9332,9 @@ def attendance(request):
     context = {
         "teacher_data": teacher_data,
         "student_data": student_data,
-        "schools": School.objects.all(),
-        "teachers": Teacher.objects.all(),
-        "students": Student.objects.all(),
+        "schools": schools,
+        "teachers": teachers,
+        "students": students,
         "selected_school": school_id,
         "selected_teacher": teacher_id,
         "selected_student": student_id,
@@ -9920,10 +10021,46 @@ def settings(request):
                 messages.error(request, msg)
                 return redirect("settings")
 
+            from django.utils.text import slugify
+
             plan_type = (request.POST.get("plan_type") or "").strip().lower()
-            plan = SubscriptionPlan.objects.filter(plan_type=plan_type).first()
+            plan_id = (request.POST.get("plan_id") or "").strip()
+            audience = (request.POST.get("audience") or "school").strip().lower()
+            tuition_tier = (request.POST.get("tuition_tier") or "standard").strip().lower()
+            plan_name = (request.POST.get("name") or "").strip()
+
+            if audience not in {key for key, _ in SubscriptionPlan.AUDIENCES}:
+                return _plan_fail("Choose whether this plan is for a full school or Tuition Management only.")
+            if tuition_tier not in {key for key, _ in SubscriptionPlan.TUITION_TIERS}:
+                return _plan_fail("Choose a valid tuition package (basic, standard or premium).")
+            if not plan_name:
+                return _plan_fail("Plan name is required.")
+
+            plan = None
+            if plan_id:
+                plan = SubscriptionPlan.objects.filter(pk=plan_id).first()
+            elif plan_type:
+                plan = SubscriptionPlan.objects.filter(plan_type=plan_type).first()
             if plan is None:
-                plan = SubscriptionPlan(plan_type=plan_type or "custom")
+                if not plan_type:
+                    base = f"{audience}_{slugify(plan_name)}"[:20] or "custom"
+                    plan_type = base
+                    suffix = 2
+                    while SubscriptionPlan.objects.filter(plan_type=plan_type).exists():
+                        tail = f"_{suffix}"
+                        plan_type = f"{base[:20 - len(tail)]}{tail}"
+                        suffix += 1
+                plan = SubscriptionPlan(plan_type=plan_type)
+
+            if plan.pk and (plan.audience or "school") != audience:
+                has_active = SchoolSubscription.objects.filter(
+                    plan=plan, is_active=True, end_date__gte=date.today()).exists()
+                if has_active:
+                    return _plan_fail(
+                        "This plan already has active customers. Disable it and "
+                        "create a new plan for the other product instead of "
+                        "changing its audience."
+                    )
 
             # ---- parse incoming values (fail closed) -----------------
             try:
@@ -9948,22 +10085,25 @@ def settings(request):
                     "numbers (0 = unlimited).")
             new_modules = (request.POST.getlist("modules")
                            or (list(plan.modules) if plan.pk else []))
+            if audience == "tuition" and "tuition" not in new_modules:
+                new_modules.append("tuition")
             acked = request.POST.get("ack_warnings") == "1"
 
-            # ---- VALIDATION 1: unique price per cycle ----------------
-            # PlanDetector Layer 2 matches payments by price, so two active
-            # plans sharing price+billing_cycle would be ambiguous.
+            # ---- VALIDATION 1: unique price --------------------------
+            # PlanDetector Layer 2 matches payments by amount only (a payment
+            # does not carry the plan's billing cycle), so a paid price must
+            # be unique across every active plan, not just within its cycle.
             clashes = SubscriptionPlan.objects.filter(
-                is_active=True, price=new_price, billing_cycle=new_cycle)
+                is_active=True, price=new_price)
             if plan.pk:
                 clashes = clashes.exclude(pk=plan.pk)
-            clash = clashes.first()
+            clash = clashes.first() if new_price > 0 else None
             if clash is not None:
                 return _plan_fail(
-                    f"Save blocked: KES {new_price} per {new_cycle} is already "
-                    f"used by the '{clash.name}' plan. PlanDetector matches "
-                    "payments by unique price — choose a different amount "
-                    "or billing cycle.")
+                    f"Save blocked: KES {new_price} is already used by the "
+                    f"'{clash.name}' plan. PlanDetector matches payments by "
+                    "unique amount across billing cycles — choose a different "
+                    "price.")
 
             # ---- VALIDATION 2 & 3: cap / module warnings -------------
             today = date.today()
@@ -9998,7 +10138,9 @@ def settings(request):
 
             # ---- save + safe sync in one transaction ----------------
             with _tx.atomic():
-                plan.name = request.POST.get("name") or plan.name or (plan_type or "Custom").title()
+                plan.name = plan_name or plan.name or (plan_type or "Custom").title()
+                plan.audience = audience
+                plan.tuition_tier = tuition_tier
                 plan.description = request.POST.get("description", "") or ""
                 plan.price = new_price
                 plan.billing_cycle = new_cycle
@@ -10024,6 +10166,7 @@ def settings(request):
                 action_type="plan_edit", module="billing",
                 model_name="SubscriptionPlan", object_id=str(plan.pk),
                 action_details=(
+                    f"audience={audience}; tuition_tier={tuition_tier}; "
                     f"price={new_price} cycle={new_cycle}; "
                     f"students<={new_students}; teachers<={new_teachers}; "
                     f"modules={len(new_modules)}; "
@@ -10052,15 +10195,161 @@ def settings(request):
             school = School.objects.filter(id=request.POST.get("school_id")).first()
             plan = SubscriptionPlan.objects.filter(id=request.POST.get("plan_id")).first()
             if school and plan:
+                from .plans import validate_plan_for_school
+
+                try:
+                    validate_plan_for_school(plan, school)
+                except ValueError as exc:
+                    messages.error(request, str(exc))
+                    return redirect("settings")
                 apply_plan_to_school(
                     plan, school,
                     start_date=request.POST.get("start_date") or None,
-                    end_date=request.POST.get("end_date") or None)
+                    end_date=request.POST.get("end_date") or None,
+                    updated_by=request.user)
+                AuditLog.objects.create(
+                    user=request.user, school=school,
+                    action=f"Plan assigned: {plan.name}",
+                    action_type="plan_assign", module="billing",
+                    model_name="SubscriptionPlan", object_id=str(plan.pk),
+                    action_details=(
+                        f"audience={plan.audience}; price={plan.price}; "
+                        f"cycle={plan.billing_cycle}; modules={len(plan.modules)}"),
+                )
                 messages.success(
                     request, f"{plan.name} assigned to {school.name} — "
-                             f"capacity, billing and modules updated.")
+                             f"capacity, billing, modules and entitlement updated.")
             else:
                 messages.error(request, "Could not assign plan: school or plan missing.")
+            return redirect("settings")
+
+        # ---- EduSport plan catalog -------------------------------
+        if action == "save_edusport_plan":
+            from decimal import Decimal as _Dec
+
+            from django.utils.text import slugify as _slugify
+
+            from modules.edusport.entitlements import FEATURES as _ES_FEATURES
+            from modules.edusport.entitlements import PLAN_FEATURES as _ES_PLAN_FEATURES
+            from modules.edusport.models import OrganisationPlan
+
+            plan_id = (request.POST.get("plan_id") or "").strip()
+            plan = OrganisationPlan.objects.filter(pk=plan_id).first() if plan_id else None
+            name = (request.POST.get("name") or "").strip()
+            if not name:
+                messages.error(request, "EduSport plan name is required.")
+                return redirect("settings")
+            try:
+                monthly = _Dec(str(request.POST.get("monthly_price") or 0)).quantize(_Dec("0.01"))
+                annual = _Dec(str(request.POST.get("annual_price") or 0)).quantize(_Dec("0.01"))
+                if monthly < 0 or annual < 0:
+                    raise ValueError
+            except Exception:
+                messages.error(request, "EduSport prices must be non-negative numbers.")
+                return redirect("settings")
+            try:
+                trial_days = int(request.POST.get("trial_days") or 0)
+                athlete_limit = int(request.POST.get("athlete_limit") or 0)
+                club_limit = int(request.POST.get("club_limit") or 0)
+                competition_limit = int(request.POST.get("competition_limit") or 0)
+                storage_mb = int(request.POST.get("storage_mb") or 0)
+                sort_order = int(request.POST.get("sort_order") or 0)
+                if min(trial_days, athlete_limit, club_limit, competition_limit,
+                       storage_mb, sort_order) < 0:
+                    raise ValueError
+            except Exception:
+                messages.error(
+                    request,
+                    "EduSport limits, trial days and sort order must be whole "
+                    "numbers (0 = unlimited).")
+                return redirect("settings")
+
+            features = [f for f in request.POST.getlist("features") if f in _ES_FEATURES]
+            tier = request.POST.get("tier") or "starter"
+            if tier not in {key for key, _ in OrganisationPlan.TIERS}:
+                tier = "starter"
+            if plan is None and not features:
+                features = list(_ES_PLAN_FEATURES.get(tier, ()))
+
+            if plan is None:
+                slug = (request.POST.get("slug") or _slugify(name)).strip()[:40] or "plan"
+                base, suffix = slug, 2
+                while OrganisationPlan.objects.filter(slug=slug).exists():
+                    tail = f"-{suffix}"
+                    slug = f"{base[:40 - len(tail)]}{tail}"
+                    suffix += 1
+                plan = OrganisationPlan(slug=slug)
+            elif request.POST.get("slug"):
+                requested = _slugify(request.POST.get("slug"))[:40]
+                if requested and requested != plan.slug and not OrganisationPlan.objects.filter(slug=requested).exists():
+                    plan.slug = requested
+
+            plan.name = name
+            plan.tier = tier
+            plan.description = (request.POST.get("description") or "")[:255]
+            plan.monthly_price = monthly
+            plan.annual_price = annual
+            plan.trial_days = min(trial_days, 365)
+            plan.athlete_limit = athlete_limit
+            plan.club_limit = club_limit
+            plan.competition_limit = competition_limit
+            plan.storage_mb = storage_mb
+            plan.features = features
+            plan.is_active = "is_active" in request.POST
+            plan.sort_order = min(sort_order, 999)
+            plan.save()
+
+            AuditLog.objects.create(
+                user=request.user, school=None,
+                action=f"EduSport plan '{plan.name}' {'created' if not plan_id else 'edited'}",
+                action_type="edusport_plan_edit", module="settings",
+                model_name="OrganisationPlan", object_id=str(plan.pk),
+                action_details=(
+                    f"slug={plan.slug}; tier={plan.tier}; monthly={plan.monthly_price}; "
+                    f"annual={plan.annual_price}; features={len(plan.features)}; "
+                    f"active={plan.is_active}"),
+            )
+            messages.success(
+                request,
+                f"EduSport plan '{plan.name}' saved. Existing subscribers "
+                "immediately use the new limits and features.")
+            return redirect("settings")
+
+        if action == "activate_edusport_plan":
+            from modules.edusport.models import OrganisationPlan, SportsOrganisation
+            from modules.edusport.services import activate_subscription
+
+            organisation = SportsOrganisation.objects.filter(
+                pk=request.POST.get("organisation_id")).first()
+            plan = OrganisationPlan.objects.filter(
+                pk=request.POST.get("plan_id"), is_active=True).first()
+            if organisation is None or plan is None:
+                messages.error(request, "Choose an organisation and an active EduSport plan.")
+                return redirect("settings")
+            try:
+                subscription = activate_subscription(
+                    organisation, plan,
+                    request.POST.get("billing_cycle") or "monthly",
+                    actor=request.user, request=request,
+                    amount_paid=request.POST.get("amount_paid") or None,
+                    reference=request.POST.get("payment_reference", ""),
+                )
+            except Exception as exc:  # noqa: BLE001
+                messages.error(request, f"EduSport activation failed: {exc}")
+                return redirect("settings")
+            AuditLog.objects.create(
+                user=request.user, school=None,
+                action=(f"EduSport plan activated: {plan.name} for "
+                        f"{organisation.name} until "
+                        f"{subscription.current_period_end:%d %b %Y}"),
+                action_type="edusport_activation", module="settings",
+                model_name="SportsOrganisationSubscription",
+                object_id=str(subscription.pk),
+            )
+            messages.success(
+                request,
+                f"{plan.name} activated for {organisation.name}. The plan's "
+                "workspace features are unlocked immediately.")
             return redirect("settings")
 
         # ---- Suspend / restore a subscription -------------------
@@ -10079,10 +10368,45 @@ def settings(request):
     # ============================================================
     # Context
     # ============================================================
-    plans = SubscriptionPlan.objects.filter(is_active=True) \
+    all_plans = list(
+        SubscriptionPlan.objects
+        .annotate(active_subscribers=Count(
+            "schools", filter=Q(
+                schools__is_active=True,
+                schools__end_date__gte=date.today())))
         .order_by("sort_order", "id")
-    all_plans = SubscriptionPlan.objects.all().order_by("sort_order", "id")
+    )
+    plans = [p for p in all_plans if p.is_active]
+    school_plans = [p for p in all_plans if (p.audience or "school") == "school"]
+    tuition_plans = [p for p in all_plans if p.audience == "tuition"]
+    plan_groups = [
+        {
+            "key": "school", "icon": "🏫", "label": "Full-school plans",
+            "sub": "The complete school platform — academics, finance, communication and operations.",
+            "plans": school_plans,
+        },
+        {
+            "key": "tuition", "icon": "🎓", "label": "Tuition Management only",
+            "sub": "Standalone tuition centres — the tuition room only, with a product entitlement that activates automatically on payment.",
+            "plans": tuition_plans,
+        },
+    ]
     schools = School.objects.all().order_by("name")
+    from .models import TuitionEntitlement as _TuitionEntitlement
+    from modules.edusport.entitlements import FEATURES as _ES_FEATURES
+    from modules.edusport.models import OrganisationPlan, SportsOrganisation
+
+    edusport_plans = list(
+        OrganisationPlan.objects
+        .annotate(active_subscriptions=Count(
+            "subscriptions", filter=Q(subscriptions__status="active")))
+        .order_by("sort_order", "monthly_price", "id")
+    )
+    edusport_orgs = list(
+        SportsOrganisation.objects.select_related("subscription__plan")
+        .order_by("name")
+    )
+    edusport_features = [(f, f.replace("_", " ").title()) for f in _ES_FEATURES]
 
     today = date.today()
     school_rows = []
@@ -10220,6 +10544,17 @@ def settings(request):
         "update_notice_status": banner_ctx["update_notice_status"],
         "plans": plans,
         "all_plans": all_plans,
+        "school_plans": school_plans,
+        "tuition_plans": tuition_plans,
+        "plan_groups": plan_groups,
+        "plan_audiences": SubscriptionPlan.AUDIENCES,
+        "tuition_tiers": _TuitionEntitlement.PLAN_CHOICES,
+        "edusport_plans": edusport_plans,
+        "edusport_orgs": edusport_orgs,
+        "edusport_features": edusport_features,
+        "tuition_customers": School.objects.filter(tenant_mode="tuition_only").count(),
+        "schools_on_plan": sum(1 for row in school_rows if row["plan"]),
+        "edusport_org_count": len(edusport_orgs),
         "school_rows": school_rows,
         "module_choices": MODULE_CHOICES,
         "default_plans": DEFAULT_PLANS,
@@ -10257,14 +10592,36 @@ def settings(request):
     })
 
 
+@control_tower_required
 def activity_log(request):
-    """Control Tower Activity Log — audit trail with filters, KPIs and paging."""
+    """Control Tower Activity Log — audit trail plus live presence tracking."""
     from django.db.models import Q as _Q
 
+    from .presence import live_snapshot
+
+    tab = request.GET.get("tab", "audit")
     _today = timezone.now().date()
     a_type = request.GET.get("type", "")
     a_school = request.GET.get("school", "")
     a_q = request.GET.get("q", "").strip()
+
+    if tab == "live":
+        live = live_snapshot(
+            school_id=a_school if str(a_school).isdigit() else None,
+            role=request.GET.get("role", ""),
+            status=request.GET.get("status", ""),
+            query=a_q,
+        )
+        return render(request, "results/activity_log.html", {
+            "tab": "live",
+            "live": live,
+            "schools": School.objects.all().order_by("name"),
+            "roles": User.ROLES,
+            "f_school": a_school,
+            "f_role": request.GET.get("role", ""),
+            "f_status": request.GET.get("status", ""),
+            "f_q": a_q,
+        })
 
     qs = AuditLog.objects.select_related("user", "school").order_by("-timestamp")
     if a_type:
@@ -10287,6 +10644,7 @@ def activity_log(request):
     page_obj = paginator.get_page(request.GET.get("page"))
 
     return render(request, "results/activity_log.html", {
+        "tab": "audit",
         "logs": page_obj,
         "schools": School.objects.all().order_by("name"),
         "f_type": a_type,
@@ -10299,6 +10657,23 @@ def activity_log(request):
         "deletes": deletes,
         "actors": actors,
     })
+
+
+@control_tower_required
+def activity_log_live(request):
+    """JSON heartbeat for the Real-time Tracking tab (polled by the page)."""
+    from django.core.serializers.json import DjangoJSONEncoder
+
+    from .presence import live_snapshot
+
+    school = request.GET.get("school", "")
+    snapshot = live_snapshot(
+        school_id=int(school) if school.isdigit() else None,
+        role=request.GET.get("role", ""),
+        status=request.GET.get("status", ""),
+        query=request.GET.get("q", "").strip(),
+    )
+    return JsonResponse(snapshot, encoder=DjangoJSONEncoder)
 
 
 
@@ -10409,11 +10784,31 @@ def download_weekly_overview(request):
         )
 
     # ================= ATTENDANCE =================
+    # A school's weekly register must never contain another school's pupils.
+    user = request.user
+    is_control = bool(
+        user.is_superuser or getattr(user, "role", None) in ("ceo", "super_admin")
+    )
+    school_id = getattr(user, "school_id", None)
     attendance_records = Attendance.objects.filter(
         date__range=[start_date, end_date]
     )
+    students = Student.objects.all()
+    if is_control:
+        selected_school = request.GET.get("school")
+        if selected_school:
+            attendance_records = attendance_records.filter(
+                student__school_id=selected_school
+            )
+            students = students.filter(school_id=selected_school)
+    elif school_id:
+        attendance_records = attendance_records.filter(student__school_id=school_id)
+        students = students.filter(school_id=school_id)
+    else:
+        attendance_records = attendance_records.none()
+        students = students.none()
 
-    students = Student.objects.all().order_by("name")
+    students = students.order_by("name")
 
     # ================= CREATE DATE HEADERS =================
     week_days = []
@@ -10425,28 +10820,17 @@ def download_weekly_overview(request):
         current_day += dt.timedelta(days=1)
 
     # ================= ATTENDANCE LOOKUP =================
-    attendance_lookup = {}
-
-    for student in students:
-
-        attendance_lookup[student.id] = {}
-
-        student_records = attendance_records.filter(
-            student=student
+    # One query for the whole roster instead of one query per pupil.
+    records_by_student = {}
+    for record in attendance_records.select_related("student"):
+        records_by_student.setdefault(record.student_id, {})[record.date] = (
+            str(record.status).strip().lower()
         )
 
-        for record in student_records:
-
-            # DEBUG
-            print(
-                student.name,
-                record.date,
-                record.status
-            )
-
-            attendance_lookup[student.id][record.date] = (
-                str(record.status).strip().lower()
-            )
+    attendance_lookup = {
+        student.id: records_by_student.get(student.id, {})
+        for student in students
+    }
 
     # ================= TEMPLATE =================
     template = get_template(
@@ -10537,51 +10921,81 @@ def student_detail(request, pk):
         "login_url": request.build_absolute_uri(reverse("login")),
     })
 
+def _can_manage_school_calendar(user):
+    """Only school admins (and platform staff) may change calendar entries."""
+    return bool(
+        user.is_superuser
+        or (getattr(user, "role", "") or "").lower() in ("admin", "ceo", "super_admin")
+    )
+
+
 @login_required
 def school_calendar_view(request):
-    """The school events calendar now lives in the co-curricular module, so the
-    legacy /calendar/ route forwards there — one calendar, one source of truth."""
-    return redirect("module_sports:events")
+    """The school's own events calendar — shared by admins, teachers and staff."""
+    school = get_school(request.user)
+    events = (SchoolEvent.objects.filter(school=school) if school is not None
+              else SchoolEvent.objects.all()).order_by("event_date", "title")
+    return render(request, "calendar/school_calendar.html", {
+        "events": events,
+        "can_manage_events": _can_manage_school_calendar(request.user),
+        "today": timezone.localdate(),
+    })
 
 @login_required
 def calendar_events(request):
-
+    """JSON feed used by FullCalendar on the school calendar page."""
     school = get_school(request.user)
-
-    events = SchoolEvent.objects.filter(school=school)
+    events = SchoolEvent.objects.filter(school=school) if school is not None else SchoolEvent.objects.all()
 
     data = []
-
     for e in events:
+        when = e.event_date
+        if when is not None and timezone.is_aware(when):
+            when = timezone.localtime(when)
         data.append({
             "id": e.id,
             "title": e.title,
-            "start": str(e.date),   # IMPORTANT FIX
+            "start": when.strftime("%Y-%m-%d") if when else "",
             "allDay": True,
-            "color": get_event_color(e.event_type),
+            "color": "#2563eb",
+            "description": e.description or "",
         })
 
     return JsonResponse(data, safe=False)
 
 @login_required
 def add_event(request):
+    """Add one school event. FullCalendar and the event list share this row."""
+    from django.utils.dateparse import parse_date
 
+    if not _can_manage_school_calendar(request.user):
+        messages.error(request, "Only a school administrator can add calendar events.")
+        return redirect("school_calendar")
     school = get_school(request.user)
 
     if request.method == "POST":
+        raw_date = request.POST.get("date") or ""
+        day = parse_date(raw_date)
+        title = (request.POST.get("title") or "").strip()
+        if not title or day is None:
+            messages.error(request, "An event needs a title and a valid date.")
+            return render(request, "calendar/event_form.html", {
+                "event": None, "form_data": request.POST,
+            })
 
         SchoolEvent.objects.create(
             school=school,
-            title=request.POST.get("title"),
-            description=request.POST.get("description"),
-            date=request.POST.get("date"),
-            event_type=request.POST.get("event_type"),
-            created_by=request.user
+            title=title[:255],
+            description=(request.POST.get("description") or "").strip(),
+            event_date=timezone.make_aware(datetime.combine(day, datetime.min.time())),
+            created_by=request.user,
         )
-
+        messages.success(request, f"{title} added to the school calendar.")
         return redirect("school_calendar")
 
-    return render(request, "calendar/event_form.html")
+    return render(request, "calendar/event_form.html", {
+        "event": None, "form_data": {},
+    })
 
 @login_required
 def event_detail(request, event_id):
@@ -10591,43 +11005,55 @@ def event_detail(request, event_id):
     event = get_object_or_404(SchoolEvent, id=event_id, school=school)
 
     return render(request, "calendar/event_detail.html", {
-        "event": event
+        "event": event,
+        "can_manage_events": _can_manage_school_calendar(request.user),
     })
 @login_required
 def edit_event(request, event_id):
+    """Edit a school event without changing its school or creator."""
+    from django.utils.dateparse import parse_date
 
+    if not _can_manage_school_calendar(request.user):
+        messages.error(request, "Only a school administrator can edit calendar events.")
+        return redirect("school_calendar")
     school = get_school(request.user)
-
     event = get_object_or_404(SchoolEvent, id=event_id, school=school)
 
     if request.method == "POST":
-
-        event.title = request.POST.get("title")
-        event.description = request.POST.get("description")
-        event.date = request.POST.get("date")
-        event.event_type = request.POST.get("event_type")
-        event.save()
-
+        raw_date = request.POST.get("date") or ""
+        day = parse_date(raw_date)
+        title = (request.POST.get("title") or "").strip()
+        if not title or day is None:
+            messages.error(request, "An event needs a title and a valid date.")
+            return render(request, "calendar/event_form.html", {
+                "event": event, "form_data": request.POST,
+            })
+        event.title = title[:255]
+        event.description = (request.POST.get("description") or "").strip()
+        event.event_date = timezone.make_aware(datetime.combine(day, datetime.min.time()))
+        event.save(update_fields=["title", "description", "event_date"])
+        messages.success(request, f"{event.title} updated.")
         return redirect("school_calendar")
 
-    return render(request, "calendar/event_form.html", {
-        "event": event
-    })
+    return render(request, "calendar/event_form.html", {"event": event})
 
 @login_required
 def delete_event(request, event_id):
 
+    if not _can_manage_school_calendar(request.user):
+        messages.error(request, "Only a school administrator can delete calendar events.")
+        return redirect("school_calendar")
     school = get_school(request.user)
-
     event = get_object_or_404(SchoolEvent, id=event_id, school=school)
 
     if request.method == "POST":
+        title = event.title
         event.delete()
+        messages.success(request, f"{title} removed from the school calendar.")
         return redirect("school_calendar")
 
-    return render(request, "calendar/delete_event.html", {
-        "event": event
-    })
+    return render(request, "calendar/delete_event.html", {"event": event})
+
 
 
 
@@ -11102,7 +11528,11 @@ def defaulters_pdf(request):
 @login_required
 def generate_receipt_pdf(request, pk):
 
-    fee = get_object_or_404(Fee, id=pk)
+    school = get_school(request.user)
+    fee = (
+        get_object_or_404(Fee, id=pk, school=school)
+        if school else get_object_or_404(Fee, id=pk)
+    )
 
     student = fee.student
     school = student.school
@@ -11229,7 +11659,11 @@ from .models import Student, Ledger
 @login_required
 def student_statement(request, student_id):
 
-    student = get_object_or_404(Student, id=student_id)
+    school = get_school(request.user)
+    student = (
+        get_object_or_404(Student, id=student_id, school=school)
+        if school else get_object_or_404(Student, id=student_id)
+    )
 
     ledger = Ledger.objects.filter(
         student=student
@@ -12430,7 +12864,11 @@ def save_permissions(request):
         messages.error(request, "No user selected")
         return redirect("defaulters")
 
-    target_user = get_object_or_404(User, id=user_id)
+    school = get_school(request.user)
+    target_user = (
+        get_object_or_404(User, id=user_id, school=school)
+        if school else get_object_or_404(User, id=user_id)
+    )
 
     # optional cleanup (prevents duplicates issues)
     ModulePermission.objects.filter(user=target_user).delete()
@@ -13210,6 +13648,96 @@ from .utils import get_school
 
 TIMETABLE_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
 
+# Breaks are school-wide, so they repeat on every weekday rather than being
+# stored against one day's time slot. Each school can edit the times (and
+# switch the optional remedial break off) from the timetable dashboard.
+TIMETABLE_BREAK_DEFS = (
+    {"kind": "tea", "label": "TEA BREAK", "ratio": 0.2,
+     "duration": 20, "fallback": dt.time(10, 0)},
+    {"kind": "large", "label": "LARGE BREAK", "ratio": 0.5,
+     "duration": 40, "fallback": dt.time(12, 30)},
+    {"kind": "games", "label": "GAMES BREAK", "ratio": 0.8,
+     "duration": 30, "fallback": dt.time(15, 0)},
+    {"kind": "remedial", "label": "REMEDIAL", "ratio": 1.0,
+     "duration": 45, "fallback": dt.time(16, 0)},
+)
+
+
+def _break_end(start, duration):
+    minutes = start.hour * 60 + start.minute + duration
+    return dt.time((minutes // 60) % 24, minutes % 60)
+
+
+def _parse_break_time(value):
+    for pattern in ("%H:%M", "%H:%M:%S"):
+        try:
+            return dt.datetime.strptime((value or "").strip(), pattern).time()
+        except ValueError:
+            continue
+    return None
+
+
+def _timetable_break_schedule(school, timeslots):
+    """Saved break times, falling back to times derived from the school day.
+
+    A new school has no saved break rows yet. In that case the defaults sit
+    after sensible points in its actual period sequence, so the columns are
+    useful immediately instead of all landing before the first lesson.
+    """
+    saved = {
+        row.kind: row
+        for row in TimetableBreak.objects.filter(school=school)
+    }
+    slots = list(timeslots)
+    schedule = []
+
+    for definition in TIMETABLE_BREAK_DEFS:
+        row = saved.get(definition["kind"])
+        if row is not None:
+            start, end = row.start_time, row.end_time
+            active = row.is_active
+        else:
+            if slots:
+                position = max(
+                    1, min(len(slots),
+                           int(len(slots) * definition["ratio"] + 0.5)),
+                )
+                start = slots[position - 1].end_time
+            else:
+                start = definition["fallback"]
+            end = _break_end(start, definition["duration"])
+            active = True
+
+        schedule.append({
+            "kind": definition["kind"],
+            "label": definition["label"],
+            "start_time": start,
+            "end_time": end,
+            "start": start.strftime("%H:%M"),
+            "end": end.strftime("%H:%M"),
+            "active": active,
+        })
+
+    return schedule
+
+
+def _timetable_columns(timeslots, break_schedule):
+    """Interleave the week's active break columns with the period columns."""
+    columns = []
+    pending = sorted(
+        (item for item in break_schedule if item["active"]),
+        key=lambda item: (item["start_time"], item["kind"]),
+    )
+
+    for slot in timeslots:
+        while pending and pending[0]["start_time"] <= slot.start_time:
+            columns.append({"column": "break", **pending.pop(0)})
+        columns.append({"column": "slot", "slot": slot})
+
+    for item in pending:
+        columns.append({"column": "break", **item})
+    return columns
+
 
 def _is_school_admin(user):
     return bool(
@@ -13273,6 +13801,8 @@ def timetable_grid(request):
 
     all_slots = list(TimeSlot.objects.filter(school=school).exclude(day=""))
     timeslots = _time_ranges(all_slots)
+    break_schedule = _timetable_break_schedule(school, timeslots)
+    timetable_columns = _timetable_columns(timeslots, break_schedule)
     timetable = Timetable.objects.filter(school=school).select_related(
         "subject", "class_obj", "stream", "teacher", "timeslot")
 
@@ -13288,6 +13818,11 @@ def timetable_grid(request):
     return render(request, "results/timetable_grid.html", {
         "days": days,
         "timeslots": timeslots,
+        "timetable_columns": timetable_columns,
+        "break_schedule": break_schedule,
+        "has_active_breaks": any(item["active"] for item in break_schedule),
+        "can_edit_breaks": _is_school_admin(request.user),
+        "breaks_saved": request.GET.get("breaks") == "saved",
         "timetable": timetable,
         "classes": classes,
         "streams": streams,
@@ -13298,6 +13833,46 @@ def timetable_grid(request):
         "conflicts": timetable,
         "timeslot_choices": all_slots,
     })
+
+
+@login_required
+@require_perm("can_view_timetable")
+def edit_timetable_breaks(request):
+    """Save the school's recurring break times (admin-only)."""
+    if request.method != "POST":
+        return redirect("timetable_grid")
+    if not _is_school_admin(request.user):
+        messages.error(request, "Only a school admin can change break times.")
+        return redirect("timetable_grid")
+
+    school = get_school(request.user)
+    if school is None:
+        messages.error(request, "No school is linked to this account.")
+        return redirect("timetable_grid")
+
+    rows = []
+    for definition in TIMETABLE_BREAK_DEFS:
+        kind = definition["kind"]
+        start = _parse_break_time(request.POST.get(f"start_{kind}"))
+        end = _parse_break_time(request.POST.get(f"end_{kind}"))
+        if start is None or end is None:
+            messages.error(request, f"Enter a valid start and end time for {definition['label'].title()}.")
+            return redirect("timetable_grid")
+        if end <= start:
+            messages.error(request, f"{definition['label'].title()} must end after it starts.")
+            return redirect("timetable_grid")
+        rows.append((kind, start, end, request.POST.get(f"active_{kind}") == "on"))
+
+    with transaction.atomic():
+        for kind, start, end, active in rows:
+            TimetableBreak.objects.update_or_create(
+                school=school,
+                kind=kind,
+                defaults={"start_time": start, "end_time": end, "is_active": active},
+            )
+
+    messages.success(request, "Break times updated for Monday to Friday.")
+    return redirect(f"{reverse('timetable_grid')}?breaks=saved#break-settings")
 
 
 @login_required
@@ -13603,6 +14178,193 @@ from reportlab.lib import colors
 
 from .models import Timetable, TimeSlot
 
+def _timetable_pdf(school, lessons, title, subtitle, filename, include_teacher):
+    """Render a complete timetable PDF with every lesson and weekly breaks."""
+    from reportlab.lib.styles import ParagraphStyle
+    from xml.sax.saxutils import escape
+
+    response = HttpResponse(content_type="application/pdf")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+
+    page_size = landscape(A4)
+    doc = SimpleDocTemplate(
+        response, pagesize=page_size,
+        leftMargin=16, rightMargin=16, topMargin=20, bottomMargin=18,
+    )
+
+    title_style = ParagraphStyle(
+        "TimetableTitle", fontName="Helvetica-Bold", fontSize=13, leading=15,
+        alignment=1, textColor=colors.HexColor("#0f172a"), spaceAfter=2,
+    )
+    subtitle_style = ParagraphStyle(
+        "TimetableSubtitle", fontName="Helvetica", fontSize=6.5, leading=8,
+        alignment=1, textColor=colors.HexColor("#64748b"), spaceAfter=5,
+    )
+    head_style = ParagraphStyle(
+        "TimetableHead", fontName="Helvetica-Bold", fontSize=5.3, leading=6.1,
+        alignment=1, textColor=colors.white,
+    )
+    day_style = ParagraphStyle(
+        "TimetableDay", fontName="Helvetica-Bold", fontSize=6.6, leading=7.5,
+        alignment=1, textColor=colors.HexColor("#0f172a"),
+    )
+    lesson_style = ParagraphStyle(
+        "TimetableLesson", fontName="Helvetica", fontSize=5.1, leading=6.1,
+        alignment=0, textColor=colors.HexColor("#0f172a"), splitLongWords=1,
+    )
+    free_style = ParagraphStyle(
+        "TimetableFree", parent=lesson_style, alignment=1,
+        textColor=colors.HexColor("#94a3b8"),
+    )
+    break_style = ParagraphStyle(
+        "TimetableBreak", fontName="Helvetica-Bold", fontSize=4.2, leading=5.0,
+        alignment=1, textColor=colors.HexColor("#0f172a"),
+    )
+    break_head_style = ParagraphStyle(
+        "TimetableBreakHead", parent=head_style, fontSize=4.3, leading=5.0,
+    )
+
+    days = TIMETABLE_DAYS
+    ranges = _time_ranges(
+        list(TimeSlot.objects.filter(school=school).exclude(day=""))
+    )
+    break_schedule = _timetable_break_schedule(school, ranges)
+    columns = _timetable_columns(ranges, break_schedule)
+
+    lessons_by_slot = {}
+    for lesson in lessons:
+        key = (
+            lesson.timeslot.day,
+            lesson.timeslot.start_time,
+            lesson.timeslot.end_time,
+        )
+        lessons_by_slot.setdefault(key, []).append(lesson)
+    for items in lessons_by_slot.values():
+        items.sort(key=lambda item: (
+            str(item.class_obj).lower(),
+            str(item.stream or "").lower(),
+            str(item.subject).lower(),
+        ))
+
+    def lesson_cell(items):
+        if not items:
+            return Paragraph("FREE", free_style)
+        chunks = []
+        for lesson in items:
+            class_name = escape(str(lesson.class_obj.name))
+            if lesson.stream:
+                class_name += f" · {escape(str(lesson.stream))}"
+            chunk = (
+                f"<b>{escape(str(lesson.subject))}</b>"
+                f"<br/>{class_name}"
+            )
+            if include_teacher and lesson.teacher_id:
+                chunk += (
+                    f"<br/><font size=\"4\" color=\"#475569\">"
+                    f"{escape(str(lesson.teacher))}</font>"
+                )
+            chunks.append(chunk)
+        return Paragraph("<br/><br/>".join(chunks), lesson_style)
+
+    header = [Paragraph("DAY / TIME", head_style)]
+    for col in columns:
+        if col["column"] == "break":
+            label = "<br/>".join(escape(col["label"]).split())
+            header.append(Paragraph(
+                f"{label}<br/><font size=\"4\">{col['start']}</font>",
+                break_head_style,
+            ))
+        else:
+            slot = col["slot"]
+            header.append(Paragraph(
+                f"{slot.start_time.strftime('%H:%M')}<br/>"
+                f"{slot.end_time.strftime('%H:%M')}",
+                head_style,
+            ))
+
+    rows = [header]
+    break_spans = []
+    for row_index, day in enumerate(days, start=1):
+        row = [Paragraph(day, day_style)]
+        for col_index, col in enumerate(columns, start=1):
+            if col["column"] == "break":
+                if row_index == 1:
+                    label = "<br/>".join(escape(col["label"]).split())
+                    row.append(Paragraph(
+                        f"{label}<br/><font size=\"4\">{col['start']}</font>",
+                        break_style,
+                    ))
+                else:
+                    row.append("")
+            else:
+                slot = col["slot"]
+                items = lessons_by_slot.get(
+                    (day, slot.start_time, slot.end_time), []
+                )
+                row.append(lesson_cell(items))
+        rows.append(row)
+
+    break_indexes = [
+        index for index, col in enumerate(columns, start=1)
+        if col["column"] == "break"
+    ]
+    day_width = 48
+    break_width = 28
+    usable_width = page_size[0] - 32
+    period_count = max(1, len(columns) - len(break_indexes))
+    period_width = max(
+        46,
+        (usable_width - day_width - break_width * len(break_indexes))
+        / period_count,
+    )
+    col_widths = [day_width]
+    col_widths += [
+        break_width if col["column"] == "break" else period_width
+        for col in columns
+    ]
+
+    table = Table(rows, colWidths=col_widths, repeatRows=1)
+    commands = [
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0f172a")),
+        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#cbd5e1")),
+        ("VALIGN", (0, 0), (-1, 0), "MIDDLE"),
+        ("VALIGN", (0, 1), (0, -1), "MIDDLE"),
+        ("BACKGROUND", (0, 1), (0, -1), colors.HexColor("#f1f5f9")),
+        ("LEFTPADDING", (0, 0), (-1, -1), 2),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+        ("TOPPADDING", (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+    ]
+
+    break_colours = {
+        "tea": ("#b45309", "#fef3c7"),
+        "large": ("#4338ca", "#e0e7ff"),
+        "games": ("#047857", "#d1fae5"),
+        "remedial": ("#475569", "#f1f5f9"),
+    }
+    for index in break_indexes:
+        kind = columns[index - 1]["kind"]
+        head_colour, body_colour = break_colours.get(
+            kind, ("#334155", "#f8fafc")
+        )
+        commands += [
+            ("BACKGROUND", (index, 0), (index, 0), colors.HexColor(head_colour)),
+            ("BACKGROUND", (index, 1), (index, len(days)), colors.HexColor(body_colour)),
+            ("VALIGN", (index, 1), (index, len(days)), "MIDDLE"),
+            ("SPAN", (index, 1), (index, len(days))),
+        ]
+
+    table.setStyle(TableStyle(commands))
+
+    story = [
+        Paragraph(escape(title), title_style),
+        Paragraph(escape(subtitle), subtitle_style),
+        table,
+    ]
+    doc.build(story)
+    return response
+
+
 @login_required
 @require_perm("can_view_timetable")
 def download_teacher_timetable(request):
@@ -13632,46 +14394,21 @@ def download_teacher_timetable(request):
               action_type=EVENT_TYPE_DOWNLOAD, module="timetable",
               model_name="Timetable", request=request)
 
-    response = HttpResponse(content_type='application/pdf')
-    response['Content-Disposition'] = (
-        f'attachment; filename="{teacher.full_name or "teacher"}_timetable.pdf"'
-    )
-
-    doc = SimpleDocTemplate(response)
-    days = TIMETABLE_DAYS
-    ranges = _time_ranges(list(TimeSlot.objects.filter(school=school)))
     timetable = Timetable.objects.filter(
         school=school, teacher=teacher
-    ).select_related("subject", "class_obj", "timeslot")
+    ).select_related("subject", "class_obj", "stream", "teacher", "timeslot")
 
-    data = [["Day / Time"] + [f"{r.start_time}-{r.end_time}" for r in ranges]]
-    for day in days:
-        row = [day]
-        for rng in ranges:
-            lesson = timetable.filter(
-                timeslot__day=day,
-                timeslot__start_time=rng.start_time,
-                timeslot__end_time=rng.end_time,
-            ).first()
-            row.append(
-                f"{lesson.subject}\n{lesson.class_obj}" if lesson else "FREE"
-            )
-        data.append(row)
+    return _timetable_pdf(
+        school, timetable,
+        title=f"{teacher.full_name or 'Teacher'} — Weekly Timetable",
+        subtitle=(
+            f"{school.name} · Monday to Friday · "
+            f"Generated {timezone.localdate().strftime('%d %b %Y')}"
+        ),
+        filename=f"{teacher.full_name or 'teacher'}_timetable.pdf",
+        include_teacher=False,
+    )
 
-    table = Table(data)
-
-    table.setStyle(TableStyle([
-        ('BACKGROUND', (0,0), (-1,0), colors.darkblue),
-        ('TEXTCOLOR', (0,0), (-1,0), colors.white),
-        ('GRID', (0,0), (-1,-1), 0.5, colors.grey),
-        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
-        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
-        ('BACKGROUND', (0,1), (-1,-1), colors.whitesmoke),
-    ]))
-
-    doc.build([table])
-
-    return response
 
 @login_required
 @require_perm("can_view_timetable")
@@ -13690,45 +14427,20 @@ def download_master_timetable(request):
               action_type=EVENT_TYPE_DOWNLOAD, module="timetable",
               model_name="Timetable", request=request)
 
-    response = HttpResponse(content_type='application/pdf')
-    response['Content-Disposition'] = 'attachment; filename="master_timetable.pdf"'
-
-    doc = SimpleDocTemplate(response)
-    days = TIMETABLE_DAYS
-    ranges = _time_ranges(list(TimeSlot.objects.filter(school=school)))
     timetable = Timetable.objects.filter(school=school).select_related(
-        "subject", "class_obj", "teacher", "timeslot"
+        "subject", "class_obj", "stream", "teacher", "timeslot"
     )
 
-    data = [["Day / Time"] + [f"{r.start_time}-{r.end_time}" for r in ranges]]
-    for day in days:
-        row = [day]
-        for rng in ranges:
-            lesson = timetable.filter(
-                timeslot__day=day,
-                timeslot__start_time=rng.start_time,
-                timeslot__end_time=rng.end_time,
-            ).first()
-            row.append(
-                f"{lesson.subject}\n{lesson.class_obj}\n{lesson.teacher}"
-                if lesson else "FREE"
-            )
-        data.append(row)
-
-    table = Table(data)
-
-    table.setStyle(TableStyle([
-        ('BACKGROUND', (0,0), (-1,0), colors.darkblue),
-        ('TEXTCOLOR', (0,0), (-1,0), colors.white),
-        ('GRID', (0,0), (-1,-1), 0.5, colors.grey),
-        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
-        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
-        ('BACKGROUND', (0,1), (-1,-1), colors.whitesmoke),
-    ]))
-
-    doc.build([table])
-
-    return response
+    return _timetable_pdf(
+        school, timetable,
+        title="Weekly Master Timetable",
+        subtitle=(
+            f"{school.name} · Monday to Friday · "
+            f"Generated {timezone.localdate().strftime('%d %b %Y')}"
+        ),
+        filename="master_timetable.pdf",
+        include_teacher=True,
+    )
 
 
 
@@ -14023,8 +14735,13 @@ from django.shortcuts import get_object_or_404, redirect
 from django.contrib import messages
 from .models import StoreItem
 
+@login_required
 def delete_store_item(request, item_id):
-    item = get_object_or_404(StoreItem, id=item_id)
+    school = get_school(request.user)
+    item = (
+        get_object_or_404(StoreItem, id=item_id, school=school)
+        if school else get_object_or_404(StoreItem, id=item_id)
+    )
 
     if request.method == "POST":
         item.delete()
@@ -14082,7 +14799,11 @@ def download_receipt_pdf(request, fee_id):
               action_type=EVENT_TYPE_DOWNLOAD, module="accounts",
               model_name="Fee", object_id=fee_id, request=request)
 
-    fee = get_object_or_404(Fee, id=fee_id)
+    school = get_school(request.user)
+    fee = (
+        get_object_or_404(Fee, id=fee_id, school=school)
+        if school else get_object_or_404(Fee, id=fee_id)
+    )
 
     # Portal users may only download receipts they own: a parent for their
     # children's payments, a learner for their own. Office/accountant flows
@@ -15866,10 +16587,9 @@ def teachers_and_staff(request):
                 photo=request.FILES.get("photo"),
             )
             from .models import apply_role_permissions
-            from .task_presets import apply_task_permissions
+            from .task_presets import apply_task_to_staff
             apply_role_permissions(rec)
-            perm, _ = StaffPermission.objects.get_or_create(staff=rec)
-            apply_task_permissions(perm, task)
+            apply_task_to_staff(rec, task)
             if username and password:
                 first = name.split()[0][:150] if name.split() else ""
                 last = " ".join(name.split()[1:])[:150]
@@ -15905,7 +16625,7 @@ def teachers_and_staff(request):
     if school:
         sync_teachers_to_staff(school)
         staff_list = StaffRecord.objects.filter(school=school).select_related(
-            "teacher", "user"
+            "teacher", "teacher__teacherpermission", "user", "staffpermission"
         )
         if tab == "teachers":
             staff_list = staff_list.filter(role="Teacher")
@@ -15930,6 +16650,18 @@ def teachers_and_staff(request):
                 t.user.username if t.user_id else
                 (sr.user.username if sr and sr.user_id else None)
             )
+            t.module_access = module_access_summary(
+                getattr(t, "teacherpermission", None)
+            )
+
+    for member in staff_list:
+        perm = (
+            getattr(member, "staffpermission", None)
+            or (member.teacher.teacherpermission
+                if member.teacher_id and getattr(member.teacher, "teacherpermission", None)
+                else None)
+        )
+        member.module_access = module_access_summary(perm)
 
     total_staff = (
         StaffRecord.objects.filter(school=school).count() if school else 0
@@ -16109,10 +16841,9 @@ def staff_management(request):
                 photo=request.FILES.get("photo"),
             )
             from .models import apply_role_permissions
-            from .task_presets import apply_task_permissions
+            from .task_presets import apply_task_to_staff
             apply_role_permissions(rec)
-            perm, _ = StaffPermission.objects.get_or_create(staff=rec)
-            apply_task_permissions(perm, task)
+            apply_task_to_staff(rec, task)
             if username and password:
                 first = name.split()[0][:150] if name.split() else ""
                 last = " ".join(name.split()[1:])[:150]
@@ -16231,6 +16962,13 @@ def edit_staff(request, pk):
     staff.save()
     from .models import apply_role_permissions
     apply_role_permissions(staff)
+
+    # Apply the Additional task preset to the staff row and, when this person
+    # is also a teacher, to their teacher permission row. Existing grants are
+    # preserved; an empty task does not remove access.
+    from .task_presets import apply_task_to_staff
+    apply_task_to_staff(staff, (request.POST.get("task") or "").strip())
+
     messages.success(request, f"Staff member '{staff.name}' updated successfully.")
     return redirect("staff_management")
 

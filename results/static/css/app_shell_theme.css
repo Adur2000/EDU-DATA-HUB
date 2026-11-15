@@ -1,0 +1,599 @@
+/* ==========================================================================
+   Shared application theme — school admin, module pages and portals.
+
+   This file is loaded after each shell's structural CSS. It changes visual
+   language only (colour, spacing, card/KPI density); it never hides or
+   removes navigation, buttons, tables or module features.
+   ========================================================================== */
+
+:root {
+    --shell-bg: #f3f6fa;
+    --shell-card: #ffffff;
+    --shell-soft: #f8fafc;
+    --shell-line: #e2e8f0;
+    --shell-line-strong: #cbd5e1;
+    --shell-ink: #172033;
+    --shell-muted: #64748b;
+    --shell-teal: #0f766e;
+    --shell-teal-dark: #115e59;
+    --shell-teal-soft: #f0fdfa;
+    --shell-sidebar: #0b2b39;
+    --shell-sidebar-2: #08212d;
+    --shell-shadow: 0 1px 2px rgba(15, 23, 42, .035), 0 6px 18px rgba(15, 23, 42, .035);
+}
+
+/* ── Shell chrome ───────────────────────────────────────────────────────── */
+body.app-shell,
+body.portal {
+    background:
+        radial-gradient(900px 340px at 88% -12%, rgba(15, 118, 110, .07), transparent 64%),
+        radial-gradient(700px 300px at -10% 105%, rgba(37, 99, 235, .04), transparent 60%),
+        var(--shell-bg) !important;
+    color: var(--shell-ink);
+}
+
+body.app-shell .site-ticker {
+    background: linear-gradient(135deg, #0b2b39, #0f766e) !important;
+}
+
+body.app-shell .user-bar {
+    background: rgba(255, 255, 255, .96) !important;
+    border-bottom: 1px solid var(--shell-line);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .035) !important;
+}
+
+body.app-shell .home-btn,
+body.portal .p-brand {
+    background: var(--shell-teal) !important;
+    border-color: var(--shell-teal) !important;
+    color: #fff !important;
+}
+
+body.app-shell .home-btn:hover { background: var(--shell-teal-dark) !important; }
+
+body.app-shell .page-container,
+body.app-shell .main,
+body.app-shell .sap-main,
+body.portal .portal-content {
+    background: transparent !important;
+}
+
+body.app-shell .header h1,
+body.app-shell .sap-pagehead h1,
+body.app-shell .page-container > h1,
+body.app-shell .page-container > h2 {
+    color: var(--shell-ink) !important;
+    letter-spacing: -.02em;
+}
+
+body.app-shell .header p,
+body.app-shell .sap-pagehead p {
+    color: var(--shell-muted) !important;
+}
+
+/* ── Sidebar: one deep-teal executive rail everywhere ───────────────────── */
+body.app-shell .sidebar,
+body.portal .portal-sidebar,
+body.portal.portal-student .portal-sidebar {
+    background: linear-gradient(180deg, var(--shell-sidebar) 0%, var(--shell-sidebar-2) 100%) !important;
+    border-right: 1px solid #123d4d !important;
+    color: #d7e8ed;
+}
+
+/* The student skin ships a light mobile rail; keep it on-theme at every width. */
+body.portal.portal-student .portal-sidebar a.ps-item,
+body.portal.portal-student .portal-sidebar .ps-group > summary {
+    color: #cfe2e9 !important;
+}
+body.portal.portal-student .portal-sidebar a.ps-item:hover {
+    background: rgba(255, 255, 255, .07) !important;
+    color: #fff !important;
+}
+body.portal.portal-student .portal-sidebar a.ps-item.active {
+    background: var(--shell-teal) !important;
+    color: #fff !important;
+}
+body.portal.portal-student .portal-sidebar .side-foot b { color: #fff !important; }
+body.portal.portal-student .portal-sidebar .side-foot span { color: #9fc0ca !important; }
+
+body.app-shell .logo-section { border-bottom: 1px solid rgba(255, 255, 255, .10) !important; }
+body.app-shell .logo-section h2,
+body.portal .portal-sidebar .p-brand { color: #fff !important; }
+
+body.app-shell .sidebar-menu li a,
+body.app-shell .sidebar .side-sub,
+body.portal .portal-sidebar a.ps-item,
+body.portal .portal-sidebar .ps-group > summary {
+    color: #cfe2e9 !important;
+}
+
+body.app-shell .sidebar-menu li a {
+    border-radius: 8px;
+    margin: 2px 8px;
+}
+
+body.app-shell .sidebar-menu li a:hover,
+body.portal .portal-sidebar a.ps-item:hover {
+    background: rgba(255, 255, 255, .07) !important;
+    color: #fff !important;
+    transform: none !important;
+}
+
+body.app-shell .sidebar-menu li a.active,
+body.portal .portal-sidebar a.ps-item.active {
+    background: var(--shell-teal) !important;
+    border-color: var(--shell-teal) !important;
+    color: #fff !important;
+    box-shadow: 0 4px 14px rgba(15, 118, 110, .28) !important;
+}
+
+body.app-shell .sidebar-menu li a.active .nav-ic,
+body.app-shell .sidebar-menu li a.active .nav-label,
+body.portal .portal-sidebar a.ps-item.active .ps-label,
+body.portal .portal-sidebar a.ps-item.active .ps-ic { color: #fff !important; }
+
+body.app-shell .sidebar-menu li.nav-divider,
+body.portal .portal-sidebar .ps-group > summary {
+    border-color: rgba(255, 255, 255, .09) !important;
+}
+
+body.app-shell .sidebar button,
+body.portal .portal-sidebar button {
+    background: rgba(255, 255, 255, .07) !important;
+    border: 1px solid rgba(255, 255, 255, .10) !important;
+    color: #d7e8ed !important;
+}
+
+body.app-shell .sidebar button:hover,
+body.portal .portal-sidebar button:hover {
+    background: rgba(255, 255, 255, .13) !important;
+    color: #fff !important;
+}
+
+body.app-shell .side-sub,
+body.portal .portal-sidebar .side-foot {
+    background: rgba(255, 255, 255, .055) !important;
+    border-color: rgba(255, 255, 255, .10) !important;
+}
+
+body.app-shell .side-sub-plan,
+body.portal .portal-sidebar .side-foot b { color: #fff !important; }
+body.app-shell .side-sub-end,
+body.app-shell .side-sub-count,
+body.portal .portal-sidebar .side-foot span { color: #9fc0ca !important; }
+
+/* ── Cards / panels ─────────────────────────────────────────────────────── */
+body.app-shell .sap-card,
+body.app-shell .chart-card,
+body.app-shell .table-card,
+body.app-shell .stat-card,
+body.app-shell .stat-mini,
+body.app-shell .card,
+body.app-shell .panel,
+body.app-shell .data-card,
+body.app-shell .content-card,
+body.app-shell .module-card,
+body.app-shell [class$="-card"]:not([class$="-cards"]):not(.card-head),
+body.portal .sd-card,
+body.portal .an-card,
+body.portal .fex-card,
+body.portal .hr-card,
+body.portal .lm-card,
+body.portal .pf-card,
+body.portal .pm-card,
+body.portal .pp-card,
+body.portal .sl-card,
+body.portal .sr-card,
+body.portal .sx-card,
+body.portal .tb-card,
+body.portal .tc-card,
+body.portal .up-card,
+body.portal .tc-panel {
+    background: var(--shell-card) !important;
+    border-color: var(--shell-line) !important;
+    border-radius: 12px !important;
+    box-shadow: var(--shell-shadow) !important;
+    color: var(--shell-ink) !important;
+}
+
+body.app-shell .sap-card-title,
+body.app-shell .ana-card-title,
+body.app-shell .ana-card-title-lg,
+body.app-shell .chart-card h3,
+body.app-shell .chart-card h4,
+body.app-shell .table-card h3,
+body.portal .sd-card h2,
+body.portal .sd-card h3,
+body.portal .an-card h2,
+body.portal .an-card h3 {
+    color: var(--shell-ink) !important;
+    letter-spacing: -.01em;
+}
+
+body.app-shell .sap-sub,
+body.app-shell .ana-sub,
+body.portal .sd-card p,
+body.portal .an-card p {
+    color: var(--shell-muted) !important;
+}
+
+/* ── Buttons ────────────────────────────────────────────────────────────── */
+body.app-shell .dashboard-button,
+body.app-shell .sap-btn,
+body.app-shell .ct-btn,
+body.app-shell .btn-primary {
+    background: var(--shell-teal) !important;
+    border: 1px solid var(--shell-teal) !important;
+    color: #fff !important;
+    box-shadow: 0 3px 10px rgba(15, 118, 110, .14) !important;
+}
+
+body.app-shell .dashboard-button:hover,
+body.app-shell .sap-btn:hover,
+body.app-shell .ct-btn:hover,
+body.app-shell .btn-primary:hover {
+    background: var(--shell-teal-dark) !important;
+    border-color: var(--shell-teal-dark) !important;
+    color: #fff !important;
+    transform: none !important;
+}
+
+body.app-shell .sap-btn.ghost,
+body.app-shell .ct-btn.ghost,
+body.app-shell .btn-secondary {
+    background: #fff !important;
+    border-color: var(--shell-line-strong) !important;
+    color: #334155 !important;
+    box-shadow: none !important;
+}
+
+body.app-shell .sap-btn.ghost:hover,
+body.app-shell .ct-btn.ghost:hover,
+body.app-shell .btn-secondary:hover {
+    background: var(--shell-teal-soft) !important;
+    border-color: var(--shell-teal) !important;
+    color: var(--shell-teal) !important;
+}
+
+/* ── Tables ─────────────────────────────────────────────────────────────── */
+body.app-shell table:not(.ana-table):not(.ct-table) {
+    background: #fff;
+    border-color: var(--shell-line);
+}
+
+body.app-shell table:not(.ana-table):not(.ct-table) th {
+    background: #f8fafc !important;
+    color: var(--shell-muted) !important;
+    border-color: var(--shell-line) !important;
+    font-weight: 800;
+}
+
+body.app-shell table:not(.ana-table):not(.ct-table) td {
+    border-color: #eef2f7 !important;
+    color: #334155;
+}
+
+body.app-shell table:not(.ana-table):not(.ct-table) tbody tr:hover {
+    background: var(--shell-teal-soft) !important;
+}
+
+body.app-shell .ana-table th,
+body.app-shell .permissions-table th {
+    background: #f8fafc !important;
+    color: var(--shell-muted) !important;
+    border-bottom: 1px solid var(--shell-line) !important;
+}
+
+body.app-shell .ana-table td { border-bottom-color: #eef2f7 !important; }
+body.app-shell .ana-table tbody tr:hover { background: var(--shell-teal-soft) !important; }
+
+/* ── Forms ──────────────────────────────────────────────────────────────── */
+body.app-shell input:not([type="checkbox"]):not([type="radio"]),
+body.app-shell select,
+body.app-shell textarea,
+body.portal input:not([type="checkbox"]):not([type="radio"]),
+body.portal select,
+body.portal textarea {
+    background: #fff !important;
+    border-color: var(--shell-line-strong) !important;
+    color: var(--shell-ink) !important;
+    border-radius: 8px;
+}
+
+body.app-shell input:focus,
+body.app-shell select:focus,
+body.app-shell textarea:focus,
+body.portal input:focus,
+body.portal select:focus,
+body.portal textarea:focus {
+    border-color: var(--shell-teal) !important;
+    outline: 0;
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, .12) !important;
+}
+
+body.app-shell .sap-filters input,
+body.app-shell .sap-filters select { background: #fff !important; color: var(--shell-ink) !important; }
+
+/* ── KPI policy: compact across every dashboard and portal ──────────────── */
+body.app-shell .kpi-grid,
+body.app-shell .kpi-strip,
+body.app-shell .kpi-row,
+body.app-shell [class*="-kpis"],
+body.portal [class*="-kpis"] {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)) !important;
+    gap: 8px !important;
+    margin-bottom: 12px;
+}
+
+body.app-shell .kpi-card,
+body.app-shell .kpi,
+body.app-shell .kpi-box,
+body.app-shell .stat-card,
+body.app-shell .stat-mini,
+body.app-shell [class*="-kpi"]:not([class*="-kpis"]):not(.kpi-icon):not(.kpi-label):not(.kpi-number):not([class*="-kpilabel"]):not([class*="-kpivalue"]):not([class*="-kpifoot"]):not([class*="-kpisub"]),
+body.portal [class*="-kpi"]:not([class*="-kpis"]):not([class*="-kpilabel"]):not([class*="-kpivalue"]):not([class*="-kpifoot"]):not([class*="-kpisub"]) {
+    min-height: 0 !important;
+    padding: 8px 10px !important;
+    border-radius: 9px !important;
+    text-align: left;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .035) !important;
+}
+
+body.app-shell .kpi-card h3,
+body.app-shell .kpi-card strong,
+body.app-shell .kpi-card .kpi-number,
+body.app-shell .kpi .n,
+body.app-shell .kpi-value,
+body.app-shell .kpi-box h3,
+body.app-shell .kpi-number,
+body.app-shell [class*="-kpi"] h2,
+body.app-shell [class*="-kpi"] h3,
+body.app-shell [class*="-kpi"] .value,
+body.app-shell [class*="-kpi"] .num,
+body.portal [class*="-kpi"] h2,
+body.portal [class*="-kpi"] h3,
+body.portal [class*="-kpi"] .value,
+body.portal [class*="-kpi"] .num {
+    font-size: 15px !important;
+    line-height: 1.1 !important;
+    margin: 0 !important;
+    color: var(--shell-ink) !important;
+    font-weight: 800 !important;
+    letter-spacing: -.02em;
+}
+
+body.app-shell .kpi-card p,
+body.app-shell .kpi-card .k-label,
+body.app-shell .kpi .l,
+body.app-shell .kpi-label,
+body.app-shell .kpi-box p,
+body.app-shell [class*="-kpi"] p,
+body.app-shell [class*="-kpi"] span,
+body.portal [class*="-kpi"] p,
+body.portal [class*="-kpi"] span {
+    font-size: 8.5px !important;
+    line-height: 1.2 !important;
+    margin-top: 1px !important;
+    color: var(--shell-muted) !important;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    font-weight: 800;
+}
+
+body.app-shell .kpi-card .kpi-icon,
+body.app-shell [class*="-kpi"] .kpi-icon,
+body.portal [class*="-kpi"] .kpi-icon {
+    font-size: 16px !important;
+    margin-bottom: 2px !important;
+}
+
+/* ── Portal chrome ──────────────────────────────────────────────────────── */
+body.portal .portal-header {
+    background: rgba(255, 255, 255, .97) !important;
+    color: var(--shell-ink) !important;
+    border-bottom: 1px solid var(--shell-line) !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .035) !important;
+}
+
+body.portal .p-brand,
+body.portal .p-navbtn,
+body.portal .p-user .meta b { color: var(--shell-ink) !important; }
+body.portal .p-brand { color: #fff !important; }
+body.portal .p-user .meta span,
+body.portal .p-search input::placeholder { color: var(--shell-muted) !important; }
+body.portal .p-search input { background: #f1f5f7 !important; border-color: var(--shell-line) !important; color: var(--shell-ink) !important; }
+body.portal .p-bell { color: #334155 !important; }
+body.portal .p-bell:hover { background: #f1f5f7 !important; }
+
+body.portal .p-navbtn {
+    background: #fff !important;
+    border-color: var(--shell-line) !important;
+}
+body.portal .p-navbtn:hover { background: var(--shell-teal-soft) !important; border-color: var(--shell-teal) !important; }
+body.portal .p-navbtn.p-logout { background: #fef2f2 !important; border-color: #fecaca !important; color: #b91c1c !important; }
+
+/* ── Tuition Room portal ─────────────────────────────────────────────────── */
+body.app-shell .tr-sidebar {
+    background: linear-gradient(180deg, var(--shell-sidebar), var(--shell-sidebar-2)) !important;
+}
+body.app-shell .tr-topbar {
+    background: rgba(255, 255, 255, .96) !important;
+    border-bottom-color: var(--shell-line) !important;
+}
+body.app-shell .tr-card-header {
+    background: linear-gradient(135deg, var(--shell-sidebar), var(--shell-teal)) !important;
+}
+body.app-shell .tr-table thead th {
+    background: var(--shell-sidebar) !important;
+    color: #b9e3df !important;
+}
+body.app-shell .tr-kpi {
+    color: #fff !important;
+}
+body.app-shell .tr-kpi .kpi-value,
+body.app-shell .tr-kpi .kpi-label,
+body.app-shell .tr-kpi .hint {
+    color: #fff !important;
+}
+body.app-shell .tr-kpi .kpi-label,
+body.app-shell .tr-kpi .hint { opacity: .85; }
+
+/* ── Elections stand-alone shell ────────────────────────────────────────── */
+body.app-shell .el-header {
+    background: linear-gradient(135deg, var(--shell-sidebar), var(--shell-teal)) !important;
+}
+body.app-shell .el-header::after {
+    background: radial-gradient(420px 140px at -5% -40%, rgba(255, 255, 255, .16), transparent 60%) !important;
+}
+body.app-shell .el-btn-primary {
+    background: var(--shell-teal) !important;
+    box-shadow: 0 4px 14px rgba(15, 118, 110, .3) !important;
+}
+body.app-shell .el-btn-primary:hover { background: var(--shell-teal-dark) !important; }
+body.app-shell .el-card-header {
+    background: linear-gradient(135deg, var(--shell-sidebar), var(--shell-teal)) !important;
+}
+body.app-shell .el-table thead th {
+    background: var(--shell-sidebar) !important;
+    color: #b9e3df !important;
+}
+body.app-shell .el-winner {
+    background: linear-gradient(135deg, var(--shell-sidebar), var(--shell-teal) 60%, var(--shell-teal-dark)) !important;
+}
+body.app-shell .el-kpi span,
+body.app-shell .el-kpi .val,
+body.app-shell .el-kpi .lbl,
+body.app-shell .el-kpi .hint { color: #fff !important; }
+
+/* ── Analytics: make the preview column fill its rail ───────────────────── */
+@media (min-width: 981px) {
+    body.app-shell .ana-builder { align-items: stretch !important; }
+    body.app-shell .ana-preview {
+        height: 100%;
+        display: grid !important;
+        grid-template-rows: minmax(0, 1fr) auto auto;
+        gap: 12px;
+    }
+    body.app-shell .ana-preview .ana-report:first-child {
+        display: flex;
+        flex-direction: column;
+        min-height: 100%;
+    }
+    body.app-shell .ana-preview .ana-previewpane { flex: 1 1 auto; }
+}
+
+/* ── Dark mode keeps the same structure with the executive navy palette ── */
+body.app-shell.dark-mode,
+body.portal.dark-mode {
+    background: #0a0f1e !important;
+    color: #e2e8f0;
+}
+
+body.app-shell.dark-mode .site-ticker { background: linear-gradient(135deg, #071e29, #0f766e) !important; }
+body.app-shell.dark-mode .user-bar,
+body.portal.dark-mode .portal-header {
+    background: #101a30 !important;
+    border-color: #1e2a44 !important;
+}
+body.app-shell.dark-mode .page-container,
+body.app-shell.dark-mode .main,
+body.app-shell.dark-mode .sap-main { background: transparent !important; }
+
+body.app-shell.dark-mode .sap-card,
+body.app-shell.dark-mode .chart-card,
+body.app-shell.dark-mode .table-card,
+body.app-shell.dark-mode .stat-card,
+body.app-shell.dark-mode .stat-mini,
+body.app-shell.dark-mode .card,
+body.app-shell.dark-mode .panel,
+body.app-shell.dark-mode .data-card,
+body.app-shell.dark-mode .content-card,
+body.app-shell.dark-mode .module-card,
+body.app-shell.dark-mode [class$="-card"]:not([class$="-cards"]),
+body.portal.dark-mode .sd-card,
+body.portal.dark-mode .an-card,
+body.portal.dark-mode .pp-card,
+body.portal.dark-mode .sl-card,
+body.portal.dark-mode .sr-card,
+body.portal.dark-mode .tb-card,
+body.portal.dark-mode .tc-card,
+body.portal.dark-mode .tc-panel {
+    background: #101a30 !important;
+    border-color: #1e2a44 !important;
+    color: #e2e8f0 !important;
+}
+
+body.app-shell.dark-mode h1,
+body.app-shell.dark-mode h2,
+body.app-shell.dark-mode h3,
+body.app-shell.dark-mode h4,
+body.app-shell.dark-mode .sap-card-title,
+body.app-shell.dark-mode .ana-card-title,
+body.app-shell.dark-mode [class*="-kpi"] h2,
+body.app-shell.dark-mode [class*="-kpi"] h3,
+body.portal.dark-mode [class*="-kpi"] h2,
+body.portal.dark-mode [class*="-kpi"] h3 { color: #f1f5f9 !important; }
+
+body.app-shell.dark-mode table:not(.ana-table):not(.ct-table),
+body.app-shell.dark-mode .ana-table,
+body.app-shell.dark-mode .permissions-table {
+    background: #101a30 !important;
+    color: #e2e8f0;
+}
+body.app-shell.dark-mode table:not(.ana-table):not(.ct-table) th,
+body.app-shell.dark-mode .ana-table th,
+body.app-shell.dark-mode .permissions-table th {
+    background: #16223a !important;
+    color: #b8c7dc !important;
+    border-color: #243355 !important;
+}
+body.app-shell.dark-mode table:not(.ana-table):not(.ct-table) td,
+body.app-shell.dark-mode .ana-table td { border-color: #1e2a44 !important; color: #dbe5f1; }
+body.app-shell.dark-mode table:not(.ana-table):not(.ct-table) tbody tr:hover,
+body.app-shell.dark-mode .ana-table tbody tr:hover { background: #16223a !important; }
+
+body.app-shell.dark-mode input:not([type="checkbox"]):not([type="radio"]),
+body.app-shell.dark-mode select,
+body.app-shell.dark-mode textarea,
+body.portal.dark-mode input:not([type="checkbox"]):not([type="radio"]),
+body.portal.dark-mode select,
+body.portal.dark-mode textarea {
+    background: #0f172a !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+}
+
+body.app-shell.dark-mode .sap-btn.ghost,
+body.app-shell.dark-mode .ct-btn.ghost,
+body.app-shell.dark-mode .btn-secondary {
+    background: #16223a !important;
+    border-color: #334155 !important;
+    color: #dbe5f1 !important;
+}
+
+/* ── Small screens ──────────────────────────────────────────────────────── */
+@media (max-width: 767px) {
+    body.app-shell .kpi-grid,
+    body.app-shell .kpi-strip,
+    body.app-shell .kpi-row,
+    body.app-shell [class*="-kpis"],
+    body.portal [class*="-kpis"] {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 7px !important;
+    }
+    body.app-shell .kpi-card,
+    body.app-shell .kpi,
+    body.app-shell [class*="-kpi"]:not([class*="-kpis"]),
+    body.portal [class*="-kpi"]:not([class*="-kpis"]) {
+        padding: 7px 8px !important;
+    }
+}
+
+@media (max-width: 380px) {
+    body.app-shell .kpi-grid,
+    body.app-shell .kpi-strip,
+    body.app-shell .kpi-row,
+    body.app-shell [class*="-kpis"],
+    body.portal [class*="-kpis"] { grid-template-columns: 1fr !important; }
+}

@@ -1,6 +1,6 @@
 """Core results-app tests."""
 
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
@@ -8,7 +8,7 @@ from django.urls import reverse
 
 from .models import (PayrollRecord, PayrollRun, SalaryAdvance, StaffDepartment,
                      School, SchoolClass, Stream, Teacher, Student, Term, Exam,
-                     Subject, Result, Attendance)
+                     Subject, Result, Attendance, TeacherAttendance)
 
 User = get_user_model()
 
@@ -1992,6 +1992,38 @@ class ControlTowerGovernanceTests(TestCase):
         self.assertIn("Governed Academy", body)
         self.assertIn(reverse("ceo_school_control"), body)
 
+        # Redesigned light shell + compact KPI layout, without dropping any
+        # KPI, chart, tab, or sidebar action.
+        self.assertIn('class="ct-body ct-dashboard"', body)
+        self.assertIn("ct-dashboard-kpis", body)
+        self.assertIn("ct-dashboard-insights", body)
+        for kpi in (
+            "Total Schools", "Students", "Teachers", "Revenue",
+            "Attendance Rate", "Pass Rate", "Subscriptions", "Active Users",
+        ):
+            self.assertIn(kpi, body)
+        for canvas in (
+            "revenueChart", "studentChart", "planChart",
+            "attendanceChart", "passChart",
+        ):
+            self.assertIn(canvas, body)
+        for tab in (
+            "School Leaderboard", "Finance",
+            "Compliance &amp; Operations", "Recent Activity",
+        ):
+            self.assertIn(tab, body)
+        for sidebar_label in (
+            "Control Tower", "School Governance", "Schools",
+            "Tuition Management", "EduSport", "Finance",
+            "Reports &amp; Analytics", "Communication", "News Centre",
+            "Communication Report", "Website Management",
+            "Curriculum Centre", "Revision Materials", "School Audit",
+            "Boardroom &amp; Meetings", "Activity Log", "Docs",
+            "System Settings", "Add School", "Add User",
+            "Executive Report", "Templates", "Bulk SMS",
+        ):
+            self.assertIn(sidebar_label, body)
+
     def test_school_control_page_lists_module_matrix(self):
         self.client.force_login(self.ceo)
         resp = self.client.get(reverse("ceo_school_control", args=[self.school.id]))
@@ -2416,7 +2448,8 @@ class ControlTowerActionPagesTests(TestCase):
         from . import tuition_auth
         from .models import (SchoolSubscription, SubscriptionPlan,
                              TuitionEntitlement)
-        plan = SubscriptionPlan.objects.filter(is_active=True).first()
+        plan = SubscriptionPlan.objects.filter(
+            is_active=True, audience="tuition").first()
         self.assertIsNotNone(plan)
         resp = self.client.post(reverse("add_user"), {
             "form_type": "tuition_client",
@@ -2873,9 +2906,13 @@ class SubscriptionPlansTests(TestCase):
         resp = self.client.get(reverse("settings"))
         self.assertEqual(resp.status_code, 200)
         body = resp.content.decode()
-        self.assertIn("Plan Catalog", body)
+        self.assertIn("Subscription Plans", body)
         self.assertIn("Free Trial", body)
+        self.assertIn("Full-school plans", body)
+        self.assertIn("Tuition only", body)
+        self.assertIn("EduSport-only plans", body)
         self.assertIn("School Assignments", body)
+        self.assertIn("Plan Comparison", body)
 
     def test_non_ceo_blocked_from_settings(self):
         admin = User.objects.create_user(
@@ -2904,6 +2941,165 @@ class SubscriptionPlansTests(TestCase):
         # Modules on the plan are ON; modules outside the plan are OFF.
         self.assertTrue(access.transport)
         self.assertFalse(access.sports)
+
+    def test_tuition_plan_auto_activates_entitlement_and_unlocks_only_tuition(self):
+        """A paid tuition plan writes its entitlement in the same activation
+        and opens only the tuition product, never the full-school modules."""
+        from modules.billing.services.plan_activator import PlanActivator
+        from results.models import (AuditLog, Notification, SchoolFeatureAccess,
+                                    SchoolSubscription, SubscriptionPlan,
+                                    TuitionEntitlement)
+
+        school = School.objects.create(
+            name="Sunrise Tuition", tenant_mode="tuition_only")
+        plan = SubscriptionPlan.objects.get(plan_type="tuition_standard")
+
+        PlanActivator.activate(school=school, plan=plan,
+                               amount_paid=plan.price,
+                               payment_method="mpesa")
+
+        sub = SchoolSubscription.objects.get(school=school)
+        self.assertEqual(sub.plan, plan)
+        self.assertTrue(sub.is_active)
+        self.assertGreaterEqual(sub.end_date, date.today())
+
+        entitlement = TuitionEntitlement.objects.get(school=school)
+        self.assertEqual(entitlement.status, "active")
+        self.assertEqual(entitlement.plan, "standard")
+        self.assertEqual(entitlement.start_date, sub.start_date)
+        self.assertEqual(entitlement.end_date, sub.end_date)
+        self.assertIn(plan.name, entitlement.notes)
+
+        access = SchoolFeatureAccess.objects.get(school=school)
+        self.assertTrue(access.tuition)
+        self.assertFalse(access.students)
+        self.assertFalse(access.finance)
+        self.assertFalse(access.sports)
+
+        self.assertTrue(AuditLog.objects.filter(
+            school=school, action_type="tuition_activation").exists())
+        self.assertTrue(Notification.objects.filter(
+            school=school, message__icontains="tuition room is now unlocked"
+        ).exists())
+
+    def test_tuition_and_full_school_plans_cannot_cross_products(self):
+        from results.models import SubscriptionPlan
+        from results.plans import validate_plan_for_school
+
+        full_school = School.objects.create(name="Full School")
+        tuition_school = School.objects.create(
+            name="Tuition School", tenant_mode="tuition_only")
+        school_plan = SubscriptionPlan.objects.get(plan_type="growth")
+        tuition_plan = SubscriptionPlan.objects.get(plan_type="tuition_basic")
+
+        with self.assertRaisesMessage(ValueError, "full-school plan"):
+            validate_plan_for_school(school_plan, tuition_school)
+        with self.assertRaisesMessage(ValueError, "Tuition Management-only"):
+            validate_plan_for_school(tuition_plan, full_school)
+
+    def test_settings_creates_and_edits_a_tuition_plan(self):
+        from results.models import SubscriptionPlan
+
+        resp = self.client.post(reverse("settings"), {
+            "action": "save_plan",
+            "audience": "tuition",
+            "tuition_tier": "premium",
+            "name": "Tuition Flex",
+            "description": "A flexible tuition-only plan.",
+            "price": "9900",
+            "billing_cycle": "monthly",
+            "max_students": "0",
+            "max_teachers": "0",
+            "trial_days": "7",
+            "sort_order": "30",
+            "support_level": "dedicated",
+            "modules": ["tuition"],
+            "pdf_enabled": "on",
+            "excel_enabled": "on",
+            "is_active": "on",
+        })
+        self.assertRedirects(resp, reverse("settings"))
+        plan = SubscriptionPlan.objects.get(name="Tuition Flex")
+        self.assertEqual(plan.audience, "tuition")
+        self.assertEqual(plan.tuition_tier, "premium")
+        self.assertEqual(plan.modules, ["tuition"])
+
+        resp = self.client.post(reverse("settings"), {
+            "action": "save_plan",
+            "plan_id": str(plan.pk),
+            "audience": "tuition",
+            "tuition_tier": "basic",
+            "name": "Tuition Flex Lite",
+            "description": "Edited tuition plan.",
+            "price": "10000",
+            "billing_cycle": "monthly",
+            "max_students": "0",
+            "max_teachers": "0",
+            "trial_days": "7",
+            "sort_order": "30",
+            "support_level": "priority",
+            "modules": ["tuition"],
+            "pdf_enabled": "on",
+            "excel_enabled": "on",
+            "is_active": "on",
+        })
+        self.assertRedirects(resp, reverse("settings"))
+        plan.refresh_from_db()
+        self.assertEqual(plan.name, "Tuition Flex Lite")
+        self.assertEqual(plan.tuition_tier, "basic")
+        self.assertEqual(str(plan.price), "10000.00")
+        self.assertEqual(plan.support_level, "priority")
+
+    def test_settings_creates_and_activates_an_edusport_plan(self):
+        from modules.edusport.models import (OrganisationPlan,
+                                             SportsOrganisationAuditLog)
+        from modules.edusport.services import bootstrap_organisation
+
+        org = bootstrap_organisation(
+            name="City Hoops", org_type="club", actor=self.ceo)
+        resp = self.client.post(reverse("settings"), {
+            "action": "save_edusport_plan",
+            "name": "Community Hoops",
+            "tier": "professional",
+            "monthly_price": "4800",
+            "annual_price": "48000",
+            "trial_days": "14",
+            "sort_order": "40",
+            "athlete_limit": "300",
+            "club_limit": "12",
+            "competition_limit": "6",
+            "storage_mb": "2048",
+            "features": ["athletes", "competitions", "reports"],
+            "description": "A community club plan.",
+            "is_active": "on",
+        })
+        self.assertRedirects(resp, reverse("settings"))
+        plan = OrganisationPlan.objects.get(name="Community Hoops")
+        self.assertEqual(plan.tier, "professional")
+        self.assertEqual(plan.athlete_limit, 300)
+        self.assertEqual(set(plan.features),
+                         {"athletes", "competitions", "reports"})
+
+        resp = self.client.post(reverse("settings"), {
+            "action": "activate_edusport_plan",
+            "organisation_id": str(org.pk),
+            "plan_id": str(plan.pk),
+            "billing_cycle": "monthly",
+            "amount_paid": "4800",
+            "payment_reference": "MPESA-TEST-1",
+        })
+        self.assertRedirects(resp, reverse("settings"))
+        subscription = org.subscription
+        subscription.refresh_from_db()
+        self.assertEqual(subscription.plan, plan)
+        self.assertEqual(subscription.status, "active")
+        self.assertEqual(subscription.billing_cycle, "monthly")
+        self.assertEqual(subscription.current_period_end,
+                         subscription.current_period_start + timedelta(days=30))
+        org.refresh_from_db()
+        self.assertEqual(org.status, "active")
+        self.assertTrue(SportsOrganisationAuditLog.objects.filter(
+            organisation=org, action="subscription.activated").exists())
 
     def test_plan_limit_enforcement(self):
         from results.models import (SubscriptionPlan, SchoolSubscription,
@@ -4404,3 +4600,91 @@ class ApprovalRowActionTests(TestCase):
             self.assertIn("comingSoon('Boardroom &amp; Meetings')", body, name)
             self.assertNotIn(
                 f'href="{reverse("module_boardroom:meetings")}"', body, name)
+
+
+class SchoolDataPrivacyTests(TestCase):
+    """School staff must never receive another school's pupils, exams or
+    attendance, even when they guess a record id or query parameter."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Privacy Primary")
+        self.other = School.objects.create(name="Other Secondary")
+        self.user = User.objects.create_user(
+            username="privacy_admin", email="p@s.test", password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        self.client.force_login(self.user)
+
+        self.own_student = Student.objects.create(
+            school=self.school, name="Own Learner", student_id="PRIV-001")
+        self.foreign_student = Student.objects.create(
+            school=self.other, name="Foreign Learner", student_id="PRIV-999")
+        Attendance.objects.create(
+            student=self.own_student, date=date.today(), status="Present")
+        Attendance.objects.create(
+            student=self.foreign_student, date=date.today(), status="Absent")
+
+    def test_weekly_overview_only_renders_own_school_students(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        captured = {}
+
+        class _Template:
+            def render(self, context):
+                captured.update(context)
+                return "<html></html>"
+
+        today = date.today().isoformat()
+        with patch("results.views.get_template", return_value=_Template()), \
+                patch("results.views.pisa.CreatePDF",
+                      return_value=SimpleNamespace(err=False)):
+            resp = self.client.get(
+                reverse("download_weekly_overview"),
+                {"start_date": today, "end_date": today})
+
+        self.assertEqual(resp.status_code, 200)
+        names = [student.name for student in captured["students"]]
+        self.assertIn("Own Learner", names)
+        self.assertNotIn("Foreign Learner", names)
+        self.assertEqual(len(captured["attendance_lookup"]), 1)
+
+    def test_export_selector_only_lists_own_school_exams(self):
+        Exam.objects.create(name="Own Mock", year=2026, school=self.school)
+        Exam.objects.create(name="Foreign Mock", year=2026, school=self.other)
+        resp = self.client.get(reverse("export_selection_page"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Own Mock")
+        self.assertNotContains(resp, "Foreign Mock")
+
+    def test_foreign_receipts_and_statements_are_not_found(self):
+        from decimal import Decimal
+        from .views import Fee
+
+        foreign_fee = Fee.objects.create(
+            school=self.other, student=self.foreign_student,
+            amount=Decimal("1000.00"))
+        for name in ("generate_receipt", "generate_receipt_pdf"):
+            resp = self.client.get(reverse(name, args=[foreign_fee.pk]))
+            self.assertEqual(resp.status_code, 404, name)
+        resp = self.client.get(
+            reverse("student_statement", args=[self.foreign_student.pk]))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_staff_attendance_report_is_school_scoped(self):
+        self.user.first_name = "Own"
+        self.user.last_name = "Teacher"
+        self.user.is_staff = True
+        self.user.save()
+        foreign = User.objects.create_user(
+            username="foreign_teacher", email="f@other.test", password="x",
+            role="teacher", first_name="Foreign", last_name="Teacher")
+        foreign.school = self.other
+        foreign.save()
+        TeacherAttendance.objects.create(teacher=self.user, status="Present")
+        TeacherAttendance.objects.create(teacher=foreign, status="Present")
+
+        resp = self.client.get(reverse("admin_attendance_report"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Own Teacher")
+        self.assertNotContains(resp, "Foreign Teacher")

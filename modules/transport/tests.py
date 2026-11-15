@@ -16,10 +16,15 @@ from modules.sms.models import SmsLog
 from results.models import School, SchoolSubscription, Student
 
 from .models import (
+    BoardingRecord,
     Driver,
+    FuelRecord,
     GeofenceEvent,
+    IncidentReport,
+    MaintenanceRecord,
     NotificationLog,
     RouteStop,
+    SafetyChecklist,
     StudentBusAssignment,
     TransportRoute,
     TripSession,
@@ -944,6 +949,152 @@ class ParentTrackingTests(TestCase):
         self.assertNotIn("KPA 333C", resp.content.decode())
 
 
+class VehicleRouteAssignmentTests(TestCase):
+    """Assigning a route from the vehicle form is what makes live tracking work."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Route Academy")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "trial", "start_date": date.today(),
+                      "end_date": date.today() + timedelta(days=30),
+                      "is_active": True},
+        )
+        self.admin = User.objects.create_user(
+            username="route_admin", email="route@s.test", password="x",
+            role="admin", school=self.school,
+        )
+        self.route = TransportRoute.objects.create(
+            school=self.school, route_name="West Route",
+            start_location="School", end_location="Westlands",
+        )
+        self.client.force_login(self.admin)
+
+    def test_add_vehicle_can_assign_route(self):
+        response = self.client.post(reverse("module_transport:vehicle_add"), {
+            "registration_number": "KRT 111A", "make": "Toyota",
+            "model": "Coaster", "capacity": "30", "status": "active",
+            "assigned_route": str(self.route.id),
+        })
+        self.assertEqual(response.status_code, 302)
+        vehicle = Vehicle.objects.get(registration_number="KRT 111A")
+        self.assertEqual(vehicle.assigned_route, self.route)
+
+    def test_edit_vehicle_can_change_or_clear_route(self):
+        vehicle = Vehicle.objects.create(
+            school=self.school, registration_number="KRT 222B",
+            make="Toyota", model="Coaster", assigned_route=self.route,
+        )
+        self.client.post(reverse("module_transport:vehicle_edit", args=[vehicle.id]), {
+            "registration_number": vehicle.registration_number,
+            "make": vehicle.make, "model": vehicle.model,
+            "capacity": "30", "assigned_route": "",
+        })
+        vehicle.refresh_from_db()
+        self.assertIsNone(vehicle.assigned_route)
+
+
+class ApproximateTrackingTests(TestCase):
+    """Schedule-based tracking works without any GPS device."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Schedule Academy")
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={"plan_type": "trial", "start_date": date.today(),
+                      "end_date": date.today() + timedelta(days=30),
+                      "is_active": True},
+        )
+        self.route = TransportRoute.objects.create(
+            school=self.school, route_name="Morning Loop",
+            start_location="School", end_location="Home",
+            distance_km="8.0", estimated_time_minutes=40,
+        )
+        self.vehicle = Vehicle.objects.create(
+            school=self.school, registration_number="KSC 101A",
+            make="Toyota", model="Coaster", assigned_route=self.route,
+        )
+        self.first = RouteStop.objects.create(
+            route=self.route, stop_name="First Stop", stop_order=1,
+            latitude=-1.292100, longitude=36.821900,
+            morning_pickup="07:00", evening_dropoff="16:30",
+        )
+        self.second = RouteStop.objects.create(
+            route=self.route, stop_name="Second Stop", stop_order=2,
+            latitude=-1.300000, longitude=36.830000,
+            morning_pickup="07:20", evening_dropoff="16:50",
+        )
+
+    def test_snapshot_interpolates_position_and_eta_without_gps(self):
+        from datetime import datetime
+
+        from .tracking import approximate_route_snapshot
+
+        now = timezone.make_aware(datetime(2026, 11, 13, 7, 10))
+        snapshot = approximate_route_snapshot(self.route, vehicle=self.vehicle, now=now)
+        self.assertTrue(snapshot["approximate"])
+        self.assertEqual(snapshot["state"], "en_route")
+        self.assertEqual(snapshot["next_stop"]["name"], "Second Stop")
+        self.assertEqual(snapshot["eta_min"], 10)
+        self.assertEqual(snapshot["eta_time"], "07:20")
+        self.assertIsNotNone(snapshot["marker"])
+        self.assertGreater(snapshot["progress_pct"], 0)
+
+    def test_snapshot_before_first_stop_shows_scheduled(self):
+        from datetime import datetime
+
+        from .tracking import approximate_route_snapshot
+
+        now = timezone.make_aware(datetime(2026, 11, 13, 6, 40))
+        snapshot = approximate_route_snapshot(self.route, vehicle=self.vehicle, now=now)
+        self.assertEqual(snapshot["state"], "scheduled")
+        self.assertEqual(snapshot["next_stop"]["name"], "First Stop")
+        self.assertEqual(snapshot["eta_min"], 20)
+
+    def test_parent_and_student_see_schedule_tracker(self):
+        student = Student.objects.create(
+            school=self.school, student_id="S001", name="Schedule Learner",
+            gender="F", parent_phone="+254700111444",
+        )
+        StudentBusAssignment.objects.create(
+            school=self.school, student=student, vehicle=self.vehicle,
+            route=self.route, stop=self.second,
+        )
+
+        from results.portal import provision_parent_account
+        parent = provision_parent_account(student)
+        parent.must_change_password = False
+        parent.save()
+        self.client.force_login(parent)
+        response = self.client.get(reverse("module_transport:approximate_tracking"))
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        self.assertIn("Approximate Bus Tracker", body)
+        self.assertIn("Morning Loop", body)
+        self.assertIn("Schedule Learner", body)
+
+        student_user = User.objects.create_user(
+            username="schedule_student", email="student@s.test", password="x",
+            role="student", school=self.school,
+        )
+        student.user = student_user
+        student.save(update_fields=["user"])
+        self.client.force_login(student_user)
+        response = self.client.get(reverse("module_transport:approximate_tracking"))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Morning Loop", response.content.decode())
+
+    def test_teacher_sees_school_routes(self):
+        teacher = User.objects.create_user(
+            username="schedule_teacher", email="teacher@s.test", password="x",
+            role="teacher", school=self.school,
+        )
+        self.client.force_login(teacher)
+        response = self.client.get(reverse("module_transport:approximate_tracking"))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Morning Loop", response.content.decode())
+
+
 class PositionRetentionTests(TestCase):
     """The documented retention command prunes only old GPS history."""
 
@@ -1061,3 +1212,107 @@ class DriverLoginLinkTests(_DriverFixture):
         resp = self._ping({"vehicle_id": self.vehicle.id, "lat": -1.29, "lng": 36.82})
         self.assertEqual(resp.status_code, 403)
         self.assertFalse(VehiclePosition.objects.filter(vehicle=self.vehicle).exists())
+
+
+class TransportTenantMutationTests(TestCase):
+    """Guessed ids from another school must not read or mutate transport rows."""
+
+    def setUp(self):
+        self.school = School.objects.create(name="Scope Academy")
+        self.other = School.objects.create(name="Foreign Fleet School")
+        self.user = User.objects.create_user(
+            username="scope_admin", email="scope@s.test", password="x", role="admin")
+        self.user.school = self.school
+        self.user.save()
+        SchoolSubscription.objects.update_or_create(
+            school=self.school,
+            defaults={
+                "plan_type": "trial",
+                "start_date": date.today(),
+                "end_date": date.today() + timedelta(days=30),
+                "is_active": True,
+            },
+        )
+        self.client.force_login(self.user)
+
+        self.student = Student.objects.create(
+            school=self.school, name="Own Child", student_id="TRN-001")
+        self.foreign_student = Student.objects.create(
+            school=self.other, name="Foreign Child", student_id="TRN-999")
+        self.vehicle = Vehicle.objects.create(
+            school=self.school, registration_number="OWN 001A",
+            make="Toyota", model="Hiace")
+        self.foreign_vehicle = Vehicle.objects.create(
+            school=self.other, registration_number="OTH 999Z",
+            make="Isuzu", model="Bus")
+        self.route = TransportRoute.objects.create(
+            school=self.other, route_name="Foreign Route",
+            start_location="A", end_location="B")
+        self.stop = RouteStop.objects.create(
+            route=self.route, stop_name="Foreign Stop", stop_order=1)
+        self.assignment = StudentBusAssignment.objects.create(
+            school=self.other, student=self.foreign_student,
+            vehicle=self.foreign_vehicle, route=self.route, stop=self.stop)
+        self.maintenance = MaintenanceRecord.objects.create(
+            vehicle=self.foreign_vehicle, maintenance_type="service",
+            date=date.today(), cost=100)
+        self.incident = IncidentReport.objects.create(
+            vehicle=self.foreign_vehicle, date=date.today(),
+            incident_type="accident", description="Foreign incident")
+
+    def test_foreign_object_actions_return_404(self):
+        cases = [
+            ("stop_delete", self.stop.pk),
+            ("assignment_delete", self.assignment.pk),
+            ("assignment_qr", self.assignment.pk),
+            ("maintenance_complete", self.maintenance.pk),
+            ("incident_resolve", self.incident.pk),
+        ]
+        for name, pk in cases:
+            resp = self.client.post(reverse(f"module_transport:{name}", args=[pk]))
+            self.assertEqual(resp.status_code, 404, name)
+
+        self.assertTrue(RouteStop.objects.filter(pk=self.stop.pk).exists())
+        self.assertTrue(
+            StudentBusAssignment.objects.get(pk=self.assignment.pk).is_active)
+        self.assertEqual(
+            MaintenanceRecord.objects.get(pk=self.maintenance.pk).status,
+            "scheduled")
+        self.assertEqual(
+            IncidentReport.objects.get(pk=self.incident.pk).status, "open")
+
+    def test_foreign_ids_cannot_create_records(self):
+        self.client.post(
+            reverse("module_transport:assignment_add"),
+            {"student_id": self.foreign_student.pk,
+             "vehicle_id": self.foreign_vehicle.pk})
+        self.assertEqual(StudentBusAssignment.objects.count(), 1)
+
+        self.client.post(
+            reverse("module_transport:boarding_add"),
+            {"student_id": self.foreign_student.pk,
+             "vehicle_id": self.foreign_vehicle.pk})
+        self.assertFalse(BoardingRecord.objects.exists())
+
+        self.client.post(
+            reverse("module_transport:maintenance_add"),
+            {"vehicle_id": self.foreign_vehicle.pk,
+             "maintenance_type": "service", "date": date.today().isoformat()})
+        self.assertEqual(MaintenanceRecord.objects.count(), 1)
+
+        self.client.post(
+            reverse("module_transport:fuel_add"),
+            {"vehicle_id": self.foreign_vehicle.pk,
+             "amount_liters": "10", "cost_per_liter": "100"})
+        self.assertFalse(FuelRecord.objects.exists())
+
+        self.client.post(
+            reverse("module_transport:safety_add"),
+            {"vehicle_id": self.foreign_vehicle.pk})
+        self.assertFalse(SafetyChecklist.objects.exists())
+
+        self.client.post(
+            reverse("module_transport:incident_add"),
+            {"vehicle_id": self.foreign_vehicle.pk,
+             "incident_type": "accident", "description": "Injected"})
+        self.assertEqual(IncidentReport.objects.count(), 1)

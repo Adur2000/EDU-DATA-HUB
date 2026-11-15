@@ -1191,6 +1191,12 @@ def tuition_finance(request):
         .order_by('-last_date')
     )
 
+    tutor_totals = TuitionTutorPayment.objects.filter(school=school).aggregate(
+        total=Sum('amount'),
+        taught=Sum('amount', filter=Q(is_taught=True)),
+        paid=Sum('amount', filter=Q(is_paid=True)),
+    )
+
     return render(request, 'results/tuition/finance.html', {
         'section':         'finance',
         'sessions':        TuitionRoomSession.objects.filter(school=school)
@@ -1209,14 +1215,9 @@ def tuition_finance(request):
         'tutor_payments':  TuitionTutorPayment.objects.filter(school=school)
                            .select_related('teacher', 'session__subject')
                            .order_by('-created_at'),
-        'tp_total':        TuitionTutorPayment.objects.filter(school=school)
-                           .aggregate(t=Sum('amount'))['t'] or Decimal('0'),
-        'tp_taught':       TuitionTutorPayment.objects.filter(
-                               school=school, is_taught=True)
-                           .aggregate(t=Sum('amount'))['t'] or Decimal('0'),
-        'tp_paid':         TuitionTutorPayment.objects.filter(
-                               school=school, is_paid=True)
-                           .aggregate(t=Sum('amount'))['t'] or Decimal('0'),
+        'tp_total':        tutor_totals['total'] or Decimal('0'),
+        'tp_taught':       tutor_totals['taught'] or Decimal('0'),
+        'tp_paid':         tutor_totals['paid'] or Decimal('0'),
     })
 
 
