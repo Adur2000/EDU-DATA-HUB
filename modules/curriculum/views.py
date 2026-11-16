@@ -623,12 +623,18 @@ def control_dashboard(request):
 # CONTROL TOWER — CURRICULUM INTELLIGENCE CENTRE
 # =========================================================
 
+_CENTRE_TAB_ALIASES = {
+    "versions": ("library", "versions"),
+    "documents": ("content", "documents"),
+    "resources": ("content", "resources"),
+}
+
+
 def _centre_tabs(active):
+    """One tab per job — no duplicate library/document/resources pages."""
     return [
         {"key": "library", "label": "Curriculum Library", "active": active == "library"},
-        {"key": "versions", "label": "Curriculum Versions", "active": active == "versions"},
-        {"key": "documents", "label": "Curriculum Documents", "active": active == "documents"},
-        {"key": "resources", "label": "Textbooks & Resources", "active": active == "resources"},
+        {"key": "content", "label": "Content Sources", "active": active == "content"},
         {"key": "calendars", "label": "Academic Calendars", "active": active == "calendars"},
         {"key": "review", "label": "AI Review Queue", "active": active == "review"},
         {"key": "push", "label": "Push to Schools", "active": active == "push"},
@@ -638,9 +644,13 @@ def _centre_tabs(active):
 
 @curriculum_control
 def control_centre(request, tab="library"):
-    """The Control Tower curriculum hub: every curriculum, version, document,
-    resource, calendar, AI review queue and adoption signal in one tabbed
-    dashboard."""
+    """The Control Tower curriculum hub: one canonical page per workflow."""
+    if tab in _CENTRE_TAB_ALIASES:
+        target, anchor = _CENTRE_TAB_ALIASES[tab]
+        return redirect(
+            f"{reverse('module_curriculum:control_centre_tab', args=[target])}#{anchor}"
+        )
+
     valid_tabs = {tab_data["key"] for tab_data in _centre_tabs(tab)}
     if tab not in valid_tabs:
         return redirect("module_curriculum:control_centre_tab", tab="library")
@@ -663,14 +673,13 @@ def control_centre(request, tab="library"):
         context["published_count"] = CurriculumVersion.objects.filter(
             status="published"
         ).count()
-    elif tab == "documents":
+    elif tab == "content":
         context["documents"] = CurriculumDocument.objects.select_related(
             "curriculum_version__curriculum", "grade", "learning_area"
         )[:100]
-    elif tab == "resources":
         context["resources"] = Resource.objects.select_related(
             "curriculum_version__curriculum", "grade", "learning_area"
-        )[:100]
+        ).prefetch_related("chunks")[:100]
     elif tab == "calendars":
         context["calendars"] = AcademicCalendar.objects.select_related(
             "school", "academic_year", "term"

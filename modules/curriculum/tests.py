@@ -293,7 +293,7 @@ class ControlTowerCentreTests(TestCase):
 
     def test_centre_renders_every_tab_for_control_tower(self):
         self._login_ceo()
-        for tab in ["library", "versions", "documents", "resources", "calendars", "review", "adoption"]:
+        for tab in ["library", "content", "calendars", "review", "push", "adoption"]:
             with self.subTest(tab=tab):
                 response = self.client.get(
                     reverse("module_curriculum:control_centre_tab", args=[tab])
@@ -930,9 +930,9 @@ class SchemeBreakWeekTests(TestCase):
         # Header cells wrap across lines in extraction; compare on one line.
         flat = " ".join(text.split())
         for label in (
-            "Lesson Learning outcomes", "Learning Experience",
-            "Key Inquiry Question(s)", "Learning Resources",
-            "Assessment Methods", "Reflection",
+            "Specific Learning Outcomes", "Key Inquiry Question(s)",
+            "Learning Experiences", "Learning Resources",
+            "Assessment Methods", "Refl",
         ):
             self.assertIn(label, flat)
         self.assertIn("HALF TERM BREAK", flat)
@@ -2385,7 +2385,7 @@ class DocumentIntelligenceTests(TestCase):
             parse_curriculum_document(document)
         self.client.force_login(self.user)
         response = self.client.get(
-            reverse("module_curriculum:control_centre_tab", args=["documents"])
+            reverse("module_curriculum:control_centre_tab", args=["content"])
         )
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "No text could be extracted")

@@ -417,6 +417,60 @@ def retrieve_sections(grade, subject_name, limit=60, school=None):
     return ranked
 
 
+def _page_label(pages):
+    """Compact page citation: ``p. 4`` or ``pp. 1–3, 7``."""
+    numbers = sorted({int(page) for page in pages if page})
+    if not numbers:
+        return ""
+    ranges, start, previous = [], numbers[0], numbers[0]
+    for number in numbers[1:]:
+        if number == previous + 1:
+            previous = number
+            continue
+        ranges.append((start, previous))
+        start = previous = number
+    ranges.append((start, previous))
+    parts = [
+        str(a) if a == b else f"{a}–{b}"
+        for a, b in ranges
+    ]
+    return ("p. " if len(parts) == 1 and "–" not in parts[0] else "pp. ") + ", ".join(parts)
+
+
+def resource_citations(chunks):
+    """Exact title + page citations for the books behind one scheme row."""
+    grouped = {}
+    for chunk in chunks or []:
+        resource = getattr(chunk, "resource", None)
+        if resource is None:
+            continue
+        item = grouped.setdefault(resource.pk, {
+            "title": (resource.title or "Resource").strip(),
+            "pages": [],
+        })
+        if chunk.page_number:
+            item["pages"].append(chunk.page_number)
+    citations = []
+    for item in grouped.values():
+        pages = _page_label(item["pages"])
+        citations.append(
+            f"{item['title']}{(' ' + pages) if pages else ''}"
+        )
+    return "; ".join(citations)
+
+
+def _bucket_items(items, weeks):
+    """Spread evidence across teaching weeks without dropping any resource."""
+    buckets = [[] for _ in weeks]
+    total = len(items)
+    if not total:
+        return buckets
+    for index, item in enumerate(items):
+        bucket = min(index * len(weeks) // total, len(weeks) - 1)
+        buckets[bucket].append(item)
+    return buckets
+
+
 @transaction.atomic
 def generate_scheme_entries(scheme, user=None):
     scheme.entries.all().delete()
@@ -440,10 +494,16 @@ def generate_scheme_entries(scheme, user=None):
             "The selected calendar has no instructional weeks (all weeks are breaks)."
         )
 
+    resource_chunks = retrieve_resource_chunks(
+        scheme.grade, scheme.subject.name, limit=120,
+    )
+    resource_buckets = _bucket_items(resource_chunks, teaching_weeks)
+
     # AI path first; falls back to deterministic keyword generation.
     if ai.ai_enabled():
         created = ai.generate_scheme_with_ai(
             scheme, sections, teaching_weeks, school=scheme.school, user=user,
+            resource_chunks=resource_chunks,
         )
         if created:
             scheme.generation_method = "ai"
@@ -452,14 +512,7 @@ def generate_scheme_entries(scheme, user=None):
 
     strand = ""
     sub_strand = ""
-    buckets = [[] for _ in teaching_weeks]
-    for index, section in enumerate(sections):
-        buckets[
-            min(
-                index * len(teaching_weeks) // max(len(sections), 1),
-                len(teaching_weeks) - 1,
-            )
-        ].append(section)
+    buckets = _bucket_items(sections, teaching_weeks)
 
     for index, (week, bucket) in enumerate(zip(teaching_weeks, buckets), start=1):
         typed = {}
@@ -472,6 +525,10 @@ def generate_scheme_entries(scheme, user=None):
         content = lambda key: "\n".join(
             item.content for item in typed.get(key, [])
         )
+        citation = resource_citations(resource_buckets[index - 1])
+        materials = content("resource")
+        if citation and citation not in materials:
+            materials = "\n".join(part for part in (materials, citation) if part)
         entry = SchemeEntry.objects.create(
             scheme=scheme,
             week=week,
@@ -484,8 +541,8 @@ def generate_scheme_entries(scheme, user=None):
             values=content("value"),
             pcis=content("pci"),
             activities=content("activity"),
-            resources=content("resource"),
-            reference=content("reference"),
+            resources=materials,
+            reference=citation or content("reference"),
             assessment=content("assessment"),
         )
         entry.source_sections.set(bucket)
@@ -666,10 +723,10 @@ def scheme_docx(scheme, tsc_number=""):
     grid = document.add_table(rows=1, cols=10)
     grid.style = "Table Grid"
     headers = (
-        "Week", "Lesson", "Strand", "Sub-strand",
-        "Lesson Learning outcomes", "Learning Experience",
-        "Key Inquiry Question(s)", "Learning Resources",
-        "Assessment Methods", "Reflection",
+        "Wk", "LSN", "Strand", "Sub-strand",
+        "Specific Learning Outcomes", "Key Inquiry Question(s)",
+        "Learning Experiences", "Learning Resources",
+        "Assessment Methods", "Refl",
     )
     for cell, label in zip(grid.rows[0].cells, headers):
         cell.text = label
@@ -701,13 +758,13 @@ def scheme_docx(scheme, tsc_number=""):
         wk = str(week_no) if week_no != last_week else ""
         last_week = week_no
         resources = entry.resources or ""
-        if entry.reference:
-            resources = (resources + "\nRef: " + entry.reference).strip()
+        if entry.reference and entry.reference not in resources:
+            resources = (resources + "\n" + entry.reference).strip()
         values = (
             wk, str(entry.sequence), entry.strand, entry.sub_strand,
             "By the end of the lesson the learner should be able to:\n"
             + (entry.learning_outcomes or ""),
-            entry.activities, entry.key_inquiry, resources,
+            entry.key_inquiry, entry.activities, resources,
             entry.assessment, entry.reflection,
         )
         row = grid.add_row()
@@ -948,7 +1005,8 @@ def retrieve_resource_chunks(grade, subject_name, limit=30):
             resource__status="ready",
             resource__is_approved=True,
             resource__grade=grade,
-        ).select_related("resource")[:800]
+            resource__learning_area__name__iexact=subject_name,
+        ).select_related("resource", "resource__learning_area")[:800]
     )
     if not chunks:
         return []
@@ -956,11 +1014,26 @@ def retrieve_resource_chunks(grade, subject_name, limit=30):
         chunks,
         keyword_query=subject_name,
         semantic_query=f"{subject_name} {grade.name}",
-        limit=limit,
+        limit=len(chunks),
         order_getter=lambda chunk: chunk.order,
         text_getter=retrieval._chunk_text,
     )
-    return ranked
+    # Round-robin across books so a single large textbook cannot crowd every
+    # other approved resource for the same class and subject out of planning.
+    by_resource = {}
+    for chunk in ranked:
+        by_resource.setdefault(chunk.resource_id, []).append(chunk)
+    selected = []
+    while len(selected) < limit and by_resource:
+        for resource_id in list(by_resource):
+            queue = by_resource[resource_id]
+            if not queue:
+                by_resource.pop(resource_id)
+                continue
+            selected.append(queue.pop(0))
+            if len(selected) >= limit:
+                break
+    return selected
 
 
 def regenerate_scheme_entry(entry, user=None):

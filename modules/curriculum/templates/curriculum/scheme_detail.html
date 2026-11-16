@@ -3,7 +3,7 @@
 <body><header class="head"><a href="{% url 'module_curriculum:dashboard' %}">← Curriculum Intelligence</a><h1>{{ scheme.title }}</h1><p>{% if scheme.school %}{{ scheme.school }} · {% endif %}{{ scheme.subject }} · {{ scheme.grade }} · {{ scheme.academic_year }} {{ scheme.term }} · <span class="status">{{ scheme.get_status_display }}</span></p></header>
 <main class="wrap"><div class="actions"><a class="btn primary" href="{% url 'module_curriculum:export_scheme_docx' scheme.pk %}">Download DOCX</a><a class="btn primary" href="{% url 'module_curriculum:export_scheme_pdf' scheme.pk %}">Download PDF</a>
 <form method="post" action="{% url 'module_curriculum:update_scheme_status' scheme.pk %}">{% csrf_token %}<select name="status"><option value="submitted">Submit</option>{% if request.curriculum_permissions.manage %}<option value="approved">Approve</option><option value="rejected">Reject</option><option value="draft">Return to draft</option>{% endif %}</select>{% if request.curriculum_permissions.manage %}<input name="rejection_reason" placeholder="Reason when rejecting">{% endif %}<button class="btn">Update status</button></form></div>
-<div class="table"><table><thead><tr><th>Week</th><th>Lesson</th><th>Strand</th><th>Sub-strand</th><th>Lesson Learning outcomes</th><th>Learning Experience</th><th>Key Inquiry Question(s)</th><th>Learning Resources</th><th>Assessment Methods</th><th>Reflection</th><th>Row actions</th></tr></thead><tbody>
+<div class="table"><table><thead><tr><th>Wk</th><th>LSN</th><th>Strand</th><th>Sub-strand</th><th>Specific Learning Outcomes</th><th>Key Inquiry Question(s)</th><th>Learning Experiences</th><th>Learning Resources</th><th>Assessment Methods</th><th>Refl</th><th>Row actions</th></tr></thead><tbody>
 {% for row in rows %}{% if row.kind == "break" %}{% with week=row.week %}
 <tr class="brk"><td colspan="11">{{ week.break_title }} · Week {{ week.number }} · {{ week.start_date|date:"j N" }} – {{ week.end_date|date:"j N Y" }}</td></tr>
 {% endwith %}{% else %}{% with entry=row.entry week=row.week %}
@@ -13,9 +13,9 @@
   <td><b>{{ entry.strand }}</b></td>
   <td>{{ entry.sub_strand }}</td>
   <td>{{ entry.learning_outcomes|linebreaksbr }}</td>
-  <td>{{ entry.activities|linebreaksbr }}</td>
   <td>{{ entry.key_inquiry|linebreaksbr }}</td>
-  <td>{{ entry.resources|linebreaksbr }}{% if entry.reference %}<br><b>Ref:</b> {{ entry.reference }}{% endif %}</td>
+  <td>{{ entry.activities|linebreaksbr }}</td>
+  <td>{{ entry.resources|linebreaksbr }}{% if entry.reference and entry.reference not in entry.resources %}<br>{{ entry.reference }}{% endif %}</td>
   <td>{{ entry.assessment|linebreaksbr }}</td>
   <td>
     <form method="post" action="{% url 'module_curriculum:update_entry_reflection' entry.pk %}" class="refbox">{% csrf_token %}

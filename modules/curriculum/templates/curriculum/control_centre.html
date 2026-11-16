@@ -5,62 +5,127 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Curriculum Intelligence Centre · EduData Hub</title>
-  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}"><style>
-    :root{--navy:#0b2b39;--blue:#0f766e;--green:#115e59;--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page);--ok:var(--status-success);--warn:var(--status-warning);--bad:var(--status-danger)}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}a{color:inherit}
-    .top{background:linear-gradient(120deg,var(--navy),var(--blue),var(--green));color:white;padding:22px 4vw 50px}.topin,.wrap{max-width:1280px;margin:auto}
-    .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.top h1{margin:22px 0 4px;font-size:clamp(24px,3.4vw,38px)}.top p{margin:0;color:#dbeafe}
-    .actions{display:flex;gap:9px;flex-wrap:wrap}.btn{display:inline-block;text-decoration:none;border:1px solid #ffffff55;border-radius:9px;padding:8px 12px;background:#ffffff12;color:#fff}
-    .wrap{padding:0 20px 60px}
-    .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:-24px 0 18px}
-    .tabs a{text-decoration:none;border:1px solid var(--line);background:#fff;padding:9px 14px;border-radius:10px;font-weight:600;color:#40516c;box-shadow:0 4px 14px #16345a10}
-    .tabs a.active{background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;border-color:transparent}
-    .card{background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:0 7px 24px #16345a0e;padding:18px;margin-bottom:18px}
-    .card h2{font-size:18px;margin:0 0 4px}.sub{margin:0 0 14px;color:var(--muted)}
-    table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
-    .pill{display:inline-block;border-radius:99px;padding:3px 9px;background:#e8efff;color:#254f9d;font-size:12px}
-    .pill.ok{background:#e5f6ec;color:var(--ok)}.pill.warn{background:#fff3dc;color:var(--warn)}.pill.bad{background:#fde8e8;color:var(--bad)}
-    .empty{padding:20px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);text-align:center}
-    .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  <link rel="stylesheet" href="{% static 'css/brand-tokens.css' %}">
+  <style>
+    :root{--navy:#0b2b39;--teal:#0f766e;--green:#115e59;--ink:var(--text-primary);--muted:var(--text-secondary);--line:var(--border-default);--bg:var(--surface-page);--ok:var(--status-success);--warn:var(--status-warning);--bad:var(--status-danger);--card:#fff}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Arial,sans-serif}
+    a{color:inherit}
+    .top{background:linear-gradient(120deg,#0b2b39,#0f766e 72%,#15803d);color:white;padding:20px 4vw 46px}
+    .topin,.wrap{max-width:1320px;margin:auto}
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+    .brand{display:flex;align-items:center;gap:9px;font-weight:900;letter-spacing:-.02em}
+    .brand span{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:#ffffff1c;border:1px solid #ffffff30}
+    .actions{display:flex;gap:7px;flex-wrap:wrap}
+    .btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none;border:1px solid #ffffff40;border-radius:9px;padding:7px 11px;background:#ffffff12;color:#fff;font-size:11px;font-weight:800}
+    .btn:hover{background:#ffffff24}
+    .hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end;margin-top:22px}
+    .hero h1{margin:0;font-size:clamp(24px,3vw,36px);line-height:1.1;letter-spacing:-.04em}
+    .hero p{margin:7px 0 0;max-width:760px;color:#cfe8e2;font-size:12.5px}
+    .hero .badge{display:inline-flex;align-items:center;gap:6px;border:1px solid #ffffff35;background:#ffffff12;border-radius:999px;padding:7px 11px;font-size:10px;font-weight:800;white-space:nowrap}
+    .wrap{padding:0 20px 56px}
+    .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:-22px 0 16px;padding:6px;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 8px 26px #16345a10;width:fit-content;max-width:100%}
+    .tabs a{text-decoration:none;padding:7px 11px;border-radius:8px;font-weight:800;color:#52657e;font-size:10.5px;white-space:nowrap}
+    .tabs a:hover{background:#f2f7f5;color:#0f5f57}
+    .tabs a.active{background:linear-gradient(120deg,var(--teal),var(--green));color:#fff}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:13px;box-shadow:0 5px 18px #16345a09;padding:15px;margin-bottom:13px}
+    .card h2{font-size:15px;margin:0 0 3px;letter-spacing:-.015em}
+    .sub{margin:0 0 12px;color:var(--muted);font-size:11px;line-height:1.5}
+    .section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:11px}
+    .section-head h2{margin:0}
+    .section-head p{margin:3px 0 0;color:var(--muted);font-size:10.5px}
+    .eyebrow{display:inline-flex;align-items:center;gap:6px;color:#0f6b61;font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:.12em;margin-bottom:5px}
+    .eyebrow::before{content:"";width:16px;height:2px;background:#0f766e;border-radius:2px}
+    table{width:100%;border-collapse:collapse}
+    th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+    th{font-size:9px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);background:#f7faf8;white-space:nowrap}
+    td{font-size:11px}
+    tbody tr:hover td{background:#fafcf9}
+    .pill{display:inline-flex;align-items:center;border-radius:99px;padding:3px 8px;background:#e8efff;color:#254f9d;font-size:9.5px;font-weight:800;white-space:nowrap}
+    .pill.ok{background:#e5f6ec;color:#15803d}.pill.warn{background:#fff3dc;color:#a16207}.pill.bad{background:#fde8e8;color:#b91c1c}
+    .empty{padding:24px 16px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);text-align:center;font-size:11.5px}
+    .empty b{display:block;color:#40516c;font-size:12.5px;margin-bottom:3px}
+    .toolbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
     form.inline{display:inline}
-    .mini{font-size:12px;text-decoration:none;border:1px solid var(--line);padding:6px 10px;border-radius:8px;background:#f8faff;cursor:pointer}
-    .mini.primary{background:linear-gradient(120deg,var(--blue),var(--green));color:#fff;border:0;font-weight:600}
+    .mini{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:800;text-decoration:none;border:1px solid var(--line);padding:6px 9px;border-radius:7px;background:#f8faff;cursor:pointer;color:#40516c}
+    .mini:hover{background:#f0f5f2;border-color:#bfd0c4}
+    .mini.primary{background:linear-gradient(120deg,var(--teal),var(--green));color:#fff;border:0}
     .mini.danger{color:var(--bad);border-color:#f3c1c1;background:#fff7f7}
-    .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:14px}
-    .kv .stat{background:#f8faff;border:1px solid var(--line);border-radius:12px;padding:13px}.kv .stat b{display:block;font-size:23px}.kv .stat span{color:var(--muted);font-size:12px}
-    .upload{background:#f8faff;border:1px dashed #b9cbe4;border-radius:12px;padding:14px;margin-bottom:14px}
-    .upload form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
-    .upload label{font-size:11px;font-weight:700;color:#40516c;display:block}
-    .upload input,.upload select{width:100%;border:1px solid #cbd7e6;border-radius:8px;padding:8px;background:#fff}
+    .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin-bottom:12px}
+    .kv .stat{background:#f8fbf9;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+    .kv .stat b{display:block;font-size:20px;line-height:1.15}
+    .kv .stat span{color:var(--muted);font-size:10px}
+    .split{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:13px;align-items:start}
+    .upload{background:#f8fbf9;border:1px dashed #b9d0c5;border-radius:10px;padding:11px;margin-bottom:12px}
+    .upload form{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;align-items:end}
+    .upload label{font-size:9px;font-weight:800;color:#52657e;display:block;margin-bottom:3px;text-transform:uppercase;letter-spacing:.04em}
+    .upload input,.upload select{width:100%;border:1px solid #cbd7e6;border-radius:7px;padding:7px;background:#fff;font:inherit;font-size:11px}
     .upload .full{grid-column:1/-1}
-    @media(max-width:850px){.tablewrap{overflow:auto}table{min-width:760px}}
+    .source-marker{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;background:#e8f1e8;color:#0f766e;font-size:11px;font-weight:900}
+    .source-marker.book{background:#e8eef1;color:#3f6f86}
+    .source-title{display:flex;align-items:center;gap:8px}
+    .source-title b{font-size:11.5px}
+    .source-title small{display:block;color:var(--muted);font-size:9.5px;font-weight:400}
+    .book-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px}
+    .book{display:flex;flex-direction:column;gap:7px;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fbfdfb}
+    .book .topline{display:flex;align-items:flex-start;gap:8px}
+    .book .topline b{font-size:11.5px;line-height:1.35}
+    .book .topline small{display:block;color:var(--muted);font-size:9.5px;margin-top:2px}
+    .book .meta{display:flex;gap:6px;flex-wrap:wrap;font-size:9px;color:var(--muted)}
+    .book .meta span{background:#eef4f1;border-radius:999px;padding:2px 7px}
+    .book .actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:auto}
+    .book.failed{border-color:#f0c7c2;background:#fffafa}
+    .workflow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:13px}
+    .workflow div{border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff}
+    .workflow b{display:block;font-size:10px;color:#334155}
+    .workflow span{display:block;font-size:9px;color:var(--muted);margin-top:1px}
+    .workflow em{font-style:normal;font-weight:900;color:#0f766e;margin-right:3px}
+    .push-note{padding:9px 11px;border-radius:8px;background:#edf6f2;color:#356b5b;font-size:10.5px;line-height:1.5;margin-bottom:10px}
+    @media(max-width:980px){.split{grid-template-columns:1fr}.hero{grid-template-columns:1fr}.workflow{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:720px){.wrap{padding:0 10px 40px}.tabs{width:100%;overflow-x:auto;flex-wrap:nowrap}.tablewrap{overflow:auto}table{min-width:720px}.book-grid{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
-<header class="top"><div class="topin">
-  <div class="topbar"><strong>📘 Curriculum Intelligence Centre</strong>
-    <div class="actions">
-      <a class="btn" href="{% url 'module_curriculum:control_dashboard' %}">Analytics</a>
-      <a class="btn" href="{% url 'module_curriculum:dashboard' %}">Builder</a>
-      <a class="btn" href="{% url 'dashboard' %}">← Main dashboard</a>
+<header class="top">
+  <div class="topin">
+    <div class="topbar">
+      <div class="brand"><span>📘</span> Curriculum Intelligence Centre</div>
+      <div class="actions">
+        <a class="btn" href="{% url 'module_curriculum:control_dashboard' %}">Analytics</a>
+        <a class="btn" href="{% url 'module_curriculum:dashboard' %}">Scheme Builder</a>
+        <a class="btn" href="{% url 'dashboard' %}">← Dashboard</a>
+      </div>
+    </div>
+    <div class="hero">
+      <div>
+        <h1>Build once. Check the evidence. Push to every school.</h1>
+        <p>Official curriculum designs and approved textbooks are parsed into one searchable library, then used by AI to generate schemes with exact book and page references.</p>
+      </div>
+      <span class="badge">🔒 Control Tower workspace</span>
     </div>
   </div>
-  <h1>Central curriculum command</h1>
-  <p>Upload official materials, review AI extraction, publish versions and calendars, and track adoption across every school.</p>
-</div></header>
+</header>
 <main class="wrap">
-  {% if messages %}{% for message in messages %}<div class="card" style="padding:11px 16px;border-left:4px solid var(--blue)">{{ message }}</div>{% endfor %}{% endif %}
+  {% if messages %}{% for message in messages %}<div class="card" style="padding:9px 13px;border-left:4px solid var(--teal);font-size:11.5px">{{ message }}</div>{% endfor %}{% endif %}
 
-  <nav class="tabs">
-    {% for t in tabs %}<a href="{% url 'module_curriculum:control_centre_tab' t.key %}" {% if t.active %}class="active"{% endif %}>{{ t.label }}</a>{% endfor %}
+  <nav class="tabs" aria-label="Curriculum centre sections">
+    {% for t in tabs %}<a href="{% url 'module_curriculum:control_centre_tab' t.key %}" {% if t.active %}class="active" aria-current="page"{% endif %}>{{ t.label }}</a>{% endfor %}
   </nav>
 
 {% if tab == "library" %}
-  <section class="card">
-    <h2>Curriculum Library</h2>
-    <p class="sub">Published versions are visible to schools for adoption. {{ published_count }} published.</p>
+  <section class="kv">
+    <div class="stat"><b>{{ published_count }}</b><span>Published versions</span></div>
+    <div class="stat"><b>{{ curricula|length }}</b><span>Curriculum versions</span></div>
+    <div class="stat"><b>Live</b><span>Schools adopt published versions</span></div>
+  </section>
+  <section class="card" id="versions">
+    <div class="section-head">
+      <div><span class="eyebrow">Version control</span><h2>Curriculum Library</h2><p>One table for every version. Publish once; schools keep access to the version they adopted.</p></div>
+      <a class="mini primary" href="{% url 'module_curriculum:control_centre_tab' 'content' %}">＋ Add content</a>
+    </div>
     <div class="tablewrap"><table>
-      <tr><th>Curriculum</th><th>Version</th><th>Year</th><th>Status</th><th>Documents</th><th>Resources</th><th>Schools</th><th>Actions</th></tr>
+      <thead><tr><th>Curriculum</th><th>Version</th><th>Year</th><th>Status</th><th>Documents</th><th>Books</th><th>Schools</th><th>Actions</th></tr></thead>
+      <tbody>
       {% for version in curricula %}
         <tr>
           <td><b>{{ version.curriculum.name }}</b></td>
@@ -76,92 +141,102 @@
             {% endif %}
           </td>
         </tr>
-      {% empty %}<tr><td colspan="8"><div class="empty">No curriculum versions yet — upload a document to create one.</div></td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="8"><div class="empty"><b>No curriculum versions yet</b>Upload an official curriculum document in Content Sources to create the first version.</div></td></tr>{% endfor %}
+      </tbody>
     </table></div>
   </section>
 
-{% elif tab == "versions" %}
-  <section class="card">
-    <h2>Curriculum Versions</h2>
-    <p class="sub">Version history is never overwritten — schools keep access to every version they adopted.</p>
-    <div class="tablewrap"><table>
-      <tr><th>Curriculum</th><th>Version</th><th>Year</th><th>Status</th><th>Published</th><th>Actions</th></tr>
-      {% for version in curricula %}
-        <tr><td>{{ version.curriculum }}</td><td>{{ version.label }}</td><td>{{ version.year }}</td>
-        <td><span class="pill {% if version.status == 'published' %}ok{% endif %}">{{ version.get_status_display }}</span></td>
-        <td>{{ version.published_at|date:"Y-m-d H:i"|default:"—" }}</td>
-        <td>
-          {% if version.status != 'published' %}<form class="inline" method="post" action="{% url 'module_curriculum:version_action' version.pk %}">{% csrf_token %}<input type="hidden" name="action" value="publish"><button class="mini primary">Publish</button></form>{% endif %}
-          {% if version.status == 'published' %}<form class="inline" method="post" action="{% url 'module_curriculum:version_action' version.pk %}">{% csrf_token %}<input type="hidden" name="action" value="archive"><button class="mini danger">Archive</button></form>{% endif %}
-        </td></tr>
-      {% empty %}<tr><td colspan="6"><div class="empty">Nothing to show.</div></td></tr>{% endfor %}
-    </table></div>
+{% elif tab == "content" %}
+  <section class="workflow" aria-label="Content workflow">
+    <div><b><em>1</em>Upload curriculum</b><span>Official design or syllabus PDF</span></div>
+    <div><b><em>2</em>Review extraction</b><span>Approve strands and outcomes</span></div>
+    <div><b><em>3</em>Upload books</b><span>Textbooks, guides and revision books</span></div>
+    <div><b><em>4</em>Approve books</b><span>Only approved books feed generation</span></div>
   </section>
 
-{% elif tab == "documents" %}
-  <section class="card">
-    <h2>Curriculum Documents</h2>
-    <p class="sub">Official designs, guides and syllabi. Parsing extracts typed sections for human review.</p>
+  <section class="card" id="documents">
+    <div class="section-head">
+      <div><span class="eyebrow">Official source</span><h2>Curriculum documents</h2><p>The official design, syllabus or curriculum framework. AI extracts typed sections for human review.</p></div>
+      <span class="pill">{{ documents|length }} document{{ documents|length|pluralize }}</span>
+    </div>
     <div class="upload">
       <form method="post" enctype="multipart/form-data" action="{% url 'module_curriculum:upload_document' %}">{% csrf_token %}
         {% for field in document_form %}<div class="{% if field.name == 'file' or field.name == 'title' %}full{% endif %}"><label>{{ field.label }}</label>{{ field }}</div>{% endfor %}
-        <div class="full"><button class="mini primary">Upload &amp; process</button></div>
+        <div class="full"><button class="mini primary">Upload &amp; extract sections</button></div>
       </form>
     </div>
     <div class="tablewrap"><table>
-      <tr><th>Title</th><th>Curriculum</th><th>Grade</th><th>Learning area</th><th>Status</th><th>Pages</th><th>Sections</th><th>Review</th></tr>
+      <thead><tr><th>Document</th><th>Grade</th><th>Learning area</th><th>Status</th><th>Pages</th><th>Sections</th><th>Review</th></tr></thead>
+      <tbody>
       {% for document in documents %}
         <tr>
-          <td><b>{{ document.title }}</b><br><small class="sub">{{ document.publisher }} {{ document.source_year }}</small></td>
-          <td>{{ document.curriculum_version }}</td><td>{{ document.grade|default:"—" }}</td><td>{{ document.learning_area|default:"—" }}</td>
-          <td><span class="pill {% if document.status == 'ready' %}ok{% elif document.status == 'failed' %}bad{% elif document.status == 'processing' %}warn{% endif %}">{{ document.get_status_display }}</span>{% if document.status == 'failed' and document.processing_error %}<br><small class="sub" style="color:var(--bad)">{{ document.processing_error|truncatechars:180 }}</small>{% endif %}</td>
+          <td><div class="source-title"><span class="source-marker">1</span><div><b>{{ document.title }}</b><small>{{ document.curriculum_version }}{% if document.publisher %} · {{ document.publisher }}{% endif %}</small></div></div></td>
+          <td>{{ document.grade|default:"—" }}</td><td>{{ document.learning_area|default:"—" }}</td>
+          <td><span class="pill {% if document.status == 'ready' %}ok{% elif document.status == 'failed' %}bad{% elif document.status == 'processing' %}warn{% endif %}">{{ document.get_status_display }}</span>{% if document.status == 'failed' and document.processing_error %}<br><small style="color:var(--bad)">{{ document.processing_error|truncatechars:160 }}</small>{% endif %}</td>
           <td>{{ document.page_count }}</td><td>{{ document.sections.count }}</td>
           <td>{% if document.sections.count %}<a class="mini" href="{% url 'module_curriculum:section_review' document.pk %}">Review extraction</a>{% else %}—{% endif %}</td>
         </tr>
-      {% empty %}<tr><td colspan="8"><div class="empty">No documents uploaded yet.</div></td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="7"><div class="empty"><b>No official documents yet</b>Upload the curriculum design for the class and subject first.</div></td></tr>{% endfor %}
+      </tbody>
     </table></div>
   </section>
 
-{% elif tab == "resources" %}
-  <section class="card">
-    <h2>Textbooks &amp; Resources</h2>
-    <p class="sub">Approved books feed planning retrieval. Unapproved books are never used as official sources.</p>
+  <section class="card" id="resources">
+    <div class="section-head">
+      <div><span class="eyebrow">Reference evidence</span><h2>Textbooks, guides &amp; resources</h2><p>Upload every approved book for the same class and subject. Each is parsed independently and cited by title and page in generated schemes.</p></div>
+      <span class="pill">{{ resources|length }} resource{{ resources|length|pluralize }}</span>
+    </div>
     <div class="upload">
       <form method="post" enctype="multipart/form-data" action="{% url 'module_curriculum:upload_resource' %}">{% csrf_token %}
         {% for field in resource_form %}<div class="{% if field.name == 'file' or field.name == 'title' or field.name == 'description' %}full{% endif %}"><label>{{ field.label }}</label>{{ field }}</div>{% endfor %}
-        <div class="full"><button class="mini primary">Upload &amp; process</button></div>
+        <div class="full"><button class="mini primary">Upload &amp; index book</button></div>
       </form>
     </div>
-    <div class="tablewrap"><table>
-      <tr><th>Title</th><th>Type</th><th>Grade</th><th>Area</th><th>Pages</th><th>Chunks</th><th>Approval</th><th>Actions</th></tr>
+    {% if resources %}
+    <div class="book-grid">
       {% for resource in resources %}
-        <tr>
-          <td><b>{{ resource.title }}</b><br><small class="sub">{{ resource.author }} {{ resource.publisher }} {{ resource.publication_year }}</small></td>
-          <td>{{ resource.get_resource_type_display }}</td><td>{{ resource.grade|default:"—" }}</td><td>{{ resource.learning_area|default:"—" }}</td>
-          <td>{{ resource.page_count }}</td><td>{{ resource.chunks.count }}</td>
-          <td><span class="pill {% if resource.is_approved %}ok{% else %}warn{% endif %}">{% if resource.is_approved %}Approved{% else %}Unapproved{% endif %}</span>{% if resource.status == 'failed' %} <span class="pill bad">Parsing failed</span>{% if resource.processing_error %}<br><small class="sub" style="color:var(--bad)">{{ resource.processing_error|truncatechars:180 }}</small>{% endif %}{% endif %}</td>
-          <td>
-            <form class="inline" method="post" action="{% url 'module_curriculum:resource_action' resource.pk %}">{% csrf_token %}
-              {% if not resource.is_approved %}<input type="hidden" name="action" value="approve"><button class="mini primary">Approve</button>
-              {% else %}<input type="hidden" name="action" value="archive"><button class="mini danger">Archive</button>{% endif %}
-            </form>
-            <form class="inline" method="post" action="{% url 'module_curriculum:resource_action' resource.pk %}">{% csrf_token %}<input type="hidden" name="action" value="reprocess"><button class="mini">Reprocess</button></form>
-          </td>
-        </tr>
-      {% empty %}<tr><td colspan="8"><div class="empty">No resources uploaded yet.</div></td></tr>{% endfor %}
-    </table></div>
+      <article class="book{% if resource.status == 'failed' %} failed{% endif %}">
+        <div class="topline">
+          <span class="source-marker book">2</span>
+          <div style="min-width:0"><b>{{ resource.title }}</b><small>{{ resource.get_resource_type_display }}{% if resource.author %} · {{ resource.author }}{% endif %}{% if resource.publisher %} · {{ resource.publisher }}{% endif %}</small></div>
+        </div>
+        <div class="meta">
+          <span>{{ resource.grade|default:"—" }}</span><span>{{ resource.learning_area|default:"—" }}</span>
+          <span>{{ resource.page_count }} pages</span><span>{{ resource.chunks.count }} chunks</span>
+        </div>
+        <div>
+          <span class="pill {% if resource.is_approved %}ok{% else %}warn{% endif %}">{% if resource.is_approved %}Approved for planning{% else %}Awaiting approval{% endif %}</span>
+          {% if resource.status == 'failed' %}<span class="pill bad">Parsing failed</span>{% endif %}
+        </div>
+        {% if resource.status == 'failed' and resource.processing_error %}<small style="color:var(--bad)">{{ resource.processing_error|truncatechars:180 }}</small>{% endif %}
+        <div class="actions">
+          {% if resource.file %}<a class="mini" href="{{ resource.file.url }}" target="_blank" rel="noopener">Open PDF ↗</a>{% endif %}
+          <form class="inline" method="post" action="{% url 'module_curriculum:resource_action' resource.pk %}">{% csrf_token %}
+            {% if not resource.is_approved %}<input type="hidden" name="action" value="approve"><button class="mini primary">Approve</button>
+            {% else %}<input type="hidden" name="action" value="archive"><button class="mini danger">Archive</button>{% endif %}
+          </form>
+          <form class="inline" method="post" action="{% url 'module_curriculum:resource_action' resource.pk %}">{% csrf_token %}<input type="hidden" name="action" value="reprocess"><button class="mini">Reprocess</button></form>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty"><b>No books or resources uploaded</b>Add each approved textbook or guide for this class and subject. They will all be read and cited.</div>
+    {% endif %}
   </section>
 
 {% elif tab == "calendars" %}
   <section class="card">
-    <h2>Academic Calendar</h2>
-    <p class="sub">One calendar drives Curriculum Intelligence — built from the TERMS DATE table you enter by hand, counting the academic weeks. No PDF upload, no per-term calendars.</p>
-    <p><a class="mini primary" href="{% url 'module_curriculum:manual_calendar' %}">📅 Open Terms Dates &amp; build the calendar →</a></p>
+    <div class="section-head">
+      <div><span class="eyebrow">Teaching time</span><h2>Academic Calendar</h2><p>One calendar drives Curriculum Intelligence — built from the TERMS DATE table, counting academic weeks and marking breaks.</p></div>
+      <a class="mini primary" href="{% url 'module_curriculum:manual_calendar' %}">📅 Open Terms Dates</a>
+    </div>
     <div class="tablewrap"><table>
-      <tr><th>Calendar</th><th>School</th><th>Range</th><th>Weeks</th><th>Status</th><th>Actions</th></tr>
+      <thead><tr><th>Calendar</th><th>School</th><th>Range</th><th>Weeks</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
       {% for calendar in calendars %}
         <tr>
-          <td><b>{{ calendar.title }}</b> <small class="sub">v{{ calendar.version }}</small></td>
+          <td><b>{{ calendar.title }}</b> <small>v{{ calendar.version }}</small></td>
           <td>{{ calendar.school|default:"Global" }}</td>
           <td>{{ calendar.start_date }} – {{ calendar.end_date }}</td><td>{{ calendar.week_count }}</td>
           <td><span class="pill {% if calendar.status == 'published' %}ok{% endif %}">{{ calendar.get_status_display }}</span></td>
@@ -170,7 +245,8 @@
             {% if calendar.status == 'published' %}<form class="inline" method="post" action="{% url 'module_curriculum:calendar_action' calendar.pk %}">{% csrf_token %}<input type="hidden" name="action" value="archive"><button class="mini danger">Archive</button></form>{% endif %}
           </td>
         </tr>
-      {% empty %}<tr><td colspan="6"><div class="empty">No calendar yet — enter the TERMS DATE table above to build it.</div></td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="6"><div class="empty"><b>No calendar yet</b>Enter the TERMS DATE table to build the academic weeks.</div></td></tr>{% endfor %}
+      </tbody>
     </table></div>
   </section>
 
@@ -181,94 +257,80 @@
     <div class="stat"><b>{{ rejected_count }}</b><span>Rejected</span></div>
   </section>
   <section class="card">
-    <h2>AI Processing Review Queue</h2>
-    <p class="sub">AI extraction is a draft — only approved sections enter the official knowledge base.</p>
+    <div class="section-head">
+      <div><span class="eyebrow">Human checkpoint</span><h2>AI Processing Review Queue</h2><p>AI extraction is a draft — only approved sections enter the official knowledge base.</p></div>
+      <form class="inline" method="post" action="{% url 'module_curriculum:reindex_content' %}">{% csrf_token %}<button class="mini primary" title="Embed approved content for semantic retrieval">Re-index semantic search</button></form>
+    </div>
     <div class="toolbar">
       <a class="mini {% if scope == 'pending' %}primary{% endif %}" href="?scope=pending">Pending</a>
       <a class="mini {% if scope == 'approved' %}primary{% endif %}" href="?scope=approved">Approved</a>
       <a class="mini {% if scope == 'rejected' %}primary{% endif %}" href="?scope=rejected">Rejected</a>
-      <form class="inline" method="post" action="{% url 'module_curriculum:reindex_content' %}">{% csrf_token %}<button class="mini primary" title="Embed approved content for semantic retrieval (idempotent; no-op without a provider key)">Re-index for semantic search</button></form>
     </div>
     <div class="tablewrap"><table>
-      <tr><th>Document</th><th>Type</th><th>Title</th><th>Page</th><th>Status</th><th>Review</th></tr>
+      <thead><tr><th>Document</th><th>Type</th><th>Title</th><th>Page</th><th>Status</th><th>Review</th></tr></thead>
+      <tbody>
       {% for section in sections %}
         <tr>
-          <td><b>{{ section.document.title }}</b><br><small class="sub">{{ section.document.grade }}</small></td>
+          <td><b>{{ section.document.title }}</b><br><small>{{ section.document.grade }}</small></td>
           <td>{{ section.get_section_type_display }}</td>
           <td>{{ section.title|truncatechars:70 }}</td><td>{{ section.page_number|default:"—" }}</td>
           <td><span class="pill {% if section.review_status == 'approved' %}ok{% elif section.review_status == 'rejected' %}bad{% else %}warn{% endif %}">{{ section.get_review_status_display }}</span></td>
           <td><a class="mini" href="{% url 'module_curriculum:section_review' section.document_id %}">Open review</a></td>
         </tr>
-      {% empty %}<tr><td colspan="6"><div class="empty">Nothing in this queue — every section is handled.</div></td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="6"><div class="empty"><b>Nothing in this queue</b>Every extracted section has been handled.</div></td></tr>{% endfor %}
+      </tbody>
     </table></div>
   </section>
 
 {% elif tab == "push" %}
   <section class="card">
-    <h2>Push to Schools</h2>
-    <p class="sub">Schemes and calendars are built once for the whole platform — here you decide which official version and calendar each school runs, or push the same one to <b>every school at once</b>.</p>
+    <div class="section-head"><div><span class="eyebrow">Distribution</span><h2>Push to Schools</h2><p>Choose the official version and calendar each school runs — or push the same setup to every school at once.</p></div></div>
     {% if not published_versions and not published_calendars %}
-      <div class="empty">Nothing to push yet — publish a curriculum version and/or calendar first (Library / Academic Calendars tabs).</div>
+      <div class="empty"><b>Nothing to push yet</b>Publish a curriculum version and calendar first.</div>
     {% else %}
+    <div class="push-note">Publishing does not automatically change a school. A push below records the adoption for the selected school(s).</div>
     <div class="upload">
       <form method="post" action="{% url 'module_curriculum:adopt_content' %}">{% csrf_token %}
         <div class="full"><label>School *</label>
-          <select name="school" required>
-            <option value="">— Select school —</option>
-            {% for school in push_schools %}
-              <option value="{{ school.pk }}">{{ school.name }}</option>
-            {% endfor %}
-          </select>
+          <select name="school" required><option value="">— Select school —</option>{% for school in push_schools %}<option value="{{ school.pk }}">{{ school.name }}</option>{% endfor %}</select>
         </div>
         <div class="full"><label>Curriculum version</label>
-          <select name="curriculum_version">
-            <option value="">— Keep current —</option>
-            {% for version in published_versions %}<option value="{{ version.pk }}">{{ version.curriculum.name }} · {{ version.label }} {{ version.year }}</option>{% endfor %}
-          </select>
+          <select name="curriculum_version"><option value="">— Keep current —</option>{% for version in published_versions %}<option value="{{ version.pk }}">{{ version.curriculum.name }} · {{ version.label }} {{ version.year }}</option>{% endfor %}</select>
         </div>
         <div class="full"><label>Academic calendar</label>
-          <select name="calendar">
-            <option value="">— Keep current —</option>
-            {% for calendar in published_calendars %}<option value="{{ calendar.pk }}">{{ calendar.title }} v{{ calendar.version }} ({{ calendar.start_date }} – {{ calendar.end_date }})</option>{% endfor %}
-          </select>
+          <select name="calendar"><option value="">— Keep current —</option>{% for calendar in published_calendars %}<option value="{{ calendar.pk }}">{{ calendar.title }} v{{ calendar.version }} ({{ calendar.start_date }} – {{ calendar.end_date }})</option>{% endfor %}</select>
         </div>
-        <div class="full" style="display:flex;gap:8px;flex-wrap:wrap">
+        <div class="full" style="display:flex;gap:7px;flex-wrap:wrap">
           <button class="mini primary">Push to selected school</button>
-          {% if user.is_superuser or user.role == 'ceo' or user.role == 'super_admin' %}
-          <button class="mini" name="push_all" value="1" title="Adopt the same official version and calendar in every school">🌍 Push to all schools</button>
-          {% endif %}
+          {% if user.is_superuser or user.role == 'ceo' or user.role == 'super_admin' %}<button class="mini" name="push_all" value="1" title="Adopt the same version and calendar in every school">🌍 Push to all schools</button>{% endif %}
         </div>
       </form>
     </div>
     <div class="tablewrap"><table>
-      <tr><th>School</th><th>Current curriculum</th><th>Current calendar</th></tr>
+      <thead><tr><th>School</th><th>Current curriculum</th><th>Current calendar</th></tr></thead>
+      <tbody>
       {% for school in push_schools %}
-        <tr>
-          <td><b>{{ school.name }}</b></td>
+        <tr><td><b>{{ school.name }}</b></td>
           <td>{% with a=existing_curriculum_adoptions|get_item:school.pk %}{% if a %}{{ a.curriculum_version }}{% else %}<span class="sub">—</span>{% endif %}{% endwith %}</td>
           <td>{% with a=existing_calendar_adoptions|get_item:school.pk %}{% if a %}{{ a.calendar.title }} v{{ a.calendar.version }}{% else %}<span class="sub">—</span>{% endif %}{% endwith %}</td>
         </tr>
       {% endfor %}
+      </tbody>
     </table></div>
     {% endif %}
   </section>
 
 {% elif tab == "adoption" %}
   <section class="card">
-    <h2>Usage &amp; Adoption</h2>
-    <p class="sub">Which schools run which official versions ({{ school_total }} schools on the platform).</p>
+    <div class="section-head"><div><span class="eyebrow">Live usage</span><h2>Usage &amp; Adoption</h2><p>Which schools run which official versions ({{ school_total }} schools on the platform).</p></div></div>
     <div class="tablewrap"><table>
-      <tr><th>School</th><th>Curriculum version</th><th>Adopted</th></tr>
-      {% for adoption in curriculum_adoptions %}
-        <tr><td><b>{{ adoption.school.name }}</b></td><td>{{ adoption.curriculum_version }}</td><td>{{ adoption.adopted_at|date:"Y-m-d" }}</td></tr>
-      {% empty %}<tr><td colspan="3"><div class="empty">No schools have adopted a curriculum yet.</div></td></tr>{% endfor %}
+      <thead><tr><th>School</th><th>Curriculum version</th><th>Adopted</th></tr></thead>
+      <tbody>{% for adoption in curriculum_adoptions %}<tr><td><b>{{ adoption.school.name }}</b></td><td>{{ adoption.curriculum_version }}</td><td>{{ adoption.adopted_at|date:"Y-m-d" }}</td></tr>{% empty %}<tr><td colspan="3"><div class="empty">No schools have adopted a curriculum yet.</div></td></tr>{% endfor %}</tbody>
     </table></div>
-    <h2 style="margin-top:18px">Calendar adoption</h2>
+    <h2 style="margin-top:16px">Calendar adoption</h2>
     <div class="tablewrap"><table>
-      <tr><th>School</th><th>Calendar</th><th>Adopted</th></tr>
-      {% for adoption in calendar_adoptions %}
-        <tr><td><b>{{ adoption.school.name }}</b></td><td>{{ adoption.calendar.title }} v{{ adoption.calendar.version }}</td><td>{{ adoption.adopted_at|date:"Y-m-d" }}</td></tr>
-      {% empty %}<tr><td colspan="3"><div class="empty">No calendar adoptions yet.</div></td></tr>{% endfor %}
+      <thead><tr><th>School</th><th>Calendar</th><th>Adopted</th></tr></thead>
+      <tbody>{% for adoption in calendar_adoptions %}<tr><td><b>{{ adoption.school.name }}</b></td><td>{{ adoption.calendar.title }} v{{ adoption.calendar.version }}</td><td>{{ adoption.adopted_at|date:"Y-m-d" }}</td></tr>{% empty %}<tr><td colspan="3"><div class="empty">No calendar adoptions yet.</div></td></tr>{% endfor %}</tbody>
     </table></div>
   </section>
 {% endif %}
