@@ -274,25 +274,13 @@ def teacher_dashboard(request):
     return render(request, "results/portal/teacher_dashboard.html", ctx)
 
 
-@login_required
-def teacher_communication(request):
-    """Private teacher inbox: only this teacher's conversations and notices.
-
-    Deliberately never loads the school-wide conversation list, alert logs or
-    legacy school notification feed used by the admin Communication hub.
-    """
-    user = request.user
-    if getattr(user, "role", None) not in ("teacher", "staff"):
-        return redirect(_home_for_role(user))
-
+def _private_communication_data(user):
+    """Only the signed-in user's own conversations and notifications."""
     school = getattr(user, "school", None)
-    memberships = []
-    notifications = []
-    unread = 0
+    memberships, notifications, unread = [], [], 0
     if school is not None:
-        from modules.communication.models import (
-            ConversationMember, Notification,
-        )
+        from modules.communication.models import ConversationMember, Notification
+
         memberships = list(
             ConversationMember.objects.filter(
                 user=user,
@@ -306,7 +294,21 @@ def teacher_communication(request):
         )
         unread = Notification.objects.filter(
             school=school, user=user, is_read=False).count()
+    return school, memberships, notifications, unread
 
+
+@login_required
+def teacher_communication(request):
+    """Private teacher inbox: only this teacher's conversations and notices.
+
+    Deliberately never loads the school-wide conversation list, alert logs or
+    legacy school notification feed used by the admin Communication hub.
+    """
+    user = request.user
+    if getattr(user, "role", None) not in ("teacher", "staff"):
+        return redirect(_home_for_role(user))
+
+    school, memberships, notifications, unread = _private_communication_data(user)
     ctx = _portal_ctx(user, {"unread": unread, "school": school}, request)
     ctx.update({
         "d": {"school": school},
@@ -316,6 +318,29 @@ def teacher_communication(request):
         "unread": unread,
         "page_title": "Communication",
         "page_subtitle": "My Messages • My Notifications",
+    })
+    return render(request, "results/portal/teacher_communication.html", ctx)
+
+
+@login_required
+def parent_communication(request):
+    """Private parent inbox: own conversations and own notifications only."""
+    user = request.user
+    if getattr(user, "role", None) != "parent":
+        return redirect(_home_for_role(user))
+
+    school, memberships, notifications, unread = _private_communication_data(user)
+    ctx = _portal_ctx(user, {"unread": unread, "school": school}, request)
+    ctx.update({
+        "d": {"school": school},
+        "school": school,
+        "memberships": memberships,
+        "notifications": notifications,
+        "unread": unread,
+        "page_title": "Notifications",
+        "page_subtitle": "My Messages • My Alerts",
+        "comm_title": "Notifications & Messages",
+        "comm_subtitle": "Your private conversations and alerts — only you can see these.",
     })
     return render(request, "results/portal/teacher_communication.html", ctx)
 
@@ -376,7 +401,7 @@ def parent_dashboard(request):
     except Exception:
         ctx["results_url"] = "#academics"
     try:
-        ctx["notifications_url"] = _rev("notifications")
+        ctx["notifications_url"] = _rev("parent_communication")
     except Exception:
         ctx["notifications_url"] = "#"
     try:

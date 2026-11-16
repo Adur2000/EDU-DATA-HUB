@@ -58,6 +58,8 @@ urlpatterns = [
          name="teacher_communication"),
     # PARENT / STUDENT PORTALS
     path("parent/dashboard/", portal_views.parent_dashboard, name="parent_dashboard"),
+    path("parent/communication/", portal_views.parent_communication,
+         name="parent_communication"),
     path("parent/fees/", portal_views.parent_fee_statement, name="parent_fee_statement"),
     path("parent/feedback/", portal_modules.parent_feedback, name="parent_feedback"),
     path("student/dashboard/", portal_views.student_dashboard, name="student_dashboard"),

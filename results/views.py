@@ -7095,11 +7095,13 @@ def notifications(request):
 
     user = request.user
 
-    # Teachers and staff have a private merged inbox; never show them the
-    # school-wide notification feed.
-    if (not user.is_superuser
-            and getattr(user, "role", "") in ("teacher", "staff")):
+    # Teachers, staff and parents have a private merged inbox; never show
+    # them the school-wide notification feed.
+    role = getattr(user, "role", "")
+    if not user.is_superuser and role in ("teacher", "staff"):
         return redirect("teacher_communication")
+    if not user.is_superuser and role == "parent":
+        return redirect("parent_communication")
 
     # =========================
     # INBOX (all school notifications except self actions optional)

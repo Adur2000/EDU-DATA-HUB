@@ -70,19 +70,22 @@ def _is_tower(user):
 
 
 def _can_access_conversation(user, conv):
-    """Tenant guard: member of the conversation, same school, or Control Tower.
+    """Strict participant guard for conversations and messages.
 
-    Control Tower staff see every conversation; everyone else must either be a
-    conversation member or belong to the conversation's school.
+    Control Tower and school admins may inspect their school's conversations;
+    parents, students and teaching/support staff must be an explicit member.
+    Same-school membership alone is never enough for a portal user.
     """
     if _is_tower(user):
         return True
-    if conv.school_id and user.school_id == conv.school_id:
-        return True
-    if not conv.school_id:
-        # Tower-managed threads (school NULL) stay Tower-only.
+    # Never cross a school boundary, even with a stray membership row.
+    if not conv.school_id or conv.school_id != user.school_id:
         return False
-    return conv.members.filter(user=user).exists()
+    if conv.members.filter(user=user).exists():
+        return True
+    if getattr(user, "role", "") not in ("admin", "school_admin"):
+        return False
+    return True
 
 
 def _resolve_recipient_user(target, requester):
@@ -651,8 +654,11 @@ def conversation_detail(request, pk):
     user = request.user
     if not _can_access_conversation(user, conv):
         messages.error(request, "You do not have access to that conversation.")
-        if getattr(user, "role", "") in ("teacher", "staff"):
+        role = getattr(user, "role", "")
+        if role in ("teacher", "staff"):
             return redirect("teacher_communication")
+        if role == "parent":
+            return redirect("parent_communication")
         return redirect("module_communication:dashboard")
 
     # Ensure user is a member (auto-add for broadcasts)
@@ -963,11 +969,20 @@ def notifications_mark_all_read(request):
     if school:
         qs = qs.filter(school=school)
     qs.update(is_read=True)
-    # Also mark the school-wide legacy feed as read for this school.
-    if school:
+    # Only school administrators share the legacy school-wide feed. Portal
+    # users must never be able to mark another person's feed as read.
+    if school and (
+        request.user.is_superuser
+        or getattr(request.user, "role", "") in ("ceo", "super_admin", "admin", "school_admin")
+    ):
         LegacyNotification.objects.filter(school=school, is_read=False).update(
             is_read=True)
     messages.success(request, "All notifications marked as read.")
+    role = getattr(request.user, "role", "")
+    if role in ("teacher", "staff"):
+        return redirect("teacher_communication")
+    if role == "parent":
+        return redirect("parent_communication")
     return redirect("module_communication:dashboard")
 
 

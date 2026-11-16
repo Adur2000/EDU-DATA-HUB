@@ -784,7 +784,7 @@ def portal_nav(role, user=None):
             {"label": "Transport", "icon": "🚌", "url": _r("parent_dashboard") + "#transport", "group": "School Life"},
             {"label": "Track Bus", "icon": "🛰", "url": _r("module_transport:parent_tracking"), "group": "School Life"},
             {"label": "Bus Tracker & ETA", "icon": "⏱", "url": _r("module_transport:approximate_tracking"), "group": "School Life"},
-            {"label": "Notifications", "icon": "🔔", "url": _r("notifications"), "group": "School Life"},
+            {"label": "Notifications", "icon": "🔔", "url": _r("parent_communication"), "group": "School Life"},
             {"label": "Suggestions & Feedback", "icon": "💬", "url": _r("parent_feedback"), "group": "School Life"},
             {"label": "Help Centre", "icon": "❓", "url": _r("module_documentation:help_home"), "group": "School Life"},
         ]
